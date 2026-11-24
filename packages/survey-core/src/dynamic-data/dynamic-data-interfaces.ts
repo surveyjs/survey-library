@@ -271,7 +271,8 @@ export interface IDynamicDataFilterTarget {
   // one of them, which a filter reads by the row's own variables ({rowValue}, {rowTitle}). The AI of a
   // Filter Control lists them.
   getFilterRows?(): Array<{ value: any, text: string }>;
-  // Optional: true while the question reads its records from an assigned data source. The control then
-  // debounces its writes (settings.filterApplyDelay): each one is a request to that source.
-  readonly isDataSourceAssigned?: boolean;
+  // Optional: true while each filter write is a request to an assigned data source - one that is not an
+  // in-memory array (LocalDynamicDataSource), which filters synchronously. The control then debounces the
+  // respondent's changes (settings.filterApplyDelay). A target with no such method is written at once.
+  shouldDebounceFilter?(): boolean;
 }

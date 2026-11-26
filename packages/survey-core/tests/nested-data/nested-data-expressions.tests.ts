@@ -292,6 +292,108 @@ describe("nested data expressions: text piping, calculated values, expression qu
     expect((<any>survey.getQuestionByName("h")).locHtml.renderedHtml).toBe("H {street}");
     expect(survey.processText("{address.street}-{street}", true)).toBe("Main-{street}");
   });
+  describe("an inner name wins over the survey's namesake", () => {
+    const json = (mode: string, innerName: string, extra?: any): any => Object.assign({ dataNesting: mode, elements: [
+      { type: "text", name: "postcode" },
+      { type: "panel", name: "pa", valueName: "address", elements: [
+        { type: "text", name: innerName },
+        { type: "text", name: "t", title: "Inner {postcode}", visibleIf: "{postcode} = 'in'" },
+        { type: "html", name: "h", html: "H {postcode}" }
+      ] },
+      { type: "text", name: "out", title: "Out {address.postcode} / {postcode}" }
+    ] }, extra || {});
+    const setup = (mode: string, rootValue: any, extra?: any, innerName: string = "postcode"): SurveyModel => {
+      const survey = new SurveyModel(json(mode, innerName, extra));
+      survey.data = mode === "none" ? { postcode: rootValue, [innerName]: "in" } : { postcode: rootValue, address: { postcode: "in" } };
+      return survey;
+    };
+    const inner = (survey: SurveyModel, name: string): any => survey.getPanelByName("pa").getQuestionByName(name);
+    test("a title and an html inside the container read the inner value", () => {
+      const survey = setup("auto", "root");
+      const t = inner(survey, "t");
+      expect(t.isVisible, "the condition reads the inner value").toBe(true);
+      expect(t.locTitle.renderedHtml).toBe("Inner in");
+      expect(inner(survey, "h").locHtml.renderedHtml).toBe("H in");
+    });
+    test("an empty survey namesake keeps the inner value", () => {
+      const survey = setup("auto", undefined);
+      expect(inner(survey, "t").locTitle.renderedHtml).toBe("Inner in");
+    });
+    test("an empty inner value is not replaced by the survey's namesake", () => {
+      const survey = setup("auto", "root");
+      survey.setValue("address", {});
+      expect(inner(survey, "t").locTitle.renderedHtml).toBe("Inner ");
+    });
+    test("a calculated value of the same name does not hide the inner value", () => {
+      const survey = setup("auto", "root", { calculatedValues: [{ name: "postcode", expression: "'calc'" }] });
+      expect(inner(survey, "t").locTitle.renderedHtml).toBe("Inner in");
+    });
+    test("outside the container the path reads the inner value and the bare name the survey's", () => {
+      const survey = setup("auto", "root");
+      expect(survey.getQuestionByName("out").locTitle.renderedHtml).toBe("Out in / root");
+    });
+    test("a built-in survey variable still resolves inside the container", () => {
+      const survey = setup("auto", "root");
+      const t = inner(survey, "t");
+      t.title = "Page {pageno} of {pagecount}";
+      expect(t.locTitle.renderedHtml).toBe("Page 1 of 1");
+    });
+    test("onProcessDynamicText fires for an inner name and can change its value", () => {
+      const survey = setup("auto", "root");
+      const fired: Array<string> = [];
+      survey.onProcessDynamicText.add((_, options) => {
+        fired.push(options.name + "=" + options.value);
+        if (options.name === "postcode") options.value = options.value + "!";
+      });
+      const t = inner(survey, "t");
+      t.title = "Inner {postcode} ";
+      expect(t.locTitle.renderedHtml).toBe("Inner in! ");
+      expect(fired).toContain("postcode=in");
+    });
+    test("inside the container a column title reads the inner question, a name the element answers itself reads the survey's", () => {
+      const survey = new SurveyModel({ dataNesting: "auto", elements: [
+        { type: "text", name: "name" },
+        { type: "text", name: "length" },
+        { type: "panel", name: "pa", valueName: "address", elements: [
+          { type: "text", name: "name" },
+          { type: "text", name: "q", title: "Q {length}" },
+          { type: "matrixdropdown", name: "m", rows: ["r1"], columns: [{ name: "c1", title: "Rate {name}" }] }
+        ] }
+      ] });
+      survey.data = { name: "root", length: "root", address: { name: "in", q: "hello" } };
+      expect(inner(survey, "m").columns[0].locTitle.renderedHtml).toBe("Rate in");
+      expect(inner(survey, "q").locTitle.renderedHtml).toBe("Q root");
+    });
+    test("dataNesting none, the inner question renamed: the bare name is the survey's", () => {
+      const survey = setup("none", "root", undefined, "zip");
+      expect(survey.data).toEqual({ postcode: "root", zip: "in" });
+      const t = inner(survey, "t");
+      expect(t.isVisible).toBe(false);
+      expect(t.locTitle.renderedHtml).toBe("Inner root");
+      expect(inner(survey, "h").locHtml.renderedHtml).toBe("H root");
+    });
+  });
+  // Outside a nesting container the survey's value replaces a name the element's own context answers.
+  test("a flat survey: a name a column, a matrix or a question answers itself shows the survey's value", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "name" },
+      { type: "text", name: "length" },
+      { type: "text", name: "r1" },
+      { type: "text", name: "q", title: "Q {length}", description: "D {length}" },
+      { type: "matrixdropdown", name: "m", title: "T {r1}", rows: ["r1"], columns: [{ name: "c1", title: "Rate {name}" }] },
+      { type: "matrix", name: "sm", title: "M {r1}", rows: ["r1"], columns: ["c1"] },
+      { type: "multipletext", name: "mt", title: "C {name}", items: [{ name: "name" }] }
+    ] });
+    survey.data = { name: "root", length: "root", r1: "root", q: "hello", m: { r1: { c1: "x" } }, sm: { r1: "c1" }, mt: { name: "own" } };
+    const q = (name: string): any => survey.getQuestionByName(name);
+    expect(q("m").columns[0].locTitle.renderedHtml, "column").toBe("Rate root");
+    expect(survey.processText("{name}", true, q("m").columns[0]), "column context").toBe("root");
+    expect(q("q").locTitle.renderedHtml, "own value").toBe("Q root");
+    expect(q("q").locDescription.renderedHtml, "own value, description").toBe("D root");
+    expect(q("m").locTitle.renderedHtml, "matrixdropdown row").toBe("T root");
+    expect(q("sm").locTitle.renderedHtml, "matrix row").toBe("M root");
+    expect(q("mt").locTitle.renderedHtml, "multipletext item").toBe("C root");
+  });
   test("text piping of a dropdown gives its display text by path; {address} prints [object Object] (D3); {kind} outside is not found", () => {
     const survey = new SurveyModel({ dataNesting: "auto", elements: [
       { type: "panel", name: "panel1", valueName: "address", elements: [

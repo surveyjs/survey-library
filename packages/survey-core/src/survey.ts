@@ -100,7 +100,7 @@ import { QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
 import { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
 import { QuestionFileModel } from "./question_file";
 import { QuestionMultipleTextModel } from "./question_multipletext";
-import { getActiveDataScope } from "./nested-data/panel-data-scope";
+import { getActiveDataScope, getTextElementDataScope } from "./nested-data/panel-data-scope";
 import type { IDataScope, IDataKeyLevel } from "./nested-data/data-key-index";
 import { forEachUnknownKey } from "./nested-data/data-key-index";
 import { isContainerObjectKept, setValueByPath } from "./nested-data/data-object-utils";
@@ -8299,7 +8299,11 @@ export class SurveyModel extends SurveyElementCore
     if (["no", "require", "title"].indexOf(name) !== -1) {
       return;
     }
-    const res = new ValueGetter().getValueInfo({ name: name, context: this.getValueGetterContext(), isText: true, isDisplayValue: textValue.returnDisplayValue });
+    // Inside a nesting container a name is the container's first, then the scopes around it up to the survey:
+    // the survey's namesake must not replace an inner value.
+    const scope = getTextElementDataScope(textValue.element);
+    const context = !!scope ? scope.getValueGetterContext() : this.getValueGetterContext();
+    const res = new ValueGetter().getValueInfo({ name: name, context: context, isText: true, isDisplayValue: textValue.returnDisplayValue });
     if (res.isFound) {
       textValue.isExists = true;
       textValue.value = res.value;

@@ -23,6 +23,14 @@ export function getDataScopeHost(survey: ISurvey): SurveyModel {
 export function getActiveDataScope(data: any): PanelDataScope {
   return data instanceof PanelDataScope ? data.getActiveScope() : null;
 }
+// The nearest active scope of the element a text is processed for. A column or a choice answers with the question
+// that owns it.
+export function getTextElementDataScope(el: any): PanelDataScope {
+  while(!!el && !el.isSurvey && !el.isQuestion && !el.isPanel && !el.isPage) {
+    el = el.colOwner || el.locOwner;
+  }
+  return !!el && !el.isSurvey ? getActiveDataScope(el.data) : null;
+}
 // The root scope an element's data ends at: a record item (a dynamic panel's item, a matrix row), or
 // null for the survey data.
 export function getRecordDataScope(data: any): ObjectDataScope {

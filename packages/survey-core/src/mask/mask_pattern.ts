@@ -2,7 +2,7 @@ import { settings } from "../settings";
 import { Serializer } from "../jsonobject";
 import { property } from "../decorators";
 import { InputMaskBase } from "./mask_base";
-import { IMaskedInputResult, ITextInputParams } from "./mask_utils";
+import { IMaskedInputResult, IMaskedTextParts, ITextInputParams } from "./mask_utils";
 import { ILoadFromJSONOptions } from "../base-interfaces";
 
 export interface IMaskLiteral {
@@ -243,6 +243,27 @@ export class InputMaskPattern extends InputMaskBase {
   }
   public getUnmaskedValue(src: string): any {
     return this._getUnmaskedValue(src, true);
+  }
+  public hasMaskHint(): boolean { return true; }
+  // A text of another length is not rendered by this mask (a saved text it can't read), so it stays as it is.
+  public getMaskedTextParts(text: string): IMaskedTextParts {
+    const emptyText = this._getMaskedValue("", true);
+    const full = text || emptyText;
+    if (full.length !== emptyText.length) return { text: full, hint: "" };
+    const placeholderChar = settings.maskSettings.patternPlaceholderChar;
+    for (let index = 0; index < this.literals.length && index < full.length; index++) {
+      if (this.literals[index].type === "regex" && full[index] === placeholderChar) {
+        return { text: full.slice(0, index), hint: full.slice(index) };
+      }
+    }
+    return { text: full, hint: "" };
+  }
+  // Every literal renders as one character, so the positions after a filled part render as in
+  // the empty mask. Masking the text again would take a digit literal for an entered digit.
+  public getFullMaskedText(text: string): string {
+    const src = text || "";
+    const emptyText = this._getMaskedValue("", true);
+    return src.length >= emptyText.length ? src : src + emptyText.slice(src.length);
   }
 }
 

@@ -515,4 +515,32 @@ describe("Pattern mask", () => {
     expect(maskSettings.pattern, "pattern pattern").toBe("9999-9999");
     expect(maskSettings.saveMaskedValue, "pattern saveMaskedValue").toBe(true);
   });
+
+  test("getMaskedTextParts splits a masked text at the first unfilled position", () => {
+    const mask = new InputMaskPattern();
+    mask.pattern = "+1(999)-999-99-99";
+    expect(mask.hasMaskHint(), "a pattern mask renders a hint").toBe(true);
+    expect(mask.getMaskedTextParts("+1(12_)-___-__-__"), "an incomplete text").toEqual({ text: "+1(12", hint: "_)-___-__-__" });
+    expect(mask.getMaskedTextParts("+1(123)-___-__-__"), "the literals after a filled group are filled").toEqual({ text: "+1(123)-", hint: "___-__-__" });
+    expect(mask.getMaskedTextParts("+1(___)-___-__-__"), "the empty mask keeps its leading literals").toEqual({ text: "+1(", hint: "___)-___-__-__" });
+    expect(mask.getMaskedTextParts(""), "an empty text is the empty mask").toEqual({ text: "+1(", hint: "___)-___-__-__" });
+    expect(mask.getMaskedTextParts("+1(123)-456-78-90"), "a complete text").toEqual({ text: "+1(123)-456-78-90", hint: "" });
+    expect(mask.getMaskedTextParts("abc"), "a text the mask does not render stays as it is").toEqual({ text: "abc", hint: "" });
+
+    mask.pattern = "999-99";
+    expect(mask.getMaskedTextParts("___-__"), "a pattern that starts with a placeholder").toEqual({ text: "", hint: "___-__" });
+  });
+
+  test("getFullMaskedText restores the whole masked text from its filled part", () => {
+    const mask = new InputMaskPattern();
+    mask.pattern = "+1(999)-999-99-99";
+    expect(mask.getFullMaskedText("+1(12"), "an incomplete text").toBe("+1(12_)-___-__-__");
+    expect(mask.getFullMaskedText("+1("), "the leading literals").toBe("+1(___)-___-__-__");
+    expect(mask.getFullMaskedText(""), "an empty text").toBe("+1(___)-___-__-__");
+    expect(mask.getFullMaskedText("+1(12_)-___-__-__"), "a whole text stays as it is").toBe("+1(12_)-___-__-__");
+
+    mask.pattern = "999-\\9-99";
+    expect(mask.getFullMaskedText("123-9-"), "a digit literal is not taken for an entered digit").toBe("123-9-__");
+    expect(mask.getMaskedTextParts("12_-9-__"), "a digit literal in the hint").toEqual({ text: "12", hint: "_-9-__" });
+  });
 });

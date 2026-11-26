@@ -12,9 +12,9 @@ import { QuestionTextBase } from "./question_textbase";
 import { QuestionValueType, IVerifyDataContext } from "./question";
 import { getInputValueType } from "./questionValueTypes";
 import { toCssClasses } from "./utils/cssClassBuilder";
-import { InputElementAdapter } from "./mask/input_element_adapter";
+import { IInputElementAdapterOwner, InputElementAdapter } from "./mask/input_element_adapter";
 import { InputMaskBase } from "./mask/mask_base";
-import { getAvailableMaskTypeChoices, IInputMask, IMaskLocaleChange } from "./mask/mask_utils";
+import { getAvailableMaskTypeChoices, IInputMask, IMaskedTextParts, IMaskLocaleChange } from "./mask/mask_utils";
 import { getRootNode } from "./utils/dom-utils";
 
 /**
@@ -28,14 +28,41 @@ import { getRootNode } from "./utils/dom-utils";
  *
  * [Color Input Demo](https://surveyjs.io/form-library/examples/color-input-question/ (linkStyle))
  */
-export class QuestionTextModel extends QuestionTextBase {
+export class QuestionTextModel extends QuestionTextBase implements IInputElementAdapterOwner {
   private maskInputAdapter: InputElementAdapter;
   private doNotUpdateInputValue: boolean = false;
 
   private createMaskAdapter() {
     if (!!this.input && !this.maskTypeIsEmpty) {
-      this.maskInputAdapter = new InputElementAdapter(this.maskInstance as InputMaskBase, this.input, this.value);
+      this.maskInputAdapter = new InputElementAdapter(this.maskInstance as InputMaskBase, this.input, this.value, this);
     }
+  }
+  // The element of a mask that can render a hint is wrapped, so that the hint is laid over it.
+  // The wrapper does not depend on the current text, so typing does not recreate the element.
+  public get hasMaskHint(): boolean {
+    return !this.maskTypeIsEmpty && this.maskSettings.hasMaskHint();
+  }
+  // Reported by the input element adapter. Before it is created the parts come from the model, so
+  // the first render is already the final one.
+  public get maskTextParts(): IMaskedTextParts {
+    return this.getPropertyValue("maskTextParts") || this.getDisplayedTextParts();
+  }
+  public onMaskTextPartsChanged(parts: IMaskedTextParts | undefined): void {
+    this.setPropertyValue("maskTextParts", parts);
+  }
+  // The element displays the filled part of the model text, so a rerender does not bring the hint back.
+  public get renderedInputValue(): string {
+    return this.getDisplayedTextParts().text;
+  }
+  private getDisplayedTextParts(): IMaskedTextParts {
+    const text = this.inputValue;
+    if (!this.hasMaskHint) return { text: text, hint: "" };
+    if (!!this.maskInputAdapter) return this.maskInputAdapter.getDisplayedTextParts(text);
+    return this.maskSettings.getDisplayedTextParts(text, this.inputTextAlignment);
+  }
+  private getInputElementText(event: any): any {
+    const text = event.target?.value;
+    return !!this.maskInputAdapter ? this.maskInputAdapter.getFullMaskedText(text) : text;
   }
   private deleteMaskAdapter() {
     if (this.maskInputAdapter) {
@@ -86,7 +113,12 @@ export class QuestionTextModel extends QuestionTextBase {
    * - `"right"` - Aligns input text to the right side.
    * - `"auto"` (default) - Applies right alignment if a [numeric or currency input mask](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#maskType) is specified. Otherwise, applies left alignment.
    */
-  @property() inputTextAlignment: "left" | "right" | "auto";
+  @property({
+    onSet: (newValue: string, target: QuestionTextModel) => {
+      // the alignment decides whether the element displays the mask hint
+      if (!!target.maskInputAdapter) target.updateMaskAdapter();
+    }
+  }) inputTextAlignment: "left" | "right" | "auto";
 
   get maskTypeIsEmpty(): boolean {
     switch(this.inputType) {
@@ -461,7 +493,7 @@ export class QuestionTextModel extends QuestionTextBase {
         value = this.maskInstance.getUnmaskedValue(val);
         if (value === undefined || value === null || value === "") {
           keepEnteredText = true;
-          // An erased input is the respondent's clear that keepEmptyValues keeps as "".
+          // An erased input is the respondent's clear that data.keepEmptyValues keeps as "".
           // An incomplete entry has no value.
           value = this.isKeepingEmptyValues() && this.isMaskInputErased(val) ? "" : undefined;
         } else {
@@ -892,7 +924,7 @@ export class QuestionTextModel extends QuestionTextBase {
   }
   private updateValueOnEvent(event: any) {
     if (this.inputType === "color" && !this._isValueChanged) return;
-    const newValue = event.target.value;
+    const newValue = this.getInputElementText(event);
     if (!this.isEqualToValue(newValue)) {
       this.inputValue = newValue;
     }
@@ -972,7 +1004,7 @@ export class QuestionTextModel extends QuestionTextBase {
   // inputValue because value holds a masked text unmasked, and the way the inputValue setter compares:
   // a number input holds a string.
   private hasUncommittedInput(event: any): boolean {
-    return !Helpers.checkIfValuesEqual(this.inputValue, event.target?.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
+    return !Helpers.checkIfValuesEqual(this.inputValue, this.getInputElementText(event), { ignoreOrder: false, caseSensitive: true, trimStrings: false });
   }
   private shouldPreventNumberInput(event: any): boolean {
     const key = event.key;

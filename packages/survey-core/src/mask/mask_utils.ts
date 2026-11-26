@@ -53,6 +53,13 @@ export interface IMaskLocaleChange {
   value?: any;
 }
 
+// A masked text split at the first unfilled position: the entered part, which keeps the literals
+// already passed, and the hint of placeholder symbols and literals that follows it.
+export interface IMaskedTextParts {
+  text: string;
+  hint: string;
+}
+
 export interface IInputMask {
   getMaskedValue(src: any): string;
   getUnmaskedValue(src: string): any;

@@ -2080,22 +2080,24 @@ describe("Datetime mask: the region locale", () => {
       input.focus();
       input.setSelectionRange(0, 0);
       "1225".split("").forEach(ch => adapter.beforeInputHandler({ data: ch, inputType: "insertText", target: input, preventDefault: (): void => {} }));
-      expect(input.value, "the in-progress entry").toBe("12/25/yyyy");
+      expect(input.value, "the in-progress entry").toBe("12/25/");
+      expect(q.maskTextParts.hint, "the unfilled year").toBe("yyyy");
       expect(q.isEmpty(), "nothing is stored before the blur").toBe(true);
 
       survey.regionalFormat.locale = "en-GB";
-      expect(input.value, "preserved by semantic role without a blur").toBe("25/12/yyyy");
+      expect(input.value, "preserved by semantic role without a blur").toBe("25/12/");
       expect(q.inputValue, "the model followed the element").toBe("25/12/yyyy");
 
       survey.regionalFormat.locale = "";
-      expect(input.value, "and back").toBe("12/25/yyyy");
+      expect(input.value, "and back").toBe("12/25/");
 
       // without focus the element cannot be mid-entry: the model is authoritative, exactly as
       // when inputValue is assigned programmatically and the element has not rerendered yet
       input.blur();
       q.inputValue = "03/15/yyyy";
       survey.regionalFormat.locale = "en-GB";
-      expect(input.value, "an unfocused element follows the model").toBe("15/03/yyyy");
+      expect(input.value, "an unfocused element follows the model").toBe("15/03/");
+      expect(q.maskTextParts.hint, "the unfilled year").toBe("yyyy");
     } finally {
       q.beforeDestroyQuestionElement(input);
       input.remove();
@@ -2111,9 +2113,11 @@ describe("Datetime mask: the region locale", () => {
     q.afterRenderQuestionElement(input);
     try {
       expect(input.value, "the element is cleared so the placeholder shows").toBe("");
+      expect(q.maskTextParts.hint, "no hint over the placeholder").toBe("");
 
       survey.regionalFormat.locale = "en-GB";
       expect(input.value, "still cleared").toBe("");
+      expect(q.maskTextParts.hint, "still no hint").toBe("");
       expect(q.inputValue, "the empty mask follows the new locale").toBe("dd/mm/yyyy");
     } finally {
       q.beforeDestroyQuestionElement(input);
@@ -2321,5 +2325,44 @@ describe("Datetime mask: locale time and datetime presets", () => {
     const q2 = new QuestionTextModel("q2");
     q2.fromJSON({ name: "q2", maskType: "datetime", maskSettings: { patternPreset: "localeTime" } });
     expect((<InputMaskDateTime>q2.maskSettings).activePattern, "loaded from JSON").toBe("hh:MM TT");
+  });
+});
+
+describe("Datetime mask: the hint of unfilled parts", () => {
+  test("getMaskedTextParts splits a masked text after the last entered part", () => {
+    const mask = new InputMaskDateTime();
+    mask.pattern = "mm/dd/yyyy";
+    expect(mask.hasMaskHint(), "a datetime mask renders a hint").toBe(true);
+    expect(mask.getMaskedTextParts(""), "the empty mask").toEqual({ text: "", hint: "mm/dd/yyyy" });
+    expect(mask.getMaskedTextParts("mm/dd/yyyy"), "the empty mask text").toEqual({ text: "", hint: "mm/dd/yyyy" });
+    expect(mask.getMaskedTextParts("1m/dd/yyyy"), "a part in progress").toEqual({ text: "1", hint: "m/dd/yyyy" });
+    expect(mask.getMaskedTextParts("12/dd/yyyy"), "the separator after a complete part is filled").toEqual({ text: "12/", hint: "dd/yyyy" });
+    expect(mask.getMaskedTextParts("12/25/yyyy"), "two parts").toEqual({ text: "12/25/", hint: "yyyy" });
+    expect(mask.getMaskedTextParts("12/25/2000"), "a complete text").toEqual({ text: "12/25/2000", hint: "" });
+    expect(mask.getMaskedTextParts("12/dd/2000"), "an empty part between entered ones stays in the filled part").toEqual({ text: "12/dd/2000", hint: "" });
+  });
+
+  test("getMaskedTextParts keeps a text the mask does not render back", () => {
+    const mask = new InputMaskDateTime();
+    mask.pattern = "mm/dd/yyyy";
+    expect(mask.getMaskedTextParts("13/45/2000"), "an invalid date").toEqual({ text: "13/45/2000", hint: "" });
+  });
+
+  test("getMaskedTextParts uses the localized placeholder symbols", () => {
+    const survey = new SurveyModel({ locale: "de", elements: [{ type: "text", name: "q1", maskType: "datetime", maskSettings: { pattern: "dd.mm.yyyy" } }] });
+    const mask = <InputMaskDateTime>(<QuestionTextModel>survey.getQuestionByName("q1")).maskSettings;
+    expect(mask.getMaskedTextParts("15.MM.JJJJ")).toEqual({ text: "15.", hint: "MM.JJJJ" });
+  });
+
+  test("getFullMaskedText restores the whole masked text from its filled part", () => {
+    const mask = new InputMaskDateTime();
+    mask.pattern = "mm/dd/yyyy";
+    expect(mask.getFullMaskedText(""), "an empty text").toBe("mm/dd/yyyy");
+    expect(mask.getFullMaskedText("1"), "a part in progress").toBe("1m/dd/yyyy");
+    expect(mask.getFullMaskedText("12/"), "a complete part").toBe("12/dd/yyyy");
+    expect(mask.getFullMaskedText("12/25/yyyy"), "a whole text stays as it is").toBe("12/25/yyyy");
+
+    mask.pattern = "m/d/yyyy";
+    expect(mask.getFullMaskedText("12/"), "a part with a variable length").toBe("12/d/yyyy");
   });
 });

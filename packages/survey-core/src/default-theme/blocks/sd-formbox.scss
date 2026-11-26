@@ -56,7 +56,8 @@
     border-bottom: 1px solid $foreground;
     border-radius: 0;
     &,
-    .sd-formbox__input {
+    .sd-formbox__input,
+    .sd-formbox__mask-hint {
         padding-left: 0;
         padding-right: 0;
     }
@@ -129,6 +130,38 @@
     &::-webkit-datetime-edit-fields-wrapper {
         padding: 0;
     }
+}
+// The element displays the entered part of a masked text. The hint of unfilled positions is laid
+// over the element in the placeholder color, behind an invisible copy of the entered part, so it
+// has to share the box and the typography of the element.
+.sd-formbox__mask {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
+.sd-formbox__mask-hint {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: pre;
+    pointer-events: none;
+    direction: ltr;
+    color: var(--sjs2-color-component-input-default-placeholder);
+    @include sjs2--typography--component--input--content;
+    padding: var(--sjs2-layout-component-input-medium-content-padding-vertical)
+        var(--sjs2-layout-component-input-medium-content-padding-horizontal);
+}
+.sd-formbox__mask-hint-offset {
+    visibility: hidden;
+}
+// The hint is rendered before the element, so that the element is painted above it and the
+// placeholder of an element that has no filled part yet can be hidden while the hint is shown.
+.sd-formbox__mask-hint ~ .sd-formbox__input::placeholder {
+    color: transparent;
 }
 .sd-formbox__label {
     height: calc(100% - var(--sjs2-spacing-x300));

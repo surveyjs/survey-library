@@ -463,7 +463,10 @@ export var defaultCss = {
     characterCounter: "sd-formbox__character-counter",
     onError: "sd-formbox--error",
     isValueChanged: "sd-formbox__input--value-changed",
-    hasMask: "sd-formbox__input--mask"
+    hasMask: "sd-formbox__input--mask",
+    maskWrapper: "sd-formbox__mask",
+    maskHint: "sd-formbox__mask-hint",
+    maskHintOffset: "sd-formbox__mask-hint-offset"
   },
   multipletext: {
     root: "sd-multipletext",

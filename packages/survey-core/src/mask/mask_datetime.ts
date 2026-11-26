@@ -1,7 +1,7 @@
 import { Serializer } from "../jsonobject";
 import { property } from "../decorators";
 import { InputMaskPattern } from "./mask_pattern";
-import { IMaskedInputResult, IMaskLocaleChange, ITextInputParams, numberDefinition } from "./mask_utils";
+import { IMaskedInputResult, IMaskedTextParts, IMaskLocaleChange, ITextInputParams, numberDefinition } from "./mask_utils";
 
 type DateTimeMaskLexemType = "month" | "day" | "year" | "hour" | "minute" | "second" | "timeMarker" | "separator"
 export interface IDateTimeMaskLexem {
@@ -923,6 +923,29 @@ export class InputMaskDateTime extends InputMaskPattern {
 
   public getMaskedValue(src: string) : string {
     return this.getMaskedStrFromISO(src);
+  }
+  // A part that holds only placeholder symbols is parsed as an empty value, which reads as entered.
+  // The parts after the last entered one are dropped, so the filled part ends there. An empty part
+  // between entered ones renders its placeholder symbols in the filled part.
+  // A text the mask does not render back as it is (an invalid saved date) stays as it is.
+  public getMaskedTextParts(text: string): IMaskedTextParts {
+    const full = this._getMaskedValue(text, true);
+    if (!!text && full !== text) return { text: text, hint: "" };
+    let lastEnteredIndex = -1;
+    this.inputDateTimeData.forEach((inputData, index) => {
+      if (!!inputData.value) lastEnteredIndex = index;
+    });
+    this.inputDateTimeData.forEach((inputData, index) => {
+      if (index > lastEnteredIndex) inputData.value = undefined;
+    });
+    const filled = this.getFormatedString(false);
+    if (full.indexOf(filled) !== 0) return { text: full, hint: "" };
+    return { text: filled, hint: full.slice(filled.length) };
+  }
+  // A part with a variable length ("m") does not keep the positions of the empty mask, so the
+  // text is parsed by its separators instead.
+  public getFullMaskedText(text: string): string {
+    return this._getMaskedValue(text, true);
   }
 
   public processInput(args: ITextInputParams): IMaskedInputResult {

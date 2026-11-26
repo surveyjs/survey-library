@@ -1,15 +1,24 @@
 <div [class]="model.getRootClass()" (click)="model.onContainerClick($event);" #contentElement>
   <ng-container *ngIf="!model.isReadOnlyRenderDiv()">
-    <input #inputElement [style]="model.inputStyle" [class]="model.getControlClass()" [attr.list]="model.dataListId" (click)="model.readOnlyBlocker($event)" (pointerdown)="model.readOnlyBlocker($event)" 
-    (change)="model.onChange($event)" [value]="value" [disabled]="model.isDisabledAttr" [type]="model.inputType" [id]="model.inputId" [attr.placeholder]="model.renderedPlaceholder"
-    (keyup)="model.onKeyUp($event)" (keydown)="model.onKeyDown($event)" (blur)="blur($event)" (focus)="model.onFocus($event)" (compositionupdate)="model.onCompositionUpdate($event)" 
-    [attr.size] = "model.renderedInputSize" [attr.maxlength]= "model.getMaxLength()" [attr.min]="model.renderedMin" [readonly]="model.isReadOnlyAttr"
-    [attr.max]="model.renderedMax" [attr.step]="model.renderedStep" [attr.max]="model.renderedMax" [attr.aria-required]="model.a11y_input_ariaRequired"
-    [attr.aria-label]="model.a11y_input_ariaLabel" [attr.aria-labelledby]="model.a11y_input_ariaLabelledBy" [attr.aria-describedby]="model.a11y_input_ariaDescribedBy"[attr.aria-invalid]="model.a11y_input_ariaInvalid" [attr.aria-errormessage]="model.a11y_input_ariaErrormessage" [attr.autocomplete]="model.autocomplete"/>
+    <div *ngIf="model.hasMaskHint; else textInput" [class]="model.cssClasses.maskWrapper">
+      <div *ngIf="model.maskTextParts.hint" [class]="model.cssClasses.maskHint" aria-hidden="true">
+        <span [class]="model.cssClasses.maskHintOffset">{{ model.maskTextParts.text }}</span>
+        <span>{{ model.maskTextParts.hint }}</span>
+      </div>
+      <ng-container [ngTemplateOutlet]="textInput"></ng-container>
+    </div>
     <datalist *ngIf="model.dataListId" [id]="model.dataListId">
       <option *ngFor="let dataListItem of model.dataList" [value]="dataListItem"></option>
     </datalist>
     <sv-ng-action-bar *ngIf="model.hasVisibleInputActions"  [model]="model.inputActionsContainer"></sv-ng-action-bar>
   </ng-container> 
-  <div *ngIf="model.isReadOnlyRenderDiv()">{{ value }}</div>
+  <div *ngIf="model.isReadOnlyRenderDiv()">{{ model.inputValue }}</div>
 </div>
+<ng-template #textInput>
+  <input #inputElement [style]="model.inputStyle" [class]="model.getControlClass()" [attr.list]="model.dataListId" (click)="model.readOnlyBlocker($event)" (pointerdown)="model.readOnlyBlocker($event)" 
+  (change)="model.onChange($event)" [value]="value" [disabled]="model.isDisabledAttr" [type]="model.inputType" [id]="model.inputId" [attr.placeholder]="model.renderedPlaceholder"
+  (keyup)="model.onKeyUp($event)" (keydown)="model.onKeyDown($event)" (blur)="blur($event)" (focus)="model.onFocus($event)" (compositionupdate)="model.onCompositionUpdate($event)" 
+  [attr.size] = "model.renderedInputSize" [attr.maxlength]= "model.getMaxLength()" [attr.min]="model.renderedMin" [readonly]="model.isReadOnlyAttr"
+  [attr.max]="model.renderedMax" [attr.step]="model.renderedStep" [attr.max]="model.renderedMax" [attr.aria-required]="model.a11y_input_ariaRequired"
+  [attr.aria-label]="model.a11y_input_ariaLabel" [attr.aria-labelledby]="model.a11y_input_ariaLabelledBy" [attr.aria-describedby]="model.a11y_input_ariaDescribedBy"[attr.aria-invalid]="model.a11y_input_ariaInvalid" [attr.aria-errormessage]="model.a11y_input_ariaErrormessage" [attr.autocomplete]="model.autocomplete"/>
+</ng-template>

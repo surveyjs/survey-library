@@ -2,8 +2,9 @@ import type { ISurvey, ISurveyImpl } from "../base-interfaces";
 import type { PanelModelBase } from "../panel";
 import type { Question } from "../question";
 import { Helpers } from "../helpers";
-import { getDataNestingKey } from "./data-nesting-key";
+import { getDataNestingKey, getValueNameKey } from "./data-nesting-key";
 import { PanelDataScope, getDataScopeHost, getRecordDataScope } from "./panel-data-scope";
+import { readQuestionsOnKeyChange } from "./survey-root-data-scope";
 
 // Where a container is for nested data: "survey" - on the survey's data; "record" - inside a dynamic panel's or a
 // detail panel's record, at any depth; "template" - inside a records template, where the key applies to the records
@@ -93,7 +94,7 @@ export class ContainerDataNesting {
     if (!!this.scope) return true;
     // Inside a record a panel with valueName gets a scope under "none" too: the survey's dataNesting changes
     // reach no panel inside a record, and its key turns on when the mode does.
-    return place === "record" ? !!container.valueName : !!this.getKeyAt(place, container.valueName, container.name);
+    return place === "record" ? !!getValueNameKey(container.valueName) : !!this.getKeyAt(place, container.valueName, container.name);
   }
   public onKeyChanged(impl: ISurveyImpl): void {
     const prevKey = this.attachedKey;
@@ -102,7 +103,7 @@ export class ContainerDataNesting {
     const root = getDataScopeHost(this.container.survey)?.getRootDataScope();
     const record = this.place === "record" ? getRecordDataScope(this.container.data) : null;
     if (!record) {
-      root?.dataScopeChanged(this.container);
+      root?.dataScopeChanged(this.container, prevKey !== this.attachedKey);
       return;
     }
     // The instances the key touches: the record item's (the root's is dropped too, at no cost: no walk of the pages
@@ -110,18 +111,21 @@ export class ContainerDataNesting {
     root?.dataScopeKeysChanged(this.container);
     if (prevKey !== this.attachedKey) {
       // The survey's indexes do not hold a record's questions: they read the record again.
-      record.updateValuesFromData();
+      readQuestionsOnKeyChange(this.container.questions, () => record.updateValuesFromData());
     }
   }
   // The key may have changed (the valueName, the name, the survey's dataNesting): the data does not move
   // ("Limitations" in docs/design-survey-nested-data.md).
-  public updateAttachment(impl: ISurveyImpl): void {
+  // Whether the key changed.
+  public updateAttachment(impl: ISurveyImpl): boolean {
     const prevImpl = this.getScope() || impl;
+    const prevKey = this.attachedKey;
     const elementsImpl = this.attach(impl);
     if (elementsImpl !== prevImpl) {
       this.container.elements.forEach(el => el.setSurveyImpl(elementsImpl));
     }
     this.elementsAttached();
+    return prevKey !== this.attachedKey;
   }
   // The elements may have changed while the container was elsewhere or held no data, its parent may be another
   // scope, and a read during the attach saw only some of them: the instance is built again on its next read.

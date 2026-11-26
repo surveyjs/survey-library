@@ -107,7 +107,7 @@ export class DataKeyHash<T = ISurveyDataElement> {
   // The list as stored, or a shared empty one: callers only read it.
   public get(key: string, caseInsensitive?: boolean): Array<T> {
     if (!key) return noElements;
-    return (caseInsensitive ? this.lower[key.toLowerCase()] : this.exact[key]) || noElements;
+    return (caseInsensitive ? this.lower[String(key).toLowerCase()] : this.exact[key]) || noElements;
   }
   private static addTo<T>(hash: HashTable<Array<T>>, key: string, el: T): boolean {
     const list = hash[key];

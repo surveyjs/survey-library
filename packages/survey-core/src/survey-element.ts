@@ -52,7 +52,8 @@ export function getReadOnlyModePropertyInfo(): any {
 }
 export function makeNameValid(str: string): string {
   if (!str) return str;
-  str = str.trim().replace(/[\{\}]+/g, "");
+  // A number is a valid name: the Creator's undo sets back a numeric value loaded from JSON
+  str = String(str).trim().replace(/[\{\}]+/g, "");
   while(!!str && str[0] === settings.expressionDisableConversionChar) {
     str = str.substring(1);
   }

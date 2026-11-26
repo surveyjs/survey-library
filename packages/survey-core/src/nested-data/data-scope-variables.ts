@@ -42,6 +42,7 @@ function isItemVariable(name: string): boolean {
 export function getQuestionByVariable(survey: SurveyModel, name: string, context?: Base): IExpressionVariableInfo {
   let owner: any = context || survey;
   if (!name || typeof owner.getValueGetterContext !== "function") return null;
+  name = String(name);
   if (!(owner instanceof ItemValue && isItemVariable(name))) owner = getContextOwner(owner) || owner;
   const info = new ValueGetter().getQuestionInfo(name, getMetadataValueGetterContext(owner));
   const q = <Question>info?.obj;

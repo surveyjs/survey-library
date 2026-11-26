@@ -20,6 +20,14 @@ export interface IValueWrite {
   questionName?: string;
   writer?: Question;
 }
+/* A key change: read makes the questions read their values again (the data does not move), and a default applies
+   where one of rekeyed - the questions whose key changed - now reads none. As on an attach (onSetData): asked
+   before the read, not in design mode, and not for a value set or cleared directly. */
+export function readQuestionsOnKeyChange(rekeyed: Array<Question>, read: () => void): void {
+  const defaults = rekeyed.filter(q => !q.isDesignMode && !!q.survey && !q.isLoadingFromJson && q["canApplyDefaultValue"]());
+  read();
+  defaults.forEach(q => q.updateValueWithDefaults());
+}
 export function updateQuestionsFromData(questions: Array<Question>, clearData: boolean): void {
   questions.forEach(q => {
     const data = q.getValueScope();
@@ -155,9 +163,11 @@ export class SurveyRootDataScope extends DataKeysScope {
   }
   // A container's key or the survey's dataNesting (no panel) changed: the containers whose key changed
   // re-attach their elements, and the values of the questions follow. The data does not move.
-  public dataScopeChanged(panel?: PanelModelBase): void {
+  // isKeyChanged: whether panel's own key changed (a rename that keeps its valueName key does not change it).
+  public dataScopeChanged(panel?: PanelModelBase, isKeyChanged: boolean = true): void {
+    let rekeyed: Array<PanelModelBase> = !!panel && isKeyChanged ? [panel] : [];
     if (!panel) {
-      this.updateDataScopeAttachments();
+      rekeyed = this.updateDataScopeAttachments();
       // The panels inside a record are not attached again: a records question builds its objects' instances again.
       this.host.getAllQuestions(false, true).forEach(q => (<any>q).resetDataKeyIndexes?.());
       this.resetDataKeyIndex();
@@ -165,12 +175,18 @@ export class SurveyRootDataScope extends DataKeysScope {
       this.dataScopeKeysChanged(panel);
     }
     if (!this.isUsedValue || this.host.isLoadingFromJson) return;
-    updateQuestionsFromData(!!panel ? panel.questions : this.host.getAllQuestions(), false);
+    const questions = !!panel ? panel.questions : this.host.getAllQuestions();
+    const rekeyedQuestions = new Set<Question>();
+    rekeyed.forEach(container => container.questions.forEach(q => rekeyedQuestions.add(q)));
+    readQuestionsOnKeyChange(Array.from(rekeyedQuestions), () => updateQuestionsFromData(questions, false));
   }
-  private updateDataScopeAttachments(): void {
-    this.forEachPagePanel(panel => panel.updateDataScopeAttachment());
+  // The containers whose key changed.
+  private updateDataScopeAttachments(): Array<PanelModelBase> {
+    const rekeyed: Array<PanelModelBase> = [];
+    this.forEachPagePanel(panel => { if (panel.updateDataScopeAttachment()) rekeyed.push(panel); });
     // Built again after the whole walk: a read while it went down saw a panel deeper in that was not attached yet.
     this.forEachPagePanel(panel => panel.getDataScope()?.resetDataKeyIndex());
+    return rekeyed;
   }
   // The pages and every panel inside them, a container before the panels inside it.
   private forEachPagePanel(callback: (panel: PanelModelBase) => void): void {

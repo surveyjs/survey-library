@@ -554,8 +554,7 @@ export class PanelModelBase extends SurveyElement<Question>
     return this.containerNesting.getKeyFor(valueName, name);
   }
   protected getDataKeyFor(valueName: string, name: string): string {
-    // A valueName loaded from JSON may be a number (onSettingValue does not run while loading)
-    return this.getDataNestingKeyFor(!!valueName ? String(valueName) : valueName, name);
+    return this.getDataNestingKeyFor(valueName, name);
   }
   // The key a panel inside a record's template (a dynamic panel's template, a matrix's detail panel) nests
   // under in the records built from it, whatever the template is attached to; "" when it does not.
@@ -614,9 +613,10 @@ export class PanelModelBase extends SurveyElement<Question>
   }
   // The key may have changed (valueName, name, the survey's dataNesting): a container that starts to nest gets its
   // scope and re-attaches its elements. The data does not move ("Limitations" in docs/design-survey-nested-data.md).
-  public updateDataScopeAttachment(): void {
-    if (!this.surveyImpl) return;
-    this.containerNesting.updateAttachment(this.surveyImpl);
+  // Whether the key changed.
+  public updateDataScopeAttachment(): boolean {
+    if (!this.surveyImpl) return false;
+    return this.containerNesting.updateAttachment(this.surveyImpl);
   }
   endLoadingFromJson(): void {
     super.endLoadingFromJson();

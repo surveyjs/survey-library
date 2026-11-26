@@ -718,12 +718,8 @@ export abstract class QuestionCustomModelBase extends Question
     if (this.valueToDataCallback) {
       valueForSurvey = this.valueToDataCallback(valueForSurvey);
     }
-    this.data.setValue(
-      newName,
-      valueForSurvey,
-      locNotification,
-      allowNotifyValueChanged
-    );
+    // The custom question is the writer: inside a nesting container the survey reports it, not a lookup by name.
+    this.data.setValue(newName, valueForSurvey, locNotification, allowNotifyValueChanged, this);
     this.updateIsAnswered();
     this.updateElementCss();
   }

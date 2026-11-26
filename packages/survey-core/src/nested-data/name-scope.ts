@@ -91,6 +91,8 @@ class ElementsNameScope implements INameScope {
 // to right, into a path of names.
 export function findElementInNameScope(scope: INameScope, name: string, isKind: ElementKind, caseInsensitive?: boolean, exactFirst?: boolean): any {
   if (!name) return null;
+  // A caller may pass a number: a name loaded from JSON may be one
+  name = String(name);
   const res = scope.findOwnElement(name, isKind, caseInsensitive, exactFirst);
   if (!!res) return res;
   let pos = name.indexOf(".");

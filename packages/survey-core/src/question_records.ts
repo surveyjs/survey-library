@@ -812,7 +812,6 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      found again by a reload - keeps -1: it is being disposed. */
   protected remapBuiltItems(remap: (index: number) => number): void {
     this.forEachItem((item: QuestionRecordItem): void => {
-      if (!isRecordItem(item)) return;
       const from = this.getBuiltRecordIndex(item);
       if (from > -1) {
         this.setBuiltRecordIndex(item, remap(from));
@@ -823,12 +822,13 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   public resetDataKeyIndexes(): void {
     this.forEachItem((item: QuestionRecordItem): void => item.resetDataKeyIndexes());
   }
-  // The objects in created order, up to the first position getItem answers none for.
+  /* The objects in created order, up to the first position getItem answers none for. A position whose
+     data is no record item (the design-mode template panel, see isRecordItem) is skipped. */
   private forEachItem(func: (item: QuestionRecordItem, position: number) => void): void {
     for (let i = 0; ; i++) {
       const item = this.getItem(i);
       if (!item) return;
-      func(item, i);
+      if (isRecordItem(item)) func(item, i);
     }
   }
   // The same walk, stopped at the first object func answers true for: whether there is one.
@@ -836,7 +836,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     for (let i = 0; ; i++) {
       const item = this.getItem(i);
       if (!item) return false;
-      if (func(item)) return true;
+      if (isRecordItem(item) && func(item)) return true;
     }
   }
   /* The records of indexes, each with the object that holds it when it has one: the value-level
@@ -1834,9 +1834,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     if (group[0] !== this) return false;
     const parts = group.map((question: QuestionRecordsModel): IRecordExpressionFields => {
       const built = new Set<number>();
-      question.forEachItem((item: QuestionRecordItem): void => {
-        if (isRecordItem(item)) built.add(question.getBuiltRecordIndex(item));
-      });
+      question.forEachItem((item: QuestionRecordItem): void => { built.add(question.getBuiltRecordIndex(item)); });
       return { question: question, questions: question.getRecordExpressionFieldQuestions(), built: built };
     });
     const runners = new Map<string, ExpressionRunner>();
@@ -2045,7 +2043,6 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   private forEachBuiltRecordItem(func: (key: any, item: QuestionRecordItem) => void): void {
     const source = this.recordsSource;
     this.forEachItem((item: QuestionRecordItem): void => {
-      if (!isRecordItem(item)) return;
       const index = this.getBuiltRecordIndex(item);
       if (index > -1) func(source["getRecordStateKey"](index, undefined), item);
     });

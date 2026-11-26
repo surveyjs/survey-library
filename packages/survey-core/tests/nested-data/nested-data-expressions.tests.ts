@@ -557,6 +557,117 @@ describe("nested data expressions: changed keys", () => {
   });
 });
 
+describe("nested data expressions: an inner question's conditions on its own value", () => {
+  const selfElements = (): Array<any> => [
+    { type: "text", name: "q1", visibleIf: "{self} != 3" },
+    { type: "text", name: "q2", enableIf: "{self} != 2" },
+    { type: "text", name: "q3", requiredIf: "{self} = 1" },
+    { type: "text", name: "q4", valueName: "v4", visibleIf: "{self} != 3" },
+    { type: "panel", name: "inner", valueName: "details", elements: [
+      { type: "text", name: "q5", visibleIf: "{self} != 3" }
+    ] }
+  ];
+  const checkSelfConditions = (survey: SurveyModel, getQuestion: (name: string) => any, other: () => void): void => {
+    const q1 = getQuestion("q1");
+    const q2 = getQuestion("q2");
+    const q3 = getQuestion("q3");
+    const q4 = getQuestion("q4");
+    const q5 = getQuestion("q5");
+    expect(q1.isVisible, "q1 is visible on load").toBe(true);
+    expect(q2.isReadOnly, "q2 is enabled on load").toBe(false);
+    expect(q3.isRequired, "q3 is not required on load").toBe(false);
+    q1.value = 3;
+    expect(q1.isVisible, "q1 = 3").toBe(false);
+    q1.value = 1;
+    expect(q1.isVisible, "q1 = 1").toBe(true);
+    q2.value = 2;
+    expect(q2.isReadOnly, "q2 = 2").toBe(true);
+    q2.value = 1;
+    expect(q2.isReadOnly, "q2 = 1").toBe(false);
+    q3.value = 1;
+    expect(q3.isRequired, "q3 = 1").toBe(true);
+    other();
+    expect(q3.isRequired, "a change of another question keeps q3 required").toBe(true);
+    q3.value = 2;
+    expect(q3.isRequired, "q3 = 2").toBe(false);
+    q4.value = 3;
+    expect(q4.isVisible, "q4 (an inner valueName) = 3").toBe(false);
+    q4.value = 1;
+    expect(q4.isVisible, "q4 = 1").toBe(true);
+    q5.value = 3;
+    expect(q5.isVisible, "q5 (inside a nested container) = 3").toBe(false);
+    q5.value = 1;
+    expect(q5.isVisible, "q5 = 1").toBe(true);
+  };
+  test("an inner question's visibleIf, enableIf and requiredIf with {self} run when its value changes", () => {
+    const survey = new SurveyModel({ dataNesting: "auto", elements: [
+      { type: "panel", name: "panel1", valueName: "address", elements: selfElements() },
+      { type: "text", name: "other" }
+    ] });
+    checkSelfConditions(survey, name => survey.getQuestionByName(name === "q5" ? "panel1.inner.q5" : "panel1." + name),
+      () => survey.setValue("other", "a"));
+    expect(survey.data).toEqual({ other: "a", address: { q1: 1, q2: 1, q3: 2, v4: 1, details: { q5: 1 } } });
+  });
+  test("{self} of a question inside a nesting panel of a dynamic panel record", () => {
+    const survey = new SurveyModel({ dataNesting: "auto", elements: [
+      { type: "paneldynamic", name: "dp", panelCount: 1, templateElements: [
+        { type: "panel", name: "panel1", valueName: "address", elements: selfElements() },
+        { type: "text", name: "other" }
+      ] }
+    ] });
+    const panel = (<QuestionPanelDynamicModel>survey.getQuestionByName("dp")).panels[0];
+    checkSelfConditions(survey, name => panel.getQuestionByName(name),
+      () => panel.getQuestionByName("other").value = "a");
+    expect(survey.data).toEqual({ dp: [{ other: "a", address: { q1: 1, q2: 1, q3: 2, v4: 1, details: { q5: 1 } } }] });
+  });
+  test("{self} of a question inside a nesting panel of a matrix detail panel", () => {
+    const survey = new SurveyModel({ dataNesting: "auto", elements: [
+      { type: "matrixdynamic", name: "m", rowCount: 1, detailPanelMode: "underRow", columns: [{ name: "col1" }],
+        detailElements: [
+          { type: "panel", name: "panel1", valueName: "address", elements: selfElements() },
+          { type: "text", name: "other" }
+        ] }
+    ] });
+    const row = (<QuestionMatrixDynamicModel>survey.getQuestionByName("m")).visibleRows[0];
+    row.showDetailPanel();
+    const panel = row.detailPanel;
+    checkSelfConditions(survey, name => panel.getQuestionByName(name),
+      () => panel.getQuestionByName("other").value = "a");
+    expect(survey.data).toEqual({ m: [{ other: "a", address: { q1: 1, q2: 1, q3: 2, v4: 1, details: { q5: 1 } } }] });
+  });
+  test("a matrix row's visibleIf inside a nesting panel of a dynamic panel record or a matrix detail panel follows the matrix value", () => {
+    const nestedMatrix = (): any => ({ type: "panel", name: "panel1", valueName: "address", elements: [
+      { type: "matrix", name: "m", rows: ["r1", { value: "r2", visibleIf: "{r1} = 'c1'" }], columns: ["c1", "c2"] }
+    ] });
+    const survey = new SurveyModel({ dataNesting: "auto", elements: [
+      { type: "paneldynamic", name: "dp", panelCount: 1, templateElements: [nestedMatrix()] },
+      { type: "matrixdynamic", name: "md", rowCount: 1, detailPanelMode: "underRow", columns: [{ name: "col1" }],
+        detailElements: [nestedMatrix()] }
+    ] });
+    const row = (<QuestionMatrixDynamicModel>survey.getQuestionByName("md")).visibleRows[0];
+    row.showDetailPanel();
+    const matrices: Array<any> = [
+      (<QuestionPanelDynamicModel>survey.getQuestionByName("dp")).panels[0].getQuestionByName("m"),
+      row.detailPanel.getQuestionByName("m")
+    ];
+    matrices.forEach((m, index) => {
+      expect(m.visibleRows.length, "matrix " + index + " on load").toBe(1);
+      m.value = { r1: "c1" };
+      expect(m.visibleRows.length, "matrix " + index + ", r1 = c1").toBe(2);
+      m.value = { r1: "c2" };
+      expect(m.visibleRows.length, "matrix " + index + ", r1 = c2").toBe(1);
+    });
+    expect(survey.data).toEqual({ dp: [{ address: { m: { r1: "c2" } } }], md: [{ address: { m: { r1: "c2" } } }] });
+  });
+  test("dataNesting none: {self} of a question inside a panel with a valueName is unchanged", () => {
+    const survey = new SurveyModel({ dataNesting: "none", elements: [
+      { type: "panel", name: "panel1", valueName: "address", elements: selfElements() },
+      { type: "text", name: "other" }
+    ] });
+    checkSelfConditions(survey, name => survey.getQuestionByName(name), () => survey.setValue("other", "a"));
+    expect(survey.data).toEqual({ other: "a", q1: 1, q2: 1, q3: 2, v4: 1, q5: 1 });
+  });
+});
 describe("nested data expressions: getFilteredValues (F16)", () => {
   test("an inner checkbox with valuePropertyName writes its filtered value inside the object", () => {
     const survey = new SurveyModel({ dataNesting: "auto", elements: [

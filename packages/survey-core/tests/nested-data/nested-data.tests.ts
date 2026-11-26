@@ -606,6 +606,42 @@ describe("nested data: survey modes", () => {
     survey.getQuestionByName("panel1.street").value = "z";
     expect(survey.data).toEqual({ address: { street: "z" }, step2: { q2: "y" } });
   });
+  test("lazy rendering: a nesting panel keeps its questions' values and data paths once its rows render", () => {
+    const survey = new SurveyModel({ dataNesting: "auto", elements: [
+      { type: "text", name: "q0" },
+      { type: "text", name: "q1" },
+      { type: "panel", name: "panel1", valueName: "address", elements: [
+        { type: "text", name: "street" },
+        { type: "text", name: "city" },
+        { type: "panel", name: "inner", valueName: "details", elements: [{ type: "text", name: "zip" }] }
+      ] }
+    ] });
+    // The rows are built again when lazy rendering turns on, so the batch size goes first
+    survey.lazyRenderFirstBatchSize = 1;
+    survey.lazyRenderEnabled = true;
+    survey.data = { q0: "a", address: { street: "s", details: { zip: "z" } } };
+    const page = survey.pages[0];
+    const rows = page.getAllRows();
+    // A row that holds a panel renders at once, as without nesting; the question rows inside it wait
+    const questionRows = rows.filter(row => row.panel !== page && !row.elements[0].isPanel);
+    expect(rows[0].isNeedRender, "the first page row renders").toBe(true);
+    expect(rows[1].isNeedRender, "the second page row waits").toBe(false);
+    expect(questionRows.length, "the question rows inside the nesting panel and its inner panel").toBe(3);
+    questionRows.forEach((row, index) => expect(row.isNeedRender, "question row " + index + " waits").toBe(false));
+    const street = survey.getQuestionByName("panel1.street");
+    const city = survey.getQuestionByName("panel1.city");
+    const zip = survey.getQuestionByName("panel1.inner.zip");
+    expect(street.value, "street before render").toBe("s");
+    expect(zip.value, "zip before render").toBe("z");
+    rows.forEach(row => row.isNeedRender = true);
+    expect(street.value, "street").toBe("s");
+    expect(zip.value, "zip").toBe("z");
+    expect(street.getDataPath()).toEqual(["address", "street"]);
+    expect(zip.getDataPath()).toEqual(["address", "details", "zip"]);
+    city.value = "c";
+    zip.value = "z2";
+    expect(survey.data).toEqual({ q0: "a", address: { street: "s", city: "c", details: { zip: "z2" } } });
+  });
 });
 
 describe("nested data: the json's order, code writes and auto-advance", () => {

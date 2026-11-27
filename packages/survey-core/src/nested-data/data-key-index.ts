@@ -1,5 +1,6 @@
 import type { ISurveyDataElement } from "../base-interfaces";
-import type { Question } from "../question";
+import type { Question, IQuestionPlainData } from "../question";
+import type { IPlainDataOptions } from "../interfaces/serialization-interfaces";
 import type { PanelDataScope } from "./panel-data-scope";
 import type { PanelModelBase } from "../panel";
 import type { ElementIndex } from "./element-index";
@@ -74,6 +75,24 @@ export function forEachChoicePanel(el: any, callback: (panel: PanelModelBase) =>
   if (typeof select.supportElementsInChoice !== "function" || !select.supportElementsInChoice()) return;
   select.getPanels().forEach((panel: PanelModelBase): void => {
     if ((panel.data || null) === (el.data || null)) callback(panel);
+  });
+}
+
+/* The plain data item of a question, then the items of its shown choice panels' questions, each right after its
+   select question. Only the panels of selected choices: a deselected choice's value, kept until clearInvisibleValues
+   clears it, is not listed. Only for a question whose choice panels' values are not survey keys: inside a nesting
+   container or a record. At the top level they stay extra data keys of SurveyModel.getPlainData. */
+export function addPlainDataWithChoicePanels(question: Question, options: IPlainDataOptions, res: Array<IQuestionPlainData>): void {
+  const item = question.getPlainData(options);
+  if (!!item) res.push(item);
+  // The choice panels of forEachChoicePanel: a custom question's are its content question's, a matrix cell's stay on
+  // the survey.
+  const select: any = (<any>question).contentQuestion || question;
+  if (typeof select.supportElementsInChoice !== "function" || !select.supportElementsInChoice()) return;
+  select.choices.forEach((choice: any): void => {
+    const panel: PanelModelBase = choice.createdPanel;
+    if (!panel || !choice.isPanelShowing || (panel.data || null) !== (question.data || null)) return;
+    panel.questions.forEach((q: Question): void => addPlainDataWithChoicePanels(q, options, res));
   });
 }
 

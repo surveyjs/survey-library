@@ -44,6 +44,7 @@ import {
   IRecordCountNames, getRecordCountNamesOf, getRecordViewProperties, addRecordGetter
 } from "./question_records";
 import { deleteObjectPaths } from "./nested-data/data-object-utils";
+import { addPlainDataWithChoicePanels } from "./nested-data/data-key-index";
 
 export class PanelDynamicItemGetterContext extends QuestionRecordItemGetterContext {
   protected getNextName(): string {
@@ -3559,9 +3560,13 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       /* The panels of the page, as decided: the matrix gives every visible record (createRecordPlainData is
          shared). Kept per type: a panel record off the page would need its panel built to give the plain
          data of its questions, and the decision was not to build one for it. */
-      questionPlainData.data = this.panels.map((panel: PanelModel, index: number) =>
-        this.createRecordPlainData(panel.name || index, panel.title || "Panel", panel.getValue(), panel.getValue(),
-          panel.questions.map((question: Question) => question.getPlainData(options)), panel, options));
+      questionPlainData.data = this.panels.map((panel: PanelModel, index: number) => {
+        // A choice panel's values are keys of the record: its questions are listed after their select question.
+        const data: Array<IQuestionPlainData> = [];
+        panel.questions.forEach((question: Question) => addPlainDataWithChoicePanels(question, options, data));
+        return this.createRecordPlainData(panel.name || index, panel.title || "Panel", panel.getValue(), panel.getValue(),
+          data, panel, options);
+      });
       questionPlainData.data = questionPlainData.data.concat(prevData);
     }
     return questionPlainData;

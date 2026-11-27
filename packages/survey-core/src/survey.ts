@@ -102,7 +102,7 @@ import { QuestionFileModel } from "./question_file";
 import { QuestionMultipleTextModel } from "./question_multipletext";
 import { getActiveDataScope, getTextElementDataScope } from "./nested-data/panel-data-scope";
 import type { IDataScope, IDataKeyLevel } from "./nested-data/data-key-index";
-import { forEachUnknownKey } from "./nested-data/data-key-index";
+import { forEachUnknownKey, addPlainDataWithChoicePanels } from "./nested-data/data-key-index";
 import { isContainerObjectKept, setValueByPath } from "./nested-data/data-object-utils";
 import { SurveyRootDataScope, IValueWrite, updateQuestionsFromData } from "./nested-data/survey-root-data-scope";
 import { ElementIndex } from "./nested-data/element-index";
@@ -4038,12 +4038,18 @@ export class SurveyModel extends SurveyElementCore
     const result: Array<IQuestionPlainData> = [];
     const questionValueNames: Array<string> = [];
     this.getAllQuestions().forEach((question) => {
-      var resultItem = (<Question>question).getPlainData(options);
-      if (!!resultItem) {
-        result.push(resultItem);
-        // The first key of its data path: an inner question's is its container's key, never an extra item.
-        questionValueNames.push(question.getDataPath()[0]);
+      const dataPath = question.getDataPath();
+      const count = result.length;
+      // Inside a nesting container a choice panel's values are the container's keys, not extra items: its questions
+      // are listed after their select question.
+      if (dataPath.length > 1) {
+        addPlainDataWithChoicePanels(question, options, result);
+      } else {
+        const resultItem = (<Question>question).getPlainData(options);
+        if (!!resultItem) result.push(resultItem);
       }
+      // The first key of its data path: an inner question's is its container's key, never an extra item.
+      if (result.length > count) questionValueNames.push(dataPath[0]);
     });
     if (!!options.includeValues) {
       const keys = this.getValuesKeys();

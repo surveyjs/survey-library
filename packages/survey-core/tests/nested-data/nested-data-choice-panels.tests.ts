@@ -312,3 +312,87 @@ describe("nested data: a choice panel in the select question's scope, the review
     }
   });
 });
+
+describe("a choice panel's questions in getPlainData", () => {
+  // "path" for an item without getQuestion, "path*" for an item that gives its question
+  const walk = (items: Array<any>, path: string = "", res: Array<string> = []): Array<string> => {
+    (items || []).forEach(item => {
+      const itemPath = path + item.name;
+      res.push(itemPath + (typeof item.getQuestion === "function" ? "*" : ""));
+      walk(item.data, itemPath + "/", res);
+    });
+    return res;
+  };
+  const find = (items: Array<any>, name: string): any => {
+    let res: any = undefined;
+    (items || []).forEach(item => { res = res || (item.name === name ? item : find(item.data, name)); });
+    return res;
+  };
+  const container = (elements: Array<any>): any => ({ type: "panel", name: "p", valueName: "addr", elements: elements });
+  test("at the top level the question's value stays an extra data key", () => {
+    ["none", "auto"].forEach(mode => {
+      const survey = new SurveyModel({ dataNesting: mode, elements: [kind(), sib] });
+      survey.data = { kind: [1], detail: "d", sib: "s" };
+      expect(walk(survey.getPlainData({ includeValues: true })), mode).toEqual(["kind*", "kind/0", "sib*", "detail"]);
+      expect(walk(survey.getPlainData()), mode + ": without includeValues").toEqual(["kind*", "kind/0", "sib*"]);
+    });
+  });
+  test("a container that does not nest keeps the question's value an extra data key", () => {
+    const survey = new SurveyModel({ dataNesting: "none", elements: [container([kind(), sib])] });
+    survey.data = { kind: [1], detail: "d", sib: "s" };
+    expect(walk(survey.getPlainData({ includeValues: true }))).toEqual(["kind*", "kind/0", "sib*", "detail"]);
+  });
+  test("inside a nesting container the question's item follows its select question and gives the question", () => {
+    const survey = new SurveyModel({ dataNesting: "auto", elements: [container([kind(), sib])] });
+    survey.data = { addr: { kind: [1], detail: "d", sib: "s" } };
+    const items = survey.getPlainData({ includeValues: true });
+    expect(walk(items)).toEqual(["kind*", "kind/0", "detail*", "sib*"]);
+    const detail = details(survey)[0];
+    expect(find(items, "detail").getQuestion()).toBe(detail);
+    expect(find(items, "detail").value).toBe("d");
+    expect(walk(survey.getPlainData()), "without includeValues").toEqual(["kind*", "kind/0", "detail*", "sib*"]);
+  });
+  test("inside a nesting container only a selected choice's panel lists its questions; an empty one follows includeEmpty", () => {
+    const survey = new SurveyModel({ dataNesting: "auto", elements: [container([kind(), sib])] });
+    survey.data = { addr: { kind: [1], sib: "s" } };
+    expect(walk(survey.getPlainData({ includeEmpty: true })), "an empty question of a selected choice").toEqual(["kind*", "kind/0", "detail*", "sib*"]);
+    expect(walk(survey.getPlainData({ includeEmpty: false }))).toEqual(["kind*", "kind/0", "sib*"]);
+    survey.data = { addr: { kind: [2], sib: "s" } };
+    expect(walk(survey.getPlainData({ includeEmpty: true })), "a choice not selected").toEqual(["kind*", "kind/0", "sib*"]);
+    survey.data = { addr: { kind: [2], detail: "stale", sib: "s" } };
+    expect(walk(survey.getPlainData({ includeEmpty: false })), "a value kept after the choice was cleared").toEqual(["kind*", "kind/0", "sib*"]);
+  });
+  ["none", "auto"].forEach(mode => {
+    test("in a dynamic panel's record the question's item follows its select question and gives the question (" + mode + ")", () => {
+      const survey = new SurveyModel({ dataNesting: mode, elements: [
+        { type: "paneldynamic", name: "dp", templateElements: [kind(), sib] }
+      ] });
+      survey.data = { dp: [{ kind: [1], detail: "d0", sib: "s" }, { kind: [2] }] };
+      const items = survey.getPlainData({ includeEmpty: false, includeValues: true });
+      expect(walk(items)).toEqual(["dp*", "dp/0", "dp/0/kind*", "dp/0/kind/0", "dp/0/detail*", "dp/0/sib*", "dp/1", "dp/1/kind*", "dp/1/kind/0"]);
+      const record = items[0].data[0];
+      expect(record.data[1].getQuestion()).toBe(details(survey)[0]);
+      expect(record.data[1].value).toBe("d0");
+      expect(walk(survey.getPlainData({ includeEmpty: true })).filter(p => p.indexOf("detail") > -1), "includeEmpty: the second record's choice is not selected").toEqual(["dp/0/detail*"]);
+    });
+  });
+  test("in a nesting container inside a dynamic panel's record", () => {
+    const survey = new SurveyModel({ dataNesting: "auto", elements: [
+      { type: "paneldynamic", name: "dp", templateElements: [container([kind()])] }
+    ] });
+    survey.data = { dp: [{ addr: { kind: [1], detail: "d0" } }] };
+    expect(walk(survey.getPlainData({ includeEmpty: false }))).toEqual(["dp*", "dp/0", "dp/0/kind*", "dp/0/kind/0", "dp/0/detail*"]);
+  });
+  test("a custom question's choice panels inside a nesting container", () => {
+    ComponentCollection.Instance.add({ name: "kindcustom", questionJSON: kind() });
+    try {
+      const survey = new SurveyModel({ dataNesting: "auto", elements: [container([{ type: "kindcustom", name: "kc" }])] });
+      survey.data = { addr: { kc: [1], detail: "d" } };
+      const items = survey.getPlainData({ includeEmpty: false });
+      expect(walk(items).filter(p => p.indexOf("/") < 0)).toEqual(["kc*", "detail*"]);
+      expect(find(items, "detail").value).toBe("d");
+    } finally {
+      ComponentCollection.Instance.clear();
+    }
+  });
+});

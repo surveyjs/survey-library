@@ -257,7 +257,7 @@ export class CollaborationPlugin {
       // (clearInvisibleValues, a trigger), so it is credited to the peer. survey-core
       // raises the cascade first, which keeps the cause above it in a newest-first list.
       this.history.record(this.data.isApplying ? this.applyingFrom : null,
-        encodeValueKey(decoded.name, decoded.isComment), o.value);
+        encodeValueKey(decoded.name, decoded.isComment), o.value, oldValue);
     };
     survey.onValueChanging.add(onValueChanging);
     survey.onValueChanged.add(onValueChanged);

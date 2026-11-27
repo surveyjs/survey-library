@@ -11,7 +11,11 @@ export interface ICommittedEditor {
   top: Question;
   // The key that question's value travels under - its value name, not its `name`: the
   // two differ as soon as a schema sets valueName, and the wire speaks value names.
+  // Inside a nesting container it is the container's key.
   topName: string;
+  // The keys from the value under topName down to the edited question's value: [] for a
+  // top-level question, ["street"] for a composite's field or a container's question.
+  path: Array<string>;
   // The answer itself, or the question's comment / "Other" box.
   field: "value" | "comment";
   text: string;
@@ -45,22 +49,42 @@ function findFocusedEditor(survey: SurveyModel): ICommittedEditor | null {
     node = parent;
     parent = node.parentElement ? node.parentElement.closest(QUESTION_ROOT_SELECTOR) : null;
   }
-  const topName = node.getAttribute("data-name");
-  if (!topName) return null;
-  const top = survey.getQuestionByName(topName);
+  const top = findQuestionOfNode(survey, node);
   if (!top) return null;
 
   const candidates = top.getNestedQuestions(false, true, true);
   for (let i = 0; i < candidates.length; i++) {
     const question: any = candidates[i];
-    if (question.inputId === el.id && question.isDescendantOf("textbase")) {
-      return { question: candidates[i], top: top, topName: top.getValueName(), field: "value", text: el.value };
-    }
-    if (question.commentId === el.id) {
-      return { question: candidates[i], top: top, topName: top.getValueName(), field: "comment", text: el.value };
-    }
+    const field = question.inputId === el.id && question.isDescendantOf("textbase") ? "value"
+      : (question.commentId === el.id ? "comment" : undefined);
+    if (!field) continue;
+    // Inside a nesting container the top question's value is a key of the container's object.
+    const topPath = top.getDataPath();
+    const path = topPath.slice(1);
+    if (question !== top) path.push(question.getValueName());
+    const topName = topPath.length > 1 ? topPath[0] : top.getValueName();
+    return { question: candidates[i], top: top, topName: topName, path: path, field: field, text: el.value };
   }
   return null;
+}
+
+// The question a rendered question root stands for. Its data-name is the question's bare
+// name, which in a nesting mode the survey resolves only for its own questions: an inner
+// question is reached by its path of names, and a bare name may find the survey's
+// namesake. The node's id is the question's renderedId, so it settles which one it is.
+// A node with no id (not drawn by a renderer) is taken by its name, as before.
+export function findQuestionOfNode(survey: SurveyModel, node: Element): Question | null {
+  const name = node.getAttribute("data-name");
+  if (!name) return null;
+  const byName = survey.getQuestionByName(name);
+  const id = node.id;
+  if (!id || (!!byName && byName.renderedId === id)) return byName;
+  // Top-level questions only, so no page is rendered for the walk.
+  const questions = survey.getAllQuestions(false, false, false);
+  for (let i = 0; i < questions.length; i++) {
+    if (questions[i].name === name && questions[i].renderedId === id) return questions[i];
+  }
+  return byName;
 }
 
 // Commits the focused editor's on-screen text into the model.

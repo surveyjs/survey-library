@@ -24,7 +24,8 @@ export function setValueByPath(obj: any, path: Array<string>, value: any, isOwnO
 }
 // Removes the keys at the paths from obj, in place, copying the objects on the way; an object that becomes
 // empty goes too. A path through a value that is no object (an array included) is skipped.
-export function deleteObjectPaths(obj: any, paths: Array<Array<string>>): void {
+// isEmpty: when an object counts as empty; one without keys by default.
+export function deleteObjectPaths(obj: any, paths: Array<Array<string>>, isEmpty?: (obj: any) => boolean): void {
   paths.forEach(path => {
     const objects: Array<any> = [obj];
     let cur = obj;
@@ -36,10 +37,16 @@ export function deleteObjectPaths(obj: any, paths: Array<Array<string>>): void {
     }
     delete cur[path[path.length - 1]];
     for (let i = objects.length - 1; i > 0; i--) {
-      if (Object.keys(objects[i]).length > 0) break;
+      if (!!isEmpty ? !isEmpty(objects[i]) : Object.keys(objects[i]).length > 0) break;
       delete objects[i - 1][path[i - 1]];
     }
   });
+}
+// Removes the value at the path from a record, in place, as a built record object removes a cleared answer: a
+// nesting panel's object on the way that is left empty goes, up to the record, a deep empty one ({ city: "" })
+// too - a record keeps no empty value, whatever keepEmptyValues says.
+export function deleteRecordValueByPath(record: any, path: Array<string>): void {
+  deleteObjectPaths(record, [path], (obj: any): boolean => Helpers.isValueEmpty(obj));
 }
 
 // What a key of an object holds, for keepEmptyValues: "value" a question's value, "comment" a comment key

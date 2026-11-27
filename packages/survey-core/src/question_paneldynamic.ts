@@ -3132,6 +3132,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
        panels around it pass over the record (isRecordInputContainerVisible); the question and the record are its
        parents too (onHiddenContainer).
      - Clearing removes the value name and its comment key, the keys clearValue() removes. A question
+       inside a nesting panel has them inside the panel's object (getRecordAnswerPath). A question
        without an answer is not judged: no condition runs for it.
      - A question that holds records or panels of its own is one question here: cleared whole when it
        is invisible, left as it is otherwise - its own clean-up does not run in a record without an
@@ -3143,21 +3144,22 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     this.decideRecordsVisibility();
     const questions = this.template.questions.filter((q: Question): boolean => this.canRecordQuestionBeCleared(q, reason));
     if (questions.length === 0) return;
+    const paths = questions.map((q: Question): Array<string> => this.getRecordAnswerPath(q));
     const list = this.dataList;
     const isStartPage = !!this.page && this.page.isStartPage;
     const changes = this.collectRecordChangesWithoutObjects(properties, (index: number, record: any, visibility: IRecordElementVisibility): any => {
       // The parents every question of the record has: the question that owns the records and the record.
       const areQuestionAndRecordVisible = this.isVisible && list.isRecordVisible(index);
       let cleared: any;
-      questions.forEach((q: Question): void => {
-        if (!this.hasRecordQuestionAnswer(cleared || record, q.getValueName())) return;
+      questions.forEach((q: Question, i: number): void => {
+        if (!this.hasRecordQuestionAnswer(cleared || record, paths[i])) return;
         const isSelfVisible = visibility.isVisible(q);
         if (isSelfVisible && !list.isRecordVisible(index)) return;
         const isParentVisible = areQuestionAndRecordVisible && this.isRecordInputContainerVisible(visibility, q);
         const canClear = reason === "onHiddenContainer" && !isParentVisible ||
           !(isSelfVisible && isParentVisible) && !isStartPage && !q.hasVisibleValueSharer();
         if (!canClear) return;
-        cleared = this.removeRecordAnswer(record, cleared, q.getValueName());
+        cleared = this.removeRecordAnswer(record, cleared, paths[i]);
       });
       return cleared;
     });

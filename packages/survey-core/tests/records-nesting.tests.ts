@@ -814,3 +814,146 @@ describe("records nesting: the filter settings of a dynamic panel's template", (
     });
   });
 });
+
+/* Under paging only the page has panels: the records without one are cleaned over their stored values. A question
+   inside a nesting panel keeps its answer inside the panel's object, so the clean-up finds it by its path. The
+   unpaged survey gives the expected answer. */
+describe("records nesting: a paged dynamic panel clears hidden answers inside a nesting panel's object", () => {
+  const sixRecords = (create: (i: number) => any): Array<any> => [0, 1, 2, 3, 4, 5].map(create);
+  const showOnThree = (address: (i: number) => any) => (i: number): any => ({ show: i === 3 ? "yes" : "no", address: address(i) });
+  const boxed = (inner: Array<any>, box?: any, extra?: Array<any>): Array<any> => [{ type: "text", name: "show" },
+    Object.assign({ type: "panel", name: "box", valueName: "address", elements: inner }, box || {})].concat(extra || []);
+  const secretIfYes = [{ type: "text", name: "secret", visibleIf: "{panel.show} = 'yes'" }];
+  const secrets = sixRecords(showOnThree((i: number): any => ({ secret: "s" + i })));
+  const onlyThreeKeepsSecret = sixRecords((i: number): any => i === 3 ? { show: "yes", address: { secret: "s3" } } : { show: "no" });
+  const withBilling = (i: number): any => Object.assign(showOnThree((k: number): any => ({ secret: "s" + k }))(i), { billing: { secret: "b" + i } });
+  const completeSurvey = (survey: SurveyModel): void => { survey.completeLastPage(); };
+  const hideTop = (survey: SurveyModel): void => { survey.setValue("top", "hide"); };
+  interface IRun {
+    templateElements: Array<any>;
+    data: Array<any>;
+    survey?: any;
+    act?: (survey: SurveyModel, pd: QuestionPanelDynamicModel) => void;
+    options?: any;
+  }
+  // The value of pd after the survey is built, the panels are read and act runs (a completion by default).
+  const run = (pageSize: number, params: IRun): any => {
+    const json = Object.assign({ dataNesting: "auto", clearInvisibleValues: "onComplete", elements: [{ type: "text", name: "top" },
+      { type: "paneldynamic", name: "pd", pageSize: pageSize, templateElements: params.templateElements }] }, params.survey || {});
+    const survey = new SurveyModel(json, params.options);
+    survey.mergeData({ pd: JSON.parse(JSON.stringify(params.data)) });
+    const pd = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    pd.panels;
+    (params.act || completeSurvey)(survey, pd);
+    return survey.data.pd;
+  };
+  const expectSameAsUnpaged = (params: IRun): any => {
+    const unpaged = run(0, params);
+    expect(run(2, params), "paged equals unpaged").toEqual(unpaged);
+    return unpaged;
+  };
+
+  test("at completion the records without a panel lose a hidden answer inside the object, and the object", () => {
+    expect(expectSameAsUnpaged({ templateElements: boxed(secretIfYes), data: secrets })).toEqual(onlyThreeKeepsSecret);
+  });
+  test("the same survey without nesting gives the same records with flat keys", () => {
+    const flat = sixRecords((i: number): any => ({ show: i === 3 ? "yes" : "no", secret: "s" + i }));
+    expect(expectSameAsUnpaged({ templateElements: boxed(secretIfYes), data: flat, survey: { dataNesting: "none" } }))
+      .toEqual(sixRecords((i: number): any => i === 3 ? { show: "yes", secret: "s3" } : { show: "no" }));
+  });
+  test("a nesting panel hidden by its visibleIf loses its questions' answers", () => {
+    const template = boxed([{ type: "text", name: "secret" }], { visibleIf: "{panel.show} = 'yes'" });
+    expect(expectSameAsUnpaged({ templateElements: template, data: secrets })).toEqual(onlyThreeKeepsSecret);
+  });
+  test("a nesting panel inside a nesting panel: the answer and the objects that become empty go", () => {
+    const template = boxed([{ type: "panel", name: "geoBox", valueName: "geo", elements: secretIfYes }]);
+    const data = sixRecords(showOnThree((i: number): any => ({ geo: { secret: "s" + i } })));
+    expect(expectSameAsUnpaged({ templateElements: template, data: data }))
+      .toEqual(sixRecords((i: number): any => i === 3 ? { show: "yes", address: { geo: { secret: "s3" } } } : { show: "no" }));
+  });
+  test("a question with the same value name in another nesting panel keeps its answer", () => {
+    const template = boxed(secretIfYes, undefined,
+      [{ type: "panel", name: "billingBox", valueName: "billing", elements: [{ type: "text", name: "billingSecret", valueName: "secret" }] }]);
+    expect(expectSameAsUnpaged({ templateElements: template, data: sixRecords(withBilling) }))
+      .toEqual(sixRecords((i: number): any => i === 3 ? { show: "yes", address: { secret: "s3" }, billing: { secret: "b3" } } : { show: "no", billing: { secret: "b" + i } }));
+  });
+  test("a comment inside the object is cleared with its question", () => {
+    const template = boxed([{ type: "dropdown", name: "secret", choices: ["a"], showOtherItem: true, visibleIf: "{panel.show} = 'yes'" }]);
+    const data = sixRecords(showOnThree((i: number): any => ({ secret: "other", "secret-Comment": "c" + i })));
+    expect(expectSameAsUnpaged({ templateElements: template, data: data }))
+      .toEqual(sixRecords((i: number): any => i === 3 ? { show: "yes", address: { secret: "other", "secret-Comment": "c3" } } : { show: "no" }));
+  });
+  test("a key inside the object that no question stores is kept", () => {
+    const data = sixRecords(showOnThree((i: number): any => ({ secret: "s" + i, foo: "f" + i })));
+    expect(expectSameAsUnpaged({ templateElements: boxed(secretIfYes), data: data }))
+      .toEqual(sixRecords((i: number): any => ({ show: i === 3 ? "yes" : "no", address: i === 3 ? { secret: "s3", foo: "f3" } : { foo: "f" + i } })));
+  });
+  [false, true].forEach(isKeepOn => {
+    const keepCase = isKeepOn ? "on" : "off";
+    const options = isKeepOn ? { runtimeSettings: { keepEmptyValues: true } } : undefined;
+    const template = boxed(secretIfYes.concat([{ type: "text", name: "city" }]));
+    test("an object that still has an answer stays, keepEmptyValues " + keepCase, () => {
+      const data = sixRecords(showOnThree((i: number): any => ({ secret: "s" + i, city: "c" + i })));
+      expect(expectSameAsUnpaged({ templateElements: template, data: data, options: options }))
+        .toEqual(sixRecords((i: number): any => ({ show: i === 3 ? "yes" : "no", address: i === 3 ? { secret: "s3", city: "c3" } : { city: "c" + i } })));
+    });
+    test("an object left with empty values only goes, keepEmptyValues " + keepCase, () => {
+      // A record keeps no empty value, as a built panel's nesting panel in a record keeps none (tests/nested-data/nested-data-keep-empty-values.tests.ts).
+      const answer = sixRecords(showOnThree((i: number): any => ({ secret: "s" + i, city: "" })));
+      expect(expectSameAsUnpaged({ templateElements: template, data: answer, options: options }), "#1: an empty answer")
+        .toEqual(sixRecords((i: number): any => i === 3 ? { show: "yes", address: { secret: "s3", city: "" } } : { show: "no" }));
+      const unknown = sixRecords(showOnThree((i: number): any => ({ secret: "s" + i, foo: "" })));
+      expect(expectSameAsUnpaged({ templateElements: boxed(secretIfYes), data: unknown, options: options }), "#2: an empty key no question stores")
+        .toEqual(sixRecords((i: number): any => i === 3 ? { show: "yes", address: { secret: "s3", foo: "" } } : { show: "no" }));
+    });
+  });
+  test("clearInvisibleValues none keeps every answer", () => {
+    expect(expectSameAsUnpaged({ templateElements: boxed(secretIfYes), data: secrets, survey: { clearInvisibleValues: "none" } })).toEqual(secrets);
+  });
+  test("onHidden: a question hidden while the survey runs loses its answer inside the object in every record", () => {
+    const template = boxed([{ type: "text", name: "secret", visibleIf: "{top} != 'hide'" }]);
+    const params: IRun = { templateElements: template, data: secrets, survey: { clearInvisibleValues: "onHidden" }, act: hideTop };
+    const cleared = sixRecords((i: number): any => ({ show: i === 3 ? "yes" : "no" }));
+    expect(expectSameAsUnpaged(params), "#1").toEqual(cleared);
+    // Record 0 leaves the page, with its panel's flags, before the question hides; then the value is assigned from outside.
+    const afterPageMove = Object.assign({}, params, { act: (survey: SurveyModel, pd: QuestionPanelDynamicModel): void => {
+      pd.pageIndex = 1;
+      hideTop(survey);
+    } });
+    expect(expectSameAsUnpaged(afterPageMove), "#2: a record that had a panel").toEqual(cleared);
+    const afterAssignment = Object.assign({}, params, { act: (survey: SurveyModel, pd: QuestionPanelDynamicModel): void => {
+      pd.pageIndex = 1;
+      pd.value = JSON.parse(JSON.stringify(secrets));
+      hideTop(survey);
+    } });
+    expect(expectSameAsUnpaged(afterAssignment), "#3: after an assignment from outside").toEqual(cleared);
+  });
+  test("onHidden: a question with the same value name in another nesting panel keeps its answer", () => {
+    const template = boxed([{ type: "text", name: "secret", visibleIf: "{top} != 'hide'" }], undefined,
+      [{ type: "panel", name: "billingBox", valueName: "billing", elements: [{ type: "text", name: "billingSecret", valueName: "secret", visibleIf: "{top} != 'stop'" }] }]);
+    expect(expectSameAsUnpaged({ templateElements: template, data: sixRecords(withBilling), survey: { clearInvisibleValues: "onHidden" }, act: hideTop }))
+      .toEqual(sixRecords((i: number): any => ({ show: i === 3 ? "yes" : "no", billing: { secret: "b" + i } })));
+  });
+  test("onHiddenContainer: a nesting panel hidden while the survey runs clears its questions' answers in every record", () => {
+    const template = boxed([{ type: "text", name: "secret" }], { visibleIf: "{top} != 'hide'" });
+    expect(expectSameAsUnpaged({ templateElements: template, data: secrets, survey: { clearInvisibleValues: "onHiddenContainer" }, act: hideTop }))
+      .toEqual(sixRecords((i: number): any => ({ show: i === 3 ? "yes" : "no" })));
+  });
+  test("at completion a select question inside the object drops an answer its choices do not have", () => {
+    const data = sixRecords((i: number): any => ({ show: "no", address: { color: i === 3 ? "red" : "blue" } }));
+    const expected = sixRecords((i: number): any => i === 3 ? { show: "no", address: { color: "red" } } : { show: "no" });
+    expect(expectSameAsUnpaged({ templateElements: boxed([{ type: "dropdown", name: "color", choices: ["red"] }]), data: data }), "#1: static choices")
+      .toEqual(expected);
+    const byRecord = boxed([{ type: "dropdown", name: "color", choices: ["red", "blue"], choicesVisibleIf: "{item} = 'red' or {panel.show} = 'yes'" }]);
+    const blueOnFour = sixRecords((i: number): any => ({ show: i === 4 ? "yes" : "no", address: { color: "blue" } }));
+    expect(expectSameAsUnpaged({ templateElements: byRecord, data: blueOnFour }), "#2: choices that depend on the record")
+      .toEqual(sixRecords((i: number): any => i === 4 ? { show: "yes", address: { color: "blue" } } : { show: "no" }));
+  });
+  test("at completion the answer of a choice's question inside the object follows its choice", () => {
+    const template = boxed([{ type: "checkbox", name: "color", choices: ["red", { value: "blue", elements: [{ type: "text", name: "shade" }] }] }]);
+    const data = sixRecords((i: number): any => ({ show: "no", address: i % 2 === 0 ? { color: ["blue"], shade: "dark" + i } : { color: ["green"], shade: "dark" + i } }));
+    const res = expectSameAsUnpaged({ templateElements: template, data: data });
+    expect(res[2], "#1: the choice is selected").toEqual({ show: "no", address: { color: ["blue"], shade: "dark2" } });
+    expect(res[3], "#2: an unknown choice goes with the answer of its question, and the object").toEqual({ show: "no" });
+  });
+});

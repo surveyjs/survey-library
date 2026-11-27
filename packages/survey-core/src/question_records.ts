@@ -42,7 +42,7 @@ import { getElementDataScope, getInnerLevels } from "./nested-data/data-key-inde
 import { RecordKeyLevel, hasRecordDataNesting, hasRecordKeyLevel, isInRecordNestingPanel } from "./nested-data/record-key-level";
 import { PanelDataScopeValueGetterContext, RecordKeyLevelValueGetterContext, updateValueByDataLevel } from "./nested-data/data-scope-contexts";
 import type { IDataLevelFinder } from "./nested-data/data-scope-contexts";
-import { asScopeObject, getValueByPath } from "./nested-data/data-object-utils";
+import { asScopeObject, deleteRecordValueByPath, getValueByPath } from "./nested-data/data-object-utils";
 import { RecordsDataWaits } from "./records/records-data-waits";
 import { HiddenAnswerTracker, IHiddenAnswerTrackerOwner, isHiddenAnswerContainerVisible } from "./records/records-hidden-answers";
 import { IRecordCleanupRunnerOwner, RecordCleanupRunner } from "./records/records-cleanup-runner";
@@ -209,7 +209,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
         onItem?: (index: number, record: any, item: QuestionRecordItem) => void): Array<{ index: number, record: any }> =>
         question.collectRecordChangesWithoutObjects(properties, clean, onItem),
       isRecordInputContainerVisible: (visibility: IRecordElementVisibility, q: Question): boolean => question.isRecordInputContainerVisible(visibility, q),
-      removeRecordAnswer: (record: any, cleared: any, name: string): any => question.removeRecordAnswer(record, cleared, name),
+      getRecordAnswerPath: (q: Question): Array<string> => question.getRecordAnswerPath(q),
+      removeRecordAnswer: (record: any, cleared: any, path: Array<string>): any => question.removeRecordAnswer(record, cleared, path),
       writeRecordChanges: (changes: Array<{ index: number, record: any }>): void => { question.writeRecordChanges(changes); },
       keepsHiddenAnswerStates: (oldCount: number, newCount: number): boolean => question.keepsHiddenAnswerStates(oldCount, newCount),
       forEachBuiltRecordItem: (func: (key: any, item: QuestionRecordItem) => void): void => { question.forEachBuiltRecordItem(func); },
@@ -2047,19 +2048,32 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       if (index > -1) func(source["getRecordStateKey"](index, undefined), item);
     });
   }
-  /* The record without the answer stored under name and its comment, the keys clearValue() removes.
-     cleared: the copy made so far, undefined for none; the result is that copy, made when needed. */
-  protected removeRecordAnswer(record: any, cleared: any, name: string): any {
-    getRecordAnswerKeys(name).forEach((key: string): void => {
-      if ((cleared || record)[key] === undefined) return;
+  /* Where a template input stores its answer in a record: the record keys of the nesting panels around it, up to
+     getRecordInputContainer(), then its value name. */
+  protected getRecordAnswerPath(q: Question): Array<string> {
+    const res = [q.getValueName()];
+    const container = this.getRecordInputContainer();
+    for (let el: any = q.parent; !!el && el !== container && !el.isPage; el = el.parent) {
+      const key = typeof el.getRecordDataNestingKey === "function" ? el.getRecordDataNestingKey() : "";
+      if (!!key) res.unshift(key);
+    }
+    return res;
+  }
+  /* The record without the answer at path (getRecordAnswerPath) and its comment, the keys clearValue() removes; a
+     nesting panel's object left empty goes too, up to the record (deleteRecordValueByPath).
+     cleared: the copy made so far, undefined for none; the result is that copy, made when needed. The objects on
+     the way are copied, never changed. */
+  protected removeRecordAnswer(record: any, cleared: any, path: Array<string>): any {
+    getRecordAnswerPaths(path).forEach((answerPath: Array<string>): void => {
+      if (getValueByPath(cleared || record, answerPath) === undefined) return;
       if (!cleared) cleared = Object.assign({}, record);
-      delete cleared[key];
+      deleteRecordValueByPath(cleared, answerPath);
     });
     return cleared;
   }
   // The record holds an answer of the question: one of the keys removeRecordAnswer removes.
-  protected hasRecordQuestionAnswer(record: any, name: string): boolean {
-    return getRecordAnswerKeys(name).some((key: string): boolean => record[key] !== undefined);
+  protected hasRecordQuestionAnswer(record: any, path: Array<string>): boolean {
+    return getRecordAnswerPaths(path).some((answerPath: Array<string>): boolean => getValueByPath(record, answerPath) !== undefined);
   }
   // The records a clean-up pass changed, written in one batch of the list as the question's own change.
   protected writeRecordChanges(changes: Array<{ index: number, record: any }>): void {
@@ -4951,9 +4965,11 @@ function copyRecords(value: any): any {
 function isRecordItem(item: QuestionRecordItem): boolean {
   return item instanceof QuestionRecordItem;
 }
-// The keys of a question's answer in a record: its value name and its comment key, the keys clearValue() removes.
-function getRecordAnswerKeys(name: string): Array<string> {
-  return [name, Helpers.getCommentKey(name)];
+// The paths of a question's answer in a record: its value name and its comment key, the keys clearValue() removes.
+function getRecordAnswerPaths(path: Array<string>): Array<Array<string>> {
+  const parent = path.slice(0, path.length - 1);
+  const name = path[path.length - 1];
+  return [parent.concat(name), parent.concat(Helpers.getCommentKey(name))];
 }
 /* The choices of such a question come from a request: they are not known here, and a temporary
    object would send it. A file question would download its files. A question that holds records of

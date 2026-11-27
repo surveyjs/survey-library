@@ -258,6 +258,37 @@ describe("nested data path: unknown keys with shared keys (D4)", () => {
   });
 });
 
+// A value under a container key that is not an object is left alone: no check reports or removes it.
+// It is harmless, because the inner questions read nothing from it and the first inner edit replaces it.
+describe("nested data path: a value under a container key that is not an object", () => {
+  test("at the survey root", () => {
+    const json = { dataNesting: "auto", elements: [
+      { type: "panel", name: "outerPanel", valueName: "outer", elements: [{ type: "text", name: "a" }] }
+    ] };
+    const survey = new SurveyModel(json);
+    expect(survey.setData({ outer: "str" }), "setData reports nothing").toEqual([]);
+    const a = survey.getQuestionByName("outerPanel.a");
+    expect(a.value, "the inner question reads nothing").toBeUndefined();
+    survey.clearIncorrectValues(true);
+    expect(survey.data, "clearIncorrectValues(true) keeps it").toEqual({ outer: "str" });
+    a.value = "x";
+    expect(survey.data, "the first inner edit replaces it").toEqual({ outer: { a: "x" } });
+  });
+  test("inside a record of a dynamic panel", () => {
+    const survey = new SurveyModel({ dataNesting: "auto", elements: [{ type: "paneldynamic", name: "pd", templateElements: [
+      { type: "text", name: "k" },
+      { type: "panel", name: "addrPanel", valueName: "address", elements: [{ type: "text", name: "street" }] }
+    ] }] });
+    expect(survey.setData({ pd: [{ k: "1", address: "str" }] }), "setData reports nothing").toEqual([]);
+    const street = (<any>survey.getQuestionByName("pd")).panels[0].getQuestionByName("street");
+    expect(street.value, "the inner question reads nothing").toBeUndefined();
+    survey.clearIncorrectValues(true);
+    expect(survey.data, "clearIncorrectValues(true) keeps it").toEqual({ pd: [{ k: "1", address: "str" }] });
+    street.value = "Main";
+    expect(survey.data, "the first inner edit replaces it").toEqual({ pd: [{ k: "1", address: { street: "Main" } }] });
+  });
+});
+
 describe.each(layouts)("nested data path: a shared value name ($title)", (layout: Layout) => {
   const sharedJson = (extra?: any): any => Object.assign({ dataNesting: "auto", pages: [
     { name: "page1", elements: wrap(layout, [

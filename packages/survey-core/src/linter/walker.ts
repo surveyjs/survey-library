@@ -200,13 +200,16 @@ export function forEachComponentElement(metadata: LintMetadata, elements: any, b
 
 // The field names a composite definition declares. Memoized per definition: the JSON is
 // static, and a survey with many questions of one component type would otherwise walk it
-// once per question.
+// once per question. A panel's valueName keys an object of the composite's value in every
+// dataNesting mode, so a path into the value may start with it ({c.box.w}, {composite.box.w}).
 function getComponentFieldNames(state: WalkState, def: IComponentDef): CIMap<boolean> {
   const cached = state.componentFields.get(def);
   if (cached) return cached;
   const res = new CIMap<boolean>();
   forEachComponentElement(state.metadata, def.elementsJSON, "", el => {
     if (isNonEmptyString(el.name)) res.set(el.name, true);
+    const key = typeof el.type === "string" && isPanel(el.type.toLowerCase()) ? getDataNestingKey("auto", "panel", el.valueName, "") : "";
+    if (!!key) res.set(key, true);
   });
   state.componentFields.set(def, res);
   return res;

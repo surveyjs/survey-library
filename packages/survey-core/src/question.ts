@@ -35,7 +35,7 @@ import { Scope, ValueScope } from "./utils/scope";
 import { IKeyboardHintData, KeyboardHintModel } from "./keyboard-hints";
 import { IsTouch } from "./utils/devices";
 import { isNameScopeMode } from "./nested-data/name-scope";
-import { getRecordDataScope } from "./nested-data/panel-data-scope";
+import { getDataScopeRoot } from "./nested-data/panel-data-scope";
 import { getFilterOperatorChoices, isFilterFieldInReach } from "./filter/filter-field-properties";
 
 export const readOnlyViewEmptyText = "\u2014";
@@ -1232,9 +1232,9 @@ export class Question extends SurveyElement<Question>
     while(!!question) {
       const valueName = question.getValueName();
       if (!!valueName && keys.hasKey(valueName)) return true;
-      // Inside nesting containers the walk goes on from the record item the containers are in (the scopes write
-      // that record's key); at the survey's root the survey reports the inner names itself
-      let data: any = getRecordDataScope(question.data) || question.data;
+      // Inside nesting containers the walk goes on from the record item or the composite the containers are in (the
+      // scopes write that record's or composite's key); at the survey's root the survey reports the inner names itself
+      let data: any = getDataScopeRoot(question.data);
       // A dynamic panel item or a matrix row hands over to the question that holds it. The walk stops
       // at the survey: its data getter builds the whole result object.
       if (!!data && data !== survey && !(data instanceof Question) && data.data instanceof Question) {

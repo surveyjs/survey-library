@@ -31,22 +31,27 @@ export function getTextElementDataScope(el: any): PanelDataScope {
   }
   return !!el && !el.isSurvey ? getActiveDataScope(el.data) : null;
 }
-// The root scope an element's data ends at: a record item (a dynamic panel's item, a matrix row), or
-// null for the survey data.
-export function getRecordDataScope(data: any): ObjectDataScope {
+// The data an element's data ends at below the nesting scopes: the survey, a record item, or a composite question.
+export function getDataScopeRoot(data: any): any {
   while(data instanceof PanelDataScope) {
     data = data.parentData;
   }
-  return data instanceof ObjectDataScope ? data : null;
+  return data;
+}
+// A composite question is its content's data; its content scope holds the keys of its value.
+function getCompositeContentScope(data: any): ObjectDataScope {
+  return !!data && data.isQuestion === true && typeof data.getContentDataScope === "function" ? data.getContentDataScope() : null;
+}
+// The root scope of an object value an element's data ends at: a record item, or a composite's content scope;
+// null for the survey data.
+export function getRootObjectScope(data: any): ObjectDataScope {
+  const root = getDataScopeRoot(data);
+  return root instanceof ObjectDataScope ? root : getCompositeContentScope(root);
 }
 // The scope whose instance holds an element with this data: the nearest active scope, the record item it is
 // inside, or a composite's content scope; null for the root.
 export function getKeyHolderScope(data: any): ObjectDataScope {
-  const active = getActiveDataScope(data);
-  if (!!active) return active;
-  const record = getRecordDataScope(data);
-  if (!!record) return record;
-  return !!data && data.isQuestion === true && typeof data.getContentDataScope === "function" ? data.getContentDataScope() : null;
+  return getActiveDataScope(data) || getRootObjectScope(data);
 }
 // The survey whose keepEmptyValues decides for a value written through data; null inside a record: a record item
 // removes every empty value, so a nesting container or a composite inside one keeps none either.
@@ -225,6 +230,27 @@ export abstract class ObjectDataScope extends DataKeysScope implements INameScop
       }
     });
   }
+  // The names an expression inside a nesting panel reads this scope's objects by ({street}, {address},
+  // {address.street}), at any depth: a write of the scope's object may change any of them.
+  public getNestedDataNames(): Array<string> {
+    const res: Array<string> = [];
+    const add = (scope: PanelDataScope): void => {
+      res.push(scope.key);
+      scope.getDataKeyIndex().elements.forEach((el: ISurveyDataElement): void => {
+        const inner = getElementDataScope(el);
+        if (!!inner) {
+          add(inner);
+        } else {
+          res.push((<Question>el).name, el.getValueName());
+        }
+      });
+    };
+    this.getIndexElements().forEach((el: ISurveyDataElement): void => {
+      const scope = getElementDataScope(el);
+      if (!!scope) add(scope);
+    });
+    return res;
+  }
   public forEachQuestion(callback: (q: Question) => void): void {
     this.getIndexElements().forEach(el => {
       const inner = getElementDataScope(el);
@@ -264,12 +290,12 @@ export class PanelDataScope extends ObjectDataScope implements ISurveyImpl, ISur
   public get parentData(): ISurveyData {
     return !!this.parentImpl ? this.parentImpl.getSurveyData() : null;
   }
-  // The scope whose object holds this scope's key: the nearest active scope above it, or the record item it is
-  // inside; null in the survey data. No panel in a composite gets a scope yet: its parent would be an ObjectDataScope.
+  // The scope whose object holds this scope's key: the nearest active scope above it, the record item it is
+  // inside, or the content scope of the composite it is in; null in the survey data.
   public getParentActiveScope(): ObjectDataScope {
     const data: any = this.parentData;
     if (data instanceof PanelDataScope) return data.isActive ? data : data.getParentActiveScope();
-    return data instanceof ObjectDataScope ? data : null;
+    return data instanceof ObjectDataScope ? data : getCompositeContentScope(data);
   }
   // The scope whose object holds the values of this scope's questions: this one, or the nearest
   // active one above it. Null when the values are keys of the survey data or of a record.
@@ -279,7 +305,8 @@ export class PanelDataScope extends ObjectDataScope implements ISurveyImpl, ISur
     return parent instanceof PanelDataScope ? parent : null;
   }
   // ["page1", "address"]; inside a record from the record (["address"]): a survey path would need the record's
-  // index, which a sort, a filter or a page changes.
+  // index, which a sort, a filter or a page changes. Inside a composite from the composite's value: a write goes
+  // through the composite question.
   public getDataPath(): Array<string> {
     const parent = this.getParentActiveScope();
     const res = parent instanceof PanelDataScope ? parent.getDataPath() : [];

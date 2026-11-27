@@ -35,7 +35,6 @@ import { elementNeverVisibleRule } from "./element-never-visible";
 import { maskMismatchRule } from "./mask-mismatch";
 import { pageEmptyRule } from "./page-empty";
 import { nestingKeyConflictRule } from "./nesting-key-conflict";
-import { nestingIgnoredKeyRule } from "./nesting-ignored-key";
 import { nestingGeneratedKeyRule } from "./nesting-generated-key";
 
 // The run order, which the findings are sorted out of anyway (by path, then rule id): a rule
@@ -79,6 +78,5 @@ export const allRules: Array<ILintRule> = [
   maskMismatchRule,
   pageEmptyRule,
   nestingKeyConflictRule,
-  nestingIgnoredKeyRule,
   nestingGeneratedKeyRule,
 ];

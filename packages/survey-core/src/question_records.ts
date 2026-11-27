@@ -36,7 +36,7 @@ import { Action } from "./actions/action";
 import { ILocalizableOwner, LocalizableString } from "./localizablestring";
 import { ConsoleWarnings } from "./console-warnings";
 import { Scope, ValueScope } from "./utils/scope";
-import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost } from "./nested-data/panel-data-scope";
+import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost, getDataScopeRoot } from "./nested-data/panel-data-scope";
 import { isNameScopeMode } from "./nested-data/name-scope";
 import { getElementDataScope, getInnerLevels } from "./nested-data/data-key-index";
 import { RecordKeyLevel, hasRecordDataNesting, hasRecordKeyLevel, isInRecordNestingPanel } from "./nested-data/record-key-level";
@@ -4539,7 +4539,8 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
     while(!!container) {
       const valueName = typeof container.getValueName === "function" ? container.getValueName() : container.name;
       if (!!valueName && Object.prototype.hasOwnProperty.call(keys, valueName)) return true;
-      let itemData = container.data;
+      // A nesting panel's scope between them stores into the record or the composite that holds it.
+      let itemData = getDataScopeRoot(container.data);
       if (itemData instanceof QuestionRecordItem) {
         itemData = itemData.data;
       }
@@ -4605,28 +4606,10 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
     });
     reset(this.getScopeElements());
   }
-  /* The names an expression inside a nesting panel reads the record's objects by ({street}, {address},
-     {address.street}), at any depth: a write of the record may change any of them. */
+  // A survey where no container ever nested pays nothing: this runs on every expression check of a write.
   public getNestedDataNames(): Array<string> {
-    const res: Array<string> = [];
-    // A survey where no container ever nested pays nothing: this runs on every expression check of a write.
-    if (!getDataScopeHost(this.getSurvey())?.isDataScopeUsed()) return res;
-    const add = (scope: PanelDataScope): void => {
-      res.push(scope.key);
-      scope.getDataKeyIndex().elements.forEach((el: ISurveyDataElement): void => {
-        const inner = getElementDataScope(el);
-        if (!!inner) {
-          add(inner);
-        } else {
-          res.push((<Question>el).name, el.getValueName());
-        }
-      });
-    };
-    this.getIndexElements().forEach((el: ISurveyDataElement): void => {
-      const scope = getElementDataScope(el);
-      if (!!scope) add(scope);
-    });
-    return res;
+    if (!getDataScopeHost(this.getSurvey())?.isDataScopeUsed()) return [];
+    return super.getNestedDataNames();
   }
   public abstract getVariableName(): string;
   protected abstract getQuestionByName(name: string): IQuestion;

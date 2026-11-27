@@ -1,8 +1,9 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, afterEach } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { Serializer } from "../../src/jsonobject";
 import { Base } from "../../src/base";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
+import { ComponentCollection, QuestionCompositeModel } from "../../src/question_custom";
 import { lintSurvey, ILintFinding, ISurveyLintOptions, SurveyLintHintReasons } from "../../src/linter/index";
 import { expectFixSettles } from "./lint-test-helpers";
 
@@ -537,34 +538,7 @@ describe("linter nested data: data keys are compared within one object", () => {
   });
 });
 
-describe("linter nested data: ignored and generated keys", () => {
-  test("a valueName inside a dynamic panel or a detail panel nests: nothing is reported (records nesting 02)", () => {
-    const json: any = {
-      elements: [
-        { type: "paneldynamic", name: "pd", templateElements: [
-          { type: "panel", name: "inner", valueName: "box", elements: [{ type: "text", name: "t" }] },
-        ] },
-        { type: "matrixdynamic", name: "m", detailPanelMode: "underRow", columns: [{ name: "c" }], detailElements: [
-          { type: "panel", name: "det", valueName: "box2", elements: [{ type: "text", name: "d" }] },
-        ] },
-      ],
-    };
-    expect(findingsOf(json, "nesting/ignored-key")).toHaveLength(0);
-    json.dataNesting = "none";
-    expect(findingsOf(json, "nesting/ignored-key"), "\"none\": ignored by the author's choice").toHaveLength(0);
-  });
-  test("a valueName inside a composite definition is ignored: a warning", () => {
-    const options: ISurveyLintOptions = {
-      components: { addr: { elementsJSON: [{ type: "panel", name: "pp", valueName: "box", elements: [{ type: "text", name: "t" }] }] } },
-    };
-    const json: any = { dataNesting: "auto", elements: [{ type: "addr", name: "a1" }] };
-    const findings = findingsOf(json, "nesting/ignored-key", options);
-    expect(brief(findings)).toEqual(["nesting/ignored-key/insideComposite @ components.addr.elementsJSON[0].valueName"]);
-    expect(findings[0].severity).toBe("warning");
-    expect(findings[0].messageData.recordName).toBe("addr");
-    json.dataNesting = "none";
-    expect(findingsOf(json, "nesting/ignored-key", options)).toHaveLength(0);
-  });
+describe("linter nested data: generated keys", () => {
   test("a by-name mode nesting under a generated name: a hint with a fix", () => {
     const json: any = {
       dataNesting: "panel",
@@ -1559,5 +1533,43 @@ describe("linter nested data: a multiple text item's sites run in the survey dat
     expect(isValid(row, "address.z", 1), "{address.z} = 1: not the row's object").toBe(false);
     expectItemRef(row, "z", 1, false);
     expectItemRef(row, "row.z", 1, false);
+  });
+});
+
+describe("linter nested data: runtime parity of a path into a composite's nesting panel", () => {
+  // A panel with valueName in a component's elementsJSON nests in every mode, "none" (the default) included.
+  const elementsJSON = [
+    { type: "text", name: "top" },
+    { type: "panel", name: "inner", valueName: "box", elements: [{ type: "text", name: "w" }] },
+  ];
+  const options: ISurveyLintOptions = { components: { boxed: { elementsJSON: elementsJSON } } };
+  const data = { c: { top: "t", box: { w: "v" } } };
+  afterEach(() => {
+    ComponentCollection.Instance.clear();
+  });
+  test("from the survey, the linter resolves a reference exactly when the runtime gives a value", () => {
+    ComponentCollection.Instance.add({ name: "boxed", elementsJSON: elementsJSON });
+    ["c.box.w", "c.box", "c.top", "c.w", "c.zz"].forEach(ref => {
+      const json = { elements: [{ type: "boxed", name: "c" }], calculatedValues: [{ name: "probe", expression: "{" + ref + "}" }] };
+      const survey = new SurveyModel(json);
+      survey.data = data;
+      const runtime = survey.runExpression("{" + ref + "}");
+      const resolved = findingsOf(json, "reference/unknown", options).length === 0;
+      expect(resolved, ref + " (runtime: " + JSON.stringify(runtime) + ")").toBe(runtime !== undefined && runtime !== null);
+      expectQuestionFound(survey, ref, undefined, resolved);
+    });
+  });
+  test("inside the definition, {composite.box.w} resolves as at runtime", () => {
+    ["composite.box.w", "composite.top", "composite.zz"].forEach(ref => {
+      const def = [{ type: "text", name: "probe", visibleIf: "{" + ref + "} notempty" }].concat(<any>elementsJSON);
+      ComponentCollection.Instance.add({ name: "probed", elementsJSON: def });
+      const json = { elements: [{ type: "probed", name: "c" }] };
+      const survey = new SurveyModel(json);
+      survey.data = data;
+      const probe = (<QuestionCompositeModel>survey.getQuestionByName("c")).contentPanel.getQuestionByName("probe");
+      const resolved = findingsOf(json, "reference/unknown", { components: { probed: { elementsJSON: def } } }).length === 0;
+      expect(resolved, ref).toBe(probe.isVisible);
+      ComponentCollection.Instance.clear();
+    });
   });
 });

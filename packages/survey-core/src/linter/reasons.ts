@@ -60,11 +60,6 @@ export const SurveyLintReasons = Object.freeze({
   "nesting/key-conflict": Object.freeze({
     questionKey: "questionKey",
   }),
-  // nested data: a panel valueName inside a composite question's definition stores nothing: the value stays flat.
-  // See "Limitations" in docs/design-survey-nested-data.md.
-  "nesting/ignored-key": Object.freeze({
-    insideComposite: "insideComposite",
-  }),
   // nested data: a by-name dataNesting mode nests a container under a generated name, or under the
   // name the runtime generates for an unnamed one - a rename leaves the data under the old key
   "nesting/generated-key": Object.freeze({

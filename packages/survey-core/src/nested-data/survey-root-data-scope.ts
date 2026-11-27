@@ -4,7 +4,7 @@ import type { SurveyModel } from "../survey";
 import { ValueGetter } from "../conditions/conditionProcessValue";
 import { Helpers, HashTable } from "../helpers";
 import type { PanelDataScope } from "./panel-data-scope";
-import { DataKeysScope, getRecordDataScope, getKeyHolderScope } from "./panel-data-scope";
+import { DataKeysScope, getRootObjectScope, getKeyHolderScope } from "./panel-data-scope";
 import type { ISurveyDataElement, IElement } from "../base-interfaces";
 import { IDataScope, getElementDataScope, getInnerLevels } from "./data-key-index";
 import { asScopeObject } from "./data-object-utils";
@@ -218,10 +218,11 @@ export class SurveyRootDataScope extends DataKeysScope {
     return res;
   }
   // Every scope at the value scope's data path is asked: two containers that share a key share their object. A
-  // question in a record is looked up at the root: its data path starts at the record, not the survey.
+  // question in a record or a composite is looked up at the root: its data path starts at the record or the
+  // composite's value, not the survey.
   public getQuestionsSharingValue(question: Question): Array<Question> {
     const res: Array<Question> = [];
-    const path = !getRecordDataScope(question.data) ? question.getValueScope().getDataPath() : [];
+    const path = !getRootObjectScope(question.data) ? question.getValueScope().getDataPath() : [];
     let scopes = this.getScopesByPath(path);
     // A container no index reaches (one taken off its page): its own scope holds the value.
     if (scopes.length === 0) scopes = [question.getValueScope()];

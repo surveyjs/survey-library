@@ -4317,7 +4317,7 @@ describe("composite question: content values", () => {
     expect(q.isEmpty()).toBe(true);
     expect(survey.data).toEqual({});
   });
-  test("a content question inside a plain panel is keyed flat; a panel valueName inside a composite is ignored", () => {
+  test("a content question inside a plain panel is keyed flat; a panel valueName inside a composite nests", () => {
     ComponentCollection.Instance.add({
       name: "person",
       elementsJSON: [
@@ -4331,8 +4331,8 @@ describe("composite question: content values", () => {
     content(q, "first").value = "Ann";
     content(q, "last").value = "Lee";
     content(q, "zip").value = "123";
-    expect(survey.data).toEqual({ who: { first: "Ann", last: "Lee", zip: "123" } });
-    survey.data = { who: { last: "Ray", zip: "9" } };
+    expect(survey.data).toEqual({ who: { first: "Ann", last: "Lee", home: { zip: "123" } } });
+    survey.data = { who: { last: "Ray", home: { zip: "9" } } };
     expect(content(q, "first").isEmpty()).toBe(true);
     expect(content(q, "last").value).toBe("Ray");
     expect(content(q, "zip").value).toBe("9");

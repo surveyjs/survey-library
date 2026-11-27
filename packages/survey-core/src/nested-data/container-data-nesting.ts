@@ -3,24 +3,27 @@ import type { PanelModelBase } from "../panel";
 import type { Question } from "../question";
 import { Helpers } from "../helpers";
 import { getDataNestingKey, getValueNameKey } from "./data-nesting-key";
-import { PanelDataScope, getDataScopeHost, getRecordDataScope } from "./panel-data-scope";
+import { PanelDataScope, getDataScopeHost, getRootObjectScope } from "./panel-data-scope";
 import { readQuestionsOnKeyChange } from "./survey-root-data-scope";
 
 // Where a container is for nested data: "survey" - on the survey's data; "record" - inside a dynamic panel's or a
 // detail panel's record, at any depth; "template" - inside a records template, where the key applies to the records
-// built from it; "" - never: a record panel or a template itself (it is the record, or the records' shape), a
-// composite's content panel and the panels in it (the component's author owns its value's shape).
-type DataNestingPlace = "survey" | "record" | "template" | "";
+// built from it; "composite" - inside a composite question's content, at any depth; "" - never: a record panel or a
+// template itself (it is the record, or the records' shape), a composite's content panel (it is the composite's value).
+type DataNestingPlace = "survey" | "record" | "template" | "composite" | "";
 
 // A record item (a dynamic panel's item, a matrix row), told by a member only QuestionRecordItem has: an
 // ObjectDataScope check would match a composite's scope too.
 const isRecordItem = (data: any): boolean => typeof data?.getVariableName === "function";
+// A composite question is its content panel's data.
+const isCompositeData = (data: any): boolean => data?.isQuestion === true && typeof data.getContentDataScope === "function";
 // Only a dynamic panel gives a panel a parent question.
 function getTopPanelPlace(top: any): DataNestingPlace {
   if (ContainerDataNesting.isRecordTemplate(top)) return "template";
   if (!!top.parentQuestion || isRecordItem(top.data)) return "record";
+  if (isCompositeData(top.data)) return "composite";
   if (top.isContentElement) return "";
-  // Another data than the survey or a nesting scope is a composite's.
+  // Another data than the survey or a nesting scope is not a survey place.
   return !top.data || top.data === top.survey || top.data instanceof PanelDataScope ? "survey" : "";
 }
 
@@ -48,8 +51,10 @@ export class ContainerDataNesting {
     return getDataScopeHost(container.survey || ContainerDataNesting.getTemplateOwnerSurvey(container))?.dataNesting;
   }
   // Inside a record or a template the kind is "record", which no by-name mode lists: a by-name mode never changes a
-  // record's shape.
+  // record's shape. Inside a composite a valueName nests in every mode, "none" included: the component's author owns
+  // the shape of its value, and the same component gives the same value in every survey.
   private getKeyAt(place: DataNestingPlace, valueName: string, name: string): string {
+    if (place === "composite") return getValueNameKey(valueName);
     const kind = place === "survey" ? this.getContainerKind() : !!place ? "record" : "";
     return getDataNestingKey(this.getMode(), kind, valueName, name);
   }
@@ -61,7 +66,8 @@ export class ContainerDataNesting {
     return this.getKeyAt(ContainerDataNesting.getPlace(this.container), valueName || "", name || "");
   }
   public isKeyIgnored(): boolean {
-    return this.getMode() === "none" || ContainerDataNesting.getPlace(this.container) === "";
+    const place = ContainerDataNesting.getPlace(this.container);
+    return place === "" || place !== "composite" && this.getMode() === "none";
   }
   public getRecordKey(): string {
     return this.getKeyAt("record", this.container.valueName, this.container.name);
@@ -90,27 +96,27 @@ export class ContainerDataNesting {
   }
   private canAttach(value: ISurveyImpl): boolean {
     const { place, container } = this;
-    if (place !== "survey" && place !== "record" || !value.getSurveyData()) return false;
+    if (place !== "survey" && place !== "record" && place !== "composite" || !value.getSurveyData()) return false;
     if (!!this.scope) return true;
     // Inside a record a panel with valueName gets a scope under "none" too: the survey's dataNesting changes
     // reach no panel inside a record, and its key turns on when the mode does.
-    return place === "record" ? !!getValueNameKey(container.valueName) : !!this.getKeyAt(place, container.valueName, container.name);
+    return place !== "survey" ? !!getValueNameKey(container.valueName) : !!this.getKeyAt(place, container.valueName, container.name);
   }
   public onKeyChanged(impl: ISurveyImpl): void {
     const prevKey = this.attachedKey;
     this.updateAttachment(impl);
     if (!this.isUsed) return;
     const root = getDataScopeHost(this.container.survey)?.getRootDataScope();
-    const record = this.place === "record" ? getRecordDataScope(this.container.data) : null;
+    const record = this.place === "record" || this.place === "composite" ? getRootObjectScope(this.container.data) : null;
     if (!record) {
       root?.dataScopeChanged(this.container, prevKey !== this.attachedKey);
       return;
     }
-    // The instances the key touches: the record item's (the root's is dropped too, at no cost: no walk of the pages
-    // reaches a record).
+    // The instances the key touches: the record item's or the composite's (the root's is dropped too, at no cost: no
+    // walk of the pages reaches a record or a composite's content).
     root?.dataScopeKeysChanged(this.container);
     if (prevKey !== this.attachedKey) {
-      // The survey's indexes do not hold a record's questions: they read the record again.
+      // The survey's indexes do not hold a record's questions: they read the record (the composite's value) again.
       readQuestionsOnKeyChange(this.container.questions, () => record.updateValuesFromData());
     }
   }
@@ -133,8 +139,8 @@ export class ContainerDataNesting {
     this.scope?.resetDataKeyIndex();
   }
 
-  // A top record panel, template or composite's content ignores its key: its object is the record or the component's
-  // value. A choice panel never nests: it holds the select question's data; a panel in it is where that question is.
+  // A top record panel, template or composite's content panel ignores its key: its object is the record or the
+  // component's value. A choice panel never nests: it holds the select question's data; a panel in it is where that question is.
   public static getPlace(panel: PanelModelBase): DataNestingPlace {
     if (!!(<any>panel).choiceItem) return "";
     let top: any = panel;

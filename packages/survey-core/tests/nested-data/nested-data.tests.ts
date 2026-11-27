@@ -122,8 +122,9 @@ describe("nested data: where a panel may nest", () => {
   const innerInRecord = (survey: SurveyModel): QuestionPanelDynamicModel => <any>pd(survey, "pdo").panels[0].getQuestionByName("pdi");
   const both: Array<View> = ["runtime", "design"];
   const runtimeOnly: Array<View> = ["runtime"];
-  // owner: the records question a record panel itself belongs to.
-  const places: Array<{ place: string, views: Array<View>, shown: boolean, owner?: string, panel: (survey: SurveyModel) => PanelModelBase }> = [
+  // owner: the records question a record panel itself belongs to. inComposite: a panel inside a composite's content,
+  // where a valueName nests in every mode, "none" included.
+  const places: Array<{ place: string, views: Array<View>, shown: boolean, owner?: string, inComposite?: boolean, panel: (survey: SurveyModel) => PanelModelBase }> = [
     { place: "a page", views: both, shown: true, panel: s => s.pages[0] },
     { place: "a panel on a page", views: both, shown: true, panel: s => panelNamed(s, "top") },
     { place: "a panel in a panel on a page", views: both, shown: true, panel: s => panelNamed(s, "top2") },
@@ -143,9 +144,9 @@ describe("nested data: where a panel may nest", () => {
     { place: "a panel in a row's detail panel", views: runtimeOnly, shown: true, panel: s => el(rowDetail(s), "din") },
     { place: "a panel in a panel in a row's detail panel", views: runtimeOnly, shown: true, panel: s => el(rowDetail(s), "din2") },
     { place: "a composite's content panel", views: both, shown: false, panel: s => content(s) },
-    { place: "a panel in a composite", views: both, shown: false, panel: s => el(content(s), "cin") },
-    { place: "a panel in a panel in a composite", views: both, shown: false, panel: s => el(content(s), "cin2") },
-    { place: "a panel in a composite in a record", views: runtimeOnly, shown: false, panel: s => el(recordContent(s), "cin") },
+    { place: "a panel in a composite", views: both, shown: true, inComposite: true, panel: s => el(content(s), "cin") },
+    { place: "a panel in a panel in a composite", views: both, shown: true, inComposite: true, panel: s => el(content(s), "cin2") },
+    { place: "a panel in a composite in a record", views: runtimeOnly, shown: true, inComposite: true, panel: s => el(recordContent(s), "cin") },
     { place: "a dynamic panel's template in a template", views: both, shown: false, owner: "pdi", panel: s => innerInTemplate(s).template },
     { place: "a panel in a template in a template", views: both, shown: true, panel: s => el(innerInTemplate(s).template, "pin3") },
     { place: "a panel in a panel in a template in a template", views: both, shown: true, panel: s => el(innerInTemplate(s).template, "pin4") },
@@ -155,7 +156,8 @@ describe("nested data: where a panel may nest", () => {
     { place: "a panel in a panel in a record in a record", views: runtimeOnly, shown: true, panel: s => el(innerInRecord(s).panels[0], "pin4") }
   ];
   // The first panel of a place holds a valueName; the panel below it has none, so it nests by its name in a by-name
-  // mode, and only on the survey: in a record only a valueName nests. Each write gives one key of the data.
+  // mode, and only on the survey: in a record and in a composite only a valueName nests, and in a composite in every
+  // mode. Each write gives one key of the data.
   const writes: Array<{ place: string, question: (survey: SurveyModel) => Question, data: (mode: string) => any }> = [
     { place: "a panel in a panel on a page", question: s => el(panelNamed(s, "top"), "top2").getQuestionByName("q0"),
       data: mode => isFlat(mode) ? { q0: "x" } : { t: byName(mode) ? { top2: { q0: "x" } } : { q0: "x" } } },
@@ -164,9 +166,9 @@ describe("nested data: where a panel may nest", () => {
     { place: "a panel in a panel in a row's detail panel", question: s => rowDetail(s).getQuestionByName("q2"),
       data: mode => ({ m: [isFlat(mode) ? { q2: "x" } : { d: { q2: "x" } }] }) },
     { place: "a panel in a panel in a composite", question: s => content(s).getQuestionByName("cq"),
-      data: () => ({ comp: { cq: "x" } }) },
+      data: () => ({ comp: { c: { cq: "x" } } }) },
     { place: "a panel in a composite in a record", question: s => recordContent(s).getQuestionByName("cq"),
-      data: () => ({ pdc: [{ rc: { cq: "x" } }] }) },
+      data: () => ({ pdc: [{ rc: { c: { cq: "x" } } }] }) },
     { place: "a panel in a panel in a record in a record", question: s => innerInRecord(s).panels[0].getQuestionByName("q4"),
       data: mode => ({ pdo: [{ pdi: [isFlat(mode) ? { q4: "x" } : { p3: { q4: "x" } }] }] }) }
   ];
@@ -187,7 +189,7 @@ describe("nested data: where a panel may nest", () => {
     places.filter(p => p.views.indexOf(view) > -1).forEach(p => {
       const panel = p.panel(survey);
       const prop = Serializer.findProperty(panel.isPage ? "page" : "panel", "valueName");
-      const shown = p.shown && !isFlat(mode);
+      const shown = p.shown && (p.inComposite || !isFlat(mode));
       const owner = panel.getRecordsOwner();
       actual[p.place] = { editor: prop.isVisible("", panel), ignored: panel.isDataNestingIgnored(), owner: !!owner ? owner.name : null };
       expected[p.place] = { editor: shown, ignored: !shown, owner: p.owner || null };

@@ -819,14 +819,6 @@ const CASES: Array<{ ruleId: string, reason: string, json: any, options?: ISurve
     },
   },
   {
-    ruleId: "nesting/ignored-key", reason: "insideComposite",
-    // a panel inside a dynamic panel's template nests (records nesting 02): a composite's still does not
-    json: { dataNesting: "auto", elements: [{ type: "addr", name: "a1" }] },
-    options: { components: { addr: { elementsJSON: [
-      { type: "panel", name: "p1", valueName: "box", elements: [{ type: "text", name: "q1" }] },
-    ] } } },
-  },
-  {
     ruleId: "nesting/generated-key", reason: "generatedName",
     json: { dataNesting: "panel", elements: [{ type: "panel", name: "panel1", elements: [{ type: "text", name: "q1" }] }] },
   },

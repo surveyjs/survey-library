@@ -312,7 +312,6 @@ another one, and no property holds it.
 | `element/never-visible` | warning | An element dead through the cascade: its `visibleIf` demands a value of a question that can never become visible and that nothing (defaults, expressions, triggers, bindings) ever writes to. A question with `visible: false` is not a cascade source - hidden fields are routinely filled from application code. |
 | `mask/mismatch` | warning | An input mask the runtime resolves to something else than the JSON describes: an unknown `maskType` (which falls back to no mask), a `maskSettings` key that belongs to a different mask class, `maskSettings` written without a `maskType` (where only `saveMaskedValue` survives), a mask on an `inputType` other than `text`/`tel`, `datetime` bounds without a `pattern`, and a numeric `min` above its `max`. `maskSettings` is loaded through `setData`, which drops a foreign key without even a `JsonUnknownPropertyError`, so `property/unknown` deliberately stays out of it. |
 | `nesting/key-conflict` | error | Nested data: a nesting panel or page whose key equals the data key of a question in the same object - the survey data, a dynamic panel's or a matrix's record (a matrix row holds its columns too), or the object of the container around both. The container's object and the question's value then share one key: an answer to the question replaces the object, and the question shows it. Two containers on one key share one object and are not reported, nor is a container key equal to the name of a question inside the container (another level). Keys are compared exactly, as the runtime stores them. |
-| `nesting/ignored-key` | warning | Nested data: a panel `valueName` that stores nothing because the panel is inside a composite definition (`options.components`), whose value stays flat (`insideComposite`). A panel inside a dynamic-panel template or a matrix detail panel nests by its `valueName`. Not reported with `"dataNesting": "none"` (the default), where every container key is ignored. |
 | `nesting/generated-key` | info | Nested data: a by-name `dataNesting` mode (`"panel"`, `"page"`, `"panelAndPage"`) nesting a container under a generated name (`panel1`, `page2`), which a rename moves to another key (`generatedName`), or a container without a name, which nests under the name the runtime generates in load order (`unnamed`) - root `elements` in a page mode nest under `page1`. |
 | `page/empty` | warning | A page or panel with no element that can ever render, and a dynamic panel with an empty template. An element is counted out when it is statically hidden or its own `visibleIf` can never hold. Also `detailElements` of a matrix whose `detailPanelMode` stays `"none"` (the default). |
 
@@ -469,8 +468,9 @@ another one, and no property holds it.
 * **Nested data.** Outside `"none"` (the default), a panel or a page with a `valueName` - or every panel and/or
   page in a by-name `dataNesting` mode - stores its questions' values in an object under its key. The mode is the
   JSON's `dataNesting`, else the serializer default a host may have changed. The key rule is the runtime's
-  `getDataNestingKey`, an unnamed container nests under the name the runtime generates for it, and a composite
-  definition never nests. Names, paths and trigger targets resolve as at runtime: see
+  `getDataNestingKey`, and an unnamed container nests under the name the runtime generates for it. Inside a
+  composite definition a panel nests by its `valueName` in every mode, `"none"` included, and a path into the
+  composite's value may start with that key (`{c.box.w}`, `{composite.box.w}`). Names, paths and trigger targets resolve as at runtime: see
   [Names Inside a Nesting Container](../../../../docs/design-survey-nested-data.md#names-inside-a-nesting-container) and
   [Nested Values in Expressions](../../../../docs/design-survey-nested-data.md#nested-values-in-expressions). `data-nesting.ts` creates
   the data scopes the walker fills, and `name-scopes.ts` holds the name scopes. A resolved path reaches the
@@ -535,8 +535,7 @@ under new reasons instead of needing a new rule id.
   In a nesting mode it is read as the reference resolves at the site: a sibling's bare name inside the
   container, a data path from outside it. A trigger that
   writes a whole container object (`setToName: "address"`) is no write of the questions inside it for the
-  cycle rules. A composite registered in `ComponentCollection` without an `options.components` entry is
-  not scanned for `nesting/ignored-key`. A generated name is recognized by the English `pageN` / `panelN`
+  cycle rules. A generated name is recognized by the English `pageN` / `panelN`
   spelling the runtime uses. Two containers sharing one key answer each other's relative names here
   (`{st2}` inside the other container), while the runtime's scope context reads the own container only.
 * A custom trigger type is not covered by the target and cycle checks.

@@ -1280,11 +1280,6 @@ class CompositeDataScope extends ObjectDataScope {
     });
     return res;
   }
-  // The key as stored, not a copy: a content question may share it (the Creator binds Base values). Never null:
-  // a dynamic panel tells an undefined value apart.
-  protected getObjectKey(obj: any, name: string): any {
-    return !!obj ? obj[name] : undefined;
-  }
   protected getScopeElements(): Array<IElement> {
     const panel = this.question.contentPanel;
     return !!panel ? panel.elements : [];

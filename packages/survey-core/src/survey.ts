@@ -104,7 +104,7 @@ import { getActiveDataScope, getTextElementDataScope } from "./nested-data/panel
 import type { IDataScope, IDataKeyLevel } from "./nested-data/data-key-index";
 import { forEachUnknownKey, addPlainDataWithChoicePanels } from "./nested-data/data-key-index";
 import { isContainerObjectKept, setValueByPath } from "./nested-data/data-object-utils";
-import { SurveyRootDataScope, IValueWrite, updateQuestionsFromData } from "./nested-data/survey-root-data-scope";
+import { SurveyRootDataScope, IValueWrite, updateQuestionsFromData, getElementsInside } from "./nested-data/survey-root-data-scope";
 import { ElementIndex } from "./nested-data/element-index";
 import { INameScope, findElementInNameScope, getElementNamePath as getNameScopePath, getNameScopeOwner, isNameScopeMode, isQuestionElement } from "./nested-data/name-scope";
 import { getQuestionByVariable, getQuestionVariableName, getExpressionVariableName, getExpressionScopePaths,
@@ -1300,8 +1300,7 @@ export class SurveyModel extends SurveyElementCore
       },
       (value: PageModel) => {
         // The page leaves the pages now, even when doOnPageRemoved runs later
-        this.containerRemovedFromIndex(value);
-        this.rootDataScope.elementRemoved(value);
+        this.rootDataScope.elementRemoved(this.containerRemovedFromIndex(value));
         this.questionTriggersChanged();
         if (!value.isReadyForClean) {
           value.isReadyForCleanChangedCallback = () => {
@@ -9008,7 +9007,7 @@ export class SurveyModel extends SurveyElementCore
   questionRemoved(question: Question): void {
     this.dropRemovedQuestionsWithPendingWrites();
     this.elementIndex.remove(question);
-    this.rootDataScope.elementRemoved(question);
+    this.rootDataScope.elementRemoved([question]);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(question.page);
     this.onQuestionRemoved.fire(this, {
@@ -9053,12 +9052,11 @@ export class SurveyModel extends SurveyElementCore
     container.addPanelsIntoList(panels);
     panels.forEach(panel => this.elementIndex.add(panel));
   }
-  private containerRemovedFromIndex(container: PanelModelBase): void {
-    this.elementIndex.remove(container);
-    const panels: Array<IPanel> = [];
-    container.addPanelsIntoList(panels);
-    panels.forEach(panel => this.elementIndex.remove(panel));
-    container.questions.forEach(q => this.elementIndex.remove(q));
+  // The container and every element inside it leave the index; they are returned for the root data scope.
+  private containerRemovedFromIndex(container: PanelModelBase): Array<IElement> {
+    const inside = getElementsInside(<IElement><any>container);
+    inside.forEach(el => this.elementIndex.remove(el));
+    return inside;
   }
   panelAdded(panel: PanelModel, index: number, parentPanel: any, rootPanel: any): void {
     if (!panel.name) {
@@ -9090,8 +9088,7 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   panelRemoved(panel: PanelModel): void {
-    this.containerRemovedFromIndex(<PanelModelBase>(<any>panel));
-    this.rootDataScope.elementRemoved(panel);
+    this.rootDataScope.elementRemoved(this.containerRemovedFromIndex(<PanelModelBase>(<any>panel)));
     this.dropRemovedQuestionsWithPendingWrites();
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);

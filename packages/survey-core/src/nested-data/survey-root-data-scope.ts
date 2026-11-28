@@ -5,7 +5,7 @@ import { ValueGetter } from "../conditions/conditionProcessValue";
 import { Helpers, HashTable } from "../helpers";
 import type { PanelDataScope } from "./panel-data-scope";
 import { DataKeysScope, getRootObjectScope, getKeyHolderScope } from "./panel-data-scope";
-import type { ISurveyDataElement, IElement } from "../base-interfaces";
+import type { ISurveyDataElement, IElement, IPanel } from "../base-interfaces";
 import { IDataScope, getElementDataScope, getInnerLevels } from "./data-key-index";
 import { asScopeObject } from "./data-object-utils";
 
@@ -27,6 +27,16 @@ export function readQuestionsOnKeyChange(rekeyed: Array<Question>, read: () => v
   const defaults = rekeyed.filter(q => !q.isDesignMode && !!q.survey && !q.isLoadingFromJson && q["canApplyDefaultValue"]());
   read();
   defaults.forEach(q => q.updateValueWithDefaults());
+}
+// The element and every element inside it: a container's panels, a container before the panels inside it, then its
+// questions. A choice panel's questions are in its select question's scope, which the walk of that scope reaches
+// through the select question.
+export function getElementsInside(el: IElement): Array<IElement> {
+  if (el.isQuestion) return [el];
+  const container = <PanelModelBase><any>el;
+  const panels: Array<IPanel> = [];
+  container.addPanelsIntoList(panels);
+  return [el].concat(<Array<IElement>><any>panels, container.questions);
 }
 export function updateQuestionsFromData(questions: Array<Question>, clearData: boolean): void {
   questions.forEach(q => {
@@ -81,7 +91,7 @@ export class SurveyRootDataScope extends DataKeysScope {
     const scope = getKeyHolderScope((<any>el).data);
     if (!!scope) {
       scope.dataKeyElementAdded(el);
-      this.dropScopesInside(el);
+      this.dropScopes(getElementsInside(el));
       return;
     }
     // An element with no data (a dynamic panel's template question) is in no walk of the pages.
@@ -97,16 +107,11 @@ export class SurveyRootDataScope extends DataKeysScope {
   }
   // Below the root, the container already dropped the instance that held the element; the instances of the scopes
   // inside it are dropped here, and the root's when it holds the element or one inside it.
-  public elementRemoved(el: IElement): void {
+  // inside: the removed element and every element inside it (getElementsInside).
+  public elementRemoved(inside: Array<IElement>): void {
     const index = this.builtDataKeyIndex;
-    let held = false;
-    this.forEachInside(el, (inner: ISurveyDataElement): void => {
-      if (!inner.isQuestion) {
-        (<PanelModelBase><any>inner).getDataScope()?.resetDataKeyIndex();
-      }
-      held = held || !!index && index.has(inner);
-    });
-    if (held) {
+    this.dropScopes(inside);
+    if (!!index && inside.some(el => index.has(<ISurveyDataElement><any>el))) {
       this.resetDataKeyIndex();
     }
   }
@@ -135,31 +140,17 @@ export class SurveyRootDataScope extends DataKeysScope {
     getKeyHolderScope(panel.data)?.resetDataKeyIndex();
     this.resetDataKeyIndex();
   }
-  private dropScopesInside(el: IElement): void {
-    this.forEachInside(el, (inner: ISurveyDataElement): void => {
-      if (!inner.isQuestion) {
-        (<PanelModelBase><any>inner).getDataScope()?.resetDataKeyIndex();
+  // The instances of the containers' scopes.
+  private dropScopes(elements: Array<IElement>): void {
+    elements.forEach(el => {
+      if (!el.isQuestion) {
+        (<PanelModelBase><any>el).getDataScope()?.resetDataKeyIndex();
       }
     });
   }
-  // The element and every element inside it: a panel's elements. A choice panel's questions are in its select
-  // question's scope, which the walk of that scope reaches through the select question.
-  private forEachInside(el: IElement, callback: (el: ISurveyDataElement) => void): void {
-    callback(<ISurveyDataElement><any>el);
-    if (el.isQuestion) return;
-    const elements: Array<IElement> = (<any>el).elements;
-    if (Array.isArray(elements)) {
-      elements.forEach(inner => this.forEachInside(inner, callback));
-    }
-  }
   private holdsInside(el: IElement): boolean {
     const index = this.builtDataKeyIndex;
-    if (!index) return false;
-    let res = false;
-    this.forEachInside(el, (inner: ISurveyDataElement): void => {
-      res = res || inner !== <any>el && index.has(inner);
-    });
-    return res;
+    return !!index && getElementsInside(el).some(inner => inner !== el && index.has(<ISurveyDataElement><any>inner));
   }
   // A container's key or the survey's dataNesting (no panel) changed: the containers whose key changed
   // re-attach their elements, and the values of the questions follow. The data does not move.
@@ -190,14 +181,11 @@ export class SurveyRootDataScope extends DataKeysScope {
   }
   // The pages and every panel inside them, a container before the panels inside it.
   private forEachPagePanel(callback: (panel: PanelModelBase) => void): void {
-    const visit = (panel: PanelModelBase): void => {
-      callback(panel);
-      const elements = panel.elements;
-      for (let i = 0; i < elements.length; i++) {
-        if (elements[i].isPanel) visit(<PanelModelBase><any>elements[i]);
-      }
-    };
-    this.host.pages.forEach(page => visit(page));
+    this.host.pages.forEach(page => {
+      const panels: Array<IPanel> = [];
+      page.addPanelsIntoList(panels);
+      [<PanelModelBase>page].concat(<Array<PanelModelBase>><any>panels).forEach(panel => callback(panel));
+    });
   }
 
   public getRootScopes(key: string): Array<PanelDataScope> {

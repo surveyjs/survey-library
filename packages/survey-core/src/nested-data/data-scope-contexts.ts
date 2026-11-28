@@ -3,8 +3,8 @@ import type { Question } from "../question";
 import type { PanelDataScope } from "./panel-data-scope";
 import { PropertyGetterContext, ValueGetterContextCore, stripUnwrapPostfix } from "../conditions/conditionProcessValue";
 import { Helpers } from "../helpers";
-import { RecordKeyLevel } from "./record-key-level";
-import { getInnerLevels } from "./data-key-index";
+import type { RecordKeyLevel } from "./record-key-level";
+import { getInnerLevels, getLevelsQuestion } from "./data-key-index";
 
 // What one data level answers a name with (updateValueByDataLevel). getCommentValue: the comment a question
 // of the level stores; without it a comment key answers in the metadata mode only.
@@ -85,11 +85,7 @@ export class PanelDataScopeValueGetterContext extends DataLevelValueGetterContex
   }
   // The scopes' indexes, letter case ignored: a question of the first scope that has one wins.
   public findQuestion(name: string): Question {
-    for (let i = 0; i < this.scopes.length; i++) {
-      const res = this.scopes[i].getDataKeyIndex().getQuestions(name, true);
-      if (res.length > 0) return res[0];
-    }
-    return null;
+    return getLevelsQuestion(this.scopes, name, true) || null;
   }
   public findInnerContext(name: string): IValueGetterContext {
     const inner = getInnerLevels(this.scopes, name, true);
@@ -114,7 +110,7 @@ export class RecordKeyLevelValueGetterContext extends DataLevelValueGetterContex
     return this.rootObj;
   }
   public findQuestion(name: string): Question {
-    return RecordKeyLevel.getQuestionOf(this.levels, name, true) || null;
+    return getLevelsQuestion(this.levels, name, true) || null;
   }
   public findInnerContext(name: string): IValueGetterContext {
     const inner = getInnerLevels(this.levels, name, true);

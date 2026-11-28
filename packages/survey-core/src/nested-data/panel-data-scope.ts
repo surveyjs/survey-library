@@ -97,6 +97,9 @@ export abstract class DataKeysScope implements IDataKeyLevel {
   public getInner(key: string, caseInsensitive?: boolean): Array<PanelDataScope> {
     return this.getDataKeyIndex().getScopes(key, caseInsensitive);
   }
+  public getQuestion(key: string, caseInsensitive?: boolean): Question {
+    return this.getDataKeyIndex().getQuestions(key, caseInsensitive)[0];
+  }
   // The walk of a scope's elements (walkKeyLevel): the questions whose values it holds and the active containers
   // directly inside it. Every element it reaches is held by name too, the panels that hold no data included. A
   // select question's choice panels' questions are keys of the scope that holds the select question.
@@ -160,8 +163,10 @@ export abstract class ObjectDataScope extends DataKeysScope implements INameScop
   getComment(name: string): string {
     return this.getValue(Helpers.getCommentKey(name)) || "";
   }
+  // The key as stored, not a copy: a record item's getValue has always read it so, and a composite's content
+  // question may share it (the Creator binds Base values). Never null: a dynamic panel tells an undefined value apart.
   protected getObjectKey(obj: any, name: string): any {
-    return !!obj ? Helpers.getUnbindValue(obj[name]) : undefined;
+    return !!obj ? obj[name] : undefined;
   }
   public findOwnElement(name: string, isKind: ElementKind, caseInsensitive?: boolean, exactFirst?: boolean): any {
     return this.getDataKeyIndex().find(name, isKind, caseInsensitive, exactFirst);
@@ -302,6 +307,10 @@ export class PanelDataScope extends ObjectDataScope implements ISurveyImpl, ISur
     const data = this.parentData;
     if (!data) return undefined;
     return asScopeObject(data.getValue(this.key));
+  }
+  // A copy, as the survey's getValue gives one: the object is part of the survey data.
+  protected getObjectKey(obj: any, name: string): any {
+    return !!obj ? Helpers.getUnbindValue(obj[name]) : undefined;
   }
   //ISurveyImpl
   getSurveyData(): ISurveyData {

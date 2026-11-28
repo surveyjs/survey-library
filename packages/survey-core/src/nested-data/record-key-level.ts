@@ -44,15 +44,6 @@ export class RecordKeyLevel implements IDataKeyLevel {
   public isKnownKey(key: string): boolean {
     return isKnownDataKey(this.index, key);
   }
-  // The levels that share one key read as one: the question of the first level that has one. Their levels on a
-  // key are getInnerLevels.
-  public static getQuestionOf(levels: Array<RecordKeyLevel>, key: string, caseInsensitive?: boolean): Question {
-    for (let i = 0; i < levels.length; i++) {
-      const res = levels[i].getQuestion(key, caseInsensitive);
-      if (!!res) return res;
-    }
-    return undefined;
-  }
   // The keys no element of the levels knows inside the objects of obj's nesting keys, with their values.
   // obj's own keys are the owner's rule (isRecordKeyUnknown).
   public getNestedUnknownKeys(obj: any): Array<IRecordNestedKey> {
@@ -86,10 +77,17 @@ export function hasRecordKeyLevel(elements: Array<IElement>): boolean {
 // Whether the element's value is a key of a nesting panel's object, not of the record. The element is one of
 // template.questions: getRecordDataNestingKey() doesn't know a composite's inner question is inside a composite.
 export function isInRecordNestingPanel(element: Question, template: PanelModelBase): boolean {
-  let el: any = element.parent;
-  while(!!el && el !== template) {
-    if (!!el.getRecordDataNestingKey()) return true;
-    el = el.parent;
+  return getRecordNestingKeys(element, template).length > 0;
+}
+// The record nesting keys of the panels between an element and its records template, outer first. The climb
+// goes up from the element's parent and stops at the template, or at the top when the template is not above it.
+export function getRecordNestingKeys(el: any, template: any): Array<string> {
+  const keys: Array<string> = [];
+  let panel: any = el.parent;
+  while(!!panel && panel !== template) {
+    const key = panel.getRecordDataNestingKey();
+    if (!!key) keys.unshift(key);
+    panel = panel.parent;
   }
-  return false;
+  return keys;
 }

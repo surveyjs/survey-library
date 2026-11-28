@@ -9,7 +9,7 @@ import type { LocalDynamicDataSource } from "../dynamic-data/dynamic-data-source
 import type { IDynamicDataRecordScope } from "../dynamic-data/dynamic-data-record-visibility";
 import type { IRecordElementVisibility, QuestionRecordItem } from "../question_records";
 import { RecordKeyLevel } from "../nested-data/record-key-level";
-import { getInnerLevels } from "../nested-data/data-key-index";
+import { getInnerLevels, getLevelsQuestion } from "../nested-data/data-key-index";
 
 // What the hidden-answer tracker reads from the records question.
 export interface IHiddenAnswerTrackerOwner {
@@ -68,7 +68,7 @@ function createItemQuestionFinder(item: QuestionRecordItem): (path: Array<string
     for (let i = 0; i < path.length - 1 && levels.length > 0; i++) {
       levels = getInnerLevels(levels, path[i]);
     }
-    return RecordKeyLevel.getQuestionOf(levels, path[path.length - 1]);
+    return getLevelsQuestion(levels, path[path.length - 1]);
   };
 }
 export function isHiddenAnswerContainerVisible(isVisible: (el: PanelModelBase) => boolean, q: Question, container: PanelModelBase): boolean {

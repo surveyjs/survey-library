@@ -1,6 +1,6 @@
 import type { IObjectValueContext, IValueGetterContext } from "../conditions/conditionProcessValue";
 import { stripUnwrapPostfix } from "../conditions/conditionProcessValue";
-import { RecordKeyLevel } from "./record-key-level";
+import { RecordKeyLevel, getRecordNestingKeys } from "./record-key-level";
 import { getInnerLevels } from "./data-key-index";
 import { RecordKeyLevelValueGetterContext } from "./data-scope-contexts";
 import { getRecordTemplatePanel, isTemplatePanel } from "./name-scope";
@@ -70,18 +70,11 @@ function getTemplateRecordContext(template: any): IValueGetterContext {
 // The levels of the template's nesting panels around an element, innermost first; empty when no panel around
 // it nests in the records.
 function getRecordTemplateKeyLevels(el: any, template: any): Array<Array<RecordKeyLevel>> {
-  const panels: Array<any> = [];
-  let panel = el === template ? null : el.parent;
-  while(!!panel && panel !== template) {
-    panels.unshift(panel);
-    panel = panel.parent;
-  }
+  const keys = el === template ? [] : getRecordNestingKeys(el, template);
   const res: Array<Array<RecordKeyLevel>> = [];
   let levels = [new RecordKeyLevel(template.elements)];
-  for (let i = 0; i < panels.length && levels.length > 0; i++) {
-    const key = panels[i].getRecordDataNestingKey();
-    if (!key) continue;
-    levels = getInnerLevels(levels, key);
+  for (let i = 0; i < keys.length && levels.length > 0; i++) {
+    levels = getInnerLevels(levels, keys[i]);
     if (levels.length > 0) res.unshift(levels);
   }
   return res;

@@ -38,7 +38,7 @@ import { ConsoleWarnings } from "./console-warnings";
 import { Scope, ValueScope } from "./utils/scope";
 import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost, getDataScopeRoot } from "./nested-data/panel-data-scope";
 import { isNameScopeMode } from "./nested-data/name-scope";
-import { getElementDataScope, getInnerLevels } from "./nested-data/data-key-index";
+import { getElementDataScope, getInnerLevels, getLevelsQuestion } from "./nested-data/data-key-index";
 import { RecordKeyLevel, hasRecordDataNesting, hasRecordKeyLevel, isInRecordNestingPanel } from "./nested-data/record-key-level";
 import { PanelDataScopeValueGetterContext, RecordKeyLevelValueGetterContext, updateValueByDataLevel } from "./nested-data/data-scope-contexts";
 import type { IDataLevelFinder } from "./nested-data/data-scope-contexts";
@@ -1085,7 +1085,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       const levels = getLevels(key);
       if (levels.length > 0 && !!asScopeObject(obj[key])) {
         obj[key] = this.formatObjectDisplayValue(keysAsText, Object.assign({}, obj[key]),
-          (inner: string): Question => RecordKeyLevel.getQuestionOf(levels, inner),
+          (inner: string): Question => getLevelsQuestion(levels, inner),
           (inner: string): Array<RecordKeyLevel> => getInnerLevels(levels, inner));
       }
     }
@@ -4622,10 +4622,6 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
   // The record as getAllValues() reads it: a row's includes its questions' current values.
   protected getObject(): any {
     return this.getAllValues();
-  }
-  // The key as stored, not a copy, as getValue has always read it.
-  protected getObjectKey(obj: any, name: string): any {
-    return !!obj ? obj[name] : undefined;
   }
   // The questions whose values are keys of the record itself, not of a nesting panel's object inside it.
   protected isScopeQuestion(q: Question): boolean {

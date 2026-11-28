@@ -4,7 +4,7 @@ import type { IPlainDataOptions } from "../interfaces/serialization-interfaces";
 import type { PanelDataScope } from "./panel-data-scope";
 import type { PanelModelBase } from "../panel";
 import type { ElementIndex } from "./element-index";
-import { HashTable } from "../helpers";
+import { HashTable, getNameOfSuffixedKey } from "../helpers";
 import { settings } from "../settings";
 import { asScopeObject } from "./data-object-utils";
 
@@ -25,8 +25,10 @@ export interface IDataScope {
 // rule every scope shares.
 export function isKnownDataKey(index: ElementIndex, key: string): boolean {
   if (index.getElements(key).length > 0) return true;
-  return [settings.commentSuffix, settings.matrix.totalsSuffix].some(suffix =>
-    !!suffix && key.endsWith(suffix) && index.getQuestions(key.substring(0, key.length - suffix.length)).length > 0);
+  return [settings.commentSuffix, settings.matrix.totalsSuffix].some(suffix => {
+    const name = !!suffix ? getNameOfSuffixedKey(key, suffix) : undefined;
+    return !!name && index.getQuestions(name).length > 0;
+  });
 }
 // One level of the keys of an object: a data scope (PanelDataScope, or the survey's own keys) or a records level
 // (RecordKeyLevel). getInner gives the levels of a key that names inner levels: the containers on the key.
@@ -39,6 +41,14 @@ export function getInnerLevels<T>(levels: Array<{ getInner(key: string, caseInse
   const res: Array<T> = [];
   levels.forEach(level => res.push(...level.getInner(key, caseInsensitive)));
   return res;
+}
+// The levels that share one key read as one: the question of the first level that has one, undefined when none has.
+export function getLevelsQuestion(levels: Array<{ getQuestion(key: string, caseInsensitive?: boolean): Question }>, key: string, caseInsensitive?: boolean): Question {
+  for (let i = 0; i < levels.length; i++) {
+    const res = levels[i].getQuestion(key, caseInsensitive);
+    if (!!res) return res;
+  }
+  return undefined;
 }
 // The keys of obj that no level knows, and inside the objects of the keys that name inner levels, at any depth.
 // path: the keys from where the caller starts to obj; onUnknown gets the key's path, its value and the object

@@ -1,8 +1,10 @@
 import { ILintRule, LintContext } from "../rule";
-import { canonicalTargetSlot, classifySiteRefs, equalsCI, getDependencyRefs } from "../expression-utils";
+import { canonicalTargetSlot, classifySiteRefs, equalsCI, getCycleSlot, getDependencyRefs, getRefCycleSlot,
+  isValueQuestion } from "../expression-utils";
 import { collectAmbiguousNames } from "../constant-env";
 import { findCycles } from "../graph";
-import { ExpressionSite, ParsedRef, TriggerRecord } from "../symbols";
+import { DataScopeRecord, ExpressionSite, ParsedRef, TriggerRecord } from "../symbols";
+import { isNameScopeMode } from "../name-scopes";
 import { SurveyLintReasons } from "../reasons";
 import { classifySelfWrite, getRefSelfKind, SelfWriteKind } from "../self-write";
 
@@ -23,9 +25,10 @@ interface ValueWriter {
   kind: "question" | "trigger" | "calculatedValue";
   path: string;
   label: string;
-  // the canonical slot: the element NAME, the same canonical form reads resolve to
+  // the canonical slot: the element NAME, the same canonical form reads resolve to (a data path in a nesting
+  // mode, getCycleSlot)
   slot: string;
-  // the valueName when the question has one - a second name for the same slot, checked
+  // "none": the valueName when the question has one - a second name for the same slot, checked
   // for ambiguity next to the canonical one
   altSlot?: string;
   reads: Array<string>;
@@ -72,9 +75,7 @@ function getSiteReadRefs(ctx: LintContext, site: ExpressionSite, selfSlot?: stri
     if (ref.status === "skipped" || ref.segments.length === 0) return;
     res.push({
       raw: ref.raw,
-      slot: ref.resolvedTo && ref.resolvedTo.name
-        ? ref.resolvedTo.name.toLowerCase()
-        : canonicalSlot(ctx, ref.segments[0].name),
+      slot: getRefCycleSlot(ref, ctx.index, () => canonicalSlot(ctx, ref.segments[0].name)),
       isWhole: getRefSelfKind(ref) === "whole",
     });
   });
@@ -85,15 +86,51 @@ function getSiteReads(ctx: LintContext, site: ExpressionSite, selfSlot?: string)
   return getSiteReadRefs(ctx, site, selfSlot).map(read => read.slot);
 }
 
+// The strict dot-prefixes of a slot, outer first: "address.city" gives "address". A nesting mode only: in "none"
+// a slot is a name, and a dot in it is part of the name.
+function getSlotPrefixes(ctx: LintContext, slot: string): Array<string> {
+  const res: Array<string> = [];
+  if (!isNameScopeMode(ctx.index)) return res;
+  for (let pos = slot.indexOf("."); pos > -1; pos = slot.indexOf(".", pos + 1)) res.push(slot.substring(0, pos));
+  return res;
+}
+
 function getSelfWrite(ctx: LintContext, sites: Array<ExpressionSite>, slot: string, selfSlot?: string): SelfWriteKind {
   const site = sites.filter(item => VALUE_PROPS.has(item.prop))[0];
   if (!site || !site.ast) return "none";
   const reads = getSiteReadRefs(ctx, site, selfSlot);
+  const containers = getSlotPrefixes(ctx, slot);
   return classifySelfWrite(site.ast, variable => {
     const read = reads.filter(item => item.raw === variable.variable)[0];
-    if (!read || read.slot !== slot) return undefined;
+    if (!read) return undefined;
+    // the object of a container around the value holds the value: a part of what the expression reads
+    if (containers.indexOf(read.slot) > -1) return "part";
+    if (read.slot !== slot) return undefined;
     return read.isWhole ? "whole" : "part";
   });
+}
+
+// A nesting mode: the data paths that more than one declaration answers - two questions on one key of one object, a
+// container object on a question's key, a calculated value on a key of the survey data - the way collectAmbiguousNames
+// counts names in "none". A namesake in another object is no guess: its path differs.
+function collectAmbiguousSlots(ctx: LintContext): { has(slot: string): boolean } {
+  const counts = new Map<string, number>();
+  const bump = (slot: string): void => {
+    counts.set(slot, (counts.get(slot) || 0) + 1);
+  };
+  const visit = (scope: DataScopeRecord): void => {
+    scope.questions.forEach(records => records.forEach(record => {
+      // a matrix column has no data scope of its own, and no writer of its own either
+      if (isValueQuestion(record) && record.dataScope === scope) bump(getCycleSlot(record, ctx.index));
+    }));
+    scope.children.forEach(children => children.forEach(child => {
+      bump(getCycleSlot(child.valueRecord, ctx.index));
+      visit(child);
+    }));
+  };
+  [ctx.index.rootScope].concat(ctx.index.recordScopes).forEach(visit);
+  ctx.index.calculatedValueList.forEach(cv => bump(cv.name.toLowerCase()));
+  return { has: (slot: string): boolean => counts.get(slot) > 1 };
 }
 
 // A writer that reads its own value only to keep it, or only in a condition deciding when it runs,
@@ -124,7 +161,7 @@ function buildQuestionWriters(ctx: LintContext): Array<ValueWriter> {
   const res: Array<ValueWriter> = [];
   sitesByWriter.forEach((entry, id) => {
     const owner = entry.sites[0].owner;
-    const slot = owner.name.toLowerCase();
+    const slot = getCycleSlot(owner, ctx.index);
     const props = entry.sites.map(site => site.prop);
     const reads: Array<string> = [];
     entry.sites.forEach(site => getSiteReads(ctx, site, slot).forEach(read => reads.push(read)));
@@ -135,7 +172,7 @@ function buildQuestionWriters(ctx: LintContext): Array<ValueWriter> {
       path: entry.sites[0].path,
       label: owner.name + "." + props.join("/"),
       slot: slot,
-      altSlot: owner.valueName ? owner.valueName.toLowerCase() : undefined,
+      altSlot: owner.valueName && !isNameScopeMode(ctx.index) ? owner.valueName.toLowerCase() : undefined,
       reads: withoutSettledSelfReads(reads, slot, selfWrite),
       selfWrite: selfWrite,
       usesDefaultValueExpression: props.indexOf("defaultValueExpression") > -1,
@@ -193,7 +230,7 @@ export const cycleValueWriteRule: ILintRule = {
   id: "cycle/value-write",
   defaultSeverity: "warning",
   run(ctx: LintContext): void {
-    const ambiguous = collectAmbiguousNames(ctx.index);
+    const ambiguous = isNameScopeMode(ctx.index) ? collectAmbiguousSlots(ctx) : collectAmbiguousNames(ctx.index);
     const writers = buildQuestionWriters(ctx)
       .concat(ctx.index.triggers.filter(trigger => !!trigger.setRoot)
         .map(trigger => buildTriggerWriter(ctx, trigger)));
@@ -228,12 +265,32 @@ export const cycleValueWriteRule: ILintRule = {
       }
       bucket.push(writer);
     });
+    // a nesting mode: the writers of the slots inside each container object, by the object's slot
+    const underSlot = new Map<string, Array<ValueWriter>>();
+    bySlot.forEach((bucket, slot) => getSlotPrefixes(ctx, slot).forEach(prefix => {
+      let under = underSlot.get(prefix);
+      if (!under) {
+        under = [];
+        underSlot.set(prefix, under);
+      }
+      under.push(...bucket);
+    }));
+    // what a read of a slot reruns on (cycleSlotsOverlap): a write of the slot itself, of a container object around
+    // it, or of a slot inside the object it reads
     const getEdges = (id: string): Array<string> => {
       const res: Array<string> = [];
-      byId.get(id).reads.forEach(read => {
-        (bySlot.get(read) || []).forEach(writer => {
-          if (res.indexOf(writer.id) < 0) res.push(writer.id);
-        });
+      const reader = byId.get(id);
+      const settles = reader.selfWrite !== "copy" && reader.selfWrite !== "rewrite";
+      const add = (writers: Array<ValueWriter>, read: string): void => (writers || []).forEach(writer => {
+        // a read of the reader's own container object only decides when it runs, as a read of its own value does
+        // (withoutSettledSelfReads): no edge back to itself, but the edges to the other writers inside stay
+        if (writer === reader && settles && read !== writer.slot) return;
+        if (res.indexOf(writer.id) < 0) res.push(writer.id);
+      });
+      reader.reads.forEach(read => {
+        add(bySlot.get(read), read);
+        getSlotPrefixes(ctx, read).forEach(prefix => add(bySlot.get(prefix), read));
+        add(underSlot.get(read), read);
       });
       return res;
     };

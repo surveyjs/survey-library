@@ -1573,3 +1573,154 @@ describe("linter nested data: runtime parity of a path into a composite's nestin
     });
   });
 });
+
+describe("linter nested data: two containers on one key", () => {
+  // Panels a1 and a2 share the object under "shared". A site inside a1 reads a1's own keys only, as the runtime's
+  // scope context does; a path from outside reads the merged object.
+  const json = (ref: string): any => ({ dataNesting: "auto", elements: [
+    { type: "panel", name: "a1", valueName: "shared", elements: [
+      { type: "text", name: "st1" }, { type: "expression", name: "x", expression: "{" + ref + "}" },
+      { type: "panel", name: "i1", valueName: "in", elements: [{ type: "text", name: "q1" }] }] },
+    { type: "panel", name: "a2", valueName: "shared", elements: [
+      { type: "text", name: "st2" },
+      { type: "panel", name: "i2", valueName: "in", elements: [{ type: "text", name: "q2" }] }] }],
+  calculatedValues: [{ name: "probe", expression: "{" + ref + "}" }] });
+  const data = { shared: { st1: "a", st2: "b", in: { q1: "c", q2: "d" } } };
+  test("a bare name of the other container is unknown inside a container, and its path is offered", () => {
+    const repro = { dataNesting: "auto", elements: [
+      { type: "panel", name: "a1", valueName: "shared", elements: [
+        { type: "text", name: "st1" }, { type: "expression", name: "x", expression: "{st2}" }] },
+      { type: "panel", name: "a2", valueName: "shared", elements: [{ type: "text", name: "st2" }] }] };
+    const findings = refFindings(repro);
+    expect(suggested(findings)).toEqual(["reference/unknown/notFound @ elements[0].elements[1].expression -> shared.st2"]);
+    expect(findings[0].message).toContain("\"st2\" is a question of panel \"a2\" - from here, reference it as {shared.st2}.");
+  });
+  test("the path resolves inside the container and from the root", () => {
+    const repro: any = { dataNesting: "auto", elements: [
+      { type: "panel", name: "a1", valueName: "shared", elements: [
+        { type: "text", name: "st1" }, { type: "expression", name: "x", expression: "{shared.st2}" }] },
+      { type: "panel", name: "a2", valueName: "shared", elements: [{ type: "text", name: "st2" }] }],
+    calculatedValues: [{ name: "probe", expression: "{shared.st2}" }] };
+    expect(brief(refFindings(repro))).toEqual([]);
+  });
+  test("the linter resolves a reference exactly when the runtime gives a value and its metadata walk finds it", () => {
+    ["st1", "st2", "shared.st1", "shared.st2", "in.q1", "in.q2", "shared.in.q1", "shared.in.q2"].forEach(ref => {
+      const findings = refFindings(json(ref));
+      const inside = findings.filter(f => f.path === "elements[0].elements[1].expression").length === 0;
+      const fromRoot = findings.filter(f => f.path === "calculatedValues[0].expression").length === 0;
+      const survey = new SurveyModel(json(ref));
+      survey.data = data;
+      const x = survey.getQuestionByName("a1.x");
+      expect(inside, ref + " inside a1 (runtime: " + JSON.stringify(x.value) + ")").toBe(x.value !== undefined && x.value !== null);
+      expectQuestionFound(survey, ref, x, inside);
+      const root = survey.runExpression("{" + ref + "}");
+      expect(fromRoot, ref + " from the root (runtime: " + JSON.stringify(root) + ")").toBe(root !== undefined && root !== null);
+      expectQuestionFound(survey, ref, undefined, fromRoot);
+    });
+  });
+  test("inside a dynamic panel's record and a matrix row, as at runtime", () => {
+    const shared = (ref: string): Array<any> => [
+      { type: "panel", name: "t1", valueName: "shared", elements: [{ type: "text", name: "st1" }, { type: "expression", name: "x", expression: "{" + ref + "}" }] },
+      { type: "panel", name: "t2", valueName: "shared", elements: [{ type: "text", name: "st2" }] }];
+    const dynamic = (ref: string): any => ({ dataNesting: "auto", elements: [{ type: "paneldynamic", name: "dp", panelCount: 1, templateElements: shared(ref) }] });
+    const detail = (ref: string): any => ({ dataNesting: "auto", elements: [{ type: "matrixdynamic", name: "m", rowCount: 1,
+      columns: [{ name: "c1" }], detailPanelMode: "underRow", detailElements: shared(ref) }] });
+    const xPath = { dp: "elements[0].templateElements[0].elements[1].expression", m: "elements[0].detailElements[0].elements[1].expression" };
+    const value = { shared: { st1: "a", st2: "b" } };
+    [{ ref: "st2", runtime: undefined }, { ref: "st1", runtime: "a" }].forEach(c => {
+      expect(refFindings(dynamic(c.ref)).filter(f => f.path === xPath.dp).length === 0, c.ref + " in a record").toBe(c.runtime !== undefined);
+      expect(refFindings(detail(c.ref)).filter(f => f.path === xPath.m).length === 0, c.ref + " in a row").toBe(c.runtime !== undefined);
+      const survey = new SurveyModel(dynamic(c.ref));
+      survey.data = { dp: [value] };
+      expect((<any>survey.getQuestionByName("dp")).panels[0].getQuestionByName("x").value, c.ref + " at runtime").toBe(c.runtime);
+    });
+    expect(brief(refFindings(dynamic("panel.shared.st2")))).toEqual([]);
+    expect(brief(refFindings(detail("row.shared.st2")))).toEqual([]);
+  });
+  test("\"none\": the same layout with no nesting resolves the bare name", () => {
+    const flat = { elements: [
+      { type: "panel", name: "a1", elements: [{ type: "text", name: "st1" }, { type: "expression", name: "x", expression: "{st2}" }] },
+      { type: "panel", name: "a2", elements: [{ type: "text", name: "st2" }] }] };
+    expect(brief(refFindings(flat))).toEqual([]);
+  });
+});
+
+describe("linter nested data: the cycle rules link the data paths written and read", () => {
+  const cycles = (json: any): Array<string> => brief(findingsOf(json).filter(f => f.ruleId.indexOf("cycle/") === 0));
+  // Two panels, each with a question named street: one name, two data paths
+  const twoStreets = (triggers: Array<any>, extra?: any): any => ({ dataNesting: "auto", elements: [
+    { type: "panel", name: "pa", valueName: "address", elements: [Object.assign({ type: "text", name: "street" }, extra && extra.pa)] },
+    { type: "panel", name: "pb", valueName: "billing", elements: [Object.assign({ type: "text", name: "street" }, extra && extra.pb)] }],
+  triggers: triggers });
+  const setBilling = { type: "setvalue", expression: "{address.street} notempty", setToName: "billing.street", setValue: 1 };
+  test("a trigger that reads one street and writes the other does not react to itself", () => {
+    expect(cycles(twoStreets([setBilling]))).toEqual([]);
+    expect(cycles(twoStreets([{ type: "copyvalue", expression: "{q} notempty", fromName: "address.street", setToName: "billing.street" }]))).toEqual([]);
+  });
+  test("two triggers that write each other's street form one loop", () => {
+    const back = { type: "setvalue", expression: "{billing.street} notempty", setToName: "address.street", setValue: 1 };
+    expect(cycles(twoStreets([setBilling, back]))).toEqual(["cycle/trigger/loop @ triggers[0]"]);
+  });
+  test("a question's setValueExpression that reads the namesake of another container writes no value of its own", () => {
+    expect(cycles(twoStreets([], { pa: { setValueExpression: "{billing.street} + 1" } }))).toEqual([]);
+    expect(cycles(twoStreets([], { pa: { setValueExpression: "{billing.street} + 1" }, pb: { setValueExpression: "{address.street} + 1" } })))
+      .toEqual(["cycle/value-write/loop @ elements[0].elements[0].setValueExpression"]);
+  });
+  test("\"none\": the same triggers with unique names", () => {
+    const flat = (triggers: Array<any>): any => ({ elements: [
+      { type: "panel", name: "pa", elements: [{ type: "text", name: "streetA" }] },
+      { type: "panel", name: "pb", elements: [{ type: "text", name: "streetB" }] }], triggers: triggers });
+    const set = { type: "setvalue", expression: "{streetA} notempty", setToName: "streetB", setValue: 1 };
+    expect(cycles(flat([set]))).toEqual([]);
+    expect(cycles(flat([{ type: "copyvalue", expression: "{q} notempty", fromName: "streetA", setToName: "streetB" }]))).toEqual([]);
+    expect(cycles(flat([set, { type: "setvalue", expression: "{streetB} notempty", setToName: "streetA", setValue: 1 }])))
+      .toEqual(["cycle/trigger/loop @ triggers[0]"]);
+  });
+});
+
+describe("linter nested data: a write to a container key writes the values inside it", () => {
+  const cycles = (json: any): Array<string> => brief(findingsOf(json).filter(f => f.ruleId.indexOf("cycle/") === 0));
+  const survey = (triggers: Array<any>, b?: any): any => ({ dataNesting: "auto", elements: [
+    { type: "panel", name: "p", valueName: "address", elements: [{ type: "text", name: "city" }] },
+    Object.assign({ type: "text", name: "b" }, b), { type: "text", name: "c" }], triggers: triggers });
+  const writeAddress = { type: "setvalue", expression: "{b} notempty", setToName: "address", setValue: { city: 2 } };
+  test("a trigger that writes the container object loops with one that reads a question inside it", () => {
+    const readCity = { type: "setvalue", expression: "{address.city} notempty", setToName: "b", setValue: 1 };
+    expect(cycles(survey([readCity, writeAddress]))).toEqual(["cycle/trigger/loop @ triggers[0]"]);
+  });
+  test("a trigger that writes a question inside the container loops with one that reads the container object", () => {
+    const readAddress = { type: "setvalue", expression: "{address} notempty", setToName: "b", setValue: 1 };
+    const writeCity = { type: "setvalue", expression: "{b} notempty", setToName: "address.city", setValue: 2 };
+    expect(cycles(survey([readAddress, writeCity]))).toEqual(["cycle/trigger/loop @ triggers[0]"]);
+  });
+  test("a question's expression that reads inside the container loops with a trigger that writes the container", () => {
+    expect(cycles(survey([writeAddress], { setValueExpression: "{address.city} + 1" })))
+      .toEqual(["cycle/value-write/loop @ elements[1].setValueExpression"]);
+  });
+  test("a question that reads its own container only in a condition settles, and still loops through a sibling", () => {
+    const inAddress = (city: any, zip?: any): any => ({ dataNesting: "auto", elements: [
+      { type: "panel", name: "p", valueName: "address", elements: [Object.assign({ type: "text", name: "city" }, city),
+        Object.assign({ type: "text", name: "zip" }, zip)] }, { type: "text", name: "b" }] });
+    expect(cycles(inAddress({ setValueIf: "{address} notempty", setValueExpression: "'x'" }))).toEqual([]);
+    expect(cycles(inAddress({ resetValueIf: "{address} notempty" }))).toEqual([]);
+    expect(cycles(inAddress({ setValueIf: "{address} notempty", setValueExpression: "{b}" }, { setValueExpression: "{address.city} + 1" })))
+      .toEqual(["cycle/value-write/loop @ elements[0].elements[0].setValueIf"]);
+    // the whole object is the value written: city holds the address object, and each run nests it once more
+    expect(cycles(inAddress({ setValueExpression: "{address}" }))).toEqual(["cycle/value-write/self @ elements[0].elements[0].setValueExpression"]);
+  });
+  test("\"none\": a condition on a sibling with the same loop", () => {
+    const flat = { elements: [{ type: "panel", name: "p", elements: [
+      { type: "text", name: "city", setValueIf: "{zip} notempty", setValueExpression: "{b}" },
+      { type: "text", name: "zip", setValueExpression: "{city} + 1" }] }, { type: "text", name: "b" }] };
+    expect(cycles(flat)).toEqual(["cycle/value-write/loop @ elements[0].elements[0].setValueIf"]);
+  });
+  test("a write to the container that nothing reads inside it forms no loop", () => {
+    expect(cycles(survey([writeAddress, { type: "setvalue", expression: "{b} notempty", setToName: "c", setValue: 1 }]))).toEqual([]);
+  });
+  test("\"none\": the same triggers on a flat question", () => {
+    const flat = { elements: [{ type: "panel", name: "p", elements: [{ type: "text", name: "city" }] }, { type: "text", name: "b" }],
+      triggers: [{ type: "setvalue", expression: "{city} notempty", setToName: "b", setValue: 1 },
+        { type: "setvalue", expression: "{b} notempty", setToName: "city", setValue: 2 }] };
+    expect(cycles(flat)).toEqual(["cycle/trigger/loop @ triggers[0]"]);
+  });
+});

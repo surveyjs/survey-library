@@ -11,7 +11,8 @@ import {
   ITEM_FIELD_TYPE, SCOPE_INDEX_VARIABLE_TYPE, SCOPE_ROW_VALUE_TYPE,
 } from "./symbols";
 import { getDataKey, getFrameItemFields, getFrameNames, getItemFields, getRowFields, getTotalFields, isOwnField } from "./record-fields";
-import { getContainerNestingKind, getNestedScope, getOwnerDataScope, isInNestedObject, isInsideRecordScope } from "./data-nesting";
+import { findContainerOfScope, getContainerNestingKind, getDataContainer, getNestedScope, getOwnerDataScope, isInNestedObject,
+  isInsideRecordScope } from "./data-nesting";
 import { findFromNameScope, getNamePathFrom, getNameScopeLabel, getOwnerNameScope, isNameScopeMode } from "./name-scopes";
 import { findDefinitionFieldByKey, getDefinitionFieldPaths, isUnknownDefinitionPath } from "./definition-variables";
 import { isMatrixDropdown } from "./metadata";
@@ -299,7 +300,9 @@ function getScopedSuggestion(ref: ParsedRef, site: { owner?: ElementRecord, scop
   const found = findScopedTarget(ref, index, flags.target === "namePath");
   if (!found) return undefined;
   const { target, end, written, suffix } = found;
-  const scopeOwner = target.dataScope.kind === "survey" ? "the survey" : getNameScopeLabel(target.dataScope);
+  // of the containers sharing the object, the one that holds the target
+  const container = getDataContainer(target);
+  const scopeOwner = target.dataScope.kind === "survey" ? "the survey" : getNameScopeLabel(target.dataScope, container);
   if (flags.target === "namePath") {
     const path = getNamePathFrom(target, getOwnerNameScope(flags.from, index), index);
     if (equalsCI(path, written)) return undefined;
@@ -318,7 +321,7 @@ function getScopedSuggestion(ref: ParsedRef, site: { owner?: ElementRecord, scop
     // a -Comment key resolves to no element, a -total key to its matrix
     if (probe.resolvedTo !== target && !(suffix && probe.resolvedKind === "comment")) continue;
     if (equalsCI(name, written)) continue;
-    const reached = scopes.indexOf(target.dataScope) > -1;
+    const reached = scopes.indexOf(target.dataScope) > -1 && (!container || findContainerOfScope(site.owner, target.dataScope) === container);
     return { name: name, end: end, written: written, hint: reached
       ? "\"" + written + "\" is the name of a question whose data key is \"" + getDataKey(target) + "\" - reference it as {" + name + "}."
       : "\"" + written + "\" is a question of " + scopeOwner + " - from here, reference it as {" + name + "}." };
@@ -940,16 +943,21 @@ function tryResolveArrayItem(ref: ParsedRef, scope: Array<ScopeFrame>, settings:
 // whose keys differ in letter case only. A path never falls back to an outer object.
 // flags.childrenOnly: the survey data, whose questions the root stages answer. flags.fromRoot: the runtime's scope
 // context has no totals step, so only a path from the survey data reaches a matrix total ({address.m-total.c}).
+// flags.owners: the containers whose own keys answer, when containers on one key share the objects: a site's scope
+// context holds its own container only (PanelDataScope.getValueGetterContext), and a key inside it the containers
+// that container holds. Unset, every container on the key answers, as a path from outside merges them.
 function resolveInDataScope(ref: ParsedRef, start: number, scopes: Array<DataScopeRecord>, index: SurveyIndex,
-  flags: { childrenOnly?: boolean, fromRoot?: boolean }): boolean {
+  flags: { childrenOnly?: boolean, fromRoot?: boolean, owners?: Array<ElementRecord> }): boolean {
   const segments = ref.segments;
+  const owners = flags.owners;
+  const isOwn = (record: ElementRecord): boolean => !owners || owners.indexOf(getDataContainer(record)) > -1;
   const fold = (end: number) => foldRootSegments(ref, end, segments.slice(0, end + 1).map(seg => seg.name).join("."));
   // a display-only question (html, image) stores nothing: a container key answers before it
   const resolveQuestion = (valued: boolean): boolean => {
     let question: ElementRecord;
     const qEnd = findDottedName(segments, start, name => {
       question = undefined;
-      scopes.some(scope => !!(question = scope.questions.get(name).filter(rec => isValueQuestion(rec) === valued)[0]));
+      scopes.some(scope => !!(question = scope.questions.get(name).filter(rec => isValueQuestion(rec) === valued && isOwn(rec))[0]));
       return !!question;
     });
     if (qEnd < 0) return false;
@@ -963,9 +971,16 @@ function resolveInDataScope(ref: ParsedRef, start: number, scopes: Array<DataSco
   if (!flags.childrenOnly && resolveQuestion(true)) return true;
   // the runtime matches container keys ignoring case, and merges the objects of keys that differ in case
   let children: Array<DataScopeRecord> = [];
+  let innerOwners: Array<ElementRecord>;
   const cEnd = findDottedName(segments, start, name => {
     children = [];
-    scopes.forEach(scope => children.push(...scope.children.get(name)));
+    innerOwners = !!owners ? [] : undefined;
+    scopes.forEach(scope => scope.children.get(name).forEach(child => {
+      const own = child.containers.filter(isOwn);
+      if (own.length === 0) return;
+      children.push(child);
+      if (!!innerOwners) innerOwners.push(...own);
+    }));
     return children.length > 0;
   });
   if (cEnd > -1) {
@@ -976,11 +991,11 @@ function resolveInDataScope(ref: ParsedRef, start: number, scopes: Array<DataSco
       ref.resolvedKind = "element";
       return true;
     }
-    if (resolveInDataScope(ref, cEnd + 1, children, index, { fromRoot: flags.fromRoot })) return true;
+    if (resolveInDataScope(ref, cEnd + 1, children, index, { fromRoot: flags.fromRoot, owners: innerOwners })) return true;
     fold(cEnd);
     ref.resolvedTo = children[0].valueRecord;
     let names: Array<string> = [];
-    children.forEach(child => names = names.concat(getDataScopeNames(child)));
+    children.forEach(child => names = names.concat(getDataScopeNames(child, innerOwners)));
     markUnknownSegment(ref, 1, names, "field");
     return true;
   }
@@ -990,7 +1005,7 @@ function resolveInDataScope(ref: ParsedRef, start: number, scopes: Array<DataSco
   if (segments.length !== start + 1) return false;
   const name = segments[start].name;
   const commentBase = stripCommentSuffix(name, index.settings);
-  if (commentBase !== undefined && scopes.some(scope => scope.questions.has(commentBase))) {
+  if (commentBase !== undefined && scopes.some(scope => scope.questions.get(commentBase).some(isOwn))) {
     fold(start);
     ref.status = "resolved";
     ref.resolvedKind = "comment";
@@ -1004,8 +1019,12 @@ export function isValueQuestion(record: ElementRecord): boolean {
   return !record.valueType || record.valueType.shape !== "none";
 }
 
-function getDataScopeNames(scope: DataScopeRecord): Array<string> {
-  return scope.questions.names().concat(scope.children.names());
+// owners: only the keys these containers hold (resolveInDataScope)
+function getDataScopeNames(scope: DataScopeRecord, owners?: Array<ElementRecord>): Array<string> {
+  if (!owners) return scope.questions.names().concat(scope.children.names());
+  const isOwn = (record: ElementRecord): boolean => owners.indexOf(getDataContainer(record)) > -1;
+  return scope.questions.names().filter(name => scope.questions.get(name).some(isOwn))
+    .concat(scope.children.names().filter(name => scope.children.get(name).some(child => child.containers.some(isOwn))));
 }
 
 // Only a matrix with rows of columns writes a totals key.
@@ -1034,7 +1053,8 @@ function resolveTotalsInDataScope(ref: ParsedRef, start: number, scopes: Array<D
 // An expression inside a nesting container reads its own object first, then the outer ones; the
 // survey data comes last, through the root stages. Inside a record the objects up to the record answer
 // ({street} inside a dynamic panel's nesting panel); the record itself is reached through {panel.x} /
-// {row.x}, and the search goes on in the objects around the dynamic panel or the matrix.
+// {row.x}, and the search goes on in the objects around the dynamic panel or the matrix. Each object answers
+// with the keys of the site's own container only: another container on the same key is reached by the path.
 function resolveInSiteDataScopes(ref: ParsedRef, site: { owner?: ElementRecord }, index: SurveyIndex): boolean {
   let scope = getOwnerDataScope(site.owner, index);
   while(!!scope) {
@@ -1043,7 +1063,8 @@ function resolveInSiteDataScopes(ref: ParsedRef, site: { owner?: ElementRecord }
       continue;
     }
     if (scope.kind === "survey") return false;
-    if (resolveInDataScope(ref, 0, [scope], index, {})) return true;
+    const container = findContainerOfScope(site.owner, scope);
+    if (resolveInDataScope(ref, 0, [scope], index, { owners: !!container ? [container] : undefined })) return true;
     scope = scope.parent;
   }
   return false;
@@ -1275,13 +1296,45 @@ export function classifyTargetName(raw: string, index: SurveyIndex, options: ISu
   return classifyRefCore(raw, { scope: [] }, index, options, { nameOnly: true, target: target, from: from });
 }
 
-// The slot the cycle rules use for a trigger's setToName / fromName: the NAME of the element it lands on. A name
-// that addresses no element gets the caller's fallback, so a variable a trigger touches still links the graph.
+// The slot the cycle rules link a write and a read by. "none": the element's name. A nesting mode: its data path, so
+// namesakes in two containers are two slots, and a container's object is a slot of its own that holds the slots of
+// its keys (cycleSlotsOverlap). Inside a record the path starts at the record, so the record's owner leads it.
+export function getCycleSlot(record: ElementRecord, index: SurveyIndex): string {
+  if (!isNameScopeMode(index) || !record.dataScope) return record.name.toLowerCase();
+  const scope = record.kind === "dataObject" ? record.objectScope : record.dataScope;
+  const path = record.kind === "dataObject" ? scope.path : scope.path.concat([getDataKey(record)]);
+  let root = scope;
+  while(!!root.parent) root = root.parent;
+  const res = path.join(".").toLowerCase();
+  return root.kind === "record" ? root.recordOwner.path + "/" + res : res;
+}
+
+// The slot of an expression reference: the element it resolves to, else fallback() - in a nesting mode the path as
+// written, which names a variable, a calculated value or a key no question holds.
+export function getRefCycleSlot(ref: ParsedRef, index: SurveyIndex, fallback: () => string): string {
+  if (!!ref.resolvedTo && !!ref.resolvedTo.name) return getCycleSlot(ref.resolvedTo, index);
+  return isNameScopeMode(index) ? ref.segments.map(seg => seg.name).join(".").toLowerCase() : fallback();
+}
+
+// Whether a write of one slot changes the value read from another. A nesting mode adds a key inside the object
+// written ({address.city} for setToName "address") and the object a key is written into ({address} for
+// "address.city"). The slots are compared as strings, so a root key with a dot ({a.b}) meets a write of "a": the
+// runtime's changed-key test (ChangedKeys) matches a name's dot-prefixes the same way.
+export function cycleSlotsOverlap(write: string, read: string, index: SurveyIndex): boolean {
+  if (write === read) return true;
+  return isNameScopeMode(index) && (read.indexOf(write + ".") === 0 || write.indexOf(read + ".") === 0);
+}
+
+// The slot the cycle rules use for a trigger's setToName / fromName: the element it lands on (getCycleSlot). A name
+// that addresses no element gets the caller's fallback, so a variable a trigger touches still links the graph; in a
+// nesting mode the name as written, which is the key the runtime writes.
 export function canonicalTargetSlot(name: string, index: SurveyIndex, options: ISurveyLintOptions, fallback: string): string {
   if (typeof name !== "string" || !name) return fallback;
   const ref = classifyTargetName(name, index, options, "dataPath");
-  if (ref.status !== "resolved" || ref.unknownSegmentIndex !== undefined || !ref.resolvedTo || !ref.resolvedTo.name) return fallback;
-  return ref.resolvedTo.name.toLowerCase();
+  if (ref.status !== "resolved" || ref.unknownSegmentIndex !== undefined || !ref.resolvedTo || !ref.resolvedTo.name) {
+    return isNameScopeMode(index) ? name.toLowerCase() : fallback;
+  }
+  return getCycleSlot(ref.resolvedTo, index);
 }
 
 export function classifySiteRefs(site: ExpressionSite, index: SurveyIndex, options: ISurveyLintOptions): Array<ParsedRef> {

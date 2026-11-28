@@ -533,11 +533,8 @@ under new reasons instead of needing a new rule id.
 * A custom question type without a `components` entry is analysed as an opaque element.
 * Nested data: with `"dataNesting": "none"`, the first argument of an inArray function is read as a root name.
   In a nesting mode it is read as the reference resolves at the site: a sibling's bare name inside the
-  container, a data path from outside it. A trigger that
-  writes a whole container object (`setToName: "address"`) is no write of the questions inside it for the
-  cycle rules. A generated name is recognized by the English `pageN` / `panelN`
-  spelling the runtime uses. Two containers sharing one key answer each other's relative names here
-  (`{st2}` inside the other container), while the runtime's scope context reads the own container only.
+  container, a data path from outside it. A generated name is recognized by the English `pageN` / `panelN`
+  spelling the runtime uses.
 * A custom trigger type is not covered by the target and cycle checks.
 * A dotted sub-path into a definition variable (`{profile.city}`) is not validated — only its
   root is resolved, exactly as for an `options.knownVariables` entry.

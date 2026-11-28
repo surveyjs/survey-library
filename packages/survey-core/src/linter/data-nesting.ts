@@ -46,7 +46,8 @@ export function isInsideRecordScope(scope: DataScopeRecord): boolean {
 }
 
 // The object of a nesting container inside parent: shared with every container on the same exact key
-// at that level - the runtime stores data keys case-sensitively.
+// at that level - the runtime stores data keys case-sensitively. A path from outside reads the shared object; a
+// site inside one of the containers reads only that container's own keys (getDataContainer).
 export function getChildScope(parent: DataScopeRecord, key: string, container: ElementRecord): DataScopeRecord {
   let res = parent.children.get(key).filter(child => child.key === key)[0];
   if (!res) {
@@ -85,6 +86,24 @@ export function isInNestedObject(record: ElementRecord): boolean {
 // The object a nesting panel's or page's elements write into; undefined for any other element.
 export function getNestedScope(record: ElementRecord): DataScopeRecord | undefined {
   return !!record.container ? record.container.nestedScope : undefined;
+}
+
+// The nesting container among element and its ancestors whose object is scope. Undefined when none is: the
+// survey data, a record, or the page the survey creates for root elements.
+export function findContainerOfScope(element: ElementRecord | undefined, scope: DataScopeRecord): ElementRecord | undefined {
+  let current = element;
+  while(!!current) {
+    if (getNestedScope(current) === scope) return current;
+    current = current.parent;
+  }
+  return undefined;
+}
+
+// The nesting container whose object holds the record's key: the containers on one key share one object
+// (getChildScope), and this tells which of them the record is in.
+export function getDataContainer(record: ElementRecord): ElementRecord | undefined {
+  const scope = record.dataScope;
+  return !!scope && scope.kind === "object" ? findContainerOfScope(record.parent, scope) : undefined;
 }
 
 // The property of a container that spells its key: what a finding about the key points at.

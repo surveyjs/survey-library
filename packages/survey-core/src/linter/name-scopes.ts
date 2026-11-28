@@ -55,14 +55,15 @@ export function getRecordNamePath(record: ElementRecord, index: SurveyIndex): st
   return names.join(".");
 }
 
-// The label a name/duplicate finding gives a name scope, in the form the matrix columns' namespace has.
-export function getNameScopeLabel(scope: DataScopeRecord): string {
+// The label a name/duplicate finding gives a name scope, in the form the matrix columns' namespace has. container:
+// which of the containers sharing the object to name; the first one by default.
+export function getNameScopeLabel(scope: DataScopeRecord, container?: ElementRecord): string {
   if (scope.kind === "record") {
     const owner = scope.recordOwner;
     return (owner.type === "paneldynamic" ? "dynamic panel" : "matrix") + " \"" + (owner.name || owner.path) + "\"";
   }
-  const container = scope.containers[0];
-  return container.kind + " \"" + (getOwnerName(container) || container.path) + "\"";
+  const owner = container || scope.containers[0];
+  return owner.kind + " \"" + (getOwnerName(owner) || owner.path) + "\"";
 }
 
 // An element by a bare name or a path of names, in one name scope (findElementInNameScope): a whole-string match

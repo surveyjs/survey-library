@@ -1,4 +1,4 @@
-import type { ISurveyDataElement } from "../base-interfaces";
+import type { IElement, ISurveyDataElement } from "../base-interfaces";
 import type { Question, IQuestionPlainData } from "../question";
 import type { IPlainDataOptions } from "../interfaces/serialization-interfaces";
 import type { PanelDataScope } from "./panel-data-scope";
@@ -67,14 +67,38 @@ export function forEachUnknownKey(levels: Array<IDataKeyLevel>, obj: any, path: 
 export function getElementDataScope(el: ISurveyDataElement): PanelDataScope {
   return !el.isQuestion ? (<PanelModelBase>el).getDataScope() : null;
 }
-// The created choice panels of a select question or of a custom question's content question (getPanels() creates
-// none), only those that share the question's data: a matrix cell's stay on the survey.
-export function forEachChoicePanel(el: any, callback: (panel: PanelModelBase) => void): void {
-  if (!el.isQuestion) return;
+// The select question that holds el's choice panels: el, or a custom question's content question (the custom
+// question's getPanels() creates none); null when el has none.
+function getChoicePanelSelect(el: any): any {
+  if (!el.isQuestion) return null;
   const select = el.contentQuestion || el;
-  if (typeof select.supportElementsInChoice !== "function" || !select.supportElementsInChoice()) return;
-  select.getPanels().forEach((panel: PanelModelBase): void => {
-    if ((panel.data || null) === (el.data || null)) callback(panel);
+  return typeof select.supportElementsInChoice === "function" && select.supportElementsInChoice() ? select : null;
+}
+// Whether a choice panel shares its question's data: a matrix cell's stay on the survey.
+function isOnQuestionData(panel: PanelModelBase, question: any): boolean {
+  return (panel.data || null) === (question.data || null);
+}
+// The created choice panels of a select question or of a custom question's content question, only those that share
+// the question's data. callback returns true to stop; returns whether it stopped.
+export function forEachChoicePanel(el: any, callback: (panel: PanelModelBase) => boolean | void): boolean {
+  const select = getChoicePanelSelect(el);
+  return !!select && select.getPanels().some((panel: PanelModelBase): boolean => isOnQuestionData(panel, el) && callback(panel) === true);
+}
+/* The one walk of a level of keys, in document order: visit gets each element it reaches with its key, a question's
+   value name or panelKey(panel). A panel without a key holds no data of its own: the walk goes through it. A
+   question's choice panels are walked right after it, as panels without a key: a choice panel never nests.
+   isLevelQuestion, when given, leaves out a question that isn't on the level, with its choice panels. visit returns
+   true to stop the walk; returns whether it stopped. */
+export function walkKeyLevel<K>(elements: Array<IElement>, panelKey: (panel: PanelModelBase) => K,
+  visit: (el: any, key: K | string) => boolean | void, isLevelQuestion?: (q: Question) => boolean): boolean {
+  return (elements || []).some((el: any): boolean => {
+    if (el.isPanel || el.isPage) {
+      const key = panelKey(el);
+      return visit(el, key) === true || (!key && walkKeyLevel(el.elements, panelKey, visit, isLevelQuestion));
+    }
+    if (!el.isQuestion || (!!isLevelQuestion && !isLevelQuestion(el))) return false;
+    return visit(el, el.getValueName()) === true ||
+      forEachChoicePanel(el, (panel: PanelModelBase): boolean => walkKeyLevel(panel.elements, panelKey, visit, isLevelQuestion));
   });
 }
 
@@ -85,13 +109,12 @@ export function forEachChoicePanel(el: any, callback: (panel: PanelModelBase) =>
 export function addPlainDataWithChoicePanels(question: Question, options: IPlainDataOptions, res: Array<IQuestionPlainData>): void {
   const item = question.getPlainData(options);
   if (!!item) res.push(item);
-  // The choice panels of forEachChoicePanel: a custom question's are its content question's, a matrix cell's stay on
-  // the survey.
-  const select: any = (<any>question).contentQuestion || question;
-  if (typeof select.supportElementsInChoice !== "function" || !select.supportElementsInChoice()) return;
+  // The choice panels of forEachChoicePanel, only the shown ones.
+  const select = getChoicePanelSelect(question);
+  if (!select) return;
   select.choices.forEach((choice: any): void => {
     const panel: PanelModelBase = choice.createdPanel;
-    if (!panel || !choice.isPanelShowing || (panel.data || null) !== (question.data || null)) return;
+    if (!panel || !choice.isPanelShowing || !isOnQuestionData(panel, question)) return;
     panel.questions.forEach((q: Question): void => addPlainDataWithChoicePanels(q, options, res));
   });
 }

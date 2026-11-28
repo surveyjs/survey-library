@@ -2,7 +2,7 @@ import type { IElement, ISurveyDataElement } from "../base-interfaces";
 import type { Question } from "../question";
 import type { PanelModelBase } from "../panel";
 import type { IDataKeyLevel } from "./data-key-index";
-import { isKnownDataKey, forEachUnknownKey, forEachChoicePanel } from "./data-key-index";
+import { isKnownDataKey, forEachUnknownKey, forEachChoicePanel, walkKeyLevel } from "./data-key-index";
 import { ElementIndex } from "./element-index";
 import { asScopeObject } from "./data-object-utils";
 
@@ -25,18 +25,12 @@ export class RecordKeyLevel implements IDataKeyLevel {
     this.addElements(elements);
   }
   private addElements(elements: Array<IElement>): void {
-    (elements || []).forEach((el: any): void => {
-      if (el.isPanel) {
-        const key = el.getRecordDataNestingKey();
-        if (!key) {
-          this.addElements(el.elements);
-        } else {
-          this.index.addKeyed(el, key);
-          this.levels.set(el, new RecordKeyLevel(el.elements));
-        }
-      } else if (el.isQuestion) {
-        this.index.addKeyed(el, el.getValueName());
-        forEachChoicePanel(el, (panel: PanelModelBase): void => this.addElements(panel.elements));
+    walkKeyLevel(elements, getRecordPanelKey, (el: any, key: string): void => {
+      if (el.isQuestion) {
+        this.index.addKeyed(el, key);
+      } else if (!!key) {
+        this.index.addKeyed(el, key);
+        this.levels.set(el, new RecordKeyLevel(el.elements));
       }
     });
   }
@@ -75,18 +69,19 @@ export class RecordKeyLevel implements IDataKeyLevel {
     return res;
   }
 }
+// A panel's key of the records built from its template: the key it nests under, or "".
+function getRecordPanelKey(panel: PanelModelBase): string {
+  return panel.getRecordDataNestingKey();
+}
+// Whether a panel among the elements nests, a choice panel's included. At any depth.
 export function hasRecordDataNesting(elements: Array<IElement>): boolean {
-  return (elements || []).some((el: any): boolean => el.isPanel && (!!el.getRecordDataNestingKey() || hasRecordDataNesting(el.elements)));
+  return walkKeyLevel(elements, getRecordPanelKey, (el: any, key: string): boolean => !el.isQuestion && !!key);
 }
 // Whether the records built from the elements need a key level: a panel among them nests, or a select question holds
 // a choice panel, whose questions are keys of the record that no question of the template's panel lists. At any depth.
 export function hasRecordKeyLevel(elements: Array<IElement>): boolean {
-  return (elements || []).some((el: any): boolean => {
-    if (el.isPanel) return !!el.getRecordDataNestingKey() || hasRecordKeyLevel(el.elements);
-    let res = false;
-    forEachChoicePanel(el, (panel: PanelModelBase): void => { res = res || panel.elements.length > 0; });
-    return res;
-  });
+  return walkKeyLevel(elements, getRecordPanelKey, (el: any, key: string): boolean =>
+    el.isQuestion ? forEachChoicePanel(el, (panel: PanelModelBase): boolean => panel.elements.length > 0) : !!key);
 }
 // Whether the element's value is a key of a nesting panel's object, not of the record. The element is one of
 // template.questions: getRecordDataNestingKey() doesn't know a composite's inner question is inside a composite.

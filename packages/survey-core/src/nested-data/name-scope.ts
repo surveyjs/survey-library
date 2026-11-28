@@ -1,4 +1,5 @@
 import type { ISurvey, ISurveyElement } from "../base-interfaces";
+import { walkKeyLevel } from "./data-key-index";
 
 // See "Names Inside a Nesting Container" in docs/design-survey-nested-data.md.
 // Where each scope holds its elements by name: the survey in its flat elementIndex, read through a filter (in a
@@ -62,8 +63,9 @@ function getOwnerNameScope(owner: any): INameScope {
   if (!!scope && scope.isActive) return scope;
   return holdsData(owner) ? new ElementsNameScope(owner.elements) : null;
 }
-// The elements of a panel inside a records template, walked on each lookup: the panels that hold no data are
-// walked through, a panel that holds data is an element of this scope and holds its own.
+// The elements of a panel inside a records template, walked on each lookup as the keys of a level (walkKeyLevel):
+// the panels that hold no data are walked through, a panel that holds data is an element of this scope and holds its
+// own, and a select question's choice panels hold names of this scope.
 class ElementsNameScope implements INameScope {
   constructor(private elements: Array<any>) { }
   findOwnElement(name: string, isKind: ElementKind, caseInsensitive?: boolean, exactFirst?: boolean): any {
@@ -76,15 +78,12 @@ class ElementsNameScope implements INameScope {
     return this.find(this.elements, el => typeof el.name === "string" && el.name.toLowerCase() === lower && isKind(el));
   }
   private find(elements: Array<any>, isMatch: (el: any) => boolean): any {
-    for (let i = 0; i < elements.length; i++) {
-      const el = elements[i];
-      if (isMatch(el)) return el;
-      if (el.isPanel && !holdsData(el)) {
-        const res = this.find(el.elements, isMatch);
-        if (!!res) return res;
-      }
-    }
-    return null;
+    let res = null;
+    walkKeyLevel(elements, holdsData, (el: any): boolean => {
+      if (isMatch(el)) res = el;
+      return !!res;
+    });
+    return res;
   }
 }
 // A whole-string match in the scope asked wins (a name may hold a dot); else the name is split at its dots, left

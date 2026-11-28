@@ -4,7 +4,7 @@ import type { SurveyModel } from "../survey";
 import type { IObjectValueContext, IValueGetterContext } from "../conditions/conditionProcessValue";
 import type { Question } from "../question";
 import { Helpers } from "../helpers";
-import { IDataScope, IDataKeyLevel, getElementDataScope, isKnownDataKey, forEachChoicePanel } from "./data-key-index";
+import { IDataScope, IDataKeyLevel, getElementDataScope, isKnownDataKey, walkKeyLevel } from "./data-key-index";
 import { ElementIndex } from "./element-index";
 import { ObjectKeyKind, asScopeObject, setObjectKey } from "./data-object-utils";
 import { PanelDataScopeValueGetterContext } from "./data-scope-contexts";
@@ -97,33 +97,18 @@ export abstract class DataKeysScope implements IDataKeyLevel {
   public getInner(key: string, caseInsensitive?: boolean): Array<PanelDataScope> {
     return this.getDataKeyIndex().getScopes(key, caseInsensitive);
   }
-  // The one walk of a scope's elements, in document order: the questions whose values it holds and the active
-  // containers directly inside it. Every element it reaches is held by name too, the panels that hold no data
-  // included. A select question's choice panels are walked right after it, as panels that do not nest: their
-  // questions are keys of the scope that holds the select question.
+  // The walk of a scope's elements (walkKeyLevel): the questions whose values it holds and the active containers
+  // directly inside it. Every element it reaches is held by name too, the panels that hold no data included. A
+  // select question's choice panels' questions are keys of the scope that holds the select question.
   protected walkScope(index: ElementIndex, elements: Array<IElement>): void {
-    const named = (el: ISurveyDataElement): void => {
-      if (this.isScopeName(el)) index.add(<any>el);
+    const panelKey = (panel: PanelModelBase): string => {
+      const scope = panel.getDataScope();
+      return !!scope && scope.isActive && this.isOwnDataScope(scope) ? scope.key : "";
     };
-    const walk = (elements: Array<IElement>): void => {
-      for (let i = 0; i < elements.length; i++) {
-        const el: any = elements[i];
-        if (el.isPanel || el.isPage) {
-          const scope = (<PanelModelBase>el).getDataScope();
-          named(el);
-          if (!!scope && scope.isActive && this.isOwnDataScope(scope)) {
-            index.addKeyed(scope.owner, scope.key);
-          } else {
-            walk(el.elements);
-          }
-        } else if (el.isQuestion && this.isScopeQuestion(<Question>el)) {
-          named(el);
-          index.addKeyed(<Question>el, (<Question>el).getValueName());
-          forEachChoicePanel(el, (panel: any): void => walk(panel.elements));
-        }
-      }
-    };
-    walk(elements);
+    walkKeyLevel(elements, panelKey, (el: any, key: string): void => {
+      if (this.isScopeName(el)) index.add(el);
+      if (el.isQuestion || !!key) index.addKeyed(el, key);
+    }, (q: Question): boolean => this.isScopeQuestion(q));
   }
   // Whether an active scope the walk reaches is one of this scope's keys: its parent active scope is this one.
   protected isOwnDataScope(scope: PanelDataScope): boolean {

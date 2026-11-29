@@ -36,7 +36,7 @@ import {
 import { SurveyElementCore, SurveyElement } from "./survey-element";
 import { surveyCss } from "./defaultCss/defaultCss";
 import { ISurveyTriggerOwner, SurveyTrigger, Trigger } from "./trigger";
-import { CalculatedValue, CalculatedValuesIndex } from "./calculatedValue";
+import { CalculatedValue } from "./calculatedValue";
 import { QuestionExpressionModel } from "./question_expression";
 import { PageModel } from "./page";
 import { TextContextProcessor, TextPreProcessorValue } from "./textPreProcessor";
@@ -1743,15 +1743,7 @@ export class SurveyModel extends SurveyElementCore
   public get calculatedValues(): Array<CalculatedValue> {
     return this.getArrayPropertyValue("calculatedValues", (value: any) => {
       value.setOwner(this);
-      this.calculatedValuesIndex.onAdded(value);
     });
-  }
-  private calculatedValuesIndexValue: CalculatedValuesIndex;
-  private get calculatedValuesIndex(): CalculatedValuesIndex {
-    if (!this.calculatedValuesIndexValue) {
-      this.calculatedValuesIndexValue = new CalculatedValuesIndex(this.calculatedValues);
-    }
-    return this.calculatedValuesIndexValue;
   }
   public set calculatedValues(val: Array<CalculatedValue>) {
     this.setArrayPropertyValue("calculatedValues", val);
@@ -7773,14 +7765,15 @@ export class SurveyModel extends SurveyElementCore
       atLoad.isCalculating = true;
       atLoad.changed.clear();
     }
+    const positionsByName = CalculatedValue.getPositionsByName(this.calculatedValues);
     let calculatedRuns: Set<CalculatedValue>;
     try {
       calculatedRuns = CalculatedValue.collectRuns(() => {
         for (let i = 0; i < this.calculatedValues.length; i++) {
-          this.calculatedValues[i].doCalculation(this.calculatedValues, properties, this.calculatedValuesIndex);
+          this.calculatedValues[i].doCalculation(this.calculatedValues, properties, positionsByName);
         }
         if (!!atLoad) {
-          this.repeatCalculatedValuesAtLoad(atLoad, properties);
+          this.repeatCalculatedValuesAtLoad(atLoad, properties, positionsByName);
         }
       });
     } finally {
@@ -7812,7 +7805,7 @@ export class SurveyModel extends SurveyElementCore
     return !!repeated ? { repeated: repeated, isCalculating: false, changed: new Set<string>() } : undefined;
   }
   // A repeat counts as a pass, so a cycle that does not settle stops where the passes stop
-  private repeatCalculatedValuesAtLoad(atLoad: ICalculatedValuesAtLoad, properties: any): void {
+  private repeatCalculatedValuesAtLoad(atLoad: ICalculatedValuesAtLoad, properties: any, positionsByName: Map<string, Array<number>>): void {
     const repeated = atLoad.repeated;
     while(this.isAnyCalculatedValueChanged(atLoad) &&
       this.conditionRunnerCounter < settings.maxConditionRunCountOnValueChanged) {
@@ -7822,7 +7815,7 @@ export class SurveyModel extends SurveyElementCore
         repeated[i].resetCalculation();
       }
       for (let i = 0; i < repeated.length; i++) {
-        repeated[i].doCalculation(this.calculatedValues, properties, this.calculatedValuesIndex);
+        repeated[i].doCalculation(this.calculatedValues, properties, positionsByName);
       }
     }
   }

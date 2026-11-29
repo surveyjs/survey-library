@@ -1341,7 +1341,8 @@ describe("CalculatedValues: find the calculated values they use", () => {
     const results = runWithHandler(
       [tickValue("a", "{q} + 1"), tickValue("b", "{q} + 10"), tickValue("c", "{q} * 2"), tickValue("d", "{e} + {c}"), tickValue("e", "{q} + 100")],
       (survey, name) => name === "a" && (survey.calculatedValues.push(new CalculatedValue("e", "tick('e2', 100 + {q})")), true));
-    expect(results[0], "after q = 1").toEqual({ values: { a: 2, b: 11, c: 2, d: 103, e: 101 }, events: ["a=2", "e=101", "b=11", "c=2", "d=103"], sequence: ["a", "e2", "b", "c", "e", "e2", "d", "a", "b", "c", "e", "e2", "d"] });
+    // The pass finds dependencies in the list it started with: in it, the value added runs after its reader
+    expect(results[0], "after q = 1").toEqual({ values: { a: 2, b: 11, c: 2, d: 103, e: 101 }, events: ["a=2", "e=101", "b=11", "c=2", "d=103"], sequence: ["a", "e2", "b", "c", "e", "d", "e2", "a", "b", "c", "e", "e2", "d"] });
     expect(results[1], "after q = 2").toEqual({ values: { a: 3, b: 12, c: 4, d: 106, e: 102 }, events: ["a=3", "b=12", "c=4", "e=102", "d=106"], sequence: ["a", "b", "c", "e", "e2", "d", "a", "b", "c", "e", "e2", "d"] });
   });
   test("a handler renames, while a reader runs its dependencies, the next one", () => {

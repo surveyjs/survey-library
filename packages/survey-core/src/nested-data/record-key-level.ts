@@ -2,16 +2,8 @@ import type { IElement, ISurveyDataElement } from "../base-interfaces";
 import type { Question } from "../question";
 import type { PanelModelBase } from "../panel";
 import type { IDataKeyLevel } from "./data-key-index";
-import { isKnownDataKey, forEachUnknownKey, forEachChoicePanel, walkKeyLevel } from "./data-key-index";
+import { isKnownDataKey, forEachChoicePanel, walkKeyLevel } from "./data-key-index";
 import { ElementIndex } from "./element-index";
-import { asScopeObject } from "./data-object-utils";
-
-// A key inside a nesting panel's object of a record that no element of the levels knows, by its path from the
-// record (["address", "foo"]), with the key's value.
-interface IRecordNestedKey {
-  path: Array<string>;
-  value: any;
-}
 
 // The keys of one level of the records a template builds: its questions under their value names and its nesting
 // panels under their keys, each with the level of its own keys. A choice panel never nests: its elements join the
@@ -43,21 +35,6 @@ export class RecordKeyLevel implements IDataKeyLevel {
   }
   public isKnownKey(key: string): boolean {
     return isKnownDataKey(this.index, key);
-  }
-  // The keys no element of the levels knows inside the objects of obj's nesting keys, with their values.
-  // obj's own keys are the owner's rule (isRecordKeyUnknown).
-  public getNestedUnknownKeys(obj: any): Array<IRecordNestedKey> {
-    const res: Array<IRecordNestedKey> = [];
-    const record = asScopeObject(obj);
-    if (!!record) {
-      Object.keys(record).forEach(key => {
-        const levels = this.getInner(key);
-        if (levels.length > 0) {
-          forEachUnknownKey(levels, record[key], [key], (path: Array<string>, value: any): void => { res.push({ path, value }); });
-        }
-      });
-    }
-    return res;
   }
 }
 // A panel's key of the records built from its template: the key it nests under, or "".

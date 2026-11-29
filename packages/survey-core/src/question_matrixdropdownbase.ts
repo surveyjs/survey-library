@@ -37,7 +37,7 @@ import { collectFilterFields, IDynamicDataFilterField } from "./dynamic-data/dyn
 import { LocalDynamicDataSource, RowsDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
 import { createIndexes, isRecordEmpty } from "./dynamic-data/dynamic-data-records";
 import type { QuestionExpressionModel } from "./question_expression";
-import { PanelDataScope, getActiveDataScope } from "./nested-data/panel-data-scope";
+import { PanelDataScope } from "./nested-data/panel-data-scope";
 import { getElementDataScope } from "./nested-data/data-key-index";
 import { asScopeObject, deleteObjectPaths, setObjectKey } from "./nested-data/data-object-utils";
 
@@ -621,7 +621,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     const res: Array<Array<string>> = [];
     this.forEachQuestion((q: Question): void => {
       if (q.isValueDefault) {
-        res.push(!!getActiveDataScope(q.data) ? q.getDataPath() : [q.getValueName()]);
+        res.push(this.getRecordPath(q));
       }
     });
     return res;
@@ -2072,9 +2072,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       if (!!question && question.getValueName() === key) return question;
     }
     // A question inside a nesting panel of the detail panel stores a key of the panel's object.
-    const level = this.getRecordKeyLevel();
-    if (!!level) return level.getQuestion(key);
-    return <Question>this.getRecordSortTemplate()?.getQuestionByValueName(key) || undefined;
+    return this.getRecordKeyQuestion(key);
   }
   // QuestionRecordsModel hook of updateRecordsExpressionFields: the cell questions of the expression columns.
   protected getRecordExpressionQuestions(): Array<QuestionExpressionModel> {

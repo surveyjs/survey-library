@@ -1,4 +1,4 @@
-import type { ISurvey, ISurveyElement } from "../base-interfaces";
+import type { IQuestion, ISurvey, ISurveyElement } from "../base-interfaces";
 import { walkKeyLevel } from "./data-key-index";
 
 // See "Names Inside a Nesting Container" in docs/design-survey-nested-data.md.
@@ -16,6 +16,12 @@ export interface INameScope {
 export function isNameScopeMode(survey: ISurvey): boolean {
   const mode = (<any>survey)?.dataNesting;
   return !!mode && mode !== "none";
+}
+// A question by name from inside data: in a nesting mode the data answers (its scope, then the scopes around it), else
+// the survey.
+export function findQuestionFromData(data: any, survey: ISurvey, name: string): IQuestion {
+  if (!!data && typeof data.findQuestionByName === "function" && isNameScopeMode(survey)) return data.findQuestionByName(name);
+  return !!survey ? survey.getQuestionByName(name) : null;
 }
 // The records template a question opens as a name scope: a dynamic panel's template, a matrix's detail panel (when
 // its detail panel mode shows one); undefined for another question.

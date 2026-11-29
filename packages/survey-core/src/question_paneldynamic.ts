@@ -2678,9 +2678,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   }
   // A key of the record: a question inside a nesting panel stores a key of the panel's object.
   protected getRecordTemplateQuestion(key: string): Question {
-    const level = this.getRecordKeyLevel();
-    if (!!level) return level.getQuestion(key);
-    return <Question>this.template.getQuestionByValueName(key) || undefined;
+    return this.getRecordKeyQuestion(key);
   }
   /* QuestionRecordsModel hook: a temporary panel for a record without one, built from the template as
      a page builds a panel (onQuestionCreated is raised), without the questions the clean-up does not
@@ -3199,9 +3197,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (!item) return this.hasDataListView ? this.formatRecordWithoutObject(keysAsText, record, recordIndex) : record;
     const panel = (<QuestionPanelDynamicItem>item).panel;
     // With a nesting panel the panel's own questions format its keys, and a nesting panel's object.
-    const level = this.getRecordKeyLevel(panel.elements);
     return this.formatRecordDisplayValue(keysAsText, record, (key: string): Question =>
-      (!!level ? level.getQuestion(key) : <Question>panel.getQuestionByValueName(key)) || this.getSharedQuestionFromArray(key, recordIndex), level);
+      this.getRecordKeyQuestion(key, panel) || this.getSharedQuestionFromArray(key, recordIndex), this.getRecordKeyLevel(panel.elements));
   }
   /* The panels are validated before the duplicate check: a panel's validation resets the errors of its
      key question, and the check adds them. The focus goes where the first error is: the first panel

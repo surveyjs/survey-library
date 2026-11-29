@@ -1,5 +1,5 @@
 import type { IElement, ISurveyDataElement } from "../base-interfaces";
-import type { Question, IQuestionPlainData } from "../question";
+import type { Question, IQuestionPlainData, IVerifyDataContext } from "../question";
 import type { IPlainDataOptions } from "../interfaces/serialization-interfaces";
 import type { PanelDataScope } from "./panel-data-scope";
 import type { PanelModelBase } from "../panel";
@@ -73,6 +73,35 @@ export function forEachUnknownKey(levels: Array<IDataKeyLevel>, obj: any, path: 
     }
   });
   return res;
+}
+// A key inside a nesting panel's object that no element of the levels knows, by its path from the owner's object
+// (["address", "foo"]), with the key's value.
+export interface IRecordNestedKey {
+  path: Array<string>;
+  value: any;
+}
+// The keys no level knows inside the objects of obj's nesting keys, at any depth.
+// obj's own keys are the owner's rule: a record's isRecordKeyUnknown; a composite rebuilds them from its questions.
+export function getNestedUnknownKeys(level: IDataKeyLevel, obj: any): Array<IRecordNestedKey> {
+  const res: Array<IRecordNestedKey> = [];
+  const owner = asScopeObject(obj);
+  if (!owner) return res;
+  Object.keys(owner).forEach(key => {
+    const inner = level.getInner(key);
+    if (inner.length > 0) {
+      forEachUnknownKey(inner, owner[key], [key], (path: Array<string>, value: any): void => { res.push({ path, value }); });
+    }
+  });
+  return res;
+}
+// Reports the nested keys as unknown properties of question, each by its path below the context's segments.
+export function reportNestedUnknownKeys(keys: Array<IRecordNestedKey>, context: IVerifyDataContext, question: Question): void {
+  keys.forEach(({ path, value }) => {
+    const objPath = path.slice(0, path.length - 1);
+    objPath.forEach(segment => context.pushSegment(segment));
+    context.addIssue("unknownProperty", path[path.length - 1], value, question);
+    objPath.forEach(() => context.popSegment());
+  });
 }
 export function getElementDataScope(el: ISurveyDataElement): PanelDataScope {
   return !el.isQuestion ? (<PanelModelBase>el).getDataScope() : null;

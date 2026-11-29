@@ -29,7 +29,7 @@ import { ValidationContext } from "./question";
 import { Scope, ValueScope } from "./utils/scope";
 import { ObjectDataScope, getEmptyValuesSurvey, getActiveDataScope, getDataScopeHost } from "./nested-data/panel-data-scope";
 import { setObjectKey, asScopeObject, deleteObjectPaths } from "./nested-data/data-object-utils";
-import { forEachUnknownKey } from "./nested-data/data-key-index";
+import { getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/data-key-index";
 import { PanelDataScopeValueGetterContext } from "./nested-data/data-scope-contexts";
 
 /**
@@ -1266,20 +1266,6 @@ class CompositeDataScope extends ObjectDataScope {
   public updateValuesFromData(): void {
     this.question["setValuesIntoQuestions"](this.question.value);
   }
-  // The keys no element knows inside the objects of the nesting panels' keys, by their path in obj. obj's own keys
-  // are not checked: the composite rebuilds them from its content questions on the next write.
-  public getNestedUnknownKeys(obj: any): Array<{ path: Array<string>, value: any }> {
-    const res: Array<{ path: Array<string>, value: any }> = [];
-    const owner = asScopeObject(obj);
-    if (!owner) return res;
-    Object.keys(owner).forEach(key => {
-      const inner = this.getInner(key);
-      if (inner.length > 0) {
-        forEachUnknownKey(inner, owner[key], [key], (path: Array<string>, value: any): void => { res.push({ path, value }); });
-      }
-    });
-    return res;
-  }
   protected getScopeElements(): Array<IElement> {
     const panel = this.question.contentPanel;
     return !!panel ? panel.elements : [];
@@ -1742,18 +1728,13 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {
     if (!super.verifyValueCore(val, context)) return false;
     if (!context.checks.reportUnknownProperties || this.isEditingSurveyElement) return true;
-    this.dataScope.getNestedUnknownKeys(this.getValueForContentPanel(val)).forEach(({ path, value }) => {
-      const objPath = path.slice(0, path.length - 1);
-      objPath.forEach(segment => context.pushSegment(segment));
-      context.addIssue("unknownProperty", path[path.length - 1], value, this);
-      objPath.forEach(() => context.popSegment());
-    });
+    reportNestedUnknownKeys(getNestedUnknownKeys(this.dataScope, this.getValueForContentPanel(val)), context, this);
     return true;
   }
   // The unknown keys inside the nesting panels' objects go in one write; an object left empty goes too.
   protected clearIncorrectValuesCore(): void {
     const val = this.getValueForContentPanel(Helpers.getUnbindValue(this.value));
-    const paths = this.dataScope.getNestedUnknownKeys(val).map(item => item.path);
+    const paths = getNestedUnknownKeys(this.dataScope, val).map(item => item.path);
     if (paths.length === 0) {
       super.clearIncorrectValuesCore();
       return;

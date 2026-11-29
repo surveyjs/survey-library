@@ -37,8 +37,8 @@ import { ILocalizableOwner, LocalizableString } from "./localizablestring";
 import { ConsoleWarnings } from "./console-warnings";
 import { Scope, ValueScope } from "./utils/scope";
 import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost, getDataScopeRoot } from "./nested-data/panel-data-scope";
-import { isNameScopeMode } from "./nested-data/name-scope";
-import { getElementDataScope, getInnerLevels, getLevelsQuestion } from "./nested-data/data-key-index";
+import { isNameScopeMode, findQuestionFromData } from "./nested-data/name-scope";
+import { getElementDataScope, getInnerLevels, getLevelsQuestion, getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/data-key-index";
 import { RecordKeyLevel, hasRecordDataNesting, hasRecordKeyLevel, isInRecordNestingPanel } from "./nested-data/record-key-level";
 import { PanelDataScopeValueGetterContext, RecordKeyLevelValueGetterContext, updateValueByDataLevel } from "./nested-data/data-scope-contexts";
 import type { IDataLevelFinder } from "./nested-data/data-scope-contexts";
@@ -933,16 +933,11 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     this.forEachStoredRecord(this.loadedRecordCount, (index: number, item: QuestionRecordItem): void => {
       const record = source["readRecordInAnswer"](val, index);
       const keys = this.getRecordUnknownKeys(index, record, item);
-      const nested = !!level ? level.getNestedUnknownKeys(record) : [];
+      const nested = !!level ? getNestedUnknownKeys(level, record) : [];
       if (keys.length === 0 && nested.length === 0) return;
       context.pushSegment(source["getRecordSegment"](index));
       keys.forEach(key => context.addIssue("unknownProperty", key, record[key], this));
-      nested.forEach(({ path, value }) => {
-        const objPath = path.slice(0, path.length - 1);
-        objPath.forEach(segment => context.pushSegment(segment));
-        context.addIssue("unknownProperty", path[path.length - 1], value, this);
-        objPath.forEach(() => context.popSegment());
-      });
+      reportNestedUnknownKeys(nested, context, this);
       context.popSegment();
     });
   }
@@ -959,6 +954,13 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     levels?.set(own, level);
     return level;
   }
+  /* The question that stores a key of a record: with a key level the level's only, else the one with the key as its
+     value name. panel: one record's panel instead of the template. */
+  protected getRecordKeyQuestion(key: string, panel?: PanelModelBase): Question {
+    const level = this.getRecordKeyLevel(panel?.elements);
+    if (!!level) return level.getQuestion(key);
+    return <Question>(panel || this.getRecordSortTemplate())?.getQuestionByValueName(key) || undefined;
+  }
   /* An operation over the records (a verification, a clean-up, a display value) reads a level for every key of
      every record, so it builds each level once. The levels go when it ends: a template change needs no notice. */
   private recordKeyLevels = new ValueScope<Map<Array<IElement>, RecordKeyLevel>>();
@@ -967,7 +969,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   public getRecordNestedUnknownPaths(record: any): Array<Array<string>> {
     const level = this.getRecordKeyLevel();
-    return !!level ? level.getNestedUnknownKeys(record).map(item => item.path) : [];
+    return !!level ? getNestedUnknownKeys(level, record).map(item => item.path) : [];
   }
   /* A question inside a nesting panel is a key of the panel's object, no field of the record ("Limitations" in
      docs/design-survey-nested-data.md). */
@@ -4740,9 +4742,13 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
   /* The object of a record that holds a question's value: the record, or for a question inside a nesting
      panel the object at its data path, which starts at the record. */
   protected getQuestionRecordObject(question: Question, record: any): any {
-    if (!getActiveDataScope(question.data)) return record;
-    const path = question.getDataPath();
-    return asScopeObject(getValueByPath(record, path.slice(0, path.length - 1)));
+    const path = this.getRecordPath(question);
+    return path.length > 1 ? asScopeObject(getValueByPath(record, path.slice(0, path.length - 1))) : record;
+  }
+  // A question's path in its record: inside a nesting panel its data path, which starts at the record and has the
+  // panel's key and its own; else its value name.
+  protected getRecordPath(question: Question): Array<string> {
+    return !!getActiveDataScope(question.data) ? question.getDataPath() : [question.getValueName()];
   }
   /* A question takes the record's field name: an empty field leaves it as it is, and the comment comes
      with a value only. The question writes nothing back while it has no data or the item sets values. */
@@ -4778,10 +4784,8 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
     if (isNameScopeMode(survey)) {
       const res = this.findScopeQuestion(name);
       if (!!res) return res;
-      const around: ISurveyData = this.data?.data;
-      if (!!around) return around.findQuestionByName(name);
     }
-    return !!survey ? survey.getQuestionByName(name) : null;
+    return findQuestionFromData(this.data?.data, survey, name);
   }
 
   public abstract get questions(): Array<Question>;

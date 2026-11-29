@@ -117,17 +117,11 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   //#region Question lookup
   getQuestionByName(name: string): IQuestion;
   getQuestionsByValueName(valueName: string): IQuestion[];
-  questionsByValueName(valueName: string): Array<IQuestion>;
   hasVisibleQuestionByValueName(question: IQuestion): boolean;
   getQuestionByValueNameFromArray(
     valueName: string,
     name: string,
     index: number
-  ): IQuestion;
-  getQuestionByValueNameFromRecord(
-    valueName: string,
-    name: string,
-    recordIndex: number
   ): IQuestion;
   focusQuestionByInstance(question: IQuestion, onError: boolean): boolean;
   //#endregion

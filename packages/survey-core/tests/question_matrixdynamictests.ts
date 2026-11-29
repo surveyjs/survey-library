@@ -10984,8 +10984,9 @@ describe("Survey_QuestionMatrixDynamic: rows follow the view", () => {
     expect((<Question>m1.getQuestionFromArray("c2", 0)).value, "#2: a visible position").toBe("1");
     expect((<Question>m1.getQuestionFromRecord("c2", 0)).value, "#3: a record index").toBe("0");
     // The panel answers positionally, the matrix does not: only the record index names the same
-    // record in both.
-    const byRecord = <Question>survey.getQuestionByValueNameFromRecord("shared", "c3", 0);
+    // record in both. p1 is sorted: its position 0 is record 2, so only a record index finds record 0.
+    (<QuestionPanelDynamicModel>survey.getQuestionByName("p1"))["dataList"].sort = [{ field: "c3", direction: "desc" }];
+    const byRecord = m1.getSharedQuestionFromArray("c3", 0);
     expect(byRecord.value, "#4: record 0 in the bound panel").toBe("p0");
     const shared = m1.getSharedQuestionByName("c3", m1.allRows[0]);
     expect(!!shared, "#5: the row found the question of its own record").toBe(true);

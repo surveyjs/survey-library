@@ -6619,22 +6619,6 @@ export class SurveyModel extends SurveyElementCore
     }
     return null;
   }
-  /* The record index is the only index two questions over one value share: each of them may create
-     its rows/panels for another set of records (a filtered list) or in another order (a sorted
-     one). A question that does not know about records answers positionally, as before. */
-  getQuestionByValueNameFromRecord(
-    valueName: string,
-    name: string,
-    recordIndex: number
-  ): IQuestion {
-    const questions = this.getQuestionsByValueName(valueName);
-    if (!questions) return;
-    for (let i = 0; i < questions.length; i++) {
-      const res = questions[i].getQuestionFromRecord(name, recordIndex);
-      if (!!res) return res;
-    }
-    return null;
-  }
   matrixRowRemoved(question: QuestionMatrixDynamicModel, options: any): void {
     options.question = question;
     this.onMatrixRowRemoved.fire(this, options);
@@ -8330,10 +8314,6 @@ export class SurveyModel extends SurveyElementCore
   // ISurvey, kept for code outside: a question asks its value scope (Question.hasVisibleValueSharer).
   hasVisibleQuestionByValueName(question: IQuestion): boolean {
     return (<Question>question).hasVisibleValueSharer();
-  }
-  questionsByValueName(valueName: string): Array<IQuestion> {
-    var questions = this.getQuestionsByValueName(valueName);
-    return !!questions ? questions : [];
   }
   // What the completion clean-up gathers while it runs: a completed survey runs no conditions, so the names
   // whose values change and whether an element is hidden are collected here instead.

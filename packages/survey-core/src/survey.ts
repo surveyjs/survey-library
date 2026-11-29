@@ -158,7 +158,7 @@ interface ICalculatedValuesAtLoad {
 // pass computes). While it updates the questions, such a write starts no conditions pass (setDataCore runs one
 // right after, with every value loaded) and holds its survey triggers and onValueChanged here for that pass.
 interface IDataAssignment {
-  triggers: "none" | "computed";
+  triggers: "none" | "computed" | undefined;
   isUpdatingQuestions: boolean;
   written: Map<string, () => void>;
 }
@@ -3860,6 +3860,8 @@ export class SurveyModel extends SurveyElementCore
       // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
       // isSettingData() is true, as they did when they ran at the write.
       // A held notification is dropped before it runs, so a handler that writes its name again is notified at once.
+      // A value a handler or a survey trigger writes then is a change, not a loaded answer: its question triggers run.
+      assignment.triggers = undefined;
       this.settingDataScope.run(() => assignment.written.forEach((notify, name: string) => {
         if (!notify) return;
         assignment.written.set(name, undefined);
@@ -3879,7 +3881,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private dataAssignment: IDataAssignment;
   public isSettingData(): boolean { return this.settingDataScope.isActive; }
-  public getDataAssignmentTriggers(): "none" | "computed" { return this.dataAssignment?.triggers; }
+  public getDataAssignmentTriggers(): "none" | "computed" | undefined { return this.dataAssignment?.triggers; }
   private resetValuesHash(): void {
     this.valuesHash = createHash();
     this.valuesKeyIndex.reset();

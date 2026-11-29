@@ -1845,7 +1845,7 @@ describe("A data load runs no question triggers, also when a nested item writes 
     expect(kind === "a variable" ? survey.getVariable("flag") : survey.getValue("flag"), "the handler ran during the load").toBe(1);
     expectLoaded(survey, { b: "by trigger" });
   });
-  test("a comment that a handler writes during the load of a completed survey changes no later trigger", () => {
+  test("a comment that a handler writes during the load of a completed survey runs its triggers once, not on a later change", () => {
     const survey = new SurveyModel(surveyJSON({ elements: [{ type: "text", name: "c", showCommentArea: true },
       { type: "text", name: "z", resetValueIf: "{c} notempty" }, { type: "text", name: "y" }] }));
     survey.doComplete();
@@ -1853,9 +1853,10 @@ describe("A data load runs no question triggers, also when a nested item writes 
       if (options.name === "slotValues" && sender.isSettingData()) sender.setComment("c", "note");
     });
     survey.data = loadedData({ c: "c1", z: "loaded" });
-    expect(survey.getValue("z"), "after the load").toBe("loaded");
+    expect(survey.getValue("z"), "the comment's resetValueIf during the load").toBeUndefined();
+    survey.setValue("z", "again");
     survey.setValue("y", 1);
-    expect(survey.getValue("z"), "after a change of another value").toBe("loaded");
+    expect(survey.getValue("z"), "after a change of another value").toBe("again");
   });
   // The nested panels on another page, built at load because a calculated value reads a nested item.
   test.each(["data", "mergeData"])("survey.%s keeps the loaded answers when a calculated value reads a nested item on another page", (method: string) => {
@@ -1886,7 +1887,7 @@ describe("A data load runs no question triggers, also when a nested item writes 
     survey.setValue("flags", ["a", "b"]);
     expect(survey.getValue("target"), "after a change").toBe("v");
   });
-  test("a value that a handler sets during the load holds, conditions on it hold, a setValueIf on it waits for the next change", () => {
+  test("a value that a handler sets during the load holds and runs the conditions and the setValueIf that read it", () => {
     const survey = new SurveyModel(surveyJSON({ elements: [{ type: "text", name: "x" },
       { type: "text", name: "y", setValueIf: "{x} = 5", setValueExpression: "'yes'" },
       { type: "text", name: "z", visibleIf: "{x} = 5" },
@@ -1898,10 +1899,7 @@ describe("A data load runs no question triggers, also when a nested item writes 
     expect(survey.getValue("x"), "the handler's value").toBe(5);
     expect(survey.getQuestionByName("z").isVisible, "visibleIf on it").toBe(true);
     expect(survey.getValue("e"), "an expression on it").toBe(7);
-    expect(survey.getValue("y"), "setValueIf during the load").toBeUndefined();
-    survey.setValue("x", 4);
-    survey.setValue("x", 5);
-    expect(survey.getValue("y"), "setValueIf after a change").toBe("yes");
+    expect(survey.getValue("y"), "setValueIf during the load").toBe("yes");
   });
   test("after the load, a value set by code runs the question and survey triggers", () => {
     const survey = new SurveyModel(surveyJSON({ elements: [chosen, { type: "text", name: "b" }],

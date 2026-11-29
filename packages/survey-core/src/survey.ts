@@ -3859,7 +3859,12 @@ export class SurveyModel extends SurveyElementCore
       this.updateAllQuestionsValue(clearData);
       // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
       // isSettingData() is true, as they did when they ran at the write.
-      this.settingDataScope.run(() => assignment.written.forEach(notify => notify?.()));
+      // A held notification is dropped before it runs, so a handler that writes its name again is notified at once.
+      this.settingDataScope.run(() => assignment.written.forEach((notify, name: string) => {
+        if (!notify) return;
+        assignment.written.set(name, undefined);
+        notify();
+      }));
       if (assignment.written.size > 0) {
         const keys: HashTable<any> = {};
         assignment.written.forEach((_, name: string) => { keys[name] = this.getValue(name); });
@@ -8549,8 +8554,9 @@ export class SurveyModel extends SurveyElementCore
     if (locNotification === true || this.isDisposed || this.isRunningElementsBindings) return;
     questionName = questionName || name;
     const assignment = this.dataAssignment;
-    const isHeld = !!assignment && assignment.isUpdatingQuestions;
-    // One held notification for a name written several times: the first old value and the value after the pass
+    // One held notification for a name written several times, also again in the pass: the first old value and the
+    // value after the pass
+    const isHeld = !!assignment && (assignment.isUpdatingQuestions || !!assignment.written.get(name));
     if (!!assignment && !assignment.written.has(name)) {
       assignment.written.set(name, !isHeld ? undefined : () =>
         this.notifyOnSetValue(name, this.getValue(name), oldValue, locNotification, allowNotifyValueChanged, questionName, false));

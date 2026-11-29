@@ -2004,6 +2004,17 @@ describe("Review repro: survey.data write-backs", () => {
     expect(seen.length, "handler fired during the load").toBeGreaterThan(0);
     expect(seen[seen.length - 1]).toBe(true);
   });
+  // The nested item writes the record back while the questions are updated and again in the load's pass.
+  test("onValueChanged for a write-back fires once during the load, with the value after the load", () => {
+    const survey = new SurveyModel({ elements: [nestedSlots] });
+    const events: Array<{ name: string, isSettingData: boolean, nestedSlots: Array<string> }> = [];
+    survey.onValueChanged.add((sender: SurveyModel, options: any) => {
+      events.push({ name: options.name, isSettingData: sender.isSettingData(),
+        nestedSlots: options.value.map((record: any) => record.nested[0].nestedSlot) });
+    });
+    survey.data = { slotValues: slotData };
+    expect(events).toEqual([{ name: "slotValues", isSettingData: true, nestedSlots: ["k0", "k1"] }]);
+  });
   // clear() loads no answers: the triggers that read the record the nested item writes back run after its pass.
   test("F5: clear() with a default panelCount and nested write-back: item setValueIf", () => {
     const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "p", panelCount: 1, templateElements: [

@@ -152,6 +152,16 @@ interface ICalculatedValuesAtLoad {
   isCalculating: boolean;
   changed: Set<string>;
 }
+// Set while setDataCore assigns the data. The loaded answers win, so question triggers do not run meanwhile
+// (Question.runTriggers), also for a write into a record that runs its item's questions directly.
+// written: the names the survey writes meanwhile (a nested container writing its value back, an expression its
+// pass computes). While it updates the questions, such a write starts no conditions pass (setDataCore runs one
+// right after, with every value loaded) and holds its survey triggers and onValueChanged here for that pass.
+interface IDataAssignment {
+  triggers: "none" | "computed";
+  isUpdatingQuestions: boolean;
+  written: Map<string, () => void>;
+}
 
 class SurveyValueGetterContext extends ValueGetterContextCore {
   constructor (private survey: SurveyModel, private valuesHash: HashTable<any>, private variablesHash: HashTable<any>, private valuesKeyIndex: HashKeyIndex) {
@@ -3834,71 +3844,37 @@ export class SurveyModel extends SurveyElementCore
         this.setDataValueCore(this.valuesHash, dataKey, data[key]);
       }
     }
-    const writes = new Map<string, () => void>();
-    const prevWrites = this.dataWritesToNotify;
-    const writtenNames = new Set<string>();
-    const prevWrittenNames = this.dataWrittenNames;
-    this.dataWrittenNames = writtenNames;
+    const prevAssignment = this.dataAssignment;
+    const assignment: IDataAssignment = { triggers: "none", isUpdatingQuestions: true, written: new Map<string, () => void>() };
+    this.dataAssignment = assignment;
     try {
-      this.dataWritesToNotify = writes;
-      try {
-        this.settingDataScope.run(() => {
-          this.updateAllQuestionsValue(clearData);
-          this.notifyAllQuestionsOnValueChanged();
-          // The previous data is gone (assignData resets it first), so which names changed is unknown
-          this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(undefined));
-        });
-      } finally {
-        this.dataWritesToNotify = prevWrites;
-      }
-      this.settingDataPassScope.run(() => {
-        this.runConditions();
-        this.updateAllQuestionsValue(clearData);
-      });
-    } finally {
-      this.dataWrittenNames = prevWrittenNames;
-    }
-    // The survey triggers and onValueChanged of the writes held above see the values the pass has calculated.
-    // They run while isSettingData() is true, as they did when they ran at the write.
-    if (writes.size > 0) {
-      this.settingDataScope.run(() => writes.forEach(notify => notify()));
-    }
-    this.runQuestionsTriggersOnDataWrites(writtenNames);
-  }
-  // The names the survey itself wrote while setDataCore updated the questions and ran its pass: a nested container
-  // writing its value back, an expression question the pass computed. Not the names of the assigned data.
-  private dataWrittenNames: Set<string>;
-  // The question triggers that read a name the assignment wrote run once, on the values after its pass.
-  // survey.data and mergeData run only the setValueExpression triggers without a setValueIf: such a question holds
-  // a value computed from others, not an answer, so it follows a value the load recomputed. clear() loads no answers
-  // and runs all of them.
-  private runQuestionsTriggersOnDataWrites(names: Set<string>): void {
-    if (names.size === 0) return;
-    const keys: HashTable<any> = {};
-    names.forEach((name: string) => { keys[name] = this.getValue(name); });
-    if (this.clearingDataScope.isActive) {
-      this.runQuestionsTriggers(undefined, undefined, keys);
-    } else {
       this.settingDataScope.run(() => {
-        this.computedTriggersOnDataScope.run(() => this.runQuestionsTriggers(undefined, undefined, keys));
+        this.updateAllQuestionsValue(clearData);
+        this.notifyAllQuestionsOnValueChanged();
+        // The previous data is gone (assignData resets it first), so which names changed is unknown
+        this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(undefined));
       });
+      assignment.isUpdatingQuestions = false;
+      this.runConditions();
+      this.updateAllQuestionsValue(clearData);
+      // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
+      // isSettingData() is true, as they did when they ran at the write.
+      this.settingDataScope.run(() => assignment.written.forEach(notify => notify?.()));
+      if (assignment.written.size > 0) {
+        const keys: HashTable<any> = {};
+        assignment.written.forEach((_, name: string) => { keys[name] = this.getValue(name); });
+        // A setValueExpression without a setValueIf holds a value computed from others, not an answer: it follows
+        // the values the load wrote. clear() and `data = null` load no answers, so all question triggers run.
+        assignment.triggers = !!data ? "computed" : undefined;
+        this.runQuestionsTriggers(undefined, undefined, keys);
+      }
+    } finally {
+      this.dataAssignment = prevAssignment;
     }
   }
-  private clearingDataScope = new Scope();
-  private computedTriggersOnDataScope = new Scope();
-  public isRunningComputedTriggersOnData(): boolean { return this.computedTriggersOnDataScope.isActive; }
-  // Set while setDataCore updates the questions, keyed by the value name. A value written meanwhile (a nested
-  // container writing its value back) starts no conditions pass, and its survey triggers and onValueChanged wait
-  // here for setDataCore's pass.
-  private dataWritesToNotify: Map<string, () => void>;
+  private dataAssignment: IDataAssignment;
   public isSettingData(): boolean { return this.settingDataScope.isActive; }
-  private settingDataPassScope = new Scope();
-  // survey.data and mergeData run no question triggers: true while setDataCore updates the questions and during its
-  // conditions pass after that (Question.runTriggers checks it). A write into a record during the assignment runs the
-  // triggers of its item's questions directly, outside the survey's value-changed pass.
-  public isAssigningData(): boolean {
-    return this.settingDataScope.isActive || this.settingDataPassScope.isActive;
-  }
+  public getDataAssignmentTriggers(): "none" | "computed" { return this.dataAssignment?.triggers; }
   private resetValuesHash(): void {
     this.valuesHash = createHash();
     this.valuesKeyIndex.reset();
@@ -4683,7 +4659,7 @@ export class SurveyModel extends SurveyElementCore
     this.skippedPages = [];
     this.lastActiveQuestion = undefined;
     if (clearData) {
-      this.clearingDataScope.run(() => this.setDataCore(null, true));
+      this.setDataCore(null, true);
     }
     this.timerModel.spent = 0;
     for (var i = 0; i < this.pages.length; i++) {
@@ -7804,11 +7780,9 @@ export class SurveyModel extends SurveyElementCore
       if (!isCalculatedValueAtLoad) {
         this.isValueChangedOnRunningCondition = true;
       }
-    } else if (!!this.dataWritesToNotify) {
-      // A write while the data is assigned (a nested container writing its value back) starts no pass of its
-      // own: setDataCore runs a full pass right after, with every value loaded. A pass now would read
-      // calculated values that are not recalculated yet, and its question triggers would overwrite loaded answers.
-      // A value that a survey trigger or a handler sets after that pass, while the held writes notify, gets its own pass.
+    } else if (this.dataAssignment?.isUpdatingQuestions) {
+      // setDataCore runs a full pass right after, with every value loaded. A pass now would read calculated
+      // values that are not recalculated yet.
       this.valueChangedKeys = undefined;
     } else {
       this.conditionOnValueChangedScope.run(() => this.runConditions());
@@ -8574,21 +8548,18 @@ export class SurveyModel extends SurveyElementCore
     this.updateQuestionValue(name, newValue);
     if (locNotification === true || this.isDisposed || this.isRunningElementsBindings) return;
     questionName = questionName || name;
-    if (!!this.dataWrittenNames) {
-      this.dataWrittenNames.add(name);
+    const assignment = this.dataAssignment;
+    const isHeld = !!assignment && assignment.isUpdatingQuestions;
+    // One held notification for a name written several times: the first old value and the value after the pass
+    if (!!assignment && !assignment.written.has(name)) {
+      assignment.written.set(name, !isHeld ? undefined : () =>
+        this.notifyOnSetValue(name, this.getValue(name), oldValue, locNotification, allowNotifyValueChanged, questionName, false));
     }
-    const heldWrites = this.dataWritesToNotify;
-    if (!!heldWrites) {
+    if (isHeld) {
       this.runConditionOnValueChanged(name, newValue);
-      // One notification for a name written several times: the first old value and the value after the pass
-      if (!heldWrites.has(name)) {
-        heldWrites.set(name, () => {
-          this.notifyOnSetValue(name, this.getValue(name), oldValue, locNotification, allowNotifyValueChanged, questionName, false);
-        });
-      }
-      return;
+    } else {
+      this.notifyOnSetValue(name, newValue, oldValue, locNotification, allowNotifyValueChanged, questionName, true);
     }
-    this.notifyOnSetValue(name, newValue, oldValue, locNotification, allowNotifyValueChanged, questionName, true);
   }
   private notifyOnSetValue(name: string, newValue: any, oldValue: any, locNotification: any,
     allowNotifyValueChanged: boolean, questionName: string, runConditions: boolean): void {

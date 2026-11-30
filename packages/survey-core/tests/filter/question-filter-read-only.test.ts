@@ -29,7 +29,7 @@ describe("QuestionFilterModel: read-only (FR08)", () => {
   test("readOnly in JSON: the chips are disabled and do nothing, the active preset still filters", () => {
     const dialogs = stubDialogs();
     try {
-      const q = createFilter({ readOnly: true, defaultPreset: "adults" });
+      const q = createFilter({ readOnly: true, defaultPreset: "adults", showSearchBar: false });
       expect(q.isControlReadOnly, "#1").toBe(true);
       expect(q.combinedExpression, "#2: the active preset filters").toBe("{age} > 18");
       expect(enabledChips(q), "#3").toEqual([false, false, false, false, false]);
@@ -149,7 +149,7 @@ describe("QuestionFilterModel: read-only (FR08)", () => {
   test("in the designer readOnly changes nothing: every click still reports to the designer", () => {
     const survey = new SurveyModel();
     survey.setDesignMode(true);
-    survey.fromJSON({ elements: [{ type: "filter", name: "f1", readOnly: true, fields: [{ name: "age" }],
+    survey.fromJSON({ elements: [{ type: "filter", name: "f1", readOnly: true, showSearchBar: false, fields: [{ name: "age" }],
       presets: [{ name: "adults", expression: "{age} > 18" }], defaultPreset: "adults" }] });
     const q = <QuestionFilterModel>survey.getQuestionByName("f1");
     const clicked: Array<FilterPreset> = [];

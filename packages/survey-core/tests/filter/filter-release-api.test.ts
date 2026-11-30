@@ -307,7 +307,7 @@ describe("Filter release API: searchPlaceholder", () => {
   test("the property shows only with the search bar", () => {
     const prop = Serializer.findProperty("filter", "searchPlaceholder");
     expect(prop.isVisible("", createFilter({ showSearchBar: true })), "#1").toBe(true);
-    expect(prop.isVisible("", createFilter()), "#2").toBe(false);
+    expect(prop.isVisible("", createFilter({ showSearchBar: false })), "#2").toBe(false);
   });
 });
 
@@ -397,10 +397,10 @@ describe("Filter release API: the names of v3.2.6 and v3.2.7", () => {
     expect(Serializer.findClass("filteritem"), "filteritem").toBeFalsy();
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", columns: [{ name: "country" }] },
       { type: "filter", name: "f1", source: "m", items: [{ name: "a", expression: "{country} = 'de'" }], defaultItem: "a",
-        allowFastMode: false, allowAdvancedMode: false, showSearch: true, allowMultipleItems: false }] });
+        allowFastMode: false, allowAdvancedMode: false, showSearch: false, allowMultipleItems: false }] });
     const q = <QuestionFilterModel>survey.getQuestionByName("f1");
     expect([!!q.targetQuestion, q.presets.length, !!q.defaultPreset, q.showQuickFilters, q.showAllFiltersButton, q.showSearchBar, q.showPresets, q.combinedExpression])
-      .toEqual([false, 0, false, true, true, false, true, ""]);
+      .toEqual([false, 0, false, true, true, true, true, ""]);
   });
 });
 

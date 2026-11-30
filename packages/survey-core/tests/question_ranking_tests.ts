@@ -1147,4 +1147,20 @@ describe("question ranking", () => {
   test("A11Y", () => {
     expect(new QuestionRankingModel("q1").ariaRole, "aria-role").toEqual("group");
   });
+
+  test.each(["data", "merge"])("Ranking with choicesFromQuestion keeps a loaded value when it is listed before its source, %s", (mode) => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q2", choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+        { type: "checkbox", name: "q1", choices: ["a", "b", "c"] }
+      ]
+    });
+    const data = { q1: ["a", "b"], q2: ["b", "a"] };
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+    expect(survey.data).toEqual({ q1: ["a", "b"], q2: ["b", "a"] });
+  });
 });

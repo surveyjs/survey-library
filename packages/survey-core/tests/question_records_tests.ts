@@ -2161,12 +2161,12 @@ describe("Records questions: one survey write per operation", () => {
     const survey = new SurveyModel(nestedJson);
     let events: ICounts = {};
     const passes = countPasses(() => { events = countEvents(survey, () => { survey.data = copy(nestedData); }); });
-    expect(passes, "#1: the conditions passes").toBe(3);
+    expect(passes, "#1: the conditions passes").toBe(2);
     expect(events["onValueChanged:outer"], "#1: onValueChanged for the panel").toBe(1);
     expect(survey.getValue("outer"), "#1: the normalized records").toEqual(nestedResult);
     expect(survey.getVariable("deep"), "#1: the calculated value").toBe("x0");
     const passesAgain = countPasses(() => { events = countEvents(survey, () => { survey.data = copy(nestedData); }); });
-    expect(passesAgain, "#2: the same data again, the conditions passes").toBe(3);
+    expect(passesAgain, "#2: the same data again, the conditions passes").toBe(2);
     expect(events["onValueChanged:outer"], "#2: onValueChanged for the panel").toBe(1);
     expect(survey.getValue("outer"), "#2: the records").toEqual(nestedResult);
   });

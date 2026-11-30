@@ -2252,7 +2252,7 @@ Serializer.addClass("filter", [
     visibleIf: (obj: any): boolean => !!obj && obj.showPresets },
   { name: "allowDeletePresets:boolean", default: false, dependsOn: "showPresets",
     visibleIf: (obj: any): boolean => !!obj && obj.showPresets },
-  { name: "showSearchBar:boolean", default: false },
+  { name: "showSearchBar:boolean", default: true },
   { name: "searchFields:string[]", dependsOn: ["showSearchBar", "targetQuestion", "fields"],
     visibleIf: (obj: any): boolean => !!obj && obj.showSearchBar,
     choices: (obj: any): Array<any> => getSearchFieldChoices(obj) },

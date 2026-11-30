@@ -26,6 +26,8 @@ registerMarkupTests(
           }
         ]
       },
+      // The search box: React writes value="" on its input, Vue and Angular do not.
+      removeValues: true,
       removeIds: true,
       snapshot: "filter-chips-active-preset"
     },

@@ -373,30 +373,32 @@ export var slovakSurveyStrings = {
   filterShowOneResult: "Zobraziť 1 položku",
   // [Auto-translated] "Show results"
   filterShowResults: "Zobraziť výsledky",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nové prednastavenie",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nové prednastavenie filtra",
   // [Auto-translated] "Preset name"
   filterPresetName: "Názov prednastavenia",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Polia na filtrovanie podľa",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Výraz filtra",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Zadajte názov prednastavenia.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Prednastavenie s týmto názvom už existuje.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Pridajte aspoň jednu podmienku.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Vyberte aspoň jedno pole na filtrovanie.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Zadajte výraz.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Tento výraz nie je platný.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Prepnúť na výraz",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Prepnúť na polia",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Použite výraz",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Vyberte polia",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Zadajte tu výraz...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Upraviť prednastavenie",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Upraviť prednastavenie filtra",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Vymazať",
   // [Auto-translated] "Add New..."

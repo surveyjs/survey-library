@@ -373,30 +373,32 @@ export var latvianSurveyStrings = {
   filterShowOneResult: "Rādīt 1 vienību",
   // [Auto-translated] "Show results"
   filterShowResults: "Izstādes rezultāti",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Jauns priekšiestatījums",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Jauns filtra priekšiestatījums",
   // [Auto-translated] "Preset name"
   filterPresetName: "Iepriekš iestatīts nosaukums",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Lauki, pēc kuriem filtrēt",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filtra izteiksme",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Ievadiet iepriekš iestatītu nosaukumu.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Jau pastāv presets ar šo nosaukumu.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Pievieno vismaz vienu nosacījumu.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Izvēlieties vismaz vienu lauku, pēc kura filtrēt.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Ienāk izteiciens.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Šis izteiciens nav derīgs.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Pāreja uz ekspresiju",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Pāreja uz laukiem",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Izmantojiet izteiksmi",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Izvēlētie lauki",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Uzraksti izteiksmi šeit...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Rediģēt iepriekš iestatītu",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Rediģēšanas filtra priekšiestatījums",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Dzēst",
   // [Auto-translated] "Add New..."

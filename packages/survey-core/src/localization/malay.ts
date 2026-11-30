@@ -373,30 +373,32 @@ export var malaySurveyStrings = {
   filterShowOneResult: "Tunjukkan 1 item",
   // [Auto-translated] "Show results"
   filterShowResults: "Tunjukkan keputusan",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Pratetap Baru",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Pratetap Penapis Baru",
   // [Auto-translated] "Preset name"
   filterPresetName: "Nama pratetap",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Medan untuk ditapis mengikut",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Ekspresi penapis",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Masukkan nama pratetap.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Pratetap dengan nama ini sudah wujud.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Tambah sekurang-kurangnya satu syarat.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Pilih sekurang-kurangnya satu medan untuk ditapis.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Masukkan satu ungkapan.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Ungkapan ini tidak sah.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Beralih ke Ekspresi",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Beralih ke Medan",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Gunakan Ungkapan",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Pilih Medan",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Taip ungkapan di sini...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Sunting Pratetap",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Edit Pratetap Penapis",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Padam",
   // [Auto-translated] "Add New..."

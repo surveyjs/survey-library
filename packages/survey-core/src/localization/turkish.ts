@@ -373,30 +373,32 @@ export var turkishSurveyStrings = {
   filterShowOneResult: "1 öğeyi göster",
   // [Auto-translated] "Show results"
   filterShowResults: "Sonuçları göster",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Yeni Ön Ayar",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Yeni Filtre Ön Ayarı",
   // [Auto-translated] "Preset name"
   filterPresetName: "Ön ayar adı",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Filtrelenecek alanlar",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filtre ifadesi",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Bir ön ayar adı girin.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Bu isimde bir ön ayar zaten mevcut.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "En az bir koşul ekleyin.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Filtrelemek için en az bir alan seçin.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Bir ifade girin.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "İfade geçerli değil.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "İfadeye Geç",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Alanlara Geç",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Bir ifade kullanın",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Alanları Seç",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Buraya bir ifade yazın...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Ön Ayarı Düzenle",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Filtre Ön Ayarını Düzenle",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Sil",
   // [Auto-translated] "Add New..."

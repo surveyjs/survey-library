@@ -373,30 +373,32 @@ export var vietnameseSurveyStrings = {
   filterShowOneResult: "Hiển thị 1 mặt hàng",
   // [Auto-translated] "Show results"
   filterShowResults: "Xem kết quả",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Cài đặt sẵn mới",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Cài đặt bộ lọc mới",
   // [Auto-translated] "Preset name"
   filterPresetName: "Tên cài đặt sẵn",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Các trường để lọc",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Biểu thức lọc",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Nhập tên đặt sẵn.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Một thiết lập sẵn với tên này đã tồn tại.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Thêm ít nhất một điều kiện.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Chọn ít nhất một trường để lọc.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Nhập một biểu thức.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Biểu thức này không hợp lệ.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Chuyển sang Biểu thức",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Chuyển sang Trường",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Sử dụng một biểu thức",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Chọn các trường",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Gõ một biểu thức tại đây...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Chỉnh sửa cài đặt sẵn",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Chỉnh sửa cài đặt bộ lọc",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Xóa",
   // [Auto-translated] "Add New..."

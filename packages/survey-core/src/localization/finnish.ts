@@ -373,30 +373,32 @@ export var finnishSurveyStrings = {
   filterShowOneResult: "Näytä 1 tuote",
   // [Auto-translated] "Show results"
   filterShowResults: "Näytä tulokset",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Uusi esiasetus",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Uusi suodatinesiasetus",
   // [Auto-translated] "Preset name"
   filterPresetName: "Esiasetuksen nimi",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Suodattavat kentät",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Suodatinlauseke",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Anna esiasetuksen nimi.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Esiasetus tällä nimellä on jo olemassa.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Lisää vähintään yksi ehto.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Valitse vähintään yksi suodatettavaksi kenttä.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Syötä lauseke.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Lauseke ei ole kelvollinen.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Vaihda lausekkeeseen",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Vaihda kenttiin",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Käytä lauseketta",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Valitse kentät",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Kirjoita ilmaus tähän...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Muokkaa esiasetusta",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Muokkaa suodattimen esiasetusta",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Poista",
   // [Auto-translated] "Add New..."

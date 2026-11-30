@@ -373,30 +373,32 @@ export var germanSurveyStrings = {
   filterShowOneResult: "1 Element anzeigen",
   // [Auto-translated] "Show results"
   filterShowResults: "Ergebnisse zeigen",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Neues Preset",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Neue Filtervoreinstellung",
   // [Auto-translated] "Preset name"
   filterPresetName: "Voreinstellungsname",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Felder, nach denen gefiltert werden soll",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filterausdruck",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Geben Sie einen voreingestellten Namen ein.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Ein Preset mit diesem Namen existiert bereits.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Fügen Sie mindestens eine Bedingung hinzu.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Wählen Sie mindestens ein Feld zum Filtern aus.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Geben Sie einen Ausdruck ein.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Der Ausdruck ist nicht gültig.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Auf Ausdruck wechseln",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Zu Feldern wechseln",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Einen Ausdruck verwenden",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Felder auswählen",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Geben Sie hier einen Ausdruck ein...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Voreinstellung bearbeiten",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Filtervoreinstellung bearbeiten",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Löschen",
   // [Auto-translated] "Add New..."

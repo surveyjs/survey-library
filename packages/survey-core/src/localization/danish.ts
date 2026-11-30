@@ -373,30 +373,32 @@ export var danishSurveyStrings = {
   filterShowOneResult: "Vis 1 vare",
   // [Auto-translated] "Show results"
   filterShowResults: "Vis resultater",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nyt forudindstilling",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nyt filterpreset",
   // [Auto-translated] "Preset name"
   filterPresetName: "Forudindstillet navn",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Felter, der skal filtreres efter",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filterudtryk",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Indtast et forudindstillet navn.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Et preset med dette navn eksisterer allerede.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Tilføj mindst én betingelse.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Vælg mindst ét felt til filtrering.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Indtast et udtryk.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Udtrykket er ikke gyldigt.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Skift til udtryk",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Skift til felter",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Brug et udtryk",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Vælg felter",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Skriv et udtryk her...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Rediger forudindstilling",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Rediger filterforudindstilling",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Slet",
   // [Auto-translated] "Add New..."

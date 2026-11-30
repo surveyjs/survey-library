@@ -373,30 +373,32 @@ export var greekSurveyStrings = {
   filterShowOneResult: "Εμφάνιση 1 αντικειμένου",
   // [Auto-translated] "Show results"
   filterShowResults: "Εμφάνιση αποτελεσμάτων",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Νέα Προεπιλογή",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Νέα Προεπιλογή Φίλτρου",
   // [Auto-translated] "Preset name"
   filterPresetName: "Όνομα προεπιλογής",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Πεδία για φιλτράρισμα",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Έκφραση φίλτρου",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Εισάγετε ένα όνομα προεπιλογής.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Υπάρχει ήδη μια προεπιλογή με αυτό το όνομα.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Προσθέστε τουλάχιστον μία προϋπόθεση.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Επιλέξτε τουλάχιστον ένα πεδίο για φιλτράρισμα.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Εισάγετε μια έκφραση.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Η έκφραση δεν είναι έγκυρη.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Μετάβαση σε Έκφραση",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Μετάβαση σε Πεδία",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Χρησιμοποιήστε μια Έκφραση",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Επιλογή πεδίων",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Πληκτρολογήστε μια έκφραση εδώ...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Επεξεργασία Προεπιλογής",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Επεξεργασία Προεπιλογής Φίλτρου",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Διαγραφή",
   // [Auto-translated] "Add New..."

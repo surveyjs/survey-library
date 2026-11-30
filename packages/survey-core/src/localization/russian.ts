@@ -373,30 +373,32 @@ export var russianSurveyStrings = {
   filterShowOneResult: "Показать 1 товар",
   // [Auto-translated] "Show results"
   filterShowResults: "Показать результаты",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Новый пресет",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Новый пресет фильтра",
   // [Auto-translated] "Preset name"
   filterPresetName: "Имя пресета",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Поля для фильтрации",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Выражение фильтра",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Введите имя предустановки.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Пресет с таким именем уже существует.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Добавьте хотя бы одно условие.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Выберите хотя бы одно поле для фильтрации.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Вводите выражение.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Это выражение недействительно.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Переключиться на выражение",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Переключиться на поля",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Использовать выражение",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Выберите поля",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Введите здесь выражение...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Редактировать пресет",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Редактировать пресет фильтра",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Удалить",
   // [Auto-translated] "Add New..."

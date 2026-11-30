@@ -375,30 +375,32 @@ export var haitianCreoleStrings = {
   filterShowOneResult: "Montre 1 atik",
   // [Auto-translated] "Show results"
   filterShowResults: "Montre rezilta yo",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nouvo Preset",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nouvo Predefinisyon Filtè",
   // [Auto-translated] "Preset name"
   filterPresetName: "Non predefini",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Chan pou filtre pa yo",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Ekspresyon filtè",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Antre yon non predefini.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Yon preset ak non sa a deja egziste.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Ajoute omwen yon kondisyon.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Chwazi omwen yon chan pou filtre pa li.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Antre yon ekspresyon.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Ekspresyon an pa valab.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Chanje pou Ekspresyon",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Chanje nan Jaden",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Itilize yon Ekspresyon",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Chwazi Champs",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Tape yon ekspresyon isit la...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Modifye Predefini",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Modifye Predefini Filtè a",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Efase",
   // [Auto-translated] "Add New..."

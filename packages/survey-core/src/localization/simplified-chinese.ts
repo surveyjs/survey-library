@@ -373,30 +373,32 @@ export var simplifiedChineseSurveyStrings = {
   filterShowOneResult: "显示1件商品",
   // [Auto-translated] "Show results"
   filterShowResults: "显示结果",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "新预设",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "新滤镜预设",
   // [Auto-translated] "Preset name"
   filterPresetName: "预设名称",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "可筛选的字段",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "过滤器表达式",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "输入一个预设名称。",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "已有同名预设存在。",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "至少添加一个条件。",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "选择至少一个字段进行筛选。",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "输入一个表达式。",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "该表达式无效。",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "切换到表达式",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "切换到字段",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "使用表达式",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "选择字段",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "在此输入表达式...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "编辑预设",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "编辑滤镜预设",
   // [Auto-translated] "Delete"
   filterDeletePreset: "删除",
   // [Auto-translated] "Add New..."

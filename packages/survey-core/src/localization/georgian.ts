@@ -373,30 +373,32 @@ export var georgianSurveyStrings = {
   filterShowOneResult: "აჩვენე 1 ნივთი",
   // [Auto-translated] "Show results"
   filterShowResults: "შედეგების ჩვენება",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "ახალი პრესეტი",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "ახალი ფილტრის პრესეტი",
   // [Auto-translated] "Preset name"
   filterPresetName: "პრესეტის სახელი",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "ველები, რომლითაც უნდა ფილტრირდეს",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "ფილტრის გამოსახულება",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "შეიყვანეთ წინასწარ განსაზღვრული სახელი.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "ამ სახელით წინასწარ განსაზღვრული პარამეტრი უკვე არსებობს.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "დაამატეთ მინიმუმ ერთი პირობა.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "აირჩიეთ მინიმუმ ერთი ველი ფილტრაციისთვის.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "შეიყვანეთ გამოსახულება.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "გამოთქმა არ არის ვალიდური.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "გადართვა გამოსახულებაზე",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "გადართვა ველებზე",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "გამოიყენეთ გამოსახულება",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "აირჩიეთ ველები",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "შეიყვანეთ გამოსახულება აქ...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "პრესეტის რედაქტირება",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "ფილტრის პრესეტის რედაქტირება",
   // [Auto-translated] "Delete"
   filterDeletePreset: "წაშლა",
   // [Auto-translated] "Add New..."

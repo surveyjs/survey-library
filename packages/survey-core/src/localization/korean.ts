@@ -373,30 +373,32 @@ export var koreanStrings = {
   filterShowOneResult: "상품 1개 보기",
   // [Auto-translated] "Show results"
   filterShowResults: "결과 보기",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "새로운 프리셋",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "새 필터 프리셋",
   // [Auto-translated] "Preset name"
   filterPresetName: "프리셋 이름",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "필터링할 필드",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "필터 표현식",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "프리셋 이름을 입력하세요.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "이 이름을 가진 프리셋이 이미 존재합니다.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "최소한 한 가지 조건을 추가하세요.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "필터링할 필드 중 적어도 하나 선택하세요.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "식을 입력하세요.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "해당 표현식은 유효하지 않습니다.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "표현식으로 전환",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "필드로 전환",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "표현식 사용하기",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "필드 선택",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "여기에 식을 입력하세요...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "프리셋 편집",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "필터 프리셋 편집",
   // [Auto-translated] "Delete"
   filterDeletePreset: "삭제",
   // [Auto-translated] "Add New..."

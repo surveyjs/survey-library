@@ -373,30 +373,32 @@ export var lithuaniaSurveyStrings = {
   filterShowOneResult: "Rodyti 1 elementą",
   // [Auto-translated] "Show results"
   filterShowResults: "Parodos rezultatai",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Naujas išankstinis nustatymas",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Naujas filtro nustatymas",
   // [Auto-translated] "Preset name"
   filterPresetName: "Iš anksto nustatytas pavadinimas",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Laukai, kuriais galima filtruoti",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filtro išraiška",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Įveskite iš anksto nustatytą pavadinimą.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Jau egzistuoja išankstinis nustatymas su šiuo pavadinimu.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Pridėkite bent vieną sąlygą.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Pasirinkite bent vieną lauką filtravimui.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Įeina išraiška.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Šis išsireiškimas nėra galiojantis.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Perėjimas prie ekspresijos",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Perėjimas prie Fields",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Naudokite išraišką",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Pasirinkti laukai",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Įrašykite išraišką čia...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Redaguoti iš anksto nustatytas",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Redagavimo filtro išankstinis nustatymas",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Ištrinti",
   // [Auto-translated] "Add New..."

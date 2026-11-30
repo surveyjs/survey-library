@@ -373,30 +373,32 @@ export var croatianStrings = {
   filterShowOneResult: "Prikaži 1 artikl",
   // [Auto-translated] "Show results"
   filterShowResults: "Prikaži rezultate",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Novi predložak",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Novi predložak filtera",
   // [Auto-translated] "Preset name"
   filterPresetName: "Naziv predloška",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Polja za filtriranje",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Izraz filtra",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Unesite naziv predloška.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Predložak s ovim imenom već postoji.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Dodajte barem jedan uvjet.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Odaberite barem jedno polje po kojem želite filtrirati.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Unesite izraz.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Izraz nije valjan.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Prebaci na izraz",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Prebaci na polja",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Koristite izraz",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Odaberite polja",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Ovdje upišite izraz...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Uredi predložak",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Uredi predložak filtra",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Izbriši",
   // [Auto-translated] "Add New..."

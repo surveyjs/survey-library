@@ -373,30 +373,32 @@ export var welshSurveyStrings = {
   filterShowOneResult: "Dangos 1 eitem",
   // [Auto-translated] "Show results"
   filterShowResults: "Dangos canlyniadau",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Rhagosodiad Newydd",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Rhagosodiad Hidlo Newydd",
   // [Auto-translated] "Preset name"
   filterPresetName: "Enw rhagosodedig",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Meysydd i'w hidlo yn ôl",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Mynegiad hidlo",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Rhowch enw rhagosodedig.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Mae rhagosodiad gyda'r enw hwn eisoes yn bodoli.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Ychwanegwch o leiaf un amod.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Dewiswch o leiaf un maes i hidlo yn ei ôl.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Rhowch fynegiad.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Nid yw'r mynegiad yn ddilys.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Newid i Fynegiant",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Newid i Feysydd",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Defnyddio Mynegiad",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Dewis Meysydd",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Teipiwch ymadrodd yma...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Golygu Rhagosodiad",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Golygu rhagosodiad hidlo",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Dileu",
   // [Auto-translated] "Add New..."

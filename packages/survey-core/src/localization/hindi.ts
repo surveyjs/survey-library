@@ -373,30 +373,32 @@ export var hindiStrings = {
   filterShowOneResult: "1 आइटम दिखाएं",
   // [Auto-translated] "Show results"
   filterShowResults: "परिणाम दिखाएं",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "नया प्रीसेट",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "नया फ़िल्टर प्रीसेट",
   // [Auto-translated] "Preset name"
   filterPresetName: "पूर्वनिर्धारित नाम",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "फ़िल्टर करने के लिए फ़ील्ड",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "फ़िल्टर अभिव्यक्ति",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "एक पूर्वनिर्धारित नाम दर्ज करें।",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "इस नाम वाला एक प्रीसेट पहले से मौजूद है।",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "कम से कम एक शर्त जोड़ें।",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "फ़िल्टर करने के लिए कम से कम एक फ़ील्ड चुनें।",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "एक अभिव्यक्ति दर्ज करें।",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "यह अभिव्यक्ति मान्य नहीं है।",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "एक्सप्रेशन पर स्विच करें",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "फ़ील्ड्स पर स्विच करें",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "एक अभिव्यक्ति का उपयोग करें",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "फ़ील्ड्स चुनें",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "यहाँ एक अभिव्यक्ति टाइप करें...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "प्रीसेट संपादित करें",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Edit Filter प्रीसेट",
   // [Auto-translated] "Delete"
   filterDeletePreset: "हटाएं",
   // [Auto-translated] "Add New..."

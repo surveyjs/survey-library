@@ -27,7 +27,10 @@ export const funnels: ReadonlyArray<Funnel> = [
   { name: "panelsCreated", className: "QuestionPanelDynamicModel", method: "createNewPanel" },
   // One pass over the survey's conditions (calculated values, element conditions, triggers): what a value change
   // costs on a survey with many conditions is passes x the cost of one.
-  { name: "conditionsPasses", className: "SurveyModel", method: "runConditionsCore" }
+  { name: "conditionsPasses", className: "SurveyModel", method: "runConditionsCore" },
+  // Every SurveyModel.setValue call, the survey's own included (mergeData, triggers, a question that writes its value
+  // back). An internal write may return early on an equal value, so this is not the onValueChanged count.
+  { name: "surveyWrites", className: "SurveyModel", method: "setValue" }
 ];
 
 export interface FunnelCounters {

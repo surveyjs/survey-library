@@ -91,9 +91,7 @@ export class QuestionButtonGroupModel extends dropdownQuestionMixin(QuestionChec
     });
   }
   private resetReadOnlyText(): void {
-    // locReadOnlyText creates the string on its first read: until then there is nothing to reset
-    if (!this.getLocalizableString("readOnlyText")) return;
-    this.resetPropertyValue("readOnlyText");
+    this.resetLocalizableProperty("readOnlyText");
   }
   @property({ defaultValue: false }) inputHasValue: boolean;
 

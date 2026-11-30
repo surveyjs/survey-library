@@ -1141,9 +1141,7 @@ export class QuestionRatingModel extends dropdownQuestionMixin(Question) impleme
     });
   }
   private resetReadOnlyText(): void {
-    // locReadOnlyText creates the string on its first read: until then there is nothing to reset
-    if (!this.getLocalizableString("readOnlyText")) return;
-    this.resetPropertyValue("readOnlyText");
+    this.resetLocalizableProperty("readOnlyText");
   }
   public needResponsiveWidth() {
     const rateStep = this.getPropertyValue("rateStep");

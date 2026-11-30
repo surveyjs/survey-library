@@ -49,9 +49,7 @@ export function questionDropdownMixin<TBase extends Constructor<QuestionSelectBa
       return this.displayValue;
     }
     protected resetReadOnlyText(): void {
-      // locReadOnlyText creates the string on its first read: until then there is nothing to reset
-      if (!this.getLocalizableString("readOnlyText")) return;
-      this.resetPropertyValue("readOnlyText");
+      this.resetLocalizableProperty("readOnlyText");
     }
 
     protected updateCustomChoices(value: any, items: Array<ItemValue>): void { }

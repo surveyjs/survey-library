@@ -226,6 +226,15 @@ describe("Filter release API: presets as a live list", () => {
 });
 
 describe("Filter release API: searchPlaceholder", () => {
+  test("the search bar is shown by default; only an author who hides it writes showSearchBar", () => {
+    const q = new QuestionFilterModel("f1");
+    expect([q.showSearchBar, Serializer.findProperty("filter", "showSearchBar").defaultValue], "#1").toEqual([true, true]);
+    expect(q.toJSON().showSearchBar, "#2").toBeUndefined();
+    q.showSearchBar = false;
+    expect(q.toJSON().showSearchBar, "#3").toBe(false);
+    const loaded = <QuestionFilterModel>new SurveyModel({ elements: [{ type: "filter", name: "f1" }] }).getQuestionByName("f1");
+    expect(loaded.showSearchBar, "#4: JSON with no showSearchBar").toBe(true);
+  });
   test("an authored placeholder wins; an empty one falls back to the computed text", () => {
     const q = createFilter({ showSearchBar: true, searchFields: ["name"] });
     expect(q.searchPlaceholder, "#1").toBe("Search by name");

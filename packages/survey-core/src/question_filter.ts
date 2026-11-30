@@ -500,10 +500,14 @@ export class QuestionFilterModel extends QuestionNonValue {
     names.forEach((n: string) => { const f = this.findFieldInList(all, n); if (!!f) res.push(f); });
     return res;
   }
-
-  // presets is the live list: the authored presets the respondent did not delete, then the
-  // respondent's own and the ones the application added. toJSON() stores the authored presets as the
-  // JSON made them (getSerializablePresetsValue); uiState holds what the respondent changed over them.
+  /**
+   * Returns a filter preset from the [`presets`](#presets) array.
+   * @param name The preset's [name](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#name).
+   * @returns The matching [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the name is empty or unknown.
+   * @see addPreset
+   * @see updatePreset
+   * @see deletePreset
+   */
   public getPresetByName(name: string): FilterPreset {
     if (!name) return undefined;
     const presets = this.presets;
@@ -730,6 +734,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Adds a user-created preset to [`presets`](#presets) at runtime. Use [`applyPreset()`](#applyPreset) to select and apply it.
    * @param data The [preset configuration](https://surveyjs.io/form-library/documentation/api-reference/ifilterpreset). Specify a unique `name` and a non-empty, valid `expression`. Set `title` to the label users should see.
    * @returns The new [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the preset could not be added.
+   * @see getPresetByName
    * @see updatePreset
    * @see deletePreset
    */
@@ -751,6 +756,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * If the preset is selected, the Filter control applies its updated expression immediately.
    * @param data The updated [preset configuration](https://surveyjs.io/form-library/documentation/api-reference/ifilterpreset). Supply the existing preset's `name` and the properties you want to change.
    * @returns The updated [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the preset could not be updated.
+   * @see getPresetByName
    * @see addPreset
    * @see deletePreset
    */
@@ -830,6 +836,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   /**
    * Removes a preset from [`presets`](#presets) at runtime. Deleting the selected preset clears the [preset selection](#selectedPreset) and [`filterExpression`](#filterExpression).
    * @param name The name of the preset to delete.
+   * @see getPresetByName
    * @see addPreset
    * @see updatePreset
    */

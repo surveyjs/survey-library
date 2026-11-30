@@ -532,13 +532,22 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.raiseUIStateChanged();
   }
   public get activePreset(): FilterPreset { return this.getPresetByName(this.selectedPreset); }
+
+  /**
+   * Selects a preset at runtime and applies its expression as [`filterExpression`](#filterExpression).
+   * @param name The name of a preset in [`presets`](#presets).
+   */
   public applyPreset(name: string): void {
     if (this.isDesignMode || !this.getPresetByName(name)) return;
     this.runBatch((): void => { this.setSelectedPreset(name); }, true);
   }
-  // The control's own filter, as text: one the fields can show becomes their conditions (the chips
-  // show them), any other is kept as it is and filters as it is. A text that does not parse changes
-  // nothing.
+  /**
+   * Applies a filter expression at runtime.
+   *
+   * Applying a valid expression clears the current [preset selection](#selectedPreset) and updates [`filterExpression`](#filterExpression). Expressions with invalid syntax are ignored.
+   * @param expression The [filter expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to apply. Pass `""` to clear the filter expression.
+   * @see clearFilter
+   */
   public applyFilter(expression: string): void {
     if (this.isDesignMode) return;
     const text = (expression || "").trim();
@@ -565,8 +574,12 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.setOwnFilter(normalizeFilterConditions(conditions, this.getFilterFields()), undefined);
     }
   }
-  // No preset and no filter of the control's own; the search stays. Restored conditions still
-  // waiting for a bound target are a filter of its own too and go with it (setOwnFilter drops them).
+  /**
+   * Clears [`filterExpression`](#filterExpression) and the current [preset selection](#selectedPreset) at runtime.
+   *
+   * To clear the search as well, set [`searchString`](#searchString) to `""`.
+   * @see applyFilter
+   */
   public clearFilter(): void {
     if (this.isDesignMode) return;
     this.runBatch((): void => {
@@ -713,10 +726,13 @@ export class QuestionFilterModel extends QuestionNonValue {
     if (conditions === null || original.conditions === null) return conditions === original.conditions;
     return this.isSameConditionSet(normalizeFilterConditions(conditions, this.getFilterFields()), original.conditions);
   }
-  // Adds a preset to presets and returns it. A name that is empty or taken (a deleted authored preset's
-  // too: a name is what uiState holds) and a text that is empty or does not parse add nothing: a preset
-  // that filters by nothing is no preset. The permissions of the respondent are not asked: they are the
-  // UI's. Nothing in the designer.
+  /**
+   * Adds a user-created preset to [`presets`](#presets) at runtime. Use [`applyPreset()`](#applyPreset) to select and apply it.
+   * @param data The [preset configuration](https://surveyjs.io/form-library/documentation/api-reference/ifilterpreset). Specify a unique `name` and a non-empty, valid `expression`. Set `title` to the label users should see.
+   * @returns The new [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the preset could not be added.
+   * @see updatePreset
+   * @see deletePreset
+   */
   public addPreset(data: IFilterPreset): FilterPreset {
     if (this.isDesignMode || !data || typeof data.name !== "string" || !data.name || this.isPresetNameUsed(data.name)) return undefined;
     const expression = this.toPresetExpression(data.expression);
@@ -729,11 +745,15 @@ export class QuestionFilterModel extends QuestionNonValue {
     }, true);
     return preset;
   }
-  // Replaces the title, text and permissions of the preset data.name names. A title that is empty or
-  // not given keeps the title, and a text that filters the same keeps the text. An authored preset
-  // remembers what the JSON made it before its first change - resetPreset() puts that back - and a
-  // change that brings it back to that is a reset. A selected preset filters by its new text at once:
-  // one write into the target and one onUIStateChanged, none of them for a change that changes nothing.
+  /**
+   * Updates an existing preset at runtime.
+   *
+   * If the preset is selected, the Filter control applies its updated expression immediately.
+   * @param data The updated [preset configuration](https://surveyjs.io/form-library/documentation/api-reference/ifilterpreset). Supply the existing preset's `name` and the properties you want to change.
+   * @returns The updated [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the preset could not be updated.
+   * @see addPreset
+   * @see deletePreset
+   */
   public updatePreset(data: IFilterPreset): FilterPreset {
     const preset = !!data && typeof data.name === "string" ? this.getPresetByName(data.name) : undefined;
     if (!preset || this.isDesignMode) return undefined;
@@ -807,10 +827,12 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.raiseUIStateChanged();
     }, true);
   }
-  // Removes a preset from presets. The respondent's own is disposed once the toolbars have let go of its
-  // chip; an authored one is remembered as deleted (rememberDeletedPreset), so uiState can tell it from
-  // one never there and toJSON() still stores it. A preset that is selected is unselected, and the
-  // filter with it: there is nothing left to filter by.
+  /**
+   * Removes a preset from [`presets`](#presets) at runtime. Deleting the selected preset clears the [preset selection](#selectedPreset) and [`filterExpression`](#filterExpression).
+   * @param name The name of the preset to delete.
+   * @see addPreset
+   * @see updatePreset
+   */
   public deletePreset(name: string): void {
     const preset = this.getPresetByName(name);
     if (!preset || this.isDesignMode) return;

@@ -37,10 +37,18 @@ export function getFilterPresetTitleError(value: any, otherTitles: Array<string>
   return isFilterPresetTitleTaken(title, otherTitles) ? getLocaleString("filterPresetTitleExists", locale) : undefined;
 }
 
-// What a preset lets the respondent do to it. undefined: what the control allows (allowEditPresets,
-// allowDeletePresets, allowAddPresets); true or false overrides the control either way.
+/**
+ * Optional permission overrides for a [filter preset](https://surveyjs.io/form-library/documentation/api-reference/filterpreset). A survey-defined preset inherits the Filter control's setting for each permission left unset.
+ */
 export interface IFilterPresetPermissions {
+  /**
+   * The preset's [edit permission](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowEdit).
+   */
   allowEdit?: boolean;
+
+  /**
+   * The preset's [delete permission](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowDelete).
+   */
   allowDelete?: boolean;
   allowCopy?: boolean;
 }
@@ -56,10 +64,27 @@ export function assignFilterPresetPermissions(dest: Partial<IFilterPresetPermiss
 export function copyFilterPresetPermissions(dest: IFilterPresetPermissions, src: IFilterPresetPermissions): void {
   filterPresetPermissions.forEach((key: keyof IFilterPresetPermissions): void => { dest[key] = src[key]; });
 }
-// The JSON of a preset, and what addPreset() and updatePreset() take.
+/**
+ * The configuration for a [filter preset](https://surveyjs.io/form-library/documentation/api-reference/filterpreset). Pass an object of this type to [`addPreset()`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#addPreset) or [`updatePreset()`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#updatePreset).
+ *
+ * When updating a survey-defined preset, use [`allowEdit`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowEdit) and [`allowDelete`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowDelete) to override the Filter control's permissions.
+ */
 export interface IFilterPreset extends IFilterPresetPermissions {
+  /**
+   * A unique name that identifies this preset within the Filter control. Use this name when updating the preset.
+   */
   name: string;
+
+  /**
+   * The label users see for this preset in the Filter control.
+   *
+   * Default value: `""` (uses the preset's [`name`](#name) as the label)
+   */
   title: string;
+
+  /**
+   * The [filter expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that determines which records match this preset.
+   */
   expression: string;
 }
 /**

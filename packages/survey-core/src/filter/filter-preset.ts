@@ -62,11 +62,26 @@ export interface IFilterPreset extends IFilterPresetPermissions {
   title: string;
   expression: string;
 }
-// A preset: one saved filter the survey author defines (in JSON or in Creator's property grid), the
-// respondent or the application adds, that the end user applies to the data with a single click by
-// picking it in the Filter Control (applyPreset). Its expression is all it filters by, however it was
-// written - typed, built from the fields' conditions or answered by AI: one that decomposes into
-// conditions on the control's fields is edited as fields, any other as text.
+/**
+ * A saved filter that users can select in the Filter control.
+ *
+ * Define filter presets in the control's [`presets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#presets) array. The following example defines an **Under $20** preset for a Dynamic Matrix named `products` with a numeric `price` column:
+ *
+ * ```json
+ * {
+ *   "type": "filter",
+ *   "name": "productFilter",
+ *   "targetQuestion": "products",
+ *   "presets": [
+ *     {
+ *       "name": "under20",
+ *       "title": "Under $20",
+ *       "expression": "{price} < 20"
+ *     }
+ *   ]
+ * }
+ * ```
+ */
 export class FilterPreset extends Base implements IFilterPreset {
   constructor(name: string) {
     super();
@@ -89,9 +104,19 @@ export class FilterPreset extends Base implements IFilterPreset {
     return !!this.presetOwnerValue ? this.presetOwnerValue.getSurvey(live) : null;
   }
 
+  /**
+   * A unique name that identifies this preset within the Filter control.
+   *
+   * Set the control's [`defaultPreset`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#defaultPreset) to this name to apply the preset at startup.
+   */
   public get name(): string { return this.getPropertyValue("name"); }
   public set name(val: string) { this.setPropertyValue("name", val); }
 
+  /**
+   * The localizable label users see for this preset in the Filter control.
+   *
+   * If you leave this property empty, the label defaults to the preset's [`name`](#name).
+   */
   public get title(): string {
     const locStr = this.locTitle;
     this.locStringAccessed(locStr);
@@ -100,12 +125,25 @@ export class FilterPreset extends Base implements IFilterPreset {
   public set title(val: string) { this.locTitle.text = val; }
   public get locTitle(): LocalizableString { return this.getOrCreateLocStr("title"); }
 
+  /**
+   * The [filter expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that determines which records match this preset.
+   */
   public get expression(): string { return this.getPropertyValue("expression"); }
   public set expression(val: string) { this.setPropertyValue("expression", val); }
 
+  /**
+   * Specifies whether users can edit this survey-defined preset. Applies when [`showPresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#showPresets) is `true`. User-created presets can be edited regardless of this setting.
+   *
+   * Default value: `undefined` (inherits the Filter control's [`allowEditPresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#allowEditPresets) setting)
+   */
   public get allowEdit(): boolean { return this.getPropertyValue("allowEdit"); }
   public set allowEdit(val: boolean) { this.setPropertyValue("allowEdit", val); }
 
+  /**
+   * Specifies whether users can delete this survey-defined preset. Applies when [`showPresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#showPresets) is `true`. User-created presets can be deleted regardless of this setting.
+   *
+   * Default value: `undefined` (inherits the Filter control's [`allowDeletePresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#allowDeletePresets) setting)
+   */
   public get allowDelete(): boolean { return this.getPropertyValue("allowDelete"); }
   public set allowDelete(val: boolean) { this.setPropertyValue("allowDelete", val); }
 

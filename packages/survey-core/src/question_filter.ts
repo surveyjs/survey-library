@@ -165,8 +165,13 @@ export class QuestionFilterModel extends QuestionNonValue {
   // added entry set it; nothing but new JSON clears it, so an undo in Creator never needs to (spec G, Q4).
   private isFieldsDefinedValue: boolean = false;
   public get isFieldsDefined(): boolean { return this.isFieldsDefinedValue; }
-  // Both take JSON definitions as well as instances, as choices take plain values: a definition becomes
-  // a FilterField or a FilterPreset.
+  /**
+   * An array of [filter field configuration objects](https://surveyjs.io/form-library/documentation/api-reference/filterfield) in display order. Use an object such as `{ name: "price" }` to include a field by name.
+   *
+   * When [`targetQuestion`](#targetQuestion) is set, its visible fields are used by default. Specify `fields` to replace that list with your selection of target fields and any additional fields from the underlying records. Each entry can customize a target field, for example by changing its `title`.
+   *
+   * For a standalone Filter control, use this array to define the available fields from scratch.
+   */
   public get fields(): Array<FilterField> { return this.getPropertyValue("fields"); }
   public set fields(val: Array<FilterField>) {
     this.isFieldsDefinedValue = true;
@@ -201,27 +206,78 @@ export class QuestionFilterModel extends QuestionNonValue {
     return this.fields.length > 0 || !!this.targetQuestion ? this.fields : undefined;
   }
 
+  /**
+   * An array of [filter preset objects](https://surveyjs.io/form-library/documentation/api-reference/filterpreset). Users can select a preset to apply its saved filter.
+   * @see defaultPreset
+   * @see showPresets
+   */
   public get presets(): Array<FilterPreset> { return this.getPropertyValue("presets"); }
   public set presets(val: Array<FilterPreset>) { this.setPropertyValue("presets", toFilterObjects(val, "filterpreset")); }
 
+  /**
+   * The [name](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#name) of the filter preset from [`presets`](#presets) that the Filter control applies at startup.
+   *
+   * Default value: `""` (no default preset)
+   */
   public get defaultPreset(): string { return this.getPropertyValue("defaultPreset", ""); }
   public set defaultPreset(val: string) { this.setPropertyValue("defaultPreset", val); }
 
+  /**
+   * Specifies whether users can see and apply [filter presets](#presets) in the Filter control.
+   *
+   * Default value: `true`
+   *
+   * When this property is disabled, the [`defaultPreset`](#defaultPreset) still applies at startup.
+   */
   public get showPresets(): boolean { return this.getPropertyValue("showPresets"); }
   public set showPresets(val: boolean) { this.setPropertyValue("showPresets", val); }
 
-  // The respondent's permissions in the UI (canAddPresets, canEditPreset, canDeletePreset): the
-  // methods of the API do not ask them.
+  /**
+   * Specifies whether users can create [filter presets](#presets) or save the current filter as a preset. Applies when [`showPresets`](#showPresets) is `true`.
+   *
+   * Default value: `false`
+   */
   public get allowAddPresets(): boolean { return this.getPropertyValue("allowAddPresets"); }
   public set allowAddPresets(val: boolean) { this.setPropertyValue("allowAddPresets", val); }
+
+  /**
+   * Specifies whether users can edit survey-defined [filter presets](#presets). Applies when [`showPresets`](#showPresets) is `true`. User-created presets can be edited regardless of this setting.
+   *
+   * Default value: `false`
+   *
+   * To override this setting for an individual preset, set its [`allowEdit`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowEdit) property.
+   */
   public get allowEditPresets(): boolean { return this.getPropertyValue("allowEditPresets"); }
   public set allowEditPresets(val: boolean) { this.setPropertyValue("allowEditPresets", val); }
+
+  /**
+   * Specifies whether users can delete survey-defined [filter presets](#presets). Applies when [`showPresets`](#showPresets) is `true`. User-created presets can be deleted regardless of this setting.
+   *
+   * Default value: `false`
+   *
+   * To override this setting for an individual preset, set its [`allowDelete`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowDelete) property.
+   */
   public get allowDeletePresets(): boolean { return this.getPropertyValue("allowDeletePresets"); }
   public set allowDeletePresets(val: boolean) { this.setPropertyValue("allowDeletePresets", val); }
 
+  /**
+   * Specifies whether the Filter control displays a search bar for finding records.
+   *
+   * Default value: `true`
+   *
+   * Specify the [`searchFields`](#searchFields) array to choose the fields to search.
+   * @see searchPlaceholder
+   */
   public get showSearchBar(): boolean { return this.getPropertyValue("showSearchBar"); }
   public set showSearchBar(val: boolean) { this.setPropertyValue("showSearchBar", val); }
 
+  /**
+   * An array that specifies which [filter fields](#fields) to search. Applies when [`showSearchBar`](#showSearchBar) is `true`.
+   *
+   * Specify each field by name, value name, or dotted path, as in `["name", "address.city"]`.
+   *
+   * Default value: `undefined` (searches all available filter fields)
+   */
   public get searchFields(): Array<string> { return this.getPropertyValue("searchFields"); }
   public set searchFields(val: Array<string>) {
     if (Helpers.isTwoValueEquals(val, this.searchFields)) return;
@@ -229,9 +285,25 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.raiseUIStateChanged();
   }
 
+  /**
+   * Specifies whether the Filter control displays quick filter chips. Each chip lets users filter by a single field.
+   *
+   * Default value: `true`
+   *
+   * Quick filters include all available fields by default. To hide a field's chip, set its [`showInQuickFilters`](https://surveyjs.io/form-library/documentation/api-reference/filterfield#showInQuickFilters) property to `false`.
+   *
+   * Fields hidden from quick filters remain available in the dialog opened by the [All Filters button](#showAllFiltersButton).
+   */
   public get showQuickFilters(): boolean { return this.getPropertyValue("showQuickFilters"); }
   public set showQuickFilters(val: boolean) { this.setPropertyValue("showQuickFilters", val); }
 
+  /**
+   * Specifies whether the Filter control displays the **All Filters** button. The button opens a dialog where users can set filter conditions for any available field.
+   *
+   * Default value: `true`
+   *
+   * To hide a field from the dialog and [quick filters](#showQuickFilters), specify a [`fields`](#fields) array that omits it.
+   */
   public get showAllFiltersButton(): boolean { return this.getPropertyValue("showAllFiltersButton"); }
   public set showAllFiltersButton(val: boolean) { this.setPropertyValue("showAllFiltersButton", val); }
 
@@ -1183,7 +1255,11 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // The search box's accessible name: the placeholder is no label.
   public get searchLabel(): string { return this.getLocalizationString("filterSearchLabel"); }
-  // The author's text for the search box; with none, the text that says what the search looks in.
+  /**
+   * The localizable placeholder text displayed when the [search bar](#showSearchBar) is empty.
+   *
+   * By default, the placeholder lists the titles of the [fields to search](#searchFields) (for example, `"Search by Name or City"`). If there are no fields to search, the English placeholder is `"Type to search..."`.
+   */
   public get searchPlaceholder(): string {
     const locStr = this.locSearchPlaceholder;
     this.locStringAccessed(locStr);

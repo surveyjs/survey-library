@@ -2217,7 +2217,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     var newComment = "";
     if (this.showOtherItem && this.activeChoices.length > 0 &&
       !this.isRunningChoices && this.getStoreOthersAsComment()) {
-      if (this.hasUnknownValue(newValue) && !this.isOtherValue(newValue)) {
+      if (this.hasUnknownValue(newValue, false, false) && !this.isOtherValue(newValue)) {
         newComment = this.getCommentFromValue(newValue);
         newValue = this.setOtherValueIntoValue(newValue);
       } else {

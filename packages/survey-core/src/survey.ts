@@ -62,7 +62,7 @@ import { expressionSurveyCachedValue } from "./functionsfactory";
 import { settings } from "./settings";
 import { RegionalFormat } from "./regional-format";
 import { SurveyIdGenerator } from "./survey-id-generator";
-import { isContainerVisible, activateLazyRenderingChecks, classesToSelector, getRootNode, getIdSelector } from "./utils/dom-utils";
+import { isContainerVisible, classesToSelector, getRootNode, getIdSelector } from "./utils/dom-utils";
 import { getClosestSurveyScroller } from "./utils/scroll-utils";
 import { FocusedQuestionScrollController } from "./focused-question-scroll-controller";
 import { isReducedMotionPreferred, subscribeReducedMotionChange } from "./utils/reduced-motion";
@@ -93,7 +93,7 @@ import {
   GetLoopQuestionsEvent, ServerValidateQuestionsEvent, MultipleTextItemAddedEvent, MatrixColumnAddedEvent, GetQuestionDisplayValueEvent,
   PopupVisibleChangedEvent, ChoicesSearchEvent, OpenFileChooserEvent, OpenDropdownMenuEvent, ResizeEvent, GetTitleActionsEventMixin, ProgressTextEvent, ScrollingElementToTopEvent,
   IsAnswerCorrectEvent, LoadChoicesFromServerEvent, ProcessTextValueEvent, CreateCustomChoiceItemEvent, MatrixRowDragOverEvent, ExpressionRunningEvent, UIStateChangedEvent,
-  DynamicDataErrorEvent, FilterChangedEvent
+  DynamicDataErrorEvent
 } from "./survey-events-api";
 import { QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
 import { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
@@ -114,7 +114,9 @@ import { SurveyNavigationLayoutModel } from "./surveyNavigationLayoutModel";
 import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
 import { initTooltips } from "./utils/tooltip";
 import { ConsoleWarnings } from "./console-warnings";
-import { ISurveyOptions, ISurveySettings, SurveySettingsValues, isPlainObject, addEventHandlersFromOptions } from "./survey-settings";
+import { ISurveyOptions, ISurveyRuntimeSettings, SurveyRuntimeSettingsValues, isPlainObject, addEventHandlersFromOptions, warnUnknownSurveyOptions } from "./survey-settings";
+import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defaults";
+import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
 import type { DynamicDataErrorOperation } from "./dynamic-data/dynamic-data-interfaces";
@@ -128,11 +130,12 @@ function createHash(): HashTable<any> {
 }
 // Every key of the variables hash is lower-case (setVariableCore lower-cases the names), so the one
 // key that can answer a name ignoring letter case is the name's lower-case form: no key scan
+function getVariableByName(variablesHash: HashTable<any>, name: string): any {
+  const key = name.toLowerCase();
+  return Object.prototype.hasOwnProperty.call(variablesHash, key) ? variablesHash[key] : undefined;
+}
 function createVariablesContext(variablesHash: HashTable<any>): VariableGetterContext {
-  return new VariableGetterContext(variablesHash, (name: string): any => {
-    const key = name.toLowerCase();
-    return Object.prototype.hasOwnProperty.call(variablesHash, key) ? variablesHash[key] : undefined;
-  });
+  return new VariableGetterContext(variablesHash, (name: string): any => getVariableByName(variablesHash, name));
 }
 // The stored answers only, by name ignoring letter case, the way expressions read the values hash
 function createDataContext(valuesHash: HashTable<any>, valuesKeyIndex: HashKeyIndex): VariableGetterContext {
@@ -148,6 +151,16 @@ interface ICalculatedValuesAtLoad {
   repeated: Array<CalculatedValue>;
   isCalculating: boolean;
   changed: Set<string>;
+}
+// Set while setDataCore assigns the data. The loaded answers win, so question triggers do not run meanwhile
+// (Question.runTriggers), also for a write into a record that runs its item's questions directly.
+// written: the names the survey writes meanwhile (a nested container writing its value back, an expression its
+// pass computes). While it updates the questions, such a write starts no conditions pass (setDataCore runs one
+// right after, with every value loaded) and holds its survey triggers and onValueChanged here for that pass.
+interface IDataAssignment {
+  triggers: "none" | "computed" | undefined;
+  isUpdatingQuestions: boolean;
+  written: Map<string, () => void>;
 }
 
 class SurveyValueGetterContext extends ValueGetterContextCore {
@@ -175,11 +188,19 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
         return new PropertyGetterContext(panel).getValue({ path: path.slice(1), isRoot: false, index: -1 });
       }
     }
-    let res = createVariablesContext(this.variablesHash).getValue(params);
+    // A one-part name is a key of the hash: it is read directly, with no context built over the hash
+    const isKey = path.length === 1 && path[0].index === undefined;
+    let res = isKey ? this.getKeyValue(getVariableByName(this.variablesHash, path[0].name)) :
+      createVariablesContext(this.variablesHash).getValue(params);
     if (!!res && res.isFound) return res;
     res = super.getValue(params);
     if (!!res && res.isFound) return res;
-    return createDataContext(this.valuesHash, this.valuesKeyIndex).getValue(params);
+    return isKey ? this.getKeyValue(this.valuesKeyIndex.getValue(this.valuesHash, path[0].name)) :
+      createDataContext(this.valuesHash, this.valuesKeyIndex).getValue(params);
+  }
+  // A context over the hash answers undefined as not found
+  private getKeyValue(value: any): IValueGetterInfo {
+    return value !== undefined ? { isFound: true, value: value, context: this } : undefined;
   }
   private getPageByName(name: string): PageModel | undefined {
     if (!name) return undefined;
@@ -512,7 +533,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * For information on event handler parameters, refer to descriptions within the interface.
    *
-   * To use this event for questions loaded from JSON, create an empty survey model, add an event handler, and only then populate the model from the JSON object:
+   * To handle this event while the survey loads its JSON, pass a handler in the constructor's `events` object:
    *
    * ```js
    * import { Model } from "survey-core";
@@ -520,14 +541,13 @@ export class SurveyModel extends SurveyElementCore
    * const surveyJson = {
    *    // ...
    * };
-   * // Create an empty model
-   * const survey = new Model();
-   * // Add an event handler
-   * survey.onQuestionCreated.add((sender, options) => {
-   *   //...
+   * const survey = new Model(surveyJson, {
+   *   events: {
+   *     onQuestionCreated: (sender, options) => {
+   *       // Customize the new question
+   *     }
+   *   }
    * });
-   * // Load the survey JSON schema
-   * survey.fromJSON(surveyJson);
    * ```
    * @see onQuestionAdded
    */
@@ -537,7 +557,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * For information on event handler parameters, refer to descriptions within the interface.
    *
-   * To use this event for questions loaded from JSON, create an empty survey model, add an event handler, and only then populate the model from the JSON object:
+   * To handle this event while the survey loads its JSON, pass a handler in the constructor's `events` object:
    *
    * ```js
    * import { Model } from "survey-core";
@@ -545,14 +565,13 @@ export class SurveyModel extends SurveyElementCore
    * const surveyJson = {
    *    // ...
    * };
-   * // Create an empty model
-   * const survey = new Model();
-   * // Add an event handler
-   * survey.onQuestionAdded.add((sender, options) => {
-   *   //...
+   * const survey = new Model(surveyJson, {
+   *   events: {
+   *     onQuestionAdded: (sender, options) => {
+   *       // Handle the added question
+   *     }
+   *   }
    * });
-   * // Load the survey JSON schema
-   * survey.fromJSON(surveyJson);
    * ```
    * @see onQuestionCreated
    */
@@ -1084,17 +1103,6 @@ export class SurveyModel extends SurveyElementCore
      a page that could not be read, an edit the server rejected, or a number naming a record the loaded
      page does not hold. The survey does nothing on its own: the records the question shows are kept. */
   public onDynamicDataError: EventBase<SurveyModel, DynamicDataErrorEvent> = this.addEvent<SurveyModel, DynamicDataErrorEvent>();
-  // An event that is raised whenever a Filter Control composes a new filter expression, whoever
-  // caused it: the end user picked another filter item or typed in the quick search, an authored
-  // defaultItem was applied as the survey loaded, a saved uiState was restored, or the control was
-  // pointed at another source. It answers "the effective filter is now X", not "the respondent
-  // changed something" - that one is onUIStateChanged, which stays silent for an authored default.
-  // A control bound to a Dynamic Matrix or a Dynamic Panel has already re-filtered that question by
-  // the time the event is raised, so a handler that looks into the source sees the records it shows
-  // now. The load-time raise is only observable when the JSON arrives through survey.fromJSON()
-  // after a handler was added: with new SurveyModel(json) the load is over before there is anything
-  // to raise it to.
-  public onFilterChanged: EventBase<SurveyModel, FilterChangedEvent> = this.addEvent<SurveyModel, FilterChangedEvent>();
   // Raised when a Filter Control asks the application's model for a filter (Create and Edit in the
   // preset dialogs) - see FilterAIRequestEvent. SurveyJS never calls a model: the handler sends systemPrompt
   // and messages to one and passes the answer to callback. The control offers AI only while this
@@ -1285,8 +1293,13 @@ export class SurveyModel extends SurveyElementCore
         }
       }
     );
-    // Before the JSON is loaded: nothing has run yet, so nothing re-runs. A value that is not a plain object is ignored.
-    this.surveySettingsValues.merge(options, true);
+    // The options are read once, before the JSON loads, and cannot change later. A value that is not a plain object is ignored.
+    warnUnknownSurveyOptions(options);
+    if (isPlainObject(options)) {
+      // Everything loaded reads the survey's own property defaults
+      this.setPropertyDefaults(options.propertyDefaults);
+      this.runtimeSettingsValues.setValues(options.runtimeSettings);
+    }
     // After the settings and before the JSON loads, so the handlers receive the events raised while it loads.
     addEventHandlersFromOptions(this, options);
 
@@ -1463,39 +1476,54 @@ export class SurveyModel extends SurveyElementCore
       this.renderCallback();
     }
   }
-  private surveySettingsValuesValue: SurveySettingsValues;
-  private get surveySettingsValues(): SurveySettingsValues {
+  private runtimeSettingsValuesValue: SurveyRuntimeSettingsValues;
+  private get runtimeSettingsValues(): SurveyRuntimeSettingsValues {
     // Created on first use, not in a field initializer: it can be read during construction
-    if (!this.surveySettingsValuesValue) {
-      this.surveySettingsValuesValue = new SurveySettingsValues();
+    if (!this.runtimeSettingsValuesValue) {
+      this.runtimeSettingsValuesValue = new SurveyRuntimeSettingsValues();
     }
-    return this.surveySettingsValuesValue;
+    return this.runtimeSettingsValuesValue;
   }
-  public settings(value: ISurveySettings): void {
-    // The conditions re-run at once, as for showInvisibleElements, so no re-render is needed
-    if (this.surveySettingsValues.merge(value, false) && !this.isLoadingFromJson) {
-      this.runConditions();
-    }
+  // The effective runtime settings: a read-only view, set by the constructor's runtimeSettings option
+  public get runtimeSettings(): ISurveyRuntimeSettings {
+    return this.runtimeSettingsValues.view;
   }
-  public getSettings(): ISurveySettings {
-    return this.surveySettingsValues.view;
-  }
-  // For the comparisons (ISurvey.getOwnSettings): the view when the survey sets a key itself, else undefined,
+  // For the comparisons (ISurvey.getOwnRuntimeSettings): the view when the survey sets a key itself, else undefined,
   // so a survey without its own settings reads the global settings directly, at no extra cost.
-  public getOwnSettings(): ISurveySettings {
-    const values = this.surveySettingsValuesValue;
+  public getOwnRuntimeSettings(): ISurveyRuntimeSettings {
+    const values = this.runtimeSettingsValuesValue;
     return !!values && values.hasOwnValues ? values.view : undefined;
+  }
+  private propertyDefaultsLayerValue: PropertyDefaultsLayer;
+  private isPropertyDefaultsLayerLive: boolean;
+  // Set once, by the constructor's propertyDefaults option
+  private setPropertyDefaults(value: IPropertyDefaults): void {
+    if (value === undefined) return;
+    this.propertyDefaultsLayerValue = new PropertyDefaultsLayer(value);
+    this.updatePropertyDefaultsLayerCount();
+  }
+  // Removes the survey's own property defaults: its objects read the global defaults from now on. dispose() calls it;
+  // the Creator calls it for a survey it keeps without disposing (its designer survey, a survey whose pages it moved).
+  public releasePropertyDefaults(): void {
+    if (!!this.propertyDefaultsLayerValue) {
+      this.propertyDefaultsLayerValue.clear();
+    }
+    this.updatePropertyDefaultsLayerCount();
+  }
+  // For Base.getDefaultPropertyValue: the layer when it has values, else undefined
+  public getOwnPropertyDefaults(): PropertyDefaultsLayer {
+    return this.isPropertyDefaultsLayerLive ? this.propertyDefaultsLayerValue : undefined;
+  }
+  // propertyDefaultsState.liveLayerCount counts the live surveys with a layer that has values
+  private updatePropertyDefaultsLayerCount(): void {
+    const isLive = !this.isDisposed && !!this.propertyDefaultsLayerValue && this.propertyDefaultsLayerValue.hasValues;
+    if (isLive === !!this.isPropertyDefaultsLayerLive) return;
+    this.isPropertyDefaultsLayerLive = isLive;
+    propertyDefaultsState.liveLayerCount += isLive ? 1 : -1;
   }
   public updateSurvey(newProps: any, oldProps?: any) {
     for (var key in newProps) {
       if (key == "model" || key == "children") continue;
-      if (key === "settings") {
-        // Data for the settings() method; assigning it would replace the method. An absent value applies nothing
-        if (newProps[key] !== undefined && newProps[key] !== null) {
-          this.settings(newProps[key]);
-        }
-        continue;
-      }
       if (key.indexOf("on") == 0 && this[key] && this[key].add) {
         let funcBody = newProps[key];
         let func = function (sender: any, options: any) {
@@ -1651,10 +1679,15 @@ export class SurveyModel extends SurveyElementCore
   public set lazyRenderEnabled(val: boolean) {
     if (this.lazyRenderEnabled === val) return;
     this.lazyRenderEnabledValue = val;
-    const page: PageModel = this.currentPage;
-    if (!!page) {
-      page.updateRows();
-    }
+    this.updateLazyRendering();
+  }
+  private updateLazyRendering(): void {
+    this.pageContainerValue?.updateLazyRendering();
+    this.pages.forEach(page => {
+      if (!page.parent) {
+        page.updateLazyRendering();
+      }
+    });
   }
   /**
    * @deprecated Use the [`lazyRenderEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#lazyRenderEnabled) property instead.
@@ -1688,14 +1721,13 @@ export class SurveyModel extends SurveyElementCore
   protected releaseLazyRendering(): void {
     if (!this.isLazyRendering) return;
     this._isLazyRenderingSuspended = false;
+    const callbacks = this.lazyRenderingReleaseCallbacks;
+    this.lazyRenderingReleaseCallbacks = [];
+    callbacks.forEach(callback => callback());
   }
-  private updateLazyRenderingRowsOnRemovingElements() {
-    if (!this.isLazyRendering) return;
-    var page = this.currentPage;
-    if (!!page) {
-      const htmlElement = (this.rootElement || this.creator?.rootElement)?.querySelector(getIdSelector(page.renderedId));
-      activateLazyRenderingChecks(htmlElement);
-    }
+  private lazyRenderingReleaseCallbacks: Array<() => void> = [];
+  public addLazyRenderingReleaseCallback(callback: () => void): void {
+    this.lazyRenderingReleaseCallbacks.push(callback);
   }
   /**
    * A list of triggers in the survey.
@@ -3812,16 +3844,48 @@ export class SurveyModel extends SurveyElementCore
         this.setDataValueCore(this.valuesHash, dataKey, data[key]);
       }
     }
-    this.settingDataScope.run(() => {
+    const prevAssignment = this.dataAssignment;
+    const assignment: IDataAssignment = { triggers: "none", isUpdatingQuestions: true, written: new Map<string, () => void>() };
+    this.dataAssignment = assignment;
+    try {
+      this.settingDataScope.run(() => {
+        // Sync every question before notifying any: a ranking with choicesFromQuestion drops, in onSurveyValueChanged,
+        // the items its source does not hold yet
+        this.updateAllQuestionsValue(clearData);
+        this.notifyAllQuestionsOnValueChanged();
+        // The previous data is gone (assignData resets it first), so which names changed is unknown
+        this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(undefined));
+      });
+      assignment.isUpdatingQuestions = false;
+      this.runConditions();
+      // Again after the conditions pass: a select with showOtherItem whose choices did not hold the loaded value on the
+      // first sync (choicesFromQuestion synced before its source) gets that choice, not "other" text (added for #4323)
       this.updateAllQuestionsValue(clearData);
-      this.notifyAllQuestionsOnValueChanged();
-      // The previous data is gone (assignData resets it first), so which names changed is unknown
-      this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(undefined));
-    });
-    this.runConditions();
-    this.updateAllQuestionsValue(clearData);
+      // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
+      // isSettingData() is true, as they did when they ran at the write.
+      // A held notification is dropped before it runs, so a handler that writes its name again is notified at once.
+      // A value a handler or a survey trigger writes then is a change, not a loaded answer: its question triggers run.
+      assignment.triggers = undefined;
+      this.settingDataScope.run(() => assignment.written.forEach((notify, name: string) => {
+        if (!notify) return;
+        assignment.written.set(name, undefined);
+        notify();
+      }));
+      if (assignment.written.size > 0) {
+        const keys: HashTable<any> = {};
+        assignment.written.forEach((_, name: string) => { keys[name] = this.getValue(name); });
+        // A setValueExpression without a setValueIf holds a value computed from others, not an answer: it follows
+        // the values the load wrote. clear() and `data = null` load no answers, so all question triggers run.
+        assignment.triggers = !!data ? "computed" : undefined;
+        this.runQuestionsTriggers(undefined, undefined, keys);
+      }
+    } finally {
+      this.dataAssignment = prevAssignment;
+    }
   }
+  private dataAssignment: IDataAssignment;
   public isSettingData(): boolean { return this.settingDataScope.isActive; }
+  public getDataAssignmentTriggers(): "none" | "computed" | undefined { return this.dataAssignment?.triggers; }
   private resetValuesHash(): void {
     this.valuesHash = createHash();
     this.valuesKeyIndex.reset();
@@ -6215,7 +6279,6 @@ export class SurveyModel extends SurveyElementCore
       this.isSingleQuestionLayout && this.css.rootSingleQuestion
     );
   }
-  private isSmoothScrollEnabled = false;
   // Read only after mount: during render the server cannot know the preference,
   // so a class derived from it would break hydration. CSS media query covers the first paint.
   @property({ defaultValue: false }) private isReducedMotion: boolean;
@@ -6630,10 +6693,6 @@ export class SurveyModel extends SurveyElementCore
   filterStateChanged(question: IQuestion): void {
     this.doUIStateChanged("filter", question);
   }
-  filterChanged(question: IQuestion, filterExpression: string, sourceQuestion: IQuestion): void {
-    this.onFilterChanged.fire(this, { question: <Question>question,
-      filterExpression: filterExpression, sourceQuestion: <Question>sourceQuestion });
-  }
   isAIFilterRequestAvailable(): boolean {
     return !this.onAIFilterRequest.isEmpty;
   }
@@ -6725,9 +6784,6 @@ export class SurveyModel extends SurveyElementCore
     this.doCurrentPageComplete(true);
   }
   elementContentVisibilityChanged(element: ISurveyElement): void {
-    if (this.currentPage) {
-      this.currentPage.ensureRowsVisibility();
-    }
     this.onElementContentVisibilityChanged.fire(this, { element });
     this.doUIStateChanged("collapsed", element);
   }
@@ -6880,8 +6936,6 @@ export class SurveyModel extends SurveyElementCore
           this.suspendLazyRendering();
           SurveyElement.ScrollElementToTop(htmlElement, optScrollIfVisible, optScrollIntoViewOptions, () => {
             this.releaseLazyRendering();
-            const pageRootElement = surveyRootElement.querySelector(getIdSelector(elementPage.renderedId));
-            activateLazyRenderingChecks(pageRootElement);
             optOnScolledCallback && optOnScolledCallback();
           });
         }, elementsToRenderBefore);
@@ -6895,14 +6949,11 @@ export class SurveyModel extends SurveyElementCore
             this.suspendLazyRendering();
             this.focusedQuestionScroll.scrollIntoView(htmlElement);
             this.releaseLazyRendering();
-            // Without lazy rendering no row waits for the check, and its synthetic scroll is not needed.
-            if (this.isLazyRendering) activateLazyRenderingChecks(htmlElement);
             optOnScolledCallback && optOnScolledCallback();
           } else {
             this.suspendLazyRendering();
             SurveyElement.ScrollElementToTop(htmlElement, optScrollIfVisible, optScrollIntoViewOptions, () => {
               this.releaseLazyRendering();
-              if (this.isLazyRendering) activateLazyRenderingChecks(htmlElement);
               optOnScolledCallback && optOnScolledCallback();
             });
           }
@@ -7395,7 +7446,9 @@ export class SurveyModel extends SurveyElementCore
       reason: this.getValueChangeReason()
     });
   }
-  protected notifyQuestionOnValueChanged(valueName: string, newValue: any, questionName: string): void {
+  // The value-changed step of a set: validate and notify the questions, then progress text, onValueChanged, bindings
+  // and elements
+  private notifyValueChanged(valueName: string, newValue: any, questionName: string): void {
     if (this.isLoadingFromJson) return;
     var questions = this.getQuestionsByValueName(valueName);
     if (!!questions) {
@@ -7500,12 +7553,7 @@ export class SurveyModel extends SurveyElementCore
   private updateAllQuestionsValue(clearData: boolean) {
     var questions = this.getAllQuestions();
     for (var i: number = 0; i < questions.length; i++) {
-      var q = <Question>questions[i];
-      var valName = q.getValueName();
-      q.updateValueFromSurvey(this.getValue(valName), clearData);
-      if (q.requireUpdateCommentValue) {
-        q.updateCommentFromSurvey(this.getComment(valName));
-      }
+      questions[i].updateFromSurvey(this, clearData);
     }
   }
   private notifyAllQuestionsOnValueChanged() {
@@ -7585,7 +7633,7 @@ export class SurveyModel extends SurveyElementCore
       for (let i = 0; i < maxIterations; i++) {
         this.runSurveyTriggers(options, isQuestionInvalid);
         if (this.isCompleted || this.isTwoValueEqualsInSurvey(originalKeys, this.triggerKeys)) break;
-        this.triggerKeys = Helpers.createDiff(this.triggerKeys, originalKeys, this.getOwnSettings());
+        this.triggerKeys = Helpers.createDiff(this.triggerKeys, originalKeys, this.getOwnRuntimeSettings());
         originalKeys = Helpers.createCopy(this.triggerKeys);
       }
       let prevCanBeCompleted = this.canBeCompletedByTrigger;
@@ -7739,6 +7787,10 @@ export class SurveyModel extends SurveyElementCore
       if (!isCalculatedValueAtLoad) {
         this.isValueChangedOnRunningCondition = true;
       }
+    } else if (this.dataAssignment?.isUpdatingQuestions) {
+      // setDataCore runs a full pass right after, with every value loaded. A pass now would read calculated
+      // values that are not recalculated yet.
+      this.valueChangedKeys = undefined;
     } else {
       this.conditionOnValueChangedScope.run(() => this.runConditions());
       this.runQuestionsTriggers(name, !!name ? values[name] : undefined);
@@ -7755,14 +7807,15 @@ export class SurveyModel extends SurveyElementCore
       atLoad.isCalculating = true;
       atLoad.changed.clear();
     }
+    const positionsByName = CalculatedValue.getPositionsByName(this.calculatedValues);
     let calculatedRuns: Set<CalculatedValue>;
     try {
       calculatedRuns = CalculatedValue.collectRuns(() => {
         for (let i = 0; i < this.calculatedValues.length; i++) {
-          this.calculatedValues[i].doCalculation(this.calculatedValues, properties);
+          this.calculatedValues[i].doCalculation(this.calculatedValues, properties, positionsByName);
         }
         if (!!atLoad) {
-          this.repeatCalculatedValuesAtLoad(atLoad, properties);
+          this.repeatCalculatedValuesAtLoad(atLoad, properties, positionsByName);
         }
       });
     } finally {
@@ -7794,7 +7847,7 @@ export class SurveyModel extends SurveyElementCore
     return !!repeated ? { repeated: repeated, isCalculating: false, changed: new Set<string>() } : undefined;
   }
   // A repeat counts as a pass, so a cycle that does not settle stops where the passes stop
-  private repeatCalculatedValuesAtLoad(atLoad: ICalculatedValuesAtLoad, properties: any): void {
+  private repeatCalculatedValuesAtLoad(atLoad: ICalculatedValuesAtLoad, properties: any, positionsByName: Map<string, Array<number>>): void {
     const repeated = atLoad.repeated;
     while(this.isAnyCalculatedValueChanged(atLoad) &&
       this.conditionRunnerCounter < settings.maxConditionRunCountOnValueChanged) {
@@ -7804,7 +7857,7 @@ export class SurveyModel extends SurveyElementCore
         repeated[i].resetCalculation();
       }
       for (let i = 0; i < repeated.length; i++) {
-        repeated[i].doCalculation(this.calculatedValues, properties);
+        repeated[i].doCalculation(this.calculatedValues, properties, positionsByName);
       }
     }
   }
@@ -7828,12 +7881,12 @@ export class SurveyModel extends SurveyElementCore
     }
     return this.questionTriggersList;
   }
-  private runQuestionsTriggers(name?: string, value?: any): void {
+  private runQuestionsTriggers(name?: string, value?: any, keys?: HashTable<any>): void {
     if (this.isDisplayMode || this.isDesignMode) return;
     let questions = this.getQuestionTriggersList();
     let changeCount = this.questionTriggersChangeCount;
     for (let i = 0; i < questions.length; i++) {
-      questions[i].runTriggers(name, value, this.valueChangedKeys?.keys);
+      questions[i].runTriggers(name, value, keys || this.valueChangedKeys?.keys);
       // A trigger set a value and its handlers changed the list. Walks nest, so the rebuilt list
       // replaces the survey's one and the array this walk iterates is never changed.
       if (changeCount !== this.questionTriggersChangeCount) {
@@ -7904,13 +7957,6 @@ export class SurveyModel extends SurveyElementCore
   }
   private reportWarningOnUsingService(): void {
     ConsoleWarnings.warn("Self-hosted Form Library no longer supports integration with SurveyJS Demo Service. Learn more: https://surveyjs.io/stay-updated/release-notes/v2.0.0#form-library-removes-apis-for-integration-with-surveyjs-demo-service");
-  }
-  private loadSurveyFromServiceJson(json: any) {
-    if (!json) return;
-    this.fromJSON(json);
-    this.notifyAllQuestionsOnValueChanged();
-    this.onLoadSurveyFromService();
-    this.onLoadedSurveyFromService.fire(this, {});
   }
   protected onLoadingSurveyFromService() { }
   protected onLoadSurveyFromService() { }
@@ -7983,6 +8029,11 @@ export class SurveyModel extends SurveyElementCore
     this.jsonErrors = null;
     this.sjsVersion = undefined;
     const jsonConverter = new JsonObject();
+    const ownDefaults = this.getOwnPropertyDefaults();
+    if (!!ownDefaults && !(options && options.propertyDefaults)) {
+      // Elements read the survey's defaults while they load, before they are added to a page
+      options = Object.assign({}, options, { propertyDefaults: ownDefaults });
+    }
     jsonConverter.toObject(json, this, options);
     if (jsonConverter.errors.length > 0) {
       this.jsonErrors = jsonConverter.errors;
@@ -8466,18 +8517,18 @@ export class SurveyModel extends SurveyElementCore
   private deletingEmptyValuesScope = new Scope();
   // A clear made by the survey itself, not by the respondent: Question.clearValue(), clearIfInvisible,
   // clearIncorrectValues, removing a row or a panel. An empty value set while it runs removes the key from
-  // the data even with data.keepEmptyValues on.
+  // the data even with keepEmptyValues on.
   runDeletingEmptyValues<T>(func: () => T): T {
     return this.deletingEmptyValuesScope.run(func);
   }
-  // data.keepEmptyValues: an empty value ("", null, [], {}) set outside a system clear stays in the data.
+  // keepEmptyValues: an empty value ("", null, [], {}) set outside a system clear stays in the data.
   // undefined always removes the key: it is what Question.clearValue() assigns.
   private isEmptyValueKeptOnSetValue(val: any): boolean {
-    return val !== undefined && !this.deletingEmptyValuesScope.isActive && !!this.getSettings().data.keepEmptyValues;
+    return val !== undefined && !this.deletingEmptyValuesScope.isActive && !!this.runtimeSettings.keepEmptyValues;
   }
   // An empty value the key kept equals undefined and null (isValueEqual), yet a system clear removes it.
   private isKeptEmptyValueRemoved(name: string, newValue: any): boolean {
-    if (!name || !this.getSettings().data.keepEmptyValues) return false;
+    if (!name || !this.runtimeSettings.keepEmptyValues) return false;
     return this.getDataValueCore(this.valuesHash, name) !== undefined && this.isValueEmpyOnSetValue(name, newValue);
   }
   private isValueEmpyOnSetValue(name: string, val: any): boolean {
@@ -8486,7 +8537,8 @@ export class SurveyModel extends SurveyElementCore
     if (!this.editingObj || val === null || val === undefined) return true;
     return this.editingObj.getDefaultPropertyValue(name) === val;
   }
-  private nofifyQuesitonHash: any = {};
+  // A nested set of the same name notifies first and clears the key; the outer call then skips its notification
+  private pendingValueNotifications: any = {};
   private updateOnSetValue(
     name: string,
     newValue: any,
@@ -8498,16 +8550,38 @@ export class SurveyModel extends SurveyElementCore
     this.updateQuestionValue(name, newValue);
     if (locNotification === true || this.isDisposed || this.isRunningElementsBindings) return;
     questionName = questionName || name;
-    this.nofifyQuesitonHash[name] = true;
-    this.checkTriggersAndRunConditions(name, newValue, oldValue);
-    if (this.nofifyQuesitonHash[name]) {
+    const assignment = this.dataAssignment;
+    // One held notification for a name written several times, also again in the pass: the first old value and the
+    // value after the pass
+    const isHeld = !!assignment && (assignment.isUpdatingQuestions || !!assignment.written.get(name));
+    if (!!assignment && !assignment.written.has(name)) {
+      assignment.written.set(name, !isHeld ? undefined : () =>
+        this.notifyOnSetValue(name, this.getValue(name), oldValue, locNotification, allowNotifyValueChanged, questionName, false));
+    }
+    if (isHeld) {
+      this.runConditionOnValueChanged(name, newValue);
+    } else {
+      this.notifyOnSetValue(name, newValue, oldValue, locNotification, allowNotifyValueChanged, questionName, true);
+    }
+  }
+  private notifyOnSetValue(name: string, newValue: any, oldValue: any, locNotification: any,
+    allowNotifyValueChanged: boolean, questionName: string, runConditions: boolean): void {
+    this.pendingValueNotifications[name] = true;
+    if (runConditions) {
+      this.checkTriggersAndRunConditions(name, newValue, oldValue);
+    } else {
+      const triggerKeys: { [index: string]: any } = {};
+      triggerKeys[name] = { newValue: newValue, oldValue: oldValue };
+      this.checkTriggers(triggerKeys, false, false, false, name);
+    }
+    if (this.pendingValueNotifications[name]) {
       if (allowNotifyValueChanged) {
-        this.notifyQuestionOnValueChanged(name, newValue, questionName);
+        this.notifyValueChanged(name, newValue, questionName);
       }
       if (locNotification !== "text") {
         this.tryGoNextPageAutomatic(name);
       }
-      delete this.nofifyQuesitonHash[name];
+      delete this.pendingValueNotifications[name];
     }
   }
   private isValueEqual(name: string, newValue: any): boolean {
@@ -8543,7 +8617,6 @@ export class SurveyModel extends SurveyElementCore
       this.updateCurrentPage();
     }
     this.updateVisibleIndexes();
-    this.updateLazyRenderingRowsOnRemovingElements();
   }
   private generateNewName(elements: Array<any>, baseName: string): string {
     var keys: { [index: string]: any } = {};
@@ -8799,7 +8872,6 @@ export class SurveyModel extends SurveyElementCore
       question: question,
       name: question.name,
     });
-    this.updateLazyRenderingRowsOnRemovingElements();
   }
   questionRenamed(
     question: IQuestion,
@@ -8934,7 +9006,6 @@ export class SurveyModel extends SurveyElementCore
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);
     this.onPanelRemoved.fire(this, { panel: panel, name: panel.name });
-    this.updateLazyRenderingRowsOnRemovingElements();
   }
   validateQuestion(question: Question, errors: Array<SurveyError>, fireCallback: boolean): void {
     if (!this.onValidateQuestion.isEmpty) {
@@ -9875,6 +9946,8 @@ export class SurveyModel extends SurveyElementCore
     this.tocModelValue?.dispose();
     this.resetRegionalFormat();
     super.dispose();
+    // Objects loaded with these defaults may outlive the survey: they read the global defaults from now on
+    this.releasePropertyDefaults();
     this.editingObj = null;
     if (!this.pages) return;
     this.currentPage = null;

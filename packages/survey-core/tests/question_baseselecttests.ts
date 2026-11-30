@@ -19,12 +19,20 @@ import { FunctionFactory } from "../src/functionsfactory";
 
 import { DragDropChoices } from "../src/dragdrop/choices";
 
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import { PanelModel } from "../src/panel";
 describe("baseselect", () => {
   function getValuesInColumns(question: QuestionSelectBase) {
     return question.columns.map((column) => column.map((choice) => choice.id));
   }
+  // Several tests set settings.itemFlowDirection (showItemsInOrder is its alias).
+  let savedItemFlowDirection: string;
+  beforeEach(() => {
+    savedItemFlowDirection = settings.itemFlowDirection;
+  });
+  afterEach(() => {
+    settings.itemFlowDirection = savedItemFlowDirection;
+  });
 
   test("Check QuestionSelectBase columns property", () => {
     const json = {
@@ -170,6 +178,8 @@ describe("baseselect", () => {
     expect(question.hasHeadItems).toBeFalsy();
     expect(question.hasFootItems).toBeFalsy();
 
+    // The expected columns below are the row layout.
+    settings.itemFlowDirection = "row";
     let columns = getValuesInColumns(question);
     settings.itemFlowDirection = "column";
     expect(columns, "check columns with no separateSpecialChoices").toEqual([["selectall", "Item2", "other"], ["Item1", "none"]]);
@@ -530,6 +540,73 @@ describe("baseselect", () => {
     const q = <QuestionRadiogroupModel>survey.getQuestionByName("q2");
     expect(q.value, "Other is not selected").not.toBe(q.otherItem.value);
     expect(q.value, "item2 is selected").toBe("item2");
+  });
+  const otherOnLoadJson = (useChoicesVisibleIf: boolean = false): any => ({
+    elements: [
+      { type: "checkbox", name: "q1", choices: ["apple", "banana"] },
+      useChoicesVisibleIf ?
+        { type: "radiogroup", name: "q2", showOtherItem: true, choices: ["item1", "item2", "item3"],
+          choicesVisibleIf: "{item} != 'item2' or {q1} contains 'apple'" } :
+        { type: "radiogroup", name: "q2", showOtherItem: true,
+          choices: ["item1", { value: "item2", visibleIf: "{q1} = ['apple']" }, "item3"] }
+    ]
+  });
+  const loadOtherOnLoadData = (survey: SurveyModel, mode: string, data: any): void => {
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+  };
+  const expectChoiceValueWithoutOther = (survey: SurveyModel, value: any): void => {
+    const q2 = <QuestionRadiogroupModel>survey.getQuestionByName("q2");
+    expect(q2.value, "value").toBe(value);
+    expect(q2.isOtherSelected, "isOtherSelected").toBe(false);
+    expect(q2.comment, "comment").toBe("");
+    expect(Object.keys(survey.data), "no q2-Comment in survey.data").not.toContain("q2-Comment");
+  };
+  test.each(["data", "merge"])("A loaded value matching a choice shown by a condition does not become other text, %s", (mode) => {
+    let survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q2: "item2", q1: ["apple"] });
+    expectChoiceValueWithoutOther(survey, "item2");
+
+    survey = new SurveyModel(otherOnLoadJson(true));
+    loadOtherOnLoadData(survey, mode, { q2: "item2", q1: ["apple"] });
+    expectChoiceValueWithoutOther(survey, "item2");
+  });
+  test.each(["data", "merge"])("A loaded value matching no choice becomes other text, %s", (mode) => {
+    const survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q2: "free", q1: ["apple"] });
+    const q2 = <QuestionRadiogroupModel>survey.getQuestionByName("q2");
+    expect(q2.value, "value").toBe("other");
+    expect(q2.comment, "comment").toBe("free");
+  });
+  test.each(["data", "merge"])("A loaded value matching a choice hidden by a condition stays that choice's value, %s", (mode) => {
+    let survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q2: "item2", q1: ["banana"] });
+    expectChoiceValueWithoutOther(survey, "item2");
+
+    survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q1: ["banana"] });
+    survey.setValue("q2", "item2");
+    expectChoiceValueWithoutOther(survey, "item2");
+
+    survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q2: "item2", q1: ["banana"] });
+    survey.setValue("q1", ["apple"]);
+    const q2 = <QuestionRadiogroupModel>survey.getQuestionByName("q2");
+    expect(q2.value, "the choice shows later, value").toBe("item2");
+    expect(q2.isOtherSelected, "the choice shows later, isOtherSelected").toBe(false);
+  });
+  test.each(["data", "merge"])("A loaded choicesFromQuestion value is kept when its source is synced later, %s", (mode) => {
+    const survey = new SurveyModel({ elements: [
+      { type: "radiogroup", name: "q2", showOtherItem: true, choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+      { type: "checkbox", name: "q1", choices: ["x", "y", "z"] }
+    ] });
+    survey.data = { q1: ["y"] };
+    loadOtherOnLoadData(survey, mode, { q1: ["x", "y"], q2: "x" });
+    // setDataCore's second sync is what makes this pass: on the first one q2 still reads q1's earlier value.
+    expect(survey.getQuestionByName("q2").value).toBe("x");
   });
   test("checkbox and valuePropertyName", () => {
     const survey = new SurveyModel({
@@ -6128,16 +6205,21 @@ describe("A visible-choices update renders the choices once", () => {
       ddHelper["parentElement"] = <any>q1;
       ddHelper["draggedElement"] = <any>q1.choices[0];
       ddHelper["dropTarget"] = <any>q1.choices[2];
-      ddHelper["domAdapter"]["draggedElementShortcut"] = document.body.appendChild(document.createElement("div"));
-      ddHelper["isBottom"] = true;
-      ddHelper["afterDragOver"](dropTargetNode);
-      const expected = ["item2", "item3", "item1", "item4"];
-      expect(renderedAndVisible(q1), "dragged over").toEqual([expected, expected]);
-      ddHelper["allowDropHere"] = true;
-      ddHelper["drop"]();
-      expect(values(q1.choices), "dropped: choices").toEqual(expected);
-      expect(renderedAndVisible(q1), "dropped").toEqual([expected, expected]);
-      dropTargetNode.remove();
+      const shortcut = document.body.appendChild(document.createElement("div"));
+      ddHelper["domAdapter"]["draggedElementShortcut"] = shortcut;
+      try {
+        ddHelper["isBottom"] = true;
+        ddHelper["afterDragOver"](dropTargetNode);
+        const expected = ["item2", "item3", "item1", "item4"];
+        expect(renderedAndVisible(q1), "dragged over").toEqual([expected, expected]);
+        ddHelper["allowDropHere"] = true;
+        ddHelper["drop"]();
+        expect(values(q1.choices), "dropped: choices").toEqual(expected);
+        expect(renderedAndVisible(q1), "dropped").toEqual([expected, expected]);
+      } finally {
+        shortcut.remove();
+        dropTargetNode.remove();
+      }
     });
   });
 });
@@ -6354,5 +6436,71 @@ describe("A runtime choice question on a later page builds its visible choices o
     getQ(survey, "q").hideIfChoicesEmpty = true;
     expect(events, "the hide event").toEqual(["q:false"]);
     expect(survey.getQuestionByName("q2b").no, "q2b after the hide").toBe("2.");
+  });
+});
+describe("choicesFromQuestion: the carry-forward state when the source is absent, set at runtime or removed", () => {
+  const values = (items: Array<ItemValue>): Array<any> => items.map((item: ItemValue): any => item.value);
+  test("a value change that rebuilds the visible choices does not write carryForwardQuestionType", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "q1" },
+      { type: "checkbox", name: "q2", choices: [1, 2, { value: 3, visibleIf: "{q1} = 'a'" }] }
+    ] });
+    const q2 = <QuestionSelectBase>survey.getQuestionByName("q2");
+    expect(values(q2.visibleChoices), "#1: the choice 3 is hidden").toEqual([1, 2]);
+    const reads = vi.spyOn(QuestionSelectBase.prototype, "getCarryForwardQuestion");
+    const writes = vi.spyOn(Base.prototype, "setPropertyValue");
+    try {
+      survey.setValue("q1", "a");
+      expect(values(q2.visibleChoices), "#2: the choice 3 is shown").toEqual([1, 2, 3]);
+      expect(reads.mock.calls.length > 0, "#3: the visible choices are built again").toBe(true);
+      const typeWrites = writes.mock.calls.filter((call: Array<any>) => call[0] === "carryForwardQuestionType");
+      expect(typeWrites.length, "#4: no carryForwardQuestionType write").toBe(0);
+      expect(q2.carryForwardQuestionType, "#5").toBeUndefined();
+    } finally {
+      reads.mockRestore();
+      writes.mockRestore();
+    }
+  });
+  test("setting choicesFromQuestion at runtime takes the source's choices, removing it brings back the own ones", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "checkbox", name: "src", choices: ["x", "y", "z"] },
+      { type: "checkbox", name: "q", choices: ["a", "b"] }
+    ] });
+    const q = <QuestionSelectBase>survey.getQuestionByName("q");
+    expect(values(q.visibleChoices), "#1: the own choices").toEqual(["a", "b"]);
+    q.choicesFromQuestion = "src";
+    expect(values(q.visibleChoices), "#2: the source's choices").toEqual(["x", "y", "z"]);
+    expect(q.isUsingCarryForward, "#3").toBe(true);
+    q.choicesFromQuestion = "";
+    expect(values(q.visibleChoices), "#4: the own choices again").toEqual(["a", "b"]);
+    expect(q.isUsingCarryForward, "#5").toBe(false);
+  });
+  test("carryForwardQuestionType follows the source type and is cleared once the source is removed", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "checkbox", name: "src", choices: ["x", "y"] },
+      { type: "paneldynamic", name: "pd", templateElements: [{ type: "text", name: "t" }] },
+      { type: "matrixdynamic", name: "md", columns: [{ name: "col1", cellType: "text" }] },
+      { type: "checkbox", name: "q", choices: ["a", "b"] }
+    ] });
+    survey.data = { pd: [{ t: "p1" }, { t: "p2" }], md: [{ col1: "m1" }] };
+    const q = <QuestionSelectBase>survey.getQuestionByName("q");
+    expect(q.carryForwardQuestionType, "#1: no source").toBeUndefined();
+    q.choicesFromQuestion = "src";
+    expect(q.carryForwardQuestionType, "#2: a select source").toBe("select");
+    q.choicesFromQuestion = "";
+    expect(q.carryForwardQuestionType, "#3: the select source is removed").toBeUndefined();
+    q.choiceValuesFromQuestion = "t";
+    q.choicesFromQuestion = "pd";
+    expect(q.carryForwardQuestionType, "#4: a dynamic panel source").toBe("array");
+    expect(values(q.visibleChoices), "#5: the panel values").toEqual(["p1", "p2"]);
+    q.choicesFromQuestion = "";
+    expect(q.carryForwardQuestionType, "#6: the dynamic panel source is removed").toBeUndefined();
+    q.choiceValuesFromQuestion = "col1";
+    q.choicesFromQuestion = "md";
+    expect(q.carryForwardQuestionType, "#7: a matrix source").toBe("array");
+    expect(values(q.visibleChoices), "#8: the matrix values").toEqual(["m1"]);
+    q.choicesFromQuestion = "";
+    expect(q.carryForwardQuestionType, "#9: the matrix source is removed").toBeUndefined();
+    expect(values(q.visibleChoices), "#10: the own choices again").toEqual(["a", "b"]);
   });
 });

@@ -38,7 +38,9 @@ export class MatrixDropdownValueGetterContext extends ValueGetterContextCore {
     if (path.length === 0) return { isFound: true, value: this.question.value, context: this };
     const res = super.getValue(params);
     if (res && res.isFound) return res;
-    return new VariableGetterContext(this.question.value).getValue(params);
+    // An empty value has nothing to find
+    const value = this.question.value;
+    return !!value ? new VariableGetterContext(value).getValue(params) : undefined;
   }
   public getFieldValueConverter(name: string): (val: any) => any {
     return getRecordFieldValueConverter(this.question, name);
@@ -244,6 +246,10 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     });
     const names = virtualFields.map((field: IDynamicDataField): string => field.name);
     return super.getFields().filter((field: IDynamicDataField): boolean => names.indexOf(field.name) < 0).concat(virtualFields);
+  }
+  // The rows the records are, every rows item: the AI of a Filter Control lists them.
+  public getFilterRows(): Array<{ value: any, text: string }> {
+    return this.rows.map((item: ItemValue): { value: any, text: string } => ({ value: item.value, text: item.text }));
   }
   // A column getFields leaves out for a row field of the same name is not a filter field either: a
   // filter by it would read the row, not the cell. The row fields themselves are not offered.

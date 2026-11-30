@@ -525,26 +525,31 @@ describe("question ranking", () => {
     var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
     const iconHoverClass = rankingQuestion.cssClasses.itemIconHoverMod;
 
-    Settings.rankingDragHandleArea = "icon"; // 1
-    dragStartTargetNode = document.createElement("div");
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(false);
+    const savedRankingDragHandleArea = Settings.rankingDragHandleArea;
+    try {
+      Settings.rankingDragHandleArea = "icon"; // 1
+      dragStartTargetNode = document.createElement("div");
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(false);
 
-    dragStartTargetNode.classList.add(iconHoverClass);
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(true);
+      dragStartTargetNode.classList.add(iconHoverClass);
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
 
-    Settings.rankingDragHandleArea = "entireItem"; // 2
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(true);
+      Settings.rankingDragHandleArea = "entireItem"; // 2
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
 
-    dragStartTargetNode.classList.remove(iconHoverClass);
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(true);
+      dragStartTargetNode.classList.remove(iconHoverClass);
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
 
-    Settings.rankingDragHandleArea = "some"; // 3
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(true);
+      Settings.rankingDragHandleArea = "some"; // 3
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
+    } finally {
+      Settings.rankingDragHandleArea = savedRankingDragHandleArea;
+    }
 
     dragStartTargetNode.remove();
   });
@@ -1141,5 +1146,21 @@ describe("question ranking", () => {
 
   test("A11Y", () => {
     expect(new QuestionRankingModel("q1").ariaRole, "aria-role").toEqual("group");
+  });
+
+  test.each(["data", "merge"])("Ranking with choicesFromQuestion keeps a loaded value when it is listed before its source, %s", (mode) => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q2", choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+        { type: "checkbox", name: "q1", choices: ["a", "b", "c"] }
+      ]
+    });
+    const data = { q1: ["a", "b"], q2: ["b", "a"] };
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+    expect(survey.data).toEqual({ q1: ["a", "b"], q2: ["b", "a"] });
   });
 });

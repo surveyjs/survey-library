@@ -335,18 +335,20 @@ export var vietnameseSurveyStrings = {
   conditionOperatorGreaterorequal: "Lớn hơn hoặc bằng",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Nhỏ hơn hoặc bằng",
-  // [Auto-translated] "Save"
-  filterSave: "Lưu",
-  // [Auto-translated] "Filters"
-  filterFilters: "Bộ lọc",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Bộ lọc: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Tất cả bộ lọc",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Tất cả bộ lọc: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Bộ lọc",
   // [Auto-translated] "Search"
   filterSearchLabel: "Tìm kiếm",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Tìm kiếm theo {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} hay {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, hoặc {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Xem thêm",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var vietnameseSurveyStrings = {
   filterClearAll: "Xóa tất cả",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Dọn {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Cài đặt sẵn",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Bộ lọc cài đặt sẵn",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Lưu thành...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Lưu",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Thêm \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Cài đặt sẵn",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Bộ lọc cài đặt sẵn",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Hiển thị {0} mặt hàng",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Hiển thị 1 mặt hàng",
   // [Auto-translated] "Show results"
   filterShowResults: "Xem kết quả",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Cài đặt sẵn mới",
-  // [Auto-translated] "Name"
-  filterPresetName: "Tên gọi",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Chứa",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Cài đặt bộ lọc mới",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Tên cài đặt sẵn",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Các trường để lọc",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Biểu thức lọc",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Nhập tên đặt sẵn.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Một thiết lập sẵn với tên này đã tồn tại.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Thêm ít nhất một điều kiện.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Chọn ít nhất một trường để lọc.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Nhập một biểu thức.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Biểu thức này không hợp lệ.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Chỉnh sửa dưới dạng biểu thức",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Chỉnh sửa dưới dạng Tagbox",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Sử dụng một biểu thức",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Chọn các trường",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Gõ một biểu thức tại đây...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Chỉnh sửa cài đặt sẵn",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Chỉnh sửa cài đặt bộ lọc",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Xóa",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var vietnameseSurveyStrings = {
   filterPresetExpression: "{0} Biểu đạt",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Chỉnh sửa...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Tìm kiếm trong bộ lọc",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Tìm kiếm trong bộ lọc và cài đặt sẵn",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Không tìm thấy gì, hãy thử các từ khóa khác nhau",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Tạo cài đặt sẵn bằng AI",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Tạo bộ lọc bằng AI",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Chỉnh sửa cài đặt sẵn bằng AI",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Ví dụ, \"Cà phê & Trà từ Đức\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Tạo",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Mô tả bộ lọc bạn muốn...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Tạo bộ lọc",
   // [Auto-translated] "Edit"
   filterAiEdit: "Chỉnh sửa",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Sáng tạo...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Đang tạo ra...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Đang chỉnh sửa...",
   // [Auto-translated] "AI could not make a filter. Try again."

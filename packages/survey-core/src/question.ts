@@ -1,7 +1,7 @@
 import { HashTable, Helpers } from "./helpers";
 import { JsonObject, Serializer } from "./jsonobject";
 import { property } from "./decorators";
-import { IElement, IQuestion, IPanel, IConditionRunner, ISurveyImpl, IPage, ITitleOwner, IProgressInfo, ISurvey, IPlainDataOptions, IDropdownMenuOptions, ISurveyElement, ISurveyAfterRenderCallbacks, ISurveyValidation, IDataVerificationOptions, IDataIssue, DataIssueType } from "./base-interfaces";
+import { IElement, IQuestion, IPanel, IConditionRunner, ISurveyImpl, IPage, ITitleOwner, IProgressInfo, ISurvey, IPlainDataOptions, IDropdownMenuOptions, ISurveyElement, ISurveyAfterRenderCallbacks, ISurveyValidation, IDataVerificationOptions, IDataIssue, DataIssueType, ISurveyData } from "./base-interfaces";
 import { Base, ComputedUpdater } from "./base";
 import { EventBase } from "./event";
 import { SurveyElement, getReadOnlyModePropertyInfo } from "./survey-element";
@@ -29,12 +29,10 @@ import { QuestionSingleInputSummary } from "./questionSingleInputSummary";
 import { ActionContainer } from "./actions/container";
 import { Action } from "./actions/action";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
-import { isAnimationEnabled } from "./utils/reduced-motion";
 import { ArrayValueChoices, IArrayValueChoice } from "./utils/array-value-choices";
 import { Scope, ValueScope } from "./utils/scope";
 import { IKeyboardHintData, KeyboardHintModel } from "./keyboard-hints";
 import { IsTouch } from "./utils/devices";
-import { getFilterOperatorChoices, isFilterFieldInReach } from "./filter/filter-field-properties";
 
 export const readOnlyViewEmptyText = "\u2014";
 
@@ -889,10 +887,6 @@ export class Question extends SurveyElement<Question>
   public get hasNestedFilterFields(): boolean {
     return this.getValueType() === "object";
   }
-  @property({ defaultValue: true }) allowFiltering: boolean;
-  // The operators a Filter Control offers for this question's field, in this order. Empty = every
-  // operator the question's value editor takes; see getFilterFieldOperators.
-  @property() filterOperators: Array<string>;
   /* Whether records can be ordered by this question's value: a scalar value only. It reads
      getValueType() on every call, so it follows a type switch (multiSelect) as it happens. Not
      hasInput: an expression has a value to sort by although nobody types it. */
@@ -1145,11 +1139,12 @@ export class Question extends SurveyElement<Question>
       requiredAnsweredQuestionCount: !this.isEmpty() && this.isRequired ? 1 : 0,
     };
   }
-  private runTriggerInfo(info: ITriggerExpressionInfo, keys: any, properties: any): void {
+  private runTriggerInfo(info: ITriggerExpressionInfo, keys: any, properties: any, onlyReadingKeys?: boolean): void {
     this.runExpressionByProperty(info.name, properties, (value: any) => {
       info.doComplete(value, properties);
     }, (runner: ExpressionRunner): boolean => {
       if (!info.canRun()) return false;
+      if (onlyReadingKeys) return this.canExecuteTriggerByKeysCore(keys, runner) === "var";
       return !keys || this.canExecuteTriggerByKeys(keys, runner, this.getExpressionByProperty(info.secondName));
     });
   }
@@ -1172,6 +1167,17 @@ export class Question extends SurveyElement<Question>
     const vars = runner.getVariables();
     if ((!Array.isArray(vars) || vars.length === 0)) return "const";
     return this.getChangedKeys(keys).isAnyChanged(vars, undefined, runner.getVariablesInfo()) ? "var" : "";
+  }
+  // {self} in the question's own expression (visibleIf: "{self} = 1") reads the question's value, but the
+  // value-change keys hold value names: the question's own one, or its container's inside a dynamic panel,
+  // a matrix row or a composite. {self} and {self.x} changed when one of those names did.
+  // The runner keeps whether it reads {self}, so an expression without it costs one field read
+  protected canSkipRunningExpression(propName: string): boolean {
+    const keys = this.getValueChangedKeys();
+    if (!keys) return false;
+    const runner = this.getExpressionByProperty(propName);
+    if (!!runner && runner.hasSelfVariable() && this.isOwnOrContainerValueChanged(keys, this.getSurvey())) return false;
+    return this.canSkipExpressionByKeys(runner, keys);
   }
   // Whether an item condition of this question (a choice, row or column visibleIf / enableIf) may keep
   // its last result in the current value-change run. It follows the element rule, with one difference:
@@ -1272,13 +1278,20 @@ export class Question extends SurveyElement<Question>
   }
   public runTriggers(name: string, value: any, keys?: any): void {
     if (this.isSettingQuestionValue || (this.parentQuestion && this.parentQuestion.getValueName() === name)) return;
+    // While survey.data or mergeData assigns the data, the loaded answers win: only a setValueExpression without a
+    // setValueIf runs, a value computed from others. It runs after the load's pass, for the names the load wrote, and
+    // for a matrix row's {visibleRowIndex} that it reads: the rows a load rebuilds get their position only here.
+    const onData = this.survey?.getDataAssignmentTriggers();
+    if (onData === "none" && name !== settings.expressionVariables.visibleRowIndex) return;
     if (!keys) {
       keys = {};
       keys[name] = value;
     }
     const properties = this.getDataFilteredProperties();
     this.triggersInfo.forEach(info => {
-      this.runTriggerInfo(info, keys, properties);
+      if (!onData || info.name === "setValueExpression") {
+        this.runTriggerInfo(info, keys, properties, onData === "none");
+      }
     });
   }
   private runConditions() {
@@ -2024,10 +2037,9 @@ export class Question extends SurveyElement<Question>
         this.singleInputBehavior.focusSingleInput(onError);
       } else {
         this.expandAllParents();
-        const scrollOptions: ScrollIntoViewOptions = (this.survey as SurveyModel)["isSmoothScrollEnabled"] && isAnimationEnabled() ? { behavior: "smooth" } : undefined;
         this.survey.scrollElementToTop({
           element: this, question: this, id: this.renderedId,
-          scrollIfVisible, scrollIntoViewOptions: scrollOptions,
+          scrollIfVisible,
           onScolledCallback: () => { this.focusInputElement(onError); }
         });
       }
@@ -2260,7 +2272,7 @@ export class Question extends SurveyElement<Question>
     if (!properties) properties = {};
     properties["question"] = this;
     this.runConditionCore(properties);
-    if (this.canApplyDefaultValue() && (!this.isClearValueOnHidden || this.isVisibleInSurvey)) {
+    if (this.defaultValueExpression && this.canApplyDefaultValue() && (!this.isClearValueOnHidden || this.isVisibleInSurvey)) {
       if (!this.canSkipDefaultValueExpression()) {
         this.runDefaultValueExpression(properties);
       }
@@ -2493,7 +2505,7 @@ export class Question extends SurveyElement<Question>
     this.clearValueByRespondent(true, true);
   }
   /* A clear the respondent makes in the question's UI: the clear button, or a click on the selected rating.
-     With data.keepEmptyValues on, the question gets the empty value its UI produces, so its key stays in the
+     With keepEmptyValues on, the question gets the empty value its UI produces, so its key stays in the
      data: [] for an array value, {} for an object value, else null. A clear by code goes through clearValue(). */
   protected clearValueByRespondent(keepComment: boolean, fromUI: boolean): void {
     if (!this.isKeepingEmptyValues() || !this.canKeepEmptyValue()) {
@@ -2507,7 +2519,7 @@ export class Question extends SurveyElement<Question>
     if (Array.isArray(val)) return [];
     return Helpers.isValueObject(val) ? {} : null;
   }
-  // An empty value data.keepEmptyValues kept equals undefined, so the value setter skips it: it is removed here.
+  // An empty value kept by keepEmptyValues equals undefined, so the value setter skips it: it is removed here.
   private removeKeptEmptyValue(): void {
     if (!this.data || !this.isKeepingEmptyValues() || !this.canSetValueToSurvey()) return;
     const val = this.data.getValue(this.getValueName());
@@ -2515,7 +2527,7 @@ export class Question extends SurveyElement<Question>
     this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this.name);
   }
   protected isKeepingEmptyValues(): boolean {
-    return !!this.survey && !!this.survey.getSettings().data.keepEmptyValues;
+    return !!this.survey && !!this.survey.runtimeSettings.keepEmptyValues;
   }
   // See ISurvey.runDeletingEmptyValues: the empty values func writes remove their keys.
   protected runDeletingEmptyValues<T>(func: () => T): T {
@@ -2840,7 +2852,7 @@ export class Question extends SurveyElement<Question>
   }
   protected checkIfAnswerCorrect(): boolean {
     // caseSensitive is left to the settings: the survey's own value, else the global one
-    const isEqual = Helpers.checkIfValuesEqual(this.value, this.getCorrectAnswerValue(), { ignoreOrder: this.getAnswerCorrectIgnoreOrder(), trimStrings: true, settings: this.getSurveySettings() });
+    const isEqual = Helpers.checkIfValuesEqual(this.value, this.getCorrectAnswerValue(), { ignoreOrder: this.getAnswerCorrectIgnoreOrder(), trimStrings: true, settings: this.getSurveyRuntimeSettings() });
     const correct = isEqual ? 1 : 0;
     const incorrect = this.quizQuestionCount - correct;
     const options = {
@@ -3340,7 +3352,6 @@ export class Question extends SurveyElement<Question>
     this.validatorRunner = null;
   }
   public allowSpaceAsAnswer: boolean;
-  private isValueChangedInSurvey = false;
   private isOldAnswered: boolean;
   // Internal: true while the value of an answered question is being set, so that a value-change
   // validation can tell the answer being cleared (see PanelModelBase.validateRequired).
@@ -3568,9 +3579,7 @@ export class Question extends SurveyElement<Question>
   }
   private setNewValueInData(newValue: any): void {
     newValue = this.valueToData(newValue);
-    if (!this.isValueChangedInSurvey) {
-      this.setValueCore(newValue);
-    }
+    this.setValueCore(newValue);
   }
   protected getValueCore(): any {
     return this.questionValue;
@@ -3578,19 +3587,23 @@ export class Question extends SurveyElement<Question>
   protected setValueCore(newValue: any): void {
     this.setQuestionValue(newValue);
     if (this.data != null && this.canSetValueToSurvey()) {
-      newValue = this.valueForSurvey;
-      if (!this.canKeepEmptyValue() && this.isValueEmpty(newValue)) {
-        this.runDeletingEmptyValues((): void => this.setValueToData(newValue));
-      } else {
-        this.setValueToData(newValue);
-      }
+      this.setValueToData(this.valueForSurvey);
     }
     this.isMouseDown = false;
   }
-  private setValueToData(newValue: any): void {
+  // The write of the value to the data (the survey, or the record item that holds the question). A records question
+  // defers it to the end of its operation (QuestionRecordsModel.runOneDataWrite).
+  protected setValueToData(newValue: any): void {
+    if (!this.canKeepEmptyValue() && this.isValueEmpty(newValue)) {
+      this.runDeletingEmptyValues((): void => this.setValueToDataCore(newValue));
+    } else {
+      this.setValueToDataCore(newValue);
+    }
+  }
+  private setValueToDataCore(newValue: any): void {
     this.data.setValue(this.getValueName(), newValue, this.getDataLocNotification(), this.allowNotifyValueChanged, this.name);
   }
-  // data.keepEmptyValues: false for a question whose empty value is never the respondent's own clear.
+  // keepEmptyValues: false for a question whose empty value is never the respondent's own clear.
   protected canKeepEmptyValue(): boolean {
     return true;
   }
@@ -3705,6 +3718,15 @@ export class Question extends SurveyElement<Question>
   }
   updateCommentFromSurvey(newValue: any): any {
     this.questionComment = newValue;
+  }
+  // Sync step: pulls the value and the comment stored in data into the question. No change notification:
+  // the caller runs onSurveyValueChanged after conditions and triggers, if it needs it.
+  updateFromSurvey(data: ISurveyData, clearData: boolean = false): void {
+    const valName = this.getValueName();
+    this.updateValueFromSurvey(data.getValue(valName), clearData);
+    if (this.requireUpdateCommentValue) {
+      this.updateCommentFromSurvey(data.getComment(valName));
+    }
   }
   protected onChangeQuestionValue(newValue: any): void { }
   // Default values (defaultValue and defaultValueExpression) apply until the value is set or cleared directly
@@ -4360,17 +4382,6 @@ Serializer.addClass("question", [
   { name: "errorLocation", default: "default", choices: ["default", "top", "bottom"] },
   { name: "readOnly:switch", overridingProperty: "enableIf" },
   getReadOnlyModePropertyInfo(),
-  /* The Filter Control offers this question as a filter field unless the author opts it out. It is
-     shown only where a Filter Control can reach the question (isFilterFieldInReach), on a question
-     that is a field and on one whose children are (a composite question, a Multiple Textboxes):
-     allowFiltering: false there opts all of them out (collectFilterFields). */
-  { name: "allowFiltering:boolean", default: true,
-    visibleIf: (obj: any): boolean => !!obj && (!!obj.isFilterable || !!obj.hasNestedFilterFields) && isFilterFieldInReach(obj) },
-  // Applies only where the question is a filter field: filterable, within reach and not opted out.
-  // A text question's override adds inputType to dependsOn: its operators follow it.
-  { name: "filterOperators:string[]", dependsOn: "allowFiltering",
-    choices: (obj: any): Array<string> => getFilterOperatorChoices(obj),
-    visibleIf: (obj: any): boolean => !!obj && !!obj.isFilterable && obj.allowFiltering !== false && isFilterFieldInReach(obj) },
   {
     name: "validators:validators",
     baseClassName: "surveyvalidator",

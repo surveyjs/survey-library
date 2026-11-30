@@ -1898,6 +1898,14 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     return this.isInDesignMode && (this.hasChoicesUrl || this.isMessagePanelVisible);
   }
   getCarryForwardQuestion(data?: ISurveyData): Question {
+    // Called on every activeChoices read: without a source, only clear what a removed source left.
+    if (!this.choicesFromQuestion) {
+      this.carryForwardQuestion = null;
+      if (this.carryForwardQuestionType) {
+        this.setCarryForwardQuestionType(false, false);
+      }
+      return null;
+    }
     const question = this.findCarryForwardQuestion(data);
     const selBaseQuestion = this.getQuestionWithChoicesCore(question);
     const arrayQuestion = !selBaseQuestion ? this.getQuestionWithArrayValue(question) : null;
@@ -2209,7 +2217,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     var newComment = "";
     if (this.showOtherItem && this.activeChoices.length > 0 &&
       !this.isRunningChoices && this.getStoreOthersAsComment()) {
-      if (this.hasUnknownValue(newValue) && !this.isOtherValue(newValue)) {
+      if (this.hasUnknownValue(newValue, false, false) && !this.isOtherValue(newValue)) {
         newComment = this.getCommentFromValue(newValue);
         newValue = this.setOtherValueIntoValue(newValue);
       } else {
@@ -2230,25 +2238,15 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
         this.isUpdatingValueFromSurvey = false;
       }
     }
-    this.updateValueForPanels(clearData, false);
+    // Every created panel, showing or not: the questions of a hidden panel hold their values too.
+    if (this.data) {
+      this.forEachNestedElement(info => (<PanelModel>info.element).questions.forEach(q => q.updateFromSurvey(this.data, clearData)), allChoicePanels);
+    }
   }
   updateCommentFromSurvey(newValue: any): any {
     super.updateCommentFromSurvey(newValue);
-    this.updateValueForPanels(false, true);
-  }
-  // Every created panel, showing or not: the questions of a hidden panel hold their values too.
-  private updateValueForPanels(clearData: boolean, isComment: boolean): void {
     if (this.data) {
-      this.forEachNestedElement(info => {
-        (<PanelModel>info.element).questions.forEach(q => {
-          const valName = q.getValueName();
-          if (isComment) {
-            q.updateCommentFromSurvey(this.data.getComment(valName));
-          } else {
-            q.updateValueFromSurvey(this.data.getValue(valName), clearData);
-          }
-        });
-      }, allChoicePanels);
+      this.forEachNestedElement(info => (<PanelModel>info.element).questions.forEach(q => q.updateCommentFromSurvey(this.data.getComment(q.getValueName()))), allChoicePanels);
     }
   }
   protected getCommentFromValue(newValue: any): string {
@@ -2348,7 +2346,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     this.choicesFromUrl = newChoices;
     this.filterItems();
     this.onVisibleChoicesChanged();
-    // The loaded choices decide the value: a value they drop is a system clear (data.keepEmptyValues)
+    // The loaded choices decide the value: a value they drop is a system clear (keepEmptyValues)
     this.runDeletingEmptyValues((): void => this.updateValueOnChoicesFromUrl(newChoices, cachedValues));
     this.errors = errors;
     this.choicesLoaded();

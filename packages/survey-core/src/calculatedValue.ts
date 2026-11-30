@@ -92,10 +92,20 @@ export class CalculatedValue extends Base {
     CalculatedValue.runsScope.run(runs, func);
     return runs;
   }
-  public doCalculation(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>
-  ) {
+  // The positions of the values in the list by name. The survey builds it once per pass, so a value
+  // finds the ones it reads without a scan of the list
+  public static getPositionsByName(calculatedValues: Array<CalculatedValue>): Map<string, Array<number>> {
+    const res = new Map<string, Array<number>>();
+    calculatedValues.forEach((item, i) => {
+      const positions = res.get(item.name);
+      if (!!positions) positions.push(i);
+      else res.set(item.name, [i]);
+    });
+    return res;
+  }
+  public doCalculation(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, positionsByName?: Map<string, Array<number>>) {
     if (this.isCalculated) return;
-    this.runExpressionCore(calculatedValues, properties, true);
+    this.runExpressionCore(calculatedValues, properties, true, positionsByName);
     this.isCalculated = true;
   }
   public runExpression(properties: HashTable<any>) {
@@ -133,12 +143,12 @@ export class CalculatedValue extends Base {
   protected override onDependencyValueChanged(obj: Base, propertyName: string): void {
     this.rerunExpression();
   }
-  private runExpressionCore(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, canSkip?: boolean) {
+  private runExpressionCore(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, canSkip?: boolean, positionsByName?: Map<string, Array<number>>) {
     if (!this.canRunExpression || !this.ensureExpression()) return;
     this.locCalculation();
     try {
       if (!!calculatedValues) {
-        this.runDependentExpressions(calculatedValues, properties);
+        this.runDependentExpressions(calculatedValues, properties, positionsByName);
       }
       // Decided after the dependents ran: a calculated value this one uses and that changed in
       // this pass is in the survey's changed keys by now
@@ -163,7 +173,8 @@ export class CalculatedValue extends Base {
     // A calculated value reads a path under a cleared value ({m.row1} once m is cleared) again
     return this.canSkipExpressionByKeys(this.expressionRunner, this.getValueChangedKeys(), undefined, true);
   }
-  private runDependentExpressions(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>) {
+  // The values this one reads run first, in the order of the list
+  private runDependentExpressions(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, positionsByName?: Map<string, Array<number>>) {
     var variables = this.expressionRunner.getVariables();
     if (!variables) return;
     // The runner keeps its variables array until the expression changes, then returns a new one.
@@ -174,10 +185,18 @@ export class CalculatedValue extends Base {
       this.dependentNamesSource = variables;
       this.dependentNamesLength = variables.length;
     }
-    for (var i = 0; i < calculatedValues.length; i++) {
-      var calcItem = calculatedValues[i];
-      if (calcItem === this || !this.dependentNames.has(calcItem.name)) continue;
-      calcItem.doCalculation(calculatedValues, properties);
+    let positions: Array<number>;
+    if (!!positionsByName) {
+      positions = [];
+      this.dependentNames.forEach(name => positions.push(...(positionsByName.get(name) || [])));
+      positions.sort((a, b) => a - b);
+    }
+    const count = !!positions ? positions.length : calculatedValues.length;
+    for (let i = 0; i < count; i++) {
+      const item = calculatedValues[!!positions ? positions[i] : i];
+      // The name is checked again: a handler may change the list or a name during the pass
+      if (!item || item === this || !this.dependentNames.has(item.name)) continue;
+      item.doCalculation(calculatedValues, properties, positionsByName);
     }
   }
   // At load, SurveyModel runs the calculated values once and then repeats only these, in their order,

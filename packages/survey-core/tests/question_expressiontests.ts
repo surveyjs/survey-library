@@ -1765,7 +1765,7 @@ describe("Expression question: custom functions that read element state", () => 
       survey.setValue("x", 1);
       expect(survey.getQuestionByName("q1").isVisible, "q1 is visible").toBe(true);
       expect(survey.getValue("e"), "e").toBe(1);
-      expect(counts, "evaluations after x = 1: the change of e requests one more pass").toEqual({ e: 2 });
+      expect(counts, "evaluations after x = 1: the rerun that e requests does not run e").toEqual({ e: 1 });
     } finally {
       FunctionFactory.Instance.unregister("loadCount");
     }

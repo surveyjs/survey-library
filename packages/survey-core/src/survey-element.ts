@@ -824,6 +824,9 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
   public set name(val: string) {
     var oldValue = this.name;
     this.setPropertyValue("name", this.getValidName(val));
+    if (oldValue !== this.name) {
+      this.markParentQuestionListDirty();
+    }
     if (!this.isLoadingFromJson && !!oldValue) {
       this.onNameChanged(oldValue);
     }
@@ -842,6 +845,14 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
     return name;
   }
   protected onNameChanged(oldValue: string) { }
+  // The parent panels index their questions by value name (PanelModelBase.getQuestionsByValueName),
+  // also while loading and without a survey.
+  protected markParentQuestionListDirty(): void {
+    const parent = this.parent;
+    if (!!parent && !!parent.markQuestionListDirty) {
+      parent.markQuestionListDirty();
+    }
+  }
   protected updateBindingValue(valueName: string, value: any) {
     if (
       !!this.data &&

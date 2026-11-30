@@ -701,6 +701,9 @@ export class Question extends SurveyElement<Question>
   public set valueName(val: string) {
     var oldValueName = this.getValueName();
     this.setPropertyValue("valueName", val);
+    if (oldValueName !== this.getValueName()) {
+      this.markParentQuestionListDirty();
+    }
     this.onValueNameChanged(oldValueName);
   }
   protected onValueNameChanged(oldValue: string): void {

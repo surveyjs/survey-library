@@ -1140,11 +1140,12 @@ export class Question extends SurveyElement<Question>
       requiredAnsweredQuestionCount: !this.isEmpty() && this.isRequired ? 1 : 0,
     };
   }
-  private runTriggerInfo(info: ITriggerExpressionInfo, keys: any, properties: any): void {
+  private runTriggerInfo(info: ITriggerExpressionInfo, keys: any, properties: any, onlyReadingKeys?: boolean): void {
     this.runExpressionByProperty(info.name, properties, (value: any) => {
       info.doComplete(value, properties);
     }, (runner: ExpressionRunner): boolean => {
       if (!info.canRun()) return false;
+      if (onlyReadingKeys) return this.canExecuteTriggerByKeysCore(keys, runner) === "var";
       return !keys || this.canExecuteTriggerByKeys(keys, runner, this.getExpressionByProperty(info.secondName));
     });
   }
@@ -1278,13 +1279,20 @@ export class Question extends SurveyElement<Question>
   }
   public runTriggers(name: string, value: any, keys?: any): void {
     if (this.isSettingQuestionValue || (this.parentQuestion && this.parentQuestion.getValueName() === name)) return;
+    // While survey.data or mergeData assigns the data, the loaded answers win: only a setValueExpression without a
+    // setValueIf runs, a value computed from others. It runs after the load's pass, for the names the load wrote, and
+    // for a matrix row's {visibleRowIndex} that it reads: the rows a load rebuilds get their position only here.
+    const onData = this.survey?.getDataAssignmentTriggers();
+    if (onData === "none" && name !== settings.expressionVariables.visibleRowIndex) return;
     if (!keys) {
       keys = {};
       keys[name] = value;
     }
     const properties = this.getDataFilteredProperties();
     this.triggersInfo.forEach(info => {
-      this.runTriggerInfo(info, keys, properties);
+      if (!onData || info.name === "setValueExpression") {
+        this.runTriggerInfo(info, keys, properties, onData === "none");
+      }
     });
   }
   private runConditions() {

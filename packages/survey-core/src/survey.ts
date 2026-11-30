@@ -152,6 +152,16 @@ interface ICalculatedValuesAtLoad {
   isCalculating: boolean;
   changed: Set<string>;
 }
+// Set while setDataCore assigns the data. The loaded answers win, so question triggers do not run meanwhile
+// (Question.runTriggers), also for a write into a record that runs its item's questions directly.
+// written: the names the survey writes meanwhile (a nested container writing its value back, an expression its
+// pass computes). While it updates the questions, such a write starts no conditions pass (setDataCore runs one
+// right after, with every value loaded) and holds its survey triggers and onValueChanged here for that pass.
+interface IDataAssignment {
+  triggers: "none" | "computed" | undefined;
+  isUpdatingQuestions: boolean;
+  written: Map<string, () => void>;
+}
 
 class SurveyValueGetterContext extends ValueGetterContextCore {
   constructor (private survey: SurveyModel, private valuesHash: HashTable<any>, private variablesHash: HashTable<any>, private valuesKeyIndex: HashKeyIndex) {
@@ -3834,16 +3844,44 @@ export class SurveyModel extends SurveyElementCore
         this.setDataValueCore(this.valuesHash, dataKey, data[key]);
       }
     }
-    this.settingDataScope.run(() => {
+    const prevAssignment = this.dataAssignment;
+    const assignment: IDataAssignment = { triggers: "none", isUpdatingQuestions: true, written: new Map<string, () => void>() };
+    this.dataAssignment = assignment;
+    try {
+      this.settingDataScope.run(() => {
+        this.updateAllQuestionsValue(clearData);
+        this.notifyAllQuestionsOnValueChanged();
+        // The previous data is gone (assignData resets it first), so which names changed is unknown
+        this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(undefined));
+      });
+      assignment.isUpdatingQuestions = false;
+      this.runConditions();
       this.updateAllQuestionsValue(clearData);
-      this.notifyAllQuestionsOnValueChanged();
-      // The previous data is gone (assignData resets it first), so which names changed is unknown
-      this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(undefined));
-    });
-    this.runConditions();
-    this.updateAllQuestionsValue(clearData);
+      // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
+      // isSettingData() is true, as they did when they ran at the write.
+      // A held notification is dropped before it runs, so a handler that writes its name again is notified at once.
+      // A value a handler or a survey trigger writes then is a change, not a loaded answer: its question triggers run.
+      assignment.triggers = undefined;
+      this.settingDataScope.run(() => assignment.written.forEach((notify, name: string) => {
+        if (!notify) return;
+        assignment.written.set(name, undefined);
+        notify();
+      }));
+      if (assignment.written.size > 0) {
+        const keys: HashTable<any> = {};
+        assignment.written.forEach((_, name: string) => { keys[name] = this.getValue(name); });
+        // A setValueExpression without a setValueIf holds a value computed from others, not an answer: it follows
+        // the values the load wrote. clear() and `data = null` load no answers, so all question triggers run.
+        assignment.triggers = !!data ? "computed" : undefined;
+        this.runQuestionsTriggers(undefined, undefined, keys);
+      }
+    } finally {
+      this.dataAssignment = prevAssignment;
+    }
   }
+  private dataAssignment: IDataAssignment;
   public isSettingData(): boolean { return this.settingDataScope.isActive; }
+  public getDataAssignmentTriggers(): "none" | "computed" | undefined { return this.dataAssignment?.triggers; }
   private resetValuesHash(): void {
     this.valuesHash = createHash();
     this.valuesKeyIndex.reset();
@@ -7749,6 +7787,10 @@ export class SurveyModel extends SurveyElementCore
       if (!isCalculatedValueAtLoad) {
         this.isValueChangedOnRunningCondition = true;
       }
+    } else if (this.dataAssignment?.isUpdatingQuestions) {
+      // setDataCore runs a full pass right after, with every value loaded. A pass now would read calculated
+      // values that are not recalculated yet.
+      this.valueChangedKeys = undefined;
     } else {
       this.conditionOnValueChangedScope.run(() => this.runConditions());
       this.runQuestionsTriggers(name, !!name ? values[name] : undefined);
@@ -7838,12 +7880,12 @@ export class SurveyModel extends SurveyElementCore
     }
     return this.questionTriggersList;
   }
-  private runQuestionsTriggers(name?: string, value?: any): void {
+  private runQuestionsTriggers(name?: string, value?: any, keys?: HashTable<any>): void {
     if (this.isDisplayMode || this.isDesignMode) return;
     let questions = this.getQuestionTriggersList();
     let changeCount = this.questionTriggersChangeCount;
     for (let i = 0; i < questions.length; i++) {
-      questions[i].runTriggers(name, value, this.valueChangedKeys?.keys);
+      questions[i].runTriggers(name, value, keys || this.valueChangedKeys?.keys);
       // A trigger set a value and its handlers changed the list. Walks nest, so the rebuilt list
       // replaces the survey's one and the array this walk iterates is never changed.
       if (changeCount !== this.questionTriggersChangeCount) {
@@ -8513,8 +8555,30 @@ export class SurveyModel extends SurveyElementCore
     this.updateQuestionValue(name, newValue);
     if (locNotification === true || this.isDisposed || this.isRunningElementsBindings) return;
     questionName = questionName || name;
+    const assignment = this.dataAssignment;
+    // One held notification for a name written several times, also again in the pass: the first old value and the
+    // value after the pass
+    const isHeld = !!assignment && (assignment.isUpdatingQuestions || !!assignment.written.get(name));
+    if (!!assignment && !assignment.written.has(name)) {
+      assignment.written.set(name, !isHeld ? undefined : () =>
+        this.notifyOnSetValue(name, this.getValue(name), oldValue, locNotification, allowNotifyValueChanged, questionName, false));
+    }
+    if (isHeld) {
+      this.runConditionOnValueChanged(name, newValue);
+    } else {
+      this.notifyOnSetValue(name, newValue, oldValue, locNotification, allowNotifyValueChanged, questionName, true);
+    }
+  }
+  private notifyOnSetValue(name: string, newValue: any, oldValue: any, locNotification: any,
+    allowNotifyValueChanged: boolean, questionName: string, runConditions: boolean): void {
     this.nofifyQuesitonHash[name] = true;
-    this.checkTriggersAndRunConditions(name, newValue, oldValue);
+    if (runConditions) {
+      this.checkTriggersAndRunConditions(name, newValue, oldValue);
+    } else {
+      const triggerKeys: { [index: string]: any } = {};
+      triggerKeys[name] = { newValue: newValue, oldValue: oldValue };
+      this.checkTriggers(triggerKeys, false, false, false, name);
+    }
     if (this.nofifyQuesitonHash[name]) {
       if (allowNotifyValueChanged) {
         this.notifyQuestionOnValueChanged(name, newValue, questionName);

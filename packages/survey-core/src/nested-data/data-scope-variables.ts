@@ -39,9 +39,10 @@ function isItemVariable(name: string): boolean {
 // a property path, a variable, a container's object, the raw data, a matrix cell or an item editor. A choice and a
 // validator start from their owner: an item value has no parent, so it would not see the records template around its
 // question. rest is the tail after the question's part ("", ".r1", "[0].q1"): a rename replaces what is before it.
+// A context that is no survey object (no getValueGetterContext) reads from the survey.
 export function getQuestionByVariable(survey: SurveyModel, name: string, context?: Base): IExpressionVariableInfo {
-  let owner: any = context || survey;
-  if (!name || typeof owner.getValueGetterContext !== "function") return null;
+  let owner: any = typeof (<any>context)?.getValueGetterContext === "function" ? context : survey;
+  if (!name) return null;
   name = String(name);
   if (!(owner instanceof ItemValue && isItemVariable(name))) owner = getContextOwner(owner) || owner;
   const info = new ValueGetter().getQuestionInfo(name, getMetadataValueGetterContext(owner));

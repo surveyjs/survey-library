@@ -245,6 +245,12 @@ describe("nested data: the question an expression variable names", () => {
     expect(show(survey.getQuestionByVariable("address.street", survey.pages[0]))).toBe("street|");
     expect(show(survey.getQuestionByVariable("street", survey))).toBe("null");
   });
+  test("a context that is no survey object reads from the survey", () => {
+    const survey = createSurvey("auto");
+    expect(show(survey.getQuestionByVariable("address.street", <any>{}))).toBe("street|");
+    expect(show(survey.getQuestionByVariable("street", <any>{}))).toBe("null");
+    expect(survey.getQuestionVariableName(survey.getQuestionByName("panel1.street"), <any>{})).toBe("address.street");
+  });
   // The root walks its pages (scoped names 06, M1): a template's question is not the root's.
   test("a flat dynamic panel's template question with a valueName does not answer at the root", () => {
     const survey = new SurveyModel({ elements: [
@@ -1232,5 +1238,33 @@ describe("nested data: onDataKeyChangingCallback, before an element's data key c
     expect(before, "#3: a container's key: the old path still reaches the question").toEqual([true, true]);
     expect(after(), "#4: the new text after the change").toEqual(["road", "addr.road"]);
     expect(reaches("address.road", top), "#4a: the old path reaches nothing after it").toBe(false);
+  });
+  test("a question's new key is indexed before its name or valueName change is announced", () => {
+    const survey = createSurvey();
+    const street = survey.getQuestionByName("addressPanel.street");
+    const top = survey.getQuestionByName("top");
+    const seen: Array<string> = [];
+    survey.onPropertyValueChangedCallback = (name: string, oldValue: any, newValue: any, sender: Base): void => {
+      if (name !== "name" && name !== "valueName") return;
+      const variable = survey.getQuestionVariableName(<Question>sender);
+      const info = survey.getQuestionByVariable(variable);
+      seen.push(name + ": " + variable + " " + (!!info && info.question === sender && info.rest === ""));
+    };
+    street.name = "road";
+    street.valueName = "rd";
+    street.valueName = "";
+    top.valueName = "tv";
+    top.name = "top2";
+    expect(seen).toEqual(["name: address.road true", "valueName: address.rd true", "valueName: address.road true",
+      "valueName: tv true", "name: tv true"]);
+  });
+  test("a name set to the one a question has still reports it: a dynamic panel's template question enters the index", () => {
+    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "dp", templateElements: [{ type: "text", name: "q1" }] }] });
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    const q2 = new QuestionTextModel("q2");
+    dp.template.addElement(q2);
+    expect(survey.getQuestionByName("q2"), "an added template question is not in the index").toBeFalsy();
+    q2.name = "q2";
+    expect(survey.getQuestionByName("q2")).toBe(q2);
   });
 });

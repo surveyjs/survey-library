@@ -585,6 +585,16 @@ export class Question extends SurveyElement<Question>
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     super.onPropertyValueChanged(name, oldValue, newValue);
+    // The survey's index takes the new key here, before the change is announced: a listener (the Creator rewrites
+    // expressions on a rename) reads the question by its new variable. A first name (none before) is not a rename.
+    // The setters report again after the change, as before: a set that changes nothing, or one while loading, comes
+    // only there (a dynamic panel's template question enters the index that way). A second report changes nothing.
+    if (name === "name" && !!oldValue) {
+      this.keyRenamed(oldValue, this.valueName);
+    }
+    if (name === "valueName") {
+      this.keyRenamed(this.name, oldValue);
+    }
     if (this.isTriggerPropertyName(name)) {
       this.notifySurveyOnTriggersChanged();
     }
@@ -726,21 +736,16 @@ export class Question extends SurveyElement<Question>
   }
   protected onValueNameChanged(oldValue: string): void {
     if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      this.name,
-      !!oldValue ? oldValue : this.name
-    );
+    this.keyRenamed(this.name, oldValue);
     this.initDataFromSurvey();
   }
   protected onNameChanged(oldValue: string): void {
     this.locTitle.strChanged();
+    this.keyRenamed(oldValue, this.valueName);
+  }
+  private keyRenamed(oldName: string, oldValueName: string): void {
     if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      oldValue,
-      this.valueName ? this.valueName : oldValue
-    );
+    this.lifecycleCallbacks.questionRenamed(this, oldName, oldValueName || oldName);
   }
   protected getAllChildren(): Base[] {
     return [

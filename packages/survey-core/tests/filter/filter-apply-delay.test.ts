@@ -5,16 +5,18 @@ import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { settings } from "../../src/settings";
 import { ArrayDynamicDataSource } from "../../src/dynamic-data/dynamic-data-sources";
 import { FakeServerSource, serverRecords, flush } from "../dynamic-data/remote-source-integration-helpers";
+import { pickPreset } from "./filter-test-helpers";
 
 const columns = [{ name: "col1", cellType: "text" }, { name: "col2", cellType: "text", inputType: "number" }];
 // Each matrix records what is written into it; m reads from a server, local keeps its records in memory.
+// "either" is a preset the badges cannot show: selected, it locks them (isLocked).
 async function setUp(): Promise<{ survey: SurveyModel, control: QuestionFilterModel,
   writes: { [name: string]: Array<string> }, }> {
   const survey = new SurveyModel({ elements: [
     { type: "matrixdynamic", name: "m", rowCount: 0, pageSize: 5, columns: columns },
     { type: "matrixdynamic", name: "local", rowCount: 0, columns: columns },
     { type: "filter", name: "f", targetQuestion: "m", showSearchBar: true, searchFields: ["col1"],
-      presets: [{ name: "small", expression: "{col2} < 3" }] }] });
+      presets: [{ name: "small", expression: "{col2} < 3" }, { name: "either", expression: "{col2} < 3 or {col2} > 9" }] }] });
   (<QuestionMatrixDynamicModel>survey.getQuestionByName("m")).dataSource = new FakeServerSource(serverRecords(12));
   await flush();
   const writes: { [name: string]: Array<string> } = {};
@@ -26,6 +28,16 @@ async function setUp(): Promise<{ survey: SurveyModel, control: QuestionFilterMo
   });
   return { survey: survey, control: <QuestionFilterModel>survey.getQuestionByName("f"), writes: writes };
 }
+// The control's buttons, clicked as a renderer clicks them.
+const chip = (control: QuestionFilterModel, id: string): any => control.chipsToolbar.getActionById(id);
+// A field's chip popup: an operator and a value, then its Apply.
+function applyFieldPopup(control: QuestionFilterModel, name: string, operator: string, value: any): void {
+  const popup = control.createFieldPopup(name, (): void => { });
+  popup.editor.survey.getQuestionByName("f0_operator").value = operator;
+  popup.editor.survey.getQuestionByName("f0_value").value = value;
+  popup.footerToolbar.actions[0].action();
+  popup.dispose();
+}
 
 describe("Filter Control over a remote source: the respondent's changes are debounced", () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -33,8 +45,9 @@ describe("Filter Control over a remote source: the respondent's changes are debo
 
   test("typing is written once, after the delay; the expression is composed at once", async () => {
     const { control, writes } = await setUp();
-    control.searchString = "v";
-    control.searchString = "v1";
+    control.onSearchInput("v");
+    control.onSearchInput("v1");
+    expect(control.searchString, "#0").toBe("v1");
     expect(control.combinedExpression, "#1: composed at once").toBe("{col1} contains 'v1'");
     expect(writes.m, "#2: nothing written yet").toEqual([]);
     vi.advanceTimersByTime(299);
@@ -42,20 +55,63 @@ describe("Filter Control over a remote source: the respondent's changes are debo
     vi.advanceTimersByTime(1);
     expect(writes.m, "#4: one write for the burst").toEqual(["{col1} contains 'v1'"]);
   });
-  test("a preset and a chip condition are debounced too", async () => {
+  test("the search box's clear button is debounced like typing", async () => {
     const { control, writes } = await setUp();
-    control.togglePreset("small");
-    expect(writes.m, "#1").toEqual([]);
+    control.onSearchInput("v1");
     vi.advanceTimersByTime(300);
-    expect(writes.m, "#2").toEqual(["{col2} < 3"]);
-    control.setFieldCondition("col2", "greater", 5);
-    expect(writes.m.length, "#3").toBe(1);
+    control.searchClearAction.action();
+    expect(control.searchString, "#1").toBe("");
+    expect(writes.m.length, "#2").toBe(1);
     vi.advanceTimersByTime(300);
-    expect(writes.m, "#4").toEqual(["{col2} < 3", "{col2} > 5"]);
+    expect(writes.m, "#3").toEqual(["{col1} contains 'v1'", ""]);
+  });
+  test("a pick in the presets' list and the presets' chip cross", async () => {
+    const { control, writes } = await setUp();
+    pickPreset(control, "small");
+    expect(control.selectedPreset, "#1").toBe("small");
+    expect(writes.m, "#2").toEqual([]);
+    vi.advanceTimersByTime(300);
+    expect(writes.m, "#3").toEqual(["{col2} < 3"]);
+    chip(control, "sv-filter-presets").clearAction.action();
+    expect(control.selectedPreset, "#4").toBe("");
+    expect(writes.m.length, "#5").toBe(1);
+    vi.advanceTimersByTime(300);
+    expect(writes.m, "#6").toEqual(["{col2} < 3", ""]);
+  });
+  test("a field popup's Apply and the field chip's cross", async () => {
+    const { control, writes } = await setUp();
+    applyFieldPopup(control, "col2", "greater", 5);
+    expect(control.combinedExpression, "#1").toBe("{col2} > 5");
+    expect(writes.m, "#2").toEqual([]);
+    vi.advanceTimersByTime(300);
+    expect(writes.m, "#3").toEqual(["{col2} > 5"]);
+    chip(control, "sv-filter-field-col2").clearAction.action();
+    expect(control.combinedExpression, "#4").toBe("");
+    expect(writes.m.length, "#5").toBe(1);
+    vi.advanceTimersByTime(300);
+    expect(writes.m, "#6").toEqual(["{col2} > 5", ""]);
+  });
+  test("the Clear button and a click on a locked field chip", async () => {
+    const { control, writes } = await setUp();
+    pickPreset(control, "small");
+    vi.advanceTimersByTime(300);
+    control.clearToolbar.getActionById("sv-filter-clear").action();
+    expect(control.selectedPreset, "#1").toBe("");
+    expect(writes.m.length, "#2").toBe(1);
+    vi.advanceTimersByTime(300);
+    expect(writes.m, "#3").toEqual(["{col2} < 3", ""]);
+    pickPreset(control, "either");
+    vi.advanceTimersByTime(300);
+    expect(control.isLocked, "#4").toBe(true);
+    chip(control, "sv-filter-field-col2").action();
+    expect(control.selectedPreset, "#5: the click clears the locked filter").toBe("");
+    expect(writes.m.length, "#6").toBe(3);
+    vi.advanceTimersByTime(300);
+    expect(writes.m[3], "#7").toBe("");
   });
   test("the dialog's Apply is one deliberate change: written at once, the pending write goes with it", async () => {
     const { control, writes } = await setUp();
-    control.searchString = "v1";
+    control.onSearchInput("v1");
     control.applyFilterState({ selectedPreset: "", conditions: [{ field: "col2", operator: "less", value: 9 }], searchString: "v1" });
     expect(writes.m, "#1: at once").toEqual(["({col2} < 9) and ({col1} contains 'v1')"]);
     vi.advanceTimersByTime(300);
@@ -63,41 +119,32 @@ describe("Filter Control over a remote source: the respondent's changes are debo
   });
   test("a change undone within the delay writes nothing", async () => {
     const { control, writes } = await setUp();
-    control.searchString = "x";
-    control.searchString = "";
+    control.onSearchInput("x");
+    control.onSearchInput("");
     vi.advanceTimersByTime(300);
     expect(writes.m, "#1").toEqual([]);
   });
-  test("clearing the search is debounced like any other change", async () => {
-    const { control, writes } = await setUp();
-    control.searchString = "v1";
-    vi.advanceTimersByTime(300);
-    control.searchString = "";
-    expect(writes.m.length, "#1").toBe(1);
-    vi.advanceTimersByTime(300);
-    expect(writes.m[1], "#2").toBe("");
-  });
   test("re-pointing the control writes into the new source at once and drops the pending write", async () => {
     const { control, writes } = await setUp();
-    control.searchString = "v1";
+    control.onSearchInput("v1");
     control.targetQuestion = "local";
     expect(writes.local, "#1: at once").toEqual(["{col1} contains 'v1'"]);
     expect(writes.m, "#2: the old source is cleared, nothing else").toEqual([""]);
     vi.advanceTimersByTime(300);
     expect(writes.m, "#3: the pending write was dropped").toEqual([""]);
-    control.searchString = "v2";
+    control.onSearchInput("v2");
     expect(writes.local[1], "#4: a local source is written at once").toBe("{col1} contains 'v2'");
   });
   test("dispose drops the pending write", async () => {
     const { control, writes } = await setUp();
-    control.searchString = "v1";
+    control.onSearchInput("v1");
     control.dispose();
     vi.advanceTimersByTime(300);
     expect(writes.m, "#1: only the detach").toEqual([""]);
   });
   test("a pending write is dropped when the source question is disposed", async () => {
     const { survey, control, writes } = await setUp();
-    control.searchString = "v1";
+    control.onSearchInput("v1");
     survey.getQuestionByName("m").dispose();
     vi.advanceTimersByTime(300);
     expect(writes.m, "#1: nothing is written into a disposed question").toEqual([]);
@@ -115,16 +162,47 @@ describe("Filter Control over a remote source: the respondent's changes are debo
     matrix.dataSource = ArrayDynamicDataSource.fromArray(serverRecords(12));
     const control = <QuestionFilterModel>survey.getQuestionByName("f");
     expect(matrix.visibleRows.length, "#1").toBe(12);
-    control.searchString = "v1";
+    control.onSearchInput("v1");
     expect(matrix.visibleRows.length, "#2: typing, v1, v10, v11").toBe(3);
-    control.searchString = "";
+    control.onSearchInput("");
     control.applyFilter("{col2} < 2");
     expect(matrix.visibleRows.length, "#3: applyFilter").toBe(2);
   });
   test("settings.filterApplyDelay = 0 writes at once", async () => {
     settings.filterApplyDelay = 0;
     const { control, writes } = await setUp();
-    control.searchString = "v1";
+    control.onSearchInput("v1");
     expect(writes.m, "#1").toEqual(["{col1} contains 'v1'"]);
+  });
+});
+
+describe("Filter Control over a remote source: a call of its API is written at once", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  test("searchString, setFieldCondition, a preset, applyFilter and clearFilter each write at once", async () => {
+    const { control, writes } = await setUp();
+    control.searchString = "v1";
+    expect(writes.m, "#1: searchString").toEqual(["{col1} contains 'v1'"]);
+    control.setFieldCondition("col2", "greater", 5);
+    expect(writes.m[1], "#2: setFieldCondition").toBe("({col2} > 5) and ({col1} contains 'v1')");
+    control.applyPreset("small");
+    expect(writes.m[2], "#3: applyPreset").toBe("({col2} < 3) and ({col1} contains 'v1')");
+    control.togglePreset("small");
+    expect(writes.m[3], "#4: togglePreset turns it off").toBe("{col1} contains 'v1'");
+    control.applyFilter("{col2} < 2");
+    expect(writes.m[4], "#5: applyFilter").toBe("({col2} < 2) and ({col1} contains 'v1')");
+    control.clearFilter();
+    expect(writes.m[5], "#6: clearFilter").toBe("{col1} contains 'v1'");
+    vi.advanceTimersByTime(300);
+    expect(writes.m.length, "#7: nothing follows").toBe(6);
+  });
+  test("a call writes the respondent's pending change with its own", async () => {
+    const { control, writes } = await setUp();
+    control.onSearchInput("v1");
+    control.setFieldCondition("col2", "greater", 5);
+    expect(writes.m, "#1: at once, with the search").toEqual(["({col2} > 5) and ({col1} contains 'v1')"]);
+    vi.advanceTimersByTime(300);
+    expect(writes.m.length, "#2: the pending write went with it").toBe(1);
   });
 });

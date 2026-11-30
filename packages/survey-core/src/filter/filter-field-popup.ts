@@ -26,6 +26,8 @@ export interface IFilterFieldPopupOwner extends ILocalizableOwner {
   getFieldEditorKind(name: string): FilterFieldEditorKind;
   setFieldCondition(name: string, operator: string, value?: any): void;
   clearFieldCondition(name: string): void;
+  // An edit the respondent makes: its write into a remote source may wait (QuestionFilterModel.runRespondentChange).
+  runRespondentChange(fn: () => void): void;
   createQuickFilterEditor(name: string): FilterConditionsEditor;
   canEditConditionsInUI: boolean;
   cssClasses: any;
@@ -322,13 +324,15 @@ export class FilterFieldPopup extends Base {
     writeFilterFieldCondition(this.owner, this.key, condition);
   }
 }
-// One field's condition as an editor gives it: set, or cleared when there is none. A field that had
-// no condition and gets none is not written: clearing it would still be an edit, which turns an
-// active preset off.
+// One field's condition as an editor gives it: set, or cleared when there is none - the respondent's
+// change (runRespondentChange). A field that had no condition and gets none is not written: clearing it
+// would still be an edit, which turns an active preset off.
 export function writeFilterFieldCondition(owner: IFilterFieldPopupOwner, name: string, condition: IFilterCondition): void {
-  if (!!condition) {
-    owner.setFieldCondition(name, condition.operator, condition.value);
-  } else if (!!owner.getFieldCondition(name)) {
-    owner.clearFieldCondition(name);
-  }
+  owner.runRespondentChange((): void => {
+    if (!!condition) {
+      owner.setFieldCondition(name, condition.operator, condition.value);
+    } else if (!!owner.getFieldCondition(name)) {
+      owner.clearFieldCondition(name);
+    }
+  });
 }

@@ -40,7 +40,7 @@ useBase(() => props.question.isDisposed ? undefined as any : props.question.chip
 
 const onSearchInput = (event: any) => {
   const question = props.question;
-  question.searchString = event.target.value;
+  question.onSearchInput(event.target.value);
 };
 
 // FilterChipsLayout cuts the chips row to one row, and measures the row again itself whenever it

@@ -240,6 +240,11 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.setPropertyValue("searchString", val);
     this.raiseUIStateChanged();
   }
+  // The search box's input: the respondent typing (runRespondentChange). The renderers call it; searchString
+  // set by an application is written at once.
+  public onSearchInput(val: string): void {
+    this.runRespondentChange((): void => { this.searchString = val; });
+  }
 
   // The filter alone: the selected preset's text or the control's own filter. Not registered either,
   // like the two below: they are computed, never authored.
@@ -263,6 +268,8 @@ export class QuestionFilterModel extends QuestionNonValue {
   // attached target: a change undone within the delay writes nothing.
   private applyTimer: ReturnType<typeof setTimeout> = undefined;
   private lastAppliedExpression: string = undefined;
+  // How many runRespondentChange() calls are in progress: a write made inside one is the respondent's.
+  private respondentChangeLevel: number = 0;
   // The question targetQuestion names, if it can be filtered by a control. Asked by capability, the way the
   // data list asks a target whether it has "remove": the control imports none of the records questions.
   // A control taken off its page keeps its data, so without the parent check it would still find a
@@ -1006,8 +1013,9 @@ export class QuestionFilterModel extends QuestionNonValue {
   // as applyFilter() applies one; a preset as it was is selected (the own filter goes with the one
   // before); conditions replace the filter's own the way an edit does (replaceConditions): over a
   // selected preset they unselect it and keep its order - unless they are the preset's own
-  // conditions, which is no edit. Apply is one deliberate change, not a burst: its write is not
-  // debounced (scheduleApplyToTarget), and a write still pending goes with it.
+  // conditions, which is no edit. Apply is one deliberate change, not a burst: the dialog does not run it
+  // as the respondent's change (runRespondentChange), so it is written at once and a write still pending
+  // goes with it.
   public applyFilterState(state: IFilterState): void {
     if (!state || !this.canEditConditions) return;
     this.runBatch((): void => {
@@ -1023,7 +1031,7 @@ export class QuestionFilterModel extends QuestionNonValue {
       if (this.showSearchBar && state.searchString !== undefined) {
         this.searchString = state.searchString;
       }
-    }, true, true);
+    }, true);
   }
   // How many records an expression would leave in the bound target - the "Show N items" of the
   // Filters dialog - with the filters of the target's other controls and its own authored one.
@@ -1648,13 +1656,26 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.lastAppliedExpression = this.combinedExpression;
     }
   }
-  /* A change made by the respondent. A source that reads from a server is asked again on every write, so the
-     write waits for settings.filterApplyDelay: a burst of changes (typing, several clicks) is one request.
-     Anything else is written at once. */
+  // A change the respondent makes in the control's UI - the search box, a chip, the presets' list, a field's
+  // popup. The control's UI parts and the renderers (onSearchInput) run their changes through it, so their write
+  // may wait (scheduleApplyToTarget); a call of the control's API from anywhere else is written at once.
+  public runRespondentChange(fn: () => void): void {
+    this.respondentChangeLevel++;
+    try {
+      fn();
+    } finally {
+      this.respondentChangeLevel--;
+    }
+  }
+  /* A source that reads from a server is asked again on every write, so a change the respondent makes
+     (runRespondentChange) waits for settings.filterApplyDelay: a burst of changes (typing, several clicks) is
+     one request. Anything else - a call of the control's API, the Filters dialog's Apply, a restored state -
+     is written at once. */
   private scheduleApplyToTarget(): void {
     const target = this.attachedTarget;
     const delay = settings.filterApplyDelay;
-    if (!target || typeof target.shouldDebounceFilter !== "function" || !target.shouldDebounceFilter() || !(delay > 0)) {
+    if (this.respondentChangeLevel === 0 || !target || typeof target.shouldDebounceFilter !== "function" ||
+      !target.shouldDebounceFilter() || !(delay > 0)) {
       this.applyToTarget();
       return;
     }
@@ -1813,7 +1834,7 @@ export class QuestionFilterModel extends QuestionNonValue {
         this.searchFields = [].concat(filter.searchFields);
       }
       this.dropUnresolvedSelection();
-    }, false, true);
+    });
     // Presets the respondent added or deleted change the chips with no property of the control
     // changing - the expression may read the same - so nothing else would redraw the row. A restore
     // still waiting for the bound target is redrawn as the target attaches (updateFilterTarget).
@@ -1985,8 +2006,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // reported once; with raiseUIState, onUIStateChanged is raised once if anything in fn would have
   // raised it. A restore passes no raiseUIState; an editor that applies several edits as one does.
   // A nested call runs inside the outer batch and leaves the single write to it.
-  // applyAtOnce: a restore is not the respondent's change - its write is not debounced (scheduleApplyToTarget).
-  private runBatch(fn: () => void, raiseUIState?: boolean, applyAtOnce?: boolean): void {
+  private runBatch(fn: () => void, raiseUIState?: boolean): void {
     if (this.batchLevel > 0) {
       fn();
       return;
@@ -2003,11 +2023,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     // own, before the write below - two writes and two events for one batch.
     this.updateFilterExpression(true);
     if (this.combinedExpression !== oldExpression) {
-      if (applyAtOnce) {
-        this.applyToTarget();
-      } else {
-        this.scheduleApplyToTarget();
-      }
+      this.scheduleApplyToTarget();
     }
     if (raiseUIState && isUIStateChanged) {
       this.raiseUIStateChanged();

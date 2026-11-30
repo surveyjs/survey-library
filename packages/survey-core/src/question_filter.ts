@@ -218,6 +218,8 @@ export class QuestionFilterModel extends QuestionNonValue {
    * The [name](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#name) of the filter preset from [`presets`](#presets) that the Filter control applies at startup.
    *
    * Default value: `""` (no default preset)
+   * @see selectedPreset
+   * @see applyPreset
    */
   public get defaultPreset(): string { return this.getPropertyValue("defaultPreset", ""); }
   public set defaultPreset(val: string) { this.setPropertyValue("defaultPreset", val); }
@@ -272,7 +274,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   public set showSearchBar(val: boolean) { this.setPropertyValue("showSearchBar", val); }
 
   /**
-   * An array that specifies which [filter fields](#fields) to search. Applies when [`showSearchBar`](#showSearchBar) is `true`.
+   * An array that specifies which [filter fields](#fields) to search.
    *
    * Specify each field by name, value name, or dotted path, as in `["name", "address.city"]`.
    *
@@ -320,9 +322,11 @@ export class QuestionFilterModel extends QuestionNonValue {
     return fields.filter((field: IDynamicDataFilterField): boolean => firstByValueName[field.valueName] === field);
   }
 
-  // What the end user typed into the quick search box. Not registered in the serializer: it is
-  // runtime state and never authored. It is not named searchText because Base.searchText(text,
-  // founded) is a method PanelModelBase.searchText calls on every element of a survey.
+  /**
+   * The current search text used to generate [`searchExpression`](#searchExpression). Assign a string to search programmatically or `""` to clear the search.
+   *
+   * Default value: `""`
+   */
   public get searchString(): string { return this.getPropertyValue("searchString", ""); }
   public set searchString(val: string) {
     val = val || "";
@@ -331,13 +335,31 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.raiseUIStateChanged();
   }
 
-  // The filter alone: the selected preset's text or the control's own filter. Not registered either,
-  // like the two below: they are computed, never authored.
+  /**
+   * The expression supplied by the [selected preset](#selectedPreset), by conditions set in the Filter control, or by the [`applyFilter()`](#applyFilter) method.
+   *
+   * The Filter control includes this expression in [`combinedExpression`](#combinedExpression). Returns an empty string (`""`) when no filter expression is active.
+   * @readonly
+   */
   public get filterExpression(): string { return this.getPropertyValue("filterExpression", ""); }
-  // The quick search as an expression over searchFields.
+
+  /**
+   * The expression generated from the current [search text](#searchString) and the [`searchFields`](#searchFields) configuration.
+   *
+   * Returns an empty string (`""`) when the search text is blank or there are no fields to search.
+   * @see combinedExpression
+   * @readonly
+   */
   public get searchExpression(): string { return this.getPropertyValue("searchExpression", ""); }
-  // What the target question is filtered by: the filter and the search, each bracketed, an empty one
-  // left out.
+
+  /**
+   * The expression the Filter control applies to its [`targetQuestion`](#targetQuestion).
+   *
+   * When both [`filterExpression`](#filterExpression) and [`searchExpression`](#searchExpression) are present, the control wraps each in parentheses and joins them with `and`. Returns an empty string (`""`) when both are empty.
+   *
+   * For a standalone Filter control, use this expression to filter records in your application.
+   * @readonly
+   */
   public get combinedExpression(): string { return this.getPropertyValue("combinedExpression", ""); }
 
   // The key this control's filter lives under on the target. Neither the name nor the id: both can
@@ -490,9 +512,14 @@ export class QuestionFilterModel extends QuestionNonValue {
     }
     return undefined;
   }
-  // The selected preset by name, or "". Held by name and not by object: the name is what uiState
-  // saves, what defaultPreset speaks in, and it degrades correctly - a deleted preset simply stops
-  // being found. Read-only: applyPreset() selects, applyFilter() and clearFilter() unselect.
+  /**
+   * The [name](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#name) of the currently selected preset.
+   *
+   * Returns an empty string (`""`) when no preset is selected.
+   * @see defaultPreset
+   * @see applyPreset
+   * @readonly
+   */
   public get selectedPreset(): string { return this.getPropertyValue("selectedPreset", ""); }
   // A preset that is selected, or stops being selected, replaces the whole filter: the control's
   // own filter was made over the previous one and means nothing over the next.

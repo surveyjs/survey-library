@@ -1824,7 +1824,7 @@ export function resolveCarryForwardSource(sourceName: string, owner: ElementReco
   if (!target) return {};
   const path = getNamePathFrom(target, from, index);
   if (equalsCI(path, sourceName)) return {};
-  const scopeOwner = target.dataScope.kind === "survey" ? "the survey" : getNameScopeLabel(target.dataScope);
+  const scopeOwner = target.dataScope.kind === "survey" ? "the survey" : getNameScopeLabel(target.dataScope, getDataContainer(target));
   return { suggestion: path, hint: "\"" + target.name + "\" is a question of " + scopeOwner + " - from here, write its path \"" + path + "\"." };
 }
 

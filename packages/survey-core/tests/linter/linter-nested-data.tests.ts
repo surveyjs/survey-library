@@ -1637,6 +1637,16 @@ describe("linter nested data: two containers on one key", () => {
     expect(brief(refFindings(dynamic("panel.shared.st2")))).toEqual([]);
     expect(brief(refFindings(detail("row.shared.st2")))).toEqual([]);
   });
+  test("a carry-forward source in the second container is named with that container", () => {
+    const repro = { dataNesting: "auto", elements: [
+      { type: "panel", name: "a1", valueName: "shared", elements: [{ type: "text", name: "st1" }] },
+      { type: "panel", name: "a2", valueName: "shared", elements: [{ type: "dropdown", name: "src", choices: [1, 2] }] },
+      { type: "dropdown", name: "dst", choicesFromQuestion: "src" }] };
+    const findings = findingsOf(repro, "choices/dead-source");
+    expect(suggested(findings)).toEqual(["choices/dead-source/missing @ elements[2].choicesFromQuestion -> a2.src"]);
+    expect(findings[0].message).toBe("\"dst\" copies its choices from \"src\", but it reaches no question by that name. " +
+      "\"src\" is a question of panel \"a2\" - from here, write its path \"a2.src\".");
+  });
   test("\"none\": the same layout with no nesting resolves the bare name", () => {
     const flat = { elements: [
       { type: "panel", name: "a1", elements: [{ type: "text", name: "st1" }, { type: "expression", name: "x", expression: "{st2}" }] },

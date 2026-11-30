@@ -37,7 +37,274 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.min).toBeUndefined();
     expect(q.max).toBeUndefined();
     expect(q.getValueType()).toBe("string");
-    expect(Serializer.findProperty("datetimepicker", "pickerType").getChoices(q)).toEqual(["date"]);
+    expect(Serializer.findProperty("datetimepicker", "pickerType").getChoices(q)).toEqual(["date", "time"]);
+  });
+
+  test("A time picker takes its pattern from the regional format and lists slots by step", () => {
+    const survey = new SurveyModel({ elements: [{ type: "datetimepicker", name: "q1", pickerType: "time", showTimeList: true, min: "18:00", max: "19:00", step: 15 }] });
+    const q = <QuestionDateTimePickerModel>survey.getQuestionByName("q1");
+    expect(q.timePattern).toBe("hh:MM TT");
+    expect(q.inputValue).toBe("hh:MM TT");
+    expect(q.toJSON().timePattern).toBeUndefined();
+    expect(q.toJSON().step).toBeUndefined();
+    expect(q.editorButtons.getActionById("calendar").iconName).toBe("icon-clock-24x24");
+    expect(q.popupModel.contentComponentName).toBe("sv-list");
+    expect(q.timeListModel.cssClasses.item).toBe("sd-selectlist__item");
+    expect(q.timeListModel.cssClasses.itemBody).toBe("sd-selectlist__item-body");
+    expect(q.timeListModel.getListClass()).toBe("sd-selectlist");
+    expect(q.timeItems.map(item => item.value)).toEqual(["18:00", "18:15", "18:30", "18:45", "19:00"]);
+    expect(q.timeItems.map(item => item.text)).toEqual(["06:00 PM", "06:15 PM", "06:30 PM", "06:45 PM", "07:00 PM"]);
+
+    survey.regionalFormat.locale = "de";
+    expect(q.timePattern).toBe("HH:MM");
+    expect(q.timeItems.map(item => item.text)).toEqual(["18:00", "18:15", "18:30", "18:45", "19:00"]);
+    survey.regionalFormat.timePattern = "HH:MM:ss";
+    expect(q.timePattern).toBe("HH:MM:ss");
+    expect(q.timeItems[0].value).toBe("18:00:00");
+    q.timePattern = "hh:MM tt";
+    expect(q.toJSON().timePattern).toBe("hh:MM tt");
+    survey.regionalFormat.locale = "en";
+    survey.regionalFormat.timePattern = undefined;
+    expect(q.timePattern).toBe("hh:MM tt");
+    q.timePattern = "";
+    expect(q.toJSON().timePattern).toBeUndefined();
+    expect(q.timePattern).toBe("hh:MM TT");
+  });
+
+  test("Typing filters the time list and choosing a slot stores the time", () => {
+    const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "18:00", max: "18:45", step: 15 });
+    const list = q.timeListModel;
+    q.inputValue = "18:3";
+    expect(q.value).toBeUndefined();
+    expect(q.visibleTimeItems.map(item => item.text)).toEqual(["18:30"]);
+    expect(list.visibleItems.map(item => item.title)).toEqual(["18:30"]);
+    q.selectTime("18:30");
+    expect(q.value).toBe("18:30");
+    expect(q.inputValue).toBe("18:30");
+    expect(list.filterString || "").toBe("");
+    expect(q.visibleTimeItems.map(item => item.value)).toEqual(["18:00", "18:15", "18:30", "18:45"]);
+    expect(list.visibleItems.map(item => item.id)).toEqual(["18:00", "18:15", "18:30", "18:45"]);
+    q.value = "18:15";
+    expect(q.inputValue).toBe("18:15");
+  });
+
+  test("Opening the time list scrolls to the selected slot", () => {
+    const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "09:00", max: "18:45", step: 15 });
+    q.value = "18:30";
+    const list = q.timeListModel;
+    const scroll = vi.spyOn(list, "scrollToSelectedItem");
+    q.popupModel.show();
+    expect(list.selectedItem.id).toBe("18:30");
+    expect(scroll).toHaveBeenCalled();
+    q.popupModel.onShow();
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  test("A time field stays a masked input until showTimeList is set", () => {
+    const q = createQuestion({ pickerType: "time", timePattern: "HH:MM" });
+    const step = Serializer.findProperty("datetimepicker", "step");
+    const showTimeList = Serializer.findProperty("datetimepicker", "showTimeList");
+    expect(q.showTimeList).toBe(false);
+    expect(q.toJSON().showTimeList).toBeUndefined();
+    expect(showTimeList.isVisible("", q)).toBe(true);
+    expect(step.isVisible("", q)).toBe(false);
+    const clock = q.editorButtons.getActionById("calendar");
+    expect(clock.visible).toBe(true);
+    expect(clock.enabled).toBe(false);
+    expect(clock.iconName).toBe("icon-clock-24x24");
+    expect(clock.getTooltip()).toBe("Time");
+    q.onFocus({ target: {} });
+    q.togglePopup();
+    expect(q["popupModelValue"]).toBeUndefined();
+    expect(q["timeListValue"]).toBeUndefined();
+
+    q.showTimeList = true;
+    expect(q.toJSON().showTimeList).toBe(true);
+    expect(step.isVisible("", q)).toBe(true);
+    expect(clock.visible).toBe(true);
+    expect(clock.enabled).toBe(true);
+    expect(clock.getTooltip()).toBe("Select time");
+    q.togglePopup();
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.popupModel.contentComponentName).toBe("sv-list");
+    expect(q["timeListValue"].list).toBe(q.timeListModel);
+
+    q.showTimeList = false;
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q["timeListValue"]).toBeUndefined();
+    expect(clock.visible).toBe(true);
+    expect(clock.enabled).toBe(false);
+    expect(clock.getTooltip()).toBe("Time");
+    expect(step.isVisible("", q)).toBe(false);
+  });
+
+  test("A time list popup matches its field and a range opens each list at its input", () => {
+    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "08:00", max: "12:00", step: 60 });
+    const startField = document.createElement("div");
+    const start = document.createElement("input");
+    startField.appendChild(start);
+    const endField = document.createElement("div");
+    const end = document.createElement("input");
+    endField.appendChild(end);
+    q["inputElements"] = [start, end];
+
+    q.togglePopup("start");
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.popupModel.setWidthByTarget).toBe(true);
+    expect(q.popupModel.getTargetCallback(undefined)).toBe(startField);
+
+    q.togglePopup("end");
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.popupModel.getTargetCallback(undefined)).toBe(endField);
+
+    q.togglePopup("end");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("Filtering a time list keeps the input and the popup still closes", () => {
+    const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "18:00", max: "18:45", step: 15 });
+    const root = document.createElement("div");
+    root.className = "sd-datetimepicker";
+    const input = document.createElement("input");
+    root.appendChild(input);
+    const outside = document.createElement("button");
+    document.body.appendChild(root);
+    document.body.appendChild(outside);
+
+    q.togglePopup();
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.popupModel.isFocusedContent).toBe(false);
+    expect(q.popupModel.cssClass).toContain("sv-dropdown-popup");
+
+    const positions: Array<boolean> = [];
+    q.popupModel.recalculatePositionAfterRender = (isResetHeight: boolean) => { positions.push(isResetHeight); };
+    q.inputValue = "18:3";
+    expect(q.timeListModel.filterString).toBe("18:3");
+    expect(positions).toEqual([true]);
+    expect(q.popupModel.isVisible).toBe(true);
+
+    const item = document.createElement("li");
+    root.appendChild(item);
+    q.onBlur({ target: input, relatedTarget: item });
+    expect(q.popupModel.isVisible).toBe(true);
+
+    q.onBlur({ target: input, relatedTarget: outside });
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.popupModel.isFocusedContent).toBe(false);
+
+    root.remove();
+    outside.remove();
+  });
+
+  function keyEvent(key: string, keyCode: number, target?: any): any {
+    return { key: key, keyCode: keyCode, target: target, preventDefault: () => {}, stopPropagation: () => {} };
+  }
+
+  test("ArrowDown opens the calendar and Escape closes it", () => {
+    const q = createQuestion();
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(q.popupModel.isVisible).toBe(true);
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(q.popupModel.isVisible).toBe(true);
+    q.onKeyDown(keyEvent("Escape", 27));
+    expect(q.popupModel.isVisible).toBe(false);
+    q.readOnly = true;
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("A time list moves with the arrows and Enter or Space selects the slot", () => {
+    const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.timeListModel.focusedItem.id).toBe("09:00");
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(q.timeListModel.focusedItem.id).toBe("09:30");
+    q.onKeyDown(keyEvent("ArrowUp", 38));
+    expect(q.timeListModel.focusedItem.id).toBe("09:00");
+    q.onKeyDown(keyEvent("Enter", 13));
+    expect(q.value).toBe("09:00");
+    expect(q.popupModel.isVisible).toBe(false);
+
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    q.onKeyDown(keyEvent(" ", 32));
+    expect(q.value).toBe("09:00");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("ArrowDown on the end time field opens only the later slots", () => {
+    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const end = document.createElement("input");
+    q["inputElements"] = [document.createElement("input"), end];
+    q.selectTime("09:30", "start");
+    q.onKeyDown(keyEvent("ArrowDown", 40, end));
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.timeListModel.visibleItems.map(item => item.id)).toEqual(["10:00"]);
+    expect(q.timeListModel.focusedItem.id).toBe("10:00");
+  });
+
+  test("Enter commits the only time slot left by an incomplete range field", () => {
+    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "09:00", max: "11:00", step: 60 });
+    const start = document.createElement("input");
+    const end = document.createElement("input");
+    q["inputElements"] = [start, end];
+    q.selectTime("09:00", "start");
+    q.togglePopup("end");
+    q.endInputValue = "10:";
+    end.value = "10:";
+    expect(q.timeListModel.visibleItems.map(item => item.id)).toEqual(["10:00"]);
+    q.onKeyDown(keyEvent("Enter", 13, end));
+    expect(q.endInputValue).toBe("10:00");
+    expect(end.value).toBe("10:00");
+    expect(q.value).toEqual(["09:00", "10:00"]);
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("Enter commits the highlighted time slot of an incomplete range field", () => {
+    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
+    const end = document.createElement("input");
+    q["inputElements"] = [document.createElement("input"), end];
+    q.selectTime("09:00", "start");
+    q.togglePopup("end");
+    q.endInputValue = "1";
+    end.value = "1";
+    expect(q.timeListModel.visibleItems.map(item => item.id)).toEqual(["10:00", "11:00", "12:00"]);
+    expect(q.timeListModel.focusedItem.id).toBe("10:00");
+    q.onKeyDown(keyEvent("ArrowDown", 40, end));
+    expect(q.timeListModel.focusedItem.id).toBe("11:00");
+    q.onKeyDown(keyEvent("Enter", 13, end));
+    q.onKeyUp({ key: "Enter", keyCode: 13, target: end });
+    expect(q.endInputValue).toBe("11:00");
+    expect(end.value).toBe("11:00");
+    expect(q.value).toEqual(["09:00", "11:00"]);
+  });
+
+  test("An end time list keeps only times later than the selected start", () => {
+    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
+    q.togglePopup("start");
+    expect(q.timeListModel.visibleItems.map(item => item.id)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
+    q.selectTime("10:00", "start");
+    q.togglePopup("end");
+    expect(q.timeListModel.visibleItems.map(item => item.id)).toEqual(["11:00", "12:00"]);
+    q.togglePopup("start");
+    expect(q.timeListModel.visibleItems.map(item => item.id)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
+  });
+
+  test("A time range uses one list for both fields", () => {
+    const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", range: true, min: "09:00", max: "12:00", step: 60 });
+    expect(q.getValueType()).toBe("array");
+    q.selectTime("09:00", "start");
+    expect(q.value).toBeUndefined();
+    expect(q.startInputValue).toBe("09:00");
+    q.selectTime("11:00", "end");
+    expect(q.value).toEqual(["09:00", "11:00"]);
+    q.endInputValue = "08:00";
+    expect(q.isEmpty()).toBe(true);
+    expect(q.validate()).toBe(false);
+    expect(q.errors[0].text).toBe("The start date cannot be later than the end date.");
+    q.endInputValue = "12:00";
+    expect(q.validate()).toBe(true);
+    expect(q.value).toEqual(["09:00", "12:00"]);
   });
 
   test("The input pattern and the week start follow the survey format locale", () => {
@@ -279,6 +546,8 @@ describe("QuestionDateTimePickerModel", () => {
     expect(button.enabled).toBe(true);
     button.action();
     expect(q.popupModel.isVisible).toBe(true);
+    expect(q.popupModel.isFocusedContent).toBe(true);
+    expect(q.popupModel.cssClass || "").not.toContain("sv-dropdown-popup");
     button.action();
     expect(q.popupModel.isVisible).toBe(false);
   });

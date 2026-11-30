@@ -39,6 +39,7 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
         ref={(input) => { this.inputs[index] = input; }}
         onBlur={(event) => { q.onBlur(event); }}
         onFocus={(event) => { q.onFocus(event); }}
+        onKeyDown={q.onKeyDown}
         onKeyUp={q.onKeyUp}
         aria-required={q.a11y_input_ariaRequired}
         aria-label={q.a11y_input_ariaLabel}

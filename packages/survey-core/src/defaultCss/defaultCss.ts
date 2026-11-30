@@ -849,6 +849,9 @@ export var defaultCss = {
     popup: "sv-datetimepicker-popup",
     cleanButtonIconId: "icon-cancel-24x24",
     calendarButtonIconId: "icon-calendar-24x24",
+    list: {
+      ...defaultSelectListCss
+    },
   },
   comment: {
     root: "sd-formbox sd-comment",

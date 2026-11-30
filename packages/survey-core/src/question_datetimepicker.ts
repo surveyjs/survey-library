@@ -14,8 +14,13 @@ import { ActionContainer } from "./actions/container";
 import { CalendarModel } from "./calendar/calendar";
 import { CalendarViewModel } from "./calendar/calendar-view-model";
 import { getFirstDayOfWeek, parseISODate } from "./calendar/date-utils";
+import { getLocaleDataValue } from "./locale-data";
+import { ListModel } from "./list";
+import { createTimeItems, filterTimeItems, parseTimeMinutes, TimeListModel } from "./time-list";
 import { getFirstDayOfWeekChoices } from "./regional-format";
 import { toCssClasses } from "./utils/cssClassBuilder";
+import { IsTouch } from "./utils/devices";
+import { updateListCssValues } from "./utils/dom-utils";
 
 function toISODate(val: any): Date {
   return parseISODate(typeof val === "string" ? val.substring(0, 10) : val);
@@ -32,6 +37,9 @@ export class QuestionDateTimePickerModel extends Question {
   private calendarValue: CalendarModel;
   private calendarViewModelValue: CalendarViewModel;
   private popupModelValue: PopupModel;
+  private timeListValue: TimeListModel;
+  private activeTimeField: "single" | "start" | "end" = "single";
+  private openedPopupTarget: string;
   private editorButtonsValue: { [field: string]: ActionContainer } = {};
 
   constructor(name: string) {
@@ -79,6 +87,8 @@ export class QuestionDateTimePickerModel extends Question {
   @property({ localizable: true }) startPlaceholder: string;
   @property({ localizable: true }) endPlaceholder: string;
   @property() datePattern: string;
+  @property({ defaultValue: false }) showTimeList: boolean;
+  @property({ defaultValue: 15 }) step: number;
   public get firstDayOfWeek(): number {
     return this.getPropertyValue("firstDayOfWeek");
   }
@@ -146,8 +156,39 @@ export class QuestionDateTimePickerModel extends Question {
     }
     return this.endMaskValue;
   }
+  public get isTime(): boolean {
+    return this.pickerType === "time";
+  }
+  public get timePattern(): string {
+    return this.getPropertyValue("timePattern");
+  }
+  public set timePattern(val: string) {
+    const pattern = !val ? undefined : val;
+    const stored = this.getStoredTimePattern();
+    if (pattern === stored) return;
+    this.setPropertyValueDirectly("timePattern", pattern);
+    this.propertyValueChanged("timePattern", stored, pattern);
+  }
+  // A stored pattern wins. Otherwise an explicit regional time pattern, then the format locale.
+  public getInheritedTimePattern(): string {
+    const survey = this.getSurvey() as any;
+    const explicit = !!survey && !!survey.getRegionalFormatValue ? survey.getRegionalFormatValue("timePattern") : undefined;
+    if (typeof explicit === "string" && !!explicit) return explicit;
+    const locale = !!survey && !!survey.getFormatLocale ? survey.getFormatLocale() : "";
+    return getLocaleDataValue(locale, "timePattern") || "hh:MM TT";
+  }
+  public getStoredTimePattern(): any {
+    return this.getPropertyValueWithoutDefault("timePattern");
+  }
   private applyPattern(): void {
-    (<any>this.maskSettings).pattern = this.datePattern || undefined;
+    const mask = <any>this.maskSettings;
+    if (this.isTime) {
+      mask.patternPreset = "localeTime";
+      mask.pattern = this.getStoredTimePattern() || undefined;
+    } else {
+      mask.patternPreset = "localeDate";
+      mask.pattern = this.datePattern || undefined;
+    }
   }
   endLoadingFromJson(): void {
     super.endLoadingFromJson();
@@ -182,6 +223,7 @@ export class QuestionDateTimePickerModel extends Question {
     });
   }
   private toMaskLimit(val: string): string {
+    if (this.isTime) return parseTimeMinutes(val) !== undefined ? val : undefined;
     const date = toISODate(val);
     return !!date ? Helpers.convertDateToString(date) : undefined;
   }
@@ -244,7 +286,10 @@ export class QuestionDateTimePickerModel extends Question {
   }
   public get popupModel(): PopupModel {
     if (!this.popupModelValue) {
-      this.popupModelValue = new PopupModel("sv-calendar", { model: this.calendarViewModel },
+      const useTimeList = this.isTime && this.showTimeList;
+      const contentName = useTimeList ? "sv-list" : "sv-calendar";
+      const contentData = useTimeList ? { model: this.timeListModel } : { model: this.calendarViewModel };
+      this.popupModelValue = new PopupModel(contentName, contentData,
         { verticalPosition: "bottom", horizontalPosition: "center", showPointer: false });
       this.popupModelValue.cssClass = this.cssClasses?.popup || "";
       this.popupModelValue.positionMode = "fixed";
@@ -253,11 +298,21 @@ export class QuestionDateTimePickerModel extends Question {
       this.popupModelValue.onFooterActionsCreated.add((_, options: { actions: Array<IAction> }) => {
         options.actions = this.getMobileFooterActions();
       });
+      this.popupModelValue.onShow = () => {
+        if (this.isTime && !!this.timeListValue)this.timeListValue.scrollToSelected();
+      };
       this.popupModelValue.onVisibilityChanged.add((_, options: { isVisible: boolean }) => {
         if (options.isVisible) {
           this.updateMobileMode();
-          this.updateCalendarValue();
-          this.calendarViewModel.resetView();
+          if (this.isTime) {
+            this.updateTimeList(true);
+          } else {
+            this.updateCalendarValue();
+            this.calendarViewModel.resetView();
+          }
+        }
+        if (!options.isVisible && !!this.timeListValue) {
+          this.timeListValue.list.resetFocusedItem();
         }
         this.forEachEditorButtons((container) => {
           container.getActionById("calendar").popupActive = options.isVisible;
@@ -270,18 +325,22 @@ export class QuestionDateTimePickerModel extends Question {
     const popup = this.popupModelValue;
     if (!popup) return;
     const isMobile = this.isMobile;
-    this.calendarViewModel.isMobile = isMobile;
+    if (!!this.calendarViewModelValue)this.calendarViewModelValue.isMobile = isMobile;
     popup.displayMode = isMobile ? "overlay" : "popup";
     popup.overlayDisplayMode = isMobile ? "dropdown-overlay" : "auto";
     popup.showCloseButton = isMobile;
     popup.title = isMobile ? this.locTitle.renderedHtml : "";
     popup.description = isMobile ? this.locDescription.renderedHtml : "";
-    popup.cssClass = toCssClasses(this.cssClasses?.popup, isMobile && "sv-popup--sheet");
-    popup.isFocusedContent = !isMobile;
+    const timeDropdown = this.isTime && this.showTimeList && !isMobile;
+    popup.cssClass = toCssClasses(this.cssClasses?.popup, timeDropdown && "sv-dropdown-popup", isMobile && "sv-popup--sheet");
+    // A time list keeps the caret in the input, the way a dropdown does. Taking the focus into the
+    // list blocks further typing, and returning it on hide focuses the input and opens the list again.
+    popup.isFocusedContent = !isMobile && !timeDropdown;
+    this.updatePopupAnchor();
     popup.onFooterActionsUpdated.fire(popup, { actions: this.getMobileFooterActions() });
   }
   private getMobileFooterActions(): Array<IAction> {
-    if (!this.isMobile) return [];
+    if (!this.isMobile || this.isTime) return [];
     const actions: Array<IAction> = [{
       id: "sv-datetimepicker-apply",
       title: this.getLocalizationFormatString("modalApplyButtonText"),
@@ -314,16 +373,63 @@ export class QuestionDateTimePickerModel extends Question {
     this.maskInputAdapters.forEach(adapter => adapter.updateInputElementValue(undefined));
     this.updateEditorButtons();
   }
-  public togglePopup(): void {
-    if (this.popupModel.isVisible) {
+  public togglePopup(field?: string): void {
+    const nextField = field || "single";
+    if (nextField === "start" || nextField === "end")this.activeTimeField = nextField;
+    if (this.isTime && !this.showTimeList) return;
+    const switchField = this.isTime && this.range && !!this.popupModelValue && this.popupModel.isVisible && this.openedPopupTarget !== nextField;
+    if (!!this.popupModelValue && this.popupModel.isVisible && !switchField) {
       this.popupModel.hide();
-    } else if (!this.isInputReadOnly) {
-      this.popupModel.show();
+      return;
     }
+    if (this.isInputReadOnly) return;
+    this.openedPopupTarget = nextField;
+    this.openPopup();
+  }
+  public onFocus(event: any): void {
+    super.onFocus(event);
+    if (!this.isTime || !this.showTimeList || this.isInputReadOnly) return;
+    const index = this.inputElements.indexOf(event?.target);
+    const nextField = index === 1 ? "end" : (this.range ? "start" : "single");
+    if (nextField === "start" || nextField === "end")this.activeTimeField = nextField;
+    if (!this.popupModel.isVisible) {
+      this.openedPopupTarget = nextField;
+      this.openPopup();
+    } else if (this.range && this.openedPopupTarget !== nextField) {
+      this.openedPopupTarget = nextField;
+      this.updateTimeList();
+      this.updatePopupAnchor();
+      this.popupModel.recalculatePosition(false);
+    }
+  }
+  private openPopup(): void {
+    this.syncPopupContent();
+    this.updateTimeList();
+    this.updatePopupAnchor();
+    if (!this.popupModel.isVisible)this.popupModel.show();
+    else this.popupModel.recalculatePosition(false);
+  }
+  private getTimePopupTarget(): HTMLElement {
+    const index = this.range && this.activeTimeField === "end" ? 1 : 0;
+    const input = this.inputElements[index];
+    return !!input ? input.parentElement : undefined;
+  }
+  private updatePopupAnchor(): void {
+    const popup = this.popupModelValue;
+    if (!popup) return;
+    const anchor = this.isTime && this.showTimeList;
+    popup.setWidthByTarget = anchor && !this.isMobile && !IsTouch;
+    popup.getTargetCallback = anchor ? () => this.getTimePopupTarget() : undefined;
   }
 
   public get locOpenCalendarCaption(): LocalizableString {
     return this.getLocalizableString("openCalendarCaption") || this.createLocalizableString("openCalendarCaption", this, false, true);
+  }
+  public get locOpenTimeCaption(): LocalizableString {
+    return this.getLocalizableString("openTimeCaption") || this.createLocalizableString("openTimeCaption", this, false, true);
+  }
+  public get locTimeCaption(): LocalizableString {
+    return this.getLocalizableString("timeCaption") || this.createLocalizableString("timeCaption", this, false, true);
   }
   public get locClearCaption(): LocalizableString {
     return this.getLocalizableString("clearCaption") || this.createLocalizableString("clearCaption", this, false, true);
@@ -373,13 +479,20 @@ export class QuestionDateTimePickerModel extends Question {
       new Action({
         id: "calendar",
         css: "sd-editor-calendar-button",
-        iconName: this.cssClasses?.calendarButtonIconId || "icon-calendar-24x24",
+        iconName: this.pickerButtonIcon,
         iconSize: "auto",
         showTitle: false,
-        locTitle: this.locOpenCalendarCaption,
+        locTitle: this.pickerButtonTitle,
         disableTabStop: true,
-        enabled: !this.isInputReadOnly,
-        action: () => this.togglePopup()
+        enabled: this.isPickerButtonEnabled,
+        visible: true,
+        // Keep the caret in the input, so closing the list is this click and not a blur that hides it first.
+        onMouseDown: (event: any) => {
+          if (this.isTime && this.showTimeList && !!this.popupModelValue && this.popupModelValue.isVisible) {
+            event?.preventDefault();
+          }
+        },
+        action: () => this.togglePopup(field === "single" ? undefined : field)
       })
     ]);
     return container;
@@ -390,10 +503,25 @@ export class QuestionDateTimePickerModel extends Question {
     if (field === "end") return this.hasInputText(this._endInputValue);
     return !this.isEmpty();
   }
+  private get pickerButtonIcon(): string {
+    return this.isTime ? "icon-clock-24x24" : (this.cssClasses?.calendarButtonIconId || "icon-calendar-24x24");
+  }
+  private get pickerButtonTitle(): LocalizableString {
+    if (!this.isTime) return this.locOpenCalendarCaption;
+    return this.showTimeList ? this.locOpenTimeCaption : this.locTimeCaption;
+  }
+  private get isPickerButtonEnabled(): boolean {
+    return !this.isInputReadOnly && (!this.isTime || this.showTimeList);
+  }
   private updateEditorButtons(): void {
     this.forEachEditorButtons((container, field) => {
-      container.actions.forEach(action => action.setEnabled(!this.isInputReadOnly));
+      container.getActionById("clear").setEnabled(!this.isInputReadOnly);
       container.getActionById("clear").setVisible(this.isClearButtonVisible(field));
+      const picker = container.getActionById("calendar");
+      picker.iconName = this.pickerButtonIcon;
+      picker.locTitle = this.pickerButtonTitle;
+      picker.setEnabled(this.isPickerButtonEnabled);
+      picker.setVisible(true);
     });
   }
   private clearField(field: string): void {
@@ -429,11 +557,13 @@ export class QuestionDateTimePickerModel extends Question {
   private hasInputText(text: string): boolean {
     return !!text && text !== this.emptyInputText;
   }
-  // The ISO date of a complete and correct entry; undefined otherwise.
+  // The committed value of a complete entry: an ISO date, or HH:MM[:ss] in time mode.
   private getInputISODate(text: string): string {
     if (!text) return undefined;
     const value = this.maskSettings.getUnmaskedValue(text);
-    return !!value && !!parseISODate(value) ? value : undefined;
+    if (!value) return undefined;
+    if (this.isTime) return parseTimeMinutes(value) !== undefined ? value : undefined;
+    return !!parseISODate(value) ? value : undefined;
   }
   private isInputIncomplete(text: string): boolean {
     return this.hasInputText(text) && !this.getInputISODate(text);
@@ -456,6 +586,7 @@ export class QuestionDateTimePickerModel extends Question {
       this.value = value;
       this.doNotUpdateInputValue = false;
     }
+    this.updateTimeList();
   }
   public get startInputValue(): string {
     return this._startInputValue || this.emptyInputText;
@@ -483,6 +614,7 @@ export class QuestionDateTimePickerModel extends Question {
     }
     this.updateCalendarValue(viewISODate);
     this.updateEditorButtons();
+    this.updateTimeList();
   }
   private updateInputValue(): void {
     if (this.doNotUpdateInputValue) return;
@@ -495,12 +627,14 @@ export class QuestionDateTimePickerModel extends Question {
       this._inputValue = this.maskSettings.getMaskedValue(typeof value === "string" ? value : "");
     }
     this.updateMaskAdapterValues();
+    this.updateTimeList();
   }
   private calendarToQuestionValue(val: any): any {
     if (Array.isArray(val)) return val.map(date => Helpers.convertDateToString(date));
     return !!val ? Helpers.convertDateToString(val) : undefined;
   }
   private updateCalendarValue(viewISODate?: string): void {
+    if (this.isTime) return;
     if (this.range) {
       const value = isRangeValue(this.value) ? this.value : undefined;
       const start = this.getInputISODate(this._startInputValue);
@@ -526,10 +660,11 @@ export class QuestionDateTimePickerModel extends Question {
     this._startInputValue = undefined;
     this._endInputValue = undefined;
     const val = this.value;
+    const committed = (item: any): boolean => this.isTime ? parseTimeMinutes(item) !== undefined : !!parseISODate(item);
     let newValue: any = undefined;
     if (this.range) {
-      if (!!parseISODate(val)) newValue = [val, val];
-    } else if (Array.isArray(val) && !!parseISODate(val[0])) {
+      if (committed(val)) newValue = [val, val];
+    } else if (Array.isArray(val) && committed(val[0])) {
       newValue = val[0];
     }
     if (!Helpers.isTwoValueEquals(this.value, newValue)) {
@@ -570,6 +705,15 @@ export class QuestionDateTimePickerModel extends Question {
   private updateFirstDayOfWeek(): void {
     this.calendar.firstDayOfWeek = this.firstDayOfWeek;
   }
+  protected updateCssClasses(res: any, css: any): void {
+    super.updateCssClasses(res, css);
+    updateListCssValues(res, css);
+  }
+  protected calcCssClasses(css: any): any {
+    const classes = super.calcCssClasses(css);
+    this.applyTimeListCss(classes);
+    return classes;
+  }
   public localeChanged(): void {
     // The drafts are read in the current format before the mask switches to the new one.
     const drafts = [this.getInputISODate(this._startInputValue), this.getInputISODate(this._endInputValue)];
@@ -587,6 +731,7 @@ export class QuestionDateTimePickerModel extends Question {
       this.popupModelValue.locale = this.getLocale();
     }
     this.updateFirstDayOfWeek();
+    this.updateTimeList();
   }
   protected onReadOnlyChanged(): void {
     super.onReadOnlyChanged();
@@ -599,13 +744,35 @@ export class QuestionDateTimePickerModel extends Question {
     super.onPropertyValueChanged(name, oldValue, newValue);
     if (["min", "max", "minValueExpression", "maxValueExpression"].indexOf(name) > -1) {
       this.setRenderedMinMax();
+      this.updateTimeList();
     }
     if (name === "range") {
       this.onRangeChanged();
     }
-    if (name === "datePattern") {
+    if (name === "pickerType") {
       this.applyPattern();
       this.onMaskFormatChanged();
+      this.syncPopupContent();
+      this.updateEditorButtons();
+      if (!this.isCurrentValueCompatible())this.value = undefined;
+      this.updateTimeList();
+    }
+    if (name === "datePattern" && !this.isTime) {
+      this.applyPattern();
+      this.onMaskFormatChanged();
+    }
+    if (name === "timePattern") {
+      this.applyPattern();
+      this.onMaskFormatChanged();
+      this.updateTimeList();
+    }
+    if (name === "step") {
+      this.updateTimeList();
+    }
+    if (name === "showTimeList") {
+      if (!this.showTimeList)this.disposeTimeList();
+      this.syncPopupContent();
+      this.updateEditorButtons();
     }
     if (name === "firstDayOfWeek") {
       this.updateFirstDayOfWeek();
@@ -633,8 +800,9 @@ export class QuestionDateTimePickerModel extends Question {
     const expression = name === "min" ? "minValueExpression" : "maxValueExpression";
     const rendered = name === "min" ? "renderedMin" : "renderedMax";
     const set = (val: any): void => {
-      this.setPropertyValue(rendered, Helpers.convertValToQuestionVal(val, "date"));
-      this.calendar[name] = toISODate(this.getPropertyValue(rendered));
+      const renderedValue = this.isTime ? val : Helpers.convertValToQuestionVal(val, "date");
+      this.setPropertyValue(rendered, renderedValue);
+      if (!this.isTime)this.calendar[name] = toISODate(this.getPropertyValue(rendered));
     };
     if (!this.runExpressionByProperty(expression, properties, set)) {
       set(this[name]);
@@ -664,16 +832,31 @@ export class QuestionDateTimePickerModel extends Question {
     return dates.map(val => toISODate(val)).filter(date => !!date);
   }
   private get isValueLessMin(): boolean {
+    if (this.isTime) {
+      const min = parseTimeMinutes(this.renderedMin);
+      return min !== undefined && this.getCheckedTimes().some(time => time < min);
+    }
     const min = toISODate(this.renderedMin);
     return !!min && this.getCheckedDates().some(date => date.getTime() < min.getTime());
   }
   private get isValueGreaterMax(): boolean {
+    if (this.isTime) {
+      const max = parseTimeMinutes(this.renderedMax);
+      return max !== undefined && this.getCheckedTimes().some(time => time > max);
+    }
     const max = toISODate(this.renderedMax);
     return !!max && this.getCheckedDates().some(date => date.getTime() > max.getTime());
   }
+  private getCheckedTimes(): Array<number> {
+    const values = this.range
+      ? [this.getInputISODate(this._startInputValue), this.getInputISODate(this._endInputValue)]
+      : [this.value];
+    return values.map(val => parseTimeMinutes(val)).filter(time => time !== undefined);
+  }
   private getMinMaxErrorText(errorText: string, value: string): string {
     if (Helpers.isValueEmpty(value)) return errorText;
-    return errorText.replace("{0}", this.maskSettings.getMaskedValue(Helpers.convertDateToString(toISODate(value))));
+    const shown = this.isTime ? value : Helpers.convertDateToString(toISODate(value));
+    return errorText.replace("{0}", this.maskSettings.getMaskedValue(shown));
   }
   private createUpdatableError(getText: () => string): SurveyError {
     const error = new CustomError(getText(), this);
@@ -703,7 +886,10 @@ export class QuestionDateTimePickerModel extends Question {
   protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {
     if (!super.verifyValueCore(val, context)) return false;
     if (Helpers.isValueEmpty(val)) return true;
-    if (this.range ? isRangeValue(val) : !!parseISODate(val)) return true;
+    const valid = this.isTime
+      ? (this.range ? isTimeRangeValue(val) : parseTimeMinutes(val) !== undefined)
+      : (this.range ? isRangeValue(val) : !!parseISODate(val));
+    if (valid) return true;
     if (context.checks.reportInvalidValueTypes) {
       context.addIssue("invalidValueType", undefined, val, this);
     }
@@ -728,13 +914,101 @@ export class QuestionDateTimePickerModel extends Question {
       this.setInputText(target, target.value);
     }
     super.onBlurCore(event);
+    if (!this.isTime || !this.showTimeList || !this.popupModelValue?.isVisible || this.isFocusInsideQuestion(event)) return;
+    this.popupModelValue.hide();
+  }
+  private isFocusInsideQuestion(event: any): boolean {
+    const next = event?.relatedTarget;
+    const rootClass = (this.cssClasses?.root || "").split(" ")[0];
+    const root = !!rootClass && !!event?.target && typeof event.target.closest === "function" ? event.target.closest("." + rootClass) : undefined;
+    return !!root && !!next && root.contains(next);
   }
   public onKeyUp = (event: any): void => {
     const target = event?.target;
-    if (!!target && typeof target.value === "string" && !!this.getInputISODate(target.value)) {
+    if (!target || typeof target.value !== "string") return;
+    if (this.isTime || !!this.getInputISODate(target.value)) {
       this.setInputText(target, target.value);
     }
   };
+  public onKeyDown = (event: any): void => {
+    if (this.isInputReadOnly || !event) return;
+    const keyCode = event.keyCode || event.which;
+    if (this.isKey(event.key, keyCode, "Escape", 27)) {
+      if (!!this.popupModelValue && this.popupModelValue.isVisible) {
+        this.popupModelValue.hide();
+        this.consumeKey(event);
+      }
+      return;
+    }
+    const timeList = this.isTime && this.showTimeList;
+    const down = this.isKey(event.key, keyCode, "ArrowDown", 40);
+    const up = this.isKey(event.key, keyCode, "ArrowUp", 38);
+    if (timeList && (down || up)) {
+      const field = this.getFieldFromEvent(event);
+      const samePopup = !!this.popupModelValue && this.popupModel.isVisible && this.openedPopupTarget === field;
+      if (!samePopup) {
+        if (!down) return;
+        this.openPopupForField(field);
+      }
+      this.moveTimeListFocus(up);
+      this.consumeKey(event);
+      return;
+    }
+    if (timeList && !!this.popupModelValue?.isVisible && (this.isKey(event.key, keyCode, "Enter", 13) || this.isKey(event.key, keyCode, " ", 32))) {
+      if (!this.commitTimeSlot(event)) return;
+      this.consumeKey(event);
+      return;
+    }
+    if (!timeList && down && !this.isTime && (!this.popupModelValue || !this.popupModel.isVisible)) {
+      this.openPopupForField(this.getFieldFromEvent(event));
+      this.consumeKey(event);
+    }
+  };
+  private isKey(key: string, keyCode: number, name: string, code: number): boolean {
+    return key === name || keyCode === code;
+  }
+  private consumeKey(event: any): void {
+    if (typeof event.preventDefault === "function") event.preventDefault();
+    if (typeof event.stopPropagation === "function") event.stopPropagation();
+  }
+  private getFieldFromEvent(event: any): string {
+    if (!this.range) return "single";
+    return this.inputElements.indexOf(event?.target) === 1 ? "end" : "start";
+  }
+  private openPopupForField(field: string): void {
+    if (field === "start" || field === "end")this.activeTimeField = field;
+    if ((this.isTime && !this.showTimeList) || this.isInputReadOnly) return;
+    if (!!this.popupModelValue && this.popupModel.isVisible && this.openedPopupTarget === field) return;
+    this.openedPopupTarget = field;
+    this.openPopup();
+  }
+  private moveTimeListFocus(reverse: boolean): void {
+    const list = this.timeListValue?.list;
+    if (!list) return;
+    if (reverse) list.focusPrevVisibleItem();
+    else list.focusNextVisibleItem();
+    list.scrollToFocusedItem();
+  }
+  // An incomplete range field keeps its draft in the input. Enter still commits the row that is
+  // focused, the row already selected, or the only row the draft left on screen.
+  private commitTimeSlot(event: any): boolean {
+    const list = this.timeListValue?.list;
+    if (!list) return false;
+    const visible = list.visibleItems;
+    let item = !!list.focusedItem && visible.indexOf(list.focusedItem) > -1 ? list.focusedItem : undefined;
+    if (!item) item = visible.filter(action => action.id === list.selectedItem?.id)[0];
+    if (!item && visible.length === 1) item = visible[0];
+    if (!item) return false;
+    const field = this.getFieldFromEvent(event);
+    this.selectTime(item.id, field === "start" || field === "end" ? field : undefined);
+    const index = !this.range || field !== "end" ? 0 : 1;
+    const adapter = this.maskInputAdapters[index];
+    if (!!adapter) adapter.updateInputElementValue(item.id);
+    if (!!event.target && typeof event.target.value === "string") {
+      event.target.value = this.maskSettings.getMaskedValue(item.id);
+    }
+    return true;
+  }
   private createMaskAdapters(): void {
     this.deleteMaskAdapters();
     const elements = this.inputElements;
@@ -785,12 +1059,110 @@ export class QuestionDateTimePickerModel extends Question {
       this.calendarViewModelValue.dispose();
       this.calendarViewModelValue = undefined;
     }
+    this.disposeTimeList();
     this.calendarValue.dispose();
     super.dispose();
   }
+
+  public get timeListModel(): ListModel {
+    if (!this.showTimeList) return undefined;
+    if (!this.timeListValue) {
+      this.timeListValue = new TimeListModel((value) => this.selectTime(value));
+      this.applyTimeListCss();
+    }
+    return this.timeListValue.list;
+  }
+  private applyTimeListCss(classes?: any): void {
+    if (!!this.timeListValue)this.timeListValue.setCssClasses((classes || this.cssClasses)?.list);
+  }
+  public get timeItems(): Array<{ value: string, text: string }> {
+    return createTimeItems(this.renderedMin, this.renderedMax, this.step, !!(<any>this.maskSettings).hasSeconds, (value) => this.maskSettings.getMaskedValue(value));
+  }
+  public get visibleTimeItems(): Array<{ value: string, text: string }> {
+    return filterTimeItems(this.timeItems, this.getTimeFilterText());
+  }
+  private getTimeFilterText(): string {
+    const input = this.activeInputText;
+    if (!input || input === this.emptyInputText || !!this.getInputISODate(input)) return "";
+    return input;
+  }
+  public selectTime(value: string, field?: "start" | "end"): void {
+    const target = field || (this.range ? (this.activeTimeField === "end" ? "end" : "start") : undefined);
+    if (target === "start" || target === "end")this.activeTimeField = target;
+    const text = this.maskSettings.getMaskedValue(value);
+    if (target === "start")this.startInputValue = text;
+    else if (target === "end")this.endInputValue = text;
+    else this.value = value;
+    if (!!this.popupModelValue && this.popupModelValue.isVisible)this.popupModel.hide();
+  }
+  private get activeInputText(): string {
+    if (this.range && this.activeTimeField === "end") return this._endInputValue || "";
+    if (this.range) return this._startInputValue || "";
+    return this._inputValue || "";
+  }
+  private disposeTimeList(): void {
+    if (!!this.popupModelValue && this.isTime && this.popupModelValue.isVisible) {
+      this.popupModelValue.hide();
+    }
+    if (!!this.timeListValue) {
+      this.timeListValue.dispose();
+      this.timeListValue = undefined;
+    }
+  }
+  private updateTimeList(forceScroll = false): void {
+    if (!this.isTime || !this.showTimeList || !this.timeListValue) return;
+    const current = this.range
+      ? this.getInputISODate(this.activeTimeField === "end" ? this._endInputValue : this._startInputValue)
+      : (typeof this.value === "string" ? this.value : undefined);
+    const filter = this.getTimeFilterText();
+    const filterChanged = this.timeListValue.list.filterString !== filter;
+    this.timeListValue.update({
+      min: this.renderedMin,
+      max: this.renderedMax,
+      step: this.step,
+      hasSeconds: !!(<any>this.maskSettings).hasSeconds,
+      format: (value) => this.maskSettings.getMaskedValue(value),
+      selectedId: current,
+      filter: filter,
+      after: this.range && this.activeTimeField === "end" ? this.getInputISODate(this._startInputValue) : undefined,
+      scroll: !!this.popupModelValue?.isVisible,
+      forceScroll: forceScroll
+    });
+    if (filterChanged && !!this.popupModelValue?.isVisible) {
+      this.popupModelValue.recalculatePositionAfterRender(true);
+    }
+  }
+  private syncPopupContent(): void {
+    const popup = this.popupModelValue;
+    if (!popup) return;
+    if (this.isTime && this.showTimeList) {
+      popup.contentComponentName = "sv-list";
+      popup.contentComponentData = { model: this.timeListModel };
+    } else if (this.isTime) {
+      if (popup.isVisible) popup.hide();
+    } else {
+      popup.contentComponentName = "sv-calendar";
+      popup.contentComponentData = { model: this.calendarViewModel };
+    }
+  }
+  private isCurrentValueCompatible(): boolean {
+    const value = this.value;
+    if (Helpers.isValueEmpty(value)) return true;
+    if (this.isTime) return this.range ? isTimeRangeValue(value) : parseTimeMinutes(value) !== undefined;
+    return this.range ? isRangeValue(value) : !!parseISODate(value);
+  }
 }
 
+function isTimeRangeValue(val: any): boolean {
+  return Array.isArray(val) && val.length === 2 && parseTimeMinutes(val[0]) !== undefined && parseTimeMinutes(val[1]) !== undefined && val[0] <= val[1];
+}
 function getCorrectMinMax(min: any, max: any, isMax: boolean): any {
+  const tMin = parseTimeMinutes(min);
+  const tMax = parseTimeMinutes(max);
+  if (tMin !== undefined && tMax !== undefined) {
+    if (tMin > tMax) return isMax ? min : max;
+    return isMax ? max : min;
+  }
   const val = isMax ? max : min;
   const dMin = toISODate(min);
   const dMax = toISODate(max);
@@ -799,6 +1171,9 @@ function getCorrectMinMax(min: any, max: any, isMax: boolean): any {
   return val;
 }
 const isRangeMode = (obj: any): boolean => !!obj && !!obj.range;
+const isTimeMode = (obj: any): boolean => !!obj && obj.pickerType === "time";
+const isTimeListMode = (obj: any): boolean => isTimeMode(obj) && !!obj.showTimeList;
+const isDateMode = (obj: any): boolean => !obj || obj.pickerType !== "time";
 function normalizeFirstDay(val: any): number | undefined {
   if (val === null || val === undefined || val === "") return undefined;
   const day = typeof val === "number" ? val : parseInt(val, 10);
@@ -808,7 +1183,7 @@ function normalizeFirstDay(val: any): number | undefined {
 Serializer.addClass(
   "datetimepicker",
   [
-    { name: "pickerType", default: "date", choices: ["date"] },
+    { name: "pickerType", default: "date", choices: ["date", "time"] },
     { name: "range:boolean", default: false },
     {
       name: "min",
@@ -824,12 +1199,23 @@ Serializer.addClass(
     { name: "minErrorText", serializationProperty: "locMinErrorText" },
     { name: "maxErrorText", serializationProperty: "locMaxErrorText" },
     { name: "rangeErrorText", serializationProperty: "locRangeErrorText", dependsOn: "range", visibleIf: isRangeMode },
+    { name: "showTimeList:boolean", default: false, dependsOn: "pickerType", visibleIf: isTimeMode },
+    { name: "step:number", default: 15, minValue: 1, dependsOn: ["pickerType", "showTimeList"], visibleIf: isTimeListMode },
     { name: "placeholder", serializationProperty: "locPlaceholder" },
     { name: "startPlaceholder", serializationProperty: "locStartPlaceholder", dependsOn: "range", visibleIf: isRangeMode },
     { name: "endPlaceholder", serializationProperty: "locEndPlaceholder", dependsOn: "range", visibleIf: isRangeMode },
-    "datePattern",
+    { name: "datePattern", dependsOn: "pickerType", visibleIf: isDateMode },
+    {
+      name: "timePattern",
+      dependsOn: "pickerType",
+      visibleIf: isTimeMode,
+      defaultFunc: (obj: QuestionDateTimePickerModel) => !!obj ? obj.getInheritedTimePattern() : (getLocaleDataValue("", "timePattern") || "hh:MM TT"),
+      onSerializeValue: (obj: QuestionDateTimePickerModel) => obj.getStoredTimePattern()
+    },
     {
       name: "firstDayOfWeek:number",
+      dependsOn: "pickerType",
+      visibleIf: isDateMode,
       choices: getFirstDayOfWeekChoices,
       defaultFunc: (obj: QuestionDateTimePickerModel) => !!obj ? obj.getInheritedFirstDayOfWeek() : getFirstDayOfWeek(""),
       onSerializeValue: (obj: QuestionDateTimePickerModel) => obj.getStoredFirstDayOfWeek()

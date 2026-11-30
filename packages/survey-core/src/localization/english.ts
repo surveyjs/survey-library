@@ -125,6 +125,8 @@ export var englishStrings = {
   clearCaption: "Clear",
   selectCaption: "Select",
   openCalendarCaption: "Open calendar",
+  openTimeCaption: "Select time",
+  timeCaption: "Time",
   dateRangeError: "The start date cannot be later than the end date.",
   calendarJanuary: "January",
   calendarFebruary: "February",

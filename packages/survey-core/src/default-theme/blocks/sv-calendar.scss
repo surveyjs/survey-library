@@ -116,6 +116,10 @@
   display: flex;
 }
 
+.sv-datetimepicker-popup .sd-selectlist {
+  max-height: calc(var(--sjs2-base-unit-size) * 40);
+}
+
 .sv-datetimepicker-popup.sv-popup--sheet .sv-calendar {
   --sv-calendar-range-fill-to: right;
   --sv-calendar-square-start: calc(100% - var(--sv-calendar-cell-size) / 2);

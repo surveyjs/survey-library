@@ -541,6 +541,73 @@ describe("baseselect", () => {
     expect(q.value, "Other is not selected").not.toBe(q.otherItem.value);
     expect(q.value, "item2 is selected").toBe("item2");
   });
+  const otherOnLoadJson = (useChoicesVisibleIf: boolean = false): any => ({
+    elements: [
+      { type: "checkbox", name: "q1", choices: ["apple", "banana"] },
+      useChoicesVisibleIf ?
+        { type: "radiogroup", name: "q2", showOtherItem: true, choices: ["item1", "item2", "item3"],
+          choicesVisibleIf: "{item} != 'item2' or {q1} contains 'apple'" } :
+        { type: "radiogroup", name: "q2", showOtherItem: true,
+          choices: ["item1", { value: "item2", visibleIf: "{q1} = ['apple']" }, "item3"] }
+    ]
+  });
+  const loadOtherOnLoadData = (survey: SurveyModel, mode: string, data: any): void => {
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+  };
+  const expectChoiceValueWithoutOther = (survey: SurveyModel, value: any): void => {
+    const q2 = <QuestionRadiogroupModel>survey.getQuestionByName("q2");
+    expect(q2.value, "value").toBe(value);
+    expect(q2.isOtherSelected, "isOtherSelected").toBe(false);
+    expect(q2.comment, "comment").toBe("");
+    expect(Object.keys(survey.data), "no q2-Comment in survey.data").not.toContain("q2-Comment");
+  };
+  test.each(["data", "merge"])("A loaded value matching a choice shown by a condition does not become other text, %s", (mode) => {
+    let survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q2: "item2", q1: ["apple"] });
+    expectChoiceValueWithoutOther(survey, "item2");
+
+    survey = new SurveyModel(otherOnLoadJson(true));
+    loadOtherOnLoadData(survey, mode, { q2: "item2", q1: ["apple"] });
+    expectChoiceValueWithoutOther(survey, "item2");
+  });
+  test.each(["data", "merge"])("A loaded value matching no choice becomes other text, %s", (mode) => {
+    const survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q2: "free", q1: ["apple"] });
+    const q2 = <QuestionRadiogroupModel>survey.getQuestionByName("q2");
+    expect(q2.value, "value").toBe("other");
+    expect(q2.comment, "comment").toBe("free");
+  });
+  test.each(["data", "merge"])("A loaded value matching a choice hidden by a condition stays that choice's value, %s", (mode) => {
+    let survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q2: "item2", q1: ["banana"] });
+    expectChoiceValueWithoutOther(survey, "item2");
+
+    survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q1: ["banana"] });
+    survey.setValue("q2", "item2");
+    expectChoiceValueWithoutOther(survey, "item2");
+
+    survey = new SurveyModel(otherOnLoadJson());
+    loadOtherOnLoadData(survey, mode, { q2: "item2", q1: ["banana"] });
+    survey.setValue("q1", ["apple"]);
+    const q2 = <QuestionRadiogroupModel>survey.getQuestionByName("q2");
+    expect(q2.value, "the choice shows later, value").toBe("item2");
+    expect(q2.isOtherSelected, "the choice shows later, isOtherSelected").toBe(false);
+  });
+  test.each(["data", "merge"])("A loaded choicesFromQuestion value is kept when its source is synced later, %s", (mode) => {
+    const survey = new SurveyModel({ elements: [
+      { type: "radiogroup", name: "q2", showOtherItem: true, choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+      { type: "checkbox", name: "q1", choices: ["x", "y", "z"] }
+    ] });
+    survey.data = { q1: ["y"] };
+    loadOtherOnLoadData(survey, mode, { q1: ["x", "y"], q2: "x" });
+    // setDataCore's second sync is what makes this pass: on the first one q2 still reads q1's earlier value.
+    expect(survey.getQuestionByName("q2").value).toBe("x");
+  });
   test("checkbox and valuePropertyName", () => {
     const survey = new SurveyModel({
       elements: [

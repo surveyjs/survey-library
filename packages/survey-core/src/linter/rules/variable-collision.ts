@@ -1,9 +1,8 @@
 import { ILintRule, LintContext } from "../rule";
-import { equalsCI } from "../expression-utils";
+import { equalsCI, isValueQuestion } from "../expression-utils";
 import { CalculatedValueRecord, ElementRecord, SurveyIndex } from "../symbols";
 import { SurveyLintReasons } from "../reasons";
 import { getDataKey } from "../record-fields";
-import { isInNestedObject } from "../data-nesting";
 import { definitionRelated } from "./variable-preset";
 
 const reasons = SurveyLintReasons["variable/collision"];
@@ -11,19 +10,13 @@ const reasons = SurveyLintReasons["variable/collision"];
 // Only a root question shares a data key with a host variable: a question inside a dynamic panel
 // template or a matrix cell writes into its container's value, and its name is addressed through
 // that container's scope; a question inside a nesting panel or page writes into the container's
-// object. Display-only elements have no value to overwrite.
-function isRootDataKey(record: ElementRecord, name: string): boolean {
-  return record.kind === "question" && record.scope.length === 0 && !isInNestedObject(record) &&
-    record.valueType.shape !== "none" && equalsCI(getDataKey(record), name);
-}
-
-// findByDataName's order - a name answers before a valueName - narrowed to the records that
-// really write the key. findByDataName itself answers with the first record registered under the
-// name, which may be a template question that writes no root key at all.
+// object. Display-only elements have no value to overwrite. So the survey data's questions by data
+// key, in any letter case (unlike getDataKeyRecords, which keeps the exact key), in findByDataName's
+// order: a name answers before a valueName. findByDataName itself answers with the first record
+// registered under the name, which may be a template question that writes no root key at all.
 function findRootDataQuestion(index: SurveyIndex, name: string): ElementRecord | undefined {
-  const named = index.byName.get(name).filter(record => isRootDataKey(record, name));
-  if (named.length > 0) return named[0];
-  return index.byValueName.get(name).filter(record => isRootDataKey(record, name))[0];
+  const records = index.rootScope.questions.get(name).filter(record => isValueQuestion(record));
+  return records.filter(record => equalsCI(record.name, name))[0] || records[0];
 }
 
 function reportQuestion(ctx: LintContext, variable: string, definitionQuestion: string,

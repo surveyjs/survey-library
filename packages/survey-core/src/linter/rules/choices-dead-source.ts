@@ -1,7 +1,7 @@
 import { Serializer } from "survey-core";
 import { closestMatch } from "../levenshtein";
 import { ILintRule, LintContext } from "../rule";
-import { nameCandidates, resolveCarryForwardSource } from "../expression-utils";
+import { equalsCI, nameCandidates, resolveCarryForwardSource } from "../expression-utils";
 import { getEffectiveType } from "../symbols";
 import { SurveyLintFixReasons, SurveyLintHintReasons, SurveyLintReasons } from "../reasons";
 import { setFix } from "../fix-utils";
@@ -30,7 +30,7 @@ export const choicesDeadSourceRule: ILintRule = {
         const closest = resolved.suggestion || closestMatch(sourceName, resolved.candidates ||
           nameCandidates(ctx.index, ctx.options, { accepts: rec => rec.kind === "question" }));
         // a nesting mode: the name as written may be in the pool and still reach nothing from here
-        const sourceSuggestion = isNameScopeMode(ctx.index) && !!closest && closest.toLowerCase() === sourceName.toLowerCase() ? undefined : closest;
+        const sourceSuggestion = isNameScopeMode(ctx.index) && equalsCI(closest, sourceName) ? undefined : closest;
         // a nesting mode: the question another name scope holds by that name
         const hint = !!resolved.suggestion
           ? { reason: SurveyLintHintReasons.questionVariableName, name: sourceName, variable: resolved.suggestion } : undefined;

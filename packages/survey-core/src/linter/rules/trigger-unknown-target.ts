@@ -1,6 +1,6 @@
 import { ILintRule, LintContext } from "../rule";
 import {
-  buildTriggerSetStep, classifyTargetName, equalsCI, nameCandidates, RefSuggestion, respellRef,
+  buildTriggerSetStep, classifyTargetName, equalsCI, isSuggestionAsWritten, nameCandidates, RefSuggestion, respellRef,
   suggestForRef,
 } from "../expression-utils";
 import { ParsedRef, SegmentLevel, TriggerRecord } from "../symbols";
@@ -31,7 +31,7 @@ function rootSuggestion(ctx: LintContext, ref: ParsedRef, kind: TargetKind, isVa
     values: kind === "questionvalue", namePath: kind !== "questionvalue",
   }));
   // a nesting mode: the name as written may be in the pool and still reach nothing from here
-  if (!!res && isNameScopeMode(ctx.index) && equalsCI(res.name, ref.segments.slice(0, res.end + 1).map(seg => seg.name).join("."))) return undefined;
+  if (!!res && isNameScopeMode(ctx.index) && isSuggestionAsWritten(ref, res)) return undefined;
   return res;
 }
 

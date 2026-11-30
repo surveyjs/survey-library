@@ -156,6 +156,18 @@ describe("variable/collision (issue #11814)", () => {
       elements: [{ type: "text", name: "tier", valueName: "somethingElse" }],
     }, definitionOptions)).toHaveLength(0);
   });
+  test("a question named after the variable is reported before one whose valueName spells it", () => {
+    [[{ type: "text", name: "q1", valueName: "tier" }, { type: "text", name: "tier" }],
+      [{ type: "text", name: "tier" }, { type: "text", name: "q1", valueName: "Tier" }]].forEach(elements => {
+      const findings = collisions({ elements: elements }, definitionOptions);
+      expect(findings).toHaveLength(1);
+      expect(findings[0].elementName).toBe("tier");
+      expect(findings[0].path).toBe("elements[" + elements.findIndex(el => el.name === "tier") + "].name");
+    });
+    const byValueName = collisions({ elements: [{ type: "text", name: "q1", valueName: "tier" }, { type: "text", name: "q2", valueName: "TIER" }] },
+      definitionOptions);
+    expect(byValueName.map(f => f.elementName)).toEqual(["q1"]);
+  });
   test("the match is case-insensitive", () => {
     const findings = collisions({ elements: [{ type: "text", name: "Tier" }] }, definitionOptions);
     expect(findings).toHaveLength(1);

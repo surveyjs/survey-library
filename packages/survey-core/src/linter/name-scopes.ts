@@ -1,4 +1,5 @@
 import { CIMultiMap, DataScopeRecord, ElementRecord, SurveyIndex } from "./symbols";
+import { getOuterScopes, getOwnerDataScope } from "./data-nesting";
 
 // Scoped names. See "Names Inside a Nesting Container" in docs/design-survey-nested-data.md; the runtime's rule is
 // src/name-scope.ts. The linter's name scope is the data scope (DataScopeRecord). Where the runtime differs, the
@@ -93,32 +94,24 @@ function findInNameScope(scope: DataScopeRecord, name: string, index: SurveyInde
 // then each scope around it. A record goes on to the scopes around its dynamic panel or matrix; the survey ends it.
 export function findFromNameScope(scope: DataScopeRecord, name: string, index: SurveyIndex,
   accepts: (record: ElementRecord) => boolean): ElementRecord | undefined {
-  let current = scope;
-  while(!!current) {
-    const res = findInNameScope(current, name, index, accepts);
-    if (!!res) return res;
-    current = current.kind === "record" ? getRecordNameScope(current.recordOwner, index) : current.parent;
-  }
-  return undefined;
+  let res: ElementRecord;
+  getOuterScopes(scope, index).some(current => !!(res = findInNameScope(current, name, index, accepts)));
+  return res;
 }
 
 // The name scope an owner's name properties start from: a matrix column's is the row, the record it writes into.
 export function getOwnerNameScope(owner: ElementRecord | undefined, index: SurveyIndex): DataScopeRecord {
-  let current = owner;
-  while(!!current) {
-    if (current.kind === "column" && !!current.parent && !!current.parent.recordScope) return current.parent.recordScope;
-    if (!!current.dataScope) return current.dataScope;
-    current = current.parent;
-  }
-  return index.rootScope;
+  if (!!owner && owner.kind === "column" && !!owner.parent && !!owner.parent.recordScope) return owner.parent.recordScope;
+  return getOwnerDataScope(owner, index);
 }
 
 // The shortest path of names that finds record from scope outwards (getQuestionVariableName's rule, for names):
 // the record's path after the path of an owner around scope, else its path from the survey.
 export function getNamePathFrom(record: ElementRecord, scope: DataScopeRecord, index: SurveyIndex): string {
   const path = getRecordNamePath(record, index);
-  let current = scope;
-  while(!!current) {
+  const scopes = getOuterScopes(scope, index);
+  for (let i = 0; i < scopes.length; i++) {
+    const current = scopes[i];
     const owner = current.kind === "survey" ? undefined
       : current.kind === "record" ? current.recordOwner : current.containers[0];
     const prefix = !owner ? "" : getRecordNamePath(owner, index) + ".";
@@ -127,7 +120,6 @@ export function getNamePathFrom(record: ElementRecord, scope: DataScopeRecord, i
       // an element of that path nearer to scope would answer first
       if (findFromNameScope(scope, rest, index, () => true) === record) return rest;
     }
-    current = current.kind === "record" ? getRecordNameScope(current.recordOwner, index) : current.parent;
   }
   return path;
 }

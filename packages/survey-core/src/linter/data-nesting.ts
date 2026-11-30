@@ -77,6 +77,18 @@ export function getOwnerDataScope(owner: ElementRecord | undefined, index: Surve
   return index.rootScope;
 }
 
+// The scope chain from start outwards, start first and the survey data last: an object goes on to the object or the
+// root around it, a record to the scope of its dynamic panel or matrix.
+export function getOuterScopes(start: DataScopeRecord, index: SurveyIndex): Array<DataScopeRecord> {
+  const res: Array<DataScopeRecord> = [];
+  let scope = start;
+  while(!!scope) {
+    res.push(scope);
+    scope = scope.kind === "record" ? getOwnerDataScope(scope.recordOwner, index) : scope.parent;
+  }
+  return res;
+}
+
 // An element that writes inside a nesting container's object rather than a key of the survey data (or
 // of a record, which is a root of its own).
 export function isInNestedObject(record: ElementRecord): boolean {

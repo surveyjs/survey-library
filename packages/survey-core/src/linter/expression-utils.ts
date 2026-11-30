@@ -11,8 +11,8 @@ import {
   ITEM_FIELD_TYPE, SCOPE_INDEX_VARIABLE_TYPE, SCOPE_ROW_VALUE_TYPE,
 } from "./symbols";
 import { getDataKey, getFrameItemFields, getFrameNames, getItemFields, getRowFields, getTotalFields, isOwnField } from "./record-fields";
-import { findContainerOfScope, getContainerNestingKind, getDataContainer, getNestedScope, getOwnerDataScope, isInNestedObject,
-  isInsideRecordScope } from "./data-nesting";
+import { findContainerOfScope, getContainerNestingKind, getDataContainer, getNestedScope, getOuterScopes, getOwnerDataScope,
+  isInNestedObject, isInsideRecordScope } from "./data-nesting";
 import { findFromNameScope, getNamePathFrom, getNameScopeLabel, getOwnerNameScope, isNameScopeMode } from "./name-scopes";
 import { findDefinitionFieldByKey, getDefinitionFieldPaths, isUnknownDefinitionPath } from "./definition-variables";
 import { isMatrixDropdown } from "./metadata";
@@ -108,6 +108,11 @@ export function splitRefSegments(name: string): Array<ParsedRefSegment> {
 function findDottedName(segments: Array<ParsedRefSegment>, start: number,
   isKnown: (name: string) => boolean): number {
   return findNameByPath(segments, start, true, isKnown);
+}
+
+// The dotted name segments 0..end spell.
+function joinSegments(segments: Array<ParsedRefSegment>, end: number): string {
+  return segments.slice(0, end + 1).map(seg => seg.name).join(".");
 }
 
 function findFrame<T extends ScopeFrame>(scope: Array<ScopeFrame>, kind: T["kind"]): T | undefined {
@@ -250,17 +255,7 @@ function getSurveyDataPath(record: ElementRecord): Array<string> | undefined {
 // The objects of the survey data a site reads a bare name in, innermost first, ending with the survey data: a
 // record is skipped (its own keys are reached through {panel.x} / {row.x}), and so are the objects inside it.
 function getSiteSurveyScopes(site: { owner?: ElementRecord }, index: SurveyIndex): Array<DataScopeRecord> {
-  const res: Array<DataScopeRecord> = [];
-  let scope = getOwnerDataScope(site.owner, index);
-  while(!!scope) {
-    if (scope.kind === "record") {
-      scope = getOwnerDataScope(scope.recordOwner, index);
-      continue;
-    }
-    if (!isInsideRecordScope(scope)) res.push(scope);
-    scope = scope.parent;
-  }
-  return res;
+  return getOuterScopes(getOwnerDataScope(site.owner, index), index).filter(scope => !isInsideRecordScope(scope));
 }
 
 interface ScopedSuggestion {
@@ -277,7 +272,7 @@ interface ScopedSuggestion {
 function findScopedTarget(ref: ParsedRef, index: SurveyIndex, namePath: boolean):
   { target: ElementRecord, end: number, written: string, suffix: string } | undefined {
   for (let end = ref.segments.length - 1; end >= 0; end--) {
-    const written = ref.segments.slice(0, end + 1).map(seg => seg.name).join(".");
+    const written = joinSegments(ref.segments, end);
     const target = getOnlyQuestionNamed(written, index);
     if (!!target) return { target: target, end: end, written: written, suffix: "" };
   }
@@ -300,15 +295,12 @@ function getScopedSuggestion(ref: ParsedRef, site: { owner?: ElementRecord, scop
   const found = findScopedTarget(ref, index, flags.target === "namePath");
   if (!found) return undefined;
   const { target, end, written, suffix } = found;
-  // of the containers sharing the object, the one that holds the target
-  const container = getDataContainer(target);
-  const scopeOwner = target.dataScope.kind === "survey" ? "the survey" : getNameScopeLabel(target.dataScope, container);
   if (flags.target === "namePath") {
     const path = getNamePathFrom(target, getOwnerNameScope(flags.from, index), index);
     if (equalsCI(path, written)) return undefined;
-    return { name: path, end: end, written: written,
-      hint: "\"" + written + "\" is a question of " + scopeOwner + " - from here, write its path \"" + path + "\"." };
+    return { name: path, end: end, written: written, hint: scopedQuestionHint(written, target, "write its path \"" + path + "\".") };
   }
+  const container = getDataContainer(target);
   const path = getSurveyDataPath(target);
   if (!path) return undefined;
   const scopes = getSiteSurveyScopes(site, index);
@@ -324,9 +316,17 @@ function getScopedSuggestion(ref: ParsedRef, site: { owner?: ElementRecord, scop
     const reached = scopes.indexOf(target.dataScope) > -1 && (!container || findContainerOfScope(site.owner, target.dataScope) === container);
     return { name: name, end: end, written: written, hint: reached
       ? "\"" + written + "\" is the name of a question whose data key is \"" + getDataKey(target) + "\" - reference it as {" + name + "}."
-      : "\"" + written + "\" is a question of " + scopeOwner + " - from here, reference it as {" + name + "}." };
+      : scopedQuestionHint(written, target, "reference it as {" + name + "}.") };
   }
   return undefined;
+}
+
+// A nesting mode: the hint for a name that reaches no question from here but is the name of target in another name
+// scope. Of the containers sharing an object, it names the one that holds target.
+function scopedQuestionHint(written: string, target: ElementRecord, howToWrite: string): string {
+  const scope = target.dataScope;
+  const owner = scope.kind === "survey" ? "the survey" : getNameScopeLabel(scope, getDataContainer(target));
+  return "\"" + written + "\" is a question of " + owner + " - from here, " + howToWrite;
 }
 
 export interface NameCandidateFilter {
@@ -408,6 +408,12 @@ export function suggestForSegments(segments: Array<ParsedRefSegment>, start: num
 
 export function suggestForRef(ref: ParsedRef, pool: Array<string>): RefSuggestion | undefined {
   return suggestForSegments(ref.segments, 0, pool);
+}
+
+// Whether a suggestion spells the segments it replaces as written. In a nesting mode the name as written may be in
+// the pool and still reach nothing from here, so the caller drops such a suggestion.
+export function isSuggestionAsWritten(ref: ParsedRef, suggestion: RefSuggestion): boolean {
+  return equalsCI(suggestion.name, joinSegments(ref.segments, suggestion.end));
 }
 
 function setSuggestion(ref: ParsedRef, suggestion: RefSuggestion | undefined): void {
@@ -693,36 +699,79 @@ function resolveInRecordObject(ref: ParsedRef, start: number, fields: Array<Elem
   if (objects.length === 0 || start >= ref.segments.length) return undefined;
   return resolveInRecordObjects(ref, start, objects, lintSettings);
 }
+
+// The steps of the runtime's order inside the objects on one key (PanelDataScopeValueGetterContext), shared by
+// resolveInRecordObjects, resolveInDataScope and getRecordObjectPathRecord. A step looks a name up from segment start
+// on, longest name first, in every object on the key: the runtime merges objects whose keys differ in letter case
+// only.
+
+// Only the keys of the containers whose own keys answer (resolveInDataScope); unset, every key answers.
+type IsOwnRecord = (record: ElementRecord) => boolean;
+
+// owners: the containers whose own keys answer; unset, every container on the key.
+function getOwnFilter(owners: Array<ElementRecord> | undefined): IsOwnRecord | undefined {
+  return !!owners ? record => owners.indexOf(getDataContainer(record)) > -1 : undefined;
+}
+
+// The question the name names, and the last segment the name spans. valued: a question that stores a value, else a
+// display-only one (html, image).
+function findQuestionStep(segments: Array<ParsedRefSegment>, start: number, scopes: Array<DataScopeRecord>, valued: boolean,
+  isOwn?: IsOwnRecord): { end: number, question: ElementRecord } | undefined {
+  let question: ElementRecord;
+  const end = findDottedName(segments, start, name => {
+    question = undefined;
+    scopes.some(scope => !!(question = scope.questions.get(name).filter(rec => isValueQuestion(rec) === valued && (!isOwn || isOwn(rec)))[0]));
+    return !!question;
+  });
+  return end > -1 ? { end: end, question: question } : undefined;
+}
+
+// The objects the key names, merged across the objects on one key, and the last segment the key spans.
+function findChildrenStep(segments: Array<ParsedRefSegment>, start: number, scopes: Array<DataScopeRecord>,
+  isOwn?: IsOwnRecord): { end: number, children: Array<DataScopeRecord> } | undefined {
+  let children: Array<DataScopeRecord> = [];
+  const end = findDottedName(segments, start, name => {
+    children = [];
+    scopes.forEach(scope => children.push(...scope.children.get(name).filter(child => !isOwn || child.containers.some(isOwn))));
+    return children.length > 0;
+  });
+  return end > -1 ? { end: end, children: children } : undefined;
+}
+
+// The matrix whose totals key the name is: only a matrix with rows of columns writes one. No isOwn: only a path
+// from the survey data reaches a totals key, and it has no owners.
+function findTotalsMatrix(name: string, scopes: Array<DataScopeRecord>, lintSettings: ILintResolvedSettings): ElementRecord | undefined {
+  const base = stripTotalsSuffix(name, lintSettings);
+  if (base === undefined) return undefined;
+  let matrix: ElementRecord;
+  scopes.some(scope => !!(matrix = scope.questions.get(base).filter(rec => isMatrixWithTotals(rec))[0]));
+  return matrix;
+}
+
+// Whether the name is the comment key of a question in the objects.
+function hasCommentKey(name: string, scopes: Array<DataScopeRecord>, lintSettings: ILintResolvedSettings,
+  isOwn?: IsOwnRecord): boolean {
+  const base = stripCommentSuffix(name, lintSettings);
+  return base !== undefined && scopes.some(scope => scope.questions.get(base).some(rec => !isOwn || isOwn(rec)));
+}
+
 // The runtime's order: a question by value name, an object by key, a display-only question, a totals key, a comment.
 function resolveInRecordObjects(ref: ParsedRef, start: number, objects: Array<DataScopeRecord>,
   lintSettings: ILintResolvedSettings): RecordObjectUnknown | undefined {
   const segments = ref.segments;
-  let question: ElementRecord;
-  const findQuestion = (valued: boolean): number => findDottedName(segments, start, name => {
-    question = undefined;
-    objects.some(obj => !!(question = obj.questions.get(name).filter(rec => isValueQuestion(rec) === valued)[0]));
-    return !!question;
-  });
-  let qEnd = findQuestion(true);
-  if (qEnd > -1) return resolveRecordObjectQuestion(ref, qEnd, question, lintSettings);
-  let children: Array<DataScopeRecord> = [];
-  const cEnd = findDottedName(segments, start, name => {
-    children = [];
-    objects.forEach(obj => children.push(...obj.children.get(name)));
-    return children.length > 0;
-  });
-  if (cEnd > -1) {
-    ref.resolvedTo = children[0].valueRecord;
-    return cEnd < segments.length - 1 ? resolveInRecordObjects(ref, cEnd + 1, children, lintSettings) : undefined;
+  const valued = findQuestionStep(segments, start, objects, true);
+  if (!!valued) return resolveRecordObjectQuestion(ref, valued.end, valued.question, lintSettings);
+  const child = findChildrenStep(segments, start, objects);
+  if (!!child) {
+    ref.resolvedTo = child.children[0].valueRecord;
+    return child.end < segments.length - 1 ? resolveInRecordObjects(ref, child.end + 1, child.children, lintSettings) : undefined;
   }
   // a display-only question (html, image) stores nothing: a container key answers before it
-  qEnd = findQuestion(false);
-  if (qEnd > -1) return resolveRecordObjectQuestion(ref, qEnd, question, lintSettings);
+  const display = findQuestionStep(segments, start, objects, false);
+  if (!!display) return resolveRecordObjectQuestion(ref, display.end, display.question, lintSettings);
   // the runtime stores a matrix's total row in the object once a cell of the matrix changes, and reads it
   // as raw data of the object: resolvedTo stays unset, nothing types a total
-  const totalsBase = stripTotalsSuffix(segments[start].name, lintSettings);
-  let matrix: ElementRecord;
-  if (totalsBase !== undefined) objects.some(obj => !!(matrix = obj.questions.get(totalsBase).filter(rec => isMatrixWithTotals(rec))[0]));
+  const matrix = findTotalsMatrix(segments[start].name, objects, lintSettings);
   if (!!matrix) {
     ref.resolvedTo = undefined;
     const totals = getTotalFields(matrix);
@@ -731,8 +780,7 @@ function resolveInRecordObjects(ref: ParsedRef, start: number, objects: Array<Da
     }
     return undefined;
   }
-  const commentBase = segments.length === start + 1 ? stripCommentSuffix(segments[start].name, lintSettings) : undefined;
-  if (commentBase !== undefined && objects.some(obj => obj.questions.has(commentBase))) {
+  if (segments.length === start + 1 && hasCommentKey(segments[start].name, objects, lintSettings)) {
     ref.resolvedTo = undefined;
     ref.resolvedKind = "comment";
     return undefined;
@@ -949,63 +997,48 @@ function tryResolveArrayItem(ref: ParsedRef, scope: Array<ScopeFrame>, settings:
 function resolveInDataScope(ref: ParsedRef, start: number, scopes: Array<DataScopeRecord>, index: SurveyIndex,
   flags: { childrenOnly?: boolean, fromRoot?: boolean, owners?: Array<ElementRecord> }): boolean {
   const segments = ref.segments;
-  const owners = flags.owners;
-  const isOwn = (record: ElementRecord): boolean => !owners || owners.indexOf(getDataContainer(record)) > -1;
-  const fold = (end: number) => foldRootSegments(ref, end, segments.slice(0, end + 1).map(seg => seg.name).join("."));
-  // a display-only question (html, image) stores nothing: a container key answers before it
-  const resolveQuestion = (valued: boolean): boolean => {
-    let question: ElementRecord;
-    const qEnd = findDottedName(segments, start, name => {
-      question = undefined;
-      scopes.some(scope => !!(question = scope.questions.get(name).filter(rec => isValueQuestion(rec) === valued && isOwn(rec))[0]));
-      return !!question;
-    });
-    if (qEnd < 0) return false;
-    fold(qEnd);
+  const isOwn = getOwnFilter(flags.owners);
+  const fold = (end: number) => foldRootSegments(ref, end, joinSegments(segments, end));
+  const resolveQuestion = (step: { end: number, question: ElementRecord } | undefined): boolean => {
+    if (!step) return false;
+    fold(step.end);
     ref.status = "resolved";
-    ref.resolvedTo = question;
+    ref.resolvedTo = step.question;
     ref.resolvedKind = "element";
-    validateElementSubPath(ref, question, index.settings);
+    validateElementSubPath(ref, step.question, index.settings);
     return true;
   };
-  if (!flags.childrenOnly && resolveQuestion(true)) return true;
+  if (!flags.childrenOnly && resolveQuestion(findQuestionStep(segments, start, scopes, true, isOwn))) return true;
   // the runtime matches container keys ignoring case, and merges the objects of keys that differ in case
-  let children: Array<DataScopeRecord> = [];
-  let innerOwners: Array<ElementRecord>;
-  const cEnd = findDottedName(segments, start, name => {
-    children = [];
-    innerOwners = !!owners ? [] : undefined;
-    scopes.forEach(scope => scope.children.get(name).forEach(child => {
-      const own = child.containers.filter(isOwn);
-      if (own.length === 0) return;
-      children.push(child);
-      if (!!innerOwners) innerOwners.push(...own);
-    }));
-    return children.length > 0;
-  });
-  if (cEnd > -1) {
-    if (cEnd === segments.length - 1) {
-      fold(cEnd);
+  const child = findChildrenStep(segments, start, scopes, isOwn);
+  if (!!child) {
+    const children = child.children;
+    if (child.end === segments.length - 1) {
+      fold(child.end);
       ref.status = "resolved";
       ref.resolvedTo = children[0].valueRecord;
       ref.resolvedKind = "element";
       return true;
     }
-    if (resolveInDataScope(ref, cEnd + 1, children, index, { fromRoot: flags.fromRoot, owners: innerOwners })) return true;
-    fold(cEnd);
+    let innerOwners: Array<ElementRecord>;
+    if (!!isOwn) {
+      innerOwners = [];
+      children.forEach(inner => innerOwners.push(...inner.containers.filter(isOwn)));
+    }
+    if (resolveInDataScope(ref, child.end + 1, children, index, { fromRoot: flags.fromRoot, owners: innerOwners })) return true;
+    fold(child.end);
     ref.resolvedTo = children[0].valueRecord;
     let names: Array<string> = [];
-    children.forEach(child => names = names.concat(getDataScopeNames(child, innerOwners)));
+    children.forEach(inner => names = names.concat(getDataScopeNames(inner, innerOwners)));
     markUnknownSegment(ref, 1, names, "field");
     return true;
   }
   if (flags.childrenOnly) return false;
-  if (resolveQuestion(false)) return true;
+  // a display-only question (html, image) stores nothing: a container key answers before it
+  if (resolveQuestion(findQuestionStep(segments, start, scopes, false, isOwn))) return true;
   if (flags.fromRoot && resolveTotalsInDataScope(ref, start, scopes, index)) return true;
   if (segments.length !== start + 1) return false;
-  const name = segments[start].name;
-  const commentBase = stripCommentSuffix(name, index.settings);
-  if (commentBase !== undefined && scopes.some(scope => scope.questions.get(commentBase).some(isOwn))) {
+  if (hasCommentKey(segments[start].name, scopes, index.settings, isOwn)) {
     fold(start);
     ref.status = "resolved";
     ref.resolvedKind = "comment";
@@ -1021,8 +1054,8 @@ export function isValueQuestion(record: ElementRecord): boolean {
 
 // owners: only the keys these containers hold (resolveInDataScope)
 function getDataScopeNames(scope: DataScopeRecord, owners?: Array<ElementRecord>): Array<string> {
-  if (!owners) return scope.questions.names().concat(scope.children.names());
-  const isOwn = (record: ElementRecord): boolean => owners.indexOf(getDataContainer(record)) > -1;
+  const isOwn = getOwnFilter(owners);
+  if (!isOwn) return scope.questions.names().concat(scope.children.names());
   return scope.questions.names().filter(name => scope.questions.get(name).some(isOwn))
     .concat(scope.children.names().filter(name => scope.children.get(name).some(child => child.containers.some(isOwn))));
 }
@@ -1034,12 +1067,9 @@ function isMatrixWithTotals(record: ElementRecord): boolean {
 
 // A matrix's totals key inside a container's object ({address.m-total.c}): only a matrix writes one.
 function resolveTotalsInDataScope(ref: ParsedRef, start: number, scopes: Array<DataScopeRecord>, index: SurveyIndex): boolean {
-  const base = stripTotalsSuffix(ref.segments[start].name, index.settings);
-  if (base === undefined) return false;
-  let record: ElementRecord;
-  scopes.some(scope => !!(record = scope.questions.get(base).filter(rec => isMatrixWithTotals(rec))[0]));
+  const record = findTotalsMatrix(ref.segments[start].name, scopes, index.settings);
   if (!record) return false;
-  foldRootSegments(ref, start, ref.segments.slice(0, start + 1).map(seg => seg.name).join("."));
+  foldRootSegments(ref, start, joinSegments(ref.segments, start));
   ref.status = "resolved";
   ref.resolvedTo = record;
   ref.resolvedKind = "element";
@@ -1056,18 +1086,12 @@ function resolveTotalsInDataScope(ref: ParsedRef, start: number, scopes: Array<D
 // {row.x}, and the search goes on in the objects around the dynamic panel or the matrix. Each object answers
 // with the keys of the site's own container only: another container on the same key is reached by the path.
 function resolveInSiteDataScopes(ref: ParsedRef, site: { owner?: ElementRecord }, index: SurveyIndex): boolean {
-  let scope = getOwnerDataScope(site.owner, index);
-  while(!!scope) {
-    if (scope.kind === "record") {
-      scope = getOwnerDataScope(scope.recordOwner, index);
-      continue;
-    }
-    if (scope.kind === "survey") return false;
+  // the objects only: the survey data comes last, through the root stages
+  return getOuterScopes(getOwnerDataScope(site.owner, index), index).some(scope => {
+    if (scope.kind !== "object") return false;
     const container = findContainerOfScope(site.owner, scope);
-    if (resolveInDataScope(ref, 0, [scope], index, { owners: !!container ? [container] : undefined })) return true;
-    scope = scope.parent;
-  }
-  return false;
+    return resolveInDataScope(ref, 0, [scope], index, { owners: !!container ? [container] : undefined });
+  });
 }
 
 // A multiple text item's expressions run in the survey data (walkMultipleTextItems), so a key of the objects
@@ -1075,16 +1099,18 @@ function resolveInSiteDataScopes(ref: ParsedRef, site: { owner?: ElementRecord }
 // the record's index, so there is none.
 function getItemDataPath(root: string, owner: ElementRecord | undefined, index: SurveyIndex): string | undefined {
   if (!owner || owner.kind !== "multipletextitem") return undefined;
+  const scopes = getOuterScopes(getOwnerDataScope(owner.parent, index), index);
+  if (scopes.some(scope => scope.kind === "record")) return undefined;
   let res: string;
-  let scope = getOwnerDataScope(owner.parent, index);
-  while(scope.kind === "object") {
+  scopes.some(scope => {
+    if (scope.kind !== "object") return false;
     const question = scope.questions.get(root)[0];
     const child = scope.children.get(root)[0];
     const key = !!question ? getDataKey(question) : (!!child ? child.key : "");
-    if (!res && !!key) res = scope.path.concat([key]).join(".");
-    scope = scope.parent;
-  }
-  return scope.kind === "survey" ? res : undefined;
+    if (!!key) res = scope.path.concat([key]).join(".");
+    return !!key;
+  });
+  return res;
 }
 
 // The hint for a name that is a valueName of a panel or a page that stores nothing under it: with
@@ -1270,7 +1296,7 @@ function classifyRefCore(raw: string, site: { owner?: ElementRecord, scope: Arra
       if (!nameOnly) pool.push(...getDefinitionFieldPaths(index));
       const suggestion = suggestForRef(ref, pool);
       // a nesting mode: the name the reference was written with may be in the pool and still not reach anything here
-      if (!scoped || !suggestion || !equalsCI(suggestion.name, ref.segments.slice(0, suggestion.end + 1).map(seg => seg.name).join("."))) {
+      if (!scoped || !suggestion || !isSuggestionAsWritten(ref, suggestion)) {
         setSuggestion(ref, suggestion);
       }
     }
@@ -1427,20 +1453,12 @@ function getRecordObjectPathRecord(record: ElementRecord, segments: Array<Parsed
   });
   const last = segments.length - 1;
   while(end > -1 && end < last) {
-    let question: ElementRecord;
-    const qEnd = findDottedName(segments, end + 1, name => {
-      question = undefined;
-      objects.some(obj => !!(question = obj.questions.get(name).filter(rec => isValueQuestion(rec))[0]));
-      return !!question;
-    });
-    if (qEnd > -1) return qEnd === last ? question : undefined;
-    let children: Array<DataScopeRecord> = [];
-    end = findDottedName(segments, end + 1, name => {
-      children = [];
-      objects.forEach(obj => children.push(...obj.children.get(name)));
-      return children.length > 0;
-    });
-    objects = children;
+    const valued = findQuestionStep(segments, end + 1, objects, true);
+    if (!!valued) return valued.end === last ? valued.question : undefined;
+    const child = findChildrenStep(segments, end + 1, objects);
+    if (!child) return undefined;
+    end = child.end;
+    objects = child.children;
   }
   return undefined;
 }
@@ -1824,8 +1842,7 @@ export function resolveCarryForwardSource(sourceName: string, owner: ElementReco
   if (!target) return {};
   const path = getNamePathFrom(target, from, index);
   if (equalsCI(path, sourceName)) return {};
-  const scopeOwner = target.dataScope.kind === "survey" ? "the survey" : getNameScopeLabel(target.dataScope, getDataContainer(target));
-  return { suggestion: path, hint: "\"" + target.name + "\" is a question of " + scopeOwner + " - from here, write its path \"" + path + "\"." };
+  return { suggestion: path, hint: scopedQuestionHint(target.name, target, "write its path \"" + path + "\".") };
 }
 
 export interface VariableComparison {

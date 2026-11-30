@@ -391,8 +391,9 @@ describe("SurveyVariablePresets with a nested definition", () => {
     expect(presets.getVariablePaths()).toEqual(["page1.users.tier", "page1.users.name", "page1.role"]);
     expect(presets.getVariableElement("page1").getType()).toBe("page");
     expect(presets.getVariableQuestion("page1.users.tier").name).toBe("tier");
-    const res = presets.validateVariables({ page1: { users: { tier: "gold" }, role: "a" } });
-    expect(res).toEqual({ unknownVariables: [], errors: [], isValid: true });
+    const variables = { page1: { users: { tier: "gold" }, role: "a" } };
+    const res = presets.validateVariables(variables);
+    expect(res).toEqual({ unknownVariables: [], variablesToApply: variables, errors: [], isValid: true });
     presets.dispose();
   });
   test("\"none\": the definition is flat, as today", () => {
@@ -435,7 +436,8 @@ describe("SurveyVariablePresets with a nested definition", () => {
     expect(presets.hasVariable("a.b")).toBe(false);
     expect(presets.getVariableQuestion("a.b")).toBeUndefined();
     expect(presets.getDottedKeyElements().map(el => el.name)).toEqual(["q2", "c.d"]);
-    expect(presets.validateVariables({ q1: 1, "a.b": 2 })).toEqual({ unknownVariables: ["a.b"], errors: [], isValid: false });
+    expect(presets.validateVariables({ q1: 1, "a.b": 2 })).toEqual(
+      { unknownVariables: ["a.b"], variablesToApply: { q1: 1 }, errors: [], isValid: false });
     presets.dispose();
   });
   test("no definition and a disposed companion have no paths", () => {
@@ -462,7 +464,7 @@ describe("SurveyVariablePresets with a nested definition", () => {
     { title: "an unknown inner key is a path in the input's spelling", variables: { Users: { Tier: "gold", Nope: 1 }, other: 2 },
       expected: { unknownVariables: ["Users.Nope", "other"] } },
     { title: "a string for an object variable is one error", variables: { users: "gold", role: "a" },
-      expected: { unknownVariables: [], errors: [incorrect()], isValid: false } },
+      expected: { unknownVariables: [], variablesToApply: { users: "gold", role: "a" }, errors: [incorrect()], isValid: false } },
     { title: "a number for an object variable is one error", variables: { users: 5, role: "a" },
       expected: { unknownVariables: [], errors: [incorrect()], isValid: false } },
     { title: "an array for an object variable is one error", variables: { users: ["gold"], role: "a" },
@@ -495,6 +497,62 @@ describe("SurveyVariablePresets with a nested definition", () => {
     expect(res.errors).toEqual([{ variable: "page.users.tier", question: "tier", errors: ["Response required."] }]);
     presets.dispose();
   });
+  test("variablesToApply: the input without its unknown keys, in the input's spelling", () => {
+    const presets = create(nestedDefinition("auto"));
+    const variables: any = { Users: { Tier: "gold", Nope: 1 }, other: 2, role: "a" };
+    const res = presets.validateVariables(variables);
+    expect(res.unknownVariables).toEqual(["Users.Nope", "other"]);
+    expect(res.variablesToApply).toEqual({ Users: { Tier: "gold" }, role: "a" });
+    expect(Object.keys(res.variablesToApply), "the input's order").toEqual(["Users", "role"]);
+    expect(Object.getPrototypeOf(res.variablesToApply), "a copy has no prototype").toBeNull();
+    expect(Object.getPrototypeOf(res.variablesToApply.Users)).toBeNull();
+    expect(variables, "the input is not changed").toEqual({ Users: { Tier: "gold", Nope: 1 }, other: 2, role: "a" });
+    const clean = { users: { tier: "gold" }, role: "a" };
+    expect(presets.validateVariables(clean).variablesToApply, "nothing unknown: the input itself").toBe(clean);
+    const withNaN = { users: { tier: NaN }, role: NaN };
+    expect(presets.validateVariables(withNaN).variablesToApply, "a NaN value is unchanged").toBe(withNaN);
+    presets.dispose();
+  });
+  test("variablesToApply: a non-object argument is returned as it is", () => {
+    const presets = create(nestedDefinition("auto"));
+    [undefined, null, 5, "x", ["a"]].forEach(variables => {
+      expect(presets.validateVariables(variables).variablesToApply).toBe(variables);
+    });
+    presets.dispose();
+  });
+  test("variablesToApply: a dotted root key spelling a field's path goes, the field stays", () => {
+    const presets = create(nestedDefinition("auto"));
+    const variables: any = { "users.tier": "silver", users: { tier: "gold" } };
+    const res = presets.validateVariables(variables);
+    expect(res.unknownVariables).toEqual(["users.tier"]);
+    expect(res.variablesToApply).toEqual({ users: { tier: "gold" } });
+    expect(res.variablesToApply.users).toBe(variables.users);
+    presets.dispose();
+  });
+  test("variablesToApply: a question's object value is kept whole, an unknown-looking key included", () => {
+    const presets = create({ dataNesting: "auto", elements: [
+      { type: "multipletext", name: "users", items: [{ name: "tier" }] },
+      { type: "panel", name: "p", valueName: "page", elements: [
+        { type: "paneldynamic", name: "sites", templateElements: [{ type: "text", name: "city" }] }] }] });
+    const variables: any = { users: { tier: "gold", nope: 1 }, page: { sites: [{ city: "Oslo", nope: 2 }] } };
+    const res = presets.validateVariables(variables);
+    expect(res.unknownVariables).toEqual([]);
+    expect(res.variablesToApply).toBe(variables);
+    presets.dispose();
+  });
+  test("variablesToApply: an unknown key two levels down", () => {
+    const presets = create({ dataNesting: "auto", pages: [{ name: "p1", valueName: "page", elements: [
+      { type: "panel", name: "user", valueName: "users", elements: [{ type: "text", name: "tier" }] },
+      { type: "panel", name: "addr", valueName: "address", elements: [{ type: "text", name: "city" }] },
+      { type: "text", name: "role" }] }] });
+    const variables: any = { page: { users: { tier: "x", nope: 1 }, address: { city: "Oslo" }, role: "a" } };
+    const res = presets.validateVariables(variables);
+    expect(res.unknownVariables).toEqual(["page.users.nope"]);
+    expect(res.variablesToApply).toEqual({ page: { users: { tier: "x" }, address: { city: "Oslo" }, role: "a" } });
+    expect(res.variablesToApply.page.address, "a sibling that lost no key is the caller's own").toBe(variables.page.address);
+    expect(variables.page.users, "the input is not changed").toEqual({ tier: "x", nope: 1 });
+    presets.dispose();
+  });
   test("N5: a dynamic panel is one variable; inside a nesting panel it is one path", () => {
     const presets = create({ dataNesting: "auto", elements: [
       { type: "paneldynamic", name: "sites", templateElements: [{ type: "text", name: "city" },
@@ -506,8 +564,9 @@ describe("SurveyVariablePresets with a nested definition", () => {
     expect(presets.hasVariable("sites.city")).toBe(false);
     expect(presets.hasVariable("sites.address")).toBe(false);
     expect(presets.getVariableQuestion("users.items").name).toBe("items");
-    const res = presets.validateVariables({ sites: [{ city: "Oslo", address: { street: "Main" } }], users: { items: [{ item: "a" }] } });
-    expect(res).toEqual({ unknownVariables: [], errors: [], isValid: true });
+    const variables = { sites: [{ city: "Oslo", address: { street: "Main" } }], users: { items: [{ item: "a" }] } };
+    const res = presets.validateVariables(variables);
+    expect(res).toEqual({ unknownVariables: [], variablesToApply: variables, errors: [], isValid: true });
     presets.dispose();
   });
   test("D4: two containers with one key are one variable with the leaves of both", () => {
@@ -539,8 +598,9 @@ describe("SurveyVariablePresets with a nested definition", () => {
     expect(presets.getDottedKeyElements().map(el => el.name)).toEqual(["q1", "xy"]);
     // an input key is never split, and a required question under a dotted key reports nothing
     expect(presets.validateVariables({ users: { "A.B": "x", a: "y" } })).toEqual(
-      { unknownVariables: ["users.A.B"], errors: [], isValid: false });
-    expect(presets.validateVariables({ users: { a: "y" } })).toEqual({ unknownVariables: [], errors: [], isValid: true });
+      { unknownVariables: ["users.A.B"], variablesToApply: { users: { a: "y" } }, errors: [], isValid: false });
+    const variables = { users: { a: "y" } };
+    expect(presets.validateVariables(variables)).toEqual({ unknownVariables: [], variablesToApply: variables, errors: [], isValid: true });
     presets.dispose();
     expect(presets.getDottedKeyElements()).toEqual([]);
   });

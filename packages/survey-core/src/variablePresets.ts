@@ -41,6 +41,10 @@ export interface ISurveyVariableValidationResult {
   // keys of the checked object that are no variable of the definition, and keys inside an object variable that it
   // does not declare, as paths ("users.nope"); in input order and spelling
   unknownVariables: Array<string>;
+  // the checked object without the keys listed in unknownVariables, in the input's spelling: what a host applies.
+  // An object is a copy only when a key at or below it was removed, otherwise it is the caller's own; a non-object
+  // argument is passed through as it is.
+  variablesToApply?: any;
   errors: Array<ISurveyVariableError>;
   isValid: boolean;
 }
@@ -54,6 +58,11 @@ interface IVariableNode {
   container?: SurveyElement;
   // lower-cased key -> node; Object.create(null), as the root table
   children: { [key: string]: IVariableNode };
+}
+// One input value as the model is given it (data, the definition's spelling) and as the host applies it (known).
+interface IMappedValue {
+  data: any;
+  known: any;
 }
 
 // The runtime companion of the container above: it builds the definition model, derives the variable
@@ -141,15 +150,16 @@ export class SurveyVariablePresets {
     return undefined;
   }
   public validateVariables(variables: any): ISurveyVariableValidationResult {
-    const res: ISurveyVariableValidationResult = { unknownVariables: [], errors: [], isValid: true };
+    const res: ISurveyVariableValidationResult = { unknownVariables: [], variablesToApply: variables, errors: [], isValid: true };
     // A non-object argument is nothing to check, not something wrong: a test or a preset that carries
     // no variables validates clean.
     if (this.isRecord(variables)) {
       const invalidNodes: Array<IVariableNode> = [];
-      const data = this.mapRecord(variables, this.getRoot(), "", res, invalidNodes);
+      const mapped = this.mapRecord(variables, this.getRoot(), "", res, invalidNodes);
+      res.variablesToApply = mapped.known;
       const model = this.getModel();
       if (!!model) {
-        this.assignData(model, data);
+        this.assignData(model, mapped.data);
         // fireCallback must be true: Question.validateElementCore assigns this.errors only under that
         // flag, so with false every question reads as clean afterwards. Asynchronous validators of the
         // definition are not awaited - the synchronous verdict is what a preset check reports.
@@ -309,35 +319,44 @@ export class SurveyVariablePresets {
   // case-sensitive, so { Users: { Tier: "gold" } } as written would leave the question "tier" empty while the
   // runtime reads {users.tier} from it. Of two input keys differing only by case the last in input order wins. An
   // input key is a literal key, never a path: "users.tier" is unknown, since no variable key holds a dot.
+  // The same walk gives the input without its unknown keys (known, in the input's spelling): an object is copied only
+  // when a key at or below it is unknown, and a copy has no prototype, so that an input key "__proto__" stays a key.
   private mapRecord(values: any, parent: IVariableNode, prefix: string,
-    res: ISurveyVariableValidationResult, invalidNodes: Array<IVariableNode>): any {
+    res: ISurveyVariableValidationResult, invalidNodes: Array<IVariableNode>): IMappedValue {
     const data: any = {};
+    const known: any = Object.create(null);
+    let isKnownChanged = false;
     Object.keys(values).forEach(key => {
       const node = parent.children[key.toLowerCase()];
       if (!node) {
         // in the input's spelling at every level, so that a consumer can address the key it was given
         res.unknownVariables.push(prefix + key);
+        isKnownChanged = true;
         return;
       }
-      data[node.key] = this.mapValue(values[key], node, prefix + key, res, invalidNodes);
+      const mapped = this.mapValue(values[key], node, prefix + key, res, invalidNodes);
+      data[node.key] = mapped.data;
+      known[key] = mapped.known;
+      // Object.is, not !==: a NaN value is unchanged and must not make a copy
+      if (!Object.is(mapped.known, values[key])) isKnownChanged = true;
     });
-    return data;
+    return { data: data, known: isKnownChanged ? known : values };
   }
   private mapValue(value: any, node: IVariableNode, inputPath: string,
-    res: ISurveyVariableValidationResult, invalidNodes: Array<IVariableNode>): any {
+    res: ISurveyVariableValidationResult, invalidNodes: Array<IVariableNode>): IMappedValue {
     // A question owns its value as a whole: a multiple text's or a dynamic panel's object is checked by the question
     // itself. With a nesting container on the same key (allowed at runtime, a linter error) the owner is ambiguous,
     // so the keys are neither respelled nor checked.
-    if (!!node.question || !node.container) return value;
+    if (!!node.question || !node.container) return { data: value, known: value };
     // An absent object variable is no value: its fields validate as empty, a required one included.
-    if (value === undefined || value === null) return value;
+    if (value === undefined || value === null) return { data: value, known: value };
     if (!this.isRecord(value)) {
       // One error on the object variable: its fields stay empty, and collectErrors skips the errors that follow from
       // that (a required field). Made before the data is assigned, so it does not depend on the container's visibility.
       invalidNodes.push(node);
       const error = new IncorrectValueError(null, <any>node.container);
       res.errors.push({ variable: this.getNodePath(node), question: node.container.name, errors: [error.locText.textOrHtml] });
-      return undefined;
+      return { data: undefined, known: value };
     }
     return this.mapRecord(value, node, inputPath + ".", res, invalidNodes);
   }

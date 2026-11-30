@@ -435,6 +435,34 @@ describe("The tester and a nested variable definition", () => {
     expect(record.models[0].getVariableNames()).toEqual(["users"]);
     expect(record.models[0].getVariable("users")).toEqual({ tier: "gold" });
   });
+  test("A question's object value is applied whole, an unknown-looking key included", async () => {
+    const record = factoryRecord();
+    const result = await run(nestedSurvey, {
+      variablePresets: { definition: { elements: [{ type: "multipletext", name: "users", items: [{ name: "tier" }] }] } },
+      variables: { users: { tier: "gold", nope: 1 } },
+      tests: [{ name: "question value", steps: [] }],
+    }, withFactory(record));
+    expect(result.tests[0].status).toEqual("passed");
+    expect(codes(result)).toEqual([]);
+    expect(record.models[0].getVariable("users")).toEqual({ tier: "gold", nope: 1 });
+  });
+  test("An unknown key two levels down is removed; its siblings are applied", async () => {
+    const record = factoryRecord();
+    const variables = { page: { users: { tier: "gold", nope: 1 }, role: "a" }, other: 2 };
+    const result = await run(nestedSurvey, {
+      variablePresets: { definition: { dataNesting: "auto", pages: [{ name: "p1", valueName: "page", elements: [
+        { type: "panel", name: "user", valueName: "users", elements: [{ type: "text", name: "tier" }] },
+        { type: "text", name: "role" }] }] } },
+      variables: variables,
+      tests: [{ name: "two levels", steps: [] }],
+    }, withFactory(record));
+    expect(result.tests[0].status).toEqual("passed");
+    expect(allIssues(result).filter(issue => issue.code === SurveyTestIssueCodes.variableNotDefined)
+      .map(issue => issue.data.name)).toEqual(["page.users.nope", "other"]);
+    expect(record.models[0].getVariableNames()).toEqual(["page"]);
+    expect(record.models[0].getVariable("page")).toEqual({ users: { tier: "gold" }, role: "a" });
+    expect(result.tests[0].variables, "the result says what the case asked for").toEqual(variables);
+  });
   test("A misspelled object variable is suggested by its root name", async () => {
     const result = await run(nestedSurvey, {
       variablePresets: { definition: nestedDefinition },

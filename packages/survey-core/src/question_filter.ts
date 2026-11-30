@@ -75,9 +75,15 @@ function toFilterObjects(val: Array<any>, className: string): Array<any> {
     return obj;
   });
 }
-// The Filter Control. It descends from QuestionNonValue because it is a control and not an answer:
-// it never assigns this.value, so it stays out of survey.data, out of the condition editor and out
-// of validation. What the end user does with it is UI state, not survey data.
+/**
+ * The Filter control lets respondents narrow down the rows or panels displayed by another question.
+ *
+ * Assign the name of the question you want to filter to the [`targetQuestion`](#targetQuestion) property. The Filter control is compatible with the following question types:
+ *
+ * - [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list)
+ * - [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model)
+ * - [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model)
+ */
 export class QuestionFilterModel extends QuestionNonValue {
   // The searchFields the JSON authored, taken once the JSON is read. getUIState() stores searchFields
   // only when they differ from it, so an authored value is not duplicated into the saved state and
@@ -138,6 +144,19 @@ export class QuestionFilterModel extends QuestionNonValue {
   // JSON (setValueIf, defaultValueExpression) or a call from the host.
   protected canSetValueToSurvey(): boolean { return false; }
 
+  /**
+   * The name of the question whose rows or panels the Filter control narrows down.
+   *
+   * The control is compatible with the following question types:
+   *
+   * - [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list)
+   * - [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model)
+   * - [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model)
+   *
+   * By default, the Filter control builds its field list from the target question's visible fields. Specify the [`fields`](#fields) array to customize that list.
+   *
+   * For a standalone Filter control, leave this property empty, define the `fields` array, and apply the control's [`combinedExpression`](#combinedExpression) in your application.
+   */
   public get targetQuestion(): string { return this.getPropertyValue("targetQuestion", ""); }
   public set targetQuestion(val: string) { this.setPropertyValue("targetQuestion", val); }
 

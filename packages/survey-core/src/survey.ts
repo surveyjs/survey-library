@@ -3849,6 +3849,8 @@ export class SurveyModel extends SurveyElementCore
     this.dataAssignment = assignment;
     try {
       this.settingDataScope.run(() => {
+        // Sync every question before notifying any: a ranking with choicesFromQuestion drops, in onSurveyValueChanged,
+        // the items its source does not hold yet
         this.updateAllQuestionsValue(clearData);
         this.notifyAllQuestionsOnValueChanged();
         // The previous data is gone (assignData resets it first), so which names changed is unknown
@@ -3856,6 +3858,8 @@ export class SurveyModel extends SurveyElementCore
       });
       assignment.isUpdatingQuestions = false;
       this.runConditions();
+      // Again after the conditions pass: a select with showOtherItem whose choices did not hold the loaded value on the
+      // first sync (choicesFromQuestion synced before its source) gets that choice, not "other" text (added for #4323)
       this.updateAllQuestionsValue(clearData);
       // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
       // isSettingData() is true, as they did when they ran at the write.
@@ -7442,7 +7446,9 @@ export class SurveyModel extends SurveyElementCore
       reason: this.getValueChangeReason()
     });
   }
-  protected notifyQuestionOnValueChanged(valueName: string, newValue: any, questionName: string): void {
+  // The value-changed step of a set: validate and notify the questions, then progress text, onValueChanged, bindings
+  // and elements
+  private notifyValueChanged(valueName: string, newValue: any, questionName: string): void {
     if (this.isLoadingFromJson) return;
     var questions = this.getQuestionsByValueName(valueName);
     if (!!questions) {
@@ -8531,7 +8537,8 @@ export class SurveyModel extends SurveyElementCore
     if (!this.editingObj || val === null || val === undefined) return true;
     return this.editingObj.getDefaultPropertyValue(name) === val;
   }
-  private nofifyQuesitonHash: any = {};
+  // A nested set of the same name notifies first and clears the key; the outer call then skips its notification
+  private pendingValueNotifications: any = {};
   private updateOnSetValue(
     name: string,
     newValue: any,
@@ -8559,7 +8566,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private notifyOnSetValue(name: string, newValue: any, oldValue: any, locNotification: any,
     allowNotifyValueChanged: boolean, questionName: string, runConditions: boolean): void {
-    this.nofifyQuesitonHash[name] = true;
+    this.pendingValueNotifications[name] = true;
     if (runConditions) {
       this.checkTriggersAndRunConditions(name, newValue, oldValue);
     } else {
@@ -8567,14 +8574,14 @@ export class SurveyModel extends SurveyElementCore
       triggerKeys[name] = { newValue: newValue, oldValue: oldValue };
       this.checkTriggers(triggerKeys, false, false, false, name);
     }
-    if (this.nofifyQuesitonHash[name]) {
+    if (this.pendingValueNotifications[name]) {
       if (allowNotifyValueChanged) {
-        this.notifyQuestionOnValueChanged(name, newValue, questionName);
+        this.notifyValueChanged(name, newValue, questionName);
       }
       if (locNotification !== "text") {
         this.tryGoNextPageAutomatic(name);
       }
-      delete this.nofifyQuesitonHash[name];
+      delete this.pendingValueNotifications[name];
     }
   }
   private isValueEqual(name: string, newValue: any): boolean {

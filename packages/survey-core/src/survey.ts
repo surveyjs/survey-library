@@ -7807,14 +7807,15 @@ export class SurveyModel extends SurveyElementCore
       atLoad.isCalculating = true;
       atLoad.changed.clear();
     }
+    const positionsByName = CalculatedValue.getPositionsByName(this.calculatedValues);
     let calculatedRuns: Set<CalculatedValue>;
     try {
       calculatedRuns = CalculatedValue.collectRuns(() => {
         for (let i = 0; i < this.calculatedValues.length; i++) {
-          this.calculatedValues[i].doCalculation(this.calculatedValues, properties);
+          this.calculatedValues[i].doCalculation(this.calculatedValues, properties, positionsByName);
         }
         if (!!atLoad) {
-          this.repeatCalculatedValuesAtLoad(atLoad, properties);
+          this.repeatCalculatedValuesAtLoad(atLoad, properties, positionsByName);
         }
       });
     } finally {
@@ -7846,7 +7847,7 @@ export class SurveyModel extends SurveyElementCore
     return !!repeated ? { repeated: repeated, isCalculating: false, changed: new Set<string>() } : undefined;
   }
   // A repeat counts as a pass, so a cycle that does not settle stops where the passes stop
-  private repeatCalculatedValuesAtLoad(atLoad: ICalculatedValuesAtLoad, properties: any): void {
+  private repeatCalculatedValuesAtLoad(atLoad: ICalculatedValuesAtLoad, properties: any, positionsByName: Map<string, Array<number>>): void {
     const repeated = atLoad.repeated;
     while(this.isAnyCalculatedValueChanged(atLoad) &&
       this.conditionRunnerCounter < settings.maxConditionRunCountOnValueChanged) {
@@ -7856,7 +7857,7 @@ export class SurveyModel extends SurveyElementCore
         repeated[i].resetCalculation();
       }
       for (let i = 0; i < repeated.length; i++) {
-        repeated[i].doCalculation(this.calculatedValues, properties);
+        repeated[i].doCalculation(this.calculatedValues, properties, positionsByName);
       }
     }
   }

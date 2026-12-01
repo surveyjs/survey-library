@@ -5166,13 +5166,14 @@ export class SurveyModel extends SurveyElementCore
     this.pages.forEach(page => page.verifyDataCore(context));
   }
   // The root keys clearIncorrectValues(true) keeps: a question found by valueName, a comment or a
-  // totals key of such a question, a calculated value that is a part of the result.
+  // totals key of such a question, a calculated value that is a part of the result. Also the key of a value
+  // computed on complete: a calculated value's write deletes the key, and a flagged value writes at completion only.
   private isKnownRootKey(key: string): boolean {
     if (!!this.getQuestionByValueName(key)) return true;
     if (this.isCorrectValueWithPostPrefix(key, settings.commentSuffix) ||
       this.isCorrectValueWithPostPrefix(key, settings.matrix.totalsSuffix)) return true;
     const calcValue = this.getCalculatedValueByName(key);
-    return !!calcValue && calcValue.includeIntoResult;
+    return !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
   }
   // The expressionResultMismatch diagnostic. Despite the name it is not limited to expressions:
   // every difference between the response and survey.data after loading is something the model did
@@ -5950,10 +5951,20 @@ export class SurveyModel extends SurveyElementCore
         this.isCompleted = true;
         this.cancelPreview();
         this.clearUnusedValues();
+        this.calculateValuesOnComplete();
         this.saveDataOnComplete(isCompleteOnTrigger, completeTrigger);
         this.setCookie();
       } else {
         this.isCompleted = false;
+      }
+    });
+  }
+  // The calculated values flagged calculateOnComplete, after the invisible values are cleared, so
+  // onComplete and sendResult see them. The write is silent: a completed survey runs no conditions.
+  private calculateValuesOnComplete(): void {
+    CalculatedValue.runOnComplete(this.calculatedValues, this.getFilteredProperties(), (name: string, value: any) => {
+      if (!isProtoKey(name.toLowerCase())) {
+        this.setVariableCore(name, value);
       }
     });
   }

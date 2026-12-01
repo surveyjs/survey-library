@@ -5,6 +5,7 @@ import { ReactQuestionFactory } from "./reactquestion_factory";
 import { SurveyActionBar } from "./components/action-bar/action-bar";
 import { Popup } from "./components/popup/popup";
 import "./components/calendar/calendar";
+import "./components/time-sections/time-sections";
 
 export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
   private inputs: Array<HTMLInputElement | null> = [];

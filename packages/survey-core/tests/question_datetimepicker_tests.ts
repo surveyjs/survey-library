@@ -41,7 +41,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("A time picker takes its pattern from the regional format and lists slots by step", () => {
-    const survey = new SurveyModel({ elements: [{ type: "datetimepicker", name: "q1", pickerType: "time", showTimeList: true, min: "18:00", max: "19:00", step: 15 }] });
+    const survey = new SurveyModel({ elements: [{ type: "datetimepicker", name: "q1", pickerType: "time", timeView: "list", min: "18:00", max: "19:00", step: 15 }] });
     const q = <QuestionDateTimePickerModel>survey.getQuestionByName("q1");
     expect(q.timePattern).toBe("hh:MM TT");
     expect(q.inputValue).toBe("hh:MM TT");
@@ -72,7 +72,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("Typing filters the time list and choosing a slot stores the time", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "18:00", max: "18:45", step: 15 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", timePattern: "HH:MM", min: "18:00", max: "18:45", step: 15 });
     const list = q.timeListModel;
     const input = document.createElement("input");
     q["inputElements"] = [input];
@@ -104,7 +104,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("Opening the time list scrolls to the selected slot", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "09:00", max: "18:45", step: 15 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", timePattern: "HH:MM", min: "09:00", max: "18:45", step: 15 });
     q.value = "18:30";
     const list = q.timeListModel;
     const scroll = vi.spyOn(list, "scrollToSelectedItem");
@@ -116,7 +116,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("A time list does not accept a typed value that is not a slot", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     q.inputValue = "09:10";
     expect(q.isEmpty()).toBe(true);
     const input = document.createElement("input");
@@ -140,7 +140,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("A time range does not keep an end time that is not a slot", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "09:00", max: "11:00", step: 60 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", range: true, timePattern: "HH:MM", min: "09:00", max: "11:00", step: 60 });
     const end = document.createElement("input");
     q["inputElements"] = [document.createElement("input"), end];
     q.selectTime("09:00", "start");
@@ -155,13 +155,13 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.value).toBeUndefined();
   });
 
-  test("A time field stays a masked input until showTimeList is set", () => {
+  test("A time field stays a masked input until a time view is chosen", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM" });
     const step = Serializer.findProperty("datetimepicker", "step");
-    const showTimeList = Serializer.findProperty("datetimepicker", "showTimeList");
-    expect(q.showTimeList).toBe(false);
-    expect(q.toJSON().showTimeList).toBeUndefined();
-    expect(showTimeList.isVisible("", q)).toBe(true);
+    const timeView = Serializer.findProperty("datetimepicker", "timeView");
+    expect(q.timeView).toBe("none");
+    expect(q.toJSON().timeView).toBeUndefined();
+    expect(timeView.isVisible("", q)).toBe(true);
     expect(step.isVisible("", q)).toBe(false);
     const clock = q.editorButtons.getActionById("calendar");
     expect(clock.visible).toBe(true);
@@ -173,8 +173,8 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q["popupModelValue"]).toBeUndefined();
     expect(q["timeListValue"]).toBeUndefined();
 
-    q.showTimeList = true;
-    expect(q.toJSON().showTimeList).toBe(true);
+    q.timeView = "list";
+    expect(q.toJSON().timeView).toBe("list");
     expect(step.isVisible("", q)).toBe(true);
     expect(clock.visible).toBe(true);
     expect(clock.enabled).toBe(true);
@@ -182,12 +182,12 @@ describe("QuestionDateTimePickerModel", () => {
     const footerActions = mobileFooterActions(q);
     q.togglePopup();
     expect(q.popupModel.isVisible).toBe(true);
-    expect(q.popupModel.showFooter).toBe(false);
-    expect(footerActions).toEqual([]);
+    expect(q.popupModel.showFooter).toBe(true);
+    expect(footerActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
     expect(q.popupModel.contentComponentName).toBe("sv-list");
     expect(q["timeListValue"].list).toBe(q.timeListModel);
 
-    q.showTimeList = false;
+    q.timeView = "none";
     expect(q.popupModel.isVisible).toBe(false);
     expect(q["timeListValue"]).toBeUndefined();
     expect(clock.visible).toBe(true);
@@ -197,7 +197,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("A time list popup matches its field and a range opens each list at its input", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "08:00", max: "12:00", step: 60 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", range: true, timePattern: "HH:MM", min: "08:00", max: "12:00", step: 60 });
     const startField = document.createElement("div");
     const start = document.createElement("input");
     startField.appendChild(start);
@@ -220,7 +220,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("Filtering a time list keeps the input and the popup still closes", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "18:00", max: "18:45", step: 15 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", timePattern: "HH:MM", min: "18:00", max: "18:45", step: 15 });
     const root = document.createElement("div");
     root.className = "sd-datetimepicker";
     const input = document.createElement("input");
@@ -287,7 +287,7 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.popupModel.isVisible).toBe(false);
     expect(prevented).toBe(false);
 
-    const time = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const time = createQuestion({ pickerType: "time", timeView: "list", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     time.togglePopup();
     expect(time.timeListModel.actions.every(item => item.disableTabStop)).toBe(true);
     time.onKeyDown(keyEvent("ArrowDown", 40));
@@ -304,7 +304,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("A time list moves with the arrows and Enter or Space selects the slot", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     q.onKeyDown(keyEvent("ArrowDown", 40));
     expect(q.popupModel.isVisible).toBe(true);
     expect(q.timeListModel.focusedItem.id).toBe("09:00");
@@ -323,7 +323,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("ArrowDown on the end time field opens only the later slots", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", range: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     const end = document.createElement("input");
     q["inputElements"] = [document.createElement("input"), end];
     q.selectTime("09:30", "start");
@@ -334,7 +334,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("An incomplete time entry selects the only remaining slot", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "09:00", max: "11:00", step: 60 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", range: true, timePattern: "HH:MM", min: "09:00", max: "11:00", step: 60 });
     const start = document.createElement("input");
     const end = document.createElement("input");
     q["inputElements"] = [start, end];
@@ -361,7 +361,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("Enter commits the highlighted time slot of an incomplete range field", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
     const end = document.createElement("input");
     q["inputElements"] = [document.createElement("input"), end];
     q.selectTime("09:00", "start");
@@ -380,7 +380,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("An end time list keeps only times later than the selected start", () => {
-    const q = createQuestion({ pickerType: "time", showTimeList: true, range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
+    const q = createQuestion({ pickerType: "time", timeView: "list", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
     q.togglePopup("start");
     expect(q.timeListModel.visibleItems.map(item => item.id)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
     q.selectTime("10:00", "start");
@@ -837,8 +837,93 @@ describe("QuestionDateTimePickerModel", () => {
     q.datePattern = "yyyy/mm/dd";
     expect(q.inputValue).toBe("2026/11/09");
   });
+
+  test("MultiSection sets hours and minutes in separate columns", () => {
+    const property = Serializer.findProperty("datetimepicker", "timeView");
+    const date = createQuestion();
+    expect(property.isVisible("", date)).toBe(false);
+    const hidden = createQuestion({ pickerType: "time", timePattern: "HH:MM" });
+    expect(property.isVisible("", hidden)).toBe(true);
+    expect(hidden.timeView).toBe("none");
+    expect(hidden.toJSON().timeView).toBeUndefined();
+
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "09:00", max: "11:00", step: 30 });
+    expect(q.toJSON().timeView).toBe("multiSection");
+    q.value = "09:30";
+    q.togglePopup();
+    expect(q.popupModel.contentComponentName).toBe("sv-time-sections");
+    expect(q.popupModel.showFooter).toBe(true);
+    expect(sectionTexts(q, "hours")).toEqual(["09", "10", "11"]);
+    expect(sectionTexts(q, "minutes")).toEqual(["00", "30"]);
+    expect(q.timeSectionsModel.sections.map(section => section.id)).toEqual(["hours", "minutes"]);
+    expect(selectedSectionText(q, "hours")).toBe("09");
+    expect(selectedSectionText(q, "minutes")).toBe("30");
+
+    q.timeSectionsModel.select("hours", "10");
+    expect(q.value).toBe("10:30");
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(sectionTexts(q, "minutes")).toEqual(["00", "30"]);
+    q.timeSectionsModel.select("minutes", "0");
+    expect(q.value).toBe("10:00");
+    expect(q.popupModel.isVisible).toBe(true);
+
+    q.value = undefined;
+    q.timeSectionsModel.select("hours", "10");
+    expect(q.value).toBeUndefined();
+    q.timeSectionsModel.select("minutes", "0");
+    expect(q.value).toBe("10:00");
+
+    q.timeSectionsModel.select("hours", "11");
+    expect(q.value).toBe("11:00");
+    expect(sectionTexts(q, "minutes")).toEqual(["00"]);
+  });
+
+  test("MultiSection uses a 12-hour clock and keeps only later times in the end field", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "hh:MM TT", min: "09:00", max: "15:00", step: 60 });
+    q.togglePopup();
+    expect(sectionTexts(q, "hours")).toEqual(["12", "01", "02", "03", "09", "10", "11"]);
+    expect(sectionTexts(q, "meridiem")).toEqual(["AM", "PM"]);
+    q.timeSectionsModel.select("hours", "1");
+    q.timeSectionsModel.select("meridiem", "pm");
+    q.timeSectionsModel.select("minutes", "0");
+    expect(q.value).toBe("13:00");
+    expect(q.popupModel.isVisible).toBe(true);
+
+    const range = createQuestion({ pickerType: "time", timeView: "multiSection", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 30 });
+    range.selectTime("10:00", "start");
+    range.togglePopup("end");
+    expect(sectionTexts(range, "hours")).toEqual(["10", "11", "12"]);
+    range.timeSectionsModel.select("hours", "10");
+    expect(sectionTexts(range, "minutes")).toEqual(["30"]);
+    expect(range.isEmpty()).toBe(true);
+    range.timeSectionsModel.select("minutes", "30");
+    expect(range.value).toEqual(["10:00", "10:30"]);
+  });
+
+  test("MultiSection moves between columns with the arrows", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.value).toBeUndefined();
+    expect(selectedSectionText(q, "hours")).toBe("09");
+    q.onKeyDown(keyEvent("ArrowRight", 39));
+    expect(q.value).toBe("09:00");
+    expect(q.popupModel.isVisible).toBe(true);
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(q.value).toBe("09:30");
+    expect(q.popupModel.isVisible).toBe(true);
+  });
 });
 
+function sectionTexts(q: QuestionDateTimePickerModel, id: string): Array<string> {
+  const section = q.timeSectionsModel.sections.filter(item => item.id === id)[0];
+  return !!section ? section.items.map(item => item.text) : [];
+}
+function selectedSectionText(q: QuestionDateTimePickerModel, id: string): string {
+  const section = q.timeSectionsModel.sections.filter(item => item.id === id)[0];
+  const item = !!section ? section.items.filter(it => it.selected)[0] : undefined;
+  return !!item ? item.text : undefined;
+}
 function findRangeDay(calendar: CalendarViewModel, date: Date): CalendarItem {
   for (const month of calendar.months) {
     const item = month.days.filter(day => !day.isOutside && day.date.getTime() === date.getTime())[0];
@@ -1308,5 +1393,29 @@ describe("QuestionDateTimePickerModel range", () => {
     range.isMobile = false;
     expect(range.popupModel.showFooter).toBe(true);
     expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+  });
+
+  test("Mobile time views close with Apply", () => {
+    ["list", "multiSection"].forEach(timeView => {
+      const q = createQuestion({ pickerType: "time", timeView: timeView, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+      const actions = mobileFooterActions(q);
+      q.isMobile = true;
+      q.popupModel.show();
+      expect(q.popupModel.showFooter).toBe(true);
+      expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+      q.selectTime("09:30");
+      actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+      expect(q.value).toBe("09:30");
+      expect(q.popupModel.isVisible).toBe(false);
+    });
+    const desktop = createQuestion({ pickerType: "time", timeView: "list", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const desktopActions = mobileFooterActions(desktop);
+    desktop.popupModel.show();
+    expect(desktop.popupModel.showFooter).toBe(true);
+    expect(desktopActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+    desktop.selectTime("09:00");
+    desktopActions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    expect(desktop.value).toBe("09:00");
+    expect(desktop.popupModel.isVisible).toBe(false);
   });
 });

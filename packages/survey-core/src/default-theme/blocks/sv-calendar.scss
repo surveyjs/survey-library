@@ -120,6 +120,46 @@
   max-height: calc(var(--sjs2-base-unit-size) * 40);
 }
 
+.sv-time-sections {
+  display: flex;
+  box-sizing: border-box;
+  max-height: calc(var(--sjs2-base-unit-size) * 40);
+  padding: var(--sjs2-spacing-x050);
+  gap: var(--sjs2-spacing-x050);
+  font-family: $font-family;
+  color: $foreground;
+  user-select: none;
+}
+
+.sv-time-sections__column {
+  flex: 1 1 auto;
+  min-width: calc(var(--sjs2-base-unit-size) * 8);
+  margin: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.sv-time-sections__item {
+  padding: var(--sjs2-spacing-x100) var(--sjs2-spacing-x200);
+  border-radius: var(--sjs2-radius-component-drop-item);
+  text-align: center;
+  cursor: pointer;
+  color: $font-questiontitle-color;
+  @include sjs2--typography--default;
+}
+
+.sv-time-sections__item:hover,
+.sv-time-sections__item--focused:not(.sv-time-sections__item--selected) {
+  background-color: $background-dark;
+}
+
+.sv-time-sections__item--selected,
+.sv-time-sections__item--selected:hover {
+  background-color: $primary;
+  color: $primary-foreground;
+  @include sjs2--typography--default-strong;
+}
+
 .sv-datetimepicker-popup.sv-popup--sheet .sv-calendar {
   --sv-calendar-range-fill-to: right;
   --sv-calendar-square-start: calc(100% - var(--sv-calendar-cell-size) / 2);

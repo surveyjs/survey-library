@@ -951,7 +951,12 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     }
     if (hasChanges) {
       this.onVisibleChoicesChanged();
-      this.clearIncorrectOwnValue();
+      /* Inside a records question's value assignment the choices are decided on values the assignment
+         has not recalculated yet: an answer they hide is not cleared there. The conditions pass after the
+         assignment decides, as for the objects of a question without paging, which existed before it. */
+      if (!this.isInRecordsValueAssignment()) {
+        this.clearIncorrectOwnValue();
+      }
     }
     return hasChanges;
   }

@@ -559,21 +559,34 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (currentRecord > -1 && !this.hasPendingVisibleIndex() && !this.isRenderModeList &&
       this.showPageOfRecord(currentRecord, (visibleIndex: number): void => { this.keepPendingVisibleIndex(visibleIndex); })) return;
     // The records the list materialized, also when it has just stopped paging (hasDataListView is false then).
-    const count = this.dataList.getMaterializedIndexes().length;
+    const records = this.dataList.getMaterializedIndexes();
+    const count = records.length;
     const oldPanels: Array<PanelModel> = [].concat(this.panelsCore);
-    this.keepNestedPageStatesOfPanels(oldPanels);
+    const keptPanels = this.getPanelsToKeep(oldPanels, records);
+    const kept = new Set<PanelModel>(keptPanels.values());
+    this.keepNestedPageStatesOfPanels(oldPanels.filter((panel: PanelModel): boolean => !kept.has(panel)));
+    const newPanels: Array<PanelModel> = [];
     this.buildPanels((): void => {
       this.rebuildingPanelsScope.run((): void => {
         this.panelsCore.splice(0, this.panelsCore.length);
-        this.runCreatingPanels(count, (): void => {
+        this.runCreatingPanels(count - keptPanels.size, (): void => {
           for (let i = 0; i < count; i++) {
-            this.panelsCore.push(this.createNewPanel());
+            // A new panel takes the record of its position (createNewPanelCore): it is pushed in place.
+            let panel = keptPanels.get(records[i]);
+            if (!panel) {
+              panel = this.createNewPanel();
+              newPanels.push(panel);
+            }
+            this.panelsCore.push(panel);
           }
         });
       });
     }, true);
-    this.restoreNestedPageStates();
-    this.setPanelsState();
+    this.restoreNestedPageStates(newPanels);
+    // A kept panel keeps the state the respondent gave it.
+    this.panelsCore.forEach((panel: PanelModel, index: number): void => {
+      if (newPanels.indexOf(panel) > -1)this.setPanelState(panel, index);
+    });
     this.reRunCondition();
     this.updateFooterActions();
     this.updateNewPanelsVisibleIndex(0);
@@ -597,6 +610,24 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     this.updateFooterActions();
     this.updateNewPanelsVisibleIndex(0);
     this.fireCallback(this.panelCountChangedCallback);
+  }
+  /* The panels a rebuild keeps (getKeepItemsReason), by the record each one was built for: the ones whose
+     record stays on the page. Without a view the panels follow the value by position, and a record
+     index is a position: an assignment from outside that replaced the records keeps the panel at each
+     index, which then takes the record assigned there, as without paging. */
+  private getPanelsToKeep(panels: Array<PanelModel>, records: Array<number>): Map<number, PanelModel> {
+    const res = new Map<number, PanelModel>();
+    // Carousel and tab mode keep theirs too: the current panel is chosen again by its record (restoreCurrentPanelByRecord).
+    if (!this.getKeepItemsReason()) return res;
+    const onPage = new Set<number>(records);
+    panels.forEach((panel: PanelModel): void => {
+      if (!(panel.data instanceof QuestionPanelDynamicItem) || panel.isDisposed || this.leftItems.has(panel.data)) return;
+      const recordIndex = this.getBuiltRecordIndex(panel.data);
+      if (recordIndex > -1 && onPage.has(recordIndex) && !res.has(recordIndex)) {
+        res.set(recordIndex, panel);
+      }
+    });
+    return res;
   }
   // The panel's own reasons to rebuild on a sort and a page move; the common ones are canRebindItems'.
   protected canRebindOwnItems(): boolean {
@@ -714,8 +745,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     this.keepNestedPageStates(panels.map((panel: PanelModel): QuestionRecordItem => <QuestionRecordItem>panel.data),
       (item: QuestionRecordItem): number => item instanceof QuestionPanelDynamicItem ? this.getPanelRecordIndex(item.panel) : -1);
   }
-  private restoreNestedPageStates(): void {
-    const panels = this.panelsCore;
+  private restoreNestedPageStates(onlyPanels?: Array<PanelModel>): void {
+    const panels = onlyPanels || this.panelsCore;
     for (let i = 0; i < panels.length; i++) {
       if (!(panels[i].data instanceof QuestionPanelDynamicItem)) continue;
       this.restorePageStatesOfQuestions(this.getPanelRecordIndex(panels[i]), panels[i].questions);

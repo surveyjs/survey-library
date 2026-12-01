@@ -48,6 +48,8 @@ import type { SurveyElement } from "./survey-element";
 import type { QuestionExpressionModel } from "./question_expression";
 import { ExpressionRunner } from "./expressions/expressionRunner";
 
+// Why a rebuild keeps the objects of the records that stay on the page (QuestionRecordsModel.getKeepItemsReason).
+export type KeepItemsReason = "visibility" | "assignment";
 /* An item of the nested walk of a records question: a matrix row, or a dynamic panel's panel - not its
    QuestionPanelDynamicItem: in design mode the panel shown is the template, which has none. */
 export type NestedWalkItem = QuestionRecordItem | PanelModelBase;
@@ -1309,9 +1311,24 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const isChanged = this.updatePagedRecordsVisibility(properties);
     const isRebuilt = isViewChanged || isChanged && this.isPageStale();
     if (isRebuilt) {
-      this.rebuildFromDataList(false);
+      this.runKeepingItems("visibility", (): void => this.rebuildFromDataList(false));
     }
     return { isChanged: isChanged, isRebuilt: isRebuilt };
+  }
+  /* A rebuild for a change of which records the page shows - a record shown or hidden, records assigned
+     from outside - keeps the objects of the records that stay on it and builds objects only for the
+     others, as the objects of a question without paging stay: an object keeps its state (a checkbox's
+     answers its hidden choices took away, a panel's collapsed state), and it is not built again inside
+     the change, where its first condition run would read values the change has not recalculated yet.
+     Every other rebuild - a sort, a page move, a template or a page size change - builds the page anew.
+     The owner asks it (getKeepItemsReason) and decides which objects it keeps: the reason tells a record
+     shown or hidden ("visibility") from records assigned from outside ("assignment"). */
+  private keepItemsScope: ValueScope<KeepItemsReason> = new ValueScope<KeepItemsReason>(undefined);
+  protected getKeepItemsReason(): KeepItemsReason {
+    return this.isRemoteData ? undefined : this.keepItemsScope.value;
+  }
+  private runKeepingItems(reason: KeepItemsReason, func: () => void): void {
+    this.keepItemsScope.run(reason, func);
   }
   /* An object's visibility reaches its record: the owner-visibility layer of the list, which the
      visible count and the page count follow. Under paging the records decide the flags and nothing is
@@ -3218,6 +3235,9 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   // The objects follow the assignment inside it: their condition runs owe the expression-field pass (runOwedExpressionFields).
   private valueAssignmentScope: Scope = new Scope();
+  protected isAssigningRecordsOfChildren(): boolean {
+    return this.valueAssignmentScope.isActive;
+  }
   private setQuestionValueCore(newValue: any): void {
     const oldRecords = copyRecords(this.getStoredRecords());
     const assignment = this.beginValueAssignment(newValue, oldRecords);
@@ -3322,20 +3342,24 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const isMembershipChanged = created === null
       ? list.hasView && this.isPageStale()
       : !!created && !Helpers.isTwoValueEquals(created, list.getCreatedIndexes());
-    if (isMembershipChanged) {
-      /* The page is a slice of the visible records, and the assigned records have no flags yet: they
-         are decided before the page is read, as a rebuild decides them. Otherwise objects are appended
-         for a page the held run then finds stale, and the page is built twice. An own write needs no
-         decision here: the condition run that follows it decides the flags. */
-      this.decideRecordsVisibility();
-      this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex, true); });
-    }
-    if (!this.isPagedByList) return;
-    // The page is rebuilt when it names other records than its objects hold now - unless the type
-    // takes in a record that landed at the end of the page without one (followRecordAppendedToPage).
-    if (this.isPageStale() && !this.followRecordAppendedToPage()) {
-      this.rebuildFromDataList(false);
-    }
+    /* The objects of the records that stay keep their state, as without paging; they take the assigned
+       records afterwards (updateItemsFromRecords). */
+    this.runKeepingItems("assignment", (): void => {
+      if (isMembershipChanged) {
+        /* The page is a slice of the visible records, and the assigned records have no flags yet: they
+           are decided before the page is read, as a rebuild decides them. Otherwise objects are appended
+           for a page the held run then finds stale, and the page is built twice. An own write needs no
+           decision here: the condition run that follows it decides the flags. */
+        this.decideRecordsVisibility();
+        this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex, true); });
+      }
+      if (!this.isPagedByList) return;
+      // The page is rebuilt when it names other records than its objects hold now - unless the type
+      // takes in a record that landed at the end of the page without one (followRecordAppendedToPage).
+      if (this.isPageStale() && !this.followRecordAppendedToPage()) {
+        this.rebuildFromDataList(false);
+      }
+    });
   }
   /* An assignment from outside under in-memory paging left the objects one record short of the page:
      the type appends an object for it and returns true, or returns false and the page is rebuilt. The

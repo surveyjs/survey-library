@@ -1677,8 +1677,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.clearDesignRow();
     if (!this.generatedVisibleRows) return;
     this.renderedTableHost.onRowsDisposed();
-    this.keepDetailPanelPageStates(this.generatedVisibleRows);
-    this.generatedVisibleRows.forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
+    const leftRows = this.generatedVisibleRows.filter((row: MatrixDropdownRowModelBase): boolean => !this.isKeptRow(row));
+    this.keepDetailPanelPageStates(leftRows);
+    leftRows.forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
     this.generatedVisibleRows = null;
   }
   // A row that leaves - replaced by a page move or a new value, removed, cut off - can still be on screen
@@ -2345,7 +2346,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {
       const row = this.generatedVisibleRows[i];
       this.setRowVisibleIndex(row, i);
-      this.onMatrixRowCreated(row);
+      if (!this.isKeptRow(row)) {
+        this.onMatrixRowCreated(row);
+      }
     }
     if (this.data) {
       this.runCellsCondition(this.data.getFilteredProperties());
@@ -2549,6 +2552,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   // The rows of the records indexes names, in that order: createRow makes one, and it is told its record.
   protected createRowsForRecords<T extends MatrixDropdownRowModelBase>(indexes: Array<number>, createRow: (index: number) => T): Array<T> {
     return indexes.map((index: number): T => {
+      const kept = !!this.keptRows ? <T>this.keptRows.get(index) : undefined;
+      if (!!kept) return kept;
       const row = this.buildRowForRecord(index, (): T => createRow(index));
       this.setBuiltRecordIndex(row, index);
       return row;
@@ -2902,8 +2907,13 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     /* One reset, in onRowsChanged, once the new rows exist: a reset before getVisibleRows too would let
        an onRenderedTableResetCallback that reads renderedTable build a table the second reset drops. */
     if (hasRows) {
-      this.clearGeneratedRows();
-      this.getVisibleRows();
+      this.keptRows = this.getRowsToKeep();
+      try {
+        this.clearGeneratedRows();
+        this.getVisibleRows();
+      } finally {
+        this.keptRows = undefined;
+      }
       this.onRowsChanged();
     }
     /* The totals are the totals of the rows that exist, so a view change recalculates them - and a
@@ -2914,6 +2924,27 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       }
       this.runTotalsCondition(this.getDataFilteredProperties());
     }
+  }
+  /* The rows a rebuild for a record shown or hidden keeps (getKeepItemsReason), by the record each one was
+     built for: the rows of the records that stay on the page, as the rows stay without paging. An
+     assignment from outside rebuilds them, as the rows without paging are rebuilt for any count but one
+     more record (onBeforeValueChanged). The rebuild disposes the others, builds rows for the new records
+     only, and announces only those (onMatrixRowCreated). */
+  private keptRows: Map<number, MatrixDropdownRowModelBase>;
+  private getRowsToKeep(): Map<number, MatrixDropdownRowModelBase> {
+    if (this.getKeepItemsReason() !== "visibility" || this.isEditingObjectValue) return undefined;
+    const onPage = new Set<number>(this.getRecordIndexesForRows());
+    const res = new Map<number, MatrixDropdownRowModelBase>();
+    this.generatedVisibleRows.forEach((row: MatrixDropdownRowModelBase): void => {
+      const recordIndex = this.getBuiltRecordIndex(row);
+      if (recordIndex > -1 && onPage.has(recordIndex) && !res.has(recordIndex)) {
+        res.set(recordIndex, row);
+      }
+    });
+    return res.size > 0 ? res : undefined;
+  }
+  private isKeptRow(row: MatrixDropdownRowModelBase): boolean {
+    return !!this.keptRows && this.keptRows.get(this.getBuiltRecordIndex(row)) === row;
   }
   /* The rows follow a view change by rebinding (rebindItems), for the changes the Dynamic Matrix allows
      it for (getRebindRecordIndexes), the way a row move keeps them (followRecordMove). The rendered table

@@ -1929,4 +1929,47 @@ describe("CalculatedValues: calculateOnComplete", () => {
       settings.triggers.executeCompleteOnValueChanged = prevExecuteComplete;
     }
   });
+  test("calculateValuesOnComplete() puts the flagged values into the data before completion", () => {
+    withCountRun(() => {
+      const survey = new SurveyModel({
+        elements: [{ type: "text", name: "show" }, { type: "text", name: "q", visibleIf: "{show} = 1" }, { type: "text", name: "a" }],
+        calculatedValues: [
+          { name: "calc_1", expression: "countRun('calc_1', {a} * 2)", calculateOnComplete: true },
+          { name: "calc_2", expression: "countRun('calc_2', {calc_1} + 1)", includeIntoResult: true, calculateOnComplete: true },
+          { name: "calc_3", expression: "iif({q} notempty, 'has', 'none')", includeIntoResult: true, calculateOnComplete: true }
+        ]
+      });
+      const names: Array<string> = [];
+      survey.onVariableChanged.add((_, options) => { names.push(options.name); });
+      survey.setValue("show", 1);
+      survey.setValue("q", 5);
+      survey.setValue("show", 2);
+      survey.setValue("a", 3);
+      expect(runs, "no runs before the call").toEqual({});
+      survey.calculateValuesOnComplete();
+      expect(runs, "each value runs once").toEqual({ calc_1: 1, calc_2: 1 });
+      expect(survey.state, "the survey is still running").toBe("running");
+      expect(survey.getVariable("calc_1"), "a flagged value out of the result is a variable").toBe(6);
+      expect(survey.data, "the flagged values are in the data, the invisible q is not cleared").toEqual({ show: 2, q: 5, a: 3, calc_2: 7, calc_3: "has" });
+      expect(names, "the write fires no onVariableChanged").toEqual([]);
+      survey.setValue("a", 4);
+      expect(runs, "an edit does not run them").toEqual({ calc_1: 1, calc_2: 1 });
+      expect(survey.data.calc_2, "the value is kept until the next call").toBe(7);
+      survey.calculateValuesOnComplete();
+      expect(runs, "the second call runs them again").toEqual({ calc_1: 2, calc_2: 2 });
+      expect(survey.data.calc_2, "the second call").toBe(9);
+      survey.completeLastPage();
+      expect(runs, "the completion runs them again").toEqual({ calc_1: 3, calc_2: 3 });
+      expect(survey.data, "the completion clears q first").toEqual({ show: 2, a: 4, calc_2: 9, calc_3: "none" });
+    });
+  });
+  test("calculateValuesOnComplete() without flagged values does not change the data", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "text", name: "a" }],
+      calculatedValues: [{ name: "calc_e", expression: "{a} + 1", includeIntoResult: true }]
+    });
+    survey.setValue("a", 1);
+    survey.calculateValuesOnComplete();
+    expect(survey.data, "the eager value only").toEqual({ a: 1, calc_e: 2 });
+  });
 });

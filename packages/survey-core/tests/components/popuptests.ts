@@ -1271,7 +1271,7 @@ describe("Popup", () => {
       vi.advanceTimersByTime(0);
       expect(model.isVisible, "the frame does not close the popup").toBe(true);
       expect(updatePosition, "one frame measures once").toHaveBeenCalledTimes(1);
-      expect(updatePosition).toHaveBeenCalledWith(false, false, true);
+      expect(updatePosition).toHaveBeenCalledWith(true, false, true);
     } finally {
       vi.useRealTimers();
       viewModel.dispose();
@@ -1454,6 +1454,53 @@ describe("Popup", () => {
     } finally {
       viewModel.dispose();
       scroller.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel closes when the input leaves the window inside a taller positioning area", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "bottom", horizontalPosition: "center" });
+    model.shouldUpdatePositionOnScroll = () => true;
+    // The creator root is the positioning area. The page has scrolled, so the root starts above the window.
+    const area = document.createElement("div");
+    area.getBoundingClientRect = () => ({
+      x: 0, y: -400, left: 0, top: -400, width: 800, height: 1200, right: 800, bottom: 800, toJSON() { return this; }
+    } as DOMRect);
+    model.getAreaCallback = () => area;
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.top = "100px";
+    targetElement.style.left = "100px";
+    targetElement.style.width = "120px";
+    targetElement.style.height = "40px";
+    area.appendChild(targetElement);
+    addElementIntoBody(area);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      popupContainer.style.width = "120px";
+      popupContainer.style.height = "200px";
+      stubElementLayout(popupContainer, { width: 120, height: 200 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      stubElementLayout(scrollContent, { width: 120, height: 200 });
+      (<any>window).innerHeight = 800;
+      (<any>window).innerWidth = 800;
+      model.isVisible = true;
+
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the input is still inside the window").toBe(true);
+      expect(viewModel.popupDirection, "the list stays below the input").toBe("bottom");
+
+      // Above the window, still inside the positioning area (it starts at -400).
+      targetElement.style.top = "-80px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the input has left the window").toBe(false);
+    } finally {
+      viewModel.dispose();
+      area.remove();
     }
   });
 

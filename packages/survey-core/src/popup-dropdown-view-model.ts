@@ -37,11 +37,13 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     const frame = DomWindowHelper.requestAnimationFrame(() => {
       this.scrollPositionFrame = undefined;
       if (this.isDisposed || !this.model?.isVisible || this.isOverlay) return;
-      this.updatePosition(false, false, true);
+      // Reset the height first: a list shrunk at the bottom of the window has to grow again
+      // once the scroll moves the input back into open space.
+      this.updatePosition(true, false, true);
     });
     if (frame === null) {
       if (!this.isDisposed && this.model?.isVisible && !this.isOverlay) {
-        this.updatePosition(false, false, true);
+        this.updatePosition(true, false, true);
       }
       return;
     }
@@ -99,15 +101,23 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     }
     return new Rect(0, 0, DomWindowHelper.getInnerWidth(), DomWindowHelper.getInnerHeight());
   }
-  // The screen the list can use while its page scrolls: the window, cut by every vertical
-  // scroller between the input and the document. The list closes or shrinks at that edge.
-  private getScrollAreaRect(screen: Rect): Rect {
+  // The screen the list can use while its page scrolls. The positioning area can be a container
+  // taller than the window (the creator root follows the page). Clip it to the window, then to
+  // every vertical scroller between the input and the document. The list closes or shrinks at
+  // that edge. Undefined means none of the area is on screen.
+  private getScrollAreaRect(screen: Rect): Rect | undefined {
     const target = this.getTargetElement();
     if (!target) return screen;
     let left = screen.left;
     let top = screen.top;
     let right = screen.left + screen.width;
     let bottom = screen.top + screen.height;
+    if (DomWindowHelper.isAvailable()) {
+      left = Math.max(left, 0);
+      top = Math.max(top, 0);
+      right = Math.min(right, DomWindowHelper.getInnerWidth());
+      bottom = Math.min(bottom, DomWindowHelper.getInnerHeight());
+    }
     const docElement = DomDocumentHelper.getDocumentElement();
     let current = target.parentElement;
     while(!!current && current !== docElement) {
@@ -123,7 +133,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       }
       current = current.parentElement;
     }
-    if (right - left < 1 || bottom - top < 1) return screen;
+    if (right - left < 1 || bottom - top < 1) return undefined;
     return new Rect(left, top, right - left, bottom - top);
   }
   protected getTargetElement(): HTMLElement {
@@ -189,6 +199,10 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
   private _updatePosition(closeIfTopOutOfView = false) {
     const screen = this.getAvailableAreaRect();
     const area = closeIfTopOutOfView ? this.getScrollAreaRect(screen) : screen;
+    if (!area) {
+      this.hidePopup();
+      return;
+    }
     const targetElementRect = this.getTargetElementRect(area);
     if (!targetElementRect) return;
     const popupContainer = <HTMLElement>this.container?.querySelector(this.containerSelector);

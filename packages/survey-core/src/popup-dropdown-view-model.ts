@@ -11,6 +11,7 @@ import { findScrollableParent, getRootNode } from "./utils/dom-utils";
 
 export class PopupDropdownViewModel extends PopupBaseViewModel {
   private scrollEventTargets: Array<EventTarget> = undefined;
+  private scrollPositionFrame: number = undefined;
   private scrollEventCallBack = (event: any) => {
     // A scroll event dispatched by script (the survey's lazy rendering check) is not a scroll of the page.
     if (event?.isTrusted === false) return;
@@ -19,8 +20,33 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       event.preventDefault();
       return;
     }
+    if (!this.isOverlay && this.model.shouldUpdatePositionOnScroll()) {
+      this.scheduleScrollPositionUpdate();
+      return;
+    }
     this.hidePopup();
   };
+  private cancelScrollPositionUpdate(): void {
+    if (this.scrollPositionFrame === undefined) return;
+    DomWindowHelper.cancelAnimationFrame(this.scrollPositionFrame);
+    this.scrollPositionFrame = undefined;
+  }
+  // Scroll events arrive for the whole gesture. One measure per frame keeps the list on the input.
+  private scheduleScrollPositionUpdate(): void {
+    if (this.scrollPositionFrame !== undefined) return;
+    const frame = DomWindowHelper.requestAnimationFrame(() => {
+      this.scrollPositionFrame = undefined;
+      if (this.isDisposed || !this.model?.isVisible || this.isOverlay) return;
+      this.updatePosition(false, false, true);
+    });
+    if (frame === null) {
+      if (!this.isDisposed && this.model?.isVisible && !this.isOverlay) {
+        this.updatePosition(false, false, true);
+      }
+      return;
+    }
+    this.scrollPositionFrame = frame;
+  }
   private visualViewportChangedCallback = () => {
     if (!DomWindowHelper.isAvailable()) return;
 
@@ -124,7 +150,16 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     this.scrollEventTargets = undefined;
   }
 
-  private _updatePosition() {
+  // The list follows the input. The edge that sits on the input closes the list once it leaves the
+  // screen: the top edge when the list opens downward, the bottom edge when it opens upward.
+  private isPopupEdgeOutOfView(top: number, height: number, areaHeight: number, marginTop: number, verticalPosition: string): boolean {
+    if (verticalPosition === "top") {
+      const bottom = top + height;
+      return bottom < 0 || bottom > areaHeight;
+    }
+    return top < -marginTop || top > areaHeight;
+  }
+  private _updatePosition(closeIfTopOutOfView = false) {
     const area = this.getAvailableAreaRect();
     const targetElementRect = this.getTargetElementRect(area);
     if (!targetElementRect) return;
@@ -177,6 +212,10 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       this.model.positionMode
     );
 
+    if (closeIfTopOutOfView && this.isPopupEdgeOutOfView(pos.top, height, area.height, marginTop, verticalPosition)) {
+      this.hidePopup();
+      return;
+    }
     if (DomWindowHelper.isAvailable()) {
       const newVerticalDimensions = PopupUtils.getCorrectedVerticalDimensions(
         pos.top,
@@ -344,21 +383,22 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     return false;
   }
 
-  public updatePosition(isResetHeight: boolean, isDelayUpdating = true): void {
+  public updatePosition(isResetHeight: boolean, isDelayUpdating = true, closeIfTopOutOfView = false): void {
     if (isResetHeight) {
       this.height = "auto";
     }
 
     if (isDelayUpdating) {
       setTimeout(() => {
-        this._updatePosition();
+        this._updatePosition(closeIfTopOutOfView);
       }, 1);
     } else {
-      this._updatePosition();
+      this._updatePosition(closeIfTopOutOfView);
     }
   }
 
   public updateOnHiding(): void {
+    this.cancelScrollPositionUpdate();
     super.updateOnHiding();
     DomWindowHelper.removeEventListener("resize", this.resizeWindowCallback);
     if (this.shouldCreateResizeCallback) {
@@ -388,9 +428,9 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       this.model.onRecalculatePosition.remove(this.recalculatePositionHandler);
     }
     if (!this.recalculatePositionHandler) {
-      this.recalculatePositionHandler = (_: any, options: { isResetHeight: boolean }) => {
+      this.recalculatePositionHandler = (_: any, options: { isResetHeight: boolean, closeIfTopOutOfView?: boolean }) => {
         if (!this.isOverlay && this.model.isVisible) {
-          this.updatePosition(options.isResetHeight);
+          this.updatePosition(options.isResetHeight, true, !!options.closeIfTopOutOfView);
         }
       };
     }

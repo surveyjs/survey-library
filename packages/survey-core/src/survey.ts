@@ -2164,6 +2164,8 @@ export class SurveyModel extends SurveyElementCore
    * @since 3.2.4
    */
   @property({ defaultValue: false }) showKeyboardHints: boolean;
+  // A dropdown list stays open while the page or a parent scrolls and moves with its input.
+  @property({ defaultValue: false }) updateDropdownPopupPositionOnScroll: boolean;
   private onChoiceShortcutsEnabledChanged(): void {
     // While loading, onSurveyLoad binds what the JSON enables.
     if (this.isLoadingFromJson) return;
@@ -9839,6 +9841,12 @@ export class SurveyModel extends SurveyElementCore
   public processPopupVisiblityChanged(question: Question, popup: PopupModel<any>, visible: boolean): void {
     if (visible) {
       this.onScrollCallback = () => {
+        // The survey container scrolls on its own (the page around it may not). That scroll is what
+        // closes a dropdown, unless the survey keeps the list and moves it with the input.
+        if (this.updateDropdownPopupPositionOnScroll) {
+          popup.recalculatePosition(false, true);
+          return;
+        }
         popup.hide();
       };
     } else {

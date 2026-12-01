@@ -14,6 +14,24 @@ import { _setIsTouch } from "../src/utils/devices";
 
 import { describe, test, expect, vi } from "vitest";
 describe("Dropdown question", () => {
+  test("updateDropdownPopupPositionOnScroll is read by the dropdown popup", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "dropdown", name: "q1", choices: ["a", "b"] }]
+    });
+    const question = <QuestionDropdownModel>survey.getQuestionByName("q1");
+    expect(survey.updateDropdownPopupPositionOnScroll).toBe(false);
+    expect(question.popupModel.shouldUpdatePositionOnScroll()).toBe(false);
+    expect(survey.toJSON().updateDropdownPopupPositionOnScroll).toBeUndefined();
+
+    survey.updateDropdownPopupPositionOnScroll = true;
+    expect(question.popupModel.shouldUpdatePositionOnScroll()).toBe(true);
+    expect(survey.toJSON().updateDropdownPopupPositionOnScroll).toBe(true);
+
+    const fromJson = new SurveyModel({ updateDropdownPopupPositionOnScroll: true, elements: [{ type: "dropdown", name: "q1", choices: ["a"] }] });
+    expect(fromJson.updateDropdownPopupPositionOnScroll).toBe(true);
+    expect((<QuestionDropdownModel>fromJson.getQuestionByName("q1")).popupModel.shouldUpdatePositionOnScroll()).toBe(true);
+  });
+
   test("Test dropdown choicesMax choicesMin properties", () => {
     const json = {
       elements: [

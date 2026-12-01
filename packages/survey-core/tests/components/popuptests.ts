@@ -1247,6 +1247,114 @@ describe("Popup", () => {
     }
   });
 
+  test("PopupDropdownViewModel moves with the page when updatePositionOnScroll is set", () => {
+    vi.useFakeTimers();
+    const model: PopupModel = new PopupModel("sv-list", {});
+    model.shouldUpdatePositionOnScroll = () => true;
+    const targetElement: HTMLElement = document.createElement("div");
+    document.body.appendChild(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    const updatePosition = vi.spyOn(viewModel, "updatePosition");
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      model.isVisible = true;
+      viewModel.updateOnShowing();
+      updatePosition.mockClear();
+
+      viewModel["scrollEventCallBack"]({ isTrusted: false, stopPropagation: () => {}, preventDefault: () => {} });
+      viewModel["scrollEventCallBack"]({ isTrusted: true, stopPropagation: () => {}, preventDefault: () => {} });
+      viewModel["scrollEventCallBack"]({ isTrusted: true, stopPropagation: () => {}, preventDefault: () => {} });
+      expect(model.isVisible, "the popup stays open").toBe(true);
+      expect(updatePosition, "the measure waits for the frame").not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(0);
+      expect(model.isVisible, "the frame does not close the popup").toBe(true);
+      expect(updatePosition, "one frame measures once").toHaveBeenCalledTimes(1);
+      expect(updatePosition).toHaveBeenCalledWith(false, false, true);
+    } finally {
+      vi.useRealTimers();
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel closes when a scroll puts its top edge out of view", () => {
+    const model: PopupModel = new PopupModel("sv-list", {});
+    model.shouldUpdatePositionOnScroll = () => true;
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.top = "100px";
+    targetElement.style.left = "100px";
+    targetElement.style.width = "120px";
+    targetElement.style.height = "40px";
+    addElementIntoBody(targetElement);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      popupContainer.style.width = "120px";
+      popupContainer.style.height = "160px";
+      stubElementLayout(popupContainer, { width: 120, height: 160 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      stubElementLayout(scrollContent, { width: 120, height: 160 });
+      (<any>window).innerHeight = 800;
+      (<any>window).innerWidth = 800;
+      model.isVisible = true;
+
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the list is still on screen").toBe(true);
+
+      targetElement.style.top = "-80px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the top edge has left the view").toBe(false);
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel opened upward closes only when its bottom edge leaves the view", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "top", horizontalPosition: "center" });
+    model.shouldUpdatePositionOnScroll = () => true;
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.left = "100px";
+    targetElement.style.width = "120px";
+    targetElement.style.height = "40px";
+    targetElement.style.top = "200px";
+    addElementIntoBody(targetElement);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      popupContainer.style.width = "120px";
+      popupContainer.style.height = "350px";
+      stubElementLayout(popupContainer, { width: 120, height: 350 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      stubElementLayout(scrollContent, { width: 120, height: 350 });
+      (<any>window).innerHeight = 400;
+      (<any>window).innerWidth = 800;
+      model.isVisible = true;
+
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the top edge is above the screen and the bottom edge is still in it").toBe(true);
+
+      targetElement.style.top = "420px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the bottom edge has left the view").toBe(false);
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
   test("PopupModel isModal displayMode", () => {
     const model: PopupModel = new PopupModel("sv-list", {});
     const targetElement: HTMLElement = document.createElement("div");

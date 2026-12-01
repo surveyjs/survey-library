@@ -373,30 +373,32 @@ export var bulgarianStrings = {
   filterShowOneResult: "Покажи 1 артикул",
   // [Auto-translated] "Show results"
   filterShowResults: "Покажи резултати",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Нова предварителна настройка",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Нова предварителна настройка на филтъра",
   // [Auto-translated] "Preset name"
   filterPresetName: "Име на предварителна настройка",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Полета за филтриране",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Израз за филтър",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Въведете предварително зададено име.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Вече съществува предварителна настройка с това име.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Добавете поне едно условие.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Изберете поне едно поле, по което да филтрирате.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Въведете израз.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Изразът не е валиден.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Превключване към Изразяване",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Превключване към полета",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Използване на израз",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Изберете полета",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Напишете израз тук...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Редактиране на предварителна настройка",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Редактиране на предварителната настройка на филтъра",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Изтрий",
   // [Auto-translated] "Add New..."

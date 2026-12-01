@@ -615,5 +615,32 @@ frameworks.forEach((framework) => {
       await page.keyboard.press("Delete");
       expect(await input.inputValue()).toBe("");
     });
+
+    test("readOnlyMode view: a long value without spaces wraps inside the question, Bug#12465", async ({ page }) => {
+      await page.setViewportSize({ width: 600, height: 600 });
+      const longValue = "a".repeat(300);
+      await initSurvey(page, framework, {
+        readOnlyMode: "view",
+        showNavigationButtons: false,
+        elements: [
+          { type: "text", name: "hash", readOnly: true, defaultValue: longValue },
+          { type: "text", name: "words", readOnly: true, defaultValue: "short words " + longValue + " end" },
+          { type: "text", name: "left", titleLocation: "left", readOnly: true, defaultValue: longValue },
+          { type: "text", name: "row1", readOnly: true, defaultValue: longValue },
+          { type: "text", name: "row2", startWithNewLine: false, readOnly: true, defaultValue: longValue }
+        ]
+      });
+
+      const views = page.locator(".sd-view");
+      await expect(views).toHaveCount(5);
+      for (let i = 0; i < 5; i++) {
+        const view = views.nth(i);
+        const size = await view.evaluate((el: HTMLElement) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, height: el.offsetHeight }));
+        expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth);
+        expect(size.clientWidth).toBeLessThanOrEqual(600);
+        expect(size.height).toBeGreaterThan(40);
+      }
+      await expect(views.nth(1)).toContainText("short words");
+    });
   });
 });

@@ -373,30 +373,32 @@ export var teluguStrings = {
   filterShowOneResult: "1 అంశాన్ని చూపించు",
   // [Auto-translated] "Show results"
   filterShowResults: "ఫలితాలు చూపించు",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "కొత్త ప్రీసెట్",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "కొత్త ఫిల్టర్ ప్రీసెట్",
   // [Auto-translated] "Preset name"
   filterPresetName: "ప్రీసెట్ పేరు",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "ఫిల్టర్ చేయవలసిన ఫీల్డ్స్",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "ఫిల్టర్ వ్యక్తీకరణ",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "ముందుగా నిర్ణయించిన పేరును నమోదు చేయండి.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "ఈ పేరుతో ఒక ప్రీసెట్ ఇప్పటికే ఉంది.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "కనీసం ఒక షరతు జోడించండి.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "కనీసం ఒక ఫీల్డ్ ను ఫిల్టర్ చేయడానికి ఎంచుకోండి.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "ఒక వ్యక్తీకరణను నమోదు చేయండి.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "ఆ వ్యక్తీకరణ చెల్లుబాటు కాదు.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "వ్యక్తీకరణకు మారండి",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "ఫీల్డ్స్ కు మారండి",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "వ్యక్తీకరణను ఉపయోగించండి",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "ఫీల్డ్స్ ఎంచుకోండి",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "ఇక్కడ ఒక ఎక్స్ ప్రెషన్ టైప్ చేయండి...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "ప్రీసెట్ ను సవరించండి",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "ఫిల్టర్ ప్రీసెట్ ను సవరించండి",
   // [Auto-translated] "Delete"
   filterDeletePreset: "తొలగించండి",
   // [Auto-translated] "Add New..."

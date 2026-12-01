@@ -373,30 +373,32 @@ export var estonianSurveyStrings = {
   filterShowOneResult: "Näita 1 eset",
   // [Auto-translated] "Show results"
   filterShowResults: "Näita tulemusi",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Uus eelseadistus",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Uus filtri eelseade",
   // [Auto-translated] "Preset name"
   filterPresetName: "Eelseade nimi",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Filtreeritavad väljad",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filtri avaldis",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Sisestage eelseadistuse nimi.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Selle nimega eelseadistus on juba olemas.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Lisa vähemalt üks tingimus.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Vali vähemalt üks väli, mille järgi filtreerida.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Sisestage avaldis.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Avaldis ei ole kehtiv.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Lülitu avaldisele",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Lülitu väljadele",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Kasuta avaldist",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Vali väljad",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Kirjuta siia väljend...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Muuda eelseadistuse",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Muuda filtri eelseadet",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Kustuta",
   // [Auto-translated] "Add New..."

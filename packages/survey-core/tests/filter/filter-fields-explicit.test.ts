@@ -127,7 +127,7 @@ describe("Filter fields: the list of a control with a target question", () => {
   test("fields: [] - no fields, no field chips; the All Filters button stays", () => {
     const q = create([{ name: "a" }], { fields: [] });
     expect([names(q), q.getQuickFilterFields().length], "#1").toEqual([[], 0]);
-    expect(!!q.chipsToolbar.getActionById("sv-filter-all-filters"), "#2: only showAllFiltersButton hides it").toBe(true);
+    expect(!!q.searchToolbar.getActionById("sv-filter-all-filters"), "#2: only showAllFiltersButton hides it").toBe(true);
   });
   test("the entries in their order, a field of the record among them; a hidden column listed is a field", () => {
     const q = create([{ name: "a" }, { name: "b", visible: false }, { name: "c" }], { fields: [{ name: "c" }, { name: "total" }, { name: "b" }] });

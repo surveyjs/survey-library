@@ -373,30 +373,32 @@ export var swahiliStrings = {
   filterShowOneResult: "Onyesha kipengee 1",
   // [Auto-translated] "Show results"
   filterShowResults: "Onyesha matokeo",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Preset mpya",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Mpangilio Mpya wa Kichujio",
   // [Auto-translated] "Preset name"
   filterPresetName: "Jina la awali",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Sehemu za kuchuja kwa",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Kichujio cha maelezo",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Weka jina lililowekwa awali.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Tayari kuna preset yenye jina hili.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Ongeza angalau sharti moja.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Chagua angalau sehemu moja ya kuchuja.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Ingiza usemi.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Usemi huo si halali.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Badilisha kwenda Usemi",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Badilisha kwenda Sehemu",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Tumia Usemi",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Chagua Sehemu",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Andika usemi hapa...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Hariri Preset",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Hariri Mpangilio wa Kichujio",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Futa",
   // [Auto-translated] "Add New..."

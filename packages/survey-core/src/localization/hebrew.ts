@@ -373,30 +373,32 @@ export var hebrewSurveyStrings = {
   filterShowOneResult: "הצג פריט אחד",
   // [Auto-translated] "Show results"
   filterShowResults: "הצג תוצאות",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "פריסט חדש",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "הגדרת מסנן חדשה",
   // [Auto-translated] "Preset name"
   filterPresetName: "שם פריסט",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "שדות לסינון לפי",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "ביטוי מסנן",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "הזן שם פריסט.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "פריסט בשם זה כבר קיים.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "הוסף לפחות תנאי אחד.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "בחר לפחות שדה אחד לסינון לפיו.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "הזן ביטוי.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "הביטוי אינו תקף.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "מעבר לביטוי",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "החלף לשדות",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "השתמש בביטוי",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "בחר שדות",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "הקלד כאן ביטוי...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "ערוך פריסט",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "ערוך תבנית מסנן מראש",
   // [Auto-translated] "Delete"
   filterDeletePreset: "מחק",
   // [Auto-translated] "Add New..."

@@ -373,30 +373,32 @@ export var czechSurveyStrings = {
   filterShowOneResult: "Zobrazit 1 položku",
   // [Auto-translated] "Show results"
   filterShowResults: "Zobrazit výsledky",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nové přednastavení",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nové přednastavení filtru",
   // [Auto-translated] "Preset name"
   filterPresetName: "Název přednastavení",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Pole k filtrování",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Výraz filtru",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Zadejte název přednastavené postavy.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Přednastavení s tímto názvem již existuje.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Přidejte alespoň jednu podmínku.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Vyberte alespoň jedno pole, podle kterého chcete filtrovat.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Zadejte výraz.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Tento výraz není platný.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Přepnout na výraz",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Přepnout na pole",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Použijte výraz",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Vyberte pole",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Zadejte zde výraz...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Upravit přednastavení",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Upravit přednastavení filtru",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Smazat",
   // [Auto-translated] "Add New..."

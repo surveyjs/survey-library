@@ -1147,4 +1147,42 @@ describe("question ranking", () => {
   test("A11Y", () => {
     expect(new QuestionRankingModel("q1").ariaRole, "aria-role").toEqual("group");
   });
+
+  test.each(["data", "merge"])("Ranking with choicesFromQuestion keeps a loaded value when it is listed before its source, %s", (mode) => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q2", choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+        { type: "checkbox", name: "q1", choices: ["a", "b", "c"] }
+      ]
+    });
+    const data = { q1: ["a", "b"], q2: ["b", "a"] };
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+    expect(survey.data).toEqual({ q1: ["a", "b"], q2: ["b", "a"] });
+  });
+
+  test.each(["data", "merge"])("Ranking with choicesFromQuestion drops unknown loaded items before the conditions run, %s", (mode) => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "checkbox", name: "q1", choices: ["a", "b", "c"] },
+        { type: "ranking", name: "q2", choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+        { type: "expression", name: "e", expression: "{q2.length}" }
+      ]
+    });
+    const log: Array<string> = [];
+    survey.onValueChanged.add((_, options) => { log.push(options.name + "=" + JSON.stringify(options.value)); });
+    const data = { q1: ["a", "b"], q2: ["c", "b", "a"] };
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+    // The bulk notify runs before the conditions pass, so a ranking's dropped items never reach an expression
+    expect(survey.getQuestionByName("q2").value).toEqual(["b", "a"]);
+    expect(survey.getValue("e")).toBe(2);
+    expect(log.filter((item) => item.indexOf("e=") === 0)).toEqual(["e=2"]);
+  });
 });

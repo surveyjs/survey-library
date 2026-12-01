@@ -137,3 +137,21 @@ export function scenarioDriver(scenario: PerfScenario, ctx: PerfContext, options
     }
   };
 }
+
+// One more untimed run of the op, after the counter run, for the state after it (PERF_STATE_DIR): setup -> run ->
+// check -> dump -> teardown. The cached survey is dropped first: a scenario that keeps its survey between samples
+// (records/*, output/*) would otherwise dump the state after every warm-up and sample, and their number follows
+// maxMs. The dump gets the survey the setup made (state.survey), when there is one and the run did not dispose it,
+// so load/model and output/dispose dump nothing.
+export async function stateRun(scenario: PerfScenario, ctx: PerfContext, dump: (survey: any) => void | Promise<void>): Promise<void> {
+  const cached = ctx.cache.survey;
+  if (cached && !cached.isDisposed) cached.dispose();
+  delete ctx.cache.survey;
+  const state = await scenario.setup(ctx);
+  const survey = state && state.survey;
+  const repeat = scenario.repeat || 1;
+  for (let i = 0; i < repeat; i++) await scenario.run(ctx, state);
+  await scenario.check(ctx, state);
+  if (survey && !survey.isDisposed) await dump(survey);
+  if (scenario.teardown) await scenario.teardown(ctx, state);
+}

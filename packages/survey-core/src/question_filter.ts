@@ -763,7 +763,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   public updatePreset(data: IFilterPreset): FilterPreset {
     const preset = !!data && typeof data.name === "string" ? this.getPresetByName(data.name) : undefined;
     if (!preset || this.isDesignMode) return undefined;
-    const expression = this.toPresetExpression(data.expression);
+    const expression = data.expression !== undefined ? this.toPresetExpression(data.expression) : (preset.expression || "");
     if (expression === undefined) return undefined;
     const before = JSON.stringify(this.getPresetJson(preset));
     this.runBatch((): void => {
@@ -804,18 +804,17 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // A preset's new title and filter (Edit Preset): conditions, or a text (expression) for a preset edited
   // as text. Neither keeps the filter it has, and so do conditions none of which the fields can hold and a
-  // text that is empty or does not parse; an empty title keeps the title.
+  // text that is empty or does not parse (composePresetExpression gives no text for them, and updatePreset
+  // keeps the text it is not given); an empty title keeps the title.
   public updatePresetFromConditions(name: string, title: string, conditions?: Array<IFilterCondition>, expression?: string): void {
-    const preset = this.getPresetByName(name);
-    if (!preset) return;
     const next = conditions !== undefined || expression !== undefined ? this.composePresetExpression(conditions, expression) : undefined;
-    this.updatePreset({ name: name, title: title, expression: next !== undefined ? next : preset.expression,
-      allowEdit: preset.allowEdit, allowDelete: preset.allowDelete, allowCopy: preset.allowCopy });
+    this.updatePreset({ name: name, title: title, expression: next });
   }
-  // A preset filters by a text that parses; "" filters by nothing and is no preset.
+  // A preset filters by a text that parses, or by nothing: "" - also for no text at all - is the preset
+  // the JSON makes with no expression. undefined for a text that does not parse.
   private toPresetExpression(text: any): string {
     const res = typeof text === "string" ? text.trim() : "";
-    return !!res && canParseFilterExpression(res) ? res : undefined;
+    return !res || canParseFilterExpression(res) ? res : undefined;
   }
   private getPresetJson(preset: FilterPreset): any {
     const res: any = { title: preset.locTitle.getJson(), expression: preset.expression };
@@ -1633,7 +1632,8 @@ export class QuestionFilterModel extends QuestionNonValue {
   // The text a preset gets for an edit: conditions, normalized and composed (undefined when none of
   // them is left), or a text - one that decomposes (decomposeExpression) is normalized and composed
   // the same way, so it reads as the fields would write it; any other is kept as typed, trimmed. A
-  // text that is empty or does not parse is undefined: no preset filters by nothing or by a broken text.
+  // text that is empty or does not parse is undefined: the dialogs make no preset that filters by nothing
+  // or by a broken text.
   private composePresetExpression(conditions: Array<IFilterCondition>, expression?: string): string {
     const fields = this.getFilterFields();
     let list = conditions || [];
@@ -1994,8 +1994,9 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.userPresetsValue = [];
     list.forEach((entry: IFilterUserPresetState): void => {
       if (!entry || typeof entry !== "object" || typeof entry.name !== "string" || !entry.name || typeof entry.expression !== "string") return;
+      // "" is a preset that filters by nothing (addPreset makes one); a text that does not parse is none.
       const expression = this.restorePresetExpression(entry.expression);
-      if (!expression) return;
+      if (expression === undefined) return;
       const name = this.isPresetNameUsed(entry.name) ? this.getNewPresetName() : entry.name;
       if (name !== entry.name) {
         renamed[entry.name] = name;
@@ -2175,7 +2176,7 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.dropUnresolvedSelection();
     }
     if (name === "showPresets" || name === "presets" || name === "fields" ||
-      name === "searchString" || name === "searchFields" || name === "showSearchBar") {
+      name === "searchString" || name === "searchFields") {
       this.updateFilterExpression();
     }
     this.updateToolbars();
@@ -2280,8 +2281,9 @@ export class QuestionFilterModel extends QuestionNonValue {
     preset.onPropertyChanged.remove(this.onPresetPropertyChanged);
     if (preset.presetOwner === this) preset.presetOwner = undefined;
   }
+  // The search applies whether the search bar shows or not: showSearchBar is the bar's visibility only,
+  // and an application may search with the bar hidden.
   private calcSearchExpression(searchString: string = this.searchString): string {
-    if (!this.showSearchBar) return "";
     const text = (searchString || "").trim();
     if (!text) return "";
     const fields = this.getSearchFields();
@@ -2403,7 +2405,7 @@ Serializer.addClass("filter", [
     visibleIf: (obj: any): boolean => !!obj && obj.showPresets },
   { name: "allowDeletePresets:boolean", default: false, dependsOn: "showPresets",
     visibleIf: (obj: any): boolean => !!obj && obj.showPresets },
-  { name: "showSearchBar:boolean", default: false },
+  { name: "showSearchBar:boolean", default: true },
   { name: "searchFields:string[]", dependsOn: ["showSearchBar", "targetQuestion", "fields"],
     visibleIf: (obj: any): boolean => !!obj && obj.showSearchBar,
     choices: (obj: any): Array<any> => getSearchFieldChoices(obj) },

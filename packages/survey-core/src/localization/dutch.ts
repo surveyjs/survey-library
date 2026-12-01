@@ -373,30 +373,32 @@ export var dutchSurveyStrings = {
   filterShowOneResult: "1 item weergeven",
   // [Auto-translated] "Show results"
   filterShowResults: "Resultaten tonen",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nieuwe Preset",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nieuwe filterpreset",
   // [Auto-translated] "Preset name"
   filterPresetName: "Vooraf ingestelde naam",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Velden waarop gefilterd moet worden",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filterexpressie",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Voer een vooraf ingestelde naam in.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Er bestaat al een preset met deze naam.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Voeg ten minste één voorwaarde toe.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Selecteer ten minste één veld om op te filteren.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Voer een uitdrukking in.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "De uitdrukking is niet geldig.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Overschakelen naar Expressie",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Overschakelen naar velden",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Gebruik een expressie",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Selecteer velden",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Typ hier een uitdrukking...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Voorinstelling bewerken",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Filter-instelling bewerken",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Verwijderen",
   // [Auto-translated] "Add New..."

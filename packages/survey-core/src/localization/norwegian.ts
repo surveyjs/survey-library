@@ -373,30 +373,32 @@ export var norwegianSurveyStrings = {
   filterShowOneResult: "Vis 1 element",
   // [Auto-translated] "Show results"
   filterShowResults: "Vise resultater",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Ny forhåndsinnstilling",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Ny filterforhåndsinnstilling",
   // [Auto-translated] "Preset name"
   filterPresetName: "Forhåndsinnstilt navn",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Felt som skal filtreres etter",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filteruttrykk",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Skriv inn et forhåndsinnstilt navn.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "En forhåndsinnstilling med dette navnet eksisterer allerede.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Legg til minst én betingelse.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Velg minst ett felt å filtrere etter.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Skriv inn et uttrykk.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Uttrykket er ikke gyldig.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Bytt til uttrykk",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Bytt til felter",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Bruk et uttrykk",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Velg felter",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Skriv inn et uttrykk her...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Rediger forhåndsinnstilling",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Rediger filterforhåndsinnstilling",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Slett",
   // [Auto-translated] "Add New..."

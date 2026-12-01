@@ -3938,7 +3938,8 @@ describe("Survey_Questions", () => {
       survey.setValue("b", 1);
       expect(callCount, "b is not used").toBe(0);
       survey.setValue("a", 4);
-      expect(callCount, "a is used").toBe(2);
+      // The rerun that q's new value requests is keyed by q only
+      expect(callCount, "a is used").toBe(1);
       expect(q.value, "q follows a").toBe(4);
     } finally {
       FunctionFactory.Instance.unregister("countCalls");
@@ -4223,7 +4224,7 @@ describe("Survey_Questions", () => {
       });
       callCount = 0;
       survey.data = { a: 3, b: 1 };
-      expect(callCount, "survey.data").toBe(3);
+      expect(callCount, "survey.data: the full pass, then a rerun keyed by the names it changed").toBe(2);
       expect(survey.getValue("q"), "q after survey.data").toBe(3);
       callCount = 0;
       survey.runExpressions();

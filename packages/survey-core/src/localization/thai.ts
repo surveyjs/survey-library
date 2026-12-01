@@ -373,30 +373,32 @@ export var thaiStrings = {
   filterShowOneResult: "แสดง 1 รายการ",
   // [Auto-translated] "Show results"
   filterShowResults: "แสดงผลลัพธ์",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "พรีเซ็ตใหม่",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "การตั้งค่าตัวกรองใหม่",
   // [Auto-translated] "Preset name"
   filterPresetName: "ชื่อที่ตั้งไว้ล่วงหน้า",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "ฟิลด์ที่จะกรองตาม",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "นิพจน์กรอง",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "ป้อนชื่อที่ตั้งไว้ล่วงหน้า",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "มีพรีเซ็ตที่ใช้ชื่อนี้อยู่แล้ว",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "เพิ่มเงื่อนไขอย่างน้อยหนึ่งข้อ",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "เลือกอย่างน้อยหนึ่งฟิลด์เพื่อกรอง",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "กรอกนิพจน์",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "นิพจน์นี้ไม่ถูกต้อง",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "เปลี่ยนไปยังนิพจน์",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "สลับไปยังฟิลด์",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "ใช้นิพจน์",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "เลือกฟิลด์",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "พิมพ์นิพจน์ที่นี่...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "แก้ไขพรีเซ็ต",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "แก้ไขการตั้งค่าตัวกรองล่วงหน้า",
   // [Auto-translated] "Delete"
   filterDeletePreset: "ลบ",
   // [Auto-translated] "Add New..."

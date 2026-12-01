@@ -2410,4 +2410,153 @@ describe("Records questions: one survey write per operation", () => {
       expect("outer" in survey.data, "the key is removed").toBe(false);
     });
   });
+  // A trigger walk that clears answered questions: a and b follow src to empty, c to src.
+  const clearTemplate = (aProps?: any): Array<any> => [
+    Object.assign({ type: "text", name: "a", setValueIf: "{src} notempty", setValueExpression: "''" }, aProps),
+    { type: "text", name: "b", setValueIf: "{src} notempty", setValueExpression: "''" },
+    { type: "text", name: "c", setValueIf: "{src} notempty", setValueExpression: "{src}" }
+  ];
+  const clearPanelsJson = (props?: any, aProps?: any, extraElements?: Array<any>): any => Object.assign({
+    elements: [{ type: "text", name: "src" }, {
+      type: "paneldynamic", name: "outer", templateElements: clearTemplate(aProps).concat(extraElements || [])
+    }]
+  }, props);
+  const clearRowsJson = (props?: any, aProps?: any): any => Object.assign({
+    elements: [{ type: "text", name: "src" }, {
+      type: "matrixdropdown", name: "m", rows: ["r0", "r1", "r2"],
+      columns: clearTemplate(aProps).map((col: any) => { const res = Object.assign({ cellType: "text" }, col); delete res.type; return res; })
+    }]
+  }, props);
+  const answered = (): any => ({ a: "1", b: "2" });
+  const clearOwners = [
+    {
+      kind: "dynamic panel", name: "outer", itemName: "onDynamicPanelValueChanged",
+      create: (props?: any, aProps?: any, options?: any): SurveyModel => {
+        const survey = new SurveyModel(clearPanelsJson(props, aProps), options);
+        survey.data = { outer: [answered(), answered(), answered()] };
+        return survey;
+      },
+      items: (survey: SurveyModel): Array<any> => (<QuestionPanelDynamicModel>survey.getQuestionByName("outer")).panels,
+      result: [{ c: "v" }, { c: "v" }, { c: "v" }], prefix: "panel", clearError: 1,
+      // The writes of the walk with each clear at once; in onValueChanging the last owed write is refused.
+      atOnceWrites: 7, refusedData: [{ c: "v" }, { c: "v" }, {}]
+    },
+    {
+      kind: "matrixdropdown", name: "m", itemName: "onMatrixCellValueChanged",
+      create: (props?: any, aProps?: any, options?: any): SurveyModel => {
+        const survey = new SurveyModel(clearRowsJson(props, aProps), options);
+        survey.data = { m: { r0: answered(), r1: answered(), r2: answered() } };
+        (<QuestionMatrixDropdownModel>survey.getQuestionByName("m")).visibleRows;
+        return survey;
+      },
+      items: (survey: SurveyModel): Array<any> => (<QuestionMatrixDropdownModel>survey.getQuestionByName("m")).visibleRows,
+      // A matrix cell shows no required error on a value change: neither does a cell the respondent clears.
+      result: { r0: { c: "v" }, r1: { c: "v" }, r2: { c: "v" } }, prefix: "row", clearError: 0,
+      // A row refuses a cell write that fails its validation on value changing (prepareRecordWrite).
+      atOnceWrites: 4, refusedData: { r0: answered(), r1: answered(), r2: answered() }
+    }
+  ];
+  const errorsOf = (items: Array<any>, name: string): Array<number> => items.map((item: any) => item.getQuestionByName(name).errors.length);
+  // The keys of each record (an array of panels, or the rows of a matrixdropdown value).
+  const recordKeys = (val: any): Array<Array<string>> => (Array.isArray(val) ? val : Object.keys(val).map((key: string) => val[key])).map((rec: any) => Object.keys(rec));
+  clearOwners.forEach((owner) => {
+    test("a trigger walk that clears answered questions writes the survey once, " + owner.kind, () => {
+      const survey = owner.create();
+      let events: ICounts = {};
+      const passes = countPasses(() => { events = countEvents(survey, () => { survey.setValue("src", "v"); }); });
+      expect(passes, "the change's pass and the owner's cycle").toBe(2);
+      expect(events, "the item events per write, the survey's once").toEqual({
+        "onValueChanging:src": 1, "onValueChanged:src": 1,
+        [owner.itemName + ":a"]: 3, [owner.itemName + ":b"]: 3, [owner.itemName + ":c"]: 3,
+        ["onValueChanging:" + owner.name]: 1, ["onValueChanged:" + owner.name]: 1
+      });
+      expect(survey.data[owner.name], "the values").toEqual(owner.result);
+      expect(recordKeys(survey.data[owner.name]), "the cleared keys are removed").toEqual([["c"], ["c"], ["c"]]);
+    });
+    [false, true].forEach((isKeepOn: boolean) => {
+      test("a trigger walk that clears answered questions removes their keys, keepEmptyValues " + isKeepOn + ", " + owner.kind, () => {
+        const survey = owner.create(undefined, undefined, isKeepOn ? { runtimeSettings: { keepEmptyValues: true } } : undefined);
+        survey.setValue("src", "v");
+        expect(survey.data[owner.name], "the values").toEqual(owner.result);
+        expect(recordKeys(survey.data[owner.name]), "the cleared keys are removed").toEqual([["c"], ["c"], ["c"]]);
+      });
+    });
+    [
+      { rule: "isRequired", aProps: { isRequired: true } },
+      { rule: "requiredIf", aProps: { requiredIf: "{src} notempty" } }
+    ].forEach(({ rule, aProps }) => {
+      test("checkErrorsMode onValueChanged: the cleared question with " + rule + " gives the errors of a respondent's clear, " + owner.kind, () => {
+        const survey = owner.create({ checkErrorsMode: "onValueChanged" }, aProps);
+        survey.setValue("src", "v");
+        const items = owner.items(survey);
+        expect(errorsOf(items, "a"), "a: the required error").toEqual([owner.clearError, owner.clearError, owner.clearError]);
+        expect(errorsOf(items, "b"), "b: no rule, no error").toEqual([0, 0, 0]);
+        expect(survey.data[owner.name], "the values").toEqual(owner.result);
+      });
+    });
+    test("checkErrorsMode onValueChanged: the survey validates each clear, so it goes at once, " + owner.kind, () => {
+      const survey = owner.create({ checkErrorsMode: "onValueChanged" }, { isRequired: true });
+      const events = countEvents(survey, () => { survey.setValue("src", "v"); });
+      expect(events["onValueChanged:" + owner.name]).toBe(owner.atOnceWrites);
+    });
+    test("checkErrorsMode onValueChanging: the cleared required question shows its error, " + owner.kind, () => {
+      const survey = owner.create({ checkErrorsMode: "onValueChanging" }, { isRequired: true });
+      survey.setValue("src", "v");
+      expect(errorsOf(owner.items(survey), "a"), "a: the required error").toEqual([1, 1, 1]);
+      expect(survey.data[owner.name], "the survey keeps what the accepted writes left").toEqual(owner.refusedData);
+    });
+    test("checkErrorsMode onComplete: the cleared required question shows no error, one write, " + owner.kind, () => {
+      const survey = owner.create(undefined, { isRequired: true });
+      const events = countEvents(survey, () => { survey.setValue("src", "v"); });
+      expect(errorsOf(owner.items(survey), "a"), "no error").toEqual([0, 0, 0]);
+      expect(events["onValueChanged:" + owner.name], "one write").toBe(1);
+      expect(survey.data[owner.name]).toEqual(owner.result);
+    });
+    test("checkErrorsMode onComplete, the owner shows errors: the cleared required question gives the errors of a respondent's clear, " + owner.kind, () => {
+      const survey = owner.create(undefined, { isRequired: true });
+      const c = owner.items(survey)[1].getQuestionByName("c");
+      c.isRequired = true;
+      survey.validate(true);
+      expect(errorsOf(owner.items(survey), "c"), "c shows its error").toEqual([0, 1, 0]);
+      survey.setValue("src", "v");
+      expect(errorsOf(owner.items(survey), "a"), "a: the required error").toEqual([owner.clearError, owner.clearError, owner.clearError]);
+      expect(errorsOf(owner.items(survey), "c"), "c is answered").toEqual([0, 0, 0]);
+    });
+    test("checkErrorsMode onValueChanged: a validator of the cleared question checks the value the walk leaves, " + owner.kind, () => {
+      const survey = owner.create({ checkErrorsMode: "onValueChanged" },
+        { validators: [{ type: "expression", expression: "{" + owner.prefix + ".c} notempty" }] });
+      survey.setValue("src", "v");
+      expect(errorsOf(owner.items(survey), "a")).toEqual([0, 0, 0]);
+    });
+    test("a walk that clears and sets the same required question: no error, " + owner.kind, () => {
+      const survey = owner.create({ checkErrorsMode: "onValueChanged" },
+        { isRequired: true, resetValueIf: "{src} notempty", setValueExpression: "{src} + '!'" });
+      survey.setValue("src", "v");
+      expect(errorsOf(owner.items(survey), "a")).toEqual([0, 0, 0]);
+      expect(owner.items(survey).map((item: any) => item.getQuestionByName("a").value)).toEqual(["v!", "v!", "v!"]);
+    });
+  });
+  // The survey validates an at-once clear as the panel's changing question only; the walk's owed write validates
+  // every panel. A clear goes at once whenever the survey validates on it, so the questions the walk did not touch keep
+  // their state.
+  ["onValueChanged", "onValueChanging", "onComplete"].forEach((mode: string) => {
+    test("checkErrorsMode " + mode + ": a walk that only clears validates no question it did not touch, dynamic panel", () => {
+      const survey = new SurveyModel({
+        checkErrorsMode: mode,
+        elements: [{ type: "text", name: "src" }, {
+          type: "paneldynamic", name: "outer", templateElements: [
+            { type: "panel", name: "p", isRequired: true, elements: [clearTemplate()[0], { type: "text", name: "d" }] },
+            { type: "text", name: "r", isRequired: true },
+            { type: "text", name: "v", validators: [{ type: "expression", expression: "{panel.v} = 'ok'" }] }]
+        }]
+      });
+      survey.data = { outer: [{ a: "1", v: "bad" }, { a: "2", v: "bad" }] };
+      survey.setValue("src", "v");
+      const panels = (<QuestionPanelDynamicModel>survey.getQuestionByName("outer")).panels;
+      expect(panels.map((p: any) => p.getElementByName("p").errors.length), "the required panel").toEqual([0, 0]);
+      expect(errorsOf(panels, "r"), "an untouched required question").toEqual([0, 0]);
+      expect(errorsOf(panels, "v"), "an untouched invalid question").toEqual([0, 0]);
+      expect(survey.data.outer, "the cleared values").toEqual([{ v: "bad" }, { v: "bad" }]);
+    });
+  });
 });

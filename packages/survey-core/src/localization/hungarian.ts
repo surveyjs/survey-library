@@ -373,30 +373,32 @@ export var hungarianSurveyStrings = {
   filterShowOneResult: "1 tétel megjelenítése",
   // [Auto-translated] "Show results"
   filterShowResults: "Eredmények megjelenítése",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Új előbeállítás",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Új szűrő előbeállítás",
   // [Auto-translated] "Preset name"
   filterPresetName: "Előbeállítás név",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Szűrendő mezők",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Szűrőkifejezés",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Adjon meg egy előbeállítás nevet.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Ezzel a nevével már létezik egy előbeállítás.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Adj hozzá legalább egy feltételt.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Jelöljön ki legalább egy mezőt, amely alapján szűrni szeretné.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Adjon meg egy kifejezést.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "A kifejezés nem érvényes.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Váltás kifejezésre",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Váltás mezőkre",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Kifejezés használata",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Mezők kiválasztása",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Írjon be ide egy kifejezést...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Előbeállítás szerkesztése",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Szűrő előbeállítás szerkesztése",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Törlés",
   // [Auto-translated] "Add New..."

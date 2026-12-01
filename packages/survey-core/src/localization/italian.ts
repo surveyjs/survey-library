@@ -373,30 +373,32 @@ export var italianSurveyStrings = {
   filterShowOneResult: "Mostra 1 articolo",
   // [Auto-translated] "Show results"
   filterShowResults: "Mostra i risultati",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nuovo preset",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nuovo preset del filtro",
   // [Auto-translated] "Preset name"
   filterPresetName: "Nome preset",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Campi da filtrare",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Espressione del filtro",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Inserisci un nome predefinito.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Un preset con questo nome esiste già.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Aggiungi almeno una condizione.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Seleziona almeno un campo per cui filtrare.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Inserisci un'espressione.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "L'espressione non è valida.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Passa a Espressione",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Passa ai Campi",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Usa un'espressione",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Seleziona Campi",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Digita un'espressione qui...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Modifica preset",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Modifica preset filtro",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Elimina",
   // [Auto-translated] "Add New..."

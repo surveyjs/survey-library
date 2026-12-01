@@ -373,30 +373,32 @@ export var swedishSurveyStrings = {
   filterShowOneResult: "Visa 1 objekt",
   // [Auto-translated] "Show results"
   filterShowResults: "Resultat",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Ny förinställning",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Ny filterförinställning",
   // [Auto-translated] "Preset name"
   filterPresetName: "Förinställt namn",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Fält att filtrera efter",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filteruttryck",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Ange ett förinställt namn.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "En förinställning med detta namn finns redan.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Lägg till minst ett villkor.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Välj minst ett fält att filtrera efter.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Skriv in ett uttryck.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Uttrycket är inte giltigt.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Byt till uttryck",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Byt till fält",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Använd ett uttryck",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Välj fält",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Skriv ett uttryck här...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Redigera förinställning",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Redigera filterförinställning",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Ta bort",
   // [Auto-translated] "Add New..."

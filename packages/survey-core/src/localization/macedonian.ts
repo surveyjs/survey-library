@@ -373,30 +373,32 @@ export var macedonianSurveyStrings = {
   filterShowOneResult: "Прикажи 1 артикл",
   // [Auto-translated] "Show results"
   filterShowResults: "Прикажи резултати",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Нова претходно поставена",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Нов претходно поставен филтер",
   // [Auto-translated] "Preset name"
   filterPresetName: "Име на претходно поставена поставка",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Полиња за филтрирање",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Израз за филтер",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Внесете претходно поставено име.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Претходно поставена конфигурација со ова име веќе постои.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Додадете барем еден услов.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Изберете барем едно поле за филтрирање.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Внесете израз.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Изразот не е валиден.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Префрли се на израз",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Премини на полиња",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Користи израз",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Изберете полиња",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Внесете израз тука...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Уреди претходно поставување",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Уреди претходно поставување на филтерот",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Избриши",
   // [Auto-translated] "Add New..."

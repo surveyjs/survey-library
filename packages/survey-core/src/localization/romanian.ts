@@ -373,30 +373,32 @@ export var romanianSurveyStrings = {
   filterShowOneResult: "Arată 1 articol",
   // [Auto-translated] "Show results"
   filterShowResults: "Arată rezultatele",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Preset nou",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Presetare nouă de filtru",
   // [Auto-translated] "Preset name"
   filterPresetName: "Nume presetat",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Câmpuri după care să se filtreze",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Expresie de filtru",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Introduceți un nume presetat.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Există deja un preset cu acest nume.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Adaugă cel puțin o condiție.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Selectați cel puțin un câmp după care să filtrați.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Introduceți o expresie.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Expresia nu este validă.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Trece la Expresie",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Comută la Câmpuri",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Folosiți o expresie",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Selectează câmpuri",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Tastează o expresie aici...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Editează preset",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Editează preseta filtrului",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Șterge",
   // [Auto-translated] "Add New..."

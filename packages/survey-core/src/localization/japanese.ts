@@ -373,30 +373,32 @@ export var japaneseSurveyStrings = {
   filterShowOneResult: "商品1件を表示",
   // [Auto-translated] "Show results"
   filterShowResults: "結果を表示",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "新しいプリセット",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "新しいフィルタープリセット",
   // [Auto-translated] "Preset name"
   filterPresetName: "プリセット名",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "フィルター対象のフィールド",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "フィルター式",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "プリセット名を入力します。",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "この名前のプリセットはすでに存在します。",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "少なくとも一つの条件を追加してください。",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "フィルター対象のフィールドを少なくとも1つ選択してください。",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "式を入力してください。",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "この式は有効ではありません。",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "エクスプレッションに切り替える",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "フィールドへ切り替え",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "式を使用する",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "フィールドを選択",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "ここに式を入力してください...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "プリセットを編集",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "フィルタープリセットを編集",
   // [Auto-translated] "Delete"
   filterDeletePreset: "削除",
   // [Auto-translated] "Add New..."

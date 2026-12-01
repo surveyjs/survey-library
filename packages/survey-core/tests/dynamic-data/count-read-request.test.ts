@@ -143,7 +143,7 @@ kinds.forEach((kind: IKind) => {
       await flush();
       expect([source.counts, modal.resultCount], "#1: on open").toEqual([[""], 7]);
       source.countAnswer = "real";
-      modal.togglePreset(control.getPresetByName("more"));
+      modal.togglePreset(control.getPreset("more"));
       await vi.advanceTimersByTimeAsync(filterModalCountDelay);
       expect([source.counts, modal.resultCount], "#2: after the edit").toEqual([["", "{n} > 1"], 2]);
       expect(source.requests, "#3: no read while counting").toEqual([]);

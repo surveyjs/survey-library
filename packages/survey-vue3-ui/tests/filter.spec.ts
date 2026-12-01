@@ -169,7 +169,7 @@ describe("Filter dialogs", () => {
     expect([container.textContent.indexOf("Add New...") > -1, container.textContent.indexOf("Edit Selected...") > -1], "#4a").toEqual([true, false]);
     const section = container.querySelector(".sd-filter-modal__section[role='group']");
     expect(!!section && section.querySelector("#" + section.getAttribute("aria-labelledby")).textContent, "#4b: the section is named by its title").toBe("Filter Presets");
-    holder.modal.togglePreset(q.getPresetByName("raw"));
+    holder.modal.togglePreset(q.getPreset("raw"));
     // A drawn action bar shows a change of its actions' visibility in a microtask (initResponsivityManager).
     await Promise.resolve();
     await nextTick();

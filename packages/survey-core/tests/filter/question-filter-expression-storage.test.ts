@@ -44,7 +44,7 @@ describe("QuestionFilterModel: a preset added as text", () => {
     expect(state, "#1").toEqual({ selectedPreset: "userPreset1", userPresets: [{ name: "userPreset1", title: "Ends", expression: "{age} < 5 or {age} > 90",
       allowEdit: true, allowDelete: true, allowCopy: true }] });
     const q2 = restore(state);
-    expect([q2.getPresetByName("userPreset1").expression, q2.combinedExpression], "#2").toEqual(["{age} < 5 or {age} > 90", "{age} < 5 or {age} > 90"]);
+    expect([q2.getPreset("userPreset1").expression, q2.combinedExpression], "#2").toEqual(["{age} < 5 or {age} > 90", "{age} < 5 or {age} > 90"]);
   });
 });
 
@@ -52,9 +52,9 @@ describe("QuestionFilterModel: a preset changed as text", () => {
   test("a text that does not decompose replaces the conditions, and one that does replaces the text", () => {
     const q = control();
     q.updatePresetFromConditions("adults", "", undefined, "{age} > 18 or {country} = 'fr'");
-    expect([q.getPresetByName("adults").expression, q.getPresetConditions("adults")], "#1").toEqual(["{age} > 18 or {country} = 'fr'", null]);
+    expect([q.getPreset("adults").expression, q.getPresetConditions("adults")], "#1").toEqual(["{age} > 18 or {country} = 'fr'", null]);
     q.updatePresetFromConditions("edges", "", undefined, "{age} < 18");
-    expect([q.getPresetByName("edges").expression, q.getPresetConditions("edges")], "#2")
+    expect([q.getPreset("edges").expression, q.getPresetConditions("edges")], "#2")
       .toEqual(["{age} < 18", [{ field: "age", operator: "less", value: 18 }]]);
   });
   test("the same text, or the same conditions in another order, is no change; a broken text changes nothing", () => {
@@ -65,14 +65,14 @@ describe("QuestionFilterModel: a preset changed as text", () => {
     q.updatePresetFromConditions("p", "", undefined, "{country} = 'de' and {age} > 18");
     q.updatePresetFromConditions("p", "", undefined, "{age} >");
     q.updatePresetFromConditions("p", "", undefined, "");
-    expect([q.getPresetByName("p").expression, q.isPresetModified(q.getPresetByName("p")), events], "#1")
+    expect([q.getPreset("p").expression, q.isPresetModified(q.getPreset("p")), events], "#1")
       .toEqual(["{age} > 18 and {country} = 'de'", false, { filter: 0, uiState: 0 }]);
   });
   test("Edit Preset's Apply passes a text on; the preset that is on filters by it at once", () => {
     const q = control();
     q.togglePreset("edges");
     q.applyPresetEdits([{ name: "edges", title: "Edges", expression: "{age} < 10 or {age} > 60" }]);
-    expect([q.getPresetByName("edges").expression, q.combinedExpression], "#1").toEqual(["{age} < 10 or {age} > 60", "{age} < 10 or {age} > 60"]);
+    expect([q.getPreset("edges").expression, q.combinedExpression], "#1").toEqual(["{age} < 10 or {age} > 60", "{age} < 10 or {age} > 60"]);
   });
 });
 
@@ -81,7 +81,7 @@ describe("QuestionFilterModel: what the JSON made a preset", () => {
     const q = control();
     expect(q.getOriginalPresetExpression("edges"), "#1").toBe("{age} < 18 or {age} > 35");
     q.updatePresetFromConditions("edges", "", undefined, "{age} < 3 or {age} > 70");
-    expect([q.getOriginalPresetExpression("edges"), q.getPresetByName("edges").expression], "#2")
+    expect([q.getOriginalPresetExpression("edges"), q.getPreset("edges").expression], "#2")
       .toEqual(["{age} < 18 or {age} > 35", "{age} < 3 or {age} > 70"]);
     expect(q.getOriginalPresetExpression("nosuchpreset"), "#3").toBe("");
   });
@@ -96,7 +96,7 @@ describe("QuestionFilterModel: what the JSON made a preset", () => {
     const q = control();
     q.updatePresetFromConditions("adults", "", undefined, "{age} > 18 or {age} < 2");
     q.resetPreset("adults");
-    expect([q.getPresetByName("adults").expression, q.isPresetModified(q.getPresetByName("adults"))], "#1").toEqual(["{age} > 18", false]);
+    expect([q.getPreset("adults").expression, q.isPresetModified(q.getPreset("adults"))], "#1").toEqual(["{age} > 18", false]);
   });
 });
 
@@ -107,16 +107,16 @@ describe("QuestionFilterModel: an authored preset saved as text", () => {
     const state = filterState(q);
     expect(state, "#1").toEqual({ presets: { adults: { expression: "{age} > 18 or {country} = 'fr'" } } });
     const q2 = restore(state);
-    expect([q2.getPresetByName("adults").expression, q2.isPresetModified(q2.getPresetByName("adults"))], "#2")
+    expect([q2.getPreset("adults").expression, q2.isPresetModified(q2.getPreset("adults"))], "#2")
       .toEqual(["{age} > 18 or {country} = 'fr'", true]);
   });
   test("a range on one field comes back whole: only a list with one condition per field is checked against the fields", () => {
     const q = restore({ presets: { adults: { expression: "{age} >= 10 and {age} <= 20" } } });
-    expect(q.getPresetByName("adults").expression).toBe("{age} >= 10 and {age} <= 20");
+    expect(q.getPreset("adults").expression).toBe("{age} >= 10 and {age} <= 20");
   });
   test("a text that does not parse is not restored: the JSON's stays", () => {
     const q = restore({ presets: { adults: { expression: "{age} >" } }, userPresets: [{ name: "userPreset1", title: "Broken", expression: "or or" }] });
-    expect([q.getPresetByName("adults").expression, q.visiblePresets.map(i => i.name)], "#1").toEqual(["{age} > 18", ["adults", "edges"]]);
+    expect([q.getPreset("adults").expression, q.visiblePresets.map(i => i.name)], "#1").toEqual(["{age} > 18", ["adults", "edges"]]);
   });
 });
 
@@ -124,14 +124,14 @@ describe("QuestionFilterModel: a text the fields would change is kept as typed",
   test("a respondent's text with an operator its field does not offer comes back after a restore", () => {
     const q = control();
     q.addPresetFromConditions("D", [], { expression: "{country} contains 'd'" });
-    const item = restore(filterState(q)).getPresetByName("userPreset1");
+    const item = restore(filterState(q)).getPreset("userPreset1");
     expect(!!item ? item.expression : undefined).toBe("{country} contains 'd'");
   });
   test("an authored preset changed to such a text comes back whole, not cut to what the fields hold", () => {
     const q = control();
     q.updatePresetFromConditions("adults", "", undefined, "{age} > 18 and {country} contains 'e'");
-    expect(q.getPresetByName("adults").expression, "#1").toBe("{age} > 18 and {country} contains 'e'");
-    expect(restore(filterState(q)).getPresetByName("adults").expression, "#2").toBe("{age} > 18 and {country} contains 'e'");
+    expect(q.getPreset("adults").expression, "#1").toBe("{age} > 18 and {country} contains 'e'");
+    expect(restore(filterState(q)).getPreset("adults").expression, "#2").toBe("{age} > 18 and {country} contains 'e'");
   });
   test("a condition with no value is not dropped from a text: the text is kept and does not decompose", () => {
     const q = control();
@@ -145,7 +145,7 @@ describe("QuestionFilterModel: a text the fields would change is kept as typed",
   test("such a text over a preset of the fields' kind is a change", () => {
     const q = control();
     q.updatePresetFromConditions("adults", "", undefined, "{name} = '' and {age} > 18");
-    expect(q.getPresetByName("adults").expression).toBe("{name} = '' and {age} > 18");
+    expect(q.getPreset("adults").expression).toBe("{name} = '' and {age} > 18");
   });
 });
 

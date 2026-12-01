@@ -201,7 +201,7 @@ describe("Filter dialogs", () => {
     expect([root().textContent.indexOf("Add New...") > -1, root().textContent.indexOf("Edit Selected...") > -1]).withContext("#4a").toEqual([true, false]);
     const section = root().querySelector(".sd-filter-modal__section[role='group']") as HTMLElement;
     expect(!!section && section.querySelector("#" + section.getAttribute("aria-labelledby"))?.textContent).withContext("#4b: the section is named by its title").toBe("Filter Presets");
-    holder.modal.togglePreset(q.getPresetByName("raw"));
+    holder.modal.togglePreset(q.getPreset("raw"));
     await settle(fixture);
     const expression = root().querySelector(".sd-filter-modal__expression") as HTMLElement;
     expect([root().textContent.indexOf("Edit Selected...") > -1, !!root().querySelector(".sd-filter-modal__preset.sd-action--active")]).withContext("#4c").toEqual([true, true]);

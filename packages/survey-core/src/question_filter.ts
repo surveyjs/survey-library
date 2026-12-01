@@ -508,7 +508,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * @see updatePreset
    * @see deletePreset
    */
-  public getPresetByName(name: string): FilterPreset {
+  public getPreset(name: string): FilterPreset {
     if (!name) return undefined;
     const presets = this.presets;
     for (let i = 0; i < presets.length; i++) {
@@ -535,14 +535,14 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.updateFilterExpression();
     this.raiseUIStateChanged();
   }
-  public get activePreset(): FilterPreset { return this.getPresetByName(this.selectedPreset); }
+  public get activePreset(): FilterPreset { return this.getPreset(this.selectedPreset); }
 
   /**
    * Selects a preset at runtime and applies its expression as [`filterExpression`](#filterExpression).
    * @param name The name of a preset in [`presets`](#presets).
    */
   public applyPreset(name: string): void {
-    if (this.isDesignMode || !this.getPresetByName(name)) return;
+    if (this.isDesignMode || !this.getPreset(name)) return;
     this.runBatch((): void => { this.setSelectedPreset(name); }, true);
   }
   /**
@@ -701,7 +701,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // decompose - whatever the respondent changed since: what resetPreset() brings back. A preset of the
   // respondent's own is what it is. Its text: getOriginalPresetExpression().
   public getOriginalPresetState(name: string): { title: string, conditions: Array<IFilterCondition> | null } {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     if (!preset) return undefined;
     if (!this.isPresetModified(preset)) return { title: preset.title, conditions: this.parsePresetConditions(preset) };
     const original = this.createOriginalPreset(preset.name);
@@ -712,7 +712,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // The text a preset has in the JSON, whatever the respondent changed since: what resetPreset() brings
   // back. A preset of the respondent's own is what it is. "" for no preset.
   public getOriginalPresetExpression(name: string): string {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     if (!preset) return "";
     const original = this.isPresetModified(preset) ? this.originalPresets[preset.name].expression : preset.expression;
     return (original || "").trim();
@@ -734,7 +734,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Adds a user-created preset to [`presets`](#presets) at runtime. Use [`applyPreset()`](#applyPreset) to select and apply it.
    * @param data The [preset configuration](https://surveyjs.io/form-library/documentation/api-reference/ifilterpreset). Specify a unique `name` and a non-empty, valid `expression`. Set `title` to the label users should see.
    * @returns The new [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the preset could not be added.
-   * @see getPresetByName
+   * @see getPreset
    * @see updatePreset
    * @see deletePreset
    */
@@ -756,12 +756,12 @@ export class QuestionFilterModel extends QuestionNonValue {
    * If the preset is selected, the Filter control applies its updated expression immediately.
    * @param data The updated [preset configuration](https://surveyjs.io/form-library/documentation/api-reference/ifilterpreset). Supply the existing preset's `name` and the properties you want to change.
    * @returns The updated [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the preset could not be updated.
-   * @see getPresetByName
+   * @see getPreset
    * @see addPreset
    * @see deletePreset
    */
   public updatePreset(data: IFilterPreset): FilterPreset {
-    const preset = !!data && typeof data.name === "string" ? this.getPresetByName(data.name) : undefined;
+    const preset = !!data && typeof data.name === "string" ? this.getPreset(data.name) : undefined;
     if (!preset || this.isDesignMode) return undefined;
     const expression = data.expression !== undefined ? this.toPresetExpression(data.expression) : (preset.expression || "");
     if (expression === undefined) return undefined;
@@ -824,7 +824,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // Brings an authored preset back to what the JSON made it: its title and its expression. A preset
   // that is on filters by it at once.
   public resetPreset(name: string): void {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     if (!this.canResetPreset(preset)) return;
     this.runBatch((): void => {
       this.restoreOriginal(preset);
@@ -835,12 +835,12 @@ export class QuestionFilterModel extends QuestionNonValue {
   /**
    * Removes a preset from [`presets`](#presets) at runtime. Deleting the selected preset clears the [preset selection](#selectedPreset) and [`filterExpression`](#filterExpression).
    * @param name The name of the preset to delete.
-   * @see getPresetByName
+   * @see getPreset
    * @see addPreset
    * @see updatePreset
    */
   public deletePreset(name: string): void {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     if (!preset || this.isDesignMode) return;
     const isUser = this.isUserPreset(preset);
     this.runBatch((): void => {
@@ -1117,14 +1117,14 @@ export class QuestionFilterModel extends QuestionNonValue {
     if (!state) return "";
     if (state.expression !== undefined) return state.expression;
     if (state.conditions !== undefined) return "";
-    const preset = this.getPresetByName(state.selectedPreset);
+    const preset = this.getPreset(state.selectedPreset);
     if (!preset || this.parsePresetConditions(preset) !== null) return "";
     return (preset.expression || "").trim();
   }
   // A preset's text as conditions - what the Filters dialog shows in the fields when the preset is
   // turned on in it - or null when the text has none to offer, or there is no such preset.
   public getPresetConditions(name: string): Array<IFilterCondition> | null {
-    return this.parsePresetConditions(this.getPresetByName(name));
+    return this.parsePresetConditions(this.getPreset(name));
   }
   // The filterExpression a state would give, without applying it: what the Filters dialog counts the
   // records of. Composed the way updateFilterExpression() composes the control's own combinedExpression.
@@ -1137,7 +1137,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     } else if (state.conditions !== undefined) {
       text = conditionsToExpression(normalizeFilterConditions(state.conditions, fields), fields);
     } else {
-      const preset = this.getPresetByName(state.selectedPreset);
+      const preset = this.getPreset(state.selectedPreset);
       text = !!preset ? (preset.expression || "").trim() : "";
     }
     return combineFilterExpressions(text, this.calcSearchExpression(state.searchString));
@@ -1564,7 +1564,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // A name is a key, not a title: matched exactly, with no trimming or case folding.
   private isPresetNameUsed(name: string): boolean {
-    return !!this.getPresetByName(name) || this.deletedPresetsValue.some((item: FilterDeletedPreset): boolean => item.name === name);
+    return !!this.getPreset(name) || this.deletedPresetsValue.some((item: FilterDeletedPreset): boolean => item.name === name);
   }
   // A title the respondent typed is the text in every locale: set as the default text,
   // with no translations left that would show the author's text in another locale.
@@ -1798,7 +1798,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     // comparing against the raw name would make an untouched control store selectedPreset: "". That
     // would both produce a spurious save and, once the author fixed or added the preset, keep the now
     // valid default from ever applying to a returning respondent.
-    const appliedDefault = !!this.getPresetByName(this.defaultPreset) ? this.defaultPreset : "";
+    const appliedDefault = !!this.getPreset(this.defaultPreset) ? this.defaultPreset : "";
     if (this.selectedPreset !== appliedDefault) {
       state.selectedPreset = this.selectedPreset;
       isEmpty = false;
@@ -1849,7 +1849,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     // A preset changed in this session wins over one still waiting for its target: it is newer. Its
     // text goes only when it is not the JSON's: a preset given a title alone keeps the author's text.
     Object.keys(this.originalPresets).forEach((name: string): void => {
-      const preset = this.getPresetByName(name);
+      const preset = this.getPreset(name);
       const entry: IFilterSavedPresetState = { title: this.savedPresetTitles[name] };
       const original = this.originalPresets[name];
       if (!!preset && (preset.expression || "").trim() !== (original.expression || "").trim()) {
@@ -1943,7 +1943,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     Object.keys(presets).forEach((name: string): void => {
       const entry = presets[name];
       if (!this.canRestoreSavedPreset(name) || !entry) return;
-      const preset = this.getPresetByName(name);
+      const preset = this.getPreset(name);
       if (this.getAuthoredPreset(preset).allowEdit === false) return;
       const title = typeof entry.title === "string" ? entry.title.trim() : "";
       if (!!title) {
@@ -1969,7 +1969,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   private restoreDeletedPresets(names: Array<string>): void {
     if (!Array.isArray(names)) return;
     names.forEach((name: string): void => {
-      const preset = typeof name === "string" ? this.getPresetByName(name) : undefined;
+      const preset = typeof name === "string" ? this.getPreset(name) : undefined;
       if (!preset || this.isUserPreset(preset) || this.getAuthoredPreset(preset).allowDelete === false) return;
       if (this.selectedPreset === name) {
         this.setSelectedPreset("");
@@ -2006,7 +2006,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     return renamed;
   }
   private canRestoreSavedPreset(name: string): boolean {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     return !!preset;
   }
   // Pending saved presets are held for later: the caller's state object must not be able to change
@@ -2229,7 +2229,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     if (!!this.selectedPreset) return;
     // A defaultPreset that names nothing leaves the control unfiltered, which is what "no selected preset"
     // means anyway: an author typo must not throw and must not filter records away.
-    if (!!this.defaultPreset && !!this.getPresetByName(this.defaultPreset)) {
+    if (!!this.defaultPreset && !!this.getPreset(this.defaultPreset)) {
       // Written through setPropertyValue and not through the setter: applying the authored default
       // is not an end-user change and must not raise onUIStateChanged. The isLoadingFromJson guard
       // in raiseUIStateChanged() is no help here - SurveyElement reads that flag off the survey

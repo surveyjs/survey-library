@@ -46,9 +46,9 @@ describe("QuestionFilterModel: uiState of the respondent's presets", () => {
     const q2 = restored(state);
     expect(names(q2), "#2").toEqual(["adults", "edges", "userPreset1"]);
     expect(titles(q2), "#3").toEqual(["Grown-ups", "Edges", "Old"]);
-    expect([q2.getPresetByName("adults").expression, q2.getPresetByName("edges").expression], "#4").toEqual(["{age} > 21", "{age} < 18 or {age} > 35"]);
+    expect([q2.getPreset("adults").expression, q2.getPreset("edges").expression], "#4").toEqual(["{age} > 21", "{age} < 18 or {age} > 35"]);
     expect([q2.selectedPreset, q2.combinedExpression], "#5").toEqual(["userPreset1", "{age} > 60"]);
-    expect([q2.isPresetModified(q2.getPresetByName("edges")), q2.isUserPreset(q2.getPresetByName("userPreset1"))], "#6").toEqual([true, true]);
+    expect([q2.isPresetModified(q2.getPreset("edges")), q2.isUserPreset(q2.getPreset("userPreset1"))], "#6").toEqual([true, true]);
     q2.resetPreset("edges");
     expect(filterState(<SurveyModel>q2.survey).presets, "#7: reset, it is not stored").toEqual({ adults: state.presets.adults });
   });
@@ -93,8 +93,8 @@ describe("QuestionFilterModel: what is not restored", () => {
     const q = restored({ userPresets: [{ name: "userPreset1", title: "Gone", expression: "{nosuchfield} = 1" },
       null, { name: "userPreset2", title: "Kept", expression: "{age} < '5'" }, { name: "userPreset3", title: "No list" }] });
     expect(names(q), "#1").toEqual(["adults", "germans", "edges", "userPreset1", "userPreset2"]);
-    expect(q.getPresetByName("userPreset2").expression, "#2: coerced as conditions are").toBe("{age} < 5");
-    expect(q.getPresetByName("userPreset1").expression, "#3").toBe("{nosuchfield} = 1");
+    expect(q.getPreset("userPreset2").expression, "#2: coerced as conditions are").toBe("{age} < 5");
+    expect(q.getPreset("userPreset1").expression, "#3").toBe("{nosuchfield} = 1");
   });
   test("a respondent's preset whose name an authored preset took since gets a new one, and stays on", () => {
     const q = restored({ selectedPreset: "userPreset1",
@@ -115,7 +115,7 @@ describe("QuestionFilterModel: the author's lock is the JSON's", () => {
     const q = control(survey);
     survey.uiState = { questions: { f1: { filter: { presets: { adults: { title: "Mine", allowEdit: false } } } } } };
     survey.uiState = { questions: { f1: { filter: { presets: { adults: { title: "Mine 2", expression: "{age} > 30" } } } } } };
-    const adults = q.getPresetByName("adults");
+    const adults = q.getPreset("adults");
     expect([adults.title, adults.expression]).toEqual(["Mine 2", "{age} > 30"]);
   });
   test("allowDelete a restore took away does not keep the next restore from deleting the preset", () => {
@@ -147,7 +147,7 @@ describe("QuestionFilterModel: a preset the host puts in place of one the respon
     const survey = create();
     const q = control(survey);
     change(q);
-    const adults = q.getPresetByName("adults");
+    const adults = q.getPreset("adults");
     q.presets.splice(0, 1);
     q.presets.push(adults);
     expect(q.isPresetModified(adults), "#1").toBe(true);

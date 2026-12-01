@@ -14,7 +14,7 @@ import { normalizeTextForSearch } from "../helpers";
 export interface IFilterModalOwner {
   visiblePresets: Array<FilterPreset>;
   showPresets: boolean;
-  getPresetByName(name: string): FilterPreset;
+  getPreset(name: string): FilterPreset;
   searchCss: { root: string, control: string };
   canEditConditionsInUI: boolean;
   cssClasses: any;
@@ -244,7 +244,7 @@ export class FilterModal extends Base {
     return !!preset ? preset.title : "";
   }
   private getBufferPreset(): FilterPreset {
-    return this.owner.getPresetByName(this.selectedPreset);
+    return this.owner.getPreset(this.selectedPreset);
   }
   // The first edit of a field turns the buffer's preset off and drops the control's own text: from then
   // on the fields are the filter.

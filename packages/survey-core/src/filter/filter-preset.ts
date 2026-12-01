@@ -56,11 +56,12 @@ export function assignFilterPresetPermissions(dest: Partial<IFilterPresetPermiss
 export function copyFilterPresetPermissions(dest: IFilterPresetPermissions, src: IFilterPresetPermissions): void {
   filterPresetPermissions.forEach((key: keyof IFilterPresetPermissions): void => { dest[key] = src[key]; });
 }
-// The JSON of a preset, and what addPreset() and updatePreset() take.
+// The JSON of a preset, and what addPreset() and updatePreset() take: updatePreset() changes only what
+// is given.
 export interface IFilterPreset extends IFilterPresetPermissions {
   name: string;
-  title: string;
-  expression: string;
+  title?: string;
+  expression?: string;
 }
 // A preset: one saved filter the survey author defines (in JSON or in Creator's property grid), the
 // respondent or the application adds, that the end user applies to the data with a single click by

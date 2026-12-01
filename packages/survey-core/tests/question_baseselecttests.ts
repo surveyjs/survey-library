@@ -4905,4 +4905,23 @@ describe("baseselect", () => {
     expect(q3.renderedValue, "q3 rendered value").toEqual(["apple", "eggs", "water"]);
     expect(survey.data, "survey data is not modified").toEqual({ val: ["apple", "eggs", "water"] });
   });
+  test("defaultValueExpression with null as a function argument, Bug#12130", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "radiogroup", name: "gender", choices: ["male", "female"] },
+        {
+          type: "dropdown",
+          name: "partnerGender",
+          choices: ["male", "female"],
+          defaultValueExpression: "iif({gender} = 'male', 'female', iif({gender} = 'female', 'male', null))"
+        }
+      ]
+    });
+    const q = survey.getQuestionByName("partnerGender");
+    expect(q.isEmpty(), "#1 gender is empty").toBe(true);
+    survey.setValue("gender", "male");
+    expect(q.value, "#2 gender is male").toBe("female");
+    survey.setValue("gender", "female");
+    expect(q.value, "#3 gender is female").toBe("male");
+  });
 });

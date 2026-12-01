@@ -46,6 +46,32 @@ frameworks.forEach(framework => {
       });
     });
 
+    // A boolean cell is centered under its column header in every display mode, like the segmented control.
+    // On a phone the cells stack under their titles, so the control stays on the left.
+    ["checkbox", "radio", "switch"].forEach(displayMode => {
+      [{ name: "desktop", width: 1280 }, { name: "mobile", width: 420 }].forEach(viewport => {
+        test(`Matrixdynamic boolean column, displayMode ${displayMode}, ${viewport.name}`, async ({ page }) => {
+          await page.setViewportSize({ width: viewport.width, height: 1080 });
+          await initSurvey(page, framework, {
+            showQuestionNumbers: false,
+            elements: [{
+              type: "matrixdynamic",
+              name: "matrix",
+              title: "Equipment inspection",
+              rowCount: 2,
+              defaultValue: [{ equipment: "Projector", passed: true }, { equipment: "Microphone", passed: false }],
+              columns: [
+                { name: "equipment", title: "Equipment", cellType: "text" },
+                { name: "passed", title: "Inspection passed", cellType: "boolean", displayMode: displayMode }
+              ]
+            }]
+          });
+          await resetFocusToBody(page);
+          await compareScreenshot(page, page.locator(".sd-question--matrixdynamic"), `matrixdynamic-boolean-${displayMode}-${viewport.name}.png`);
+        });
+      });
+    });
+
     test("Matrixdynamic empty placeholder", async ({ page }) => {
       await page.setViewportSize({ width: 1920, height: 1080 });
       await initSurvey(page, framework, {

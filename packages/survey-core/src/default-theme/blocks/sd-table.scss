@@ -266,6 +266,21 @@
   .sd-boolean-root {
     margin: auto;
   }
+  // The checkbox, radio and switch display modes fill the cell width, so they shrink to their
+  // content to be centered like the segmented control.
+  .sd-boolean-fieldset,
+  .sd-boolean-switch {
+    width: fit-content;
+    margin-inline: auto;
+  }
+  // A table in view mode aligns its content to the start.
+  .sd-table--view & {
+    .sd-boolean-fieldset,
+    .sd-boolean-switch {
+      width: auto;
+      margin-inline: 0;
+    }
+  }
   // A boolean checkbox in view mode is a single item. The cell already pads it, so the
   // labeled-group padding of the first and last item would add vertical space around the box.
   .sd-checkbox--view {
@@ -576,6 +591,11 @@
   .sd-table__question-wrapper {
     .sd-boolean-root {
       margin: initial;
+    }
+    .sd-boolean-fieldset,
+    .sd-boolean-switch {
+      width: auto;
+      margin-inline: 0;
     }
   }
   .sd-table__row--expanded .sd-table__cell-action--show-detail {

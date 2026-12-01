@@ -4701,7 +4701,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   public abstract get questions(): Array<Question>;
   public runTriggers(name: string, value: any, keys?: any): void {
     if (!name && !keys) return;
-    this.questions.forEach(q => q.runTriggers(name, value, keys));
+    this.questions.forEach(q => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
   }
   /* The questions of a panel item are the panel's, nested panels included, in the order
      PanelModel.onAnyValueChanged reaches them through its elements. */

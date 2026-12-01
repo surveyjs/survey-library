@@ -14,7 +14,7 @@ import { AngularComponentFactory } from "../../component-factory";
 export class FilterQuestionComponent extends QuestionAngular<QuestionFilterModel> {
   public trackChipBy = (_: number, chip: FilterChip): string => chip.id;
   public onSearchInput(event: any): void {
-    this.model.searchString = event.target.value;
+    this.model.onSearchInput(event.target.value);
   }
 }
 

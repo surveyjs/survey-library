@@ -30,7 +30,7 @@ export interface IPanelDynamicActionsOwner {
    Their visibility is not computed (ComputedUpdater): its dependencies are collected on the first run
    only, and reading the panels builds them. */
 const footerPropertyNames = ["newPanelPosition", "displayMode", "showProgressBar", "allowAddPanel", "panelCountExpression",
-  "maxPanelCount", "isReadOnly", "_isMobile"];
+  "maxPanelCount", "isReadOnly", "_isMobile", "isDataLoading"];
 
 /* The actions of a dynamic panel: the footer toolbar (Previous, Next, Add, the progress text), the
    tabbed menu and each panel's remove button. Every action it creates is disposed by it: a remove
@@ -79,6 +79,7 @@ export class PanelDynamicActions {
     const prevTextBtn = new Action({
       id: "sv-pd-prev-btn",
       locTitle: question.locPrevPanelText,
+      enabled: <any>new ComputedUpdater(() => !question.isDataLoading),
       action: () => {
         question.goToPrevPanel();
       }
@@ -86,6 +87,7 @@ export class PanelDynamicActions {
     const nextTextBtn = new Action({
       id: "sv-pd-next-btn",
       locTitle: question.locNextPanelText,
+      enabled: <any>new ComputedUpdater(() => !question.isDataLoading),
       action: () => {
         question.goToNextPanel();
       }
@@ -97,7 +99,12 @@ export class PanelDynamicActions {
     });
     const addBtn = new Action({
       id: "sv-pd-add-btn",
-      enabled: <any>new ComputedUpdater(() => question.enableAddPanel !== false),
+      // Both inputs are read before they are combined: a ComputedUpdater collects its dependencies on its first run only.
+      enabled: <any>new ComputedUpdater(() => {
+        const isEnabled = question.enableAddPanel !== false;
+        const isLoading = question.isDataLoading;
+        return isEnabled && !isLoading;
+      }),
       action: () => {
         question.addPanelUI();
       },
@@ -239,6 +246,7 @@ export class PanelDynamicActions {
     const newItem = new PanelDynamicTabbedMenuItem({
       id: `${question.id}_tab_${panelId}`,
       active: <any>new ComputedUpdater<boolean>(isActive),
+      enabled: <any>new ComputedUpdater<boolean>(() => !question.isDataLoading),
       locTitle: locTitle,
       disableHide: <any>new ComputedUpdater<boolean>(isActive),
       action: () => {

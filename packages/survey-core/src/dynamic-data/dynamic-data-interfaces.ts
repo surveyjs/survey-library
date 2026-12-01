@@ -239,6 +239,9 @@ export interface IDynamicDataOwner {
   onWritesStarted?(): void;
   // Another list took the claim on the in-memory source this list wrote (DynamicDataList.assignSource): it only reads it now.
   onSourceWriterChanged?(): void;
+  /* A read entered the queue behind the pending writes, or left it: hasPendingRead may have changed while
+     isLoading (the read in flight) did not. */
+  onPendingReadChanged?(): void;
   /* A read or a write of the source failed. The owner hears it from the list's construction on: the
      first load of a read-through list runs before anyone could assign the list's onError. */
   onDataError?(error: any, operation: DynamicDataErrorOperation): void;
@@ -268,4 +271,8 @@ export interface IDynamicDataFilterTarget {
   // one of them, which a filter reads by the row's own variables ({rowValue}, {rowTitle}). The AI of a
   // Filter Control lists them.
   getFilterRows?(): Array<{ value: any, text: string }>;
+  // Optional: true while each filter write is a request to an assigned data source - one that is not an
+  // in-memory array (LocalDynamicDataSource), which filters synchronously. The control then debounces the
+  // respondent's changes (settings.filterApplyDelay). A target with no such method is written at once.
+  shouldDebounceFilter?(): boolean;
 }

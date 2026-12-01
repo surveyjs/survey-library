@@ -2,6 +2,7 @@ import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { Base } from "./base";
 import { IElement, IPlainDataOptions, IProgressInfo, IQuestion, ISurvey, ISurveyData, ISurveyImpl, ITextProcessor } from "./base-interfaces";
 import { property } from "./decorators";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { HashTable, Helpers } from "./helpers";
 import { INestedElementInfo, IVerifyDataContext, NestedElementVisit, NestedWalkBuild, Question, QuestionItemValueGetterContext, QuestionValueGetterContext, ValidationContext, findInNestedWalk, getNestedElementQuestions } from "./question";
 import { ActionContainer } from "./actions/container";
@@ -154,6 +155,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       onDataSettled: (): void => { question.onDataSettled(); },
       onWritesStarted: (): void => { question.dataWaits.onWritesStarted(); },
       onSourceWriterChanged: (): void => { question.onSourceCapabilitiesChanged(); },
+      onPendingReadChanged: (): void => { question.updateIsDataLoading(); },
       onDataError: (error: any, operation: DynamicDataErrorOperation): void => { question.onSourceError(error, operation); },
       getSurvey: (): ISurvey => question.survey,
       // IRecordsPageValidationOwner: the rules every records question shares; the rest is the question's.
@@ -401,7 +403,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     // The reset the list raises while it is being created.
     if (!list) return;
     if (change.type === "loading") {
-      this.isDataLoading = change.isLoading;
+      this.updateIsDataLoading();
       return;
     }
     if (change.type === "recordAdded" || change.type === "recordRemoved" || change.type === "reset") {
@@ -2542,6 +2544,12 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   // questions. A records question with no fields of its own offers none.
   public getFilterFields(): Array<IDynamicDataFilterField> { return []; }
   public hasRecordField(name: string): boolean { return false; }
+  // An in-memory source is read whole and synchronously: a filter write costs no request, so a Filter
+  // Control writes it at once. Any other assigned source is asked again on every write.
+  public shouldDebounceFilter(): boolean {
+    const source = this.getDataSource();
+    return !!source && !isLocalSource(source);
+  }
   public refreshView(): void { this.paging.refreshView(); }
   /* The bar the renderers show: the pager under the records and the sort bar in the header. Created on
      its first read; the question keeps it current through updateRecordsBar(). */
@@ -3069,6 +3077,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     // A source assigned while another one is being assigned (an error handler of its first read) ends
     // inside the outer assignment: the outer one settles the data.
     this.dataSourceAssignmentScope.run((): void => this.setDataSourceCore(val));
+    this.isDataSourceAssigned = !!this.getDataSource();
     this.onDataSettled();
   }
   private setDataSourceCore(val: IDynamicDataSource): void {
@@ -3167,9 +3176,35 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       this.survey.dynamicDataError(this, operation, error);
     }
   }
-  // True while the data source is reading a page. The UI shows a loading state from it, and
-  // question.isReady is false for exactly as long.
+  // True while a page is asked for and not committed: read by the data source, or waiting for the pending
+  // writes (updateIsDataLoading). The UI shows a loading state from it, and question.isReady is false for exactly as long.
   @property({ defaultValue: false, onSet: (val: boolean, q: QuestionRecordsModel): void => { q.updateIsReady(); } }) isDataLoading: boolean;
+  /* A read is asked for and not committed yet: in flight (list.isLoading), or waiting in the queue behind the
+     pending writes (list.hasPendingRead). The respondent waits for both, so both show as loading. */
+  private updateIsDataLoading(): void {
+    const list = this._dataList;
+    this.isDataLoading = !!list && (list.isLoading || list.hasPendingRead);
+  }
+  // True while a data source is assigned (dataSource). The renderers wrap the records in the loading
+  // container only then: a question without a source renders as before.
+  @property({ defaultValue: false }) isDataSourceAssigned: boolean;
+  // The classes of the container that holds the records and, while a page is read, the loading overlay.
+  public getRecordsContentCss(): string {
+    return toCssClasses(this.cssClasses.recordsContent, this.isDataLoading && this.cssClasses.recordsContentLoading,
+      this.isFirstDataLoading && this.cssClasses.recordsContentFirstLoading);
+  }
+  /* The first read of a source: no window is committed yet, so there is nothing to show under the overlay - the
+     "no records" placeholders give way to it and the container keeps a height (recordsContentFirstLoading). A later
+     read keeps what is shown: the overlay dims it, and on a fast answer nothing disappears or changes size. */
+  protected get isFirstDataLoading(): boolean {
+    const isLoading = this.isDataLoading;
+    const list = this._dataList;
+    return isLoading && !!list && !list.isWindowCommitted;
+  }
+  // What the loading overlay (role="status") announces.
+  public get loadingIndicatorAriaLabel(): string {
+    return this.getLocalizationString("loadingData");
+  }
   /* Read by SurveyModel.getRunningAsyncOperations(). Is the model still waiting for this source? A
      page that has not arrived, a page that is about to be read again once the pending edits are
      acknowledged, and an edit that has not been acknowledged are all asynchronous operations the

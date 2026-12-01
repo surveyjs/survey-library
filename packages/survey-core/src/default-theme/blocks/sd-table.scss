@@ -15,8 +15,9 @@
   @return $result;
 }
 
+// `.sd-table-wrapper` scrolls the table itself; `scroll` here would reserve an empty scrollbar around it (#12464)
 .sd-question--scroll {
-  overflow-x: scroll;
+  overflow-x: auto;
 }
 .sd-question--table,
 .sd-composite {

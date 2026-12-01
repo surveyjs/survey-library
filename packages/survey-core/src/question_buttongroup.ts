@@ -91,7 +91,7 @@ export class QuestionButtonGroupModel extends dropdownQuestionMixin(QuestionChec
     });
   }
   private resetReadOnlyText(): void {
-    this.resetPropertyValue("readOnlyText");
+    this.resetLocalizableProperty("readOnlyText");
   }
   @property({ defaultValue: false }) inputHasValue: boolean;
 

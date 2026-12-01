@@ -474,8 +474,8 @@ describe("CalculatedValues: recalculate when a value they use changes", () => {
       expect(counter.count, "b is not used").toBe(0);
       survey.setValue("a", 2);
       expect(survey.getVariable("cv"), "cv follows a").toBe(2);
-      // two passes: the first one changes cv, and that change starts the second one
-      expect(counter.count, "a is used: one run per pass").toBe(2);
+      // the first pass changes cv; the rerun it starts is keyed by cv, which cv does not read
+      expect(counter.count, "a is used: one run").toBe(1);
       counter.count = 0;
       survey.setValue("b", 3);
       expect(counter.count, "b is not used, again").toBe(0);
@@ -798,10 +798,10 @@ describe("The skip check reads each name's parsed parts once", () => {
       };
       step("b = 1", () => survey.setValue("b", 1), 0, undefined);
       step("m = { r2: c1 }", () => survey.setValue("m", { r2: "c1" }), 1, undefined);
-      step("m = { r1: c2, r2: c1 }", () => survey.setValue("m", { r1: "c2", r2: "c1" }), 2, "c2");
+      step("m = { r1: c2, r2: c1 }", () => survey.setValue("m", { r1: "c2", r2: "c1" }), 1, "c2");
       step("b = 2", () => survey.setValue("b", 2), 0, "c2");
       step("a = 1", () => survey.setValue("a", 1), 1, "c2");
-      step("m is cleared", () => survey.clearValue("m"), 2, null);
+      step("m is cleared", () => survey.clearValue("m"), 1, null);
     } finally {
       FunctionFactory.Instance.unregister("countCalls");
     }
@@ -1056,7 +1056,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       expect(survey.getVariable("c1"), "c1 after a = 1").toBe(3);
       expect(survey.getVariable("c2"), "c2 after a = 1").toBe(2);
       expect(survey.getVariable("c3"), "c3 after a = 1").toBe(1);
-      expect(log.counts, "calls after a = 1").toEqual({ c3: 2, c2: 2, c1: 2 });
+      expect(log.counts, "calls after a = 1").toEqual({ c3: 1, c2: 2, c1: 2 });
       reset();
       survey.setValue("b", 1);
       expect(survey.getVariable("c1"), "c1 after b = 1").toBe(3);
@@ -1078,7 +1078,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       survey.setValue("a", 1);
       expect(survey.getVariable("c1"), "c1 after a = 1").toBe(2);
       expect(survey.getVariable("c2"), "c2 after a = 1").toBe(1);
-      expect(log.counts, "calls after a = 1").toEqual({ c2: 3, c1: 2 });
+      expect(log.counts, "calls after a = 1").toEqual({ c2: 1, c1: 1 });
     } finally {
       FunctionFactory.Instance.unregister("tick");
     }
@@ -1096,7 +1096,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       survey.setValue("a", 2);
       expect(survey.getVariable("c1"), "c1 after a = 2").toBe(3);
       expect(survey.getVariable("c9"), "c9 after a = 2").toBe(2);
-      expect(log.counts, "calls after a = 2").toEqual({ c2: 2, c1: 2 });
+      expect(log.counts, "calls after a = 2").toEqual({ c2: 1, c1: 2 });
     } finally {
       FunctionFactory.Instance.unregister("tick");
     }
@@ -1113,7 +1113,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       survey.setValue("a", 2);
       expect(survey.getVariable("c1"), "c1 after a = 2").toBe(20);
       expect(survey.getVariable("c2"), "c2 after a = 2").toBe(2);
-      expect(log.counts, "calls after a = 2").toEqual({ c2: 2, c1: 2 });
+      expect(log.counts, "calls after a = 2").toEqual({ c2: 1, c1: 2 });
       survey.calculatedValues.splice(1, 1);
       reset();
       survey.setValue("a", 3);
@@ -1143,7 +1143,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       expect(survey.getVariable("c1"), "c1 after b = 6").toBe(106);
       expect(survey.getVariable("c2"), "c2 after b = 6").toBe(1);
       expect(survey.getVariable("c3"), "c3 after b = 6").toBe(6);
-      expect(log.counts, "calls after b = 6").toEqual({ c3: 2, c1: 2 });
+      expect(log.counts, "calls after b = 6").toEqual({ c3: 1, c1: 2 });
     } finally {
       FunctionFactory.Instance.unregister("tick");
     }
@@ -1159,7 +1159,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       survey.setValue("a", { x: 7 });
       expect(survey.getVariable("c1"), "c1 after a = { x: 7 }").toBe(7);
       expect(survey.getVariable("c2"), "c2 after a = { x: 7 }").toEqual({ x: 7 });
-      expect(log.counts, "calls after a = { x: 7 }").toEqual({ c2: 3, c1: 2 });
+      expect(log.counts, "calls after a = { x: 7 }").toEqual({ c2: 1, c1: 1 });
     } finally {
       FunctionFactory.Instance.unregister("tick");
     }
@@ -1177,8 +1177,8 @@ describe("CalculatedValues: find the calculated values they use", () => {
       expect(survey.getVariable("c1"), "c1 after a = 1").toBe(11);
       expect(survey.getVariable("c2"), "c2 after a = 1").toBe(1);
       expect(survey.getVariable("c3"), "c3 after a = 1").toBe(10);
-      expect(log.counts, "calls after a = 1").toEqual({ c2: 2, c3: 2, c1: 2 });
-      expect(log.sequence, "sequence after a = 1").toEqual(["c2", "c3", "c1", "c2", "c3", "c1"]);
+      expect(log.counts, "calls after a = 1").toEqual({ c2: 1, c3: 1, c1: 2 });
+      expect(log.sequence, "sequence after a = 1").toEqual(["c2", "c3", "c1", "c1"]);
       reset();
       survey.setValue("b", 1);
       expect(survey.getVariable("c1"), "c1 after b = 1").toBe(11);
@@ -1200,7 +1200,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       survey.setValue("a", 1);
       reset();
       survey.setValue("a", 2);
-      expect(log.sequence, "sequence after a = 2: c2 is not a dependent yet").toEqual(["c1", "c2", "c1", "c2"]);
+      expect(log.sequence, "sequence after a = 2: c2 is not a dependent yet").toEqual(["c1", "c2"]);
       const variables = c1.expressionRunner.getVariables();
       variables.push("c2");
       reset();
@@ -1208,8 +1208,8 @@ describe("CalculatedValues: find the calculated values they use", () => {
       expect(c1.expressionRunner.getVariables(), "the array stays the same object").toBe(variables);
       expect(survey.getVariable("c1"), "c1 after a = 3").toBe(3);
       expect(survey.getVariable("c2"), "c2 after a = 3").toBe(30);
-      expect(log.counts, "calls after a = 3").toEqual({ c2: 2, c1: 2 });
-      expect(log.sequence, "sequence after a = 3").toEqual(["c2", "c1", "c2", "c1"]);
+      expect(log.counts, "calls after a = 3").toEqual({ c2: 1, c1: 2 });
+      expect(log.sequence, "sequence after a = 3").toEqual(["c2", "c1", "c1"]);
     } finally {
       FunctionFactory.Instance.unregister("tick");
     }
@@ -1226,7 +1226,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       survey.setValue("a", 1);
       expect(survey.getVariable("c1"), "c1 after a = 1").toBe(3);
       expect(survey.getVariable("c2"), "c2 after a = 1").toBe(2);
-      expect(log.sequence, "sequence after a = 1").toEqual(["c2a", "c2b", "c1", "c2a", "c2b", "c1"]);
+      expect(log.sequence, "sequence after a = 1").toEqual(["c2a", "c2b", "c1", "c1"]);
     } finally {
       FunctionFactory.Instance.unregister("tick");
     }
@@ -1241,7 +1241,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       reset();
       survey.setValue("a", 1);
       expect(survey.getVariable("c2"), "c2 after a = 1").toBe(1);
-      expect(log.sequence, "sequence after a = 1: in the second pass c1 runs before c2").toEqual(["c2", "c1", "c2"]);
+      expect(log.sequence, "sequence after a = 1: the rerun runs c1 only").toEqual(["c2", "c1"]);
     } finally {
       FunctionFactory.Instance.unregister("tick");
     }
@@ -1257,7 +1257,7 @@ describe("CalculatedValues: find the calculated values they use", () => {
       survey.setValue("a", 1);
       expect(survey.getVariable("c1"), "c1 after a = 1").toBe(11);
       expect(survey.getVariable("b"), "b after a = 1").toBe(10);
-      expect(log.sequence, "sequence after a = 1").toEqual(["b", "c1", "b", "c1"]);
+      expect(log.sequence, "sequence after a = 1").toEqual(["b", "c1", "c1"]);
     } finally {
       FunctionFactory.Instance.unregister("tick");
     }
@@ -1334,30 +1334,30 @@ describe("CalculatedValues: find the calculated values they use", () => {
     const results = runWithHandler(
       [tickValue("a", "{q} + 1"), tickValue("b", "{q} + 10"), tickValue("c", "{q} * 2"), tickValue("d", "{e} + {c}"), tickValue("e", "{q} + 100")],
       (survey, name) => name === "a" && (survey.calculatedValues.splice(4, 1), true));
-    expect(results[0], "after q = 1").toEqual({ values: { a: 2, b: 11, c: 2, d: 102, e: 100 }, events: ["a=2", "b=11", "c=2", "d=102"], sequence: ["a", "b", "c", "d", "a", "b", "c", "d"] });
-    expect(results[1], "after q = 2").toEqual({ values: { a: 3, b: 12, c: 4, d: 104, e: 100 }, events: ["a=3", "b=12", "c=4", "d=104"], sequence: ["a", "b", "c", "d", "a", "b", "c", "d"] });
+    expect(results[0], "after q = 1").toEqual({ values: { a: 2, b: 11, c: 2, d: 102, e: 100 }, events: ["a=2", "b=11", "c=2", "d=102"], sequence: ["a", "b", "c", "d", "d"] });
+    expect(results[1], "after q = 2").toEqual({ values: { a: 3, b: 12, c: 4, d: 104, e: 100 }, events: ["a=3", "b=12", "c=4", "d=104"], sequence: ["a", "b", "c", "d", "d"] });
   });
   test("a handler adds, during a pass, a second calculated value with a name a reader reads", () => {
     const results = runWithHandler(
       [tickValue("a", "{q} + 1"), tickValue("b", "{q} + 10"), tickValue("c", "{q} * 2"), tickValue("d", "{e} + {c}"), tickValue("e", "{q} + 100")],
       (survey, name) => name === "a" && (survey.calculatedValues.push(new CalculatedValue("e", "tick('e2', 100 + {q})")), true));
     // The pass finds dependencies in the list it started with: in it, the value added runs after its reader
-    expect(results[0], "after q = 1").toEqual({ values: { a: 2, b: 11, c: 2, d: 103, e: 101 }, events: ["a=2", "e=101", "b=11", "c=2", "d=103"], sequence: ["a", "e2", "b", "c", "e", "d", "e2", "a", "b", "c", "e", "e2", "d"] });
-    expect(results[1], "after q = 2").toEqual({ values: { a: 3, b: 12, c: 4, d: 106, e: 102 }, events: ["a=3", "b=12", "c=4", "e=102", "d=106"], sequence: ["a", "b", "c", "e", "e2", "d", "a", "b", "c", "e", "e2", "d"] });
+    expect(results[0], "after q = 1").toEqual({ values: { a: 2, b: 11, c: 2, d: 103, e: 101 }, events: ["a=2", "e=101", "b=11", "c=2", "d=103"], sequence: ["a", "e2", "b", "c", "e", "d", "e2", "d"] });
+    expect(results[1], "after q = 2").toEqual({ values: { a: 3, b: 12, c: 4, d: 106, e: 102 }, events: ["a=3", "b=12", "c=4", "e=102", "d=106"], sequence: ["a", "b", "c", "e", "e2", "d", "d"] });
   });
   test("a handler renames, while a reader runs its dependencies, the next one", () => {
     const results = runWithHandler(
       [tickValue("a", "{q} + 1"), tickValue("d", "{e} + {f}"), tickValue("e", "{q} + 100"), tickValue("f", "{q} + 1000")],
       (survey, name) => name === "e" && (survey.getCalculatedValueByName("f").name = "f2", true));
-    expect(results[0], "after q = 1").toEqual({ values: { a: 2, d: 1101, e: 101, f: 1000, f2: 1001 }, events: ["a=2", "e=101", "d=1101", "f2=1001"], sequence: ["a", "e", "d", "f", "a", "e", "d", "f"] });
-    expect(results[1], "after q = 2").toEqual({ values: { a: 3, d: 1102, e: 102, f: 1000, f2: 1002 }, events: ["a=3", "e=102", "d=1102", "f2=1002"], sequence: ["a", "e", "d", "f", "a", "e", "d", "f"] });
+    expect(results[0], "after q = 1").toEqual({ values: { a: 2, d: 1101, e: 101, f: 1000, f2: 1001 }, events: ["a=2", "e=101", "d=1101", "f2=1001"], sequence: ["a", "e", "d", "f", "d"] });
+    expect(results[1], "after q = 2").toEqual({ values: { a: 3, d: 1102, e: 102, f: 1000, f2: 1002 }, events: ["a=3", "e=102", "d=1102", "f2=1002"], sequence: ["a", "e", "d", "f", "d"] });
   });
   test("a handler removes, while a reader runs its dependencies, the first value of the list", () => {
     const results = runWithHandler(
       [tickValue("a", "{q} + 1"), tickValue("d", "{e} + {f}"), tickValue("e", "{q} + 100"), tickValue("f", "{q} + 1000")],
       (survey, name) => name === "e" && (survey.calculatedValues.splice(0, 1), true));
-    expect(results[0], "after q = 1").toEqual({ values: { a: 2, d: 1102, e: 101, f: 1001 }, events: ["a=2", "e=101", "d=1101", "f=1001", "d=1102"], sequence: ["a", "e", "d", "f", "e", "f", "d", "e", "f", "d"] });
-    expect(results[1], "after q = 2").toEqual({ values: { a: 2, d: 1104, e: 102, f: 1002 }, events: ["e=102", "f=1002", "d=1104"], sequence: ["e", "f", "d", "e", "f", "d"] });
+    expect(results[0], "after q = 1").toEqual({ values: { a: 2, d: 1102, e: 101, f: 1001 }, events: ["a=2", "e=101", "d=1101", "f=1001", "d=1102"], sequence: ["a", "e", "d", "f", "d"] });
+    expect(results[1], "after q = 2").toEqual({ values: { a: 2, d: 1104, e: 102, f: 1002 }, events: ["e=102", "f=1002", "d=1104"], sequence: ["e", "f", "d", "d"] });
   });
 });
 describe("CalculatedValues at load: only the calculated values of a cycle run again", () => {
@@ -1578,7 +1578,7 @@ describe("CalculatedValues at load: only the calculated values of a cycle run ag
       survey.setValue("x", 1);
       expect(survey.getVariable("cv"), "cv after x = 1").toBe(2);
       expect(survey.getQuestionByName("v").isVisible, "v is visible").toBe(true);
-      expect(counts, "evaluations after x = 1").toEqual({ cv: 2, v: 2 });
+      expect(counts, "evaluations after x = 1").toEqual({ cv: 1, v: 2 });
     } finally {
       FunctionFactory.Instance.unregister("loadCount");
     }
@@ -1651,7 +1651,7 @@ describe("CalculatedValues: custom functions that read element state", () => {
       for (const key in counts) delete counts[key];
       survey.setValue("x", 1);
       expect(survey.getQuestionByName("q1").isVisible, "q1 is visible").toBe(true);
-      expect(counts, "evaluations after x = 1: the change of cv requests one more pass").toEqual({ cv: 2 });
+      expect(counts, "evaluations after x = 1: the rerun that cv requests does not run cv").toEqual({ cv: 1 });
     } finally {
       FunctionFactory.Instance.unregister("loadCount");
     }

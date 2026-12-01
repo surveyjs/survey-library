@@ -608,6 +608,32 @@ describe("baseselect", () => {
     // setDataCore's second sync is what makes this pass: on the first one q2 still reads q1's earlier value.
     expect(survey.getQuestionByName("q2").value).toBe("x");
   });
+  test.each(["checkbox", "dropdown", "tagbox"])("A loaded choicesFromQuestion value is kept when its source is synced later, %s", (type) => {
+    const json = { elements: [
+      { type: type, name: "q2", showOtherItem: true, choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+      { type: "checkbox", name: "q1", choices: ["x", "y", "z"] }
+    ] };
+    const v = type === "dropdown" ? "x" : ["x"];
+    ["data", "merge"].forEach((mode) => {
+      const survey = new SurveyModel(json);
+      survey.data = { q1: ["y"] };
+      loadOtherOnLoadData(survey, mode, { q1: ["x", "y"], q2: v });
+      const q2 = <QuestionSelectBase>survey.getQuestionByName("q2");
+      expect(q2.value, mode + ", value").toEqual(v);
+      expect(q2.isOtherSelected, mode + ", isOtherSelected").toBe(false);
+    });
+  });
+  test.each(["data", "merge"])("A carried-forward choice that the conditions pass shows is kept on load, %s", (mode) => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "a" },
+      { type: "radiogroup", name: "q2", showOtherItem: true, choicesFromQuestion: "q1" },
+      { type: "radiogroup", name: "q1", choices: ["x", { value: "y", visibleIf: "{a} = 1" }] }
+    ] });
+    loadOtherOnLoadData(survey, mode, { a: 1, q2: "y" });
+    const q2 = <QuestionRadiogroupModel>survey.getQuestionByName("q2");
+    expect(q2.value, "value").toBe("y");
+    expect(q2.isOtherSelected, "isOtherSelected").toBe(false);
+  });
   test("checkbox and valuePropertyName", () => {
     const survey = new SurveyModel({
       elements: [
@@ -5927,6 +5953,221 @@ describe("choicesFromQuestion, mode selected: the display value of a copied Othe
     const survey = new SurveyModel({ elements: [{ type: "radiogroup", name: "q", choices: ["a", { value: "other", text: "Something else" }] }] });
     survey.setValue("q", "other");
     expect(survey.getQuestionByName("q").displayValue, "displayValue").toBe("Something else");
+  });
+});
+describe("choicesFromQuestion with a select source: the copied choices", () => {
+  const values = (q: QuestionSelectBase): Array<any> => q.visibleChoices.map(item => item.value);
+  const texts = (q: QuestionSelectBase): Array<string> => q.visibleChoices.map(item => item.text);
+  const createSurvey = (dst: any, src?: any): SurveyModel => new SurveyModel({ elements: [
+    Object.assign({ type: "checkbox", name: "src", choices: ["a", "b", "c", "d"] }, src),
+    Object.assign({ type: "dropdown", name: "dst", choicesFromQuestion: "src" }, dst),
+    { type: "text", name: "x" }
+  ] });
+  const countCopies = (q: QuestionSelectBase, run: () => void): number => {
+    const spy = vi.spyOn(<any>q, "createItemValue");
+    run();
+    const res = spy.mock.calls.length;
+    spy.mockRestore();
+    return res;
+  };
+  test("are copied once while the source is the same", () => {
+    const survey = createSurvey({});
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    expect(values(dst), "#1").toEqual(["a", "b", "c", "d"]);
+    const before = dst.visibleChoices.slice();
+    expect(countCopies(dst, () => {
+      survey.runExpressions();
+      survey.setValue("x", 1);
+      survey.runExpressions();
+      dst.value = "b";
+      expect(dst.selectedItem.value, "#2").toBe("b");
+      expect((<any>dst).activeChoices.length, "#2: activeChoices").toBe(4);
+    }), "no new copies").toBe(0);
+    expect(dst.visibleChoices.every((item, index) => item === before[index]), "#3: the same items").toBe(true);
+  });
+  test("follow the source's choices", () => {
+    const survey = createSurvey({}, { choicesVisibleIf: "{item} != {x}" });
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    src.choices = ["a", "b", "c"];
+    expect(values(dst), "#1: choices replaced").toEqual(["a", "b", "c"]);
+    src.choices.push(new ItemValue("e"));
+    expect(values(dst), "#2: an item added").toEqual(["a", "b", "c", "e"]);
+    survey.setValue("x", "b");
+    expect(values(dst), "#3: an item hidden by choicesVisibleIf").toEqual(["a", "c", "e"]);
+    src.choicesOrder = "desc";
+    expect(values(dst), "#4: choicesOrder").toEqual(["e", "c", "a"]);
+    src.choicesOrder = "none";
+    src.choices[0].value = "z";
+    survey.runExpressions();
+    expect(values(dst), "#5: an item value edited in place").toEqual(["z", "c", "e"]);
+  });
+  test("follow a source with random order after the random seed changes", () => {
+    const survey = createSurvey({}, { choices: ["a", "b", "c", "d", "e", "f", "g", "h"], choicesOrder: "random" });
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    expect(values(dst), "#1").toEqual(values(src));
+    const order = values(src);
+    let seed = 1;
+    while(seed < 100 && JSON.stringify(values(src)) === JSON.stringify(order)) {
+      survey.randomSeed = seed++;
+    }
+    expect(values(src), "#2: the source order changed").not.toEqual(order);
+    survey.runExpressions();
+    expect(values(dst), "#3").toEqual(values(src));
+  });
+  test("follow the source's value in selected and unselected mode", () => {
+    const survey = createSurvey({ choicesFromQuestionMode: "selected" }, { showOtherItem: true });
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    expect(values(dst), "#1").toEqual([]);
+    src.value = ["a", "c"];
+    expect(values(dst), "#2: select").toEqual(["a", "c"]);
+    src.value = ["c"];
+    expect(values(dst), "#3: unselect").toEqual(["c"]);
+    src.value = ["c", "other"];
+    src.otherValue = "text1";
+    expect(texts(dst), "#4: other").toEqual(["c", "text1"]);
+    src.otherValue = "text2";
+    expect(texts(dst), "#5: other text changed").toEqual(["c", "text2"]);
+    dst.choicesFromQuestionMode = "unselected";
+    expect(values(dst), "#6: unselected").toEqual(["a", "b", "d"]);
+    src.clearValue();
+    expect(values(dst), "#7: clear").toEqual(["a", "b", "c", "d"]);
+    dst.choicesFromQuestionMode = "all";
+    expect(values(dst), "#8: all").toEqual(["a", "b", "c", "d"]);
+  });
+  test("follow a switch to another source", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "dropdown", name: "src1", choices: ["a", "b"] },
+      { type: "dropdown", name: "src2", choices: ["c", "d", "e"] },
+      { type: "dropdown", name: "dst", choicesFromQuestion: "src1" }
+    ] });
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    expect(values(dst), "#1").toEqual(["a", "b"]);
+    dst.choicesFromQuestion = "src2";
+    expect(values(dst), "#2").toEqual(["c", "d", "e"]);
+    dst.choicesFromQuestion = "src1";
+    expect(values(dst), "#3").toEqual(["a", "b"]);
+    dst.choicesFromQuestion = "";
+    expect(values(dst), "#4").toEqual([]);
+  });
+  test("a chain of copies follows the first source", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "dropdown", name: "src", choices: ["a", "b"] },
+      { type: "dropdown", name: "mid", choicesFromQuestion: "src" },
+      { type: "dropdown", name: "dst", choicesFromQuestion: "mid" }
+    ] });
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    expect(values(dst), "#1").toEqual(["a", "b"]);
+    src.choices = ["c", "d", "e"];
+    expect(values(dst), "#2").toEqual(["c", "d", "e"]);
+  });
+  test("the dependent's value is cleared when the source no longer has it, and other is kept", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "dropdown", name: "src", choices: ["a", "b", "c"] },
+      { type: "dropdown", name: "dst", choicesFromQuestion: "src" },
+      { type: "dropdown", name: "dst2", choicesFromQuestion: "src", showOtherItem: true }
+    ] });
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    const dst2 = <QuestionSelectBase>survey.getQuestionByName("dst2");
+    dst.value = "c";
+    dst2.value = "other";
+    dst2.otherValue = "text";
+    src.choices = ["a", "b"];
+    expect(dst.isEmpty(), "#1: c is cleared").toBe(true);
+    expect(dst2.value, "#2: other stays").toBe("other");
+    expect(survey.data, "#3").toEqual({ dst2: "other", "dst2-Comment": "text" });
+  });
+  test("a dependent in a dynamic panel, with its source outside or in the same panel", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "dropdown", name: "src", choices: ["a", "b"] },
+      { type: "paneldynamic", name: "panel", panelCount: 2, templateElements: [
+        { type: "dropdown", name: "inner_src", choices: ["c", "d"] },
+        { type: "dropdown", name: "dst1", choicesFromQuestion: "src" },
+        { type: "dropdown", name: "dst2", choicesFromQuestion: "panel.inner_src" }
+      ] }
+    ] });
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("panel");
+    const q = (index: number, name: string): QuestionSelectBase => <QuestionSelectBase>panel.panels[index].getQuestionByName(name);
+    expect(values(q(0, "dst1")), "#1").toEqual(["a", "b"]);
+    expect(values(q(1, "dst2")), "#2").toEqual(["c", "d"]);
+    src.choices = ["a", "b", "e"];
+    q(1, "inner_src").choices = ["f"];
+    expect(values(q(0, "dst1")), "#3").toEqual(["a", "b", "e"]);
+    expect(values(q(1, "dst1")), "#4").toEqual(["a", "b", "e"]);
+    expect(values(q(0, "dst2")), "#5").toEqual(["c", "d"]);
+    expect(values(q(1, "dst2")), "#6").toEqual(["f"]);
+  });
+  test("a dependent in a matrix cell with its source in the same row", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "matrixdynamic", name: "matrix", rowCount: 2, columns: [
+        { cellType: "checkbox", name: "src", choices: ["a", "b", "c"] },
+        { cellType: "dropdown", name: "dst", choicesFromQuestion: "row.src", choicesFromQuestionMode: "selected" }
+      ] }
+    ] });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+    const rows = matrix.visibleRows;
+    rows[0].getQuestionByName("src").value = ["a", "c"];
+    rows[1].getQuestionByName("src").value = ["b"];
+    expect(values(<QuestionSelectBase>rows[0].getQuestionByName("dst")), "#1").toEqual(["a", "c"]);
+    expect(values(<QuestionSelectBase>rows[1].getQuestionByName("dst")), "#2").toEqual(["b"]);
+  });
+  test("show the source's text in a new locale", () => {
+    const survey = createSurvey({}, { choices: [{ value: "a", text: { default: "A en", de: "A de" } }] });
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    expect(texts(dst), "#1").toEqual(["A en"]);
+    survey.locale = "de";
+    expect(texts(dst), "#2").toEqual(["A de"]);
+    survey.locale = "";
+    expect(texts(dst), "#3").toEqual(["A en"]);
+  });
+  test("a source item's text edited at runtime reaches the dependent when the source notifies it", () => {
+    const survey = createSurvey({});
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    src.choices[0].text = "A";
+    survey.runExpressions();
+    expect(texts(dst), "#1: not yet").toEqual(["a", "b", "c", "d"]);
+    src.value = ["b"];
+    expect(texts(dst), "#2: after the source's value changed").toEqual(["A", "b", "c", "d"]);
+  });
+  test("a source item's text edited at runtime reaches a sorted dependent when the source notifies it", () => {
+    const survey = createSurvey({ choicesOrder: "desc" });
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    expect(texts(dst), "#1").toEqual(["d", "c", "b", "a"]);
+    src.choices[0].text = "z";
+    survey.runExpressions();
+    expect(texts(dst), "#2: the copies are kept until the source notifies").toEqual(["d", "c", "b", "a"]);
+    src.value = ["b"];
+    expect(texts(dst), "#3: after the source's value changed").toEqual(["z", "d", "c", "b"]);
+  });
+  test("a dependent's choicesEnableIf follows a source value change", () => {
+    const survey = createSurvey({ choicesEnableIf: "{item} != {x}" });
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const dst = <QuestionSelectBase>survey.getQuestionByName("dst");
+    const enabled = (): Array<any> => dst.visibleChoices.filter(item => item.isEnabled).map(item => item.value);
+    survey.setValue("x", "b");
+    expect(enabled(), "#1").toEqual(["a", "c", "d"]);
+    src.value = ["a"];
+    expect(enabled(), "#2: after a source value change").toEqual(["a", "c", "d"]);
+    survey.setValue("x", "c");
+    expect(enabled(), "#3").toEqual(["a", "b", "d"]);
+  });
+  test("a checkbox dependent's maxSelectedChoices follows a source value change", () => {
+    const survey = createSurvey({ type: "checkbox", maxSelectedChoices: 2 });
+    const src = <QuestionSelectBase>survey.getQuestionByName("src");
+    const dst = <QuestionCheckboxModel>survey.getQuestionByName("dst");
+    const enabled = (): Array<any> => dst.visibleChoices.filter(item => item.isEnabled).map(item => item.value);
+    dst.value = ["a", "b"];
+    expect(enabled(), "#1").toEqual(["a", "b"]);
+    src.value = ["a"];
+    dst.value = ["a"];
+    expect(enabled(), "#2: after a source value change").toEqual(["a", "b", "c", "d"]);
   });
 });
 describe("setValueIf runs while the Other comment is written, Bug#12247", () => {

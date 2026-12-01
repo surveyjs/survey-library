@@ -24104,3 +24104,78 @@ describe("Survey: questions of a removed panel or page are not found by name", (
     survey.dispose();
   });
 });
+describe("A conditions rerun runs what the previous pass changed", () => {
+  test("survey.data: the rerun does not run an element condition whose names the full pass did not change", () => {
+    let count = 0;
+    FunctionFactory.Instance.register("countCalls", (params: any[]) => { count++; return params[0]; });
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "text", name: "a" },
+          { type: "text", name: "b" },
+          { type: "text", name: "q1", visibleIf: "countCalls({b}) = 1" },
+          { type: "text", name: "q2", visibleIf: "{cv} = 2" }
+        ],
+        calculatedValues: [{ name: "cv", expression: "{a} + 1" }]
+      });
+      count = 0;
+      survey.data = { a: 1, b: 1 };
+      expect(survey.getVariable("cv"), "cv").toBe(2);
+      expect(survey.getQuestionByName("q1").isVisible, "q1").toBe(true);
+      expect(survey.getQuestionByName("q2").isVisible, "q2").toBe(true);
+      expect(count, "q1 runs in the full pass only").toBe(1);
+    } finally {
+      FunctionFactory.Instance.unregister("countCalls");
+    }
+  });
+  test("a chain of expressions declared in reverse order settles, on setValue and on survey.data", () => {
+    const json = {
+      elements: [
+        { type: "text", name: "q1", visibleIf: "{e2} = 4" },
+        { type: "expression", name: "e2", expression: "{e1} * 2" },
+        { type: "expression", name: "e1", expression: "{a} + 1" },
+        { type: "text", name: "a" }
+      ]
+    };
+    let survey = new SurveyModel(json);
+    survey.setValue("a", 1);
+    expect(survey.getValue("e2"), "setValue: e2").toBe(4);
+    expect(survey.getQuestionByName("q1").isVisible, "setValue: q1").toBe(true);
+    survey.setValue("a", 2);
+    expect(survey.getValue("e2"), "setValue again: e2").toBe(6);
+    expect(survey.getQuestionByName("q1").isVisible, "setValue again: q1").toBe(false);
+    survey = new SurveyModel(json);
+    survey.data = { a: 1 };
+    expect(survey.getValue("e2"), "survey.data: e2").toBe(4);
+    expect(survey.getQuestionByName("q1").isVisible, "survey.data: q1").toBe(true);
+  });
+  test("clearEmptyValues inside a pass: the conditions that read a cleared name run again", () => {
+    let isCleared = false;
+    FunctionFactory.Instance.register("clearEmptyOnce", function (this: any, params: any[]) {
+      if (!isCleared && params[0] === 1) {
+        isCleared = true;
+        this.survey.clearEmptyValues();
+      }
+      return params[0];
+    });
+    FunctionFactory.Instance.register("keyCount", (params: any[]) => Object.keys(params[0] || {}).length);
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "multipletext", name: "a", items: [{ name: "x" }, { name: "y" }] },
+          { type: "text", name: "t" },
+          { type: "text", name: "q", visibleIf: "keyCount({a}) = 1" }
+        ],
+        calculatedValues: [{ name: "cl", expression: "clearEmptyOnce({t})" }]
+      });
+      survey.setValue("a", { x: "", y: 1 });
+      expect(survey.getQuestionByName("q").isVisible, "two keys").toBe(false);
+      survey.setValue("t", 1);
+      expect(survey.getValue("a"), "a after clearEmptyValues").toEqual({ y: 1 });
+      expect(survey.getQuestionByName("q").isVisible, "one key").toBe(true);
+    } finally {
+      FunctionFactory.Instance.unregister("clearEmptyOnce");
+      FunctionFactory.Instance.unregister("keyCount");
+    }
+  });
+});

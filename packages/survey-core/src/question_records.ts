@@ -3375,8 +3375,9 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      question follows the survey.
      The conditions walk (runCondition) writes at once: a write inside the survey's pass starts no cycle of its own,
      and the item handlers it fires (onMatrixCellValueChanged) may read the survey's value and assign it back.
-     A write that clears an answered question of an object goes at once too (answerClearScope): the survey checks that
-     question for required while it writes. */
+     A write that clears an answered question of an object goes at once too (answerClearScope) when the survey
+     validates on it (isValidatedOnValueChange): the survey checks that question for required, and only that question
+     of the object, while it writes. */
   private dataWriteScope: Scope = new Scope();
   private owedWriteScope: Scope = new Scope();
   private answerClearScope: ValueScope<boolean> = new ValueScope<boolean>(false);
@@ -3399,6 +3400,13 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     // (options.reason) when every owed write was one.
     const isOnExpression = this.isSurveySettingValueOnExpression();
     this.owedDataWrite = { isOnExpression: isOnExpression && (!this.owedDataWrite || this.owedDataWrite.isOnExpression) };
+  }
+  /* The survey validates this question when its value is written (SurveyModel.validateOnValueChanging and
+     validateQuestionOnValueChanged): in the checkErrorsMode that check on a value change, or while it shows errors. */
+  private isValidatedOnValueChange(): boolean {
+    const survey = this.validationCallbacks;
+    if (!survey) return false;
+    return survey.isValidateOnValueChanged || survey.isValidateOnValueChanging || this.getAllErrors().length > 0;
   }
   private writeOwedValueToData(): void {
     const owed = this.owedDataWrite;
@@ -4096,8 +4104,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     });
     let record: any;
     // A question that clears its answer is checked for required on a value change while it writes
-    // (isAnsweredBeforeValueChange): that write goes to the survey at once (setValueToData).
-    const isAnswerCleared = !!question && question.isAnsweredBeforeValueChange && (isDeleting || Helpers.isValueEmpty(val));
+    // (isAnsweredBeforeValueChange): that write goes to the survey at once (setValueToData) when the survey
+    // validates on it. Otherwise it is owed like the operation's other writes.
+    const isAnswerCleared = !!question && question.isAnsweredBeforeValueChange && (isDeleting || Helpers.isValueEmpty(val)) &&
+      this.dataWriteScope.isActive && this.isValidatedOnValueChange();
     this.answerClearScope.run(isAnswerCleared, (): void => this.writeRecords((): void => {
       this.dataList.batch((): void => {
         this.ensureItemRecord(recordIndex);

@@ -3585,7 +3585,7 @@ describe("toJSON empty check and the observers of a property read", () => {
       "regionalFormat requiredMark showBrandInfo showCompletePage showKeyboardHints showNavigationButtons showPageNumbers showPageTitles " +
       "showPrevButton showPreviewBeforeComplete showProgressBar showQuestionNumbers showTOC showTimer showTitle sjsVersion storeOthersAsComment " +
       "surveyId surveyPostId surveyShowDataSaving textUpdateMode timeLimit timeLimitPerPage timerInfoMode timerLocation tocItemComponent " +
-      "tocLocation triggers updateDropdownPopupPositionOnScroll validateVisitedEmptyFields width widthMode",
+      "tocLocation triggers validateVisitedEmptyFields width widthMode",
     page1: "allowAdaptiveActions elements enableIf gridLayoutColumns indent innerIndent isRequired maxWidth minWidth name questionErrorLocation " +
       "questionOrder questionStartIndex questionTitleLocation questionTitleWidth readOnly readOnlyMode requiredIf showNavigationButtons showNumber " +
       "showQuestionNumbers startWithNewLine state timeLimit visible visibleIf width",

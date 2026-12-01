@@ -25,11 +25,7 @@ describe("Dropdown question", () => {
 
     survey.updateDropdownPopupPositionOnScroll = true;
     expect(question.popupModel.shouldUpdatePositionOnScroll()).toBe(true);
-    expect(survey.toJSON().updateDropdownPopupPositionOnScroll).toBe(true);
-
-    const fromJson = new SurveyModel({ updateDropdownPopupPositionOnScroll: true, elements: [{ type: "dropdown", name: "q1", choices: ["a"] }] });
-    expect(fromJson.updateDropdownPopupPositionOnScroll).toBe(true);
-    expect((<QuestionDropdownModel>fromJson.getQuestionByName("q1")).popupModel.shouldUpdatePositionOnScroll()).toBe(true);
+    expect(survey.toJSON().updateDropdownPopupPositionOnScroll).toBeUndefined();
   });
 
   test("Test dropdown choicesMax choicesMin properties", () => {

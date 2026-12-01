@@ -55,6 +55,7 @@ import Slider from "./Slider.vue";
 import DateTimePicker from "./DateTimePicker.vue";
 import Calendar from "./components/calendar/Calendar.vue";
 import TimeSections from "./components/time-sections/TimeSections.vue";
+import DateTime from "./components/datetime/DateTime.vue";
 import SliderLabelItem from "./components/slider/SliderLabelItem.vue";
 
 import Matrix from "./Matrix.vue";
@@ -245,6 +246,7 @@ function registerComponents(
   registerComponent("survey-datetimepicker", DateTimePicker);
   registerComponent("sv-calendar", Calendar);
   registerComponent("sv-time-sections", TimeSections);
+  registerComponent("sv-datetime", DateTime);
   registerComponent("sv-slider-label-item", SliderLabelItem);
 
   registerComponent("survey-matrix", Matrix);

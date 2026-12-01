@@ -37,7 +37,7 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.min).toBeUndefined();
     expect(q.max).toBeUndefined();
     expect(q.getValueType()).toBe("string");
-    expect(Serializer.findProperty("datetimepicker", "pickerType").getChoices(q)).toEqual(["date", "time"]);
+    expect(Serializer.findProperty("datetimepicker", "pickerType").getChoices(q)).toEqual(["date", "time", "dateTime"]);
   });
 
   test("A time picker takes its pattern from the regional format and lists slots by step", () => {
@@ -1417,5 +1417,82 @@ describe("QuestionDateTimePickerModel range", () => {
     desktopActions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
     expect(desktop.value).toBe("09:00");
     expect(desktop.popupModel.isVisible).toBe(false);
+  });
+});
+
+describe("QuestionDateTimePickerModel date and time", () => {
+  test("A single value shows the calendar and the time list together", () => {
+    const property = Serializer.findProperty("datetimepicker", "timeView");
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 30 });
+    const actions = mobileFooterActions(q);
+    expect(property.isVisible("", q)).toBe(true);
+    expect(Serializer.findProperty("datetimepicker", "timePattern").isVisible("", q)).toBe(true);
+    expect(Serializer.findProperty("datetimepicker", "step").isVisible("", q)).toBe(true);
+    expect(Serializer.findProperty("datetimepicker", "datePattern").isVisible("", q)).toBe(true);
+    expect(Serializer.findProperty("datetimepicker", "range").isVisible("", q)).toBe(false);
+    expect(q.timeView).toBe("none");
+    expect((<any>q.maskSettings).patternPreset).toBe("localeDateTime");
+    expect((<any>q.maskSettings).activePattern).toBe("mm/dd/yyyy HH:MM");
+    q.togglePopup();
+    expect(q.popupModel.contentComponentName).toBe("sv-datetime");
+    expect(q.popupModel.setWidthByTarget).toBe(false);
+    expect(q.popupModel.showFooter).toBe(true);
+    expect(q.timeListModel).toBeTruthy();
+    expect(q.timeSectionsModel).toBeUndefined();
+    expect(q.timeListModel.actions.filter(item => item.id === "10:00")[0].title).toBe("10:00");
+    expect(q.timeItems.filter(item => item.value === "10:00")[0].text).toBe("10:00");
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 21)));
+    expect(q.isEmpty()).toBe(true);
+    q.selectTime("10:00");
+    expect(q.value).toBe("2026-11-21T10:00");
+    expect(q.inputValue).toBe("11/21/2026 10:00");
+    expect(q.popupModel.isVisible).toBe(true);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 22)));
+    expect(q.value).toBe("2026-11-22T10:00");
+    expect(q.popupModel.isVisible).toBe(true);
+    actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    expect(q.value).toBe("2026-11-22T10:00");
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.survey.setData({ q1: "2026-11-21" }).map(issue => issue.type)).toEqual(["invalidValueType"]);
+    expect(q.survey.setData({ q1: "2026-11-21T10:30" })).toEqual([]);
+    expect(q.value).toBe("2026-11-21T10:30");
+  });
+
+  test("Separate time columns keep the chosen day", () => {
+    const q = createQuestion({ pickerType: "dateTime", timeView: "multiSection", timePattern: "HH:MM", step: 30 });
+    q.togglePopup();
+    expect(q.popupModel.contentComponentName).toBe("sv-datetime");
+    expect(q.timeSectionsModel).toBeTruthy();
+    expect(q.timeListModel).toBeUndefined();
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 21)));
+    q.timeSectionsModel.select("hours", "10");
+    expect(q.isEmpty()).toBe(true);
+    q.timeSectionsModel.select("minutes", "0");
+    expect(q.value).toBe("2026-11-21T10:00");
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(sectionTexts(q, "hours")).toContain("10");
+  });
+
+  test("A date and time range stays a calendar", () => {
+    const q = createQuestion({ pickerType: "dateTime", range: true, timeView: "list" });
+    expect(q.popupModel.contentComponentName).toBe("sv-calendar");
+    expect(Serializer.findProperty("datetimepicker", "timeView").isVisible("", q)).toBe(false);
+  });
+
+  test("Mobile date and time is stored when Apply is pressed", () => {
+    const q = createQuestion({ pickerType: "dateTime", timeView: "list", timePattern: "HH:MM" });
+    const actions = mobileFooterActions(q);
+    q.isMobile = true;
+    q.togglePopup();
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 21)));
+    q.selectTime("10:30");
+    expect(q.isEmpty()).toBe(true);
+    expect(q.popupModel.isVisible).toBe(true);
+    actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    expect(q.value).toBe("2026-11-21T10:30");
+    expect(q.popupModel.isVisible).toBe(false);
   });
 });

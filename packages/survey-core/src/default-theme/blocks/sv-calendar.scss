@@ -315,7 +315,98 @@
 }
 
 // A short popup keeps the toolbar and the weekday line, and scrolls the day, month or year grid.
-.sv-datetimepicker-popup:has(.sv-calendar:not(.sv-calendar--month-list)) {
+.sv-datetime {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: stretch;
+}
+
+// The time panel is taken out of the row height, so the calendar alone sizes the row
+// and the panel is visible at that height before a day is chosen.
+.sv-datetime__time {
+  position: relative;
+  align-self: stretch;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: calc(var(--sjs2-base-unit-size) * 16);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-inline-start: var(--sjs2-border-width-x100) solid var(--sjs2-color-border-basic-secondary);
+}
+
+.sv-datetime__time:has(> .sv-time-sections) {
+  min-width: calc(var(--sjs2-base-unit-size) * 18);
+}
+
+.sv-datetime__time:has(.sv-time-sections__column:nth-child(3)) {
+  min-width: calc(var(--sjs2-base-unit-size) * 26);
+}
+
+.sv-datetime__time:has(.sv-time-sections__column:nth-child(4)) {
+  min-width: calc(var(--sjs2-base-unit-size) * 34);
+}
+
+.sv-datetime__time > .sv-list__container,
+.sv-datetime__time > .sv-time-sections {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  box-sizing: border-box;
+  max-height: none;
+  overflow: hidden;
+}
+
+.sv-datetime__time > .sv-list__container {
+  flex-direction: column;
+}
+
+.sv-datetime__time > .sv-time-sections {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.sv-datetimepicker-popup .sv-datetime__time .sv-list,
+.sv-datetimepicker-popup .sv-datetime__time .sd-selectlist,
+.sv-datetime__time .sv-time-sections__column {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.sv-datetime__time .sv-time-sections__column {
+  min-width: calc(var(--sjs2-base-unit-size) * 8);
+}
+
+.sv-popup--sheet .sv-datetime {
+  display: flex;
+  flex-direction: column;
+}
+
+.sv-popup--sheet .sv-datetime__time {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  height: auto;
+  max-height: calc(var(--sjs2-base-unit-size) * 32);
+  border-inline-start: none;
+  border-top: var(--sjs2-border-width-x100) solid var(--sjs2-color-border-basic-secondary);
+}
+
+.sv-popup--sheet .sv-datetime__time > .sv-list__container,
+.sv-popup--sheet .sv-datetime__time > .sv-time-sections {
+  position: static;
+  inset: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.sv-datetimepicker-popup:has(.sv-calendar:not(.sv-calendar--month-list)):not(:has(.sv-datetime)) {
   .sv-popup__scrolling-content {
     overflow: hidden;
   }

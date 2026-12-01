@@ -6,6 +6,7 @@ import { SurveyActionBar } from "./components/action-bar/action-bar";
 import { Popup } from "./components/popup/popup";
 import "./components/calendar/calendar";
 import "./components/time-sections/time-sections";
+import "./components/datetime/datetime";
 
 export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
   private inputs: Array<HTMLInputElement | null> = [];

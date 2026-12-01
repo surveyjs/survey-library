@@ -253,6 +253,46 @@
   padding-block: var(--sjs2-spacing-x100);
 }
 
+// A short popup keeps the toolbar and the weekday line, and scrolls the day, month or year grid.
+.sv-datetimepicker-popup:has(.sv-calendar:not(.sv-calendar--month-list)) {
+  .sv-popup__scrolling-content {
+    overflow: hidden;
+  }
+
+  .sv-popup__content,
+  .sv-calendar {
+    min-height: 0;
+  }
+
+  .sv-calendar {
+    flex: 1 1 auto;
+    overflow: hidden;
+
+    .sv-calendar__toolbar,
+    .sv-calendar__weekdays,
+    .sv-calendar__footer {
+      flex-shrink: 0;
+    }
+
+    .sv-calendar__months,
+    .sv-calendar__month-view {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sv-calendar__months {
+      flex: 1 1 auto;
+    }
+
+    .sv-calendar__table {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+  }
+}
+
 .sv-calendar__weekdays,
 .sv-calendar__month-view .sv-calendar__table {
   display: grid;

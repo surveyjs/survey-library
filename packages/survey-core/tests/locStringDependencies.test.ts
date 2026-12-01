@@ -12,6 +12,8 @@ import { Question } from "../src/question";
 import { Serializer } from "../src/jsonobject";
 import { QuestionRatingModel } from "../src/question_rating";
 import { PanelModel } from "../src/panel";
+import { ItemValue } from "../src/itemvalue";
+import { getLocaleString } from "../src/surveyStrings";
 export * from "../src/question_text";
 export * from "../src/question_html";
 export * from "../src/question_checkbox";
@@ -19,6 +21,8 @@ export * from "../src/question_comment";
 export * from "../src/question_multipletext";
 export * from "../src/question_expression";
 export * from "../src/question_rating";
+export * from "../src/question_matrixdropdown";
+export * from "../src/localization/german";
 
 // How many times a string has refreshed (strChanged fired onStringChanged) since the call
 function countRefreshes(locStr: LocalizableString): { count: number } {
@@ -673,5 +677,126 @@ describe("Rating descriptions and panel and page titles follow their rendered te
     expect(q2.hasMinRateDescription).toBe(false);
     expect(panel.hasTextInTitle).toBe(false);
     expect(panel.hasTitle).toBe(false);
+  });
+});
+describe("The text refresh of matrix cells after a value change", () => {
+  const cellJson = (choices: Array<any>, extra: any = {}) => ({ elements: [
+    { type: "text", name: "q1" },
+    { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c", cellType: "dropdown", choices: choices, ...extra }] }
+  ] });
+  const cellOf = (survey: SurveyModel, rowIndex: number = 0): QuestionDropdownModel => {
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    return <QuestionDropdownModel>matrix.visibleRows[rowIndex].getQuestionByColumnName("c");
+  };
+  afterEach(() => { Serializer.removeProperty("text", "extraItems"); });
+
+  test("a cell's choice text with {q1} refreshes when q1 changes, a plain choice text does not", () => {
+    const survey = new SurveyModel(cellJson([{ value: 1, text: "Hello {q1}" }, { value: 2, text: "Plain" }]));
+    const cell = cellOf(survey);
+    const named = countRefreshes(cell.choices[0].locText);
+    const plain = countRefreshes(cell.choices[1].locText);
+    survey.setValue("q1", "A");
+    expect(named.count).toBe(1);
+    expect(plain.count).toBe(0);
+    expect(cell.choices[0].locText.renderedHtml).toBe("Hello A");
+  });
+  test("a custom itemvalue[] property is not walked: no refresh on a value or locale change, the text is right on read", () => {
+    Serializer.addProperty("text", { name: "extraItems:itemvalue[]" });
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "q1" },
+      { type: "text", name: "q2", extraItems: [{ value: 1, text: { default: "Hi {q1}", de: "Hallo {q1}" } }] }
+    ] });
+    const item = survey.getQuestionByName("q2").extraItems[0];
+    const counter = countRefreshes(item.locText);
+    survey.setValue("q1", "A");
+    survey.locale = "de";
+    expect(counter.count).toBe(0);
+    expect(item.locText.renderedHtml).toBe("Hallo A");
+    survey.locale = "";
+  });
+  test("a dropdown cell's read-only text: reset on every value change once read, not created before", () => {
+    const survey = new SurveyModel(cellJson([{ value: 1, text: "Hello {q1}" }, { value: 2, text: "Plain" }]));
+    const cell = cellOf(survey);
+    cell.value = 1;
+    survey.setValue("q1", "A");
+    expect(cell.getLocalizableString("readOnlyText")).toBeFalsy();
+    expect(cell.readOnlyText).toBe("Hello A");
+    const counter = countRefreshes(cell.locReadOnlyText);
+    survey.setValue("t0", 1);
+    expect(counter.count).toBe(1);
+    survey.setValue("q1", "B");
+    expect(counter.count).toBe(2);
+    expect(cell.readOnlyText).toBe("Hello B");
+  });
+  test("a dropdown cell's list model placeholder follows a locale change, a text set and a page change, not a value change", () => {
+    const survey = new SurveyModel({ pages: [
+      { elements: [{ type: "text", name: "q1" },
+        { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c", cellType: "dropdown", choices: [1, 2] }] }] },
+      { elements: [{ type: "dropdown", name: "q3", choices: [1, 2] }] }
+    ] });
+    const cell = cellOf(survey);
+    const q3 = <QuestionDropdownModel>survey.getQuestionByName("q3");
+    const dePlaceholder = getLocaleString("placeholder", "de");
+    expect(dePlaceholder).not.toBe("Select...");
+    expect(cell.dropdownListModel.inputPlaceholder).toBe("Select...");
+    expect(q3.dropdownListModel.inputPlaceholder).toBe("Select...");
+    survey.locale = "de";
+    expect(cell.dropdownListModel.inputPlaceholder).toBe(dePlaceholder);
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    matrix.addRow();
+    expect(cellOf(survey, 1).dropdownListModel.inputPlaceholder).toBe(dePlaceholder);
+    survey.currentPageNo = 1;
+    expect(q3.dropdownListModel.inputPlaceholder).toBe(dePlaceholder);
+    survey.currentPageNo = 0;
+    cell.placeholder = "Pick {q1}";
+    expect(cell.dropdownListModel.inputPlaceholder).toBe("Pick {q1}");
+    survey.setValue("q1", "A");
+    expect(cell.dropdownListModel.inputPlaceholder).toBe("Pick {q1}");
+    survey.locale = "";
+  });
+  test("a localized cell choice text refreshes on a locale change", () => {
+    const survey = new SurveyModel(cellJson([{ value: 1, text: { default: "One", de: "Eins" } }]));
+    const cell = cellOf(survey);
+    const counter = countRefreshes(cell.choices[0].locText);
+    survey.locale = "de";
+    expect(counter.count).toBe(1);
+    expect(cell.choices[0].locText.renderedHtml).toBe("Eins");
+    survey.locale = "";
+  });
+  test("in design mode a cell's choice text without names refreshes on a value change", () => {
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    survey.fromJSON(cellJson([{ value: 1, text: "Plain" }]));
+    const counter = countRefreshes(cellOf(survey).choices[0].locText);
+    survey.setValue("q1", "A");
+    expect(counter.count).toBe(1);
+  });
+  test("a matrixdropdown's row text and its own choices with {q1} refresh, also choices added after a value change", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "q1" },
+      { type: "matrixdropdown", name: "m", rows: [{ value: "r1", text: "Row {q1}" }], columns: [{ name: "c" }] }
+    ] });
+    const matrix = <any>survey.getQuestionByName("m");
+    matrix.visibleRows;
+    const row = countRefreshes(matrix.rows[0].locText);
+    survey.setValue("q1", "A");
+    expect(row.count).toBe(1);
+    matrix.choices.push(new ItemValue(1, "Choice {q1}"));
+    const choice = countRefreshes(matrix.choices[0].locText);
+    survey.setValue("q1", "B");
+    expect(row.count).toBe(2);
+    expect(choice.count).toBe(1);
+  });
+  test("an error text with {q1} on a cell question refreshes when q1 changes", () => {
+    const survey = new SurveyModel(cellJson([1, 2], { isRequired: true, requiredErrorText: "Needed for {q1}" }));
+    const cell = cellOf(survey);
+    cell.validate(true);
+    expect(cell.errors.length).toBe(1);
+    const error = cell.errors[0];
+    expect(error.locText.renderedHtml).toBe("Needed for ");
+    const counter = countRefreshes(error.locText);
+    survey.setValue("q1", "A");
+    expect(counter.count).toBe(1);
+    expect(error.locText.renderedHtml).toBe("Needed for A");
   });
 });

@@ -41,7 +41,11 @@ export class QuestionDropdownModel extends questionDropdownMixin(QuestionSelectB
   public locStrsChanged(changes?: ChangedKeys): void {
     super.locStrsChanged(changes);
     this.resetReadOnlyText();
-    this.updateInputPlaceholder(this.placeholder);
+    // The list model shows the placeholder's raw text. A value change (changes given) cannot change it,
+    // only a text set (onPropertyValueChanged) or a locale change (a walk without changes).
+    if (!changes) {
+      this.updateInputPlaceholder(this.placeholder);
+    }
   }
   private updateInputPlaceholder(val: string) {
     if (!!this.dropdownListModelValue) {

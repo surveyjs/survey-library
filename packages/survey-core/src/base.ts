@@ -991,6 +991,11 @@ export class Base implements IObjectValueContext {
       this.setPropertyValue(name, undefined);
     }
   }
+  // Resets a localizable string that its getter creates on the first read: until then there is nothing to reset
+  protected resetLocalizableProperty(name: string): void {
+    if (!this.getLocalizableString(name)) return;
+    this.resetPropertyValue(name);
+  }
   // The counterpart of a lazy getter (getPropertyValue with calcFunc). A value that was read is calculated
   // again and written only when it differs, so its readers are notified on a real change only, while
   // resetPropertyValue always notifies them. A value nobody has read stays lazy.

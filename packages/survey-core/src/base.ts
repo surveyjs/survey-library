@@ -1366,10 +1366,17 @@ export class Base implements IObjectValueContext {
     const expression = this.getPropertyValue(propName);
     if (!expression) return;
     if (!!info.canRun && !info.canRun(this)) return;
-    if (info.useStrictDependencies && this.canSkipRunningExpression(propName)) return;
+    if (info.useStrictDependencies && this.hasRunExpression(propName) && this.canSkipRunningExpression(propName)) return;
     this.runExpressionByProperty(propName, properties, (res) => {
       info.onExecute(this, res);
     });
+  }
+  // An expression this object has not run yet (an element created inside a value-change pass, a changed
+  // expression) is never skipped by the pass keys: its result is still the property default.
+  // The skip check itself creates the hash entry, so "has an entry" does not mean "has run".
+  private hasRunExpression(propName: string): boolean {
+    const info = !!this.runExpressionHash ? this.runExpressionHash[propName] : undefined;
+    return !!info && info.ranExpression === this[propName];
   }
   protected canSkipRunningExpression(propName: string): boolean {
     const keys = this.getValueChangedKeys();
@@ -1443,6 +1450,7 @@ export class Base implements IObjectValueContext {
     const expression = this.getExpressionFromSurvey(propName);
     if (!!expression) {
       const info = this.getExpressionInfoByProperty(propName, expression);
+      info.ranExpression = this[propName];
       const runner = info.runner;
       if (!info.isRunning && (!canRun || canRun(runner))) {
         const doRun = () => runner.runContext(this.getValueGetterContext(), this.getPropertiesCopy(properties, propName));

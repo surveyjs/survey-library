@@ -50,7 +50,7 @@ export class TimeListModel extends Base {
     const itemsStamp = items.map(item => item.value + "\n" + item.text).join("\n");
     if (itemsStamp !== this.itemsStamp) {
       this.itemsStamp = itemsStamp;
-      this.listValue.setItems(items.map(item => new Action({ id: item.value, title: item.text })), false);
+      this.listValue.setItems(items.map(item => new Action({ id: item.value, title: item.text, disableTabStop: true })), false);
     }
     const selectedId = this.listValue.selectedItem?.id;
     const selected = this.listValue.actions.filter(action => action.id === options.selectedId)[0];

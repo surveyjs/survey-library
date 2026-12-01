@@ -213,6 +213,26 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.popupModel.isVisible).toBe(false);
   });
 
+  test("Tab closes the popup and leaves focus movement alone", () => {
+    const q = createQuestion();
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(q.popupModel.isVisible).toBe(true);
+    let prevented = false;
+    const tab = keyEvent("Tab", 9);
+    tab.preventDefault = () => { prevented = true; };
+    q.onKeyDown(tab);
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(prevented).toBe(false);
+
+    const time = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    time.togglePopup();
+    expect(time.timeListModel.actions.every(item => item.disableTabStop)).toBe(true);
+    time.onKeyDown(keyEvent("Tab", 9));
+    expect(time.popupModel.isVisible).toBe(false);
+    time.onFocus({ target: {} });
+    expect(time.popupModel.isVisible).toBe(false);
+  });
+
   test("A time list moves with the arrows and Enter or Space selects the slot", () => {
     const q = createQuestion({ pickerType: "time", showTimeList: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     q.onKeyDown(keyEvent("ArrowDown", 40));

@@ -40,6 +40,7 @@ export class QuestionDateTimePickerModel extends Question {
   private timeListValue: TimeListModel;
   private activeTimeField: "single" | "start" | "end" = "single";
   private openedPopupTarget: string;
+  private tabClosesPopup: boolean;
   private editorButtonsValue: { [field: string]: ActionContainer } = {};
 
   constructor(name: string) {
@@ -392,6 +393,7 @@ export class QuestionDateTimePickerModel extends Question {
     const index = this.inputElements.indexOf(event?.target);
     const nextField = index === 1 ? "end" : (this.range ? "start" : "single");
     if (nextField === "start" || nextField === "end")this.activeTimeField = nextField;
+    if (this.tabClosesPopup) return;
     if (!this.popupModel.isVisible) {
       this.openedPopupTarget = nextField;
       this.openPopup();
@@ -933,6 +935,14 @@ export class QuestionDateTimePickerModel extends Question {
   public onKeyDown = (event: any): void => {
     if (this.isInputReadOnly || !event) return;
     const keyCode = event.keyCode || event.which;
+    if (this.isKey(event.key, keyCode, "Tab", 9)) {
+      if (!!this.popupModelValue && this.popupModelValue.isVisible) {
+        this.tabClosesPopup = true;
+        this.popupModelValue.hide();
+        setTimeout(() => { this.tabClosesPopup = false; }, 0);
+      }
+      return;
+    }
     if (this.isKey(event.key, keyCode, "Escape", 27)) {
       if (!!this.popupModelValue && this.popupModelValue.isVisible) {
         this.popupModelValue.hide();

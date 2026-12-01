@@ -229,7 +229,8 @@ export class QuestionFilterModel extends QuestionNonValue {
     return fields.filter((field: IDynamicDataFilterField): boolean => firstByValueName[field.valueName] === field);
   }
 
-  // What the end user typed into the quick search box. Not registered in the serializer: it is
+  // What the end user typed into the quick search box, or what the application set - also with the box
+  // hidden (showSearchBar is the box's visibility only). Not registered in the serializer: it is
   // runtime state and never authored. It is not named searchText because Base.searchText(text,
   // founded) is a method PanelModelBase.searchText calls on every element of a survey.
   public get searchString(): string { return this.getPropertyValue("searchString", ""); }
@@ -2027,7 +2028,7 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.dropUnresolvedSelection();
     }
     if (name === "showPresets" || name === "presets" || name === "fields" ||
-      name === "searchString" || name === "searchFields" || name === "showSearchBar") {
+      name === "searchString" || name === "searchFields") {
       this.updateFilterExpression();
     }
     this.updateToolbars();
@@ -2132,8 +2133,9 @@ export class QuestionFilterModel extends QuestionNonValue {
     preset.onPropertyChanged.remove(this.onPresetPropertyChanged);
     if (preset.presetOwner === this) preset.presetOwner = undefined;
   }
+  // The search applies whether the search bar shows or not: showSearchBar is the bar's visibility only,
+  // and an application may search with the bar hidden.
   private calcSearchExpression(searchString: string = this.searchString): string {
-    if (!this.showSearchBar) return "";
     const text = (searchString || "").trim();
     if (!text) return "";
     const fields = this.getSearchFields();

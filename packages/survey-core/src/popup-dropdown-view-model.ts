@@ -99,6 +99,33 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     }
     return new Rect(0, 0, DomWindowHelper.getInnerWidth(), DomWindowHelper.getInnerHeight());
   }
+  // The screen the list can use while its page scrolls: the window, cut by every vertical
+  // scroller between the input and the document. The list closes or shrinks at that edge.
+  private getScrollAreaRect(screen: Rect): Rect {
+    const target = this.getTargetElement();
+    if (!target) return screen;
+    let left = screen.left;
+    let top = screen.top;
+    let right = screen.left + screen.width;
+    let bottom = screen.top + screen.height;
+    const docElement = DomDocumentHelper.getDocumentElement();
+    let current = target.parentElement;
+    while(!!current && current !== docElement) {
+      const style = DomDocumentHelper.getComputedStyle(<HTMLElement>current);
+      const scrollsY = !!style && (style.overflowY === "auto" || style.overflowY === "scroll")
+        && current.scrollHeight > current.clientHeight + 1;
+      if (scrollsY) {
+        const rect = current.getBoundingClientRect();
+        left = Math.max(left, rect.left);
+        top = Math.max(top, rect.top);
+        right = Math.min(right, rect.right);
+        bottom = Math.min(bottom, rect.bottom);
+      }
+      current = current.parentElement;
+    }
+    if (right - left < 1 || bottom - top < 1) return screen;
+    return new Rect(left, top, right - left, bottom - top);
+  }
   protected getTargetElement(): HTMLElement {
     const componentRoot = this.container;
     let targetElement: HTMLElement = this.model.getTargetCallback ? this.model.getTargetCallback(componentRoot) : undefined;
@@ -160,7 +187,8 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     return top < -marginTop || top > areaHeight;
   }
   private _updatePosition(closeIfTopOutOfView = false) {
-    const area = this.getAvailableAreaRect();
+    const screen = this.getAvailableAreaRect();
+    const area = closeIfTopOutOfView ? this.getScrollAreaRect(screen) : screen;
     const targetElementRect = this.getTargetElementRect(area);
     if (!targetElementRect) return;
     const popupContainer = <HTMLElement>this.container?.querySelector(this.containerSelector);
@@ -184,13 +212,20 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     if (DomWindowHelper.isAvailable()) {
       const heightValues = [height, DomWindowHelper.getInnerHeight() * 0.9, DomWindowHelper.getVisualViewport()?.height];
       height = Math.ceil(Math.min(...heightValues.filter((each) => typeof each === "number")));
-      verticalPosition = PopupUtils.updateVerticalPosition(
-        targetElementRect,
-        height,
-        this.model.horizontalPosition,
-        this.model.verticalPosition,
-        area.height
-      );
+      // A scroll keeps the side the list opened on. Flipping it would turn "the edge on the
+      // input left the screen" into a list on the other side, instead of closing or resizing.
+      const openedVertically = this.popupDirection === "top" || this.popupDirection === "bottom";
+      if (!(closeIfTopOutOfView && openedVertically)) {
+        verticalPosition = PopupUtils.updateVerticalPosition(
+          targetElementRect,
+          height,
+          this.model.horizontalPosition,
+          this.model.verticalPosition,
+          area.height
+        );
+      } else {
+        verticalPosition = this.popupDirection === "top" ? "top" : "bottom";
+      }
 
       actualHorizontalPosition = PopupUtils.updateHorizontalPosition(
         targetElementRect,
@@ -226,6 +261,11 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
         { top: marginTop, bottom: marginBottom }
       );
       if (!!newVerticalDimensions) {
+        // No room left at the screen edge: closing beats a zero-height list.
+        if (closeIfTopOutOfView && newVerticalDimensions.height <= 0) {
+          this.hidePopup();
+          return;
+        }
         this.height = newVerticalDimensions.height + "px";
         pos.top = newVerticalDimensions.top;
       }

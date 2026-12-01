@@ -596,9 +596,9 @@ export class QuestionFilterModel extends QuestionNonValue {
     return this.isSameConditionSet(normalizeFilterConditions(conditions, this.getFilterFields()), original.conditions);
   }
   // Adds a preset to presets and returns it. A name that is empty or taken (a deleted authored preset's
-  // too: a name is what uiState holds) and a text that is empty or does not parse add nothing: a preset
-  // that filters by nothing is no preset. The permissions of the respondent are not asked: they are the
-  // UI's. Nothing in the designer.
+  // too: a name is what uiState holds) and a text that does not parse add nothing. No text or an empty
+  // one is a preset that filters by nothing, as a preset with no expression in the JSON is. The
+  // permissions of the respondent are not asked: they are the UI's. Nothing in the designer.
   public addPreset(data: IFilterPreset): FilterPreset {
     if (this.isDesignMode || !data || typeof data.name !== "string" || !data.name || this.isPresetNameUsed(data.name)) return undefined;
     const expression = this.toPresetExpression(data.expression);
@@ -611,15 +611,17 @@ export class QuestionFilterModel extends QuestionNonValue {
     }, true);
     return preset;
   }
-  // Replaces the title, text and permissions of the preset data.name names. A title that is empty or
-  // not given keeps the title, and a text that filters the same keeps the text. An authored preset
-  // remembers what the JSON made it before its first change - resetPreset() puts that back - and a
-  // change that brings it back to that is a reset. A selected preset filters by its new text at once:
+  // Changes what data gives of the preset data.name names: its title, text and permissions. A title
+  // that is empty or not given keeps the title, a text not given (undefined) or one that filters the
+  // same keeps the text, and a permission not given (not a boolean) keeps the permission. An empty text
+  // is one that filters by nothing; a text that does not parse changes nothing at all. An authored
+  // preset remembers what the JSON made it before its first change - resetPreset() puts that back - and
+  // a change that brings it back to that is a reset. A selected preset filters by its new text at once:
   // one write into the target and one onUIStateChanged, none of them for a change that changes nothing.
   public updatePreset(data: IFilterPreset): FilterPreset {
     const preset = !!data && typeof data.name === "string" ? this.getPresetByName(data.name) : undefined;
     if (!preset || this.isDesignMode) return undefined;
-    const expression = this.toPresetExpression(data.expression);
+    const expression = data.expression !== undefined ? this.toPresetExpression(data.expression) : (preset.expression || "");
     if (expression === undefined) return undefined;
     const before = JSON.stringify(this.getPresetJson(preset));
     this.runBatch((): void => {
@@ -660,18 +662,17 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // A preset's new title and filter (Edit Preset): conditions, or a text (expression) for a preset edited
   // as text. Neither keeps the filter it has, and so do conditions none of which the fields can hold and a
-  // text that is empty or does not parse; an empty title keeps the title.
+  // text that is empty or does not parse (composePresetExpression gives no text for them, and updatePreset
+  // keeps the text it is not given); an empty title keeps the title.
   public updatePresetFromConditions(name: string, title: string, conditions?: Array<IFilterCondition>, expression?: string): void {
-    const preset = this.getPresetByName(name);
-    if (!preset) return;
     const next = conditions !== undefined || expression !== undefined ? this.composePresetExpression(conditions, expression) : undefined;
-    this.updatePreset({ name: name, title: title, expression: next !== undefined ? next : preset.expression,
-      allowEdit: preset.allowEdit, allowDelete: preset.allowDelete, allowCopy: preset.allowCopy });
+    this.updatePreset({ name: name, title: title, expression: next });
   }
-  // A preset filters by a text that parses; "" filters by nothing and is no preset.
+  // A preset filters by a text that parses, or by nothing: "" - also for no text at all - is the preset
+  // the JSON makes with no expression. undefined for a text that does not parse.
   private toPresetExpression(text: any): string {
     const res = typeof text === "string" ? text.trim() : "";
-    return !!res && canParseFilterExpression(res) ? res : undefined;
+    return !res || canParseFilterExpression(res) ? res : undefined;
   }
   private getPresetJson(preset: FilterPreset): any {
     const res: any = { title: preset.locTitle.getJson(), expression: preset.expression };
@@ -1482,7 +1483,8 @@ export class QuestionFilterModel extends QuestionNonValue {
   // The text a preset gets for an edit: conditions, normalized and composed (undefined when none of
   // them is left), or a text - one that decomposes (decomposeExpression) is normalized and composed
   // the same way, so it reads as the fields would write it; any other is kept as typed, trimmed. A
-  // text that is empty or does not parse is undefined: no preset filters by nothing or by a broken text.
+  // text that is empty or does not parse is undefined: the dialogs make no preset that filters by nothing
+  // or by a broken text.
   private composePresetExpression(conditions: Array<IFilterCondition>, expression?: string): string {
     const fields = this.getFilterFields();
     let list = conditions || [];
@@ -1843,8 +1845,9 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.userPresetsValue = [];
     list.forEach((entry: IFilterUserPresetState): void => {
       if (!entry || typeof entry !== "object" || typeof entry.name !== "string" || !entry.name || typeof entry.expression !== "string") return;
+      // "" is a preset that filters by nothing (addPreset makes one); a text that does not parse is none.
       const expression = this.restorePresetExpression(entry.expression);
-      if (!expression) return;
+      if (expression === undefined) return;
       const name = this.isPresetNameUsed(entry.name) ? this.getNewPresetName() : entry.name;
       if (name !== entry.name) {
         renamed[entry.name] = name;

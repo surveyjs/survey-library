@@ -179,8 +179,11 @@ describe("QuestionDateTimePickerModel", () => {
     expect(clock.visible).toBe(true);
     expect(clock.enabled).toBe(true);
     expect(clock.getTooltip()).toBe("Select time");
+    const footerActions = mobileFooterActions(q);
     q.togglePopup();
     expect(q.popupModel.isVisible).toBe(true);
+    expect(q.popupModel.showFooter).toBe(false);
+    expect(footerActions).toEqual([]);
     expect(q.popupModel.contentComponentName).toBe("sv-list");
     expect(q["timeListValue"].list).toBe(q.timeListModel);
 
@@ -311,12 +314,12 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.timeListModel.focusedItem.id).toBe("09:00");
     q.onKeyDown(keyEvent("Enter", 13));
     expect(q.value).toBe("09:00");
-    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.popupModel.isVisible).toBe(true);
 
     q.onKeyDown(keyEvent("ArrowDown", 40));
     q.onKeyDown(keyEvent(" ", 32));
-    expect(q.value).toBe("09:00");
-    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.value).toBe("09:30");
+    expect(q.popupModel.isVisible).toBe(true);
   });
 
   test("ArrowDown on the end time field opens only the later slots", () => {
@@ -592,14 +595,21 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.calendar.value).toBeUndefined();
   });
 
-  test("Selecting a day in the calendar sets the value and closes the popup", () => {
+  test("Selecting a day keeps the popup open until Apply", () => {
     const q = createQuestion();
+    let apply;
+    q.popupModel.onFooterActionsUpdated.add((_, options: { actions: Array<any> }) => {
+      apply = options.actions.filter(action => action.id === "sv-datetimepicker-apply")[0];
+    });
     q.value = "2026-11-09";
     q.togglePopup();
-    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.popupModel.showFooter).toBe(true);
+    expect(apply.title).toBe("Apply");
     q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 20)));
     expect(q.value).toBe("2026-11-20");
     expect(q.inputValue).toBe("11/20/2026");
+    expect(q.popupModel.isVisible).toBe(true);
+    apply.action();
     expect(q.popupModel.isVisible).toBe(false);
   });
 
@@ -966,7 +976,7 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.calendar.value.map((date: Date) => date.getTime())).toEqual([d(2027, 3, 10).getTime(), d(2027, 5, 2).getTime()]);
   });
 
-  test("Selecting a range in the calendar fills both fields and closes the popup", () => {
+  test("Selecting a range fills both fields and leaves the popup open", () => {
     const q = createQuestion({ range: true });
     q.value = ["2026-11-05", "2026-11-12"];
     q.togglePopup();
@@ -979,7 +989,7 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.value).toEqual(["2026-11-03", "2026-11-20"]);
     expect(q.startInputValue).toBe("11/03/2026");
     expect(q.endInputValue).toBe("11/20/2026");
-    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.popupModel.isVisible).toBe(true);
   });
 
   test("First click, close, open, second click", () => {
@@ -998,7 +1008,7 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.calendar.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
     q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 15)));
     expect(q.value).toEqual(["2026-11-10", "2026-11-15"]);
-    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.popupModel.isVisible).toBe(true);
   });
 
   test("Opening the popup with an edited start draft takes it as rangeStart", () => {
@@ -1217,7 +1227,7 @@ describe("QuestionDateTimePickerModel range", () => {
     q.togglePopup();
     q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 7)));
     expect(q.value).toBe("2026-11-07");
-    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.popupModel.isVisible).toBe(true);
   });
 
   test("An open popup follows isMobile", () => {
@@ -1287,7 +1297,8 @@ describe("QuestionDateTimePickerModel range", () => {
     q.popupModel.show();
     expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
     q.isMobile = false;
-    expect(actions.map(action => action.id)).toEqual([]);
+    expect(q.popupModel.showFooter).toBe(true);
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
 
     const range = createQuestion({ range: true });
     const rangeActions = mobileFooterActions(range);
@@ -1295,6 +1306,7 @@ describe("QuestionDateTimePickerModel range", () => {
     range.popupModel.show();
     expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply", "sv-datetimepicker-reset"]);
     range.isMobile = false;
-    expect(rangeActions.map(action => action.id)).toEqual([]);
+    expect(range.popupModel.showFooter).toBe(true);
+    expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
   });
 });

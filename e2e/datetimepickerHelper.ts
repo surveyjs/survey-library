@@ -32,6 +32,15 @@ export function popupContainer(page: Page): Locator {
   return page.locator(".sv-popup__container").filter({ visible: true });
 }
 
+export function applyButton(page: Page): Locator {
+  return popupContainer(page).locator(".sv-popup__body-footer").getByRole("button", { name: "Apply" });
+}
+
+export async function confirmCalendar(page: Page): Promise<void> {
+  await applyButton(page).click();
+  await expect(popupContainer(page)).not.toBeVisible();
+}
+
 export function calendarRoot(page: Page): Locator {
   return popupContainer(page).locator(".sv-calendar");
 }

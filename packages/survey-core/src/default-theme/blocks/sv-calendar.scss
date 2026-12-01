@@ -253,6 +253,27 @@
   padding-block: var(--sjs2-spacing-x100);
 }
 
+.sv-datetimepicker-popup:not(.sv-popup--sheet) {
+  .sv-popup__scrolling-content {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .sv-popup__body-footer {
+    flex-shrink: 0;
+    justify-content: flex-end;
+    padding: var(--sjs2-spacing-x150) var(--sjs2-spacing-x200) var(--sjs2-spacing-x200);
+    border-top: var(--sjs2-border-width-x100) solid var(--sjs2-color-border-basic-secondary);
+    background: var(--sjs2-color-utility-sheet);
+  }
+
+  .sv-popup__body-footer .sd-action-bar {
+    width: auto;
+    margin-inline-start: auto;
+  }
+}
+
 // A short popup keeps the toolbar and the weekday line, and scrolls the day, month or year grid.
 .sv-datetimepicker-popup:has(.sv-calendar:not(.sv-calendar--month-list)) {
   .sv-popup__scrolling-content {

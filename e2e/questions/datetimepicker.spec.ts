@@ -1,6 +1,6 @@
 import { frameworks, url, initSurvey, loadSurveyLocales, resizeToDesktop, resizeToMobile, test, expect } from "../helper";
 import {
-  calendarButton, calendarDay, calendarRoot, calendarTitle, calendarTitleButton, clearButton,
+  calendarButton, calendarDay, calendarRoot, calendarTitle, calendarTitleButton, clearButton, confirmCalendar,
   dateField, dateInput, fixCalendarToday, getDateValue, monthListOffset, navButton, openCalendar,
   popupContainer, rangeQuestion, scrollMonthList, showRangeMonth, singleDateQuestion, todayMonthKey,
   waitForMonthList, yearRangeTitle
@@ -35,9 +35,10 @@ frameworks.forEach((framework) => {
       await openCalendar(page);
       await calendarDay(page, "9").click();
 
-      await expect(popupContainer(page)).not.toBeVisible();
+      await expect(popupContainer(page)).toBeVisible();
       expect(await getDateValue(page)).toBe("2026-11-09");
       await expect(dateInput(page)).toHaveValue("11/09/2026");
+      await confirmCalendar(page);
     });
 
     test("reopens on the selected day and its month", async ({ page }) => {
@@ -70,8 +71,7 @@ frameworks.forEach((framework) => {
       await expect(calendarTitle(page)).toHaveText("December 2026");
       // December starts on Tuesday, so Monday the 30th of November is the leading outside day.
       await calendarDay(page, "30", "outside").click();
-
-      await expect(popupContainer(page)).not.toBeVisible();
+      await confirmCalendar(page);
       expect(await getDateValue(page)).toBe("2026-11-30");
       await expect(dateInput(page)).toHaveValue("11/30/2026");
 
@@ -342,8 +342,8 @@ frameworks.forEach((framework) => {
       await openCalendar(page);
       await calendarDay(page, "5", undefined, todayMonthKey).click();
       await calendarDay(page, "12", undefined, todayMonthKey).click();
-
-      await expect(popupContainer(page)).not.toBeVisible();
+      await expect(popupContainer(page)).toBeVisible();
+      await confirmCalendar(page);
       expect(await getDateValue(page)).toEqual(["2026-11-05", "2026-11-12"]);
       await expect(dateInput(page).nth(0)).toHaveValue("11/05/2026");
       await expect(dateInput(page).nth(1)).toHaveValue("11/12/2026");
@@ -356,6 +356,7 @@ frameworks.forEach((framework) => {
       await calendarDay(page, "5", undefined, todayMonthKey).click();
 
       expect(await getDateValue(page)).toEqual(["2026-11-05", "2026-11-12"]);
+      await confirmCalendar(page);
       await openCalendar(page);
       await expect(calendarDay(page, "5", undefined, todayMonthKey)).toHaveClass(/sv-calendar__day--range-start/);
       await expect(calendarDay(page, "12", undefined, todayMonthKey)).toHaveClass(/sv-calendar__day--range-end/);
@@ -366,8 +367,7 @@ frameworks.forEach((framework) => {
       await openCalendar(page);
       await calendarDay(page, "9", undefined, todayMonthKey).click();
       await calendarDay(page, "9", undefined, todayMonthKey).click();
-
-      await expect(popupContainer(page)).not.toBeVisible();
+      await confirmCalendar(page);
       expect(await getDateValue(page)).toEqual(["2026-11-09", "2026-11-09"]);
       await openCalendar(page);
       await expect(calendarDay(page, "9", undefined, todayMonthKey)).toHaveClass(/sv-calendar__day--range-single/);
@@ -382,6 +382,7 @@ frameworks.forEach((framework) => {
       await calendarDay(page, "1", undefined, "2026-5").click();
 
       expect(await getDateValue(page)).toEqual(["2026-04-30", "2026-06-01"]);
+      await confirmCalendar(page);
       await openCalendar(page);
       await expect(calendarDay(page, "30", undefined, "2026-3")).toHaveClass(/sv-calendar__day--range-start/);
       await expect(calendarDay(page, "15", undefined, "2026-4")).toHaveClass(/sv-calendar__day--in-range/);
@@ -682,8 +683,8 @@ frameworks.forEach((framework) => {
       expect(previous.x).toBeGreaterThan(next.x);
 
       await calendarDay(page, "9").click();
-      await expect(popupContainer(page)).not.toBeVisible();
       expect(await getDateValue(page)).toBe("2026-11-09");
+      await confirmCalendar(page);
     });
   });
 });

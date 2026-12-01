@@ -57,10 +57,6 @@ export class QuestionDateTimePickerModel extends Question {
       this._endInputValue = undefined;
       this.onRangeInputChanged();
     });
-    this.calendarValue.onSelectionCompleted.add(() => {
-      if (this.isMobile) return;
-      this.popupModel.hide();
-    });
     this.calendarValue.onZoomChanged.add(() => {
       if (!!this.popupModelValue && this.popupModelValue.isVisible) {
         this.popupModelValue.recalculatePositionAfterRender(true);
@@ -298,7 +294,7 @@ export class QuestionDateTimePickerModel extends Question {
       this.popupModelValue.isFocusedContainer = false;
       this.popupModelValue.locale = this.getLocale();
       this.popupModelValue.onFooterActionsCreated.add((_, options: { actions: Array<IAction> }) => {
-        options.actions = this.getMobileFooterActions();
+        options.actions = this.getPopupFooterActions();
       });
       this.popupModelValue.onShow = () => {
         if (this.isTime && !!this.timeListValue)this.timeListValue.scrollToSelected();
@@ -339,17 +335,19 @@ export class QuestionDateTimePickerModel extends Question {
     // list blocks further typing, and returning it on hide focuses the input and opens the list again.
     popup.isFocusedContent = !isMobile && !timeDropdown;
     this.updatePopupAnchor();
-    popup.onFooterActionsUpdated.fire(popup, { actions: this.getMobileFooterActions() });
+    popup.showFooter = !isMobile && !this.isTime;
+    popup.onFooterActionsUpdated.fire(popup, { actions: this.getPopupFooterActions() });
   }
-  private getMobileFooterActions(): Array<IAction> {
-    if (!this.isMobile || this.isTime) return [];
+  // Apply is only for the calendar. A time list closes when the field is left.
+  private getPopupFooterActions(): Array<IAction> {
+    if (this.isTime) return [];
     const actions: Array<IAction> = [{
       id: "sv-datetimepicker-apply",
       title: this.getLocalizationFormatString("modalApplyButtonText"),
-      appearance: { style: "brand", mode: "primary", size: "large" },
-      action: () => this.applyMobileSelection()
+      appearance: { style: "brand", mode: "primary", size: this.isMobile ? "large" : "small" },
+      action: () => this.applyPopupSelection()
     }];
-    if (this.range) {
+    if (this.isMobile && this.range) {
       actions.push({
         id: "sv-datetimepicker-reset",
         title: this.getLocalizationFormatString("clearCaption"),
@@ -358,6 +356,13 @@ export class QuestionDateTimePickerModel extends Question {
       });
     }
     return actions;
+  }
+  private applyPopupSelection(): void {
+    if (this.isMobile) {
+      this.applyMobileSelection();
+      return;
+    }
+    if (!!this.popupModelValue && this.popupModelValue.isVisible)this.popupModelValue.hide();
   }
   private applyMobileSelection(): void {
     const hasOpenRange = this.range && !!this.calendar.rangeStart && !this.calendar.value;
@@ -869,6 +874,7 @@ export class QuestionDateTimePickerModel extends Question {
       if (!this.showTimeList)this.disposeTimeList();
       this.syncPopupContent();
       this.updateEditorButtons();
+      if (!!this.popupModelValue)this.updateMobileMode();
     }
     if (name === "firstDayOfWeek") {
       this.updateFirstDayOfWeek();
@@ -1232,7 +1238,6 @@ export class QuestionDateTimePickerModel extends Question {
       this._inputValue = text;
       if (this.value !== value)this.value = value;
     }
-    if (!!this.popupModelValue && this.popupModelValue.isVisible)this.popupModel.hide();
   }
   private syncRangeValue(): void {
     const start = this.committedTimeValue.start;

@@ -65,7 +65,7 @@ describe("FilterToolbars: Save as", () => {
     expect([name.maxLength, name.isVisible], "#3").toEqual([32, true]);
     name.value = " Seniors ";
     popup.footerToolbar.actions[0].action();
-    const item = q.getPresetByName("userPreset1");
+    const item = q.getPreset("userPreset1");
     expect([item.title, item.expression, q.isUserPreset(item)], "#4").toEqual(["Seniors", "{age} > 60", true]);
     expect([q.selectedPreset, saveAs.popupModel.isVisible, saveAs.visible], "#5").toEqual(["userPreset1", false, false]);
     expect(popup.isDisposed, "#6: made when the popup shows, disposed when it hides").toBe(true);

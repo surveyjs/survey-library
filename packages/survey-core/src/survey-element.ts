@@ -504,8 +504,8 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
       this.titleToolbarValue.locStrsChanged(changes);
     }
     // An error text can interpolate values ({calculatedValue}) the same way a title does.
-    // Read the property directly: the errors getter creates the array.
-    const errors: Array<SurveyError> = this.getPropertyValue("errors");
+    // Read the stored array only: the errors getter creates it, and it has no default value.
+    const errors: Array<SurveyError> = this.getPropertyValueWithoutDefault("errors");
     errors?.forEach(err => err.updateRenderedText());
   }
   public get hasTitleActions(): boolean {

@@ -4978,7 +4978,7 @@ export class SurveyModel extends SurveyElementCore
       this.performNextAfterValidation(q);
       return true;
     }
-    const res = this.validateElements([q], true, false, (hasErrors: boolean) => {
+    const res = this.validateElements([q], true, this.autoFocusFirstError, (hasErrors: boolean) => {
       if (!hasErrors) {
         this.performNextAfterValidation(q);
       }

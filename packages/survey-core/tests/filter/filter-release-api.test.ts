@@ -226,6 +226,15 @@ describe("Filter release API: presets as a live list", () => {
 });
 
 describe("Filter release API: searchPlaceholder", () => {
+  test("the search bar is shown by default; only an author who hides it writes showSearchBar", () => {
+    const q = new QuestionFilterModel("f1");
+    expect([q.showSearchBar, Serializer.findProperty("filter", "showSearchBar").defaultValue], "#1").toEqual([true, true]);
+    expect(q.toJSON().showSearchBar, "#2").toBeUndefined();
+    q.showSearchBar = false;
+    expect(q.toJSON().showSearchBar, "#3").toBe(false);
+    const loaded = <QuestionFilterModel>new SurveyModel({ elements: [{ type: "filter", name: "f1" }] }).getQuestionByName("f1");
+    expect(loaded.showSearchBar, "#4: JSON with no showSearchBar").toBe(true);
+  });
   test("an authored placeholder wins; an empty one falls back to the computed text", () => {
     const q = createFilter({ showSearchBar: true, searchFields: ["name"] });
     expect(q.searchPlaceholder, "#1").toBe("Search by name");
@@ -298,7 +307,7 @@ describe("Filter release API: searchPlaceholder", () => {
   test("the property shows only with the search bar", () => {
     const prop = Serializer.findProperty("filter", "searchPlaceholder");
     expect(prop.isVisible("", createFilter({ showSearchBar: true })), "#1").toBe(true);
-    expect(prop.isVisible("", createFilter()), "#2").toBe(false);
+    expect(prop.isVisible("", createFilter({ showSearchBar: false })), "#2").toBe(false);
   });
 });
 
@@ -388,10 +397,10 @@ describe("Filter release API: the names of v3.2.6 and v3.2.7", () => {
     expect(Serializer.findClass("filteritem"), "filteritem").toBeFalsy();
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", columns: [{ name: "country" }] },
       { type: "filter", name: "f1", source: "m", items: [{ name: "a", expression: "{country} = 'de'" }], defaultItem: "a",
-        allowFastMode: false, allowAdvancedMode: false, showSearch: true, allowMultipleItems: false }] });
+        allowFastMode: false, allowAdvancedMode: false, showSearch: false, allowMultipleItems: false }] });
     const q = <QuestionFilterModel>survey.getQuestionByName("f1");
     expect([!!q.targetQuestion, q.presets.length, !!q.defaultPreset, q.showQuickFilters, q.showAllFiltersButton, q.showSearchBar, q.showPresets, q.combinedExpression])
-      .toEqual([false, 0, false, true, true, false, true, ""]);
+      .toEqual([false, 0, false, true, true, true, true, ""]);
   });
 });
 

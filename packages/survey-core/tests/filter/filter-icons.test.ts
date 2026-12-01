@@ -14,8 +14,9 @@ import { settings } from "../../src/settings";
 // (sd-filter.scss).
 const presets = [{ name: "adults", title: "Adults", expression: "{age} > 18" }];
 function control(): QuestionFilterModel {
-  // Every button there is: the permissions are off by default.
-  return createFilter({ presets: presets, allowAddPresets: true, allowEditPresets: true, allowDeletePresets: true });
+  // Every button there is: the permissions are off by default. No search bar: All Filters stands in the
+  // chips row, at 16px.
+  return createFilter({ presets: presets, showSearchBar: false, allowAddPresets: true, allowEditPresets: true, allowDeletePresets: true });
 }
 function iconsOf(q: QuestionFilterModel): { [id: string]: string } {
   const res: { [id: string]: string } = {};

@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from "vitest";
-import { createBound, createFilter, pickPreset, presetList } from "./filter-test-helpers";
+import { createBound, createFilter as createAnyFilter, pickPreset, presetList } from "./filter-test-helpers";
 import { SurveyModel } from "../../src/survey";
 import { QuestionFilterModel } from "../../src/question_filter";
 import { FilterPreset } from "../../src/filter/filter-preset";
@@ -9,6 +9,10 @@ import { FilterModal } from "../../src/filter/filter-modal";
 import { getFilterConditionText } from "../../src/filter/filter-conditions";
 import "../../src/localization/german";
 
+// The rows without the search bar unless a test asks for it: All Filters stands in the chips row then.
+function createFilter(over: any = {}): QuestionFilterModel {
+  return createAnyFilter(Object.assign({ showSearchBar: false }, over));
+}
 function ids(container: any): Array<string> { return container.actions.map((a: any) => a.id); }
 function action(container: any, id: string): any { return container.getActionById(id); }
 function presetIds(q: QuestionFilterModel): Array<string> { return ids(presetList(q)); }
@@ -675,7 +679,7 @@ describe("QuestionFilterModel: what the renderer shows besides the toolbars", ()
 });
 
 describe("FilterToolbars: in the designer", () => {
-  const json = { type: "filter", name: "f1", fields: [{ name: "age" }, { name: "country" }],
+  const json = { type: "filter", name: "f1", showSearchBar: false, fields: [{ name: "age" }, { name: "country" }],
     presets: [{ name: "adults", expression: "{age} > 18" }, { name: "kids", expression: "{age} < 12" }] };
   function createDesigned(): QuestionFilterModel {
     const survey = new SurveyModel();

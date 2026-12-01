@@ -67,6 +67,22 @@ describe("FilterModal: Add New and Edit Selected", () => {
     expect([addPreset(fixed).visible, editSelected(fixed).visible], "#7").toEqual([true, false]);
     fixed.dispose();
   });
+  test("no Edit Selected for a preset that may be deleted but not changed: Edit Preset would only show it read-only", () => {
+    const q = control({ allowEditPresets: false, presets: presets.concat([{ name: "open", expression: "{age} > 2", allowEdit: true }]) });
+    const own = q.addPresetFromConditions("Mine", [{ field: "age", operator: "greater", value: 60 }]);
+    const modal = q.createFilterModal();
+    const pick = (name: string): boolean => {
+      modal.togglePreset(q.getPresetByName(name));
+      const res = editSelected(modal).visible;
+      modal.togglePreset(q.getPresetByName(name));
+      return res;
+    };
+    expect([q.canEditPreset(q.getPresetByName("adults")), q.canDeletePreset(q.getPresetByName("adults"))], "#1").toEqual([false, true]);
+    expect(pick("adults"), "#2: deleted only").toBe(false);
+    expect(pick("open"), "#3: the preset may be changed").toBe(true);
+    expect(pick(own.name), "#4: the respondent's own").toBe(true);
+    modal.dispose();
+  });
   test("the pills are round, the one picked dark; Add New and Edit Selected are the small actions they stand with", () => {
     const q = control();
     const modal = q.createFilterModal();

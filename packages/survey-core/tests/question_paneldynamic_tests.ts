@@ -12269,3 +12269,23 @@ describe("Panels created inside a conditions pass run their conditions", () => {
     expect(dp.panels.map(panel => panel.isVisible), "the new panels").toEqual([false, false]);
   });
 });
+test("questionPerPage: Next shows the carousel panel with an error, Bug#12459", () => {
+  const survey = new SurveyModel({
+    questionsOnPageMode: "questionPerPage",
+    elements: [
+      { type: "paneldynamic", name: "panel1", displayMode: "carousel", panelCount: 3,
+        templateElements: [{ type: "text", name: "q1", isRequired: true }] },
+      { type: "text", name: "q2" }
+    ]
+  });
+  const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("panel1");
+  expect(survey.currentSingleElement, "#1").toBe(panel);
+  panel.panels[0].getQuestionByName("q1").value = "a";
+  expect(panel.currentIndex, "#2").toBe(0);
+  expect(survey.performNext(), "#3").toBe(false);
+  expect(survey.currentSingleElement, "#4").toBe(panel);
+  expect(panel.currentIndex, "#5: the panel with the error is shown").toBe(1);
+  panel.panels[1].getQuestionByName("q1").value = "b";
+  expect(survey.performNext(), "#6").toBe(false);
+  expect(panel.currentIndex, "#7").toBe(2);
+});

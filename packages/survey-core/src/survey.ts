@@ -3860,8 +3860,9 @@ export class SurveyModel extends SurveyElementCore
       });
       assignment.isUpdatingQuestions = false;
       this.runConditions();
-      // Again after the conditions pass: a select with showOtherItem whose choices did not hold the loaded value on the
-      // first sync (choicesFromQuestion synced before its source) gets that choice, not "other" text (added for #4323)
+      // Again after the conditions pass, which can change what a loaded value is read against: a select with
+      // showOtherItem gets a choice its choicesFromQuestion source holds or shows only now, not "other" text (#4323),
+      // and a slider checks the value against the min and max its expressions give
       this.updateAllQuestionsValue(clearData);
       // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
       // isSettingData() is true, as they did when they ran at the write.

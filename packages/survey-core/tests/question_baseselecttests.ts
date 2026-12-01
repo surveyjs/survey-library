@@ -608,6 +608,32 @@ describe("baseselect", () => {
     // setDataCore's second sync is what makes this pass: on the first one q2 still reads q1's earlier value.
     expect(survey.getQuestionByName("q2").value).toBe("x");
   });
+  test.each(["checkbox", "dropdown", "tagbox"])("A loaded choicesFromQuestion value is kept when its source is synced later, %s", (type) => {
+    const json = { elements: [
+      { type: type, name: "q2", showOtherItem: true, choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+      { type: "checkbox", name: "q1", choices: ["x", "y", "z"] }
+    ] };
+    const v = type === "dropdown" ? "x" : ["x"];
+    ["data", "merge"].forEach((mode) => {
+      const survey = new SurveyModel(json);
+      survey.data = { q1: ["y"] };
+      loadOtherOnLoadData(survey, mode, { q1: ["x", "y"], q2: v });
+      const q2 = <QuestionSelectBase>survey.getQuestionByName("q2");
+      expect(q2.value, mode + ", value").toEqual(v);
+      expect(q2.isOtherSelected, mode + ", isOtherSelected").toBe(false);
+    });
+  });
+  test.each(["data", "merge"])("A carried-forward choice that the conditions pass shows is kept on load, %s", (mode) => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "a" },
+      { type: "radiogroup", name: "q2", showOtherItem: true, choicesFromQuestion: "q1" },
+      { type: "radiogroup", name: "q1", choices: ["x", { value: "y", visibleIf: "{a} = 1" }] }
+    ] });
+    loadOtherOnLoadData(survey, mode, { a: 1, q2: "y" });
+    const q2 = <QuestionRadiogroupModel>survey.getQuestionByName("q2");
+    expect(q2.value, "value").toBe("y");
+    expect(q2.isOtherSelected, "isOtherSelected").toBe(false);
+  });
   test("checkbox and valuePropertyName", () => {
     const survey = new SurveyModel({
       elements: [

@@ -1,13 +1,13 @@
 // The fixture keys and every scenario id with the suites that run it (00, Ids). The same operation has the same id
 // in core and in the browser. 03 adds the browser suites; vue3 and angular run RENDER_SUBSET.
-export const FIXTURE_KEYS = ["large", "expressions", "calculations", "complexLogic", "manyPages", "records-1k", "records-10k", "records-plain", "slotForm"] as const;
+export const FIXTURE_KEYS = ["large", "expressions", "calculations", "complexLogic", "manyPages", "records-1k", "records-10k", "records-plain", "slotForm", "records-walk"] as const;
 export type FixtureKey = typeof FIXTURE_KEYS[number];
 // Fixtures no suite runs: their ids run in a local core run when PERF_ONLY names them (LOCAL_IDS). slotForm-full is the
 // slot form at full size, whose samples take minutes at the baseline.
 export const LOCAL_FIXTURE_KEYS = ["slotForm-full"] as const;
 // records-plain serves the plain-matrix sorts only: no load/model or load/paint of it, which would add suite time and
-// measure a load the records fixtures measure already.
-const loadKeys = FIXTURE_KEYS.filter((key: string) => key !== "records-plain");
+// measure a load the records fixtures measure already. records-walk serves its two answers only, the same way.
+const loadKeys = FIXTURE_KEYS.filter((key: string) => key !== "records-plain" && key !== "records-walk");
 // The fixtures whose load the browser suites paint: slotForm runs in core only.
 const paintKeys = loadKeys.filter((key: string) => key !== "slotForm");
 
@@ -54,6 +54,8 @@ add("records-plain", "records", ["next"], "panelsPaged");
 export const SLOT_FORM_OPS = { load: ["data", "data-again", "merge"], answer: ["shared-name", "count-off", "count-on", "count-up", "screen", "cell", "row-cell", "slot-question", "type"] };
 add("slotForm", "load", SLOT_FORM_OPS.load);
 add("slotForm", "answer", SLOT_FORM_OPS.answer);
+// A records question's trigger walk alone: one answer, and N panels or N rows copy it (core only).
+add("records-walk", "answer", ["panels", "rows"]);
 // The same operations at full size: local ids, in no suite and so in no manifest.
 export const LOCAL_IDS: ReadonlyArray<string> = ["model"].concat(SLOT_FORM_OPS.load).map((op: string) => "slotForm-full/load/" + op)
   .concat(SLOT_FORM_OPS.answer.map((op: string) => "slotForm-full/answer/" + op)).sort();

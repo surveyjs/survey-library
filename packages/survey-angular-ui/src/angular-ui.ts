@@ -34,6 +34,8 @@ export * from "./questions/imagemap.component";
 export * from "./questions/slider.component";
 export * from "./questions/datetimepicker.component";
 export * from "./components/calendar/calendar.component";
+export * from "./components/time-sections/time-sections.component";
+export * from "./components/datetime/datetime.component";
 export * from "./components/slider/slider-label-item.component";
 export * from "./questions/button-group/button-group.component";
 export * from "./question";

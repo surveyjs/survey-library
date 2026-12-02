@@ -373,30 +373,32 @@ export var kazakhStrings = {
   filterShowOneResult: "1 затты көрсету",
   // [Auto-translated] "Show results"
   filterShowResults: "Нәтижелерді көрсету",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Жаңа алдын ала орнатылған",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Жаңа сүзгі алдын ала орнату",
   // [Auto-translated] "Preset name"
   filterPresetName: "Алдын ала орнату атауы",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Сүзгілеу үшін өрістер",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Сүзгі өрнегі",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Алдын ала орнатылған атауды енгізіңіз.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Осы атаумен алдын ала орнату қазірдің өзінде бар.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Кем дегенде бір шарт қосыңыз.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Сүзгіден өткізу үшін кем дегенде бір өрісті таңдаңыз.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Өрнекті енгізіңіз.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Бұл тіркес жарамсыз.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Өрнекке ауысу",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Өрістерге ауысу",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Өрнекті пайдалану",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Өрістерді таңдаңыз",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Мұнда өрнек теріңіз...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Алдын ала орнатуды өңдеу",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Сүзгі алдын ала орнатуын өңдеу",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Жою",
   // [Auto-translated] "Add New..."

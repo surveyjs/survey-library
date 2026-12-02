@@ -373,30 +373,32 @@ export var arabicSurveyStrings = {
   filterShowOneResult: "عرض عنصر واحد",
   // [Auto-translated] "Show results"
   filterShowResults: "عرض النتائج",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "إعداد مسبق جديد",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "إعداد فلتر مسبق جديد",
   // [Auto-translated] "Preset name"
   filterPresetName: "اسم الإعداد المسبق",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "الحقول التي يجب تصفيتها",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "تعبير المرشح",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "أدخل اسم الإعداد المسبق.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "يوجد إعداد مسبق بهذا الاسم بالفعل.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "أضف شرطا واحدا على الأقل.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "اختر حقلا واحدا على الأقل للتصفية به.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "أدخل تعبيرا.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "التعبير غير صالح.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "التبديل إلى التعبير",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "التبديل إلى الحقول",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "استخدم تعبيرا",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "اختر الحقول",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "اكتب تعبيرا هنا...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "تحرير الإعداد المسبق",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "تحرير إعداد الفلتر المسبق",
   // [Auto-translated] "Delete"
   filterDeletePreset: "حذف",
   // [Auto-translated] "Add New..."

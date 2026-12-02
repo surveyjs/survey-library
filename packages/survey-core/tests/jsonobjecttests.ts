@@ -3417,7 +3417,7 @@ describe("toJSON skips empty properties", () => {
       });
       expect(survey.triggers[0].toJSON({ storeDefaults: true }), "storeDefaults: trigger").toEqual({ operator: "equal", expression: "{q1} = 'x'" });
       expect(survey.calculatedValues[0].toJSON({ storeDefaults: true }), "storeDefaults: calculated value").toEqual({
-        name: "total", expression: "{q3} + 1", includeIntoResult: true
+        name: "total", expression: "{q3} + 1", includeIntoResult: true, calculateOnComplete: false
       });
       expect(survey.toJSON({ storeLocaleStrings: false }), "storeLocaleStrings: false").toEqual({
         pages: [

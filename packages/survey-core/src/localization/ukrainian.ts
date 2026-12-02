@@ -373,30 +373,32 @@ export var ukrainianSurveyStrings = {
   filterShowOneResult: "Показати 1 товар",
   // [Auto-translated] "Show results"
   filterShowResults: "Показати результати",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Новий пресет",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Новий пресет фільтра",
   // [Auto-translated] "Preset name"
   filterPresetName: "Назва пресетів",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Поля для фільтрації",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Вираз фільтра",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Введіть ім'я пресету.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Пресет із такою назвою вже існує.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Додайте хоча б одну умову.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Виберіть принаймні одне поле для фільтрації.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Вводьте вираз.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Цей вираз не є дійсним.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Переключитися на вираз",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Переключитися на поля",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Використати вираз",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Виберіть поля",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Введіть тут вираз...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Редагувати пресет",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Редагувати пресет фільтра",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Видалити",
   // [Auto-translated] "Add New..."

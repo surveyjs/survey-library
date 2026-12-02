@@ -1,7 +1,7 @@
 import { HashTable, Helpers } from "./helpers";
 import { JsonObject, Serializer } from "./jsonobject";
 import { property } from "./decorators";
-import { IElement, IQuestion, IPanel, IConditionRunner, ISurveyImpl, IPage, ITitleOwner, IProgressInfo, ISurvey, IPlainDataOptions, IDropdownMenuOptions, ISurveyElement, ISurveyAfterRenderCallbacks, ISurveyValidation, IDataVerificationOptions, IDataIssue, DataIssueType } from "./base-interfaces";
+import { IElement, IQuestion, IPanel, IConditionRunner, ISurveyImpl, IPage, ITitleOwner, IProgressInfo, ISurvey, IPlainDataOptions, IDropdownMenuOptions, ISurveyElement, ISurveyAfterRenderCallbacks, ISurveyValidation, IDataVerificationOptions, IDataIssue, DataIssueType, ISurveyData } from "./base-interfaces";
 import { Base, ComputedUpdater } from "./base";
 import { EventBase } from "./event";
 import { SurveyElement, getReadOnlyModePropertyInfo } from "./survey-element";
@@ -29,7 +29,6 @@ import { QuestionSingleInputSummary } from "./questionSingleInputSummary";
 import { ActionContainer } from "./actions/container";
 import { Action } from "./actions/action";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
-import { isAnimationEnabled } from "./utils/reduced-motion";
 import { ArrayValueChoices, IArrayValueChoice } from "./utils/array-value-choices";
 import { Scope, ValueScope } from "./utils/scope";
 import { IKeyboardHintData, KeyboardHintModel } from "./keyboard-hints";
@@ -702,6 +701,9 @@ export class Question extends SurveyElement<Question>
   public set valueName(val: string) {
     var oldValueName = this.getValueName();
     this.setPropertyValue("valueName", val);
+    if (oldValueName !== this.getValueName()) {
+      this.markParentQuestionListDirty();
+    }
     this.onValueNameChanged(oldValueName);
   }
   protected onValueNameChanged(oldValue: string): void {
@@ -1140,11 +1142,12 @@ export class Question extends SurveyElement<Question>
       requiredAnsweredQuestionCount: !this.isEmpty() && this.isRequired ? 1 : 0,
     };
   }
-  private runTriggerInfo(info: ITriggerExpressionInfo, keys: any, properties: any): void {
+  private runTriggerInfo(info: ITriggerExpressionInfo, keys: any, properties: any, onlyReadingKeys?: boolean): void {
     this.runExpressionByProperty(info.name, properties, (value: any) => {
       info.doComplete(value, properties);
     }, (runner: ExpressionRunner): boolean => {
       if (!info.canRun()) return false;
+      if (onlyReadingKeys) return this.canExecuteTriggerByKeysCore(keys, runner) === "var";
       return !keys || this.canExecuteTriggerByKeys(keys, runner, this.getExpressionByProperty(info.secondName));
     });
   }
@@ -1253,9 +1256,20 @@ export class Question extends SurveyElement<Question>
     this.triggersInfo.push(info);
     this.notifySurveyOnTriggersChanged();
   }
-  // The survey walks only the questions that answer true (SurveyModel.runQuestionsTriggers): a trigger
-  // whose property is empty runs nothing. A question that forwards triggers to nested questions overrides it.
+  // The survey walks only the questions that answer true (SurveyModel.runQuestionsTriggers), and so do a matrix's
+  // cells and a dynamic panel's questions: a trigger whose property is empty runs nothing. A question that forwards
+  // triggers to nested questions overrides it.
+  // The answer is kept until a trigger property changes, a trigger info is added, a JSON load ends or the question
+  // joins a survey (notifySurveyOnTriggersChanged, setSurveyImpl). A changed Serializer default or a trigger kept
+  // in a plain field of a subclass is not seen until then.
+  private canRunTriggersValue: boolean;
   public canRunTriggers(): boolean {
+    if (this.canRunTriggersValue === undefined) {
+      this.canRunTriggersValue = this.hasTriggerToRun();
+    }
+    return this.canRunTriggersValue;
+  }
+  private hasTriggerToRun(): boolean {
     for (let i = 0; i < this.triggersInfo.length; i++) {
       const info = this.triggersInfo[i];
       if (!!this[info.name] || !!info.secondName && !!this[info.secondName]) return true;
@@ -1272,19 +1286,27 @@ export class Question extends SurveyElement<Question>
     return false;
   }
   private notifySurveyOnTriggersChanged(): void {
+    this.canRunTriggersValue = undefined;
     if (!!this.survey && !this.parentQuestion) {
       this.lifecycleCallbacks.questionTriggersChanged();
     }
   }
   public runTriggers(name: string, value: any, keys?: any): void {
     if (this.isSettingQuestionValue || (this.parentQuestion && this.parentQuestion.getValueName() === name)) return;
+    // While survey.data or mergeData assigns the data, the loaded answers win: only a setValueExpression without a
+    // setValueIf runs, a value computed from others. It runs after the load's pass, for the names the load wrote, and
+    // for a matrix row's {visibleRowIndex} that it reads: the rows a load rebuilds get their position only here.
+    const onData = this.survey?.getDataAssignmentTriggers();
+    if (onData === "none" && name !== settings.expressionVariables.visibleRowIndex) return;
     if (!keys) {
       keys = {};
       keys[name] = value;
     }
     const properties = this.getDataFilteredProperties();
     this.triggersInfo.forEach(info => {
-      this.runTriggerInfo(info, keys, properties);
+      if (!onData || info.name === "setValueExpression") {
+        this.runTriggerInfo(info, keys, properties, onData === "none");
+      }
     });
   }
   private runConditions() {
@@ -1297,6 +1319,8 @@ export class Question extends SurveyElement<Question>
   }
   public setSurveyImpl(value: ISurveyImpl, isLight?: boolean): void {
     super.setSurveyImpl(value);
+    // The survey's property defaults may give the question a trigger
+    this.canRunTriggersValue = undefined;
     if (!this.survey) return;
     this.lifecycleCallbacks.questionCreated(this);
     if (isLight !== true) {
@@ -2030,10 +2054,9 @@ export class Question extends SurveyElement<Question>
         this.singleInputBehavior.focusSingleInput(onError);
       } else {
         this.expandAllParents();
-        const scrollOptions: ScrollIntoViewOptions = (this.survey as SurveyModel)["isSmoothScrollEnabled"] && isAnimationEnabled() ? { behavior: "smooth" } : undefined;
         this.survey.scrollElementToTop({
           element: this, question: this, id: this.renderedId,
-          scrollIfVisible, scrollIntoViewOptions: scrollOptions,
+          scrollIfVisible,
           onScolledCallback: () => { this.focusInputElement(onError); }
         });
       }
@@ -3346,7 +3369,6 @@ export class Question extends SurveyElement<Question>
     this.validatorRunner = null;
   }
   public allowSpaceAsAnswer: boolean;
-  private isValueChangedInSurvey = false;
   private isOldAnswered: boolean;
   // Internal: true while the value of an answered question is being set, so that a value-change
   // validation can tell the answer being cleared (see PanelModelBase.validateRequired).
@@ -3574,9 +3596,7 @@ export class Question extends SurveyElement<Question>
   }
   private setNewValueInData(newValue: any): void {
     newValue = this.valueToData(newValue);
-    if (!this.isValueChangedInSurvey) {
-      this.setValueCore(newValue);
-    }
+    this.setValueCore(newValue);
   }
   protected getValueCore(): any {
     return this.questionValue;
@@ -3584,16 +3604,20 @@ export class Question extends SurveyElement<Question>
   protected setValueCore(newValue: any): void {
     this.setQuestionValue(newValue);
     if (this.data != null && this.canSetValueToSurvey()) {
-      newValue = this.valueForSurvey;
-      if (!this.canKeepEmptyValue() && this.isValueEmpty(newValue)) {
-        this.runDeletingEmptyValues((): void => this.setValueToData(newValue));
-      } else {
-        this.setValueToData(newValue);
-      }
+      this.setValueToData(this.valueForSurvey);
     }
     this.isMouseDown = false;
   }
-  private setValueToData(newValue: any): void {
+  // The write of the value to the data (the survey, or the record item that holds the question). A records question
+  // defers it to the end of its operation (QuestionRecordsModel.runOneDataWrite).
+  protected setValueToData(newValue: any): void {
+    if (!this.canKeepEmptyValue() && this.isValueEmpty(newValue)) {
+      this.runDeletingEmptyValues((): void => this.setValueToDataCore(newValue));
+    } else {
+      this.setValueToDataCore(newValue);
+    }
+  }
+  private setValueToDataCore(newValue: any): void {
     this.data.setValue(this.getValueName(), newValue, this.getDataLocNotification(), this.allowNotifyValueChanged, this.name);
   }
   // keepEmptyValues: false for a question whose empty value is never the respondent's own clear.
@@ -3711,6 +3735,15 @@ export class Question extends SurveyElement<Question>
   }
   updateCommentFromSurvey(newValue: any): any {
     this.questionComment = newValue;
+  }
+  // Sync step: pulls the value and the comment stored in data into the question. No change notification:
+  // the caller runs onSurveyValueChanged after conditions and triggers, if it needs it.
+  updateFromSurvey(data: ISurveyData, clearData: boolean = false): void {
+    const valName = this.getValueName();
+    this.updateValueFromSurvey(data.getValue(valName), clearData);
+    if (this.requireUpdateCommentValue) {
+      this.updateCommentFromSurvey(data.getComment(valName));
+    }
   }
   protected onChangeQuestionValue(newValue: any): void { }
   // Default values (defaultValue and defaultValueExpression) apply until the value is set or cleared directly

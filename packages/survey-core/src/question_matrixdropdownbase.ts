@@ -2080,7 +2080,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.updateVisibilityBasedOnRows();
   }
   protected runTriggersInObjects(name: string, value: any, keys: any): void {
-    this.runFuncForCellQuestions((q: Question) => { q.runTriggers(name, value, keys); });
+    this.runFuncForCellQuestions((q: Question) => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
   }
   public updateElementVisibility(): void {
     super.updateElementVisibility();

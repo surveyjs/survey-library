@@ -373,30 +373,32 @@ export var indonesianStrings = {
   filterShowOneResult: "Tampilkan 1 item",
   // [Auto-translated] "Show results"
   filterShowResults: "Tampilkan hasil",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Preset Baru",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Preset Filter Baru",
   // [Auto-translated] "Preset name"
   filterPresetName: "Nama preset",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Bidang yang harus difilter",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Ekspresi filter",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Masukkan nama praset.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Preset dengan nama ini sudah ada.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Tambahkan setidaknya satu kondisi.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Pilih setidaknya satu bidang untuk difilter.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Masukkan sebuah ekspresi.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Ekspresi tersebut tidak valid.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Beralih ke Ekspresi",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Beralih ke Bidang",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Gunakan Ekspresi",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Pilih Bidang",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Ketik ekspresi di sini...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Edit Preset",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Edit Filter Preset",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Hapus",
   // [Auto-translated] "Add New..."

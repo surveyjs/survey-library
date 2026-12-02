@@ -12811,3 +12811,25 @@ describe("Dynamic Matrix: the plain data of an other answer is the stored answer
     expect(create(false).matrix.getPlainData().value).toEqual(create(true).matrix.getPlainData().value);
   });
 });
+describe("Rows created inside a conditions pass run their cell conditions", () => {
+  test("rowCountExpression adds rows on a value change that their cell conditions do not read", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "text", name: "n" },
+        { type: "matrixdynamic", name: "m", rowCount: 0, rowCountExpression: "{n}", columns: [
+          { name: "c1", cellType: "text", enableIf: "{x} = 2" },
+          { name: "c2", cellType: "text", requiredIf: "{x} = 1" }
+        ] }
+      ]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    expect(matrix.visibleRows.length, "no rows at the start").toBe(0);
+    survey.setValue("x", 1);
+    survey.setValue("n", 2);
+    const rows = matrix.visibleRows;
+    expect(rows.length, "rowCount").toBe(2);
+    expect(rows.map(row => row.getQuestionByColumnName("c1").isReadOnly), "c1 is read-only").toEqual([true, true]);
+    expect(rows.map(row => row.getQuestionByColumnName("c2").isRequired), "c2 is required").toEqual([true, true]);
+  });
+});

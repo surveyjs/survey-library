@@ -127,7 +127,7 @@ describe("Filter release API: presets as a live list", () => {
     expect(q.addPreset(data("de", "{age} > 1")), "#3: a taken name").toBeUndefined();
     expect(q.addPreset(data("", "{age} > 1")), "#4: no name").toBeUndefined();
     expect(q.addPreset(data("x", "{age} >")), "#5: does not parse").toBeUndefined();
-    expect(q.addPreset(data("y", "")), "#6: filters by nothing").toBeUndefined();
+    expect(q.addPreset(data("y", "")).expression, "#6: a preset that filters by nothing").toBe("");
   });
   test("the API is not checked against the respondent's permissions", () => {
     const q = createFilter({ allowAddPresets: false, allowEditPresets: false, allowDeletePresets: false });
@@ -149,9 +149,9 @@ describe("Filter release API: presets as a live list", () => {
       fields: [{ name: "age", fieldType: "text", inputType: "number" }], presets: [{ name: "adults", title: "Adults", expression: "{age}>18" }] }] });
     const q = <QuestionFilterModel>survey.getQuestionByName("f1");
     q.updatePresetFromConditions("adults", "Grown-ups", [{ field: "age", operator: "greater", value: 18 }]);
-    expect(q.getPresetByName("adults").expression, "#1: Edit Preset sends the fields' text").toBe("{age}>18");
+    expect(q.getPreset("adults").expression, "#1: Edit Preset sends the fields' text").toBe("{age}>18");
     q.updatePreset({ name: "adults", title: "Of age", expression: "{age} > 18" });
-    expect([q.getPresetByName("adults").title, q.getPresetByName("adults").expression], "#2").toEqual(["Of age", "{age}>18"]);
+    expect([q.getPreset("adults").title, q.getPreset("adults").expression], "#2").toEqual(["Of age", "{age}>18"]);
     expect(survey.uiState.questions.f1.filter.presets, "#3: no text is saved for a rename").toEqual({ adults: { title: "Of age" } });
   });
   test("updatePreset with no title or an empty one keeps the title", () => {
@@ -170,6 +170,41 @@ describe("Filter release API: presets as a live list", () => {
     s2.uiState = s1.uiState;
     const q2 = <QuestionFilterModel>s2.getQuestionByName("f1");
     expect([q2.presets[0].title, q2.presets[0].expression], "#5").toEqual(["Adults", "{age} > 21"]);
+  });
+  const adultsJson = { elements: [{ type: "filter", name: "f1", defaultPreset: "adults", fields: [{ name: "age", fieldType: "text", inputType: "number" }],
+    presets: [{ name: "adults", title: "Adults", expression: "{age} > 18" }] }] };
+  test("updatePreset changes only what it is given: permissions alone keep the title and the text", () => {
+    const s1 = new SurveyModel(adultsJson);
+    const q1 = <QuestionFilterModel>s1.getQuestionByName("f1");
+    let changes = 0;
+    s1.onUIStateChanged.add(() => { changes++; });
+    const p = q1.updatePreset({ name: "adults", allowEdit: false });
+    expect([p.title, p.expression, p.allowEdit], "#1").toEqual(["Adults", "{age} > 18", false]);
+    expect(q1.filterExpression, "#2").toBe("{age} > 18");
+    expect(s1.uiState.questions.f1.filter.presets, "#3: only the permission is saved").toEqual({ adults: { allowEdit: false } });
+    expect(changes, "#4").toBe(1);
+    expect(q1.updatePreset({ name: "adults" }), "#5: nothing given changes nothing").toBe(p);
+    expect(changes, "#6").toBe(1);
+    const s2 = new SurveyModel(adultsJson);
+    s2.uiState = s1.uiState;
+    const p2 = (<QuestionFilterModel>s2.getQuestionByName("f1")).presets[0];
+    expect([p2.title, p2.expression, p2.allowEdit], "#7").toEqual(["Adults", "{age} > 18", false]);
+  });
+  test("an empty text is a preset that filters by nothing, in updatePreset and addPreset alike", () => {
+    const s1 = new SurveyModel(adultsJson);
+    const q1 = <QuestionFilterModel>s1.getQuestionByName("f1");
+    const p = q1.updatePreset({ name: "adults", expression: "" });
+    expect([p.expression, q1.filterExpression], "#1").toEqual(["", ""]);
+    expect(q1.updatePreset({ name: "adults", expression: "{age} >" }), "#2: a text that does not parse is still refused").toBeUndefined();
+    expect(p.expression, "#3").toBe("");
+    const own = q1.addPreset({ name: "none" });
+    expect([own.expression, own.title], "#4: no text, no title").toEqual(["", "none"]);
+    expect(q1.addPreset({ name: "blank", expression: "  " }).expression, "#5").toBe("");
+    expect(s1.uiState.questions.f1.filter.presets, "#6").toEqual({ adults: { expression: "" } });
+    const s2 = new SurveyModel(adultsJson);
+    s2.uiState = s1.uiState;
+    const q2 = <QuestionFilterModel>s2.getQuestionByName("f1");
+    expect(q2.presets.map(x => [x.name, x.expression]), "#7").toEqual([["adults", ""], ["none", ""], ["blank", ""]]);
   });
   test("the designer offers searchFields anew as the fields entries change", () => {
     expect(Serializer.findProperty("filter", "fields").getDependedProperties().indexOf("searchFields") > -1).toBe(true);
@@ -226,6 +261,15 @@ describe("Filter release API: presets as a live list", () => {
 });
 
 describe("Filter release API: searchPlaceholder", () => {
+  test("the search bar is shown by default; only an author who hides it writes showSearchBar", () => {
+    const q = new QuestionFilterModel("f1");
+    expect([q.showSearchBar, Serializer.findProperty("filter", "showSearchBar").defaultValue], "#1").toEqual([true, true]);
+    expect(q.toJSON().showSearchBar, "#2").toBeUndefined();
+    q.showSearchBar = false;
+    expect(q.toJSON().showSearchBar, "#3").toBe(false);
+    const loaded = <QuestionFilterModel>new SurveyModel({ elements: [{ type: "filter", name: "f1" }] }).getQuestionByName("f1");
+    expect(loaded.showSearchBar, "#4: JSON with no showSearchBar").toBe(true);
+  });
   test("an authored placeholder wins; an empty one falls back to the computed text", () => {
     const q = createFilter({ showSearchBar: true, searchFields: ["name"] });
     expect(q.searchPlaceholder, "#1").toBe("Search by name");
@@ -279,7 +323,7 @@ describe("Filter release API: searchPlaceholder", () => {
   });
   test("a component that read a preset's title is told when the author changes it", () => {
     const q = createFilter();
-    const preset = q.getPresetByName("adults");
+    const preset = q.getPreset("adults");
     const log: Array<string> = [];
     const tracker = new PropertyAccessTracker((model: Base, options: any): void => {
       if (model === preset) log.push(options.name);
@@ -298,7 +342,7 @@ describe("Filter release API: searchPlaceholder", () => {
   test("the property shows only with the search bar", () => {
     const prop = Serializer.findProperty("filter", "searchPlaceholder");
     expect(prop.isVisible("", createFilter({ showSearchBar: true })), "#1").toBe(true);
-    expect(prop.isVisible("", createFilter()), "#2").toBe(false);
+    expect(prop.isVisible("", createFilter({ showSearchBar: false })), "#2").toBe(false);
   });
 });
 
@@ -388,10 +432,10 @@ describe("Filter release API: the names of v3.2.6 and v3.2.7", () => {
     expect(Serializer.findClass("filteritem"), "filteritem").toBeFalsy();
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", columns: [{ name: "country" }] },
       { type: "filter", name: "f1", source: "m", items: [{ name: "a", expression: "{country} = 'de'" }], defaultItem: "a",
-        allowFastMode: false, allowAdvancedMode: false, showSearch: true, allowMultipleItems: false }] });
+        allowFastMode: false, allowAdvancedMode: false, showSearch: false, allowMultipleItems: false }] });
     const q = <QuestionFilterModel>survey.getQuestionByName("f1");
     expect([!!q.targetQuestion, q.presets.length, !!q.defaultPreset, q.showQuickFilters, q.showAllFiltersButton, q.showSearchBar, q.showPresets, q.combinedExpression])
-      .toEqual([false, 0, false, true, true, false, true, ""]);
+      .toEqual([false, 0, false, true, true, true, true, ""]);
   });
 });
 
@@ -411,7 +455,7 @@ describe("Filter release API: a restored text comes back as it was saved", () =>
   test("a preset's text that names a record key outside the fields", () => {
     const q = createFilter();
     q.updatePreset({ name: "adults", title: "Adults", expression: "{age} > 18 and {total} > 10", allowEdit: true, allowDelete: true, allowCopy: true });
-    expect(reload(q).getPresetByName("adults").expression).toBe("{age} > 18 and {total} > 10");
+    expect(reload(q).getPreset("adults").expression).toBe("{age} > 18 and {total} > 10");
   });
   test("conditions on a field the author removed since stay in the text", () => {
     const q = createFilter();
@@ -428,9 +472,9 @@ describe("Filter release API: a preset the author locked keeps the JSON on resto
     const q = createFilter({ presets: presets });
     (<any>q.survey).uiState = { questions: { f1: { filter: { presets: {
       locked: { title: "Mine", expression: "{age} > 5" }, free: { expression: "{age} > 6" } } } } } };
-    const locked = q.getPresetByName("locked");
+    const locked = q.getPreset("locked");
     expect([locked.title, locked.expression], "#1").toEqual(["Locked", "{age} > 1"]);
-    expect(q.getPresetByName("free").expression, "#2").toBe("{age} > 6");
+    expect(q.getPreset("free").expression, "#2").toBe("{age} > 6");
   });
   test("a saved deletion of a preset with allowDelete false is not restored; of another one it is", () => {
     const q = createFilter({ presets: presets });

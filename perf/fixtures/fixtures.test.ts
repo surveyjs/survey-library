@@ -9,6 +9,8 @@ import { computeChainStep } from "./calculations.ts";
 import type { ChainStep } from "./calculations.ts";
 import { runnerRoot } from "../harness/node/build.ts";
 import { loadQuietly, countsOf, plannedCounts, choiceCounts } from "./fixture-checks.ts";
+import { lostAnswers } from "../scenarios/slot-form.ts";
+import { scenarioById } from "../scenarios/index.ts";
 
 // The fixture checks of 01 on the runner's build. fixtures-old.test.ts runs check 7 on an older one.
 const sha1 = (text: string): string => createHash("sha1").update(text).digest("hex");
@@ -272,19 +274,62 @@ describe.skipIf(!!process.env.PERF_CORE_DIR)("perf fixtures on the runner's buil
     // M8: every keystroke is a value change.
     expect(json.textUpdateMode).toBe(m.textUpdateMode);
   });
-  test("10. slotForm: a data load overwrites the planned \"who\" answers (02 removes the overwrite)", () => {
+  test("10. slotForm: a data load keeps every loaded answer", () => {
     const fixture = getFixture("slotForm");
     const meta = fixture.meta;
     const { survey } = loadQuietly(Survey, fixture.json);
     survey.data = JSON.parse(JSON.stringify(fixture.data));
     expect(survey.getVariable(meta.count), "the slots on after the load").toBe(meta.activeSlots);
-    // In a cycle that a nested item's write-back starts during the load, the count of slots is still 1, so the
-    // setValueIf of a "who" whose screening choice the data selects writes ['k0'] over its loaded answer. 02 turns this
-    // into "every loaded answer is there" and removes the skip in the load/data check (scenarios/slot-form.ts).
-    expect(meta.overwrittenBefore02.length).toBe(18);
-    meta.overwrittenBefore02.forEach((name: string) => expect(survey.getValue(name), name).toEqual(["k0"]));
-    meta.whos.filter((name: string) => meta.overwrittenBefore02.indexOf(name) < 0).forEach((name: string) =>
-      expect(survey.getValue(name), name).toEqual(fixture.data[name]));
+    // A nested item's write-back during the load used to run a pass of its own while one slot was counted, and the
+    // setValueIf of a "who" whose screen choice the data selects wrote ['k0'] over its loaded answer.
+    expect(meta.whosSetOnOneSlot.length).toBe(18);
+    meta.whos.forEach((name: string) => expect(survey.getValue(name), name).toEqual(fixture.data[name]));
+    expect(lostAnswers(<any>{ Survey: Survey, fixture: fixture }, survey), "the loaded answers that the survey does not hold").toEqual([]);
+  });
+  test("11. records-walk: N panels and N rows, every template and column question has the trigger, and the data the scenarios start from", () => {
+    const fixture = getFixture("records-walk");
+    const meta = fixture.meta;
+    expect(meta.n).toBe(50);
+    const { survey } = loadQuietly(Survey, fixture.json);
+    survey.data = JSON.parse(JSON.stringify(fixture.data));
+    const dp = survey.getQuestionByName(meta.panelQuestion);
+    expect(dp.panels.length).toBe(meta.n);
+    const panelStart = fixture.data[meta.panelSource];
+    dp.panels.forEach((panel: any, i: number) => {
+      const q = panel.getQuestionByName(meta.field);
+      expect(q.setValueIf).toBe("{" + meta.panelSource + "} notempty");
+      expect(q.setValueExpression).toBe("{" + meta.panelSource + "} + '-' + {panelIndex}");
+      expect(q.value).toBe(panelStart + "-" + i);
+    });
+    const rows = survey.getQuestionByName(meta.grid).visibleRows;
+    expect(rows.length).toBe(meta.n);
+    const rowStart = fixture.data[meta.rowSource];
+    rows.forEach((row: any) => {
+      const q = row.getQuestionByColumnName(meta.field);
+      expect(q.setValueIf).toBe("{" + meta.rowSource + "} notempty");
+      expect(q.setValueExpression).toBe("{" + meta.rowSource + "} + '-' + {rowName}");
+      expect(q.value).toBe(rowStart + "-" + row.rowName);
+    });
+    // The two walks have their own sources: setting one starts one walk.
+    expect(panelStart).not.toBe(meta.newValue);
+    expect(rowStart).not.toBe(meta.newValue);
+    survey.dispose();
+  });
+  test("11. records-walk: both scenario checks pass on the runner's build, and fail without the run", async() => {
+    const f = getFixture("records-walk");
+    const ctx: any = { Survey: Survey, fixture: { key: f.key, json: f.json, text: JSON.stringify(f.json), data: f.data, meta: f.meta }, platform: "node",
+      now: (): number => 0, cache: {} };
+    for (const id of ["records-walk/answer/panels", "records-walk/answer/rows"]) {
+      const s = scenarioById(id) as any;
+      expect(s, id).toBeTruthy();
+      const skipped = await s.setup(ctx);
+      expect(() => s.check(ctx, skipped), id + " without the run").toThrow(/check failed/);
+      s.teardown(ctx, skipped);
+      const state = await s.setup(ctx);
+      await s.run(ctx, state);
+      s.check(ctx, state);
+      s.teardown(ctx, state);
+    }
   });
   test("8. TypeScript loading: node runs the smoke entry, esbuild bundles the fixtures for the browser", async() => {
     const res = spawnSync(process.execPath, [path.join(runnerRoot, "perf", "fixtures", "smoke.ts")], { encoding: "utf8" });

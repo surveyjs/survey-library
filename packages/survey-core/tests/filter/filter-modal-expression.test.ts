@@ -100,6 +100,13 @@ describe("FilterModal: the text of a preset that does not decompose", () => {
     expect([modal.showExpression, editExpression(modal).visible], "#3").toEqual([true, false]);
     modal.dispose();
   });
+  test("no Edit... at the text of a preset that may be deleted but not changed", () => {
+    const q = control({ allowEditPresets: false });
+    const modal = q.createFilterModal();
+    chip(modal, "edges").action();
+    expect([q.canDeletePreset(q.getPreset("edges")), modal.showExpression, editExpression(modal).visible]).toEqual([true, true, false]);
+    modal.dispose();
+  });
   test("disposed with the text shown, the editor's survey goes with no error", () => {
     const q = control();
     q.togglePreset("edges");

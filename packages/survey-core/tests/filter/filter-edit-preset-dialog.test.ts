@@ -42,7 +42,7 @@ describe("FilterEditPresetDialog: the preset", () => {
     const q = control();
     const dialog = q.createEditPresetDialog("germans");
     expect([dialog.title, dialog.preset.name, dialog.form.getValue("presetTitle"), picked(dialog)], "#1")
-      .toEqual(["Edit Preset", "germans", "germans", ["country"]]);
+      .toEqual(["Edit Filter Preset", "germans", "germans", ["country"]]);
     expect(dialog.editor.getConditions(), "#2").toEqual(q.getPresetConditions("germans"));
     dialog.dispose();
   });
@@ -83,18 +83,18 @@ describe("FilterEditPresetDialog: Delete", () => {
     const dialog = q.createEditPresetDialog("adults");
     setTitle(dialog, "Mine");
     expect(dialog.deletePreset(), "#1").toBe(true);
-    expect([q.getPresetByName("adults"), q.selectedPreset, q.combinedExpression], "#2").toEqual([undefined, "", ""]);
+    expect([q.getPreset("adults"), q.selectedPreset, q.combinedExpression], "#2").toEqual([undefined, "", ""]);
     expect(events, "#3").toEqual({ filter: 1, uiState: 1 });
     dialog.dispose();
   });
   test("nothing for a preset that may not be deleted, nor once the dialog is gone", () => {
     const q = control();
     const kept = q.createEditPresetDialog("kept");
-    expect([kept.deletePreset(), !!q.getPresetByName("kept")], "#1").toEqual([false, true]);
+    expect([kept.deletePreset(), !!q.getPreset("kept")], "#1").toEqual([false, true]);
     kept.dispose();
     const adults = q.createEditPresetDialog("adults");
     adults.dispose();
-    expect([adults.deletePreset(), !!q.getPresetByName("adults")], "#2").toEqual([false, true]);
+    expect([adults.deletePreset(), !!q.getPreset("adults")], "#2").toEqual([false, true]);
   });
 });
 
@@ -108,7 +108,7 @@ describe("FilterEditPresetDialog: Apply", () => {
     setTitle(dialog, "Over 21");
     expect(q.combinedExpression, "#1: nothing before Apply").toBe("{age} > 18");
     expect(dialog.apply(), "#2").toBe(true);
-    expect([q.combinedExpression, q.getPresetByName("adults").title], "#3").toEqual(["{age} > 21", "Over 21"]);
+    expect([q.combinedExpression, q.getPreset("adults").title], "#3").toEqual(["{age} > 21", "Over 21"]);
     expect(events, "#4").toEqual({ filter: 1, uiState: 1 });
     dialog.dispose();
   });
@@ -122,7 +122,7 @@ describe("FilterEditPresetDialog: Apply", () => {
     setTitle(dialog, "Adults");
     pick(dialog, []);
     expect([dialog.apply(), dialog.form.getQuestionByName("presetTitle").errors.length,
-      dialog.form.getPanelByName("contains").errors.map((e) => e.getText())], "#3").toEqual([false, 0, ["Add at least one condition."]]);
+      dialog.form.getPanelByName("contains").errors.map((e) => e.getText())], "#3").toEqual([false, 0, ["Select at least one field to filter by."]]);
     expect(events, "#4").toEqual({ filter: 0, uiState: 0 });
     dialog.dispose();
   });
@@ -143,7 +143,7 @@ describe("FilterEditPresetDialog: Apply", () => {
     const dialog = q.createEditPresetDialog("adults");
     setTitle(dialog, "Mine");
     dialog.dispose();
-    expect([q.getPresetByName("adults").title, dialog.apply()], "#1").toEqual(["Adults", false]);
+    expect([q.getPreset("adults").title, dialog.apply()], "#1").toEqual(["Adults", false]);
   });
 });
 
@@ -204,7 +204,7 @@ describe("FilterEditPresetDialog: editing with AI", () => {
     const events = trackEvents(q);
     dialog.aiPrompt.prompt = "grown-ups";
     expect(dialog.apply(), "#1").toBe(true);
-    expect([events, q.getPresetConditions("a1"), q.isPresetModified(q.getPresetByName("a1"))], "#2")
+    expect([events, q.getPresetConditions("a1"), q.isPresetModified(q.getPreset("a1"))], "#2")
       .toEqual([{ filter: 0, uiState: 0 }, [{ field: "age", operator: "greater", value: 18 }], false]);
     dialog.dispose();
   });

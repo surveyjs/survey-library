@@ -373,30 +373,32 @@ export var catalanSurveyStrings = {
   filterShowOneResult: "Mostra 1 article",
   // [Auto-translated] "Show results"
   filterShowResults: "Mostra els resultats",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nou Preset",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nou predefinit de filtre",
   // [Auto-translated] "Preset name"
   filterPresetName: "Nom predefinit",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Camps per filtrar",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Expressió del filtre",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Introduïu un nom predefinit.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Ja existeix un predefinit amb aquest nom.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Afegeix almenys una condició.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Seleccioneu almenys un camp per filtrar.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Introdueix una expressió.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "L'expressió no és vàlida.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Canviar a Expressió",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Canviar a Camps",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Utilitza una expressió",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Selecciona camps",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Escriu una expressió aquí...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Edita el predefinit",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Edita el predefinit del filtre",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Suprimir",
   // [Auto-translated] "Add New..."

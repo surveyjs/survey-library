@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from "vitest";
-import { createBound, createFilter, pickPreset, presetList } from "./filter-test-helpers";
+import { createBound, createFilter as createAnyFilter, pickPreset, presetList } from "./filter-test-helpers";
 import { SurveyModel } from "../../src/survey";
 import { QuestionFilterModel } from "../../src/question_filter";
 import { FilterPreset } from "../../src/filter/filter-preset";
@@ -9,6 +9,10 @@ import { FilterModal } from "../../src/filter/filter-modal";
 import { getFilterConditionText } from "../../src/filter/filter-conditions";
 import "../../src/localization/german";
 
+// The rows without the search bar unless a test asks for it: All Filters stands in the chips row then.
+function createFilter(over: any = {}): QuestionFilterModel {
+  return createAnyFilter(Object.assign({ showSearchBar: false }, over));
+}
 function ids(container: any): Array<string> { return container.actions.map((a: any) => a.id); }
 function action(container: any, id: string): any { return container.getActionById(id); }
 function presetIds(q: QuestionFilterModel): Array<string> { return ids(presetList(q)); }
@@ -230,7 +234,7 @@ describe("FilterToolbars: an active preset", () => {
     const q = createFilter({ presets: [raw, { name: "kids", expression: "{age} <= 18" }] });
     q.togglePreset("raw");
     expect(action(q.chipsToolbar, "sv-filter-field-age").markerIconName, "#1").toBe(undefined);
-    q.presets = [q.getPresetByName("kids")];
+    q.presets = [q.getPreset("kids")];
     expect([q.isLocked, action(q.chipsToolbar, "sv-filter-field-age").markerIconName], "#2").toEqual([false, "icon-chevrondown-16x16"]);
   });
   test("an active preset the host takes away takes Clear All with it", () => {
@@ -238,7 +242,7 @@ describe("FilterToolbars: an active preset", () => {
     const clear = action(q.clearToolbar, "sv-filter-clear");
     q.togglePreset("adults");
     expect(clear.visible, "#1").toBe(true);
-    q.presets = [q.getPresetByName("kids")];
+    q.presets = [q.getPreset("kids")];
     expect([q.combinedExpression, q.canClearFilter, clear.visible], "#2: nothing filters").toEqual(["", false, false]);
   });
   test("turning on a locking preset closes a badge's open popup", () => {
@@ -482,10 +486,10 @@ describe("FilterToolbars: the Filters dialog", () => {
       expect([apply.title, apply.needSpace], "#2: a standalone control cannot count").toEqual(["Show results", true]);
       expect(action(dialog.footerToolbar, "sv-filter-modal-clear").appearance, "#2a: Clear All has no fill at rest")
         .toEqual({ style: "neutral", mode: "tertiary", showBorder: true });
-      modal.togglePreset(q.getPresetByName("adults"));
+      modal.togglePreset(q.getPreset("adults"));
       action(dialog.footerToolbar, "sv-filter-modal-clear").action();
       expect(modal.selectedPreset, "#3: Clear All").toBe("");
-      modal.togglePreset(q.getPresetByName("adults"));
+      modal.togglePreset(q.getPreset("adults"));
       apply.action();
       expect([q.selectedPreset, modal.isDisposed, dialog.options.data.holder.modal], "#4: applied, closed, released")
         .toEqual(["adults", true, undefined]);
@@ -528,7 +532,7 @@ describe("FilterToolbars: the Filters dialog", () => {
       q.showAllFilters();
       const o = dialogs.calls[0].options;
       const modal: FilterModal = o.data.holder.modal;
-      modal.togglePreset(q.getPresetByName("adults"));
+      modal.togglePreset(q.getPreset("adults"));
       o.onHide();
       expect([q.selectedPreset, modal.isDisposed], "#1").toEqual(["", true]);
       q.showAllFilters();
@@ -675,7 +679,7 @@ describe("QuestionFilterModel: what the renderer shows besides the toolbars", ()
 });
 
 describe("FilterToolbars: in the designer", () => {
-  const json = { type: "filter", name: "f1", fields: [{ name: "age" }, { name: "country" }],
+  const json = { type: "filter", name: "f1", showSearchBar: false, fields: [{ name: "age" }, { name: "country" }],
     presets: [{ name: "adults", expression: "{age} > 18" }, { name: "kids", expression: "{age} < 12" }] };
   function createDesigned(): QuestionFilterModel {
     const survey = new SurveyModel();

@@ -75,7 +75,7 @@ describe("QuestionFilterModel.updatePresetFromConditions", () => {
   });
   test("an authored preset remembers what it was: it is modified until it is the JSON's again", () => {
     const q = control();
-    const item = q.getPresetByName("adults");
+    const item = q.getPreset("adults");
     q.updatePresetFromConditions("adults", "Grown-ups", [{ field: "age", operator: "greater", value: 21 }]);
     expect([item.title, item.expression, q.isPresetModified(item), q.canResetPreset(item)], "#1")
       .toEqual(["Grown-ups", "{age} > 21", true, true]);
@@ -86,13 +86,13 @@ describe("QuestionFilterModel.updatePresetFromConditions", () => {
   test("a preset that does not decompose takes new conditions; one the UI may not edit is changed from code", () => {
     const q = control({ presets: presets.concat([{ name: "locked", expression: "{age} > 1", allowEdit: false }]) });
     q.updatePresetFromConditions("edges", "Edges", [{ field: "age", operator: "equal", value: 1 }]);
-    expect([q.getPresetByName("edges").title, q.getPresetByName("edges").expression], "#1: new conditions over one that does not decompose")
+    expect([q.getPreset("edges").title, q.getPreset("edges").expression], "#1: new conditions over one that does not decompose")
       .toEqual(["Edges", "{age} = 1"]);
     q.updatePresetFromConditions("germans", "Germans");
-    expect([q.getPresetByName("germans").title, q.getPresetByName("germans").expression], "#2: no conditions given")
+    expect([q.getPreset("germans").title, q.getPreset("germans").expression], "#2: no conditions given")
       .toEqual(["Germans", "{country} = 'de'"]);
     q.updatePresetFromConditions("locked", "Unlocked", [{ field: "age", operator: "equal", value: 2 }]);
-    expect([q.getPresetByName("locked").title, q.isPresetModified(q.getPresetByName("locked")), q.canEditPreset(q.getPresetByName("locked"))], "#3")
+    expect([q.getPreset("locked").title, q.isPresetModified(q.getPreset("locked")), q.canEditPreset(q.getPreset("locked"))], "#3")
       .toEqual(["Unlocked", true, false]);
   });
 });
@@ -100,7 +100,7 @@ describe("QuestionFilterModel.updatePresetFromConditions", () => {
 describe("QuestionFilterModel.resetPreset and deletePreset", () => {
   test("reset brings back the JSON's title - localized as it was - and expression; on, it filters by it", () => {
     const q = control({ presets: [{ name: "adults", title: { default: "Adults", de: "Erwachsene" }, expression: "{age} > 18" }] });
-    const item = q.getPresetByName("adults");
+    const item = q.getPreset("adults");
     q.updatePresetFromConditions("adults", "Mine", [{ field: "age", operator: "greater", value: 30 }]);
     q.togglePreset("adults");
     (<SurveyModel>q.survey).locale = "de";
@@ -119,22 +119,22 @@ describe("QuestionFilterModel.resetPreset and deletePreset", () => {
     q.togglePreset("germans");
     const events = trackEvents(q);
     q.deletePreset("germans");
-    expect([names(q), q.getPresetByName("germans"), q.selectedPreset, q.combinedExpression], "#1").toEqual([["adults", "edges", "userPreset1"], undefined, "", ""]);
+    expect([names(q), q.getPreset("germans"), q.selectedPreset, q.combinedExpression], "#1").toEqual([["adults", "edges", "userPreset1"], undefined, "", ""]);
     expect(events, "#2").toEqual({ filter: 1, uiState: 1 });
     expect(q.presets.length, "#3: the live list - the authored ones left and the respondent's").toBe(3);
     q.deletePreset(item.name);
-    expect([names(q), q.getPresetByName(item.name), events.uiState], "#4").toEqual([["adults", "edges"], undefined, 2]);
+    expect([names(q), q.getPreset(item.name), events.uiState], "#4").toEqual([["adults", "edges"], undefined, 2]);
     expect(presetList(q).getActionById("sv-filter-preset-germans"), "#5: no row").toBeFalsy();
   });
   test("the UI may not delete what the author forbids or while the presets are hidden; code may", () => {
     const q = control({ presets: presets.concat([{ name: "kept", expression: "{age} > 1", allowDelete: false }]) });
-    expect(q.canDeletePreset(q.getPresetByName("kept")), "#1").toBe(false);
+    expect(q.canDeletePreset(q.getPreset("kept")), "#1").toBe(false);
     q.deletePreset("kept");
     expect(names(q).indexOf("kept"), "#2").toBe(-1);
     const hidden = control({ showPresets: false });
-    expect(hidden.canDeletePreset(hidden.getPresetByName("adults")), "#3").toBe(false);
+    expect(hidden.canDeletePreset(hidden.getPreset("adults")), "#3").toBe(false);
     hidden.deletePreset("adults");
-    expect(!!hidden.getPresetByName("adults"), "#4").toBe(false);
+    expect(!!hidden.getPreset("adults"), "#4").toBe(false);
   });
   test("a deleted default preset is not applied, and a new preset never takes a deleted one's name", () => {
     const q = control({ defaultPreset: "adults", presets: [{ name: "adults", expression: "{age} > 18" }, { name: "userPreset1", expression: "{age} > 1" }] });
@@ -156,7 +156,7 @@ describe("QuestionFilterModel.applyPresetEdits and getEditablePresets", () => {
       { name: "adults", title: "Adults", conditions: [{ field: "age", operator: "greater", value: 21 }] },
       { name: "germans", isReset: true },
       { name: "userPreset1", isDeleted: true }]);
-    expect([names(q), q.combinedExpression, q.getPresetByName("germans").title], "#1").toEqual([["adults", "germans", "edges"], "{age} > 21", "germans"]);
+    expect([names(q), q.combinedExpression, q.getPreset("germans").title], "#1").toEqual([["adults", "germans", "edges"], "{age} > 21", "germans"]);
     expect(events, "#2").toEqual({ filter: 1, uiState: 1 });
     q.applyPresetEdits([{ name: "adults", title: "Adults", conditions: [{ field: "age", operator: "greater", value: 21 }] }]);
     expect(events, "#3: no change").toEqual({ filter: 1, uiState: 1 });
@@ -165,7 +165,7 @@ describe("QuestionFilterModel.applyPresetEdits and getEditablePresets", () => {
     const q = control({ allowEditPresets: true, allowDeletePresets: true, presets: presets.concat([{ name: "fixed", expression: "{age} > 1", allowEdit: false, allowDelete: false },
       { name: "changed", expression: "{age} > 2", allowDelete: false }]) });
     q.updatePresetFromConditions("changed", "Changed");
-    q.getPresetByName("changed").allowEdit = false;
+    q.getPreset("changed").allowEdit = false;
     expect(q.getEditablePresets().map((item) => item.name), "#1: not one that may only be reset").toEqual(["adults", "germans", "edges"]);
     expect(control({ showPresets: false }).getEditablePresets().length, "#2: hidden presets have no list").toBe(0);
   });
@@ -195,7 +195,7 @@ describe("QuestionFilterModel.toJSON keeps the authored presets", () => {
     const q = control({ presets: json });
     q.updatePresetFromConditions("adults", "Mine", [{ field: "age", operator: "greater", value: 30 }]);
     q.updatePreset({ name: "kids", title: "Children", expression: "{age} < 10", allowEdit: false, allowDelete: true, allowCopy: false });
-    const adults = q.getPresetByName("adults");
+    const adults = q.getPreset("adults");
     expect([adults.title, adults.expression, q.isPresetModified(adults)], "#1: the live preset keeps the change").toEqual(["Mine", "{age} > 30", true]);
     expect(authored(q), "#2").toEqual(json);
   });
@@ -228,7 +228,7 @@ describe("QuestionFilterModel.toJSON keeps the authored presets", () => {
     const late = new FilterPreset("late");
     late.expression = "{age} > 80";
     q.presets.push(late);
-    q.getPresetByName("edges").title = "Edges";
+    q.getPreset("edges").title = "Edges";
     expect(authored(q), "#1: a deleted preset keeps its place among them").toEqual([presets[0], presets[1],
       { name: "edges", title: "Edges", expression: "{age} < 18 or {age} > 35" }, { name: "late", expression: "{age} > 80" }]);
     q.presets = <any>[{ name: "only", expression: "{age} = 1" }];

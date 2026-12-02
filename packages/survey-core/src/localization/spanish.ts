@@ -373,30 +373,32 @@ export var spanishSurveyStrings = {
   filterShowOneResult: "Mostrar 1 artículo",
   // [Auto-translated] "Show results"
   filterShowResults: "Mostrar resultados",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nuevo preset",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nuevo ajuste preestablecido de filtro",
   // [Auto-translated] "Preset name"
   filterPresetName: "Nombre predefinido",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Campos por los que filtrar",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Expresión del filtro",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Introduzca un nombre predefinido.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Ya existe un ajuste preestablecido con este nombre.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Añade al menos una condición.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Seleccione al menos un campo por el que filtrar.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Introduce una expresión.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "La expresión no es válida.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Cambiar a Expresión",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Cambiar a campos",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Usar una expresión",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Seleccionar campos",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Escribe una expresión aquí...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Editar preajuste",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Editar preajuste de filtro",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Eliminar",
   // [Auto-translated] "Add New..."

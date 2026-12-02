@@ -116,7 +116,7 @@ describe("QuestionFilterModel", () => {
       .toEqual([{ value: "c", text: "Code" }, { value: "x", text: "Code (x)" }]);
   });
   test("allowAddPresets is shown only with the presets shown; searchFields only with the search bar", () => {
-    const survey = new SurveyModel({ elements: [{ type: "filter", name: "f1" }] });
+    const survey = new SurveyModel({ elements: [{ type: "filter", name: "f1", showSearchBar: false }] });
     const q = <QuestionFilterModel>survey.getQuestionByName("f1");
     const allowAddPresets = Serializer.findProperty("filter", "allowAddPresets");
     const searchFields = Serializer.findProperty("filter", "searchFields");

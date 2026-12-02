@@ -7,7 +7,7 @@ describe("QuestionFilterModel: the quick filters and the All Filters button", ()
   test("flag matrix", () => {
     const cases: Array<[boolean, boolean]> = [[true, true], [true, false], [false, true], [false, false]];
     cases.forEach(([showQuickFilters, showAllFiltersButton]) => {
-      const q = createFilter({ showQuickFilters: showQuickFilters, showAllFiltersButton: showAllFiltersButton });
+      const q = createFilter({ showQuickFilters: showQuickFilters, showAllFiltersButton: showAllFiltersButton, showSearchBar: false });
       const ids = q.chipsToolbar.actions.filter((a: any) => a.visible).map((a: any) => a.id);
       const label = JSON.stringify({ showQuickFilters, showAllFiltersButton });
       expect(ids.some((id: string) => id.indexOf("sv-filter-field-") === 0), label + " chips").toBe(showQuickFilters);

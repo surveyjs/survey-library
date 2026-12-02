@@ -373,30 +373,32 @@ export var slovenianStrings = {
   filterShowOneResult: "Prikaži 1 izdelek",
   // [Auto-translated] "Show results"
   filterShowResults: "Prikaži rezultate",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nova prednastavitev",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nova prednastavitev filtra",
   // [Auto-translated] "Preset name"
   filterPresetName: "Ime prednastavitve",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Polja za filtriranje",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Izraz filtra",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Vnesite ime prednastavitve.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Prednastavitev s tem imenom že obstaja.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Dodajte vsaj en pogoj.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Izberite vsaj eno polje za filtriranje.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Vnesite izraz.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Izraz ni veljaven.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Preklopi na izraz",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Preklopi na polja",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Uporabite izraz",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Izberite polja",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Tukaj vnesite izraz...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Uredi prednastavitev",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Uredi prednastavitev filtra",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Izbriši",
   // [Auto-translated] "Add New..."

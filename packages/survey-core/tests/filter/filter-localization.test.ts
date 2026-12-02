@@ -72,8 +72,10 @@ const fields = [
   { name: "age", title: "Alter", fieldType: "text", inputType: "number" }
 ];
 const presets = [{ name: "adults", title: "Adults", expression: "{age} > 18" }];
+// No search bar unless a test asks for one: the rows' captions are read from the chips row, where All
+// Filters stands then.
 function control(locale: string, over: any = {}): QuestionFilterModel {
-  const json = Object.assign({ type: "filter", name: "f1", fields: fields, presets: presets }, over);
+  const json = Object.assign({ type: "filter", name: "f1", fields: fields, presets: presets, showSearchBar: false }, over);
   const survey = new SurveyModel({ locale: locale, elements: [json] });
   return <QuestionFilterModel>survey.getQuestionByName("f1");
 }
@@ -189,7 +191,7 @@ describe("Filter localization: the Filters dialog", () => {
       expect(modal.showResultsText, "#5").toBe("1 Zeile zeigen");
       modal.resultCount = 12;
       expect(modal.showResultsText, "#6").toBe("12 Zeilen zeigen");
-      modal.togglePreset(q.getPresetByName("adults"));
+      modal.togglePreset(q.getPreset("adults"));
       expect(modal.expressionTitle, "#7").toBe("Ausdruck von Adults");
       host.model.hide();
     } finally {

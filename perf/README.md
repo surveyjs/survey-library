@@ -10,9 +10,9 @@ contract in [CONTRACT.md](CONTRACT.md).
 
 | path | what |
 |---|---|
-| `fixtures/` | generated survey JSON and data (`large`, `expressions`, `calculations`, `complexLogic`, `manyPages`, `records-1k`, `records-10k`, `records-plain`, `slotForm`) |
+| `fixtures/` | generated survey JSON and data (`large`, `expressions`, `calculations`, `complexLogic`, `manyPages`, `records-1k`, `records-10k`, `records-plain`, `slotForm`, `records-walk`) |
 | `scenarios/` | the operations measured on them; `revs.json` holds each scenario's `rev` and hash |
-| `harness/` | sample loop, stats, counters, ids; `harness/node/`: build checks, environment, machine key, dependency fingerprint, the result file |
+| `harness/` | sample loop, stats, counters, ids; `harness/node/`: build checks, environment, machine key, dependency fingerprint, the result file, the state dump and its compare |
 | `core/` | the core suite: one fresh `node --expose-gc` process per scenario |
 | `browser/` | the browser suites: Playwright, one fresh page per scenario, pages served from the builds by `context.route` |
 | `react19/`, `vue3/`, `angular/` | the pinned framework of the React, Vue 3 and Angular suites, installed by the suite into its `node_modules` |
@@ -83,7 +83,29 @@ PERF_EXTRA_JSON=/abs/form.json PERF_EXTRA_TIMEOUT_MS=1800000 PERF_ONLY=extra/for
 ```
 
 The core suite counts `conditionsPasses` for every scenario: the passes over the survey's conditions
-(`SurveyModel.runConditionsCore`) in the counter run.
+(`SurveyModel.runConditionsCore`) in the counter run. `surveyWrites` counts the `SurveyModel.setValue` calls of the
+counter run, the survey's own included (`mergeData`, triggers, a question writing its value back); a write of an
+equal value returns early and fires no `onValueChanged`, so the two counts may differ.
+
+### The state after each op (`PERF_STATE_DIR`)
+
+`PERF_STATE_DIR=<dir>` (relative to the current dir) makes a local core run write `<dir>/<id>.json`:
+`{ data: survey.data, calc: { <name>: survey.getVariable(<name>) } }` for every calculated value. After the counter
+run, each scenario runs its op once more, untimed, on a fresh survey (a survey the samples share would carry every
+sample's op), and dumps the survey its setup made: none for `load/model`, `load/design` or `output/dispose`. The dump
+is not part of the result file. It holds a local form's answers too (`extra/`), so keep the dir outside the
+repository. A value JSON cannot hold (`NaN`, `Infinity`, `undefined`) is written as `{ "$nonJson": "NaN" }`, so it
+differs from `null` and equals itself.
+`perf/harness/node/state-compare.ts` compares two dumps, for example of two builds, key by key (key order ignored,
+arrays in order): per id, the data keys and calculated values that differ, and a total. An id in one dir only is
+listed, not compared. Exit code 1 when something differs, 2 when nothing differs but something was not compared
+(no id at all, or an id on one side only, as when a run failed).
+
+```bash
+PERF_CORE_DIR=/abs/base/build PERF_STATE_DIR=/abs/state/base PERF_ONLY=slotForm/load/data,slotForm/answer/cell npm run perf
+PERF_CORE_DIR=/abs/new/build PERF_STATE_DIR=/abs/state/new PERF_ONLY=slotForm/load/data,slotForm/answer/cell npm run perf
+node ../../perf/harness/node/state-compare.ts /abs/state/base /abs/state/new
+```
 
 ### The slot form (`slotForm`, `slotForm-full`)
 
@@ -107,8 +129,17 @@ their hang guard, as `extra/` ids do:
 PERF_EXTRA_TIMEOUT_MS=3600000 PERF_ONLY=slotForm-full/load/data,slotForm-full/answer/type npm run perf
 ```
 
-A data load of the slot form writes `['k0']` over some loaded "who" answers (`meta.overwrittenBefore02`); the
-`load/data` checks skip those answers until that is fixed.
+The `load/data` checks compare every loaded answer. The "who" answers whose `setValueIf` is true while one slot is
+counted (`meta.whosSetOnOneSlot`) are the ones a write-back during the load used to overwrite with `['k0']`.
+
+### The trigger walk (`records-walk`)
+
+`fixtures/records-walk.ts` isolates a records question's trigger walk: a dynamic panel of 50 panels whose template
+question copies a source text (`setValueIf` and `setValueExpression` with `{panelIndex}`), and a `matrixdropdown` of
+50 rows whose column does the same with `{rowName}`. Each has its own source text, so one answer starts one walk.
+`records-walk/answer/panels` and `records-walk/answer/rows` (core only; the rows are built in the untimed setup) set
+the source and check every panel or row. A walk whose every copy writes the question's value to the survey costs
+N + 1 `surveyWrites` and as many conditions passes; one write per walk costs 2.
 
 ## The browser suites
 

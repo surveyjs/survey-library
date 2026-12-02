@@ -373,30 +373,32 @@ export var serbianStrings = {
   filterShowOneResult: "Prikaži 1 predmet",
   // [Auto-translated] "Show results"
   filterShowResults: "Prikaži rezultate",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Novi unapred podešen",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Novi filter unapred podešen",
   // [Auto-translated] "Preset name"
   filterPresetName: "Naziv unapred podešenog podeška",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Polja za filtriranje",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Filter izraz",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Unesite ime unapred podešenog podešavanja.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Preset sa ovim imenom već postoji.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Dodajte bar jedan uslov.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Izaberite bar jedno polje po kojem želite da filtrirate.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Unesite izraz.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Izraz nije važeći.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Prebaci na izraz",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Prebaci na polja",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Koristite izraz",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Izaberite polja",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Ovde unesite izraz...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Izmeni unapred podešenu postavku",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Izmeni filter unapred podešenu postavku",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Obriši",
   // [Auto-translated] "Add New..."

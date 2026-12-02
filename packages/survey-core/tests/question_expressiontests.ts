@@ -1660,6 +1660,172 @@ describe("Question triggers: the survey walks only the questions that have them"
     expect(survey.getValue("q2"), "q2 after the removed current question").toBe("second");
   });
 });
+describe("Question triggers: a matrix or dynamic panel runs only the nested questions that have them", () => {
+  const spyRunTriggers = () => vi.spyOn(Question.prototype, "runTriggers");
+  const nestedCalls = (spy: any): Array<Question> => (spy.mock.contexts as Array<Question>).filter(q => !!q.parentQuestion);
+  const countNestedCalls = (survey: SurveyModel, name: string, value: any): number => {
+    const spy = spyRunTriggers();
+    try {
+      survey.setValue(name, value);
+      return nestedCalls(spy).length;
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  const columns = [{ name: "col1", cellType: "text" }, { name: "col2", cellType: "dropdown", choices: [1, 2] }];
+  const cellQuestion = (matrix: QuestionMatrixDynamicModel, rowIndex: number, colName: string): Question =>
+    matrix.visibleRows[rowIndex].getQuestionByColumnName(colName);
+
+  test("a value change does not visit the cell and panel questions that have no triggers", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "text", name: "a" },
+        { type: "matrixdynamic", name: "m", rowCount: 3, columns: columns },
+        { type: "paneldynamic", name: "pd", panelCount: 3, templateElements: [{ type: "text", name: "p1" }, { type: "text", name: "p2" }] }]
+    });
+    (<QuestionMatrixDynamicModel>survey.getQuestionByName("m")).visibleRows;
+    expect(countNestedCalls(survey, "a", 1), "no nested question has a trigger").toBe(0);
+    expect(countNestedCalls(survey, "a", 2), "the second change").toBe(0);
+  });
+  test("a column's setValueIf, setValueExpression and resetValueIf run in every row", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "text", name: "a" },
+        { type: "matrixdynamic", name: "m", rowCount: 3, columns: [
+          { name: "byIf", cellType: "text", setValueIf: "{a} = 1", setValueExpression: "'if-set'" },
+          { name: "byExpr", cellType: "text", setValueExpression: "{a} + 10" },
+          { name: "reset", cellType: "text", resetValueIf: "{a} = 2" },
+          { name: "plain", cellType: "text" }] }]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    matrix.visibleRows.forEach(row => row.getQuestionByColumnName("reset").value = "v");
+    survey.setValue("a", 1);
+    for (let i = 0; i < 3; i++) {
+      expect(cellQuestion(matrix, i, "byIf").value, "setValueIf, row " + i).toBe("if-set");
+      expect(cellQuestion(matrix, i, "byExpr").value, "setValueExpression, row " + i).toBe(11);
+      expect(cellQuestion(matrix, i, "reset").value, "resetValueIf not yet, row " + i).toBe("v");
+    }
+    survey.setValue("a", 2);
+    for (let i = 0; i < 3; i++) {
+      expect(cellQuestion(matrix, i, "byExpr").value, "setValueExpression again, row " + i).toBe(12);
+      expect(cellQuestion(matrix, i, "reset").isEmpty(), "resetValueIf, row " + i).toBe(true);
+    }
+  });
+  test("a dynamic panel template question's triggers run in every panel", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "text", name: "a" },
+        { type: "paneldynamic", name: "pd", panelCount: 3, templateElements: [
+          { type: "text", name: "byIf", setValueIf: "{a} = 1", setValueExpression: "'if-set'" },
+          { type: "text", name: "byExpr", setValueExpression: "{a} + 10" },
+          { type: "text", name: "reset", resetValueIf: "{a} = 2" },
+          { type: "text", name: "plain" }] }]
+    });
+    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    panel.panels.forEach(p => p.getQuestionByName("reset").value = "v");
+    survey.setValue("a", 1);
+    panel.panels.forEach((p, i) => {
+      expect(p.getQuestionByName("byIf").value, "setValueIf, panel " + i).toBe("if-set");
+      expect(p.getQuestionByName("byExpr").value, "setValueExpression, panel " + i).toBe(11);
+      expect(p.getQuestionByName("reset").value, "resetValueIf not yet, panel " + i).toBe("v");
+    });
+    survey.setValue("a", 2);
+    panel.panels.forEach((p, i) => {
+      expect(p.getQuestionByName("byExpr").value, "setValueExpression again, panel " + i).toBe(12);
+      expect(p.getQuestionByName("reset").isEmpty(), "resetValueIf, panel " + i).toBe(true);
+    });
+  });
+  test("triggers added at runtime to a column, a cell or a panel question run on the next change", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "text", name: "a" },
+        { type: "matrixdynamic", name: "m", rowCount: 2, columns: columns },
+        { type: "paneldynamic", name: "pd", panelCount: 2, templateElements: [{ type: "text", name: "p1" }, { type: "text", name: "p2" }] }]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    matrix.visibleRows;
+    // The first changes find no trigger, so every nested question already knows it has none
+    survey.setValue("a", 0);
+    survey.setValue("a", 1);
+    matrix.getColumnByName("col1").setValueExpression = "{a} + 10";
+    survey.setValue("a", 2);
+    expect(cellQuestion(matrix, 0, "col1").value, "column, row 0").toBe(12);
+    expect(cellQuestion(matrix, 1, "col1").value, "column, row 1").toBe(12);
+    cellQuestion(matrix, 1, "col2").setValueExpression = "{a} - 1";
+    survey.setValue("a", 3);
+    expect(cellQuestion(matrix, 1, "col2").value, "a cell set directly").toBe(2);
+    expect(cellQuestion(matrix, 0, "col2").isEmpty(), "the other row's cell").toBe(true);
+    cellQuestion(matrix, 0, "col2").fromJSON({ name: "col2", setValueIf: "{a} = 4", setValueExpression: "1" });
+    survey.setValue("a", 4);
+    expect(cellQuestion(matrix, 0, "col2").value, "a cell loaded from JSON").toBe(1);
+    panel.panels[1].getQuestionByName("p2").resetValueIf = "{a} = 5";
+    panel.panels[1].getQuestionByName("p2").value = "v";
+    survey.setValue("a", 5);
+    expect(panel.panels[1].getQuestionByName("p2").isEmpty(), "a panel question").toBe(true);
+  });
+  test("a trigger set on a cell in onMatrixCellCreated runs", () => {
+    const survey = new SurveyModel();
+    survey.onMatrixCellCreated.add((_, options) => {
+      if (options.columnName === "col1") {
+        options.cellQuestion.setValueExpression = "{a} + 10";
+      }
+    });
+    survey.fromJSON({
+      elements: [{ type: "text", name: "a" }, { type: "matrixdynamic", name: "m", rowCount: 2, columns: columns }]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    matrix.visibleRows;
+    survey.setValue("a", 1);
+    expect(cellQuestion(matrix, 0, "col1").value, "row 0").toBe(11);
+    expect(cellQuestion(matrix, 1, "col1").value, "row 1").toBe(11);
+  });
+  test("triggers removed at runtime from a column or a panel question are no longer visited", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "text", name: "a" },
+        { type: "matrixdynamic", name: "m", rowCount: 2, columns: [{ name: "col1", cellType: "text", setValueExpression: "{a} + 10" }] },
+        { type: "paneldynamic", name: "pd", panelCount: 1, templateElements: [{ type: "text", name: "p1", setValueExpression: "{a} + 20" }] }]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    matrix.visibleRows;
+    survey.setValue("a", 1);
+    expect(cellQuestion(matrix, 1, "col1").value, "the column trigger ran").toBe(11);
+    expect(panel.panels[0].getQuestionByName("p1").value, "the panel question trigger ran").toBe(21);
+    matrix.getColumnByName("col1").setValueExpression = "";
+    panel.panels[0].getQuestionByName("p1").setValueExpression = "";
+    expect(countNestedCalls(survey, "a", 2), "no trigger left").toBe(0);
+    expect(cellQuestion(matrix, 0, "col1").value, "the cell keeps its value").toBe(11);
+    expect(panel.panels[0].getQuestionByName("p1").value, "the panel question keeps its value").toBe(21);
+  });
+  test("a matrix inside a dynamic panel still runs its column triggers", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "text", name: "a" },
+        { type: "paneldynamic", name: "pd", panelCount: 2, templateElements: [
+          { type: "matrixdynamic", name: "m", rowCount: 2, columns: [{ name: "col1", cellType: "text", setValueExpression: "{a} + 10" }] }] }]
+    });
+    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    panel.panels.forEach(p => (<QuestionMatrixDynamicModel>p.getQuestionByName("m")).visibleRows);
+    survey.setValue("a", 1);
+    panel.panels.forEach((p, i) => {
+      const matrix = <QuestionMatrixDynamicModel>p.getQuestionByName("m");
+      expect(cellQuestion(matrix, 0, "col1").value, "panel " + i + ", row 0").toBe(11);
+      expect(cellQuestion(matrix, 1, "col1").value, "panel " + i + ", row 1").toBe(11);
+    });
+  });
+  test("a question moved into a survey whose property defaults give it a trigger runs it", () => {
+    const source = new SurveyModel({ elements: [{ type: "comment", name: "q" }] });
+    const q = <Question>source.getQuestionByName("q");
+    source.setValue("a", 0);
+    expect(q.canRunTriggers(), "no trigger in the first survey").toBe(false);
+    const target = new SurveyModel({ elements: [{ type: "text", name: "a" }] }, { propertyDefaults: { comment: { setValueExpression: "{a} + 10" } } });
+    try {
+      source.pages[0].removeElement(q);
+      target.pages[0].addElement(q);
+      target.setValue("a", 1);
+      expect(q.value, "the default setValueExpression runs").toBe(11);
+    } finally {
+      target.dispose();
+      source.dispose();
+    }
+  });
+});
 describe("Expression question: custom functions that read element state", () => {
   const registerRowShown = (): void => {
     FunctionFactory.Instance.register("rowShown", function (this: any) {
@@ -1765,9 +1931,27 @@ describe("Expression question: custom functions that read element state", () => 
       survey.setValue("x", 1);
       expect(survey.getQuestionByName("q1").isVisible, "q1 is visible").toBe(true);
       expect(survey.getValue("e"), "e").toBe(1);
-      expect(counts, "evaluations after x = 1: the change of e requests one more pass").toEqual({ e: 2 });
+      expect(counts, "evaluations after x = 1: the rerun that e requests does not run e").toEqual({ e: 1 });
     } finally {
       FunctionFactory.Instance.unregister("loadCount");
     }
+  });
+});
+
+describe("Expression question: a NaN result is not a change", () => {
+  test("An expression question that gives NaN does not run extra conditions passes", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "text", name: "a" }, { type: "expression", name: "exp", expression: "{a} * 1" }]
+    });
+    survey.data = { a: "abc" };
+    // A text times 1 is NaN, and NaN is stored as an empty value
+    const exp = <QuestionExpressionModel>survey.getQuestionByName("exp");
+    expect(exp.isEmpty(), "the NaN result is empty").toBe(true);
+    survey.setValue("a", "abcd");
+    const runs = vi.spyOn(<any>survey, "runConditionsCore");
+    survey.setValue("a", "abcde");
+    expect(runs, "one pass when the value stays NaN").toHaveBeenCalledTimes(1);
+    expect(exp.isEmpty(), "the result is still empty").toBe(true);
+    runs.mockRestore();
   });
 });

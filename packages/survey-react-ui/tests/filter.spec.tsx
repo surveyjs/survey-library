@@ -145,7 +145,7 @@ describe("SurveyQuestionFilter", () => {
     const section = container.querySelector(".sd-filter-modal__section[role='group']");
     expect(!!section && section.querySelector("#" + section.getAttribute("aria-labelledby")).textContent, "#4b: the section is named by its title").toBe("Filter Presets");
     // A drawn action bar shows a change of its actions' visibility in a microtask (initResponsivityManager).
-    await act(async () => { holder.modal.togglePreset(q.getPresetByName("raw")); });
+    await act(async () => { holder.modal.togglePreset(q.getPreset("raw")); });
     const expression = container.querySelector(".sd-filter-modal__expression");
     expect([container.textContent.indexOf("Edit Selected...") > -1, !!container.querySelector(".sd-filter-modal__preset.sd-action--active")], "#4c").toEqual([true, true]);
     expect([expression.querySelector(".sd-filter-modal__section-title").textContent, expression.querySelector(".sd-filter-modal__expression-text").textContent,

@@ -14,7 +14,7 @@ import { normalizeTextForSearch } from "../helpers";
 export interface IFilterModalOwner {
   visiblePresets: Array<FilterPreset>;
   showPresets: boolean;
-  getPresetByName(name: string): FilterPreset;
+  getPreset(name: string): FilterPreset;
   searchCss: { root: string, control: string };
   canEditConditionsInUI: boolean;
   cssClasses: any;
@@ -26,7 +26,7 @@ export interface IFilterModalOwner {
   applyFilterState(state: IFilterState): void;
   createModalEditor(onFieldChanged: () => void): FilterConditionsEditor;
   canAddPresets: boolean;
-  getEditablePresets(): Array<FilterPreset>;
+  canEditPreset(preset: FilterPreset): boolean;
   showPresetDialog(modal: FilterModal, isEdit: boolean): void;
   getLocale(): string;
 }
@@ -244,7 +244,7 @@ export class FilterModal extends Base {
     return !!preset ? preset.title : "";
   }
   private getBufferPreset(): FilterPreset {
-    return this.owner.getPresetByName(this.selectedPreset);
+    return this.owner.getPreset(this.selectedPreset);
   }
   // The first edit of a field turns the buffer's preset off and drops the control's own text: from then
   // on the fields are the filter.
@@ -287,8 +287,9 @@ export class FilterModal extends Base {
     });
   }
   // The pills that are on, the ones Search in Filters finds; Add New where presets may be added, Edit
-  // Selected - and Edit... at a preset's text - while the preset picked may be changed; none of them in
-  // the designer, while the presets are hidden or while the search looks.
+  // Selected - and Edit... at a preset's text - while the preset picked may be changed (not one that may
+  // only be deleted: Edit Preset would show it read-only); none of them in the designer, while the
+  // presets are hidden or while the search looks.
   private updatePresetChips(): void {
     const text = normalizeTextForSearch((this.filterText || "").trim());
     this.getPresetChips().forEach((chip: Action): void => {
@@ -299,7 +300,7 @@ export class FilterModal extends Base {
     });
     const isEditable = !this.isReadOnly && this.owner.showPresets;
     const picked = !!this.selectedPreset ? this.getBufferPreset() : undefined;
-    const canEdit = isEditable && !!picked && this.owner.getEditablePresets().indexOf(picked) > -1;
+    const canEdit = isEditable && !!picked && this.owner.canEditPreset(picked);
     this.addPresetAction.visible = isEditable && this.owner.canAddPresets && !text;
     this.editPresetAction.visible = canEdit && !text;
     this.editExpressionAction.visible = canEdit;

@@ -373,30 +373,32 @@ export var basqueSurveyStrings = {
   filterShowOneResult: "Erakutsi 1 elementu",
   // [Auto-translated] "Show results"
   filterShowResults: "Emaitzak erakutsi",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Aurrezarpen berria",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Iragazki Aurrezarpen Berria",
   // [Auto-translated] "Preset name"
   filterPresetName: "Aurrez ezarritako izena",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Iragazi beharreko eremuak",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Iragazki adierazpena",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Sartu aurrez ezarritako izen bat.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Izen horrekin aurrezarpen bat dagoeneko existitzen da.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Gutxienez baldintza bat gehitu.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Hautatu gutxienez iragazi nahi duzun eremu bat.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Sartu adierazpen bat.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Adierazpena ez da baliozkoa.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Aldatu Adierazpenera",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Aldatu Eremuetara",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Erabili adierazpen bat",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Hautatu Eremuak",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Idatzi adierazpen bat hemen...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Editatu Aurrezarpena",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Iragazki Aurrezarpena Editatu",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Ezabatu",
   // [Auto-translated] "Add New..."

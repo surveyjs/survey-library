@@ -373,30 +373,32 @@ export var urduSurveyStrings = {
   filterShowOneResult: "1 آئٹم دکھائیں",
   // [Auto-translated] "Show results"
   filterShowResults: "نتائج دکھائیں",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "نیا پری سیٹ",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "نیا فلٹر پری سیٹ",
   // [Auto-translated] "Preset name"
   filterPresetName: "پری سیٹ نام",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "فلٹر کرنے کے لیے فیلڈز",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "فلٹر اظہار",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "ایک پری سیٹ نام درج کریں۔",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "اس نام کا ایک پری سیٹ پہلے سے موجود ہے۔",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "کم از کم ایک شرط شامل کریں۔",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "فلٹر کرنے کے لیے کم از کم ایک فیلڈ منتخب کریں۔",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "ایک اظہار داخل کریں۔",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "اظہار درست نہیں ہے۔",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "ایکسپریشن پر سوئچ کریں",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "فیلڈز پر سوئچ کریں",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "ایکسپریشن استعمال کریں",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "فیلڈز منتخب کریں",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "یہاں ایک اظہار ٹائپ کریں...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "پری سیٹ میں ترمیم کریں",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "فلٹر پری سیٹ میں ترمیم کریں",
   // [Auto-translated] "Delete"
   filterDeletePreset: "حذف کریں",
   // [Auto-translated] "Add New..."

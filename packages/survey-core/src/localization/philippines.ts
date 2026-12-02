@@ -373,30 +373,32 @@ export var philippinesStrings = {
   filterShowOneResult: "Ipakita ang 1 item",
   // [Auto-translated] "Show results"
   filterShowResults: "Ipakita ang mga resulta",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Bagong Preset",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Bagong Filter Preset",
   // [Auto-translated] "Preset name"
   filterPresetName: "Pangalan ng preset",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Mga patlang na i-filter",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "I-filter ang ekspresyon",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Ilagay ang isang preset na pangalan.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "May preset na may ganitong pangalan na.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Magdagdag ng kahit isang kondisyon.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Pumili ng hindi bababa sa isang field para i-filter.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Ipasok ang isang ekspresyon.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Hindi wasto ang ekspresyon.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Lumipat sa Expression",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Lumipat sa Fields",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Gumamit ng Ekspresyon",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Piliin ang mga Field",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Mag-type ng ekspresyon dito...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "I-edit ang Preset",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "I-edit ang Filter Preset",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Tanggalin",
   // [Auto-translated] "Add New..."

@@ -373,30 +373,32 @@ export var icelandicSurveyStrings = {
   filterShowOneResult: "Sýna 1 atriði",
   // [Auto-translated] "Show results"
   filterShowResults: "Niðurstöður sýna",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Ný forstilling",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Ný síuforstilling",
   // [Auto-translated] "Preset name"
   filterPresetName: "Forstillt nafn",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Reitir til að sía eftir",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Síunartjáning",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Sláðu inn fyrirfram ákveðið nafn.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Forstilling með þessu nafni er þegar til.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Bættu við að minnsta kosti einu skilyrði.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Veldu að minnsta kosti einn reit til að sía eftir.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Sláðu inn tjáningu.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Tjáningin er ekki gild.",
-  // [Auto-translated] "Switch to Expression"
-  filterEditAsText: "Skipta yfir í Expression",
-  // [Auto-translated] "Switch to Fields"
-  filterEditAsFields: "Skipta yfir í reiti",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Notaðu tjáning",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Veldu reiti",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Sláðu inn orðatiltæki hér...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Breyta forstillingu",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Breyta foruppsetningu á síu",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Eyða",
   // [Auto-translated] "Add New..."

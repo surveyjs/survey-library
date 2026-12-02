@@ -865,7 +865,8 @@ export var defaultCss = {
     cleanButtonIconId: "icon-cancel-24x24",
     calendarButtonIconId: "icon-calendar-24x24",
     list: {
-      ...defaultSelectListCss
+      ...defaultSelectListCss,
+      root: defaultSelectListCss.root + " sv-datetime__time-list"
     },
   },
   comment: {

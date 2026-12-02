@@ -348,6 +348,7 @@
 }
 
 .sv-datetime__time > .sv-list__container,
+.sv-datetime__time > .sv-datetime__time-list,
 .sv-datetime__time > .sv-time-sections {
   position: absolute;
   inset: 0;
@@ -357,7 +358,8 @@
   overflow: hidden;
 }
 
-.sv-datetime__time > .sv-list__container {
+.sv-datetime__time > .sv-list__container,
+.sv-datetime__time > .sv-datetime__time-list {
   flex-direction: column;
 }
 
@@ -398,6 +400,7 @@
 }
 
 .sv-popup--sheet .sv-datetime__time > .sv-list__container,
+.sv-popup--sheet .sv-datetime__time > .sv-datetime__time-list,
 .sv-popup--sheet .sv-datetime__time > .sv-time-sections {
   position: static;
   inset: auto;

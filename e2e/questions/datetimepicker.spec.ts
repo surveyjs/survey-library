@@ -2,7 +2,8 @@ import { frameworks, url, initSurvey, loadSurveyLocales, resizeToDesktop, resize
 import {
   calendarButton, calendarDay, calendarRoot, calendarTitle, calendarTitleButton, clearButton, confirmCalendar,
   dateField, dateInput, fixCalendarToday, getDateValue, monthListOffset, navButton, openCalendar,
-  popupContainer, rangeQuestion, scrollMonthList, showRangeMonth, singleDateQuestion, todayMonthKey,
+  popupContainer, rangeQuestion, scrollMonthList, showRangeMonth, singleDateQuestion, timeButton, timeOption,
+  timeQuestion, timeSectionOption, dateTimeQuestion, todayMonthKey,
   waitForMonthList, yearRangeTitle
 } from "../datetimepickerHelper";
 
@@ -666,6 +667,53 @@ frameworks.forEach((framework) => {
       await openCalendar(page);
       await expect(page.locator(".sv-popup--sheet")).toHaveCount(0);
       await expect(calendarTitle(page)).toHaveText("November 2026");
+    });
+
+    test("selects a time from the list and keeps the popup until Apply", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion());
+      await timeButton(page).click();
+      await expect(timeOption(page, "10:00")).toBeVisible();
+      await timeOption(page, "10:00").click();
+      expect(await getDateValue(page)).toBe("10:00");
+      await expect(dateInput(page)).toHaveValue("10:00");
+      await expect(popupContainer(page)).toBeVisible();
+      await confirmCalendar(page);
+      expect(await getDateValue(page)).toBe("10:00");
+    });
+
+    test("selects a time from hour and minute columns", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({ timeView: "multiSection" }));
+      await timeButton(page).click();
+      await timeSectionOption(page, "hours", "10").click();
+      await timeSectionOption(page, "minutes", "00").click();
+      expect(await getDateValue(page)).toBe("10:00");
+      await expect(dateInput(page)).toHaveValue("10:00");
+      await confirmCalendar(page);
+    });
+
+    test("selects a day and a time in one popup", async ({ page }) => {
+      await initSurvey(page, framework, dateTimeQuestion());
+      await openCalendar(page);
+      await calendarDay(page, "9").click();
+      expect(await getDateValue(page)).toBeFalsy();
+      await timeOption(page, "10:00").click();
+      expect(await getDateValue(page)).toBe("2026-11-09T10:00");
+      await expect(dateInput(page)).toHaveValue("11/09/2026 10:00");
+      await expect(popupContainer(page)).toBeVisible();
+      await confirmCalendar(page);
+    });
+
+    test("selects a time range from each field", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({ range: true, title: "Hours" }));
+      await timeButton(page).nth(0).click();
+      await timeOption(page, "09:00").click();
+      await confirmCalendar(page);
+      await timeButton(page).nth(1).click();
+      await timeOption(page, "11:00").click();
+      await confirmCalendar(page);
+      expect(await getDateValue(page)).toEqual(["09:00", "11:00"]);
+      await expect(dateInput(page).nth(0)).toHaveValue("09:00");
+      await expect(dateInput(page).nth(1)).toHaveValue("11:00");
     });
 
     test("places the mobile title before the close button", async ({ page }) => {

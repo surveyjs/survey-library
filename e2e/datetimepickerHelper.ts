@@ -20,6 +20,10 @@ export function calendarButton(page: Page): Locator {
   return page.getByRole("button", { name: "Open calendar" });
 }
 
+export function timeButton(page: Page): Locator {
+  return page.getByRole("button", { name: "Select time" });
+}
+
 export function clearButton(page: Page): Locator {
   return page.getByRole("button", { name: "Clear", exact: true });
 }
@@ -83,6 +87,36 @@ export function singleDateQuestion(props: any = {}): any {
     showQuestionNumbers: false,
     elements: [Object.assign({ type: "datetimepicker", name: "date", title: "Date" }, props)]
   };
+}
+
+export function timeQuestion(props: any = {}): any {
+  return singleDateQuestion(Object.assign({
+    title: "Time",
+    pickerType: "time",
+    timeView: "list",
+    timePattern: "HH:MM",
+    min: "09:00",
+    max: "12:00",
+    step: 60
+  }, props));
+}
+
+export function dateTimeQuestion(props: any = {}): any {
+  return singleDateQuestion(Object.assign({
+    title: "Date and time",
+    pickerType: "dateTime",
+    timeView: "list",
+    timePattern: "HH:MM",
+    step: 60
+  }, props));
+}
+
+export function timeOption(page: Page, text: string): Locator {
+  return popupContainer(page).locator(".sd-selectlist__item").filter({ hasText: new RegExp("^" + text + "$") });
+}
+
+export function timeSectionOption(page: Page, section: string, text: string): Locator {
+  return popupContainer(page).locator("[aria-label='" + section + "'] [role='option']").filter({ hasText: new RegExp("^" + text + "$") });
 }
 
 export function rangeQuestion(props: any = {}): any {

@@ -1,6 +1,6 @@
-import { frameworks, url, initSurvey, compareScreenshot, resetFocusToBody, baseTest as test, expect } from "../e2e/helper";
+import { frameworks, url, initSurvey, compareScreenshot, resetFocusToBody, resizeToMobile, baseTest as test, expect } from "../e2e/helper";
 import type { Locator, Page } from "@playwright/test";
-import { fixCalendarToday, rangeQuestion, singleDateQuestion } from "../e2e/datetimepickerHelper";
+import { calendarDay, dateTimeQuestion, fixCalendarToday, openCalendar, popupContainer, rangeQuestion, singleDateQuestion, timeButton, timeOption, timeQuestion, timeSectionOption } from "../e2e/datetimepickerHelper";
 
 const title = "datetimepicker Screenshot";
 
@@ -88,6 +88,77 @@ frameworks.forEach(framework => {
       });
       await expect(page.locator(".sd-error__item").filter({ hasText: "Too early" })).toBeVisible();
       await shoot(page, ".sd-question", "datetimepicker-error.png");
+    });
+
+    test("Check time list", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion());
+      await timeButton(page).click();
+      await timeOption(page, "10:00").click();
+      await expect(timeOption(page, "10:00")).toHaveClass(/sd-selectlist__item--selected/);
+      await shoot(page, popupContainer(page).locator(".sv-popup__content"), "datetimepicker-time-list-selected.png");
+    });
+
+    test("Check time columns", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({ timeView: "multiSection" }));
+      await timeButton(page).click();
+      await timeSectionOption(page, "hours", "10").click();
+      await timeSectionOption(page, "minutes", "00").click();
+      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(/sv-time-sections__item--selected/);
+      await expect(timeSectionOption(page, "minutes", "00")).toHaveClass(/sv-time-sections__item--selected/);
+      await shoot(page, popupContainer(page).locator(".sv-popup__content"), "datetimepicker-time-sections-selected.png");
+    });
+
+    test("Check date and time", async ({ page }) => {
+      await initSurvey(page, framework, dateTimeQuestion());
+      await openCalendar(page);
+      await calendarDay(page, "9").click();
+      await timeOption(page, "10:00").click();
+      await page.mouse.move(0, 0);
+      await expect(calendarDay(page, "9")).toHaveClass(/sv-calendar__day--selected/);
+      await expect(timeOption(page, "10:00")).toHaveClass(/sd-selectlist__item--selected/);
+      await shoot(page, popupContainer(page).locator(".sv-popup__content"), "datetimepicker-datetime-selected.png");
+    });
+
+    test("Check mobile time list", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({ title: "Time", description: "Pick an hour." }));
+      await resizeToMobile(page);
+      await timeButton(page).click();
+      const sheet = page.locator(".sv-popup--sheet");
+      await timeOption(page, "10:00").click();
+      await expect(timeOption(page, "10:00")).toHaveClass(/sd-selectlist__item--selected/);
+      await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-time-list-mobile.png");
+    });
+
+    test("Check mobile time columns", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({ timeView: "multiSection", title: "Time", description: "Pick an hour." }));
+      await resizeToMobile(page);
+      await timeButton(page).click();
+      const sheet = page.locator(".sv-popup--sheet");
+      await timeSectionOption(page, "hours", "10").click();
+      await timeSectionOption(page, "minutes", "00").click();
+      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(/sv-time-sections__item--selected/);
+      await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-time-sections-mobile.png");
+    });
+
+    test("Check mobile date and time", async ({ page }) => {
+      await initSurvey(page, framework, dateTimeQuestion({ title: "Date and time", description: "Pick a day and an hour." }));
+      await resizeToMobile(page);
+      await openCalendar(page);
+      const sheet = page.locator(".sv-popup--sheet");
+      await calendarDay(page, "9").click();
+      await timeOption(page, "10:00").click();
+      await expect(calendarDay(page, "9")).toHaveClass(/sv-calendar__day--selected/);
+      await expect(timeOption(page, "10:00")).toHaveClass(/sd-selectlist__item--selected/);
+      await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-datetime-mobile.png");
+    });
+
+    test("Check mobile sheet header", async ({ page }) => {
+      await initSurvey(page, framework, singleDateQuestion({ title: "Appointment date and time for the visit" }));
+      await resizeToMobile(page);
+      await openCalendar(page);
+      const header = page.locator(".sv-popup--sheet .sv-popup__body-header");
+      await expect(header.locator(".sv-popup__close-button")).toBeVisible();
+      await shoot(page, header, "datetimepicker-mobile-header.png");
     });
   });
 });

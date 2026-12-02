@@ -93,8 +93,8 @@ export class PopupContainer extends SurveyElementBase<any, any> {
     }
   }
   renderContainer(popupBaseViewModel: PopupBaseViewModel): React.JSX.Element {
-    const headerPopup = popupBaseViewModel.showHeader ? this.renderHeaderPopup(popupBaseViewModel) : null;
-    const headerContent = !!popupBaseViewModel.title ? this.renderHeaderContent() : null;
+    const headerPopup = popupBaseViewModel.showHeader && !popupBaseViewModel.showCloseButton ? this.renderHeaderPopup(popupBaseViewModel) : null;
+    const headerContent = !!popupBaseViewModel.title || popupBaseViewModel.showCloseButton ? this.renderHeaderContent() : null;
     const content = this.renderContent();
     const footerContent = popupBaseViewModel.showFooter ? this.renderFooter(this.model) : null;
     return (
@@ -123,8 +123,11 @@ export class PopupContainer extends SurveyElementBase<any, any> {
     );
   }
   renderHeaderContent(): React.JSX.Element {
+    const title = !!this.model.title ? <div className="sv-popup__body-header-title">{this.model.title}</div> : null;
     const description = !!this.model.description ? <div className="sv-popup__body-header-description">{this.model.description}</div> : null;
-    return <div className="sv-popup__body-header"><div className="sv-popup__body-header-title">{this.model.title}</div>{description}</div>;
+    const text = !!title || !!description ? <div className="sv-popup__body-header-text">{title}{description}</div> : null;
+    const closeButton = this.model.showCloseButton ? this.renderHeaderPopup(this.model) : null;
+    return <div className="sv-popup__body-header">{text}{closeButton}</div>;
   }
   renderContent(): React.JSX.Element {
     const contentComponent = ReactElementFactory.Instance.createElement(

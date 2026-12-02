@@ -234,10 +234,38 @@ sv-popup {
 
 .sv-popup__body-header {
   display: flex;
-  flex-direction: column;
-  gap: var(--sjs2-spacing-x050);
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--sjs2-spacing-x100);
   @include sjs2--typography--medium-strong;
   color: $foreground;
+}
+
+.sv-popup__body-header-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sjs2-spacing-x050);
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+}
+
+.sv-popup__body-header-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+// The button lives in the header row. The base rule's absolute offsets would pull it over the title.
+.sv-popup__body-header > .sv-popup__close-button {
+  position: static;
+  top: auto;
+  right: auto;
+  inset: auto;
+  z-index: auto;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
 }
 
 .sv-popup__body-header-description {
@@ -415,14 +443,8 @@ sv-popup {
 
   .sv-popup__body-header {
     padding: calc(var(--sjs2-spacing-x200) + var(--sjs2-spacing-x050)) var(--sjs2-spacing-x200);
-    padding-inline-end: calc(var(--sjs2-spacing-x200) + var(--sjs2-size-x500));
   }
   .sv-popup__close-button {
-    top: var(--sjs2-spacing-x200);
-    // At the end of the header, where its padding-inline-end leaves room. inset-inline-start resets
-    // the base rule's right: in a right-to-left survey.
-    inset-inline-start: auto;
-    inset-inline-end: var(--sjs2-spacing-x200);
     box-sizing: border-box;
     width: var(--sjs2-size-x500);
     height: var(--sjs2-size-x500);

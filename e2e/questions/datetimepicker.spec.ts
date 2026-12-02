@@ -684,7 +684,8 @@ frameworks.forEach((framework) => {
 
       await calendarDay(page, "9").click();
       expect(await getDateValue(page)).toBe("2026-11-09");
-      await confirmCalendar(page);
+      await popupContainer(page).locator(".sv-popup__body-footer button").click();
+      await expect(popupContainer(page)).not.toBeVisible();
     });
   });
 });

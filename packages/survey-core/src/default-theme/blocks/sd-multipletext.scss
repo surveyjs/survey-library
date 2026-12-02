@@ -30,7 +30,6 @@
 }
 
 .sd-multipletext__cell {
-  min-width: 0;
   height: 100%;
 }
 
@@ -42,9 +41,20 @@
   display: flex;
   align-items: flex-start;
 }
+// The formbox label's percentage height grows the row. A stretched auto height
+// matches the input instead, and a normal min-content size keeps a title from
+// shrinking below its longest word while a word that cannot fit still wraps.
+.sd-multipletext__item-title.sd-formbox__label {
+  height: auto;
+  align-self: stretch;
+}
+.sd-multipletext__item-title .sv-string-viewer {
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
 .sd-multipletext__item {
   flex-grow: 1;
-  min-width: 0;
   display: flex;
   gap: var(--sjs2-spacing-x050);
 }

@@ -329,6 +329,7 @@ export class QuestionDateTimePickerModel extends Question {
         if ((this.isTime || this.isDateTime) && !!this.timeListValue)this.timeListValue.scrollToSelected();
       };
       this.popupModelValue.onVisibilityChanged.add((_, options: { isVisible: boolean }) => {
+        if (!!this.survey)this.processPopupVisiblilityChanged(this.popupModelValue, options.isVisible);
         if (options.isVisible) {
           this.updateMobileMode();
           if (this.isTime || this.isDateTime)this.updateTimeList(true);

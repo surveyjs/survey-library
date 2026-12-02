@@ -1395,6 +1395,25 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
   });
 
+  test("An open time popup closes when another popup opens", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "datetimepicker", name: "time", pickerType: "time", timeView: "list", timePattern: "HH:MM" },
+        { type: "dropdown", name: "drop", choices: ["a"] }
+      ]
+    });
+    const time = <QuestionDateTimePickerModel>survey.getQuestionByName("time");
+    const drop = <any>survey.getQuestionByName("drop");
+    time.popupModel.show();
+    expect(time.popupModel.isVisible).toBe(true);
+    drop.popupModel.show();
+    expect(drop.popupModel.isVisible).toBe(true);
+    expect(time.popupModel.isVisible).toBe(false);
+    time.popupModel.show();
+    expect(time.popupModel.isVisible).toBe(true);
+    expect(drop.popupModel.isVisible).toBe(false);
+  });
+
   test("Mobile time views close with Apply", () => {
     ["list", "multiSection"].forEach(timeView => {
       const q = createQuestion({ pickerType: "time", timeView: timeView, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });

@@ -52,14 +52,15 @@ export class QuestionDateTimePickerModel extends Question {
     this.setPropertyValue("maskSettings", this.createMaskSettings());
     this.calendarValue = new CalendarModel();
     this.calendarValue.onValueChanged.add((_, options) => {
-      if (this.isMobile) return;
       if (this.isDateTime) {
         this.updateTimeList();
         return;
       }
+      if (this.isMobile || !!this.popupModelValue?.isVisible) return;
       this.value = this.calendarToQuestionValue(options.value);
     });
     this.calendarValue.onRangeStartSelected.add((_, options) => {
+      if (!!this.popupModelValue?.isVisible) return;
       this._startInputValue = this.maskSettings.getMaskedValue(Helpers.convertDateToString(options.date));
       this._endInputValue = undefined;
       this.onRangeInputChanged();
@@ -343,7 +344,7 @@ export class QuestionDateTimePickerModel extends Question {
         if (!options.isVisible && !!this.timeListValue) {
           this.timeListValue.list.resetFocusedItem();
         }
-        if (!options.isVisible && this.discardPopupDraft && (this.isTime || this.isDateTime)) {
+        if (!options.isVisible && this.discardPopupDraft) {
           this.updateInputValue();
           this.updateCalendarValue();
         }
@@ -404,6 +405,14 @@ export class QuestionDateTimePickerModel extends Question {
     if (this.isMobile) {
       this.applyMobileSelection();
       return;
+    }
+    this.applyDateSelection();
+  }
+  private applyDateSelection(): void {
+    const next = this.calendarToQuestionValue(this.calendar.value);
+    if (next !== undefined) {
+      if (!Helpers.isTwoValueEquals(this.value, next))this.value = next;
+      this.discardPopupDraft = false;
     }
     if (!!this.popupModelValue && this.popupModelValue.isVisible)this.popupModelValue.hide();
   }

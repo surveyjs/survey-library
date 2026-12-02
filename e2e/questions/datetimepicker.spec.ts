@@ -37,9 +37,10 @@ frameworks.forEach((framework) => {
       await calendarDay(page, "9").click();
 
       await expect(popupContainer(page)).toBeVisible();
+      expect(await getDateValue(page)).toBeFalsy();
+      await confirmCalendar(page);
       expect(await getDateValue(page)).toBe("2026-11-09");
       await expect(dateInput(page)).toHaveValue("11/09/2026");
-      await confirmCalendar(page);
     });
 
     test("reopens on the selected day and its month", async ({ page }) => {
@@ -356,8 +357,9 @@ frameworks.forEach((framework) => {
       await calendarDay(page, "12", undefined, todayMonthKey).click();
       await calendarDay(page, "5", undefined, todayMonthKey).click();
 
-      expect(await getDateValue(page)).toEqual(["2026-11-05", "2026-11-12"]);
+      expect(await getDateValue(page)).toBeFalsy();
       await confirmCalendar(page);
+      expect(await getDateValue(page)).toEqual(["2026-11-05", "2026-11-12"]);
       await openCalendar(page);
       await expect(calendarDay(page, "5", undefined, todayMonthKey)).toHaveClass(/sv-calendar__day--range-start/);
       await expect(calendarDay(page, "12", undefined, todayMonthKey)).toHaveClass(/sv-calendar__day--range-end/);
@@ -382,8 +384,9 @@ frameworks.forEach((framework) => {
       await showRangeMonth(page, "May 2026");
       await calendarDay(page, "1", undefined, "2026-5").click();
 
-      expect(await getDateValue(page)).toEqual(["2026-04-30", "2026-06-01"]);
+      expect(await getDateValue(page)).toBeFalsy();
       await confirmCalendar(page);
+      expect(await getDateValue(page)).toEqual(["2026-04-30", "2026-06-01"]);
       await openCalendar(page);
       await expect(calendarDay(page, "30", undefined, "2026-3")).toHaveClass(/sv-calendar__day--range-start/);
       await expect(calendarDay(page, "15", undefined, "2026-4")).toHaveClass(/sv-calendar__day--in-range/);

@@ -627,10 +627,12 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.popupModel.showFooter).toBe(true);
     expect(apply.title).toBe("Apply");
     q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 20)));
-    expect(q.value).toBe("2026-11-20");
-    expect(q.inputValue).toBe("11/20/2026");
+    expect(q.value).toBe("2026-11-09");
+    expect(q.inputValue).toBe("11/09/2026");
     expect(q.popupModel.isVisible).toBe(true);
     apply.action();
+    expect(q.value).toBe("2026-11-20");
+    expect(q.inputValue).toBe("11/20/2026");
     expect(q.popupModel.isVisible).toBe(false);
   });
 
@@ -1103,15 +1105,18 @@ describe("QuestionDateTimePickerModel range", () => {
     q.value = ["2026-11-05", "2026-11-12"];
     q.togglePopup();
     q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 20)));
-    expect(q.startInputValue).toBe("11/20/2026");
-    expect(q.endInputValue).toBe("mm/dd/yyyy");
-    expect(q.isEmpty()).toBe(true);
+    expect(q.startInputValue).toBe("11/05/2026");
+    expect(q.endInputValue).toBe("11/12/2026");
+    expect(q.value).toEqual(["2026-11-05", "2026-11-12"]);
     expect(q.popupModel.isVisible).toBe(true);
     q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 3)));
+    expect(q.value).toEqual(["2026-11-05", "2026-11-12"]);
+    expect(q.popupModel.isVisible).toBe(true);
+    applyPopup(q);
     expect(q.value).toEqual(["2026-11-03", "2026-11-20"]);
     expect(q.startInputValue).toBe("11/03/2026");
     expect(q.endInputValue).toBe("11/20/2026");
-    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.popupModel.isVisible).toBe(false);
   });
 
   test("First click, close, open, second click", () => {
@@ -1121,16 +1126,18 @@ describe("QuestionDateTimePickerModel range", () => {
     q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 10)));
     q.togglePopup();
     expect(q.popupModel.isVisible).toBe(false);
-    expect(q.startInputValue).toBe("11/10/2026");
     expect(q.isEmpty()).toBe(true);
+    expect(q.startInputValue).toBe("mm/dd/yyyy");
 
-    q.calendar.setRangeStart(undefined);
     q.togglePopup();
-    expect(q.calendar.rangeStart.getTime()).toBe(d(2026, 11, 10).getTime());
-    expect(q.calendar.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+    expect(q.calendar.rangeStart).toBeUndefined();
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 10)));
     q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 15)));
-    expect(q.value).toEqual(["2026-11-10", "2026-11-15"]);
+    expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
+    applyPopup(q);
+    expect(q.value).toEqual(["2026-11-10", "2026-11-15"]);
   });
 
   test("Opening the popup with an edited start draft takes it as rangeStart", () => {
@@ -1348,8 +1355,10 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.value).toBe("2026-11-05");
     q.togglePopup();
     q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 7)));
-    expect(q.value).toBe("2026-11-07");
+    expect(q.value).toBe("2026-11-05");
     expect(q.popupModel.isVisible).toBe(true);
+    applyPopup(q);
+    expect(q.value).toBe("2026-11-07");
   });
 
   test("An open popup follows isMobile", () => {

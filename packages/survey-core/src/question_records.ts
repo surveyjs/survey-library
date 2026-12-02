@@ -6,9 +6,10 @@ import { HashTable, Helpers } from "./helpers";
 import { INestedElementInfo, IVerifyDataContext, NestedElementVisit, NestedWalkBuild, Question, QuestionItemValueGetterContext, QuestionValueGetterContext, ValidationContext, findInNestedWalk, getNestedElementQuestions } from "./question";
 import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
-import { getSettingsOfSurvey } from "./survey-settings";
+import { getRuntimeSettingsOfSurvey } from "./survey-settings";
 import { isFocusInsideOrIdle } from "./utils/focus-utils";
 import { DynamicDataList } from "./dynamic-data/dynamic-data-list";
+import { normalizeSort } from "./dynamic-data/dynamic-data-view";
 import { ArrayDynamicDataSource, hasFixedMembership, IArrayDynamicDataSourceOptions, isLocalSource, LocalDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { TextContextProcessor } from "./textPreProcessor";
@@ -16,7 +17,7 @@ import { SurveyError } from "./survey-error";
 import { KeyDuplicationError } from "./error";
 import {
   DynamicDataErrorOperation, DynamicDataFieldType, DynamicDataSourceMethod, IDynamicDataField, IDynamicDataListChange, IDynamicDataOwner,
-  ISortCriterion, IDynamicDataSource, SortDirection, IDynamicDataFilterSource
+  ISortCriterion, IDynamicDataSource, SortDirection, IDynamicDataFilterTarget
 } from "./dynamic-data/dynamic-data-interfaces";
 // For its side effect: the "sortcriterion" serializer class, which sortCriteria loads its items with.
 import "./records/records-sort-criterion";
@@ -127,7 +128,7 @@ const rebindableQuestionTypes = ["text", "comment", "dropdown", "checkbox", "rad
  * A base class for questions whose answers contain collections of records. Manages shared data, paging, and validation behavior.
  * @since 3.2.2
  */
-export abstract class QuestionRecordsModel extends Question implements IDynamicDataFilterSource {
+export abstract class QuestionRecordsModel extends Question implements IDynamicDataFilterTarget {
   private _dataList: DynamicDataList;
   private _paging: RecordsPagingController;
   private _pageValidation: RecordsPageValidation;
@@ -565,7 +566,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     this.recordCleanup.clearIncorrectValuesWithoutObjects();
   }
   protected abstract clearIncorrectValuesInObjects(): void;
-  // data.keepEmptyValues: the records are added and removed, never cleared by the respondent. An empty
+  // keepEmptyValues: the records are added and removed, never cleared by the respondent. An empty
   // list (the last row or panel removed, the records cleaned) removes the key, as without the setting.
   protected canKeepEmptyValue(): boolean {
     return false;
@@ -870,6 +871,20 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const visibleOnly = !this.isHiddenRecordInFilteredData();
     return this.collectRecordValues((func: (index: number, item: QuestionRecordItem) => void): void => this.forEachViewRecord(visibleOnly, func),
       (index: number, item: QuestionRecordItem, add: (value: any) => void): void => this.addFilteredRecordValue(index, item, add));
+  }
+  /**
+   * Returns the filter and sort criteria currently in effect for the question's records.
+   *
+   * The `filter` string uses `and` to combine [`filterExpression`](#filterExpression) with all active filters from [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) controls that target this question. The `sort` array contains copies of the current [`sortCriteria`](#sortCriteria) in priority order.
+   *
+   * A paged data source that applies filtering and sorting receives these settings in its read requests.
+   * @returns An object with `filter` and `sort` properties.`.
+   */
+  public getDataView(): { filter: string, sort: Array<ISortCriterion> } {
+    // It reads the list, not the mirror: the control filters are never mirrored.
+    const list = this.dataListValue;
+    if (!list) return { filter: "", sort: [] };
+    return { filter: list.sourceFilter, sort: normalizeSort(list.sort) };
   }
   // There is nothing to walk: without a view every record is in the value.
   protected isValueFilteredData(): boolean {
@@ -2148,6 +2163,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      does inside its write. */
   protected removeResolvedRecord(removal: IRecordRemoval): void {
     const pageIndex = !!this.dataListValue ? this.dataListValue.pageIndex : 0;
+    // Not copied: a copy is made only for a handler that calls getRecord (getRemovedRecord).
+    removal.record = this.getListRecordAt(removal.recordIndex);
     this.detachItem(removal);
     let isRefilled = false;
     this.runObjectsFollowingWrite((): void => {
@@ -2302,6 +2319,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
    * Default value: 0 (pagination is disabled)
    *
    * The effective page size is limited by the [`settings.maxPageSize`](https://surveyjs.io/form-library/documentation/api-reference/settings#maxPageSize) property.
+   *
+   * [Demo: Paging in Matrices](https://surveyjs.io/form-library/examples/paging-in-matrices/ (linkStyle))
+   *
+   * [Demo: Paging in Dynamic Panel](https://surveyjs.io/form-library/examples/paging-in-dynamic-panel/ (linkStyle))
    * @see pageIndex
    * @see pageCount
    * @since 3.2.2
@@ -2337,6 +2358,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   /**
    * Gets or sets the zero-based index of the current data page containing rows or panels. Set this property to switch between data pages.
+   *
+   * [Demo: Paging in Matrices](https://surveyjs.io/form-library/examples/paging-in-matrices/ (linkStyle))
+   *
+   * [Demo: Paging in Dynamic Panel](https://surveyjs.io/form-library/examples/paging-in-dynamic-panel/ (linkStyle))
    * @see pageSize
    * @see pageCount
    * @since 3.2.2
@@ -2345,6 +2370,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   public set pageIndex(val: number) { this.paging.pageIndex = val; }
   /**
    * Gets the number of data pages used to display rows or panels. Returns 1 when the question is empty or pagination is disabled.
+   *
+   * [Demo: Paging in Matrices](https://surveyjs.io/form-library/examples/paging-in-matrices/ (linkStyle))
+   *
+   * [Demo: Paging in Dynamic Panel](https://surveyjs.io/form-library/examples/paging-in-dynamic-panel/ (linkStyle))
    * @see pageSize
    * @see pageIndex
    * @since 3.2.2
@@ -2379,6 +2408,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
    * Assigning an array, adding or removing criteria, or changing an item's `field` or `direction` reapplies sorting. This property reflects the current sort, including changes made by respondents.
    *
    * Sorting changes the display order while preserving the record order in the question's `value`.
+   *
+   * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
+   *
+   * [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
    * @see sort
    * @see clearSort
    * @see allowSort
@@ -2392,6 +2425,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
    * Updates [`sortCriteria`](#sortCriteria) and applies sorting without validating the current data page. Available regardless of the [`allowSort`](#allowSort) and [`maxSortLevel`](#maxSortLevel) settings.
    *
    * When an array of sorting criteria is passed, it replaces all existing criteria, and the `direction` and `append` parameters are ignored.
+   *
+   * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
+   *
+   * [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
    * @param fieldOrCriteria A field name or an array of objects with a `field` name and an optional `direction` (`"asc"` or `"desc"`). Criteria are applied in array order; the default direction is `"asc"`.
    * @param direction The sort direction: `"asc"` (default) or `"desc"`. Applies when `fieldOrCriteria` is a field name.
    * @param append Pass `true` to preserve existing criteria and add the field as the last sorting level. If the field is already present, its direction is updated in place. Defaults to `false`, which replaces all existing criteria. Applies when `fieldOrCriteria` is a field name.
@@ -2404,6 +2441,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
    * Clears all sorting criteria and displays data in the original order.
    *
    * Equivalent to setting [`sortCriteria`](#sortCriteria) to an empty array.
+   *
+   * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
+   *
+   * [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
    * @see sort
    */
   public clearSort(): void { this.paging.clearSort(); }
@@ -2429,6 +2470,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
    * Sorting in code is available regardless of this property's value.
    *
    * In matrix questions, you can set an individual column's [`allowSort`](/form-library/documentation/api-reference/multi-select-matrix-column-values#allowSort) property to `false` to disable sorting by that column.
+   *
+   * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
+   *
+   * [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
    * @see maxSortLevel
    * @see sortCriteria
    * @see sort
@@ -2442,6 +2487,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
    * Each field defines a sorting level. Set this property to a value greater than 1 to enable sorting by multiple fields.
    *
    * This limit applies only to respondent sorting. You can specify more fields in code using [`sortCriteria`](#sortCriteria) or the [`sort()`](#sort) method.
+   *
+   * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
+   *
+   * [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
    * @see allowSort
    */
   public get maxSortLevel(): number {
@@ -2459,11 +2508,18 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   /* Whether the rendered column headers sort. The dynamic panel has no headers, so its sort bar is the only
      sort UI; the matrix's showSortBar "auto" shows the bar while this is false or a detail field is offered. */
   public get canSortByHeaders(): boolean { return false; }
-  /* A survey expression over the record values - the same language as visibleIf, with the record
-     fields as its variables. A record that does not satisfy it has no object; the question value
-     keeps every record. An empty string = no filter. It is not rowsVisibleIf / templateVisibleIf:
-     that one is a per-object expression with the object's context and stays the owner-visibility
-     layer. */
+  /**
+   * A pre-filter that records must satisfy to appear in the question's view.
+   *
+   * Default value: `""` (no filtering)
+   *
+   * Use [SurveyJS expression syntax](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to reference fields in the current record. For example, `{price} < 100` matches records with a price below 100.
+   *
+   * The view displays only records that match the filter, but the question's [`value`](#value) retains any nonmatching records it held before filtering.
+   *
+   * When a [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) control targets this question, this pre-filter is combined with the control's active filters using `and`. Use [`getDataView().filter`](#getDataView) to read the combined expression. Assign an empty string to `filterExpression` if you want to clear the pre-filter.
+   * @see getDataView
+   */
   public get filterExpression(): string { return this.paging.filterExpression; }
   public set filterExpression(val: string) { this.paging.filterExpression = val; }
   /* The entrance a Filter Control bound to this question writes through. It is not filterExpression
@@ -2495,6 +2551,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   // The fields a Filter Control offers for the records: the matrix columns, the panel template's
   // questions. A records question with no fields of its own offers none.
   public getFilterFields(): Array<IDynamicDataFilterField> { return []; }
+  public hasRecordField(name: string): boolean { return false; }
   public refreshView(): void { this.paging.refreshView(); }
   /* The bar the renderers show: the pager under the records and the sort bar in the header. Created on
      its first read; the question keeps it current through updateRecordsBar(). */
@@ -3164,7 +3221,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      (onRecordsValueStored) and after it (onRecordsValueAssigned) - and update isAnswered there, after
      that work: the value is stored with updateIsAnswered = false, whatever the caller passed. */
   protected setQuestionValue(newValue: any, updateIsAnswered: boolean = true): void {
-    this.runRecordsOperation(this.valueAssignmentScope, (): void => this.setQuestionValueCore(newValue));
+    this.runOneDataWrite((): void => this.runRecordsOperation(this.valueAssignmentScope, (): void => this.setQuestionValueCore(newValue)));
+  }
+  protected setValueCore(newValue: any): void {
+    this.runOneDataWrite((): void => super.setValueCore(newValue));
   }
   // The objects follow the assignment inside it: their condition runs owe the expression-field pass (runOwedExpressionFields).
   private valueAssignmentScope: Scope = new Scope();
@@ -3308,8 +3368,80 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   // The values the objects' setValueExpression and resetValueIf compute are not edits (runComputedWrites).
   public runTriggers(name: string, value: any, keys?: any): void {
-    super.runTriggers(name, value, keys);
-    this.runComputedWrites((): void => { this.runTriggersInObjects(name, value, keys); });
+    this.runOneDataWrite((): void => {
+      // The question's own triggers do not run on its own write, as they do not inside its setNewValue (Question.runTriggers).
+      if (!this.owedWriteScope.isActive) super.runTriggers(name, value, keys);
+      this.runComputedWrites((): void => { this.runTriggersInObjects(name, value, keys); });
+    });
+  }
+  /* The question tells its data (the survey, or the record item that holds it) about its value once per operation:
+     an assignment of the value and a trigger walk. Each of them can write the value many times - the objects
+     normalize and write their records back, every setValueExpression of a walk writes one - and every write to the
+     survey is a conditions cycle with the triggers, onValueChanging, onValueChanged and auto-advance. Inside the
+     operation a write is owed; when the outermost one ends, however it ends, the question writes the value it holds
+     then, through the same path (setValueToData). Meanwhile expressions read the question, not the survey's hash
+     (SurveyValueGetterContext), so only a read of the hash - survey.getValue, survey.data, a record field no question
+     answers - sees the value from before the operation. A value another question shares is written at once: that
+     question follows the survey.
+     The conditions walk (runCondition) writes at once: a write inside the survey's pass starts no cycle of its own,
+     and the item handlers it fires (onMatrixCellValueChanged) may read the survey's value and assign it back.
+     A write that clears an answered question of an object goes at once too (answerClearScope) when the survey
+     validates on it (isValidatedOnValueChange): the survey checks that question for required, and only that question
+     of the object, while it writes. */
+  private dataWriteScope: Scope = new Scope();
+  private owedWriteScope: Scope = new Scope();
+  private answerClearScope: ValueScope<boolean> = new ValueScope<boolean>(false);
+  private owedDataWrite: { isOnExpression: boolean } = undefined;
+  private runOneDataWrite(func: () => void): void {
+    try {
+      this.dataWriteScope.run(func);
+    } finally {
+      if (!this.dataWriteScope.isActive)this.writeOwedValueToData();
+    }
+  }
+  protected setValueToData(newValue: any): void {
+    if (!this.dataWriteScope.isActive || this.answerClearScope.value || this.isValueSharedInSurvey()) {
+      // The value carries every write owed before it.
+      if (this.dataWriteScope.isActive)this.owedDataWrite = undefined;
+      super.setValueToData(newValue);
+      return;
+    }
+    // A write a setValueExpression, a resetValueIf or a default value expression made: the survey tells its handlers
+    // (options.reason) when every owed write was one.
+    const isOnExpression = this.isSurveySettingValueOnExpression();
+    this.owedDataWrite = { isOnExpression: isOnExpression && (!this.owedDataWrite || this.owedDataWrite.isOnExpression) };
+  }
+  /* The survey validates this question when its value is written (SurveyModel.validateOnValueChanging and
+     validateQuestionOnValueChanged): in the checkErrorsMode that check on a value change, or while it shows errors. */
+  private isValidatedOnValueChange(): boolean {
+    const survey = this.validationCallbacks;
+    if (!survey) return false;
+    return survey.isValidateOnValueChanged || survey.isValidateOnValueChanging || this.getAllErrors().length > 0;
+  }
+  private writeOwedValueToData(): void {
+    const owed = this.owedDataWrite;
+    if (!owed) return;
+    this.owedDataWrite = undefined;
+    if (this.isDisposed || !this.data || !this.canSetValueToSurvey()) return;
+    this.owedWriteScope.run((): void => {
+      if (!owed.isOnExpression) {
+        super.setValueToData(this.valueForSurvey);
+        return;
+      }
+      this.startSetValueOnExpression();
+      try {
+        super.setValueToData(this.valueForSurvey);
+      } finally {
+        this.finishSetValueOnExpression();
+      }
+    });
+  }
+  private isValueSharedInSurvey(): boolean {
+    return !!this.survey && this.getQuestionsSharingValue(this.getValueName()).some((question: IQuestion): boolean => question !== this);
+  }
+  private isSurveySettingValueOnExpression(): boolean {
+    const survey: any = this.survey;
+    return !!survey && survey.isSettingValueOnExpression === true;
   }
   // Forwards triggers to the questions of its rows or panels, so the survey always walks it
   public canRunTriggers(): boolean {
@@ -3896,6 +4028,37 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   protected abstract isItemVisible(item: QuestionRecordItem): boolean;
   // The record an item - a row, a panel - reads and writes.
   public abstract getItemData(item: ISurveyData): any;
+  /* QuestionRecordItem.getRecord: the item's record as stored - the fields without a column or a
+     question included - as a copy, through the item's own record index (getItemData), so it is right
+     on any page, with a filter, a sort and owner-hidden records. The empty results are getItemData's:
+     null for a row without a record (a Multi-Select Matrix row without a value, the total row, a
+     removed row), {} for a panel without one; a Multi-Select Matrix row reads what getRowValue does. */
+  protected getItemRecord(item: QuestionRecordItem): any {
+    return this.copyItemRecord(this.getItemData(item));
+  }
+  // A value of survey elements (Creator) is edited in place: the element itself, as getRowValue gives it.
+  protected copyItemRecord(record: any): any {
+    return this.isValueSurveyElement(this.value) ? record : Helpers.getUnbindValue(record);
+  }
+  private readItemRecord(item: QuestionRecordItem): any {
+    this.checkItemRecordLoaded(item);
+    return this.getItemRecord(item);
+  }
+  /* A row or a panel is built from a record of the loaded window, so a source that pages itself has
+     loaded the record of every object that holds a position. A record outside the window there is a
+     defect in the paging, reported rather than read as null without a word. */
+  private checkItemRecordLoaded(item: QuestionRecordItem): void {
+    if (!this.isRemoteData || this.getItemPosition(item) < 0) return;
+    const index = this.getItemRecordIndex(item);
+    if (index < 0 || index >= this.dataListValue.loadedCount) {
+      ConsoleWarnings.error("The record of a row or a panel of '" + this.name + "' is not loaded: record index " + index + ".");
+    }
+  }
+  /* getRecord of a removed event (onMatrixRowRemoved, onDynamicPanelRemoved): the object has left its
+     array and the record the storage, so the record read before the removal, copied when asked. */
+  protected getRemovedRecord(removal: IRecordRemoval): any {
+    return !!removal && removal.record !== undefined ? this.copyItemRecord(removal.record) : null;
+  }
   /* The index of the item record in the question storage. It is the only index two questions bound
      to one value share: they may create objects for a different set of records (a filtered list) or
      in a different order (a sorted one). A temporary object of the records clean-up answers its own
@@ -3950,12 +4113,17 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       }
     });
     let record: any;
-    this.writeRecords((): void => {
+    // A question that clears its answer is checked for required on a value change while it writes
+    // (isAnsweredBeforeValueChange): that write goes to the survey at once (setValueToData) when the survey
+    // validates on it. Otherwise it is owed like the operation's other writes.
+    const isAnswerCleared = !!question && question.isAnsweredBeforeValueChange && (isDeleting || Helpers.isValueEmpty(val)) &&
+      this.dataWriteScope.isActive && this.isValidatedOnValueChange();
+    this.answerClearScope.run(isAnswerCleared, (): void => this.writeRecords((): void => {
       this.dataList.batch((): void => {
         this.ensureItemRecord(recordIndex);
         record = isDefault ? this.runShowingRecords(write) : write();
       });
-    });
+    }));
     return record !== undefined ? { record: record, oldValue: oldValue } : undefined;
   }
   /* The write of one field into a copy of the record. An empty value removes the key; the emptiness
@@ -4135,7 +4303,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   protected storeRecordsToCountCore(): void { }
   // The count of the question's own records, as the records source reads it, without composing the array.
   protected getListRecordCount(): number {
-    return this.recordsSource.count;
+    return this.recordsSource.recordCount;
   }
   /* The record counts a read needs, peeked - a read never creates the list. A remote source is counted
      through the list; the question's own source through recordsSource, which has one count for both.
@@ -4425,6 +4593,12 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   getAllValues(): any {
     return this.data.getItemData(this);
   }
+  /* The stored record of this row or panel, as a copy (see QuestionRecordsModel.getItemRecord). A row's
+     value holds only the fields that have a cell or a detail question; the record holds every field,
+     and no index has to be computed for it. */
+  public getRecord(): any {
+    return !!this.data ? this.data["readItemRecord"](this) : null;
+  }
 
   abstract getComment(name: string): string;
   public setComment(name: string, newValue: string, locNotification: any): void {
@@ -4448,6 +4622,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     this.runTriggersOnSetValue(fieldName, newValue);
     this.notifyRecordWritten();
     this.onRecordWritten(name, isComment);
+    this.onRecordChanged();
   }
   /* Returns undefined to refuse the write. The default hands the owner the field value, unbound: the
      owner stores it, and the question keeps its own. */
@@ -4463,7 +4638,13 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     for (let i = 0; i < questions.length; i++) {
       this.updateQuestionFromRecord(questions[i], record);
     }
+    this.onRecordChanged();
   }
+  /* The record changed: assigned from outside the item or written by one of its questions. What a survey
+     handler computed from it - the classes of a matrix row and its cells, of a Dynamic Panel's panel -
+     is computed again. A rebind is not a change: the object is configured for its new record as a new
+     one is (the creation events). */
+  protected onRecordChanged(): void { }
   protected updateQuestionFromRecord(question: Question, record: any): void {
     const name = question.getValueName();
     question.updateValueFromSurvey(!!record ? record[name] : undefined);
@@ -4530,7 +4711,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   public abstract get questions(): Array<Question>;
   public runTriggers(name: string, value: any, keys?: any): void {
     if (!name && !keys) return;
-    this.questions.forEach(q => q.runTriggers(name, value, keys));
+    this.questions.forEach(q => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
   }
   /* The questions of a panel item are the panel's, nested panels included, in the order
      PanelModel.onAnyValueChanged reaches them through its elements. */
@@ -4610,9 +4791,9 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   protected updateSharedQuestionsValue(name: string, value: any): void {
     const questions = this.getQuestionsByValueName(name);
     if (questions.length > 1) {
-      const surveySettings = getSettingsOfSurvey(this.getSurvey());
+      const runtimeSettings = getRuntimeSettingsOfSurvey(this.getSurvey());
       for (let i = 0; i < questions.length; i ++) {
-        if (!Helpers.isTwoValueEquals(questions[i].value, value, false, undefined, undefined, surveySettings)) {
+        if (!Helpers.checkIfValuesEqual(questions[i].value, value, { ignoreOrder: false, settings: runtimeSettings })) {
           this.runSettingValue((): void => questions[i].updateValueFromSurvey(value));
         }
       }
@@ -4759,7 +4940,7 @@ export function isSortAllowed(obj: any): boolean {
    adds its own: showSortBar and the header row's inputs (QuestionMatrixDropdownModelBase.onPropertyValueChanged). */
 const recordsBarInputs = [pagingStateKeys.pageCount, pagingStateKeys.sortCriteria, "allowSort", "maxSortLevel", "state",
   "_isMobile", "isDataLoading", pagingStateKeys.isPageMovePending, "titleLocation", "title"];
-function isVisibleInTemplate(q: Question, template: PanelModelBase): boolean {
+export function isVisibleInTemplate(q: Question, template: PanelModelBase): boolean {
   let el: any = q;
   while(!!el && el !== template) {
     if (!el.visible) return false;
@@ -4950,4 +5131,17 @@ export abstract class QuestionRecordsSingleInputBehavior<TRecord extends ISingle
     res.items = items;
     return res;
   }
+}
+
+/* getRecord of the options of an event about a row or a panel (RecordEventMixin): the questions build
+   these options and take it from here. It reads when a handler calls it: the cell events fire once
+   per cell, and a copy of the record for each would cost. item: the row, or the panel; a dynamic
+   panel's panel reaches its record through its record item (panel.data). Anything else - a panel
+   that is not a dynamic panel's, no item - reads null. */
+export function addRecordGetter<T>(options: T, item: any): T & { getRecord: () => any } {
+  const recordItem = item instanceof QuestionRecordItem ? item :
+    (!!item && item.data instanceof QuestionRecordItem ? item.data : undefined);
+  const res = <T & { getRecord: () => any }>options;
+  res.getRecord = (): any => !!recordItem ? recordItem.getRecord() : null;
+  return res;
 }

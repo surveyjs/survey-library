@@ -38,7 +38,9 @@ export class MatrixDropdownValueGetterContext extends ValueGetterContextCore {
     if (path.length === 0) return { isFound: true, value: this.question.value, context: this };
     const res = super.getValue(params);
     if (res && res.isFound) return res;
-    return new VariableGetterContext(this.question.value).getValue(params);
+    // An empty value has nothing to find
+    const value = this.question.value;
+    return !!value ? new VariableGetterContext(value).getValue(params) : undefined;
   }
   public getFieldValueConverter(name: string): (val: any) => any {
     return getRecordFieldValueConverter(this.question, name);
@@ -245,6 +247,10 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     const names = virtualFields.map((field: IDynamicDataField): string => field.name);
     return super.getFields().filter((field: IDynamicDataField): boolean => names.indexOf(field.name) < 0).concat(virtualFields);
   }
+  // The rows the records are, every rows item: the AI of a Filter Control lists them.
+  public getFilterRows(): Array<{ value: any, text: string }> {
+    return this.rows.map((item: ItemValue): { value: any, text: string } => ({ value: item.value, text: item.text }));
+  }
   // A column getFields leaves out for a row field of the same name is not a filter field either: a
   // filter by it would read the row, not the cell. The row fields themselves are not offered.
   public getFilterFields(): Array<IDynamicDataFilterField> {
@@ -345,10 +351,12 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     const insertIndex = this.rowsSource.items.indexOf(item);
     if (insertIndex < 0 || addedIndexes.length !== 1 || addedIndexes[0] !== insertIndex) return false;
     const val = this.value || {};
-    const newRow = this.createMatrixRow(item, this.getRowValueForCreation(val, item.value));
-    newRow.visibleIndex = insertIndex;
     // The records are the rows items with a value: the row's position is its record index.
-    this.addRowForRecord(newRow, insertIndex, insertIndex);
+    const newRow = this.addRowForRecord((): MatrixDropdownRowModel => {
+      const row = this.createMatrixRow(item, this.getRowValueForCreation(val, item.value));
+      row.visibleIndex = insertIndex;
+      return row;
+    }, insertIndex, insertIndex);
     this.finishIncrementalRowChange((table) => table.onAddedRow(newRow, insertIndex));
     return true;
   }
@@ -357,7 +365,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
      remap has already renumbered the built rows when a detail panel holds a paged question. */
   private tryRemoveSingleRow(removedIndexes: Array<number>): boolean {
     const rows = this.generatedVisibleRows;
-    if (removedIndexes.length !== 1 || rows.length !== this.rowsSource.count + 1) return false;
+    if (removedIndexes.length !== 1 || rows.length !== this.rowsSource.recordCount + 1) return false;
     const removeIndex = removedIndexes[0];
     const removedRow = rows[removeIndex];
     if (!this.isDisposed) {

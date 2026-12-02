@@ -335,18 +335,20 @@ export var hebrewSurveyStrings = {
   conditionOperatorGreaterorequal: "גדול או שווה ל-",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "קטן או שווה ל-",
-  // [Auto-translated] "Save"
-  filterSave: "שמור",
-  // [Auto-translated] "Filters"
-  filterFilters: "מסננים",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "מסננים: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "כל המסננים",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "כל המסננים: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "מסננים",
   // [Auto-translated] "Search"
   filterSearchLabel: "חיפוש",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "חיפוש לפי {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} או {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, או {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "הצג עוד",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var hebrewSurveyStrings = {
   filterClearAll: "נקה הכל",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "נקה {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "פריסט",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "הגדרות מסנן מראש",
   // [Auto-translated] "Save as..."
   filterSaveAs: "חסוך כ...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "שמור",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "הוסף \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "פריסטים",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "הגדרות מסנן מראש",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "הצג פריטים {0}",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "הצג פריט אחד",
   // [Auto-translated] "Show results"
   filterShowResults: "הצג תוצאות",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "פריסט חדש",
-  // [Auto-translated] "Name"
-  filterPresetName: "שם",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "מכיל",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "הגדרת מסנן חדשה",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "שם פריסט",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "שדות לסינון לפי",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "ביטוי מסנן",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "הזן שם פריסט.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "פריסט בשם זה כבר קיים.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "הוסף לפחות תנאי אחד.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "בחר לפחות שדה אחד לסינון לפיו.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "הזן ביטוי.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "הביטוי אינו תקף.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "ערוך כביטוי",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "ערוך כתיבת תגיות",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "השתמש בביטוי",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "בחר שדות",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "הקלד כאן ביטוי...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "ערוך פריסט",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "ערוך תבנית מסנן מראש",
   // [Auto-translated] "Delete"
   filterDeletePreset: "מחק",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var hebrewSurveyStrings = {
   filterPresetExpression: "ביטוי {0}",
   // [Auto-translated] "Edit..."
   filterEditExpression: "עריכה...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "חיפוש במסננים",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "חיפוש במסננים והגדרות מראש",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "לא נמצא כלום, נסה מילות מפתח שונות",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "צור פריסט עם בינה מלאכותית",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "צור מסנן עם בינה מלאכותית",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "ערוך פריסט עם בינה מלאכותית",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "לדוגמה, \"קפה ותה מגרמניה\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "צור",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "תאר את המסנן שאתה רוצה...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "צור מסנן",
   // [Auto-translated] "Edit"
   filterAiEdit: "עריכה",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "יוצר...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "מייצר...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "עריכה...",
   // [Auto-translated] "AI could not make a filter. Try again."

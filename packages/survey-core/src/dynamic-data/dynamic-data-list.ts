@@ -1,7 +1,7 @@
 import { ConditionRunner } from "../conditions/conditionRunner";
 import { Helpers } from "../helpers";
 import type { ISurvey } from "../interfaces/survey-interfaces";
-import { ISurveySettings, getSettingsOfSurvey } from "../survey-settings";
+import { ISurveyRuntimeSettings, getRuntimeSettingsOfSurvey } from "../survey-settings";
 import { Scope } from "../utils/scope";
 import {
   DynamicDataErrorOperation, DynamicDataSourceMethod, IDynamicDataField, IDynamicDataListChange, IDynamicDataOwner,
@@ -68,7 +68,7 @@ export class DynamicDataList {
     getFields: (): Array<IDynamicDataField> => this.getFields(),
     getLocalFilterRunners: (): Array<ConditionRunner> => this.isWindowWholeStorage ? this.view.filterRunners : [],
     getLocalSort: (): Array<ISortCriterion> => this.isWindowWholeStorage ? this.view.sort : [],
-    getSurveySettings: (): ISurveySettings => this.getSurveySettings(),
+    getSurveyRuntimeSettings: (): ISurveyRuntimeSettings => this.getSurveyRuntimeSettings(),
     isMembershipFrozen: (): boolean => this.isViewFrozenOnEdit && this.hasLocalViews
   });
   // The index arithmetic over the views (dynamic-data-view-indexes.ts); the list delegates to it.
@@ -180,7 +180,7 @@ export class DynamicDataList {
      want only the count. Inside a batch the source counts the array the batch is building, which the
      owner's storage does not have yet. Any other source is counted by the window the list holds. */
   private get recordCount(): number {
-    if (this.useReadThrough) return (<LocalDynamicDataSource>this._source).count;
+    if (this.useReadThrough) return (<LocalDynamicDataSource>this._source).recordCount;
     return this.records.length;
   }
   public get source(): IDynamicDataSource {
@@ -863,12 +863,16 @@ export class DynamicDataList {
   public set sort(v: Array<ISortCriterion>) {
     this.setView(this.view.filter, v);
   }
+  // The filter a paged read carries: the two slots combined, each one bracketed (DynamicDataView).
+  public get sourceFilter(): string {
+    return this.view.sourceFilter;
+  }
   /* How many records the authored filter and this control filter would leave, without applying it:
      the number a Filter Control shows before its edits are applied. Nothing in the view changes and
      nothing is reported - a count that cannot be had is undefined:
-     - a source that pages and filters is asked once for the total of a one-record window. The read
-       goes to the source directly and not through the channel: the channel keeps one read in flight
-       and would drop the list's own;
+     - a source that pages and filters is asked once: its count(filter) when it has one, else the
+       total of a one-record window. The read goes to the source directly and not through the
+       channel: the channel keeps one read in flight and would drop the list's own;
      - records held here as the whole storage (a source that does not page, or a paging one read whole
        for a view it cannot run) are counted here, exactly;
      - a paging source that cannot filter, while it holds only a page, and a source that sends no
@@ -889,21 +893,22 @@ export class DynamicDataList {
     // A record the owner hides (rowsVisibleIf, templateVisibleIf) is not shown after Apply either: the
     // owner's predicate or the membership's own flags say which, as they do for the view.
     const isShown = isRecordShown || ((index: number): boolean => this.isRecordVisible(index));
-    const indexes = applyFilters(this.records, [this.view.filterRunner, runner], this.getFields(), this.getSurveySettings());
+    const indexes = applyFilters(this.records, [this.view.filterRunner, runner], this.getFields(), this.getSurveyRuntimeSettings());
     return Promise.resolve(indexes.filter(isShown).length);
   }
-  private getSurveySettings(): ISurveySettings {
-    return getSettingsOfSurvey(!!this.owner && !!this.owner.getSurvey ? this.owner.getSurvey() : undefined);
+  private getSurveyRuntimeSettings(): ISurveyRuntimeSettings {
+    return getRuntimeSettingsOfSurvey(!!this.owner && !!this.owner.getSurvey ? this.owner.getSurvey() : undefined);
   }
   private countAtSource(filter: string): Promise<number | undefined> {
     return new Promise((resolve: (count: number | undefined) => void): void => {
-      const answer = (data: any): void => {
-        const total = toReadResult(data).total;
+      const source = this._source;
+      const answer = (total: any): void => {
         resolve(typeof total === "number" ? total : undefined);
       };
       try {
-        Promise.resolve(this._source.read({ skip: 0, take: 1, filter: filter, sort: [] }))
-          .then(answer, (): void => { resolve(undefined); });
+        const counted = typeof source.count === "function" ? Promise.resolve(source.count(filter))
+          : Promise.resolve(source.read({ skip: 0, take: 1, filter: filter, sort: [] })).then((data: any): any => toReadResult(data).total);
+        counted.then(answer, (): void => { resolve(undefined); });
       } catch(e) {
         resolve(undefined);
       }

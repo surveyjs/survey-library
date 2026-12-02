@@ -335,18 +335,20 @@ export var germanSurveyStrings = {
   conditionOperatorGreaterorequal: "Größer als oder gleich",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Weniger als oder gleich",
-  // [Auto-translated] "Save"
-  filterSave: "Speichern",
-  // [Auto-translated] "Filters"
-  filterFilters: "Filter",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Filter: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Alle Filter",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Alle Filter: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Filter",
   // [Auto-translated] "Search"
   filterSearchLabel: "Suchen",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Suche nach {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} oder {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0} oder {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Mehr anzeigen",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var germanSurveyStrings = {
   filterClearAll: "Alles löschen",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Clear {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Voreinstellung",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filtervoreinstellungen",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Speichern als...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Speichern",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Füge \"{0}\" hinzu...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Voreinstellungen",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filtervoreinstellungen",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "{0} Elemente anzeigen",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "1 Element anzeigen",
   // [Auto-translated] "Show results"
   filterShowResults: "Ergebnisse zeigen",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Neues Preset",
-  // [Auto-translated] "Name"
-  filterPresetName: "Name",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Enthält",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Neue Filtervoreinstellung",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Voreinstellungsname",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Felder, nach denen gefiltert werden soll",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filterausdruck",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Geben Sie einen voreingestellten Namen ein.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Ein Preset mit diesem Namen existiert bereits.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Fügen Sie mindestens eine Bedingung hinzu.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Wählen Sie mindestens ein Feld zum Filtern aus.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Geben Sie einen Ausdruck ein.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Der Ausdruck ist nicht gültig.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Als Ausdruck bearbeiten",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Bearbeiten als Tagbox",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Einen Ausdruck verwenden",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Felder auswählen",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Geben Sie hier einen Ausdruck ein...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Voreinstellung bearbeiten",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Filtervoreinstellung bearbeiten",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Löschen",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var germanSurveyStrings = {
   filterPresetExpression: "{0} Ausdruck",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Edit...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Suche in Filtern",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Suche in Filtern und Voreinstellungen",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Nichts gefunden, probier verschiedene Schlüsselwörter aus",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Voreinstellungen mit KI erstellen",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Einen Filter mit KI generieren",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Preset mit KI bearbeiten",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Zum Beispiel \"Kaffee & Tee aus Deutschland\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Erstellen",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Beschreiben Sie den Filter, den Sie möchten...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Filter erzeugen",
   // [Auto-translated] "Edit"
   filterAiEdit: "Bearbeiten",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Erschaffen...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Generieren...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Bearbeitung...",
   // [Auto-translated] "AI could not make a filter. Try again."

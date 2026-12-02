@@ -5,11 +5,11 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as Survey from "survey-core";
 import { median, min, max, mad, p75, summarize } from "./stats.ts";
-import { sampleLoop, scenarioDriver } from "./sample.ts";
+import { sampleLoop, scenarioDriver, stateRun } from "./sample.ts";
 import type { SampleDriver } from "./sample.ts";
 import { installFunnels, funnels } from "./counters.ts";
 import { cdpMetricNames, pickMetrics, renderCounters, durationInfo, leakCounters, untilQuiet, pickHeapUsage, heapInfo, heapGrowthCounters } from "./cdp.ts";
-import { SCENARIO_IDS, FIXTURE_KEYS, idsOfSuite, splitOnly, suitesOf, RENDER_SUBSET } from "./ids.ts";
+import { SCENARIO_IDS, FIXTURE_KEYS, LOCAL_IDS, idsOfSuite, splitOnly, suitesOf, isLocalId, RENDER_SUBSET } from "./ids.ts";
 import { defineScenarios, fixtureOfId, missingRequirement } from "./scenario.ts";
 import { allScenarios, PAGE_REV } from "../scenarios/index.ts";
 import { suiteOf, resolveUrl, uiPackage, cacheDir } from "../browser/paths.ts";
@@ -113,6 +113,39 @@ describe("the sample loop", () => {
     await driver.sample();
     expect(log).toEqual(["setup", "run", "run", "run", "check", "teardown"]);
   });
+  test("stateRun: one op on a fresh cache, so a survey the samples share does not carry their ops into the dump", async() => {
+    // A scenario that keeps its survey in ctx.cache between samples and adds 1 per op, without a teardown.
+    const s = defineScenarios([{
+      id: "manyPages/pages/prev", rev: 1, fixture: "manyPages", kind: "action",
+      setup: () => {
+        if (!ctx.cache.survey) ctx.cache.survey = new Survey.Model({ elements: [{ type: "text", name: "n" }] });
+        return { survey: ctx.cache.survey };
+      },
+      run: (c: any, state: any) => { state.survey.setValue("n", (state.survey.getValue("n") || 0) + 1); },
+      check: () => {}
+    }])[0];
+    const ctx: any = { Survey: Survey, fixture: {}, platform: "node", now: () => 0, cache: {} };
+    const dumps: Array<any> = [];
+    for (const samples of [5, 8]) {
+      ctx.cache = {};
+      const driver = scenarioDriver(s, ctx, { now: () => 0, gc: () => {}, installFunnels: () => installFunnels(Survey) });
+      await sampleLoop(driver, { warmup: 2, samples: samples, maxMs: 100000, minSamples: 5, now: () => 0 });
+      expect(ctx.cache.survey.getValue("n"), "the shared survey after the samples").toBe(2 + samples + 1);
+      const shared = ctx.cache.survey;
+      await stateRun(s, ctx, (survey: any) => { dumps.push(survey.data); });
+      expect(shared.isDisposed, "the shared survey is disposed").toBe(true);
+    }
+    expect(dumps).toEqual([{ n: 1 }, { n: 1 }]);
+    // A survey the run creates (load/model) or disposes (output/dispose) is not dumped.
+    const created = defineScenarios([{ id: "large/load/model", rev: 1, fixture: "large", kind: "load", setup: () => ({ survey: undefined }),
+      run: (c: any, state: any) => { state.survey = new Survey.Model({}); }, check: () => {} }])[0];
+    const disposed = defineScenarios([{ id: "large/output/dispose", rev: 1, fixture: "large", kind: "action", setup: () => ({ survey: new Survey.Model({}) }),
+      run: (c: any, state: any) => { state.survey.dispose(); }, check: () => {} }])[0];
+    const none: Array<any> = [];
+    await stateRun(created, ctx, (survey: any) => { none.push(survey); });
+    await stateRun(disposed, ctx, (survey: any) => { none.push(survey); });
+    expect(none).toEqual([]);
+  });
   test("requires: the first property the build lacks is the skip reason", () => {
     const fake = { Serializer: { findProperty: (cls: string, prop: string) => (cls === "matrixdynamic" && prop === "pageSize" ? {} : null) } };
     expect(missingRequirement(fake, ["matrixdynamic.pageSize", "paneldynamic.pageSize"])).toBe("not in this build: paneldynamic.pageSize");
@@ -135,7 +168,18 @@ describe("ids", () => {
     expect(idsOfSuite("react").filter((id: string) => id !== "manyPages/pages/preview")).toEqual(idsOfSuite("survey-js-ui"));
     expect(idsOfSuite("react").length).toBe(24);
     expect(suitesOf("manyPages/pages/preview")).toEqual(["core", "react"]);
-    expect(idsOfSuite("core").length).toBe(55);
+    expect(idsOfSuite("core").length).toBe(70);
+    // The trigger walk: two answers, core only, no load of its own.
+    expect(SCENARIO_IDS.filter((s: any) => s.id.indexOf("records-walk/") === 0)).toEqual([
+      { id: "records-walk/answer/panels", suites: ["core"] }, { id: "records-walk/answer/rows", suites: ["core"] }]);
+    // The slot form: thirteen core ids, none in a browser suite; its full size only in LOCAL_IDS, which no suite runs.
+    expect(idsOfSuite("core").filter((id: string) => id.indexOf("slotForm/") === 0).length).toBe(13);
+    expect(SCENARIO_IDS.filter((s: any) => s.id.indexOf("slotForm") === 0).every((s: any) => s.suites.join() === "core")).toBe(true);
+    expect(LOCAL_IDS.length).toBe(13);
+    LOCAL_IDS.forEach((id: string) => {
+      expect(suitesOf(id)).toEqual([]);
+      expect(fixtureOfId(id)).toBe("slotForm-full");
+    });
     expect(idsOfSuite("core").filter((id: string) => id.indexOf("records-1k/records/") === 0 && /@orders$/.test(id)))
       .toEqual(["records-1k/records/filter-set@orders", "records-1k/records/next@orders", "records-1k/records/sort-1@orders"]);
     // vue3 and angular run RENDER_SUBSET: browser ids that React runs.
@@ -159,6 +203,10 @@ describe("ids", () => {
     expect(splitOnly(["large/load/model"], "react")).toEqual({ run: [], notInSuite: ["large/load/model"] });
     expect(splitOnly(["large/load/paint", "large/load/model"], "core")).toEqual({ run: ["large/load/model"], notInSuite: ["large/load/paint"] });
     expect(suitesOf("records-10k/records/next@orders")).toEqual(["core", "react", "survey-js-ui"]);
+    // A local id runs in core when PERF_ONLY names it, never by default.
+    expect(splitOnly(["slotForm-full/load/data", "slotForm/load/data"], "core")).toEqual({ run: ["slotForm-full/load/data", "slotForm/load/data"], notInSuite: [] });
+    expect(splitOnly(["slotForm-full/load/data"], "react")).toEqual({ run: [], notInSuite: ["slotForm-full/load/data"] });
+    expect(splitOnly(null, "core").run.filter((id: string) => isLocalId(id))).toEqual([]);
   });
 });
 
@@ -226,6 +274,27 @@ describe("counter funnels", () => {
     missing.uninstall();
     // Uninstalled: the prototypes are back.
     expect(Object.prototype.hasOwnProperty.call(Survey.ExpressionRunner.prototype, "runContextCore")).toBe(false);
+  });
+  test("surveyWrites counts the survey.setValue calls of the counter run, not those of its setup", async() => {
+    expect(funnels.filter((f: any) => f.name === "surveyWrites")).toEqual([{ name: "surveyWrites", className: "SurveyModel", method: "setValue" }]);
+    const s = defineScenarios([{
+      id: "large/load/model", rev: 1, fixture: "large", kind: "load",
+      setup: () => {
+        const survey = new Survey.Model({ elements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] });
+        survey.setValue("a", 0);
+        return { survey: survey };
+      },
+      run: (ctx: any, state: any) => {
+        state.survey.setValue("a", 1);
+        state.survey.setValue("b", 2);
+        state.survey.setValue("a", 3);
+      },
+      check: () => {},
+      teardown: (ctx: any, state: any) => state.survey.dispose()
+    }])[0];
+    const ctx: any = { Survey: Survey, fixture: {}, platform: "node", now: () => 0, cache: {} };
+    const counters = await scenarioDriver(s, ctx, { now: () => 0, gc: () => {}, installFunnels: () => installFunnels(Survey) }).counterRun();
+    expect(counters.surveyWrites).toEqual({ value: 3, kind: "work" });
   });
 });
 

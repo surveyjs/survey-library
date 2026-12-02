@@ -335,18 +335,20 @@ export var hungarianSurveyStrings = {
   conditionOperatorGreaterorequal: "Nagyobb vagy egyenlő",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Kisebb vagy egyenlő",
-  // [Auto-translated] "Save"
-  filterSave: "Mentés",
-  // [Auto-translated] "Filters"
-  filterFilters: "Szűrők",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Szűrők: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Minden szűrő",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Minden szűrő: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Szűrők",
   // [Auto-translated] "Search"
   filterSearchLabel: "Keresés",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Keresés {0} szerint",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} vagy {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, vagy {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Mutass többet",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var hungarianSurveyStrings = {
   filterClearAll: "Összes törlése",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Tiszta {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Előbeállítás",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Szűrőelőbeállítások",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Mentsd el...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Mentés",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Adj hozzá \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Előbeállítások",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Szűrőelőbeállítások",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Elem {0} megjelenítése",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "1 tétel megjelenítése",
   // [Auto-translated] "Show results"
   filterShowResults: "Eredmények megjelenítése",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Új előbeállítás",
-  // [Auto-translated] "Name"
-  filterPresetName: "Név",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Tartalmazza",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Új szűrő előbeállítás",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Előbeállítás név",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Szűrendő mezők",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Szűrőkifejezés",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Adjon meg egy előbeállítás nevet.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Ezzel a nevével már létezik egy előbeállítás.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Adj hozzá legalább egy feltételt.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Jelöljön ki legalább egy mezőt, amely alapján szűrni szeretné.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Adjon meg egy kifejezést.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "A kifejezés nem érvényes.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Szerkesztés kifejezésként",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Szerkesztés Tagboxként",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Kifejezés használata",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Mezők kiválasztása",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Írjon be ide egy kifejezést...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Előbeállítás szerkesztése",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Szűrő előbeállítás szerkesztése",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Törlés",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var hungarianSurveyStrings = {
   filterPresetExpression: "{0} kifejezés",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Szerkesztés...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Keresés a szűrőkben",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Keresés szűrőkben és előbeállításokban",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Semmit sem találtam, próbálj ki más kulcsszavakat",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Előbeállítás létrehozása AI-val",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Szűrő generálása mesterséges intelligenciával",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Előbeállítás szerkesztése AI-val",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Például a \"Kávé és Tea Németországból\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Létrehozás",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Írd le a kívánt szűrőt...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Szűrő generálása",
   // [Auto-translated] "Edit"
   filterAiEdit: "Szerkesztés",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Alkotni...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Generálva...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Szerkesztés...",
   // [Auto-translated] "AI could not make a filter. Try again."

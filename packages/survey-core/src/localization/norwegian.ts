@@ -335,18 +335,20 @@ export var norwegianSurveyStrings = {
   conditionOperatorGreaterorequal: "Større enn eller lik",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Mindre enn eller lik",
-  // [Auto-translated] "Save"
-  filterSave: "Lagre",
-  // [Auto-translated] "Filters"
-  filterFilters: "Filtre",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Filtre: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Alle filtre",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Alle filtre: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Filtre",
   // [Auto-translated] "Search"
   filterSearchLabel: "Søk",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Søk etter {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} eller {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, eller {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Vis mer",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var norwegianSurveyStrings = {
   filterClearAll: "Fjern alt",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Klar {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Forhåndsinnstilt",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filterforhåndsinnstillinger",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Lagre som...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Lagre",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Legg til «{0}»...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Forhåndsinnstillinger",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filterforhåndsinnstillinger",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Vis {0} elementer",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Vis 1 element",
   // [Auto-translated] "Show results"
   filterShowResults: "Vise resultater",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Ny forhåndsinnstilling",
-  // [Auto-translated] "Name"
-  filterPresetName: "Navn",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Inneholder",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Ny filterforhåndsinnstilling",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Forhåndsinnstilt navn",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Felt som skal filtreres etter",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filteruttrykk",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Skriv inn et forhåndsinnstilt navn.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "En forhåndsinnstilling med dette navnet eksisterer allerede.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Legg til minst én betingelse.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Velg minst ett felt å filtrere etter.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Skriv inn et uttrykk.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Uttrykket er ikke gyldig.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Rediger som uttrykk",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Rediger som Tagbox",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Bruk et uttrykk",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Velg felter",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Skriv inn et uttrykk her...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Rediger forhåndsinnstilling",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Rediger filterforhåndsinnstilling",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Slett",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var norwegianSurveyStrings = {
   filterPresetExpression: "{0} Uttrykk",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Edit...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Søk i filtre",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Søk i filtre og forhåndsinnstillinger",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Ingenting funnet, prøv forskjellige nøkkelord",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Opprett forhåndsinnstillinger med AI",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Generer et filter med AI",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Rediger forhåndsinnstilling med AI",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "For eksempel «Coffee & Tea from Germany»",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Opprett",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Beskriv filteret du vil ha...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Generer filter",
   // [Auto-translated] "Edit"
   filterAiEdit: "Rediger",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Å skape...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Genererer...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Redigering...",
   // [Auto-translated] "AI could not make a filter. Try again."

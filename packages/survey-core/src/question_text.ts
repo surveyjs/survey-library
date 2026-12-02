@@ -461,7 +461,7 @@ export class QuestionTextModel extends QuestionTextBase {
         value = this.maskInstance.getUnmaskedValue(val);
         if (value === undefined || value === null || value === "") {
           keepEnteredText = true;
-          // An erased input is the respondent's clear that data.keepEmptyValues keeps as "".
+          // An erased input is the respondent's clear that keepEmptyValues keeps as "".
           // An incomplete entry has no value.
           value = this.isKeepingEmptyValues() && this.isMaskInputErased(val) ? "" : undefined;
         } else {
@@ -473,7 +473,7 @@ export class QuestionTextModel extends QuestionTextBase {
       }
     }
     this._inputValue = _inputValue;
-    if (!Helpers.isTwoValueEquals(this.value, value, false, true, false)) {
+    if (!Helpers.checkIfValuesEqual(this.value, value, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) {
       this.doNotUpdateInputValue = keepEnteredText;
       this.value = value;
       this.doNotUpdateInputValue = false;
@@ -972,7 +972,7 @@ export class QuestionTextModel extends QuestionTextBase {
   // inputValue because value holds a masked text unmasked, and the way the inputValue setter compares:
   // a number input holds a string.
   private hasUncommittedInput(event: any): boolean {
-    return !Helpers.isTwoValueEquals(this.inputValue, event.target?.value, false, true, false);
+    return !Helpers.checkIfValuesEqual(this.inputValue, event.target?.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
   }
   private shouldPreventNumberInput(event: any): boolean {
     const key = event.key;
@@ -1107,9 +1107,6 @@ Serializer.addClass(
       default: "text",
       choices: settings.questions.inputTypes,
     },
-    // The question's own, with inputType added to dependsOn: a filter field's operators follow it
-    // (a number offers "greater", a text "contains").
-    { name: "filterOperators:string[]", dependsOn: ["allowFiltering", "inputType"] },
     {
       name: "inputSize:number", alternativeName: "size", minValue: 0, dependsOn: "inputType",
       visibleIf: function(obj: any) {

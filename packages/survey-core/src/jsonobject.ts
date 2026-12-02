@@ -2,6 +2,7 @@ import type { Base } from "./base";
 import { Helpers } from "./helpers";
 import { ILoadFromJSONOptions, ISaveToJSONOptions } from "./base-interfaces";
 import { settings } from "./settings";
+import { propertyDefaultsState, propertyDefaultNotSet } from "./survey-property-defaults-state";
 
 function getLocalizablePropertyName(propertyName: string): string {
   return "loc" + propertyName.charAt(0).toUpperCase() + propertyName.slice(1);
@@ -44,6 +45,8 @@ export interface IJsonPropertyInfo {
   defaultFunc?: (obj: Base) => any;
   baseValue?: any;
   onSerializeValue?: (obj: any) => any;
+  // An array onSerializeValue gives is written even when it is empty (the Filter Control's "fields": []).
+  serializeEmptyArray?: boolean;
   onGetValue?: (obj: any) => any;
   onSettingValue?: (obj: any, value: any) => any;
   onSetValue?: (obj: any, value: any, jsonConv: JsonObject) => any;
@@ -110,6 +113,7 @@ export class JsonObjectProperty implements IObject, IJsonPropertyInfo {
   public layout: string;
   public version: string;
   public onSerializeValue: (obj: any) => any;
+  public serializeEmptyArray: boolean;
   public onGetValue: (obj: any) => any;
   public onSettingValue: (obj: any, value: any) => any;
   public onSetValue: (obj: any, value: any, jsonConv: JsonObject) => any;
@@ -218,10 +222,15 @@ export class JsonObjectProperty implements IObject, IJsonPropertyInfo {
   }
   public isDefaultValueByObj(obj: Base, value: any): boolean {
     if (this.isLocalizable) return value === null || value === undefined;
+    // A survey's own property defaults: a value equal to the survey's default is the default in that survey
+    if (propertyDefaultsState.liveLayerCount > 0 && !!obj && typeof obj.getSurveyPropertyDefault === "function") {
+      const surveyDefault = obj.getSurveyPropertyDefault(this.name);
+      if (surveyDefault !== propertyDefaultNotSet) return value === surveyDefault;
+    }
     const dValue = this.getDefaultValue(obj);
     if (dValue !== undefined) {
       if (typeof dValue !== "object") return dValue === value;
-      return Helpers.isTwoValueEquals(value, dValue, false, true, false);
+      return Helpers.checkIfValuesEqual(value, dValue, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
     }
     return (
       (value === false && this.isBooleanType && !this.defaultValueFunc) ||
@@ -429,7 +438,7 @@ export class JsonObjectProperty implements IObject, IJsonPropertyInfo {
   }
   public schemaType(): string {
     if (this.className === "choicesByUrl") return undefined;
-    if (this.className === "string") return this.className;
+    if (this.className === "string") return this.isArray ? "array" : this.className;
     if (!!this.className && this.isArray) return "array";
     if (!!this.baseClassName) return "array";
     if (!!this.className) return undefined;
@@ -834,6 +843,9 @@ export class JsonMetadataClass {
       }
       if (propInfo.onSerializeValue) {
         prop.onSerializeValue = propInfo.onSerializeValue;
+      }
+      if (propInfo.serializeEmptyArray) {
+        prop.serializeEmptyArray = true;
       }
       if (propInfo.onGetValue) {
         prop.onGetValue = propInfo.onGetValue;
@@ -1495,6 +1507,11 @@ export class JsonMetadata {
       if (propType === "array") {
         if (prop.className === "string") {
           res.items = { type: prop.className };
+          // The choices of a string[] property restrict its items, not the array itself
+          if (!!res.enum) {
+            res.items.enum = res.enum;
+            delete res.enum;
+          }
         } else {
           const refClas = { $ref: this.getChemeRefName(prop.className, isRoot) };
           if (!settings.serialization.itemValueSerializeAsObject && this.isDescendantOf(prop.className, "itemvalue")) {
@@ -1675,6 +1692,10 @@ export class JsonObject {
         || !Serializer.isDescendantOf(objType, "itemvalue"));
     }
     if (!properties) return;
+    // An object loaded before it is in a survey (a copy, a matrix cell) reads these defaults while it loads
+    if (!!options && !!options.propertyDefaults) {
+      obj.propertyDefaultsOfLoad = options.propertyDefaults;
+    }
     if (obj.startLoadingFromJson) {
       obj.startLoadingFromJson(jsonObj);
     }
@@ -1838,7 +1859,7 @@ export class JsonObject {
       if (options.storeLocaleStrings === "stringsOnly") {
         this.reduceLocaleArray(arrValue);
       }
-      value = arrValue.length > 0 ? arrValue : null;
+      value = arrValue.length > 0 || prop.serializeEmptyArray ? arrValue : null;
     } else {
       value = this.toJsonObjectCore(value, prop, options);
     }

@@ -5951,7 +5951,7 @@ export class SurveyModel extends SurveyElementCore
         this.isCompleted = true;
         this.cancelPreview();
         this.clearUnusedValues();
-        this.calculateValuesOnComplete();
+        this.runOnCompleteCalculations();
         this.saveDataOnComplete(isCompleteOnTrigger, completeTrigger);
         this.setCookie();
       } else {
@@ -5959,9 +5959,11 @@ export class SurveyModel extends SurveyElementCore
       }
     });
   }
-  // The calculated values flagged calculateOnComplete, after the invisible values are cleared, so
-  // onComplete and sendResult see them. The write is silent: a completed survey runs no conditions.
-  private calculateValuesOnComplete(): void {
+  // Runs the calculated values flagged calculateOnComplete and writes their results. The completion calls it
+  // after the invisible values are cleared, so onComplete and sendResult see them. An application that sends
+  // survey.data before completion (partial saves) calls it first to have them in the data; such a call does
+  // not clear the invisible values. The write is silent: it runs no conditions and fires no onVariableChanged.
+  public runOnCompleteCalculations(): void {
     CalculatedValue.runOnComplete(this.calculatedValues, this.getFilteredProperties(), (name: string, value: any) => {
       if (!isProtoKey(name.toLowerCase())) {
         this.setVariableCore(name, value);

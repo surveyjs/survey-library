@@ -1572,7 +1572,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       this.clearPanelsCreating();
     }
     this.storeRecordsToCount();
-    this.reRunCondition();
+    /* The panels' conditions run on the value that is stored now: what they write - a hidden choice's answer
+       cleared - is a change of the value, not the echo of the assigned value setQuestionValue drops while the
+       panel count follows it. */
+    this.panelCountByValueScope.run(false, (): void => this.reRunCondition());
     this.updateFooterActions();
     this.updateNewPanelsVisibleIndex(firstAddedIndex);
     this.fireCallback(this.panelCountChangedCallback);

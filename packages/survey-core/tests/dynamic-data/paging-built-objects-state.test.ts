@@ -209,6 +209,33 @@ describe("Paging: answers that objects built inside a value assignment hold", ()
       }
     }
   });
+  /* The added record hides a choice of a record that already has an object, through the value of the
+     question itself: the object existed before the assignment, so its answer is cleared - a matrix row
+     and a panel, paged or not. */
+  test("an assignment that adds a record hides a choice of a kept record by the question's value, it clears the answer", () => {
+    for (const isPanel of [true, false]) {
+      for (const how of ["value", "setValue", "data", "mergeData"]) {
+        const res = inBothModes((pageSize: number) => {
+          const survey = new SurveyModel({ elements: [isPanel
+            ? panelJson(pageSize, [choiceB("{q.length} < 2")])
+            : matrixJson(pageSize, [asCell(choiceB("{q.length} < 2"))])] });
+          const q = survey.getQuestionByName("q");
+          survey.data = { q: [{ d: "b" }] };
+          buildObjects(survey);
+          const value = [{ d: "b" }, { d: "a" }];
+          if (how === "value") q.value = value;
+          else if (how === "setValue") survey.setValue("q", value);
+          else if (how === "data") survey.data = { q: value };
+          else survey.mergeData({ q: value });
+          buildObjects(survey);
+          return survey.getValue("q");
+        });
+        const name = [isPanel ? "panel" : "matrix", how].join(" ");
+        expect(res[0], name + " unpaged").toEqual([{}, { d: "a" }]);
+        expect(res[1], name + " paged").toEqual(res[0]);
+      }
+    }
+  });
 });
 
 /* A record shown or hidden by templateVisibleIf / rowsVisibleIf: the objects of the records that stay keep

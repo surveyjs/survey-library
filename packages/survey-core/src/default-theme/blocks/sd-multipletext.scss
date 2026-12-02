@@ -1,36 +1,58 @@
 @use "../variables.scss" as *;
 
 .sd-multipletext {
+  --sd-multipletext-col-count: 1;
   width: 100%;
 }
 
-.sd-multipletext__row {
+@for $i from 2 through 5 {
+  .sd-multipletext--columns-#{$i} {
+    --sd-multipletext-col-count: #{$i};
+  }
+}
+
+// Rows share the question's tracks through subgrid, so labels in one column
+// use the widest label, and that track stays within 30% of the column.
+.sd-multipletext:not(.sd-multipletext--mobile) {
+  --sd-multipletext-title-max: calc(
+    (100% - (var(--sd-multipletext-col-count) - 1) * var(--sjs2-spacing-x200))
+    / var(--sd-multipletext-col-count) * 0.3
+  );
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
+  grid-template-columns: repeat(
+    var(--sd-multipletext-col-count),
+    fit-content(var(--sd-multipletext-title-max)) minmax(0, 1fr)
+  );
 
-.sd-multipletext--columns-2 .sd-multipletext__row {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
+  .sd-multipletext__row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
 
-.sd-multipletext--columns-3 .sd-multipletext__row {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
+  .sd-multipletext__cell {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: subgrid;
+    min-width: 0;
+  }
 
-.sd-multipletext--columns-4 .sd-multipletext__row {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
+  .sd-multipletext__cell--error {
+    display: block;
+  }
 
-.sd-multipletext--columns-5 .sd-multipletext__row {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
+  .sd-multipletext__item-container:not(.sd-formbox--view) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
 
-.sd-multipletext--mobile .sd-multipletext__row {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.sd-multipletext__cell {
-  height: 100%;
+    .sd-multipletext__item-title {
+      max-width: none;
+      min-width: 0;
+      height: auto;
+      align-self: stretch;
+    }
+  }
 }
 
 .sd-multipletext__cell:not(:first-of-type) {
@@ -41,18 +63,13 @@
   display: flex;
   align-items: flex-start;
 }
-// The formbox label's percentage height grows the row. A stretched auto height
-// matches the input instead, and a normal min-content size keeps a title from
-// shrinking below its longest word while a word that cannot fit still wraps.
-.sd-multipletext__item-title.sd-formbox__label {
-  height: auto;
-  align-self: stretch;
-}
+
 .sd-multipletext__item-title .sv-string-viewer {
   word-break: normal;
   overflow-wrap: break-word;
   white-space: normal;
 }
+
 .sd-multipletext__item {
   flex-grow: 1;
   display: flex;
@@ -68,8 +85,6 @@
 }
 
 .sd-multipletext__cell {
-  padding-inline-start: 0;
-  padding-inline-end: 0;
   padding-bottom: var(--sjs2-spacing-x100);
   padding-top: var(--sjs2-spacing-x100);
 }

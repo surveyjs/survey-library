@@ -1712,6 +1712,36 @@ describe("Panel", () => {
       settings.lazyRowsRenderingStartRow = prevStartRowInLazyRendering;
     }
   });
+  test("row.isNeedRender: an element added in design mode renders its row, even if it joins a lazy row", () => {
+    const survey = new SurveyModel();
+    survey.lazyRenderEnabled = true;
+    survey.setDesignMode(true);
+    survey.fromJSON({
+      elements: [
+        { type: "text", name: "q1" },
+        { type: "text", name: "q2" },
+        { type: "text", name: "q3" },
+        { type: "text", name: "q4" },
+        { type: "text", name: "q5" }
+      ]
+    });
+    const page = survey.pages[0];
+    expect(page.rows.length).toBe(5);
+    expect(page.rows[4].isNeedRender, "rows[4] is lazy").toBe(false);
+    expect(page.rows[3].isNeedRender, "rows[3] is lazy").toBe(false);
+
+    const q6 = new QuestionTextModel("q6");
+    q6.startWithNewLine = false;
+    page.addElement(q6);
+    expect(page.rows.length, "q6 joins the last row").toBe(5);
+    expect(page.findRowByElement(q6)).toBe(page.rows[4]);
+    expect(page.rows[4].isNeedRender, "the row with the added element is rendered").toBe(true);
+
+    const q7 = new QuestionTextModel("q7");
+    page.addElement(q7, 4);
+    expect(page.findRowByElement(q7).isNeedRender, "a new row for the added element is rendered").toBe(true);
+    expect(page.rows[3].isNeedRender, "other lazy rows are not touched").toBe(false);
+  });
   test("row.visibleElements make it reactive", () => {
     const page = new PageModel();
     page.addNewQuestion("text", "q1");

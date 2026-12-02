@@ -15,8 +15,7 @@
 // use the widest label, and that track stays within 30% of the column.
 .sd-multipletext:not(.sd-multipletext--mobile) {
   --sd-multipletext-title-max: calc(
-    (100% - (var(--sd-multipletext-col-count) - 1) * var(--sjs2-spacing-x200))
-    / var(--sd-multipletext-col-count) * 0.3
+    (100% - (var(--sd-multipletext-col-count) - 1) * var(--sjs2-spacing-x200)) / var(--sd-multipletext-col-count) * 0.3
   );
   display: grid;
   grid-template-columns: repeat(
@@ -48,7 +47,6 @@
 
     .sd-multipletext__item-title {
       max-width: none;
-      min-width: 0;
       height: auto;
       align-self: stretch;
     }

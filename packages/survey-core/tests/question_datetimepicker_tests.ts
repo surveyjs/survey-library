@@ -313,13 +313,30 @@ describe("QuestionDateTimePickerModel", () => {
     q.onKeyDown(keyEvent("ArrowUp", 38));
     expect(q.timeListModel.focusedItem.id).toBe("09:00");
     q.onKeyDown(keyEvent("Enter", 13));
-    expect(q.value).toBe("09:00");
+    expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
 
     q.onKeyDown(keyEvent("ArrowDown", 40));
     q.onKeyDown(keyEvent(" ", 32));
-    expect(q.value).toBe("09:30");
+    expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
+    applyPopup(q);
+    expect(q.value).toBe("09:30");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("Closing the time popup without Apply drops the picked slot", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "list", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    q.value = "09:00";
+    q.popupModel.show();
+    q.selectTime("09:30");
+    expect(q.value).toBe("09:00");
+    expect(q.inputValue).toBe("09:00");
+    q.popupModel.hide();
+    expect(q.value).toBe("09:00");
+    expect(q.inputValue).toBe("09:00");
+    q.popupModel.show();
+    expect(q.timeListModel.selectedItem.id).toBe("09:00");
   });
 
   test("ArrowDown on the end time field opens only the later slots", () => {
@@ -374,9 +391,13 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.timeListModel.focusedItem.id).toBe("11:00");
     q.onKeyDown(keyEvent("Enter", 13, end));
     q.onKeyUp({ key: "Enter", keyCode: 13, target: end });
+    expect(q.endInputValue).toBe("1");
+    expect(q.isEmpty()).toBe(true);
+    expect(q.popupModel.isVisible).toBe(true);
+    applyPopup(q);
     expect(q.endInputValue).toBe("11:00");
-    expect(end.value).toBe("11:00");
     expect(q.value).toEqual(["09:00", "11:00"]);
+    expect(q.popupModel.isVisible).toBe(false);
   });
 
   test("An end time list keeps only times later than the selected start", () => {
@@ -860,12 +881,15 @@ describe("QuestionDateTimePickerModel", () => {
     expect(selectedSectionText(q, "minutes")).toBe("30");
 
     q.timeSectionsModel.select("hours", "10");
-    expect(q.value).toBe("10:30");
+    expect(q.value).toBe("09:30");
     expect(q.popupModel.isVisible).toBe(true);
     expect(sectionTexts(q, "minutes")).toEqual(["00", "30"]);
     q.timeSectionsModel.select("minutes", "0");
-    expect(q.value).toBe("10:00");
+    expect(q.value).toBe("09:30");
     expect(q.popupModel.isVisible).toBe(true);
+    applyPopup(q);
+    expect(q.value).toBe("10:00");
+    expect(q.popupModel.isVisible).toBe(false);
 
     q.value = undefined;
     q.timeSectionsModel.select("hours", "10");
@@ -886,8 +910,11 @@ describe("QuestionDateTimePickerModel", () => {
     q.timeSectionsModel.select("hours", "1");
     q.timeSectionsModel.select("meridiem", "pm");
     q.timeSectionsModel.select("minutes", "0");
-    expect(q.value).toBe("13:00");
+    expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
+    applyPopup(q);
+    expect(q.value).toBe("13:00");
+    expect(q.popupModel.isVisible).toBe(false);
 
     const range = createQuestion({ pickerType: "time", timeView: "multiSection", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 30 });
     range.selectTime("10:00", "start");
@@ -897,6 +924,8 @@ describe("QuestionDateTimePickerModel", () => {
     expect(sectionTexts(range, "minutes")).toEqual(["30"]);
     expect(range.isEmpty()).toBe(true);
     range.timeSectionsModel.select("minutes", "30");
+    expect(range.isEmpty()).toBe(true);
+    applyPopup(range);
     expect(range.value).toEqual(["10:00", "10:30"]);
   });
 
@@ -907,11 +936,14 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.value).toBeUndefined();
     expect(selectedSectionText(q, "hours")).toBe("09");
     q.onKeyDown(keyEvent("ArrowRight", 39));
-    expect(q.value).toBe("09:00");
+    expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
     q.onKeyDown(keyEvent("ArrowDown", 40));
-    expect(q.value).toBe("09:30");
+    expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
+    applyPopup(q);
+    expect(q.value).toBe("09:30");
+    expect(q.popupModel.isVisible).toBe(false);
   });
 });
 
@@ -933,6 +965,11 @@ function findRangeDay(calendar: CalendarViewModel, date: Date): CalendarItem {
 }
 function errorTypes(q: QuestionDateTimePickerModel): Array<string> {
   return q.errors.map(error => error.getErrorType());
+}
+function applyPopup(q: QuestionDateTimePickerModel): void {
+  const actions = mobileFooterActions(q);
+  q["updateMobileMode"]();
+  actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
 }
 function mobileFooterActions(q: QuestionDateTimePickerModel): Array<IAction> {
   const actions: Array<IAction> = [];
@@ -1464,14 +1501,15 @@ describe("QuestionDateTimePickerModel date and time", () => {
     q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 21)));
     expect(q.isEmpty()).toBe(true);
     q.selectTime("10:00");
-    expect(q.value).toBe("2026-11-21T10:00");
-    expect(q.inputValue).toBe("11/21/2026 10:00");
+    expect(q.isEmpty()).toBe(true);
+    expect(q.inputValue).toBe("mm/dd/yyyy HH:MM");
     expect(q.popupModel.isVisible).toBe(true);
     q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 22)));
-    expect(q.value).toBe("2026-11-22T10:00");
+    expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
     actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
     expect(q.value).toBe("2026-11-22T10:00");
+    expect(q.inputValue).toBe("11/22/2026 10:00");
     expect(q.popupModel.isVisible).toBe(false);
     expect(q.survey.setData({ q1: "2026-11-21" }).map(issue => issue.type)).toEqual(["invalidValueType"]);
     expect(q.survey.setData({ q1: "2026-11-21T10:30" })).toEqual([]);
@@ -1489,8 +1527,11 @@ describe("QuestionDateTimePickerModel date and time", () => {
     q.timeSectionsModel.select("hours", "10");
     expect(q.isEmpty()).toBe(true);
     q.timeSectionsModel.select("minutes", "0");
-    expect(q.value).toBe("2026-11-21T10:00");
+    expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
+    applyPopup(q);
+    expect(q.value).toBe("2026-11-21T10:00");
+    expect(q.popupModel.isVisible).toBe(false);
     expect(sectionTexts(q, "hours")).toContain("10");
   });
 

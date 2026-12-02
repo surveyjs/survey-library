@@ -44,6 +44,7 @@ export class QuestionDateTimePickerModel extends Question {
   private openedPopupTarget: string;
   private tabClosesPopup: boolean;
   private committedTimeValue: { single?: string, start?: string, end?: string } = {};
+  private discardPopupDraft: boolean;
   private editorButtonsValue: { [field: string]: ActionContainer } = {};
 
   constructor(name: string) {
@@ -53,7 +54,7 @@ export class QuestionDateTimePickerModel extends Question {
     this.calendarValue.onValueChanged.add((_, options) => {
       if (this.isMobile) return;
       if (this.isDateTime) {
-        this.writeDateTime();
+        this.updateTimeList();
         return;
       }
       this.value = this.calendarToQuestionValue(options.value);
@@ -331,6 +332,7 @@ export class QuestionDateTimePickerModel extends Question {
       this.popupModelValue.onVisibilityChanged.add((_, options: { isVisible: boolean }) => {
         if (!!this.survey)this.processPopupVisiblilityChanged(this.popupModelValue, options.isVisible);
         if (options.isVisible) {
+          this.discardPopupDraft = true;
           this.updateMobileMode();
           if (this.isTime || this.isDateTime)this.updateTimeList(true);
           if (!this.isTime) {
@@ -340,6 +342,10 @@ export class QuestionDateTimePickerModel extends Question {
         }
         if (!options.isVisible && !!this.timeListValue) {
           this.timeListValue.list.resetFocusedItem();
+        }
+        if (!options.isVisible && this.discardPopupDraft && (this.isTime || this.isDateTime)) {
+          this.updateInputValue();
+          this.updateCalendarValue();
         }
         this.forEachEditorButtons((container) => {
           container.getActionById("calendar").popupActive = options.isVisible;
@@ -407,6 +413,7 @@ export class QuestionDateTimePickerModel extends Question {
     if (!!date && !!time) {
       const next = Helpers.convertDateToString(date) + "T" + time;
       if (this.value !== next)this.value = next;
+      this.discardPopupDraft = false;
     }
     if (!!this.popupModelValue && this.popupModelValue.isVisible)this.popupModelValue.hide();
   }
@@ -427,8 +434,10 @@ export class QuestionDateTimePickerModel extends Question {
     else this.updateTimeList();
   }
   private applyTimeSelection(): void {
-    const index = this.range && this.activeTimeField === "end" ? 1 : 0;
-    this.settleTimeDraft(this.inputElements[index]);
+    const field = this.range ? (this.activeTimeField === "end" ? "end" : "start") : "single";
+    const time = this.committedTimeValue[field];
+    if (!!time)this.commitTime(time, field === "single" ? undefined : field);
+    else this.settleTimeDraft(this.inputElements[this.range && field === "end" ? 1 : 0]);
     if (!!this.popupModelValue && this.popupModelValue.isVisible)this.popupModelValue.hide();
   }
   private applyMobileSelection(): void {
@@ -697,10 +706,10 @@ export class QuestionDateTimePickerModel extends Question {
     const slots = this.slotsForField(field);
     const listed = this.getInputISODate(draft);
     if (!!listed && slots.some(item => item.value === listed)) {
-      this.selectTime(listed, field === "single" ? undefined : field);
+      this.commitTime(listed, field === "single" ? undefined : field);
     } else if (this.hasInputText(draft)) {
       const matches = filterTimeItems(slots, draft);
-      if (matches.length === 1)this.selectTime(matches[0].value, field === "single" ? undefined : field);
+      if (matches.length === 1)this.commitTime(matches[0].value, field === "single" ? undefined : field);
       else this.restoreCommittedTime(field);
     } else {
       this.restoreCommittedTime(field);
@@ -1128,9 +1137,9 @@ export class QuestionDateTimePickerModel extends Question {
       if (!!this.popupModelValue && this.popupModelValue.isVisible) {
         if (this.isTime && this.hasTimePopup && this.isMultiSection) {
           const value = this.timeSectionsValue?.selectFocused();
-          if (!!value)this.writeTimeInput(event, value);
+          if (!!value)this.commitTime(value, this.timeField(this.getFieldFromEvent(event)));
         } else if (this.isTime && this.hasTimePopup) {
-          this.commitTimeSlot(event);
+          this.commitFocusedTime(event);
         }
         this.tabClosesPopup = true;
         if (this.popupModelValue.isVisible)this.popupModelValue.hide();
@@ -1164,15 +1173,12 @@ export class QuestionDateTimePickerModel extends Question {
           this.openPopupForField(field);
         }
         this.timeSectionsValue?.move(right ? 1 : left ? -1 : 0, down ? 1 : up ? -1 : 0);
-        const value = this.timeSectionsValue?.selectFocused();
-        if (!!value)this.writeTimeInput(event, value);
+        this.timeSectionsValue?.selectFocused();
         this.consumeKey(event);
         return;
       }
       if (samePopup && (this.isKey(event.key, keyCode, "Enter", 13) || this.isKey(event.key, keyCode, " ", 32))) {
-        const value = this.timeSectionsValue?.selectFocused();
-        if (!value) return;
-        this.writeTimeInput(event, value);
+        if (!this.timeSectionsValue?.selectFocused()) return;
         this.consumeKey(event);
         return;
       }
@@ -1223,19 +1229,31 @@ export class QuestionDateTimePickerModel extends Question {
     else list.focusNextVisibleItem();
     list.scrollToFocusedItem();
   }
-  // Enter, Space and Tab commit the focused row, the selected row, or the only row left on screen.
+  // Enter and Space remember the focused row. Tab writes it before the popup closes.
   private commitTimeSlot(event: any): boolean {
+    const item = this.focusedTimeSlot();
+    if (!item) return false;
+    this.selectTime(item.id, this.timeField(this.getFieldFromEvent(event)));
+    return true;
+  }
+  private commitFocusedTime(event: any): boolean {
+    const item = this.focusedTimeSlot();
+    if (!item) return false;
+    this.commitTime(item.id, this.timeField(this.getFieldFromEvent(event)));
+    this.writeTimeInput(event, item.id);
+    return true;
+  }
+  private focusedTimeSlot(): IAction {
     const list = this.timeListValue?.list;
-    if (!list) return false;
+    if (!list) return undefined;
     const visible = list.visibleItems;
     let item = !!list.focusedItem && visible.indexOf(list.focusedItem) > -1 ? list.focusedItem : undefined;
     if (!item) item = visible.filter(action => action.id === list.selectedItem?.id)[0];
     if (!item && visible.length === 1) item = visible[0];
-    if (!item) return false;
-    const field = this.getFieldFromEvent(event);
-    this.selectTime(item.id, field === "start" || field === "end" ? field : undefined);
-    this.writeTimeInput(event, item.id);
-    return true;
+    return item;
+  }
+  private timeField(field: string): "start" | "end" | undefined {
+    return field === "start" || field === "end" ? field : undefined;
   }
   private writeTimeInput(event: any, value: string): void {
     const field = this.getFieldFromEvent(event);
@@ -1351,6 +1369,19 @@ export class QuestionDateTimePickerModel extends Question {
   public selectTime(value: string, field?: "start" | "end"): void {
     const target = field || (this.range ? (this.activeTimeField === "end" ? "end" : "start") : undefined);
     if (target === "start" || target === "end")this.activeTimeField = target;
+    if (!!this.popupModelValue?.isVisible) {
+      if (target === "start")this.committedTimeValue.start = value;
+      else if (target === "end")this.committedTimeValue.end = value;
+      else this.committedTimeValue.single = value;
+      this.updateTimeList();
+      return;
+    }
+    this.commitTime(value, target);
+  }
+  private commitTime(value: string, field?: "start" | "end"): void {
+    const target = field || (this.range ? (this.activeTimeField === "end" ? "end" : "start") : undefined);
+    if (target === "start" || target === "end")this.activeTimeField = target;
+    this.discardPopupDraft = false;
     const text = this.maskSettings.getMaskedValue(value);
     if (target === "start") {
       this.committedTimeValue.start = value;

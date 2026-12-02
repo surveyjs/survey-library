@@ -674,11 +674,11 @@ frameworks.forEach((framework) => {
       await timeButton(page).click();
       await expect(timeOption(page, "10:00")).toBeVisible();
       await timeOption(page, "10:00").click();
-      expect(await getDateValue(page)).toBe("10:00");
-      await expect(dateInput(page)).toHaveValue("10:00");
+      expect(await getDateValue(page)).toBeFalsy();
       await expect(popupContainer(page)).toBeVisible();
       await confirmCalendar(page);
       expect(await getDateValue(page)).toBe("10:00");
+      await expect(dateInput(page)).toHaveValue("10:00");
     });
 
     test("selects a time from hour and minute columns", async ({ page }) => {
@@ -686,9 +686,10 @@ frameworks.forEach((framework) => {
       await timeButton(page).click();
       await timeSectionOption(page, "hours", "10").click();
       await timeSectionOption(page, "minutes", "00").click();
+      expect(await getDateValue(page)).toBeFalsy();
+      await confirmCalendar(page);
       expect(await getDateValue(page)).toBe("10:00");
       await expect(dateInput(page)).toHaveValue("10:00");
-      await confirmCalendar(page);
     });
 
     test("selects a day and a time in one popup", async ({ page }) => {
@@ -697,10 +698,11 @@ frameworks.forEach((framework) => {
       await calendarDay(page, "9").click();
       expect(await getDateValue(page)).toBeFalsy();
       await timeOption(page, "10:00").click();
-      expect(await getDateValue(page)).toBe("2026-11-09T10:00");
-      await expect(dateInput(page)).toHaveValue("11/09/2026 10:00");
+      expect(await getDateValue(page)).toBeFalsy();
       await expect(popupContainer(page)).toBeVisible();
       await confirmCalendar(page);
+      expect(await getDateValue(page)).toBe("2026-11-09T10:00");
+      await expect(dateInput(page)).toHaveValue("11/09/2026 10:00");
     });
 
     test("selects a time range from each field", async ({ page }) => {

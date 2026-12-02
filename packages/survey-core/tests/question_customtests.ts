@@ -4120,6 +4120,42 @@ describe("custom questions", () => {
       ComponentCollection.Instance.clear();
     }
   });
+  test("Inherited property visibleIf gets the wrapped question for a matrix column with a specialized cell type, inheritBaseProps: true", () => {
+    ComponentCollection.Instance.add({
+      name: "country",
+      inheritBaseProps: true,
+      questionJSON: { type: "dropdown", placeholder: "Select a country...", choices: ["France", "Germany", "Italy", "Spain"] }
+    });
+    matrixDropdownColumnTypes["country"] = {};
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "dropdown", name: "q1", choices: ["A", "B"] },
+          {
+            type: "matrixdynamic",
+            name: "matrix",
+            rowCount: 1,
+            columns: [{ name: "col1", cellType: "country" }]
+          }
+        ]
+      });
+      const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+      const column = matrix.columns[0];
+      const wrapped = (<QuestionCustomModel>column.templateQuestion).getOriginalObj();
+      expect(wrapped.getType()).toBe("dropdown");
+      expect(column.getOriginalByProperty("choicesFromQuestionMode"), "inherited property").toBe(wrapped);
+      expect(column.getOriginalByProperty("cellType"), "column property").toBe(column);
+      ["choicesFromQuestionMode", "choiceValuesFromQuestion", "choiceTextsFromQuestion"].forEach(name => {
+        expect(Serializer.getOriginalProperty(column, name).isVisible("", column), name + " is hidden, no choicesFromQuestion").toBe(false);
+      });
+      column["choicesFromQuestion"] = "q1";
+      expect(Serializer.getOriginalProperty(column, "choicesFromQuestionMode").isVisible("", column), "choicesFromQuestionMode is visible").toBe(true);
+      expect(Serializer.getOriginalProperty(column, "choiceValuesFromQuestion").isVisible("", column), "choiceValuesFromQuestion is hidden").toBe(false);
+    } finally {
+      delete matrixDropdownColumnTypes["country"];
+      ComponentCollection.Instance.clear();
+    }
+  });
   test("Raise onDynamicPanelValueChanged on changing a custom/composite question value via its inner question", () => {
     ComponentCollection.Instance.add({
       name: "test_composite",

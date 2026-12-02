@@ -1050,7 +1050,11 @@ export class Base implements IObjectValueContext {
   public getOriginalByProperty(propName: string): Base {
     const obj = this.getOriginalObj();
     if (obj === this) return this;
-    return !!obj.getPropertyByName(propName) ? obj : this;
+    if (!!obj.getPropertyByName(propName)) return obj;
+    // The original object can take the property from its own original object: the template question of a matrix column
+    // with a specialized cell type (questionJSON + inheritBaseProps) gets it from the question it wraps.
+    const res = obj.getOriginalByProperty(propName);
+    return res !== obj ? res : this;
   }
   protected getPropertyValueWithoutDefault(name: string): any {
     const res = this.getPropertyValueCore(this.propertyHash, name);

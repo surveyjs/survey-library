@@ -822,6 +822,28 @@ describe("DragDropHelper Tests", () => {
     expect(dropdown.listModel.renderedActions.map(item => item.value)).toEqual(values);
   });
 
+  test("an open tagbox list follows a dragged choice", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "tagbox", name: "q1", choices: ["a", "b", "c"] }]
+    });
+    survey.setDesignMode(true);
+    const question = survey.getQuestionByName("q1");
+    const dropdown = question.dropdownListModel;
+    const dragged = question.visibleChoices.filter(item => item.value === "a")[0];
+    const dropTarget = question.visibleChoices.filter(item => item.value === "c")[0];
+
+    const dd: any = new DragDropChoices(survey);
+    dd.parentElement = question;
+    dd.draggedElement = dragged;
+    dd.dropTarget = dropTarget;
+    dd["_isBottom"] = true;
+    dd.afterDragOver(document.createElement("div"));
+
+    const values = question.renderedChoices.map(item => item.value);
+    expect(values.indexOf("a")).toBeGreaterThan(values.indexOf("c"));
+    expect(dropdown.listModel.renderedActions.map(item => item.value)).toEqual(values);
+  });
+
   test("getChoices", () => {
     let ddHelper = new DragDropChoices(undefined);
 

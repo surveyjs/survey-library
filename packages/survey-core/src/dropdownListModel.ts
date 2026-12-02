@@ -24,7 +24,15 @@ import { doKey2ClickBlur, doKey2ClickUp } from "./utils/key2click";
 import { ValueScope } from "./utils/scope";
 
 // The popup list draws the question's rendered choices, the same array a radio or checkbox
-// group draws. A drag reorders that array, so these rows move with it.
+// group draws. A drag reorders that array, so these rows move with it. A filter or a lazy
+// page keeps the list's own item set.
+export function getQuestionChoiceActions(list: ListModel<ItemValue>, getQuestionChoices: () => Array<ItemValue>, fallback: () => Array<ItemValue>): Array<ItemValue> {
+  if (!getQuestionChoices || list.filterString || list.disableSearch) return fallback();
+  const choices = getQuestionChoices();
+  if (!choices) return fallback();
+  return choices.filter(item => item.visible !== false);
+}
+
 class DropdownChoiceListModel extends ListModel<ItemValue> {
   private getQuestionChoices: () => Array<ItemValue>;
   // Set after super(): the base constructor reads the rows before this field exists.
@@ -32,9 +40,7 @@ class DropdownChoiceListModel extends ListModel<ItemValue> {
     this.getQuestionChoices = getQuestionChoices;
   }
   protected getRenderedActions(): Array<ItemValue> {
-    // A filter or a lazy page is this list's own item set.
-    if (!this.getQuestionChoices || this.filterString || this.disableSearch) return super.getRenderedActions();
-    return this.getQuestionChoices();
+    return getQuestionChoiceActions(this, this.getQuestionChoices, () => super.getRenderedActions());
   }
 }
 
@@ -303,7 +309,7 @@ export class DropdownListModel extends Base {
 
   // Same rows a radio or checkbox group renders. A custom choice the respondent is typing
   // is not one of them, so it stays at the end of the list.
-  private getRenderedQuestionChoices(): Array<ItemValue> {
+  protected getRenderedQuestionChoices(): Array<ItemValue> {
     const choices = (this.question as QuestionSelectBase).renderedChoices;
     if (this.allowCustomChoices && this.customItemValue.visible && choices.indexOf(this.customItemValue) < 0) {
       return choices.concat(this.customItemValue);

@@ -1153,6 +1153,12 @@ export class JsonMetadata {
   public getOriginalProperty(obj: Base, propName: string): JsonObjectProperty {
     var res = this.findProperty(obj.getType(), propName);
     if (!!res) return res;
+    // A dynamic property can be inherited by the original object, for example a matrix column with
+    // a specialized cell type (questionJSON + inheritBaseProps) gets the properties of the wrapped question type.
+    const dynamicProps = this.getDynamicPropertiesByObj(obj);
+    for (let i = 0; i < dynamicProps.length; i++) {
+      if (dynamicProps[i].name === propName) return dynamicProps[i];
+    }
     const orignalObj = obj.getOriginalByProperty(propName);
     if (orignalObj !== obj) return this.findProperty(orignalObj.getType(), propName);
     return null;

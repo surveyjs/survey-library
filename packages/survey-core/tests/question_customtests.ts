@@ -4083,6 +4083,43 @@ describe("custom questions", () => {
     delete matrixDropdownColumnTypes["imageupload"];
     ComponentCollection.Instance.clear();
   });
+  test("Serializer.getOriginalProperty finds inherited properties on a matrix column with a specialized cell type, inheritBaseProps: true", () => {
+    ComponentCollection.Instance.add({
+      name: "imageupload",
+      inheritBaseProps: true,
+      questionJSON: { type: "file", acceptedTypes: "image/*" }
+    });
+    matrixDropdownColumnTypes["imageupload"] = {};
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          {
+            type: "matrixdynamic",
+            name: "matrix",
+            rowCount: 1,
+            columns: [{ name: "col1", cellType: "imageupload", allowMultiple: true }]
+          }
+        ]
+      });
+      const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+      const column = matrix.columns[0];
+      ["allowMultiple", "maxFiles", "allowImagesPreview"].forEach(name => {
+        const prop = Serializer.getOriginalProperty(column, name);
+        expect(prop?.name, "getOriginalProperty: " + name).toBe(name);
+        expect(Serializer.hasOriginalProperty(column, name), "hasOriginalProperty: " + name).toBe(true);
+      });
+      expect(Serializer.getOriginalProperty(column, "maxFiles").isVisible("", column), "maxFiles is visible, allowMultiple is true").toBe(true);
+      expect(Serializer.hasOriginalProperty(column, "notExistingProperty"), "hasOriginalProperty: notExistingProperty").toBe(false);
+
+      const contentQuestion = <QuestionFileModel>(<QuestionCustomModel>matrix.visibleRows[0].cells[0].question).contentQuestion;
+      expect(contentQuestion.maxFiles, "cell maxFiles, default").toBe(1000);
+      column["maxFiles"] = 5;
+      expect(contentQuestion.maxFiles, "cell maxFiles is updated on changing the column property").toBe(5);
+    } finally {
+      delete matrixDropdownColumnTypes["imageupload"];
+      ComponentCollection.Instance.clear();
+    }
+  });
   test("Raise onDynamicPanelValueChanged on changing a custom/composite question value via its inner question", () => {
     ComponentCollection.Instance.add({
       name: "test_composite",

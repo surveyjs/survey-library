@@ -88,7 +88,7 @@ describe("New Preset: a preset as text", () => {
     expect([dialog.apply(), errors(dialog)], "#2").toEqual([false, ["The expression is not valid."]]);
     setText(dialog, " {age} < 5 or {age} > 90 ");
     expect(dialog.apply(), "#3").toBe(true);
-    const item = q.getPresetByName("userPreset1");
+    const item = q.getPreset("userPreset1");
     expect([item.title, item.expression], "#4").toEqual(["Ends", "{age} < 5 or {age} > 90"]);
     dialog.dispose();
   });
@@ -98,7 +98,7 @@ describe("New Preset: a preset as text", () => {
     dialog.form.setValue("presetTitle", "Unnamed");
     setText(dialog, "{name} = ''");
     expect([dialog.canEditAsFields, dialog.apply()], "#1").toEqual([false, true]);
-    const item = q.getPresetByName("userPreset1");
+    const item = q.getPreset("userPreset1");
     expect(!!item ? item.expression : undefined, "#2").toBe("{name} = ''");
     dialog.dispose();
   });
@@ -111,7 +111,7 @@ describe("Edit Preset: a preset as text", () => {
     expect([panels(dialog), text(dialog), dialog.isReadOnly], "#1").toEqual([["presetName", "expression"], "{age} < 18 or {age} > 35", false]);
     setText(dialog, "{age} < 10 or {age} > 60");
     expect(dialog.apply(), "#2").toBe(true);
-    expect(q.getPresetByName("edges").expression, "#3").toBe("{age} < 10 or {age} > 60");
+    expect(q.getPreset("edges").expression, "#3").toBe("{age} < 10 or {age} > 60");
     dialog.dispose();
   });
   test("a preset changed to a text that decomposes opens as fields", () => {
@@ -131,7 +131,7 @@ describe("Edit Preset: a preset as text", () => {
     expect(picked(dialog), "#2").toEqual(["age"]);
     dialog.editAsText();
     expect(dialog.apply(), "#3").toBe(true);
-    expect([events, q.getPresetByName("adults").expression], "#4").toEqual([{ filter: 0, uiState: 0 }, "{age} > 18"]);
+    expect([events, q.getPreset("adults").expression], "#4").toEqual([{ filter: 0, uiState: 0 }, "{age} > 18"]);
     dialog.dispose();
   });
   test("a broken text holds Apply back, its error shown", () => {
@@ -140,7 +140,7 @@ describe("Edit Preset: a preset as text", () => {
     setText(dialog, "{age} <");
     expect(dialog.apply(), "#1").toBe(false);
     expect(errors(dialog), "#2").toEqual(["The expression is not valid."]);
-    expect(q.getPresetByName("edges").expression, "#3").toBe("{age} < 18 or {age} > 35");
+    expect(q.getPreset("edges").expression, "#3").toBe("{age} < 18 or {age} > 35");
     dialog.dispose();
   });
   test("a condition with no value is written as typed, and the preset opens as text again", () => {
@@ -149,7 +149,7 @@ describe("Edit Preset: a preset as text", () => {
     setText(dialog, "{name} = ''");
     expect([dialog.canEditAsFields, dialog.apply()], "#1").toEqual([false, true]);
     dialog.dispose();
-    expect(q.getPresetByName("edges").expression, "#2").toBe("{name} = ''");
+    expect(q.getPreset("edges").expression, "#2").toBe("{name} = ''");
     dialog = q.createEditPresetDialog("edges");
     expect([panels(dialog), text(dialog)], "#3").toEqual([["presetName", "expression"], "{name} = ''"]);
     dialog.dispose();

@@ -1,6 +1,6 @@
 # SurveyJS survey JSON: an authoring guide
 
-Generated from survey-core 3.2.8 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
+Generated from survey-core 3.2.9 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
 
 ## Output rules
 
@@ -15,7 +15,7 @@ When you are asked for a survey, reply with **one JSON object and nothing else**
 - Give every question a `name` that is unique in the document; it is the key in the result data.
 - An expression may only reference the `name` of a question that exists in the document.
 
-Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.2.8/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
+Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.2.9/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
 
 ## The shape of a survey
 
@@ -473,23 +473,25 @@ A class that describes the File Upload question type. Inherits the properties of
 
 ### `filter`
 
-Inherits the properties of `nonvalue`.
+The Filter control lets respondents narrow down the rows or panels displayed by another question. Inherits the properties of `nonvalue`.
+
+[API](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel.md) · [Demo](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list)
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `fields` | `array` of `filterfield` |  |  |
-| `presets` | `array` of `filterpreset` |  |  |
-| `allowAddPresets` | `boolean` | `false` |  |
-| `allowDeletePresets` | `boolean` | `false` |  |
-| `allowEditPresets` | `boolean` | `false` |  |
-| `defaultPreset` | `string` |  |  |
-| `searchFields` | `array` |  |  |
-| `searchPlaceholder` *(loc)* | `string` |  |  |
-| `showAllFiltersButton` | `boolean` | `true` |  |
-| `showPresets` | `boolean` | `true` |  |
-| `showQuickFilters` | `boolean` | `true` |  |
-| `showSearchBar` | `boolean` | `false` |  |
-| `targetQuestion` | `string` |  |  |
+| `fields` | `array` of `filterfield` |  | An array of filter field configuration objects in display order. |
+| `presets` | `array` of `filterpreset` |  | An array of filter preset objects. |
+| `allowAddPresets` | `boolean` | `false` | Specifies whether users can create filter presets or save the current filter as a preset. |
+| `allowDeletePresets` | `boolean` | `false` | Specifies whether users can delete survey-defined filter presets. |
+| `allowEditPresets` | `boolean` | `false` | Specifies whether users can edit survey-defined filter presets. |
+| `defaultPreset` | `string` |  | The name of the filter preset from `presets` that the Filter control applies at startup. |
+| `searchFields` | `array` |  | An array that specifies which filter fields to search. |
+| `searchPlaceholder` *(loc)* | `string` |  | The localizable placeholder text displayed when the search bar is empty. |
+| `showAllFiltersButton` | `boolean` | `true` | Specifies whether the Filter control displays the **All Filters** button. |
+| `showPresets` | `boolean` | `true` | Specifies whether users can see and apply filter presets in the Filter control. |
+| `showQuickFilters` | `boolean` | `true` | Specifies whether the Filter control displays quick filter chips. |
+| `showSearchBar` | `boolean` | `true` | Specifies whether the Filter control displays a search bar for finding records. |
+| `targetQuestion` | `string` |  | The name of the question whose rows or panels the Filter control narrows down. |
 
 ```json
 {
@@ -1507,26 +1509,30 @@ Configures access to a RESTful service that returns choices for Checkbox, Dropdo
 
 ### `filterfield`
 
-Required: `name`.
+An entry in a Filter control's field list. Required: `name`.
+
+[API](https://surveyjs.io/form-library/documentation/api-reference/filterfield.md)
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | `string` |  | Unique. |
-| `operators` | `empty, notempty, equal, notequal, contains, notcontains, anyof, noneof, allof, greater, less, greaterorequal, lessorequal` |  |  |
-| `showInQuickFilters` | `boolean` | `true` |  |
-| `title` *(loc)* | `string` |  |  |
+| `name` | `string` |  | A unique name that identifies this field within the Filter control. Unique. |
+| `operators` | `empty, notempty, equal, notequal, contains, notcontains, anyof, noneof, allof, greater, less, greaterorequal, lessorequal` |  | An array of operator names that determines which operators users can choose when filtering by this field. |
+| `showInQuickFilters` | `boolean` | `true` | Specifies whether this field appears as a quick filter. |
+| `title` *(loc)* | `string` |  | The localizable label users see for this field in the Filter control. |
 
 ### `filterpreset`
 
-Required: `name`.
+A saved filter that users can select in the Filter control. Required: `name`.
+
+[API](https://surveyjs.io/form-library/documentation/api-reference/filterpreset.md)
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | `string` |  | Unique. |
-| `allowDelete` | `boolean` |  |  |
-| `allowEdit` | `boolean` |  |  |
-| `expression` | `string` |  |  |
-| `title` *(loc)* | `string` |  |  |
+| `name` | `string` |  | A unique name that identifies this preset within the Filter control. Unique. |
+| `allowDelete` | `boolean` |  | Specifies whether users can delete this survey-defined preset. |
+| `allowEdit` | `boolean` |  | Specifies whether users can edit this survey-defined preset. |
+| `expression` | `string` |  | The filter expression that determines which records match this preset. |
+| `title` *(loc)* | `string` |  | The localizable label users see for this preset in the Filter control. |
 
 ### `htmlconditionitem`
 

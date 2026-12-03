@@ -103,6 +103,9 @@ export class PopupModel<T = any> extends Base implements IPopupOptionsBase {
   @property({ defaultValue: false }) hideOnFocusOut: boolean;
   // A dropdown popup has no footer unless it asks for one. An overlay shows its footer either way.
   @property({ defaultValue: false }) showFooter: boolean;
+  // A scroll of the page or a parent moves the popup instead of closing it. Dropdown questions
+  // set this from the survey's updateDropdownPopupPositionOnScroll.
+  public shouldUpdatePositionOnScroll: () => boolean = () => false;
   @property({ defaultValue: "" }) cssClass: string;
   @property({ defaultValue: "" }) title: string;
   @property({ defaultValue: "" }) description: string;
@@ -152,8 +155,8 @@ export class PopupModel<T = any> extends Base implements IPopupOptionsBase {
     if (this.isVisible)
       this.isVisible = false;
   }
-  public recalculatePosition(isResetHeight: boolean): void {
-    this.onRecalculatePosition.fire(this, { isResetHeight: isResetHeight });
+  public recalculatePosition(isResetHeight: boolean, closeIfTopOutOfView = false): void {
+    this.onRecalculatePosition.fire(this, { isResetHeight: isResetHeight, closeIfTopOutOfView: closeIfTopOutOfView });
   }
   // Content that changes while the popup opens (items built or loaded on show, a filter applied) is rendered
   // after the popup has measured itself: measure it again once the renderer has caught up.

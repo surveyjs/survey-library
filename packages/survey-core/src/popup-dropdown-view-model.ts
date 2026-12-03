@@ -11,6 +11,7 @@ import { findScrollableParent, getRootNode } from "./utils/dom-utils";
 
 export class PopupDropdownViewModel extends PopupBaseViewModel {
   private scrollEventTargets: Array<EventTarget> = undefined;
+  private scrollPositionFrame: number = undefined;
   private scrollEventCallBack = (event: any) => {
     // A scroll event dispatched by script (the survey's lazy rendering check) is not a scroll of the page.
     if (event?.isTrusted === false) return;
@@ -19,8 +20,35 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       event.preventDefault();
       return;
     }
+    if (!this.isOverlay && this.model.shouldUpdatePositionOnScroll()) {
+      this.scheduleScrollPositionUpdate();
+      return;
+    }
     this.hidePopup();
   };
+  private cancelScrollPositionUpdate(): void {
+    if (this.scrollPositionFrame === undefined) return;
+    DomWindowHelper.cancelAnimationFrame(this.scrollPositionFrame);
+    this.scrollPositionFrame = undefined;
+  }
+  // Scroll events arrive for the whole gesture. One measure per frame keeps the list on the input.
+  private scheduleScrollPositionUpdate(): void {
+    if (this.scrollPositionFrame !== undefined) return;
+    const frame = DomWindowHelper.requestAnimationFrame(() => {
+      this.scrollPositionFrame = undefined;
+      if (this.isDisposed || !this.model?.isVisible || this.isOverlay) return;
+      // Reset the height first: a list shrunk at the bottom of the window has to grow again
+      // once the scroll moves the input back into open space.
+      this.updatePosition(true, false, true);
+    });
+    if (frame === null) {
+      if (!this.isDisposed && this.model?.isVisible && !this.isOverlay) {
+        this.updatePosition(true, false, true);
+      }
+      return;
+    }
+    this.scrollPositionFrame = frame;
+  }
   private visualViewportChangedCallback = () => {
     if (!DomWindowHelper.isAvailable()) return;
 
@@ -78,6 +106,41 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     }
     return new Rect(0, 0, DomWindowHelper.getInnerWidth(), DomWindowHelper.getInnerHeight());
   }
+  // The screen the list can use while its page scrolls. The positioning area can be a container
+  // taller than the window (the creator root follows the page). Clip it to the window, then to
+  // every vertical scroller between the input and the document. The list closes or shrinks at
+  // that edge. Undefined means none of the area is on screen.
+  private getScrollAreaRect(screen: Rect): Rect | undefined {
+    const target = this.getTargetElement();
+    if (!target) return screen;
+    let left = screen.left;
+    let top = screen.top;
+    let right = screen.left + screen.width;
+    let bottom = screen.top + screen.height;
+    if (DomWindowHelper.isAvailable()) {
+      left = Math.max(left, 0);
+      top = Math.max(top, 0);
+      right = Math.min(right, DomWindowHelper.getInnerWidth());
+      bottom = Math.min(bottom, DomWindowHelper.getInnerHeight());
+    }
+    const docElement = DomDocumentHelper.getDocumentElement();
+    let current = target.parentElement;
+    while(!!current && current !== docElement) {
+      const style = DomDocumentHelper.getComputedStyle(<HTMLElement>current);
+      const scrollsY = !!style && (style.overflowY === "auto" || style.overflowY === "scroll")
+        && current.scrollHeight > current.clientHeight + 1;
+      if (scrollsY) {
+        const rect = current.getBoundingClientRect();
+        left = Math.max(left, rect.left);
+        top = Math.max(top, rect.top);
+        right = Math.min(right, rect.right);
+        bottom = Math.min(bottom, rect.bottom);
+      }
+      current = current.parentElement;
+    }
+    if (right - left < 1 || bottom - top < 1) return undefined;
+    return new Rect(left, top, right - left, bottom - top);
+  }
   protected getTargetElement(): HTMLElement {
     const componentRoot = this.container;
     let targetElement: HTMLElement = this.model.getTargetCallback ? this.model.getTargetCallback(componentRoot) : undefined;
@@ -129,8 +192,22 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     this.scrollEventTargets = undefined;
   }
 
-  private _updatePosition() {
-    const area = this.getAvailableAreaRect();
+  // The list follows the input. The edge that sits on the input closes the list once it leaves the
+  // screen: the top edge when the list opens downward, the bottom edge when it opens upward.
+  private isPopupEdgeOutOfView(top: number, height: number, areaHeight: number, marginTop: number, verticalPosition: string): boolean {
+    if (verticalPosition === "top") {
+      const bottom = top + height;
+      return bottom < 0 || bottom > areaHeight;
+    }
+    return top < -marginTop || top > areaHeight;
+  }
+  private _updatePosition(closeIfTopOutOfView = false) {
+    const screen = this.getAvailableAreaRect();
+    const area = closeIfTopOutOfView ? this.getScrollAreaRect(screen) : screen;
+    if (!area) {
+      this.hidePopup();
+      return;
+    }
     const targetElementRect = this.getTargetElementRect(area);
     if (!targetElementRect) return;
     const popupContainer = <HTMLElement>this.container?.querySelector(this.containerSelector);
@@ -154,13 +231,20 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     if (DomWindowHelper.isAvailable()) {
       const heightValues = [height, DomWindowHelper.getInnerHeight() * 0.9, DomWindowHelper.getVisualViewport()?.height];
       height = Math.ceil(Math.min(...heightValues.filter((each) => typeof each === "number")));
-      verticalPosition = PopupUtils.updateVerticalPosition(
-        targetElementRect,
-        height,
-        this.model.horizontalPosition,
-        this.model.verticalPosition,
-        area.height
-      );
+      // A scroll keeps the side the list opened on. Flipping it would turn "the edge on the
+      // input left the screen" into a list on the other side, instead of closing or resizing.
+      const openedVertically = this.popupDirection === "top" || this.popupDirection === "bottom";
+      if (!(closeIfTopOutOfView && openedVertically)) {
+        verticalPosition = PopupUtils.updateVerticalPosition(
+          targetElementRect,
+          height,
+          this.model.horizontalPosition,
+          this.model.verticalPosition,
+          area.height
+        );
+      } else {
+        verticalPosition = this.popupDirection === "top" ? "top" : "bottom";
+      }
 
       actualHorizontalPosition = PopupUtils.updateHorizontalPosition(
         targetElementRect,
@@ -182,6 +266,10 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       this.model.positionMode
     );
 
+    if (closeIfTopOutOfView && this.isPopupEdgeOutOfView(pos.top, height, area.height, marginTop, verticalPosition)) {
+      this.hidePopup();
+      return;
+    }
     if (DomWindowHelper.isAvailable()) {
       const newVerticalDimensions = PopupUtils.getCorrectedVerticalDimensions(
         pos.top,
@@ -192,6 +280,11 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
         { top: marginTop, bottom: marginBottom }
       );
       if (!!newVerticalDimensions) {
+        // No room left at the screen edge: closing beats a zero-height list.
+        if (closeIfTopOutOfView && newVerticalDimensions.height <= 0) {
+          this.hidePopup();
+          return;
+        }
         this.height = newVerticalDimensions.height + "px";
         pos.top = newVerticalDimensions.top;
       }
@@ -349,21 +442,22 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     return false;
   }
 
-  public updatePosition(isResetHeight: boolean, isDelayUpdating = true): void {
+  public updatePosition(isResetHeight: boolean, isDelayUpdating = true, closeIfTopOutOfView = false): void {
     if (isResetHeight) {
       this.height = "auto";
     }
 
     if (isDelayUpdating) {
       setTimeout(() => {
-        this._updatePosition();
+        this._updatePosition(closeIfTopOutOfView);
       }, 1);
     } else {
-      this._updatePosition();
+      this._updatePosition(closeIfTopOutOfView);
     }
   }
 
   public updateOnHiding(): void {
+    this.cancelScrollPositionUpdate();
     super.updateOnHiding();
     DomWindowHelper.removeEventListener("resize", this.resizeWindowCallback);
     if (this.shouldCreateResizeCallback) {
@@ -393,9 +487,9 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       this.model.onRecalculatePosition.remove(this.recalculatePositionHandler);
     }
     if (!this.recalculatePositionHandler) {
-      this.recalculatePositionHandler = (_: any, options: { isResetHeight: boolean }) => {
+      this.recalculatePositionHandler = (_: any, options: { isResetHeight: boolean, closeIfTopOutOfView?: boolean }) => {
         if (!this.isOverlay && this.model.isVisible) {
-          this.updatePosition(options.isResetHeight);
+          this.updatePosition(options.isResetHeight, true, !!options.closeIfTopOutOfView);
         }
       };
     }

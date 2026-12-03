@@ -2164,6 +2164,8 @@ export class SurveyModel extends SurveyElementCore
    * @since 3.2.4
    */
   @property({ defaultValue: false }) showKeyboardHints: boolean;
+  // A dropdown list stays open while the page or a parent scrolls and moves with its input.
+  @property({ defaultValue: false }) updateDropdownPopupPositionOnScroll: boolean;
   private onChoiceShortcutsEnabledChanged(): void {
     // While loading, onSurveyLoad binds what the JSON enables.
     if (this.isLoadingFromJson) return;
@@ -5166,13 +5168,14 @@ export class SurveyModel extends SurveyElementCore
     this.pages.forEach(page => page.verifyDataCore(context));
   }
   // The root keys clearIncorrectValues(true) keeps: a question found by valueName, a comment or a
-  // totals key of such a question, a calculated value that is a part of the result.
+  // totals key of such a question, a calculated value that is a part of the result. Also the key of a value
+  // computed on complete: a calculated value's write deletes the key, and a flagged value writes at completion only.
   private isKnownRootKey(key: string): boolean {
     if (!!this.getQuestionByValueName(key)) return true;
     if (this.isCorrectValueWithPostPrefix(key, settings.commentSuffix) ||
       this.isCorrectValueWithPostPrefix(key, settings.matrix.totalsSuffix)) return true;
     const calcValue = this.getCalculatedValueByName(key);
-    return !!calcValue && calcValue.includeIntoResult;
+    return !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
   }
   // The expressionResultMismatch diagnostic. Despite the name it is not limited to expressions:
   // every difference between the response and survey.data after loading is something the model did
@@ -5950,10 +5953,22 @@ export class SurveyModel extends SurveyElementCore
         this.isCompleted = true;
         this.cancelPreview();
         this.clearUnusedValues();
+        this.runOnCompleteCalculations();
         this.saveDataOnComplete(isCompleteOnTrigger, completeTrigger);
         this.setCookie();
       } else {
         this.isCompleted = false;
+      }
+    });
+  }
+  // Runs the calculated values flagged calculateOnComplete and writes their results. The completion calls it
+  // after the invisible values are cleared, so onComplete and sendResult see them. An application that sends
+  // survey.data before completion (partial saves) calls it first to have them in the data; such a call does
+  // not clear the invisible values. The write is silent: it runs no conditions and fires no onVariableChanged.
+  public runOnCompleteCalculations(): void {
+    CalculatedValue.runOnComplete(this.calculatedValues, this.getFilteredProperties(), (name: string, value: any) => {
+      if (!isProtoKey(name.toLowerCase())) {
+        this.setVariableCore(name, value);
       }
     });
   }
@@ -9874,6 +9889,12 @@ export class SurveyModel extends SurveyElementCore
       }
       this.visiblePopup = popup;
       this.onScrollCallback = () => {
+        // The survey container scrolls on its own (the page around it may not). That scroll is what
+        // closes a dropdown, unless the survey keeps the list and moves it with the input.
+        if (this.updateDropdownPopupPositionOnScroll) {
+          popup.recalculatePosition(false, true);
+          return;
+        }
         popup.hide();
       };
     } else if (this.visiblePopup === popup) {

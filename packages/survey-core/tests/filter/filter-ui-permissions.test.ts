@@ -6,14 +6,14 @@ import { createFilter } from "./filter-test-helpers";
 describe("Filter UI permissions", () => {
   test("the control's permissions are off by default", () => {
     const q = createFilter();
-    const adults = q.getPresetByName("adults");
+    const adults = q.getPreset("adults");
     expect([q.allowAddPresets, q.allowEditPresets, q.allowDeletePresets], "#1").toEqual([false, false, false]);
     expect([q.canAddPresets, q.canEditPreset(adults), q.canDeletePreset(adults), q.canCopyPreset(adults)], "#2").toEqual([false, false, false, false]);
     expect(q.getEditablePresets().map(p => p.name), "#3").toEqual([]);
   });
   test("a preset with no permission of its own follows the control's", () => {
     const q = createFilter();
-    const adults = q.getPresetByName("adults");
+    const adults = q.getPreset("adults");
     expect([q.canEditPreset(adults), q.canDeletePreset(adults), q.canCopyPreset(adults)], "#1").toEqual([false, false, false]);
     q.allowEditPresets = true;
     q.allowDeletePresets = true;
@@ -24,16 +24,16 @@ describe("Filter UI permissions", () => {
     const presets = [{ name: "a", expression: "{age} > 1", allowEdit: false, allowDelete: false, allowCopy: false },
       { name: "b", expression: "{age} > 2", allowEdit: true, allowDelete: true, allowCopy: true }];
     const on = createFilter({ allowEditPresets: true, allowDeletePresets: true, allowAddPresets: true, presets: presets });
-    const a = on.getPresetByName("a");
+    const a = on.getPreset("a");
     expect([on.canEditPreset(a), on.canDeletePreset(a), on.canCopyPreset(a)], "#1: the control allows, the preset does not").toEqual([false, false, false]);
     const off = createFilter({ presets: presets });
-    const b = off.getPresetByName("b");
+    const b = off.getPreset("b");
     expect([off.canEditPreset(b), off.canDeletePreset(b), off.canCopyPreset(b)], "#2: the control does not allow, the preset does").toEqual([true, true, true]);
   });
   test("resetting a preset brings back a permission the JSON did not set", () => {
     const q = createFilter();
     q.updatePreset({ name: "adults", title: "Grown-ups", expression: "{age} > 21", allowEdit: true, allowDelete: false, allowCopy: true });
-    const adults = q.getPresetByName("adults");
+    const adults = q.getPreset("adults");
     expect([adults.allowEdit, adults.allowDelete, adults.allowCopy], "#1").toEqual([true, false, true]);
     q.resetPreset("adults");
     expect([adults.allowEdit, adults.allowDelete, adults.allowCopy], "#2").toEqual([undefined, undefined, undefined]);
@@ -46,7 +46,7 @@ describe("Filter UI permissions", () => {
   });
   test("hidden presets offer no add, delete or copy", () => {
     const q = createFilter({ showPresets: false, allowAddPresets: true, allowDeletePresets: true });
-    const adults = q.getPresetByName("adults");
+    const adults = q.getPreset("adults");
     expect([q.canAddPresets, q.canDeletePreset(adults), q.canCopyPreset(adults)]).toEqual([false, false, false]);
   });
   test("showQuickFilters and showAllFiltersButton are plain visibility", () => {

@@ -525,26 +525,31 @@ describe("question ranking", () => {
     var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
     const iconHoverClass = rankingQuestion.cssClasses.itemIconHoverMod;
 
-    Settings.rankingDragHandleArea = "icon"; // 1
-    dragStartTargetNode = document.createElement("div");
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(false);
+    const savedRankingDragHandleArea = Settings.rankingDragHandleArea;
+    try {
+      Settings.rankingDragHandleArea = "icon"; // 1
+      dragStartTargetNode = document.createElement("div");
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(false);
 
-    dragStartTargetNode.classList.add(iconHoverClass);
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(true);
+      dragStartTargetNode.classList.add(iconHoverClass);
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
 
-    Settings.rankingDragHandleArea = "entireItem"; // 2
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(true);
+      Settings.rankingDragHandleArea = "entireItem"; // 2
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
 
-    dragStartTargetNode.classList.remove(iconHoverClass);
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(true);
+      dragStartTargetNode.classList.remove(iconHoverClass);
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
 
-    Settings.rankingDragHandleArea = "some"; // 3
-    result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-    expect(result).toBe(true);
+      Settings.rankingDragHandleArea = "some"; // 3
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
+    } finally {
+      Settings.rankingDragHandleArea = savedRankingDragHandleArea;
+    }
 
     dragStartTargetNode.remove();
   });
@@ -1056,7 +1061,128 @@ describe("question ranking", () => {
     }
   });
 
+  test("Ranking: selectToRank refreshes unRankingChoices when survey.randomSeed changes, #12286", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q",
+          choices: ["a", "b", "c", "d", "e", "f"],
+          choicesOrder: "random",
+          selectToRankEnabled: true
+        },
+      ],
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q");
+    survey.randomSeed = 4;
+    const visible = q.visibleChoices.map((item) => item.value);
+    expect(q.unRankingChoices.map((item) => item.value), "unranked list follows the new random order").toEqual(visible);
+
+    q["focusItem"] = () => {};
+    (window as any).event = { preventDefault: () => {} };
+    q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[0]);
+    expect(q.unRankingChoices.map((item) => item.value), "order is kept after the first rank").toEqual(visible.filter((v) => v !== "a"));
+    (window as any).event = undefined;
+  });
+
+  test("Ranking: rankingChoices follows visibleChoices when survey.randomSeed changes, #12286", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", choices: ["a", "b", "c", "d", "e", "f"], choicesOrder: "random" },
+      ],
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q");
+    survey.randomSeed = 4;
+    expect(q.rankingChoices.map((item) => item.value), "ranking list follows the new random order").toEqual(q.visibleChoices.map((item) => item.value));
+  });
+
+  test("Ranking: survey.randomSeed change keeps the order of an existing value, #12286", () => {
+    const ranked = ["f", "e", "d", "c", "b", "a"];
+    const createQuestion = (json: any): { survey: SurveyModel, q: QuestionRankingModel } => {
+      const survey = new SurveyModel({
+        elements: [{ type: "ranking", name: "q", choices: ["a", "b", "c", "d", "e", "f"], choicesOrder: "random", ...json }],
+      });
+      return { survey, q: <QuestionRankingModel>survey.getQuestionByName("q") };
+    };
+    const checkOrder = (q: QuestionRankingModel, reason: string) => {
+      expect(q.visibleChoices.map((item) => item.value), reason + ": the seed shuffles visibleChoices").not.toEqual(ranked);
+      expect(q.value, reason + ": value").toEqual(ranked);
+      expect(q.rankingChoices.map((item) => item.value), reason + ": rankingChoices").toEqual(ranked);
+    };
+
+    let res = createQuestion({ defaultValue: ranked });
+    res.survey.randomSeed = 4;
+    checkOrder(res.q, "defaultValue");
+
+    res = createQuestion({});
+    res.survey.data = { q: ranked };
+    res.survey.randomSeed = 4;
+    checkOrder(res.q, "survey.data before the seed");
+
+    res = createQuestion({});
+    res.survey.randomSeed = 4;
+    res.survey.data = { q: ranked };
+    checkOrder(res.q, "survey.data after the seed");
+
+    res = createQuestion({});
+    res.q.value = ranked;
+    res.survey.randomSeed = 4;
+    checkOrder(res.q, "value ranked by the user");
+  });
+
+  test("Ranking: selectToRank keeps ranked items when survey.randomSeed changes, #12286", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", choices: ["a", "b", "c", "d", "e", "f"], choicesOrder: "random", selectToRankEnabled: true },
+      ],
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q");
+    q.value = ["c", "a"];
+    survey.randomSeed = 4;
+    expect(q.value, "value").toEqual(["c", "a"]);
+    expect(q.rankingChoices.map((item) => item.value), "rankingChoices").toEqual(["c", "a"]);
+    expect(q.unRankingChoices.map((item) => item.value), "unRankingChoices").toEqual(q.visibleChoices.map((item) => item.value).filter((v) => v !== "c" && v !== "a"));
+  });
+
   test("A11Y", () => {
     expect(new QuestionRankingModel("q1").ariaRole, "aria-role").toEqual("group");
+  });
+
+  test.each(["data", "merge"])("Ranking with choicesFromQuestion keeps a loaded value when it is listed before its source, %s", (mode) => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q2", choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+        { type: "checkbox", name: "q1", choices: ["a", "b", "c"] }
+      ]
+    });
+    const data = { q1: ["a", "b"], q2: ["b", "a"] };
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+    expect(survey.data).toEqual({ q1: ["a", "b"], q2: ["b", "a"] });
+  });
+
+  test.each(["data", "merge"])("Ranking with choicesFromQuestion drops unknown loaded items before the conditions run, %s", (mode) => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "checkbox", name: "q1", choices: ["a", "b", "c"] },
+        { type: "ranking", name: "q2", choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+        { type: "expression", name: "e", expression: "{q2.length}" }
+      ]
+    });
+    const log: Array<string> = [];
+    survey.onValueChanged.add((_, options) => { log.push(options.name + "=" + JSON.stringify(options.value)); });
+    const data = { q1: ["a", "b"], q2: ["c", "b", "a"] };
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+    // The bulk notify runs before the conditions pass, so a ranking's dropped items never reach an expression
+    expect(survey.getQuestionByName("q2").value).toEqual(["b", "a"]);
+    expect(survey.getValue("e")).toBe(2);
+    expect(log.filter((item) => item.indexOf("e=") === 0)).toEqual(["e=2"]);
   });
 });

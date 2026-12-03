@@ -2938,57 +2938,6 @@ describe("Survey_QuestionPanelDynamic", () => {
     expect(q(1, "q3").isVisible, "panel1 {prevpanel.x} is hidden again").toBeFalsy();
   });
 
-  test("Page.ensureRowsVisibility updates rows in dynamic panel", () => {
-    const survey = new SurveyModel({
-      pages: [
-        {
-          name: "page1",
-          elements: [
-            {
-              type: "paneldynamic",
-              name: "question1",
-              panelCount: 2,
-              renderMode: "list",
-              templateElements: [
-                {
-                  type: "text",
-                  name: "question2",
-                },
-                {
-                  type: "checkbox",
-                  name: "question3",
-                  choices: ["item1", "item2", "item3"],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    });
-
-    const panelDynamic = <QuestionPanelDynamicModel>survey.getQuestionByName("question1");
-    let panels = panelDynamic.panels;
-
-    let counter = 0;
-    panels.forEach((p)=> p.rows.forEach((row: any) => {
-      row["_updateVisibility"] = () => counter++;
-    }));
-
-    survey.currentPage.ensureRowsVisibility();
-    expect(counter, "rows from paneldynamic panel were updated").toBe(4);
-
-    panelDynamic.addPanel();
-    panels = panelDynamic.panels;
-
-    counter = 0;
-    panels.forEach((p)=> p.rows.forEach((row: any) => {
-      row["_updateVisibility"] = () => counter++;
-    }));
-
-    survey.currentPage.ensureRowsVisibility();
-    expect(counter, "rows from paneldynamic panel were updated").toBe(6);
-  });
-
   test("panel.defaultPanelValue, apply from json and then from UI", () => {
     var json = {
       elements: [
@@ -6236,60 +6185,63 @@ describe("Survey_QuestionPanelDynamic", () => {
         this.updateCallback && this.updateCallback(options.updateResponsivenessMode == UpdateResponsivenessMode.Hard);
       }
     };
-    const survey = new SurveyModel({
-      elements: [
-        {
-          type: "paneldynamic",
-          name: "relatives",
-          title: "Panel Dynamic",
-          displayMode: "tab",
-          templateTitle: "Information about: {panel.relativeType}",
-          templateElements: [
-            {
-              type: "text",
-              name: "q1"
-            }
-          ],
-          panelCount: 2,
-          addPanelText: "Add a blood relative",
-          removePanelText: "Remove the relative"
-        }
-      ],
-    });
-    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("relatives");
-    const panelTabToolbar = panel.tabbedMenu as AdaptiveActionContainer;
-    expect(panelTabToolbar.actions[0].disableHide).toBe(true);
-    expect(panelTabToolbar.actions[1].disableHide).toBe(false);
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          {
+            type: "paneldynamic",
+            name: "relatives",
+            title: "Panel Dynamic",
+            displayMode: "tab",
+            templateTitle: "Information about: {panel.relativeType}",
+            templateElements: [
+              {
+                type: "text",
+                name: "q1"
+              }
+            ],
+            panelCount: 2,
+            addPanelText: "Add a blood relative",
+            removePanelText: "Remove the relative"
+          }
+        ],
+      });
+      const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("relatives");
+      const panelTabToolbar = panel.tabbedMenu as AdaptiveActionContainer;
+      expect(panelTabToolbar.actions[0].disableHide).toBe(true);
+      expect(panelTabToolbar.actions[1].disableHide).toBe(false);
 
-    panel.addPanel(2);
-    expect(panel.currentIndex, "currentIndex is 2").toBe(2);
-    expect(panelTabToolbar.actions[0].disableHide).toBe(false);
-    expect(panelTabToolbar.actions[1].disableHide).toBe(false);
-    expect(panelTabToolbar.actions[2].disableHide).toBe(true);
+      panel.addPanel(2);
+      expect(panel.currentIndex, "currentIndex is 2").toBe(2);
+      expect(panelTabToolbar.actions[0].disableHide).toBe(false);
+      expect(panelTabToolbar.actions[1].disableHide).toBe(false);
+      expect(panelTabToolbar.actions[2].disableHide).toBe(true);
 
-    let log = "";
-    (panelTabToolbar as any).updateCallback = () => {
-      log += "->raised";
-    };
-    panelTabToolbar.actions[1].mode = "popup";
-    expect(log).toBe("");
-    panel.currentIndex = 1;
-    panelTabToolbar.flushUpdates();
-    expect(panelTabToolbar.actions[1].disableHide).toBeTruthy();
-    expect(log).toBe("->raised");
-    panel.currentIndex = 0;
-    panelTabToolbar.flushUpdates();
-    expect(panelTabToolbar.actions[1].disableHide).toBeFalsy();
-    expect(panelTabToolbar.actions[0].disableHide).toBeTruthy();
-    expect(log).toBe("->raised");
-    panelTabToolbar.actions[2].mode = "popup";
-    panel.currentIndex = 2;
-    panelTabToolbar.flushUpdates();
-    expect(panelTabToolbar.actions[0].disableHide).toBeFalsy();
-    expect(panelTabToolbar.actions[1].disableHide).toBeFalsy();
-    expect(panelTabToolbar.actions[2].disableHide).toBeTruthy();
-    expect(log).toBe("->raised->raised");
-    AdaptiveActionContainer.prototype["update"] = oldUpdate;
+      let log = "";
+      (panelTabToolbar as any).updateCallback = () => {
+        log += "->raised";
+      };
+      panelTabToolbar.actions[1].mode = "popup";
+      expect(log).toBe("");
+      panel.currentIndex = 1;
+      panelTabToolbar.flushUpdates();
+      expect(panelTabToolbar.actions[1].disableHide).toBeTruthy();
+      expect(log).toBe("->raised");
+      panel.currentIndex = 0;
+      panelTabToolbar.flushUpdates();
+      expect(panelTabToolbar.actions[1].disableHide).toBeFalsy();
+      expect(panelTabToolbar.actions[0].disableHide).toBeTruthy();
+      expect(log).toBe("->raised");
+      panelTabToolbar.actions[2].mode = "popup";
+      panel.currentIndex = 2;
+      panelTabToolbar.flushUpdates();
+      expect(panelTabToolbar.actions[0].disableHide).toBeFalsy();
+      expect(panelTabToolbar.actions[1].disableHide).toBeFalsy();
+      expect(panelTabToolbar.actions[2].disableHide).toBeTruthy();
+      expect(log).toBe("->raised->raised");
+    } finally {
+      AdaptiveActionContainer.prototype["update"] = oldUpdate;
+    }
   });
 
   test("displayMode: tab check hasTabbedMenu property", () => {
@@ -9059,37 +9011,41 @@ describe("Survey_QuestionPanelDynamic", () => {
       return 1;
     }
     FunctionFactory.Instance.register("customFunc", customFunc);
-    const survey = new SurveyModel({
-      "elements": [
-        {
-          "type": "paneldynamic",
-          "name": "d1",
-          "panelCount": 1,
-          "templateElements": [
-            {
-              "type": "expression",
-              "name": "q1",
-              "expression": "customFunc()"
-            }
-          ]
-        }
-      ]
-    });
-    expect(notParentCalls, "notParentCalls").toBe(0);
-    expect(parentCalls > 0, "parentCalls #1").toBe(true);
-    //expect(parentCalls, "parentCalls #1").toBe(1);
-    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("d1");
-    const prevCalls = parentCalls;
+    try {
+      const survey = new SurveyModel({
+        "elements": [
+          {
+            "type": "paneldynamic",
+            "name": "d1",
+            "panelCount": 1,
+            "templateElements": [
+              {
+                "type": "expression",
+                "name": "q1",
+                "expression": "customFunc()"
+              }
+            ]
+          }
+        ]
+      });
+      expect(notParentCalls, "notParentCalls").toBe(0);
+      expect(parentCalls > 0, "parentCalls #1").toBe(true);
+      //expect(parentCalls, "parentCalls #1").toBe(1);
+      const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("d1");
+      const prevCalls = parentCalls;
+      panel.addPanel();
+      expect(notParentCalls, "notParentCalls").toBe(0);
+      expect(parentCalls > prevCalls, "parentCalls #2").toBe(true);
+    /*
+    expect(parentCalls, "parentCalls #2").toBe(2);
     panel.addPanel();
-    expect(notParentCalls, "notParentCalls").toBe(0);
-    expect(parentCalls > prevCalls, "parentCalls #2").toBe(true);
-  /*
-  expect(parentCalls, "parentCalls #2").toBe(2);
-  panel.addPanel();
-  expect(parentCalls, "parentCalls #3").toBe(3);
-  panel.addPanel();
-  expect(parentCalls, "parentCalls #4").toBe(4);
-  */
+    expect(parentCalls, "parentCalls #3").toBe(3);
+    panel.addPanel();
+    expect(parentCalls, "parentCalls #4").toBe(4);
+    */
+    } finally {
+      FunctionFactory.Instance.unregister("customFunc");
+    }
   });
   test("SurveyError.notificationType & validate in panel dynamic,Issue#9085", () => {
     const survey = new SurveyModel({
@@ -11304,6 +11260,22 @@ describe("Question Panel Dynamic: the sort and the filter in JSON", () => {
     question.refreshView();
     expect(question.filterExpression, "#3: and it is not re-pushed").toBe("");
   });
+  test("#12398 an authored sort and a defaultValue: the first build shows the sorted panels", () => {
+    const question = createQuestion({ sortCriteria: [{ field: "q1" }], defaultValue: cba });
+    expect(values(question), "#1").toEqual(["a", "b", "c"]);
+    question.addPanelUI();
+    expect(question.visiblePanels.length, "#2: one more panel, not all of them at once").toBe(4);
+    expect(question.value.length, "#3").toBe(4);
+  });
+  test("#12398 an authored filter and a defaultValue: the first build shows the panels the filter keeps", () => {
+    const question = createQuestion({ filterExpression: "{q1} <> 'a'", defaultValue: cba });
+    expect(values(question), "#1").toEqual(["c", "b"]);
+  });
+  test("#12398 an authored sort, a panelCount and a defaultPanelValue: the first build shows the panels", () => {
+    const question = createQuestion({ sortCriteria: [{ field: "q1" }], panelCount: 2, defaultPanelValue: { q1: "x" } });
+    expect(values(question), "#1").toEqual(["x", "x"]);
+    expect(question.value.length, "#2").toBe(2);
+  });
 });
 
 describe("paneldynamic: one paging sync per condition run", () => {
@@ -12182,4 +12154,138 @@ describe("Dynamic panel: the template JSON of a batch of new panels", () => {
     });
     expect((<Question>question.template.getQuestionByName("q1")).locTitle.getLocaleText("de"), "#6: the template").toBe("Q1 de");
   });
+});
+
+describe("Question Panel Dynamic: onUpdatePanelCssClasses follows the record", () => {
+  function createPanelSurvey(): { survey: SurveyModel, question: QuestionPanelDynamicModel, questionCalls: () => number } {
+    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "p", templateElements: [{ type: "text", name: "a" }] }] });
+    survey.data = { p: [{ a: "x" }, { a: "y", flag: true }] };
+    survey.onUpdatePanelCssClasses.add((_, options) => {
+      const item = <QuestionPanelDynamicItem>options.panel.data;
+      const record = (question.value || [])[item.getIndex()] || {};
+      if (record.a === "z") options.cssClasses.panel.container += " is-z";
+      if (record.flag) options.cssClasses.panel.container += " flagged";
+    });
+    let questionCalls = 0;
+    survey.onUpdateQuestionCssClasses.add(() => { questionCalls++; });
+    const question = <QuestionPanelDynamicModel>survey.getQuestionByName("p");
+    return { survey: survey, question: question, questionCalls: () => questionCalls };
+  }
+  function containerCss(question: QuestionPanelDynamicModel): Array<string> {
+    return question.panels.map((panel: PanelModel) => panel.cssClasses.panel.container);
+  }
+  function has(css: string, name: string): boolean {
+    return css.split(" ").indexOf(name) > -1;
+  }
+  test("a value assignment computes the classes of a changed record's panel again", () => {
+    const { question } = createPanelSurvey();
+    const panels = question.panels.slice();
+    expect(containerCss(question).map((css) => has(css, "flagged")), "#1").toEqual([false, true]);
+    question.value = [{ a: "z" }, { a: "y" }];
+    expect(question.panels[0], "#2: the panels are kept").toBe(panels[0]);
+    expect(containerCss(question).map((css) => has(css, "is-z")), "#3").toEqual([true, false]);
+    expect(containerCss(question).map((css) => has(css, "flagged")), "#4: the flag is gone").toEqual([false, false]);
+  });
+  test("an edit inside a record computes its panel's classes again, not its questions'", () => {
+    const { question, questionCalls } = createPanelSurvey();
+    containerCss(question);
+    question.panels.forEach((panel: PanelModel) => panel.questions[0].cssClasses);
+    const calls = questionCalls();
+    question.panels[1].getQuestionByName("a").value = "z";
+    expect(containerCss(question).map((css) => has(css, "is-z")), "#1").toEqual([false, true]);
+    question.panels.forEach((panel: PanelModel) => panel.questions[0].cssClasses);
+    expect(questionCalls(), "#2: the questions keep their classes").toBe(calls);
+  });
+  test("pinning: updateElementCss(true) on the question refreshes every panel, for state outside the records", () => {
+    const { survey, question } = createPanelSurvey();
+    const selected = { index: -1 };
+    survey.onUpdatePanelCssClasses.add((_, options) => {
+      if ((<QuestionPanelDynamicItem>options.panel.data).getIndex() === selected.index) options.cssClasses.panel.container += " selected";
+    });
+    expect(containerCss(question).map((css) => has(css, "selected")), "#1").toEqual([false, false]);
+    selected.index = 1;
+    question.updateElementCss(true);
+    expect(containerCss(question).map((css) => has(css, "selected")), "#2").toEqual([false, true]);
+  });
+});
+describe("Panels created inside a conditions pass run their conditions", () => {
+  const templateElements = [
+    { type: "text", name: "t", visibleIf: "{x} = 2" },
+    { type: "text", name: "u", enableIf: "{x} = 2" },
+    { type: "text", name: "r", requiredIf: "{x} = 1" },
+    { type: "panel", name: "p", visibleIf: "{x} = 2", elements: [{ type: "text", name: "pq" }] }
+  ];
+  const getState = (dp: QuestionPanelDynamicModel): Array<any> => dp.panels.map(panel => ({
+    t: panel.getQuestionByName("t").isVisible,
+    u: panel.getQuestionByName("u").isReadOnly,
+    r: panel.getQuestionByName("r").isRequired,
+    p: panel.getElementByName("p").isVisible
+  }));
+  const expected = { t: false, u: true, r: true, p: false };
+  test("panelCountExpression adds panels on a value change that their conditions do not read", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "text", name: "n" },
+        { type: "paneldynamic", name: "dp", panelCountExpression: "{n}", templateElements: templateElements }
+      ]
+    });
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    survey.setValue("x", 1);
+    survey.setValue("n", 2);
+    expect(dp.panelCount, "panelCount").toBe(2);
+    expect(getState(dp), "the new panels").toEqual([expected, expected]);
+    survey.setValue("n", 3);
+    expect(getState(dp), "a panel added later").toEqual([expected, expected, expected]);
+    survey.setValue("x", 2);
+    expect(getState(dp)[2], "x = 2").toEqual({ t: true, u: false, r: false, p: true });
+  });
+  test("panelCountExpression reads a value calculated after the dynamic panel, on survey.data", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "text", name: "n" },
+        { type: "paneldynamic", name: "dp", panelCountExpression: "{cnt}", templateElements: templateElements },
+        { type: "expression", name: "cnt", expression: "{n}" }
+      ]
+    });
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    survey.data = { x: 1, n: 2 };
+    expect(dp.panelCount, "panelCount").toBe(2);
+    expect(getState(dp), "the new panels").toEqual([expected, expected]);
+  });
+  test("templateVisibleIf runs for panels added by panelCountExpression on a value change", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "text", name: "n" },
+        { type: "paneldynamic", name: "dp", panelCountExpression: "{n}", templateVisibleIf: "{x} = 2",
+          templateElements: [{ type: "text", name: "t" }] }
+      ]
+    });
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    survey.setValue("x", 1);
+    survey.setValue("n", 2);
+    expect(dp.panels.map(panel => panel.isVisible), "the new panels").toEqual([false, false]);
+  });
+});
+test("questionPerPage: Next shows the carousel panel with an error, Bug#12459", () => {
+  const survey = new SurveyModel({
+    questionsOnPageMode: "questionPerPage",
+    elements: [
+      { type: "paneldynamic", name: "panel1", displayMode: "carousel", panelCount: 3,
+        templateElements: [{ type: "text", name: "q1", isRequired: true }] },
+      { type: "text", name: "q2" }
+    ]
+  });
+  const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("panel1");
+  expect(survey.currentSingleElement, "#1").toBe(panel);
+  panel.panels[0].getQuestionByName("q1").value = "a";
+  expect(panel.currentIndex, "#2").toBe(0);
+  expect(survey.performNext(), "#3").toBe(false);
+  expect(survey.currentSingleElement, "#4").toBe(panel);
+  expect(panel.currentIndex, "#5: the panel with the error is shown").toBe(1);
+  panel.panels[1].getQuestionByName("q1").value = "b";
+  expect(survey.performNext(), "#6").toBe(false);
+  expect(panel.currentIndex, "#7").toBe(2);
 });

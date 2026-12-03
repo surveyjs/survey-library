@@ -335,18 +335,20 @@ export var swahiliStrings = {
   conditionOperatorGreaterorequal: "Zaidi ya au sawa na",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Chini au sawa na",
-  // [Auto-translated] "Save"
-  filterSave: "Hifadhi",
-  // [Auto-translated] "Filters"
-  filterFilters: "Vichujio",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Vichujio: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Vichujio Vyote",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Vichujio Vyote: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Vichujio",
   // [Auto-translated] "Search"
   filterSearchLabel: "Tafuta",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Tafuta kwa {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} au {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, au {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Onyesha Zaidi",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var swahiliStrings = {
   filterClearAll: "Futa Yote",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Wazi {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Mpangilio wa awali",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Mipangilio ya Kichujio",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Hifadhi kama...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Hifadhi",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Ongeza \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Mipangilio ya awali",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Mipangilio ya Kichujio",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Onyesha vitu {0}",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Onyesha kipengee 1",
   // [Auto-translated] "Show results"
   filterShowResults: "Onyesha matokeo",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Preset mpya",
-  // [Auto-translated] "Name"
-  filterPresetName: "Jina",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Inajumuisha",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Mpangilio Mpya wa Kichujio",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Jina la awali",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Sehemu za kuchuja kwa",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Kichujio cha maelezo",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Weka jina lililowekwa awali.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Tayari kuna preset yenye jina hili.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Ongeza angalau sharti moja.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Chagua angalau sehemu moja ya kuchuja.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Ingiza usemi.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Usemi huo si halali.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Hariri kama usemi",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Hariri kama kisanduku cha lebo",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Tumia Usemi",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Chagua Sehemu",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Andika usemi hapa...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Hariri Preset",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Hariri Mpangilio wa Kichujio",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Futa",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var swahiliStrings = {
   filterPresetExpression: "{0} Maonyesho",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Hariri...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Tafuta katika Vichujio",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Tafuta katika vichujio na mipangilio ya awali",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Hakuna kilichopatikana, jaribu maneno tofauti",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Unda mpangilio wa awali kwa kutumia AI",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Tengeneza kichujio kwa kutumia AI",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Hariri mpangilio wa awali kwa kutumia AI",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Kwa mfano, \"Kahawa & Chai kutoka Ujerumani\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Unda",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Eleza kichujio unachotaka...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Tengeneza Kichujio",
   // [Auto-translated] "Edit"
   filterAiEdit: "Hariri",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Kuunda...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Kuzalisha...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Kuhariri...",
   // [Auto-translated] "AI could not make a filter. Try again."

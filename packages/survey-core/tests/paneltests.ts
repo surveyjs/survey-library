@@ -16,7 +16,6 @@ import { setOldTheme } from "./oldTheme";
 import { CustomWidgetCollection } from "../src/questionCustomWidgets";
 import { Helpers } from "../src/helpers";
 import { FunctionFactory, registerFunction } from "../src/functionsfactory";
-import { activateLazyRenderingChecks } from "../src/utils/dom-utils";
 import { describe, test, expect, vi } from "vitest";
 describe("Panel", () => {
   test("questions-elements synhronization", () => {
@@ -638,6 +637,123 @@ describe("Panel", () => {
     page.validate(true);
     expect(page.getFirstQuestionToFocus(true).name, "q1 has error").toBe("q1");
   });
+  test("A page with only a collapsed panel focuses its collapse/expand button", () => {
+    const focusedIds: Array<string> = [];
+    const oldFunc = SurveyElement.FocusElement;
+    SurveyElement.FocusElement = function (elId: string): boolean {
+      focusedIds.push(elId);
+      return true;
+    };
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          {
+            type: "panel",
+            name: "panel1",
+            title: "Collapsed panel",
+            state: "collapsed",
+            elements: [
+              { type: "text", name: "q1" },
+              { type: "text", name: "q2" }
+            ]
+          }
+        ]
+      });
+      const panel = survey.getPanelByName("panel1");
+      survey.pages[0].focusFirstQuestion();
+      expect(focusedIds).toEqual([panel.ariaTitleId]);
+    } finally {
+      SurveyElement.FocusElement = oldFunc;
+    }
+  });
+  test("Expanding a collapsed panel scrolls the first question and leaves focus alone", () => {
+    vi.useFakeTimers();
+    const focusedIds: Array<string> = [];
+    const oldFunc = SurveyElement.FocusElement;
+    SurveyElement.FocusElement = function (elId: string): boolean {
+      focusedIds.push(elId);
+      return true;
+    };
+    const scrollCalls: Array<string> = [];
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          {
+            type: "panel",
+            name: "panel1",
+            title: "Collapsed panel",
+            state: "collapsed",
+            elements: [
+              { type: "text", name: "q1" },
+              { type: "text", name: "q2" }
+            ]
+          }
+        ]
+      });
+      const q1 = survey.getQuestionByName("q1");
+      survey.scrollElementToTop = (options: any) => {
+        scrollCalls.push(options && options.id);
+      };
+      survey.getPanelByName("panel1").expand();
+      vi.advanceTimersByTime(20);
+      expect(scrollCalls).toEqual([q1.inputId]);
+      expect(focusedIds).not.toContain(q1.inputId);
+    } finally {
+      SurveyElement.FocusElement = oldFunc;
+      vi.useRealTimers();
+    }
+  });
+  test("Restoring uiState that expands a panel does not steal focus from activeElementName", () => {
+    vi.useFakeTimers();
+    const focusedIds: Array<string> = [];
+    const oldFunc = SurveyElement.FocusElement;
+    SurveyElement.FocusElement = function (elId: string): boolean {
+      focusedIds.push(elId);
+      return true;
+    };
+    try {
+      const survey = new SurveyModel({
+        pages: [
+          { elements: [{ type: "text", name: "q1" }] },
+          {
+            elements: [
+              {
+                type: "panel",
+                name: "panel1",
+                title: "Collapsed panel",
+                state: "collapsed",
+                elements: [
+                  { type: "text", name: "q3" },
+                  { type: "text", name: "q4" }
+                ]
+              },
+              {
+                type: "paneldynamic",
+                name: "q5",
+                templateElements: [
+                  { type: "text", name: "q6" },
+                  { type: "text", name: "q7" }
+                ],
+                panelCount: 3,
+                displayMode: "tab"
+              }
+            ]
+          }
+        ]
+      });
+      survey.uiState = {
+        panels: { panel1: { collapsed: false } },
+        questions: { q5: { activePanelIndex: 1 } },
+        activeElementName: "q5"
+      };
+      vi.advanceTimersByTime(20);
+      expect(survey.getPanelByName("panel1").isExpanded).toBeTruthy();
+      expect(focusedIds).not.toContain(survey.getQuestionByName("q3").inputId);
+    } finally {
+      SurveyElement.FocusElement = oldFunc;
+      vi.useRealTimers();
+    }
+  });
   test("Flow Panel, add new element/remove element", () => {
     const panel = new FlowPanelModel("p");
     panel.addNewQuestion("text", "q1");
@@ -725,21 +841,28 @@ describe("Panel", () => {
     survey.setDesignMode(true);
     expect(page.hasTitle, "Empty title is visible in DesignMode by default").toBeTruthy();
     expect(page._showDescription, "Empty description is visible in DesignMode by default").toBeTruthy();
-    settings.allowShowEmptyDescriptionInDesignMode = false;
-    expect(page.hasTitle, "Empty title is visible in DesignMode after description flag").toBeTruthy();
-    expect(page._showDescription, "Empty description is not visible in DesignMode after description flag").toBeFalsy();
-    settings.allowShowEmptyDescriptionInDesignMode = true;
-    settings.allowShowEmptyTitleInDesignMode = false;
-    expect(page.hasTitle, "Empty title is not visible at DesignMode after title flag").toBeFalsy();
-    expect(page._showDescription, "Empty description is not visible at DesignMode after tile flag").toBeFalsy();
-    page.title = "My title";
-    page.description = "My description";
-    expect(page.hasTitle, "Entered title is visible in DesignMode").toBeTruthy();
-    expect(page._showDescription, "Entered description is visible in DesignMode").toBeTruthy();
-    page.title = "";
-    page.description = "";
-    expect(page.hasTitle, "No title").toBeFalsy();
-    expect(page._showDescription, "No description").toBeFalsy();
+    const savedShowEmptyTitles = settings.allowShowEmptyTitleInDesignMode;
+    const savedShowEmptyDescriptions = settings.allowShowEmptyDescriptionInDesignMode;
+    try {
+      settings.allowShowEmptyDescriptionInDesignMode = false;
+      expect(page.hasTitle, "Empty title is visible in DesignMode after description flag").toBeTruthy();
+      expect(page._showDescription, "Empty description is not visible in DesignMode after description flag").toBeFalsy();
+      settings.allowShowEmptyDescriptionInDesignMode = true;
+      settings.allowShowEmptyTitleInDesignMode = false;
+      expect(page.hasTitle, "Empty title is not visible at DesignMode after title flag").toBeFalsy();
+      expect(page._showDescription, "Empty description is not visible at DesignMode after tile flag").toBeFalsy();
+      page.title = "My title";
+      page.description = "My description";
+      expect(page.hasTitle, "Entered title is visible in DesignMode").toBeTruthy();
+      expect(page._showDescription, "Entered description is visible in DesignMode").toBeTruthy();
+      page.title = "";
+      page.description = "";
+      expect(page.hasTitle, "No title").toBeFalsy();
+      expect(page._showDescription, "No description").toBeFalsy();
+    } finally {
+      settings.allowShowEmptyTitleInDesignMode = savedShowEmptyTitles;
+      settings.allowShowEmptyDescriptionInDesignMode = savedShowEmptyDescriptions;
+    }
   });
   function withDesignModeSettings(showEmptyTitles: boolean, showEmptyDescriptions: boolean, func: () => void): void {
     const oldTitles = settings.designMode.showEmptyTitles;
@@ -1106,640 +1229,360 @@ describe("Panel", () => {
     expect(panel.isRequired, "q1 is 2").toBe(false);
   });
 
-  test("Panel.ensureRowsVisibility", () => {
-    const json = {
-      pages: [
-        {
-          name: "page1",
-          elements: [
-            {
-              type: "panel",
-              name: "panel1",
-              elements: [
-                {
-                  type: "text",
-                  name: "question1",
-                },
-                {
-                  type: "checkbox",
-                  name: "question2",
-                  choices: ["item1", "item2", "item3"],
-                },
-              ],
-              state: "collapsed",
-            },
-          ],
-        },
-      ],
-    };
-
-    let counter = 0;
-    let handler = () => counter++;
-
-    const survey = new SurveyModel(json);
-    const panel: PanelModel = <PanelModel>survey.getAllPanels()[0];
-    const page = survey.currentPage;
-    expect(panel.rows.length).toBe(2);
-
-    panel.rows.forEach((row) => {
-      expect(row["_updateVisibility"]).toBeUndefined();
-      expect(row["_scrollableParent"]).toBeUndefined();
-      row["_updateVisibility"] = handler;
-    });
-    expect(counter).toBe(0);
-
-    panel.ensureRowsVisibility();
-    expect(counter).toBe(2);
-  });
-
-  test("Panel.startLazyRendering isNeedRender=true", () => {
-    const json = {
-      pages: [
-        {
-          name: "page1",
-          elements: [
-            {
-              type: "panel",
-              name: "panel1",
-              elements: [
-                {
-                  type: "text",
-                  name: "question1",
-                },
-                {
-                  type: "checkbox",
-                  name: "question2",
-                  choices: ["item1", "item2", "item3"],
-                },
-              ],
-              state: "collapsed",
-            },
-          ],
-        },
-      ],
-    };
-
-    const prevLazyRowsRenderingStartRow = settings.lazyRowsRenderingStartRow;
-    const createdDivs: Array<HTMLElement> = [];
-    try {
-      settings.lazyRowsRenderingStartRow = 0;
-      const survey = new SurveyModel(json);
-      survey.lazyRenderEnabled = true;
-      const panel: PanelModel = <PanelModel>survey.getAllPanels()[0];
-      const page = survey.currentPage;
-      expect(panel.rows.length).toBe(2);
-
-      panel.rows.forEach((row) => {
-        expect(row["_scrollableParent"]).toBeUndefined();
-        expect(row["_updateVisibility"]).toBeUndefined();
-        expect(row.isNeedRender).toBe(false);
-        const div = document.createElement("div");
-        createdDivs.push(div);
-        row.startLazyRendering(div, () => {
-          return <any>{ scrollHeight: 200, clientHeight: 300 };
-        });
-        expect(row["_scrollableParent"]).not.toBeUndefined();
-        expect(row["_updateVisibility"]).toBeUndefined();
-        expect(row.isNeedRender).toBe(true);
-
-        row.stopLazyRendering();
-        expect(row["_scrollableParent"]).toBeUndefined();
-        expect(row["_updateVisibility"]).toBeUndefined();
-        expect(row.isNeedRender).toBe(true);
-      });
-    } finally {
-      settings.lazyRowsRenderingStartRow = prevLazyRowsRenderingStartRow;
-      createdDivs.forEach(div => div?.remove());
+  describe("Lazy rendering: rows are watched by the panel's IntersectionObserver", () => {
+    class MockIntersectionObserver {
+      public static instances: Array<MockIntersectionObserver> = [];
+      public targets: Array<Element> = [];
+      public observeLog: Array<Element> = [];
+      public isDisconnected = false;
+      constructor(private callback: (entries: Array<any>) => void, public options: any) {
+        MockIntersectionObserver.instances.push(this);
+      }
+      observe(el: Element): void {
+        this.targets.push(el);
+        this.observeLog.push(el);
+      }
+      unobserve(el: Element): void { this.targets = this.targets.filter(t => t !== el); }
+      disconnect(): void { this.targets = []; this.isDisconnected = true; }
+      intersect(el: Element, isIntersecting = true, rects: any = {}): void {
+        if (this.targets.indexOf(el) < 0) return;
+        this.callback([{ target: el, isIntersecting: isIntersecting, ...rects }]);
+      }
+      deliver(entries: Array<any>): void { this.callback(entries); }
+      intersectAll(entries: Array<{ el: Element, top: number }>): void {
+        this.callback(entries.map(e => ({ target: e.el, isIntersecting: true, boundingClientRect: { top: e.top, bottom: e.top + 10 } })));
+      }
     }
-  });
-
-  test("Panel.startLazyRendering isNeedRender=false", () => {
-    const json = {
-      pages: [
-        {
-          name: "page1",
-          elements: [
-            {
-              type: "panel",
-              name: "panel1",
-              elements: [
-                {
-                  type: "text",
-                  name: "question1",
-                },
-                {
-                  type: "checkbox",
-                  name: "question2",
-                  choices: ["item1", "item2", "item3"],
-                },
-              ],
-              state: "collapsed",
-            },
-          ],
-        },
-      ],
-    };
-
-    const prevLazyRowsRendering = settings.lazyRowsRendering;
-    const prevStartRowInLazyRendering = settings.lazyRowsRenderingStartRow;
-    settings.lazyRowsRendering = true;
-    settings.lazyRowsRenderingStartRow = 0;
-    const createdDivs: Array<HTMLElement> = [];
-    try {
-      const survey = new SurveyModel(json);
-      const panel: PanelModel = <PanelModel>survey.getAllPanels()[0];
-      const page = survey.currentPage;
-      expect(panel.rows.length).toBe(2);
-
-      panel.rows.forEach((row) => {
-        expect(row["_scrollableParent"]).toBeUndefined();
-        expect(row["_updateVisibility"]).toBeUndefined();
-        expect(row.isNeedRender).toBe(false);
-        const div = document.createElement("div");
-        createdDivs.push(div);
-        row.startLazyRendering(div, () => {
-          return <any>{ scrollHeight: 200, clientHeight: 100 };
-        });
-        expect(row["_scrollableParent"]).not.toBeUndefined();
-        expect(row["_updateVisibility"]).not.toBeUndefined();
-        expect(row.isNeedRender).toBe(false);
-
-        row.stopLazyRendering();
-        expect(row["_scrollableParent"]).toBeUndefined();
-        expect(row["_updateVisibility"]).toBeUndefined();
-        expect(row.isNeedRender).toBe(false);
-      });
-    } finally {
-      settings.lazyRowsRendering = prevLazyRowsRendering;
-      settings.lazyRowsRenderingStartRow = prevStartRowInLazyRendering;
-      createdDivs.forEach(div => div?.remove());
+    function runWithObserver(func: () => void, hasObserver = true): void {
+      const win = window as any;
+      const prevObserver = win.IntersectionObserver;
+      const prevStartRow = settings.lazyRender.firstBatchSize;
+      settings.lazyRender.firstBatchSize = 1;
+      MockIntersectionObserver.instances = [];
+      if (hasObserver) {
+        win.IntersectionObserver = MockIntersectionObserver;
+      } else {
+        delete win.IntersectionObserver;
+      }
+      try {
+        func();
+      } finally {
+        if (prevObserver) win.IntersectionObserver = prevObserver; else delete win.IntersectionObserver;
+        settings.lazyRender.firstBatchSize = prevStartRow;
+      }
     }
-  });
-  describe("Lazy rendering: rows share a scroll container", () => {
-    const createLazySurvey = (rowCount: number): { survey: SurveyModel, rows: Array<QuestionRowModel> } => {
-      const elements: Array<any> = [];
-      for (let i = 0; i < rowCount; i++) {
-        elements.push({ type: "text", name: "q" + i });
-      }
-      const survey = new SurveyModel({ elements: [{ type: "panel", name: "panel1", elements: elements }] });
+    function createSurvey(): SurveyModel {
+      const survey = new SurveyModel({
+        elements: [1, 2, 3, 4].map(i => ({ type: "text", name: "q" + i }))
+      });
       survey.lazyRenderEnabled = true;
-      const panel = <PanelModel>survey.getPanelByName("panel1");
-      expect(panel.rows.length, "a row per question").toBe(rowCount);
-      return { survey, rows: panel.rows };
-    };
-    const setRowDivVisible = (div: HTMLElement, visible: boolean): void => {
-      Object.defineProperty(div, "offsetHeight", { configurable: true, value: 100 });
-      const top = visible ? 10 : 100000;
-      div.getBoundingClientRect = () => <any>{ top: top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100 };
-    };
-    const createContainer = (rowCount: number): { container: HTMLElement, divs: Array<HTMLElement> } => {
-      const container = document.createElement("div");
-      container.style.overflowY = "auto";
-      Object.defineProperty(container, "scrollHeight", { configurable: true, value: 10000 });
-      Object.defineProperty(container, "clientHeight", { configurable: true, value: 500 });
-      document.body.appendChild(container);
-      const divs: Array<HTMLElement> = [];
-      for (let i = 0; i < rowCount; i++) {
+      return survey;
+    }
+    function renderPage(survey: SurveyModel): Array<HTMLElement> {
+      const divs = survey.currentPage.rows.map(row => {
         const div = document.createElement("div");
-        setRowDivVisible(div, false);
-        container.appendChild(div);
-        divs.push(div);
-      }
-      return { container, divs };
-    };
-    const spyScrollListeners = (target: HTMLElement): { added: number, removed: number, active: number } => {
-      const res = { added: 0, removed: 0, active: 0 };
-      const listeners = new Set<any>();
-      const add = target.addEventListener.bind(target);
-      const remove = target.removeEventListener.bind(target);
-      target.addEventListener = (type: string, fn: any, options?: any) => {
-        if (type === "scroll") {
-          res.added++;
-          listeners.add(fn);
-          res.active = listeners.size;
-        }
-        add(type, fn, options);
-      };
-      target.removeEventListener = (type: string, fn: any, options?: any) => {
-        if (type === "scroll") {
-          res.removed++;
-          listeners.delete(fn);
-          res.active = listeners.size;
-        }
-        remove(type, fn, options);
-      };
-      return res;
-    };
-    const startRows = (rows: Array<QuestionRowModel>, divs: Array<HTMLElement>, container: HTMLElement): void => {
-      rows.forEach((row, index) => row.startLazyRendering(divs[index], () => container));
-    };
-    const scroll = (container: HTMLElement): void => {
-      container.dispatchEvent(new Event("scroll"));
-    };
+        row.setRootElement(div);
+        return div;
+      });
+      survey.activePage.afterRender(document.createElement("div"));
+      return divs;
+    }
+    test("the page creates one observer after it renders and it watches the lazy rows", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const rows = survey.currentPage.rows;
+        expect(rows.map(row => row.isNeedRender), "the first row renders at once").toEqual([true, false, false, false]);
+        const divs = rows.map(() => document.createElement("div"));
+        rows.forEach((row, index) => row.setRootElement(divs[index]));
+        expect(MockIntersectionObserver.instances.length, "no observer before the page renders").toBe(0);
 
-    test("a row renders when it scrolls into view", () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(2);
-      try {
-        const { rows } = createLazySurvey(2);
-        startRows(rows, divs, container);
-        vi.advanceTimersByTime(10);
-        expect(rows[0].isNeedRender, "row 0 is offscreen after init").toBe(false);
-        expect(rows[1].isNeedRender, "row 1 is offscreen after init").toBe(false);
-        setRowDivVisible(divs[1], true);
-        scroll(container);
-        expect(rows[0].isNeedRender, "row 0 is still offscreen").toBe(false);
-        expect(rows[1].isNeedRender, "row 1 scrolled into view").toBe(true);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-    test("one scroll listener per container", () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(20);
-      try {
-        const listeners = spyScrollListeners(container);
-        const { rows } = createLazySurvey(20);
-        startRows(rows, divs, container);
-        vi.advanceTimersByTime(10);
-        rows.forEach(row => expect(row.isNeedRender, "offscreen after init").toBe(false));
-        expect(listeners.added, "one listener for 20 rows").toBe(1);
-        expect(listeners.active, "one active listener").toBe(1);
-        for (let i = 0; i < 10; i++) {
-          setRowDivVisible(divs[i], true);
-        }
-        scroll(container);
-        for (let i = 0; i < 20; i++) {
-          expect(rows[i].isNeedRender, "row " + i).toBe(i < 10);
-        }
-        expect(listeners.active, "10 rows still wait").toBe(1);
-        for (let i = 10; i < 19; i++) {
-          rows[i].stopLazyRendering();
-        }
-        expect(listeners.active, "1 row still waits").toBe(1);
-        setRowDivVisible(divs[19], true);
-        scroll(container);
-        expect(rows[19].isNeedRender, "the last row renders").toBe(true);
-        expect(listeners.active, "the listener is removed with the last row").toBe(0);
-        expect(listeners.added, "still one add").toBe(1);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-    test("a synthetic scroll event from activateLazyRenderingChecks still checks the rows", () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(2);
-      try {
-        const { rows } = createLazySurvey(2);
-        rows.forEach((row, index) => row.startLazyRendering(divs[index]));
-        vi.advanceTimersByTime(10);
-        expect(rows[0].isNeedRender, "row 0 is offscreen after init").toBe(false);
-        expect(rows[1].isNeedRender, "row 1 is offscreen after init").toBe(false);
-        setRowDivVisible(divs[0], true);
-        activateLazyRenderingChecks(divs[1]);
-        vi.advanceTimersByTime(9);
-        expect(rows[0].isNeedRender, "not before the helper's timer").toBe(false);
-        vi.advanceTimersByTime(1);
-        expect(rows[0].isNeedRender, "rendered after the helper's timer").toBe(true);
-        expect(rows[1].isNeedRender, "row 1 is still offscreen").toBe(false);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-    test("rows are not checked while lazy rendering is suspended", () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(2);
-      try {
-        const { survey, rows } = createLazySurvey(2);
-        startRows(rows, divs, container);
-        vi.advanceTimersByTime(10);
-        expect(rows[0].isNeedRender, "row 0 is offscreen after init").toBe(false);
-        survey["suspendLazyRendering"]();
-        setRowDivVisible(divs[0], true);
-        scroll(container);
-        expect(rows[0].isNeedRender, "suspended").toBe(false);
-        survey["releaseLazyRendering"]();
-        scroll(container);
-        expect(rows[0].isNeedRender, "released").toBe(true);
-        expect(rows[1].isNeedRender, "row 1 is still offscreen").toBe(false);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-    test("ensureVisibility checks a registered row without a scroll event", () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(2);
-      try {
-        const { rows } = createLazySurvey(2);
-        startRows(rows, divs, container);
-        vi.advanceTimersByTime(10);
-        expect(rows[1].isNeedRender, "row 1 is offscreen after init").toBe(false);
-        setRowDivVisible(divs[1], true);
-        rows[1].ensureVisibility();
-        expect(rows[1].isNeedRender, "row 1 is rendered").toBe(true);
-        expect(rows[0].isNeedRender, "row 0 is still offscreen").toBe(false);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-    test("survey.dispose removes the scroll listener", () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(10);
-      try {
-        const listeners = spyScrollListeners(container);
-        const { survey, rows } = createLazySurvey(10);
-        startRows(rows, divs, container);
-        vi.advanceTimersByTime(10);
-        rows.forEach(row => expect(row.isNeedRender, "offscreen after init").toBe(false));
-        expect(listeners.active > 0, "rows listen").toBe(true);
+        survey.activePage.afterRender(document.createElement("div"));
+        expect(MockIntersectionObserver.instances.length, "the page creates the observer").toBe(1);
+        const observer = MockIntersectionObserver.instances[0];
+        expect(observer.targets, "the observer watches the lazy rows").toEqual([divs[1], divs[2], divs[3]]);
+        expect(observer.options.rootMargin, "the root is extended horizontally").toBe("50px 100000px");
+
+        survey.activePage.afterRender(document.createElement("div"));
+        expect(MockIntersectionObserver.instances.length, "the page creates the observer once").toBe(1);
         survey.dispose();
-        expect(listeners.active, "no listener after dispose").toBe(0);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-    test("a row that starts while the container's timer is pending is checked when that timer fires", () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(2);
-      try {
-        const { rows } = createLazySurvey(2);
-        setRowDivVisible(divs[1], true);
-        rows[0].startLazyRendering(divs[0], () => container);
-        rows[1].startLazyRendering(divs[1], () => container);
-        vi.advanceTimersByTime(9);
-        expect(rows[1].isNeedRender, "not checked before the timer").toBe(false);
-        vi.advanceTimersByTime(1);
-        expect(rows[1].isNeedRender, "checked when the timer fires").toBe(true);
-        expect(rows[0].isNeedRender, "row 0 is offscreen").toBe(false);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-    test("a row that starts after the container listens renders on the next scroll", () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(2);
-      try {
-        const listeners = spyScrollListeners(container);
-        const { rows } = createLazySurvey(2);
-        rows[0].startLazyRendering(divs[0], () => container);
-        vi.advanceTimersByTime(10);
-        expect(listeners.active, "the container listens").toBe(1);
-        rows[1].startLazyRendering(divs[1], () => container);
-        vi.advanceTimersByTime(10);
-        expect(rows[1].isNeedRender, "row 1 is offscreen after init").toBe(false);
-        setRowDivVisible(divs[1], true);
-        scroll(container);
-        expect(rows[1].isNeedRender, "row 1 renders on scroll").toBe(true);
-        expect(rows[0].isNeedRender, "row 0 is still offscreen").toBe(false);
-        expect(listeners.added, "no second listener").toBe(1);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-    test("the timer checks the next row after an asynchronous renderer has updated the layout", async () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(3);
-      try {
-        const { rows } = createLazySurvey(3);
-        setRowDivVisible(divs[0], true);
-        setRowDivVisible(divs[1], true);
-        setRowDivVisible(divs[2], true);
-        // Like Vue, Angular and Preact: rendering row 0 updates the DOM in a microtask, and pushes row 1 out of view
-        rows[0].registerFunctionOnPropertyValueChanged("isNeedRender", () => {
-          queueMicrotask(() => setRowDivVisible(divs[1], false));
-        });
-        startRows(rows, divs, container);
-        await vi.advanceTimersByTimeAsync(10);
-        expect(rows[0].isNeedRender, "row 0 is rendered").toBe(true);
-        // fake timers delay a 0 ms timer created while they run by 1 ms
-        await vi.advanceTimersByTimeAsync(1);
-        expect(rows[1].isNeedRender, "row 1 was checked after the re-render").toBe(false);
-        expect(rows[2].isNeedRender, "row 2 was checked").toBe(true);
-        setRowDivVisible(divs[1], true);
-        scroll(container);
-        expect(rows[1].isNeedRender, "row 1 renders on scroll").toBe(true);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-    test("a row stopped before the timer fires is never checked", () => {
-      vi.useFakeTimers();
-      const { container, divs } = createContainer(2);
-      try {
-        const listeners = spyScrollListeners(container);
-        const { rows } = createLazySurvey(2);
-        setRowDivVisible(divs[0], true);
-        let checks = 0;
-        const ensureVisibility = rows[0].ensureVisibility;
-        rows[0].ensureVisibility = function () {
-          checks++;
-          ensureVisibility.call(this);
-        };
-        rows[0].startLazyRendering(divs[0], () => container);
-        rows[0].stopLazyRendering();
-        vi.advanceTimersByTime(20);
-        expect(checks, "the only row is not checked").toBe(0);
-        expect(rows[0].isNeedRender, "the only row is not rendered").toBe(false);
-        expect(listeners.added, "no listener for a stopped row").toBe(0);
-
-        rows[0].startLazyRendering(divs[0], () => container);
-        rows[1].startLazyRendering(divs[1], () => container);
-        rows[0].stopLazyRendering();
-        vi.advanceTimersByTime(10);
-        expect(checks, "the stopped row is not checked").toBe(0);
-        expect(rows[0].isNeedRender, "the stopped row is not rendered").toBe(false);
-        expect(listeners.active, "the other row listens").toBe(1);
-      } finally {
-        container.remove();
-        vi.useRealTimers();
-      }
-    });
-  });
-
-  // A lazy survey whose rows live in real divs under document.body. With a container, the rows are inside a
-  // scrolling div; without one, the document element scrolls and the rows listen on window.
-  // A row div is offscreen until showRow() makes it visible.
-  function createLazyRowsFixture(useContainer: boolean) {
-    const survey = new SurveyModel({
-      elements: [
-        { type: "text", name: "q1" },
-        { type: "text", name: "q2" },
-        { type: "text", name: "q3" },
-        { type: "text", name: "q4" }
-      ]
-    });
-    survey.lazyRenderEnabled = true;
-    const page = survey.currentPage;
-    const docEl = document.documentElement;
-    const container = document.createElement("div");
-    const rootElement = document.createElement("div");
-    const pageDiv = document.createElement("div");
-    pageDiv.id = page.id;
-    rootElement.appendChild(pageDiv);
-    if (useContainer) {
-      container.style.overflowY = "auto";
-      Object.defineProperty(container, "scrollHeight", { configurable: true, value: 5000 });
-      Object.defineProperty(container, "clientHeight", { configurable: true, value: 500 });
-      container.appendChild(rootElement);
-      document.body.appendChild(container);
-    } else {
-      Object.defineProperty(docEl, "scrollHeight", { configurable: true, value: 5000 });
-      Object.defineProperty(docEl, "clientHeight", { configurable: true, value: 500 });
-      document.body.appendChild(rootElement);
-    }
-    survey.rootElement = rootElement;
-    const visibleDivs: Array<HTMLElement> = [];
-    const rowDivs = page.rows.map((row, index) => {
-      const div = document.createElement("div");
-      Object.defineProperty(div, "offsetHeight", { configurable: true, value: 50 });
-      div.getBoundingClientRect = () => {
-        const top = visibleDivs.indexOf(div) > -1 ? 100 : 10000 + index * 100;
-        return <any>{ top: top, bottom: top + 50, height: 50 };
-      };
-      pageDiv.appendChild(div);
-      return div;
-    });
-    return {
-      survey, page, container, rowDivs,
-      startRows: () => page.rows.forEach((row, index) => row.startLazyRendering(rowDivs[index])),
-      showRow: (index: number) => { visibleDivs.push(rowDivs[index]); },
-      dispose: () => {
-        page.rows.forEach(row => row.stopLazyRendering());
-        rootElement.remove();
-        container.remove();
-        delete (<any>docEl).scrollHeight;
-        delete (<any>docEl).clientHeight;
-      }
-    };
-  }
-  function runLazyRowsTest(useContainer: boolean, func: (fixture: ReturnType<typeof createLazyRowsFixture>) => void) {
-    const prevStartRow = settings.lazyRowsRenderingStartRow;
-    settings.lazyRowsRenderingStartRow = 0;
-    vi.useFakeTimers();
-    let fixture: ReturnType<typeof createLazyRowsFixture>;
-    try {
-      fixture = createLazyRowsFixture(useContainer);
-      func(fixture);
-    } finally {
-      fixture?.dispose();
-      vi.useRealTimers();
-      settings.lazyRowsRenderingStartRow = prevStartRow;
-    }
-  }
-  test("activateLazyRenderingChecks renders a row that listens on window", () => {
-    runLazyRowsTest(false, ({ page, rowDivs, startRows, showRow }) => {
-      startRows();
-      const row = page.rows[2];
-      expect(row["_scrollableParent"], "the row listens on window").toBe(window);
-      vi.advanceTimersByTime(10);
-      expect(row.isNeedRender, "offscreen after initialization").toBe(false);
-      showRow(2);
-      activateLazyRenderingChecks(rowDivs[2]);
-      vi.advanceTimersByTime(9);
-      expect(row.isNeedRender, "not before 10 ms").toBe(false);
-      vi.advanceTimersByTime(1);
-      expect(row.isNeedRender, "rendered after 10 ms").toBe(true);
-      expect(page.rows[3].isNeedRender, "the offscreen row stays a skeleton").toBe(false);
-    });
-  });
-  test("activateLazyRenderingChecks dispatches on a scrolling container and renders its row", () => {
-    runLazyRowsTest(true, ({ page, container, rowDivs, startRows, showRow }) => {
-      startRows();
-      const row = page.rows[2];
-      expect(row["_scrollableParent"], "the row listens on the container").toBe(container);
-      let containerEvents = 0;
-      let windowEvents = 0;
-      const onContainerScroll = () => containerEvents++;
-      const onWindowScroll = () => windowEvents++;
-      container.addEventListener("scroll", onContainerScroll);
-      window.addEventListener("scroll", onWindowScroll);
-      try {
-        vi.advanceTimersByTime(10);
-        expect(row.isNeedRender, "offscreen after initialization").toBe(false);
-        showRow(2);
-        activateLazyRenderingChecks(rowDivs[2]);
-        vi.advanceTimersByTime(9);
-        expect(row.isNeedRender, "not before 10 ms").toBe(false);
-        vi.advanceTimersByTime(1);
-        expect(row.isNeedRender, "rendered after 10 ms").toBe(true);
-        expect(containerEvents, "the container gets the event").toBe(1);
-        expect(windowEvents, "window does not get the event").toBe(0);
-      } finally {
-        container.removeEventListener("scroll", onContainerScroll);
-        window.removeEventListener("scroll", onWindowScroll);
-      }
-    });
-  });
-  test("activateLazyRenderingChecks dispatches on window, not on the document element, when the page scrolls", () => {
-    runLazyRowsTest(false, ({ rowDivs }) => {
-      const docEl = document.documentElement;
-      let docElEvents = 0;
-      let windowEvents = 0;
-      const onDocElScroll = () => docElEvents++;
-      const onWindowScroll = () => windowEvents++;
-      docEl.addEventListener("scroll", onDocElScroll);
-      window.addEventListener("scroll", onWindowScroll);
-      try {
-        activateLazyRenderingChecks(rowDivs[0]);
-        vi.advanceTimersByTime(10);
-        expect(docElEvents, "the document element gets nothing").toBe(0);
-        expect(windowEvents, "window gets one event").toBe(1);
-      } finally {
-        docEl.removeEventListener("scroll", onDocElScroll);
-        window.removeEventListener("scroll", onWindowScroll);
-      }
-    });
-  });
-  test("Removing a question renders rows that moved into view when the page scrolls", () => {
-    runLazyRowsTest(false, ({ survey, page, startRows, showRow }) => {
-      startRows();
-      vi.advanceTimersByTime(10);
-      const row = page.rows[2];
-      expect(row.isNeedRender, "offscreen after initialization").toBe(false);
-      showRow(2);
-      survey.getQuestionByName("q1").delete();
-      expect(page.rows.indexOf(row), "the row is kept").toBe(1);
-      vi.advanceTimersByTime(9);
-      expect(row.isNeedRender, "not before 10 ms").toBe(false);
-      vi.advanceTimersByTime(1);
-      expect(row.isNeedRender, "rendered after 10 ms").toBe(true);
-    });
-  });
-  test("scrollElementToTop keeps rows suspended while scrolling and checks them after", () => {
-    const oldScrollElementToTop = SurveyElement.ScrollElementToTop;
-    try {
-      runLazyRowsTest(true, ({ survey, page, container, startRows, showRow }) => {
-        startRows();
-        vi.advanceTimersByTime(10);
-        const row = page.rows[2];
-        let renderedWhileScrolling: boolean = undefined;
-        SurveyElement.ScrollElementToTop = ((el, _, __, doneCallback) => {
-          showRow(2);
-          container.dispatchEvent(new CustomEvent("scroll"));
-          renderedWhileScrolling = row.isNeedRender;
-          doneCallback();
-        }) as any;
-        const q1 = survey.getQuestionByName("q1");
-        survey.scrollElementToTop(q1, q1, null, q1.id);
-        vi.advanceTimersByTime(100);
-        expect(page.rows[0].isNeedRender, "the target row is force-rendered").toBe(true);
-        expect(renderedWhileScrolling, "rows do not render while suspended").toBe(false);
-        expect(row.isNeedRender, "not before the check").toBe(false);
-        vi.advanceTimersByTime(10);
-        expect(row.isNeedRender, "rendered on the check after release").toBe(true);
+        expect(observer.isDisconnected, "dispose disconnects the observer").toBe(true);
       });
-    } finally {
-      SurveyElement.ScrollElementToTop = oldScrollElementToTop;
-    }
+    });
+    test("a row renders when it comes into view and is no longer observed", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const rows = survey.currentPage.rows;
+        const divs = renderPage(survey);
+        const observer = MockIntersectionObserver.instances[0];
+
+        observer.intersect(divs[2], false);
+        expect(rows[2].isNeedRender, "not intersecting").toBe(false);
+        observer.intersect(divs[2]);
+        expect(rows[2].isNeedRender, "rendered when it intersects").toBe(true);
+        expect(observer.targets, "the rendered row is unobserved").toEqual([divs[1], divs[3]]);
+        expect(rows[1].isNeedRender, "other rows wait").toBe(false);
+        survey.dispose();
+      });
+    });
+    test("a row mounted after the page renders is observed, and unobserved when it unmounts", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const rows = survey.currentPage.rows;
+        survey.activePage.afterRender(document.createElement("div"));
+        const observer = MockIntersectionObserver.instances[0];
+        expect(observer.targets.length, "no row has a root element yet").toBe(0);
+
+        const div = document.createElement("div");
+        rows[3].setRootElement(div);
+        expect(observer.targets, "the row is observed when it mounts").toEqual([div]);
+        const newDiv = document.createElement("div");
+        rows[3].setRootElement(newDiv);
+        expect(observer.targets, "a new root element replaces the old one").toEqual([newDiv]);
+        rows[3].setRootElement(undefined);
+        expect(observer.targets, "the row is unobserved when it unmounts").toEqual([]);
+
+        rows[2].setRootElement(div);
+        rows[3].setRootElement(div);
+        expect(observer.targets, "the element is observed once").toEqual([div]);
+        rows[2].setRootElement(undefined);
+        expect(observer.targets, "the old row's release keeps the element observed for the new row").toEqual([div]);
+        observer.intersect(div);
+        expect(rows[3].isNeedRender, "the new row renders").toBe(true);
+        expect(rows[2].isNeedRender, "the old row does not").toBe(false);
+        survey.dispose();
+      });
+    });
+    test("rows in view render one at a time, top first", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const rows = survey.currentPage.rows;
+        const divs = renderPage(survey);
+        const observer = MockIntersectionObserver.instances[0];
+        observer.observeLog = [];
+
+        observer.intersectAll([{ el: divs[3], top: 200 }, { el: divs[1], top: 0 }, { el: divs[2], top: 100 }]);
+        expect(rows.map(row => row.isNeedRender), "only the top row renders").toEqual([true, true, false, false]);
+        expect(observer.observeLog, "the other rows are checked again after the layout").toEqual([divs[3], divs[2]]);
+
+        observer.intersectAll([{ el: divs[2], top: 300 }]);
+        expect(rows[2].isNeedRender, "the next row renders on its new check").toBe(true);
+        expect(rows[3].isNeedRender, "the row pushed out of view waits").toBe(false);
+        survey.dispose();
+      });
+    });
+    test("a row scrolled past before its turn renders, a row pushed below the view waits", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const rows = survey.currentPage.rows;
+        const divs = renderPage(survey);
+        const observer = MockIntersectionObserver.instances[0];
+        const rootBounds = { top: 0, bottom: 500, left: 0, right: 800 };
+        const rect = (top: number) => ({ top: top, bottom: top + 50, left: 0, right: 300 });
+
+        observer.intersectAll([{ el: divs[1], top: 0 }, { el: divs[2], top: 100 }, { el: divs[3], top: 200 }]);
+        expect(rows.map(row => row.isNeedRender)).toEqual([true, true, false, false]);
+        observer.intersect(divs[2], false, { rootBounds, boundingClientRect: rect(-300) });
+        expect(rows[2].isNeedRender, "scrolled past above the view").toBe(true);
+        observer.intersect(divs[3], false, { rootBounds, boundingClientRect: rect(700) });
+        expect(rows[3].isNeedRender, "pushed below the view").toBe(false);
+        observer.intersect(divs[3], false, { rootBounds, boundingClientRect: rect(-300) });
+        expect(rows[3].isNeedRender, "a row not seen in view since it was pushed below does not render above").toBe(false);
+        survey.dispose();
+      });
+    });
+    test("a batch with a stale entry for a row already scrolled past renders it once and does not break", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const rows = survey.currentPage.rows;
+        const divs = renderPage(survey);
+        const observer = MockIntersectionObserver.instances[0];
+        const rootBounds = { top: 0, bottom: 500, left: 0, right: 800 };
+        const rect = (top: number) => ({ top: top, bottom: top + 50, left: 0, right: 300 });
+
+        observer.intersectAll([{ el: divs[1], top: 0 }, { el: divs[2], top: 100 }, { el: divs[3], top: 200 }]);
+        expect(rows.map(row => row.isNeedRender), "row 2 is seen and rechecked").toEqual([true, true, false, false]);
+        // The re-observe queues an "in view" entry, then the row scrolls above the view before the batch is delivered.
+        expect(() => observer.deliver([
+          { target: divs[2], isIntersecting: true, rootBounds, boundingClientRect: rect(100) },
+          { target: divs[3], isIntersecting: true, rootBounds, boundingClientRect: rect(200) },
+          { target: divs[2], isIntersecting: false, rootBounds, boundingClientRect: rect(-300) }
+        ])).not.toThrow();
+        expect(rows.map(row => row.isNeedRender), "row 2 renders as scrolled past, row 3 waits for its recheck").toEqual([true, true, true, false]);
+        observer.intersect(divs[3]);
+        expect(rows[3].isNeedRender, "row 3 renders on its recheck").toBe(true);
+        survey.dispose();
+      });
+    });
+    test("a force-rendered row is no longer observed", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const divs = renderPage(survey);
+        const observer = MockIntersectionObserver.instances[0];
+        survey.currentPage.forceRenderElement(survey.getQuestionByName("q3"));
+        expect(survey.currentPage.rows[2].isNeedRender).toBe(true);
+        expect(observer.targets).toEqual([divs[1], divs[3]]);
+        survey.dispose();
+      });
+    });
+    test("lazyRenderEnabled off and on again keeps the rows, stops and restarts the observer of a rendered page", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const rows = survey.currentPage.rows;
+        const divs = renderPage(survey);
+        const observer = MockIntersectionObserver.instances[0];
+
+        survey.lazyRenderEnabled = false;
+        expect(survey.currentPage.rows, "the rows are kept").toBe(rows);
+        expect(rows.map(row => row.isLazyRendering()), "no row is lazy").toEqual([false, false, false, false]);
+        expect(rows.map(row => row.isNeedRender), "every row renders").toEqual([true, true, true, true]);
+        expect(observer.isDisconnected, "the observer is disposed").toBe(true);
+
+        survey.lazyRenderEnabled = true;
+        expect(survey.currentPage.rows, "the rows are kept, on").toBe(rows);
+        expect(rows.map(row => row.isLazyRendering()), "the rows after the first batch are lazy").toEqual([false, true, true, true]);
+        expect(rows.map(row => row.isNeedRender), "only the first batch renders").toEqual([true, false, false, false]);
+        expect(MockIntersectionObserver.instances.length, "the rendered page creates a new observer").toBe(2);
+        expect(MockIntersectionObserver.instances[1].targets, "it watches the lazy rows").toEqual([divs[1], divs[2], divs[3]]);
+        survey.dispose();
+      });
+    });
+    test("lazyRenderEnabled on a page that has not rendered sets the rows lazy and waits for the page root to observe", () => {
+      runWithObserver(() => {
+        const survey = new SurveyModel({
+          elements: [1, 2, 3].map(i => ({ type: "text", name: "q" + i }))
+            .concat([{ type: "panel", name: "panel1", elements: [{ type: "text", name: "q4" }] } as any])
+        });
+        const rows = survey.currentPage.rows;
+        const divs = rows.map(row => {
+          const div = document.createElement("div");
+          row.setRootElement(div);
+          return div;
+        });
+        const panelRows = (survey.getPanelByName("panel1") as PanelModel).rows;
+        expect(rows.map(row => row.isNeedRender), "lazy rendering is off").toEqual([true, true, true, true]);
+
+        survey.lazyRenderEnabled = true;
+        expect(survey.currentPage.rows, "the rows are kept").toBe(rows);
+        expect(rows.map(row => row.isLazyRendering()), "a row with a panel is never lazy").toEqual([false, true, true, false]);
+        expect(panelRows[0].isLazyRendering(), "the nested panel's rows are updated").toBe(true);
+        expect(MockIntersectionObserver.instances.length, "no observer without the page root").toBe(0);
+
+        survey.activePage.afterRender(document.createElement("div"));
+        expect(MockIntersectionObserver.instances.length, "the page creates the observer when it renders").toBe(1);
+        expect(MockIntersectionObserver.instances[0].targets, "it watches the lazy rows").toEqual([divs[1], divs[2]]);
+        survey.dispose();
+      });
+    });
+    test("lazyRenderEnabled in single-page mode updates the container page and the pages it holds", () => {
+      runWithObserver(() => {
+        const survey = new SurveyModel({
+          questionsOnPageMode: "singlePage",
+          pages: [1, 2].map(p => ({ name: "page" + p, elements: [1, 2].map(i => ({ type: "text", name: "q" + p + i })) }))
+        });
+        const container = survey.currentPage as PageModel;
+        expect(survey.pages.indexOf(container), "the current page is a container, not one of the pages").toBe(-1);
+        const page1 = survey.pages[0];
+        const pageRows = page1.rows;
+        expect(pageRows.map(row => row.isNeedRender), "lazy rendering is off").toEqual([true, true]);
+
+        survey.lazyRenderEnabled = true;
+        expect(container.rows.map(row => row.isLazyRendering()), "container rows hold pages, so they are not lazy").toEqual([false, false]);
+        expect(page1.rows, "the page rows are kept").toBe(pageRows);
+        expect(pageRows.map(row => row.isLazyRendering()), "a page in the container renders its first batch, the rest is lazy").toEqual([false, true]);
+
+        survey.lazyRenderEnabled = false;
+        expect(pageRows.map(row => row.isNeedRender), "lazy rendering is off again").toEqual([true, true]);
+        survey.dispose();
+      });
+    });
+    test("a row that comes into view while lazy rendering is suspended renders when it is released", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const rows = survey.currentPage.rows;
+        const divs = renderPage(survey);
+        const observer = MockIntersectionObserver.instances[0];
+
+        survey["suspendLazyRendering"]();
+        observer.intersect(divs[1]);
+        observer.intersect(divs[2]);
+        observer.intersect(divs[2], false);
+        expect(rows[1].isNeedRender, "not rendered while suspended").toBe(false);
+        observer.observeLog = [];
+        survey["releaseLazyRendering"]();
+        expect(observer.observeLog, "the row in view is checked again on release").toEqual([divs[1]]);
+        observer.intersect(divs[1]);
+        expect(rows[1].isNeedRender, "rendered on the new check").toBe(true);
+        expect(rows[2].isNeedRender, "a row that left the view while suspended waits").toBe(false);
+        survey.dispose();
+      });
+    });
+    test("scrollElementToTop keeps rows suspended while scrolling and renders them after", () => {
+      const oldScrollElementToTop = SurveyElement.ScrollElementToTop;
+      vi.useFakeTimers();
+      try {
+        runWithObserver(() => {
+          const survey = createSurvey();
+          const rows = survey.currentPage.rows;
+          const divs = renderPage(survey);
+          const observer = MockIntersectionObserver.instances[0];
+          let renderedWhileScrolling: boolean = undefined;
+          SurveyElement.ScrollElementToTop = ((el, _, __, doneCallback) => {
+            observer.intersect(divs[3]);
+            renderedWhileScrolling = rows[3].isNeedRender;
+            doneCallback();
+          }) as any;
+          const q2 = survey.getQuestionByName("q2");
+          survey.scrollElementToTop(q2, q2, null, q2.id);
+          vi.advanceTimersByTime(100);
+          expect(rows[1].isNeedRender, "the target row is force-rendered").toBe(true);
+          expect(renderedWhileScrolling, "rows do not render while suspended").toBe(false);
+          expect(observer.observeLog[observer.observeLog.length - 1], "the row is checked again after the scroll").toBe(divs[3]);
+          observer.intersect(divs[3]);
+          expect(rows[3].isNeedRender, "rendered after the scroll").toBe(true);
+          survey.dispose();
+        });
+      } finally {
+        SurveyElement.ScrollElementToTop = oldScrollElementToTop;
+        vi.useRealTimers();
+      }
+    });
+    test("a nested panel watches its own rows", () => {
+      runWithObserver(() => {
+        const survey = new SurveyModel({
+          elements: [{ type: "panel", name: "panel1", elements: [{ type: "text", name: "q1" }, { type: "text", name: "q2" }] }]
+        });
+        survey.lazyRenderEnabled = true;
+        const panel = <PanelModel>survey.getPanelByName("panel1");
+        renderPage(survey);
+        expect(survey.currentPage.rows[0].isNeedRender, "the row with a panel renders").toBe(true);
+        const divs = panel.rows.map(row => {
+          const div = document.createElement("div");
+          row.setRootElement(div);
+          return div;
+        });
+        panel.afterRender(document.createElement("div"));
+        expect(MockIntersectionObserver.instances.length, "the page and the panel have an observer each").toBe(2);
+        const observer = MockIntersectionObserver.instances[1];
+        expect(observer.targets).toEqual(divs);
+        observer.intersect(divs[1]);
+        expect(panel.rows.map(row => row.isNeedRender)).toEqual([false, true]);
+        survey.dispose();
+      });
+    });
+    test("without IntersectionObserver every row renders once it has a root element", () => {
+      runWithObserver(() => {
+        const survey = createSurvey();
+        const rows = survey.currentPage.rows;
+        rows[1].setRootElement(document.createElement("div"));
+        expect(rows[1].isNeedRender, "waits for the page to render").toBe(false);
+        survey.activePage.afterRender(document.createElement("div"));
+        expect(rows[1].isNeedRender, "rendered after the page renders").toBe(true);
+        expect(rows[2].isNeedRender, "a row without a root element waits").toBe(false);
+        rows[2].setRootElement(document.createElement("div"));
+        expect(rows[2].isNeedRender, "rendered when it mounts").toBe(true);
+        survey.dispose();
+      }, false);
+    });
   });
   test("scrollElementToTop does not dispatch the lazy rendering check without lazy rendering", () => {
     const oldScrollElementToTop = SurveyElement.ScrollElementToTop;
@@ -1868,6 +1711,36 @@ describe("Panel", () => {
       settings.lazyRowsRendering = prevLazyRowsRendering;
       settings.lazyRowsRenderingStartRow = prevStartRowInLazyRendering;
     }
+  });
+  test("row.isNeedRender: an element added in design mode renders its row, even if it joins a lazy row", () => {
+    const survey = new SurveyModel();
+    survey.lazyRenderEnabled = true;
+    survey.setDesignMode(true);
+    survey.fromJSON({
+      elements: [
+        { type: "text", name: "q1" },
+        { type: "text", name: "q2" },
+        { type: "text", name: "q3" },
+        { type: "text", name: "q4" },
+        { type: "text", name: "q5" }
+      ]
+    });
+    const page = survey.pages[0];
+    expect(page.rows.length).toBe(5);
+    expect(page.rows[4].isNeedRender, "rows[4] is lazy").toBe(false);
+    expect(page.rows[3].isNeedRender, "rows[3] is lazy").toBe(false);
+
+    const q6 = new QuestionTextModel("q6");
+    q6.startWithNewLine = false;
+    page.addElement(q6);
+    expect(page.rows.length, "q6 joins the last row").toBe(5);
+    expect(page.findRowByElement(q6)).toBe(page.rows[4]);
+    expect(page.rows[4].isNeedRender, "the row with the added element is rendered").toBe(true);
+
+    const q7 = new QuestionTextModel("q7");
+    page.addElement(q7, 4);
+    expect(page.findRowByElement(q7).isNeedRender, "a new row for the added element is rendered").toBe(true);
+    expect(page.rows[3].isNeedRender, "other lazy rows are not touched").toBe(false);
   });
   test("row.visibleElements make it reactive", () => {
     const page = new PageModel();
@@ -3786,8 +3659,7 @@ describe("Panel", () => {
         const survey = new SurveyModel(json);
         survey.lazyRenderEnabled = true;
         survey.getAllQuestions().forEach(q => {
-          q.supportOnElementRerenderedEvent = true;
-          q.onElementRerenderedEventEnabled = true;
+          q.enableOnElementRerenderedEvent();
         });
         const page1: PageModel = survey.pages[0];
         const allPageRows = page1.getAllRows();
@@ -3810,6 +3682,28 @@ describe("Panel", () => {
         settings.lazyRowsRenderingStartRow = prevStartRowInLazyRendering;
       }
     });
+  });
+  test("forceRenderElement calls back at once for an element that is already rendered", () => {
+    vi.useFakeTimers();
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }, { type: "text", name: "q2" }] });
+    survey.lazyRenderEnabled = true;
+    const page: PageModel = survey.pages[0];
+    const q2 = survey.getQuestionByName("q2");
+    const q2El = document.body.appendChild(document.createElement("div"));
+    try {
+      page.forceRenderElement(q2);
+      expect(page.findRowByElement(q2).isNeedRender, "q2's row is rendered").toBe(true);
+      q2.afterRender(q2El);
+
+      let log = "";
+      page.forceRenderElement(q2, () => { log += "->rendered"; });
+      expect(log, "q2 is in the DOM already: no wait for the rendering timeout").toBe("->rendered");
+      vi.advanceTimersByTime(100);
+      expect(log, "the callback runs once").toBe("->rendered");
+    } finally {
+      q2El.remove();
+      vi.useRealTimers();
+    }
   });
   test("forceRenderElement for page the exact element, gap = 0", async () => {
     return new Promise(function(resolve) {
@@ -3852,8 +3746,7 @@ describe("Panel", () => {
         const survey = new SurveyModel(json);
         survey.lazyRenderEnabled = true;
         survey.getAllQuestions().forEach(q => {
-          q.supportOnElementRerenderedEvent = true;
-          q.onElementRerenderedEventEnabled = true;
+          q.enableOnElementRerenderedEvent();
         });
         const page1: PageModel = survey.pages[0];
         const allPageRows = page1.getAllRows();
@@ -3917,8 +3810,7 @@ describe("Panel", () => {
         const survey = new SurveyModel(json);
         survey.lazyRenderEnabled = true;
         survey.getAllQuestions().forEach(q => {
-          q.supportOnElementRerenderedEvent = true;
-          q.onElementRerenderedEventEnabled = true;
+          q.enableOnElementRerenderedEvent();
         });
         const page1: PageModel = survey.pages[0];
         const allPageRows = page1.getAllRows();
@@ -5007,5 +4899,75 @@ describe("A panel computes its visibility once when the survey loads", () => {
     survey.fromJSON(flipJson(undefined, "onHiddenContainer"));
     expect(visibility(survey.getPanelByName("P")), "P after load").toBe("P:false/false");
     expect(survey.data, "data after load").toEqual({});
+  });
+});
+describe("PanelModelBase.getQuestionsByValueName", () => {
+  const createSurvey = (): SurveyModel => new SurveyModel({
+    elements: [
+      { type: "text", name: "q1" },
+      { type: "panel", name: "p", elements: [{ type: "text", name: "q2" }, { type: "text", name: "Q2b", valueName: "v" }] },
+      { type: "text", name: "q3", valueName: "V" }
+    ]
+  });
+  test("finds questions by value name, also in nested panels, exactly or in any letter case", () => {
+    const survey = createSurvey();
+    const page = survey.pages[0];
+    const q2 = survey.getQuestionByName("q2");
+    const q2b = survey.getQuestionByName("Q2b");
+    const q3 = survey.getQuestionByName("q3");
+    expect(page.getQuestionsByValueName("q2"), "q2").toEqual([q2]);
+    expect(page.getQuestionsByValueName("Q2"), "Q2, exact").toEqual([]);
+    expect(page.getQuestionsByValueName("Q2", true), "Q2, any case").toEqual([q2]);
+    expect(page.getQuestionsByValueName("v"), "v, exact").toEqual([q2b]);
+    expect(page.getQuestionsByValueName("v", true), "v, any case: in the order of the questions").toEqual([q2b, q3]);
+    expect(page.getQuestionsByValueName("Q2b", true), "the name of a question with a value name").toEqual([]);
+    expect(page.getQuestionsByValueName("constructor", true), "constructor").toEqual([]);
+    const res = page.getQuestionsByValueName("v", true);
+    res.pop();
+    expect(page.getQuestionsByValueName("v", true), "the result is a copy").toEqual([q2b, q3]);
+  });
+  test("follows a rename, a value name set and cleared, and a name set from empty", () => {
+    const survey = createSurvey();
+    const page = survey.pages[0];
+    const panel = <PanelModel>page.getElementByName("p");
+    const q1 = survey.getQuestionByName("q1");
+    const q2 = survey.getQuestionByName("q2");
+    expect(page.getQuestionsByValueName("q1"), "q1 before").toEqual([q1]);
+    q1.name = "q9";
+    expect(page.getQuestionsByValueName("q1"), "q1 after the rename").toEqual([]);
+    expect(page.getQuestionsByValueName("q9"), "q9 after the rename").toEqual([q1]);
+    expect(panel.getQuestionsByValueName("q2"), "q2 in the panel").toEqual([q2]);
+    q2.valueName = "w";
+    expect(panel.getQuestionsByValueName("q2"), "q2 after its value name is set").toEqual([]);
+    expect(page.getQuestionsByValueName("w"), "w on the page").toEqual([q2]);
+    q2.valueName = "";
+    expect(page.getQuestionsByValueName("q2"), "q2 after its value name is cleared").toEqual([q2]);
+    const q4 = new QuestionTextModel("");
+    panel.addElement(q4);
+    expect(page.getQuestionsByValueName("q4"), "q4 before its name is set").toEqual([]);
+    q4.name = "q4";
+    expect(page.getQuestionsByValueName("q4"), "q4 after its name is set").toEqual([q4]);
+    panel.removeElement(q4);
+    expect(page.getQuestionsByValueName("q4"), "q4 after it is removed").toEqual([]);
+  });
+  test("follows a rename without a survey", () => {
+    const panel = new PanelModel("p");
+    const q = new QuestionTextModel("q1");
+    panel.addElement(q);
+    expect(panel.getQuestionsByValueName("q1"), "q1").toEqual([q]);
+    q.name = "q2";
+    expect(panel.getQuestionsByValueName("q2"), "q2").toEqual([q]);
+    expect(panel.getQuestionsByValueName("q1"), "q1 after the rename").toEqual([]);
+  });
+  test("a dynamic panel item finds a question renamed inside it", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "paneldynamic", name: "dp", panelCount: 1, templateElements: [{ type: "text", name: "a" }] }]
+    });
+    const panel = (<any>survey.getQuestionByName("dp")).panels[0];
+    const q = panel.getQuestionByName("a");
+    expect(panel.getQuestionsByValueName("a"), "a").toEqual([q]);
+    q.name = "b";
+    expect(panel.getQuestionsByValueName("b"), "b").toEqual([q]);
+    expect(panel.getQuestionsByValueName("a"), "a after the rename").toEqual([]);
   });
 });

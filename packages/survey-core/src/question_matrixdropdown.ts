@@ -10,6 +10,7 @@ import { property } from "./decorators";
 import { ItemValue } from "./itemvalue";
 import { QuestionFactory } from "./questionfactory";
 import { QuestionValueType, IVerifyDataContext } from "./question";
+import { ISurveyImpl } from "./base-interfaces";
 import { LocalizableString } from "./localizablestring";
 import { HashTable, Helpers } from "./helpers";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
@@ -23,6 +24,7 @@ import { IDynamicDataField } from "./dynamic-data/dynamic-data-interfaces";
 import { IDynamicDataFilterField } from "./dynamic-data/dynamic-data-filter-fields";
 import { settings } from "./settings";
 import { ItemsByNameIndex } from "./utils/items-by-name-index";
+import { MatrixRowOrder } from "./matrix-row-order";
 
 export class MatrixDropdownValueGetterContext extends ValueGetterContextCore {
   // hasRowName, findRow: the question's lookups by row name, which it keeps private.
@@ -38,7 +40,9 @@ export class MatrixDropdownValueGetterContext extends ValueGetterContextCore {
     if (path.length === 0) return { isFound: true, value: this.question.value, context: this };
     const res = super.getValue(params);
     if (res && res.isFound) return res;
-    return new VariableGetterContext(this.question.value).getValue(params);
+    // An empty value has nothing to find
+    const value = this.question.value;
+    return !!value ? new VariableGetterContext(value).getValue(params) : undefined;
   }
   public getFieldValueConverter(name: string): (val: any) => any {
     return getRecordFieldValueConverter(this.question, name);
@@ -149,6 +153,9 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     if (name === "hideIfRowsEmpty") {
       this.updateVisibilityBasedOnRows();
     }
+    if (name === "rowOrder") {
+      this.rowOrderHelper.rowOrderChanged();
+    }
   }
   public itemValuePropertyChanged(item: ItemValue, name: string, oldValue: any, newValue: any): void {
     // Reset before super: it fires onItemValuePropertyChanged, and a listener may look up the renamed row.
@@ -177,7 +184,8 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
   private rowsSourceValue: RowsDynamicDataSource<ItemValue>;
   private get rowsSource(): RowsDynamicDataSource<ItemValue> {
     if (!this.rowsSourceValue) {
-      this.rowsSourceValue = new RowsDynamicDataSource<ItemValue>((): Array<ItemValue> => this.rows,
+      // The records are the rows in rowOrder; rows keep the order they were written in (toJSON).
+      this.rowsSourceValue = new RowsDynamicDataSource<ItemValue>((): Array<ItemValue> => this.sortVisibleRows(this.rows.slice()),
         (): any => this.getStoredRecords(), (newValue: any, changedIndexes: Array<number>): void => { this.storeRowsValue(newValue, changedIndexes); });
       /* A touched row follows its row name; a removed row leaves the touched set. Without a list the
          states kept for nested paged questions follow as well (followRemappedRecords creates nothing). */
@@ -244,6 +252,10 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     });
     const names = virtualFields.map((field: IDynamicDataField): string => field.name);
     return super.getFields().filter((field: IDynamicDataField): boolean => names.indexOf(field.name) < 0).concat(virtualFields);
+  }
+  // The rows the records are, every rows item: the AI of a Filter Control lists them.
+  public getFilterRows(): Array<{ value: any, text: string }> {
+    return this.rows.map((item: ItemValue): { value: any, text: string } => ({ value: item.value, text: item.text }));
   }
   // A column getFields leaves out for a row field of the same name is not a filter field either: a
   // filter by it would read the row, not the cell. The row fields themselves are not offered.
@@ -333,22 +345,38 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     const itemsToAdd = arrayChanges.itemsToAdd || [];
     const deleteCount = arrayChanges.deleteCount || 0;
     if (itemsToAdd.length === 1 && deleteCount === 0) {
-      return this.tryAddSingleRow(<ItemValue>itemsToAdd[0], change.getAddedIndexes());
+      const added = change.getAddedIndexes();
+      return added.length === 1 && this.isShiftAround(change, added[0], 1) && this.tryAddSingleRow(<ItemValue>itemsToAdd[0], added);
     }
     if (itemsToAdd.length === 0 && deleteCount === 1) {
-      return this.tryRemoveSingleRow(change.getRemovedIndexes());
+      const removed = change.getRemovedIndexes();
+      return removed.length === 1 && this.isShiftAround(change, removed[0], -1) && this.tryRemoveSingleRow(removed);
     }
     return false;
+  }
+  /* The built rows stay where they are, so a single row is spliced in only when every other record keeps
+     its place around it (index: the added record, new index, or the removed one, old index). A reorder of
+     the others - rowOrder "random" orders the new rows anew - rebuilds the matrix. */
+  private isShiftAround(change: IRowsChange, index: number, delta: number): boolean {
+    const remap = change.getRemap();
+    const oldCount = this.rowsSource.recordCount - delta;
+    for (let i = 0; i < oldCount; i++) {
+      if (delta < 0 && i === index) continue;
+      if (remap(i) !== (i < index ? i : i + delta)) return false;
+    }
+    return true;
   }
   // The source knows the new rows already (rowsChanged runs first): the record index is the item's place among them.
   private tryAddSingleRow(item: ItemValue, addedIndexes: Array<number>): boolean {
     const insertIndex = this.rowsSource.items.indexOf(item);
     if (insertIndex < 0 || addedIndexes.length !== 1 || addedIndexes[0] !== insertIndex) return false;
     const val = this.value || {};
-    const newRow = this.createMatrixRow(item, this.getRowValueForCreation(val, item.value));
-    newRow.visibleIndex = insertIndex;
     // The records are the rows items with a value: the row's position is its record index.
-    this.addRowForRecord(newRow, insertIndex, insertIndex);
+    const newRow = this.addRowForRecord((): MatrixDropdownRowModel => {
+      const row = this.createMatrixRow(item, this.getRowValueForCreation(val, item.value));
+      row.visibleIndex = insertIndex;
+      return row;
+    }, insertIndex, insertIndex);
     this.finishIncrementalRowChange((table) => table.onAddedRow(newRow, insertIndex));
     return true;
   }
@@ -357,7 +385,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
      remap has already renumbered the built rows when a detail panel holds a paged question. */
   private tryRemoveSingleRow(removedIndexes: Array<number>): boolean {
     const rows = this.generatedVisibleRows;
-    if (removedIndexes.length !== 1 || rows.length !== this.rowsSource.count + 1) return false;
+    if (removedIndexes.length !== 1 || rows.length !== this.rowsSource.recordCount + 1) return false;
     const removeIndex = removedIndexes[0];
     const removedRow = rows[removeIndex];
     if (!this.isDisposed) {
@@ -654,29 +682,45 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
    */
   @property({ isLowerCase: true }) rowOrder: string;
 
-  protected sortVisibleRows(array: Array<MatrixDropdownRowModel>): Array<MatrixDropdownRowModel> {
-    if (!!this.survey && this.survey.isDesignMode) return array;
-    if (this.rowOrder.toLowerCase() === "random") return Helpers.randomizeArray<MatrixDropdownRowModel>(array, this.randomSeed);
-    return array;
+  // Created on first use, as the rows source.
+  private rowOrderHelperValue: MatrixRowOrder;
+  private get rowOrderHelper(): MatrixRowOrder {
+    if (!this.rowOrderHelperValue) {
+      this.rowOrderHelperValue = new MatrixRowOrder(this, (): void => this.reorderRecords());
+    }
+    return this.rowOrderHelperValue;
+  }
+  // array: a copy of the rows items (ItemValue). Typed any: an override typed with the row model still compiles.
+  protected sortVisibleRows(array: Array<any>): Array<any> {
+    return this.rowOrderHelper.sort(array);
   }
 
-  // The rows are reordered in place, which an assignment of the same array may not announce: the
-  // records follow explicitly.
+  // The rows were refilled while loading, which announces nothing: the records follow explicitly.
   endLoadingFromJson(): void {
-    // The rows were refilled while loading, which announces nothing. A lookup that ends the load sees them.
+    // A lookup that ends the load sees the refilled rows.
     this.rowItemsByNameIndex?.reset();
     super.endLoadingFromJson();
-    this.rows = this.sortVisibleRows(this.rows);
     this.rowsSource.rowsChanged();
   }
-
-  public randomSeedChanged(): void {
-    if (this.rowOrder.toLowerCase() !== "random") return;
-    this.rows = this.sortVisibleRows(this.rows);
+  // The records and the built rows follow a new order. A source not created yet reads the order when it is.
+  private reorderRecords(): void {
+    if (!this.rowsSourceValue) return;
     this.rowsSource.rowsChanged();
     this.clearGeneratedRows();
     this.resetRenderedTable();
+  }
+  public randomSeedChanged(): void {
+    this.rowOrderHelper.randomInputsChanged();
     super.randomSeedChanged();
+  }
+  public setSurveyImpl(value: ISurveyImpl, isLight?: boolean): void {
+    const oldSurvey = this.survey;
+    super.setSurveyImpl(value, isLight);
+    this.rowOrderHelper.surveyChanged(oldSurvey);
+  }
+  public onDesignModeChanged(): void {
+    super.onDesignModeChanged();
+    this.rowOrderHelper.randomInputsChanged();
   }
 }
 

@@ -1,3 +1,4 @@
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
@@ -37,10 +38,14 @@ export class QuestionDropdownModel extends questionDropdownMixin(QuestionSelectB
       this.updateInputPlaceholder(newValue);
     }
   }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
     this.resetReadOnlyText();
-    this.updateInputPlaceholder(this.placeholder);
+    // The list model shows the placeholder's raw text. A value change (changes given) cannot change it,
+    // only a text set (onPropertyValueChanged) or a locale change (a walk without changes).
+    if (!changes) {
+      this.updateInputPlaceholder(this.placeholder);
+    }
   }
   private updateInputPlaceholder(val: string) {
     if (!!this.dropdownListModelValue) {
@@ -309,8 +314,8 @@ export class QuestionDropdownModel extends questionDropdownMixin(QuestionSelectB
   protected updateCustomChoices(value: any, items: Array<ItemValue>): void {
     if (value !== undefined && value !== null && this.allowCustomChoices && !this.choicesLazyLoadEnabled) {
       this.customChoices.splice(0, this.customChoices.length);
-      const surveySettings = this.getSurveySettings();
-      const item = items.filter(ch => Helpers.isTwoValueEquals(ch.id, value, false, false, undefined, surveySettings))[0];
+      const runtimeSettings = this.getSurveyRuntimeSettings();
+      const item = items.filter(ch => Helpers.checkIfValuesEqual(ch.id, value, { ignoreOrder: false, caseSensitive: false, settings: runtimeSettings }))[0];
       if (!item) {
         this.customChoices.splice(0, this.customChoices.length, new ItemValue(value));
       }

@@ -1,3 +1,4 @@
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { Serializer } from "./jsonobject";
 import { advanceKeyboardHints, IKeyboardHintData, KeyboardHintKey } from "./keyboard-hints";
 import { property } from "./decorators";
@@ -48,10 +49,10 @@ export class QuestionTagboxModel extends questionDropdownMixin(QuestionCheckboxM
   public supportsChoiceKeyboardSelection(): boolean {
     return false;
   }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
     this.resetReadOnlyText();
-    this.dropdownListModelValue?.locStrsChanged();
+    this.dropdownListModelValue?.locStrsChanged(changes);
   }
   protected getDefaultItemComponent(): string {
     return "";
@@ -225,9 +226,9 @@ export class QuestionTagboxModel extends questionDropdownMixin(QuestionCheckboxM
     if (value !== undefined && value !== null && value.length > 0 && this.allowCustomChoices && !this.choicesLazyLoadEnabled) {
       this.customChoices.splice(0, this.customChoices.length);
       const newArr = [];
-      const surveySettings = this.getSurveySettings();
+      const runtimeSettings = this.getSurveyRuntimeSettings();
       value.forEach(v => {
-        const item = items.filter(ch => Helpers.isTwoValueEquals(ch.id, v, false, false, undefined, surveySettings))[0];
+        const item = items.filter(ch => Helpers.checkIfValuesEqual(ch.id, v, { ignoreOrder: false, caseSensitive: false, settings: runtimeSettings }))[0];
         if (!item) {
           newArr.push(new ItemValue(v));
         }

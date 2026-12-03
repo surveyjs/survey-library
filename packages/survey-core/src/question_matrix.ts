@@ -1,3 +1,4 @@
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { HashTable, Helpers } from "./helpers";
 import { ItemValue } from "./itemvalue";
 import { JsonObject, Serializer } from "./jsonobject";
@@ -18,10 +19,11 @@ import { getMatrixCellAriaLabel, getMatrixTableBodyCss, getMatrixTableCss, getMa
 import { IPlainDataOptions, ISaveToJSONOptions } from "./base-interfaces";
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { Question, QuestionValueType, IVerifyDataContext, readOnlyViewEmptyText } from "./question";
-import { ISurveyData, ITextProcessor, IQuestion } from "./base-interfaces";
+import { ISurveyData, ISurveyImpl, ITextProcessor, IQuestion } from "./base-interfaces";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import { Scope } from "./utils/scope";
+import { MatrixRowOrder } from "./matrix-row-order";
 
 export interface IMatrixData {
   onMatrixRowChanged(row: MatrixRowModel): void;
@@ -35,6 +37,7 @@ export interface IMatrixData {
   isDisabledAttr: boolean;
   isReadOnlyAttr: boolean;
   hasErrorInRow(row: MatrixRowModel): boolean;
+  isRowAlternate(row: MatrixRowModel): boolean;
 }
 class MatrixRowValueGetterContext implements IValueGetterContext {
   constructor(private row: MatrixRowModel) {}
@@ -114,13 +117,17 @@ export class MatrixRowModel extends Base {
     return toCssClasses(this.data.cssClasses.rowTextCell);
   }
   @property({ defaultValue: false }) hasError: boolean;
+  public get isAlternate(): boolean {
+    return this.data.isRowAlternate(this);
+  }
   public get rowClasses(): string {
     const cssClasses = (<any>this.data).cssClasses;
     return toCssClasses(
       cssClasses.row,
       this.hasError && cssClasses.rowError,
       this.isReadOnly && cssClasses.rowReadOnly,
-      this.data.isDisabledStyle && cssClasses.rowDisabled
+      this.data.isDisabledStyle && cssClasses.rowDisabled,
+      this.isAlternate && cssClasses.alternateRow
     );
   }
   public getValueGetterContext(): IValueGetterContext {
@@ -287,8 +294,8 @@ export class MatrixCells extends Base {
     });
     this.onValuesChanged();
   }
-  public locStrsChanged(): void {
-    this.runFuncOnLocs((row: any, col: any, loc: LocalizableString) => loc.strChanged());
+  public locStrsChanged(changes?: ChangedKeys): void {
+    this.runFuncOnLocs((row: any, col: any, loc: LocalizableString) => loc.strChanged(changes));
   }
   private runFuncOnLocs(func: (row: any, col: any, loc: LocalizableString) => void): void {
     for (let row in this.locs) {
@@ -329,7 +336,9 @@ export class MatrixValueGetterContext extends ValueGetterContextCore {
       const res = super.getValue(params);
       if (res && res.isFound) return res;
     }
-    return new VariableGetterContext(this.question.value).getValue(params);
+    // An empty value has nothing to find
+    const value = this.question.value;
+    return !!value ? new VariableGetterContext(value).getValue(params) : undefined;
   }
   getRootObj(): IObjectValueContext { return <any>this.question.data; }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
@@ -379,7 +388,6 @@ export class QuestionMatrixModel
     }
     if (name === "rows") {
       this.executeOnSyncPropertiesChanged(() => {
-        this.rows = this.sortVisibleRows(this.rows);
         this.runCondition(this.getDataFilteredProperties());
         this.onRowsChanged();
       });
@@ -734,9 +742,9 @@ export class QuestionMatrixModel
   public get cssItemDecorator(): string {
     return this.formatCss(this.cssClasses.itemDecorator);
   }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
-    this.cells.locStrsChanged();
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
+    this.cells.locStrsChanged(changes);
   }
   protected getQuizQuestionCount() {
     var res = 0;
@@ -806,7 +814,8 @@ export class QuestionMatrixModel
     const result = new Array<MatrixRowModel>();
     let val = this.value;
     if (!val) val = {};
-    const rows = this.rows;
+    // rowOrder applies to the built rows only: rows keep the order they were written in (toJSON).
+    const rows = this.sortVisibleRows(this.rows.slice());
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (!row.hasValue) continue;
@@ -830,6 +839,7 @@ export class QuestionMatrixModel
     }
     super.itemValuePropertyChanged(item, name, oldValue, newValue);
   }
+  // Rows are shaded by their place among the visible ones: a hidden row does not shift the stripes.
   protected getVisibleRows(): Array<MatrixRowModel> {
     const rows = [];
     this.getMatrixRows().forEach(row => {
@@ -897,23 +907,33 @@ export class QuestionMatrixModel
   getFilteredProperties(): any { return this.data?.getFilteredProperties(); }
   findQuestionByName(name: string): IQuestion { return this.data?.findQuestionByName(name); }
   //#endregion
-  protected sortVisibleRows(array: Array<MatrixRowModel>): Array<MatrixRowModel> {
-    if (!!this.survey && this.survey.isDesignMode)
-      return array;
-    var order = this.rowOrder.toLowerCase();
-    if (order === "random")
-      return Helpers.randomizeArray<MatrixRowModel>(array, this.randomSeed);
-    return array;
+  // Created on first use: the constructor assigns the rows before the fields of this class are initialized.
+  private rowOrderHelperValue: MatrixRowOrder;
+  private get rowOrderHelper(): MatrixRowOrder {
+    if (!this.rowOrderHelperValue) {
+      this.rowOrderHelperValue = new MatrixRowOrder(this, (): void => this.onRowsChanged());
+    }
+    return this.rowOrderHelperValue;
+  }
+  // array: a copy of the rows items (ItemValue). Typed any: an override typed with the row model still compiles.
+  protected sortVisibleRows(array: Array<any>): Array<any> {
+    return this.rowOrderHelper.sort(array);
   }
   public randomSeedChanged(): void {
-    if (this.rowOrder.toLowerCase() !== "random") return;
-    this.rows = this.sortVisibleRows(this.rows);
-    this.onRowsChanged();
+    this.rowOrderHelper.randomInputsChanged();
+  }
+  public setSurveyImpl(value: ISurveyImpl, isLight?: boolean): void {
+    const oldSurvey = this.survey;
+    super.setSurveyImpl(value, isLight);
+    this.rowOrderHelper.surveyChanged(oldSurvey);
+  }
+  public onDesignModeChanged(): void {
+    super.onDesignModeChanged();
+    this.rowOrderHelper.randomInputsChanged();
   }
   endLoadingFromJson(): void {
     super.endLoadingFromJson();
     this.updateVisibilityBasedOnRows();
-    this.rows = this.sortVisibleRows(this.rows);
     this.onRowsChanged();
     this.onColumnsChanged();
   }
@@ -1354,6 +1374,11 @@ export class QuestionMatrixModel
   }
   hasErrorInRow(row: MatrixRowModel): boolean {
     return !!this.errorsInRow && !!this.errorsInRow[row.name];
+  }
+  // Stripes are drawn only when the matrix asks for them, and never in the list layout.
+  isRowAlternate(row: MatrixRowModel): boolean {
+    if (!this.alternateRows || this.isMobile) return false;
+    return this.visibleRows.indexOf(row) % 2 === 0;
   }
   protected getSearchableItemValueKeys(keys: Array<string>) {
     keys.push("columns");

@@ -1,35 +1,29 @@
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, Input, NgZone, ViewChild, ViewContainerRef } from "@angular/core";
+import { ChangeDetectorRef, Component, ElementRef, Inject, Input, Optional, ViewChild, ViewContainerRef } from "@angular/core";
 import { IElement, QuestionRowModel } from "survey-core";
 import { BaseAngular } from "./base-angular";
+import { COMPONENT_DEPTH, SurveyBaseProviders } from "./component-depth";
 @Component({
+  providers: SurveyBaseProviders,
   selector: "sv-ng-row",
   templateUrl: "./row.component.html",
   styleUrls: ["./hide-host.scss"]
 })
-export class RowComponent extends BaseAngular<QuestionRowModel> implements AfterViewInit {
+export class RowComponent extends BaseAngular<QuestionRowModel> {
   @Input() row!: QuestionRowModel;
   @ViewChild("container", { read: ElementRef }) container?: ElementRef<HTMLDivElement>;
-  constructor(cdr: ChangeDetectorRef, vcr: ViewContainerRef, private ngZone: NgZone) {
-    super(cdr, vcr);
+  constructor(cdr: ChangeDetectorRef, vcr: ViewContainerRef, @Optional() @Inject(COMPONENT_DEPTH) depth?: number | null) {
+    super(cdr, vcr, depth);
   }
-  private lazyRenderingTimeout?: ReturnType<typeof setTimeout>;
   protected getModel(): QuestionRowModel {
     return this.row;
   }
   trackElementBy (index: number, element: IElement): string {
     return element.name + index;
   }
-  public ngAfterViewInit(): void {
+  protected override afterViewInit(): void {
     const el = this.container?.nativeElement;
     if (!!el) {
       this.row.setRootElement(el);
-      if (!this.row.isNeedRender) {
-        this.ngZone.runOutsideAngular(() => {
-          this.lazyRenderingTimeout = setTimeout(() => {
-            this.row.startLazyRendering(el);
-          }, 10);
-        });
-      }
     }
   }
   protected override onModelChanged(): void {
@@ -38,15 +32,13 @@ export class RowComponent extends BaseAngular<QuestionRowModel> implements After
       return;
     } else {
       this.previousModel.setRootElement(undefined);
+      this.row.isNeedRender = this.previousModel.isNeedRender;
       if (this.container?.nativeElement) {
         this.row.setRootElement(this.container.nativeElement);
       }
-      this.row.isNeedRender = this.previousModel.isNeedRender;
-      this.stopLazyRendering();
     }
   }
   private stopLazyRendering() {
-    clearTimeout(this.lazyRenderingTimeout);
     this.row.stopLazyRendering();
     this.row.isNeedRender = !this.row.isLazyRendering();
   }

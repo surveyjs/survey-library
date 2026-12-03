@@ -335,18 +335,20 @@ export var basqueSurveyStrings = {
   conditionOperatorGreaterorequal: "Handiagoa edo berdina",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Txikiagoa edo berdina",
-  // [Auto-translated] "Save"
-  filterSave: "Gorde",
-  // [Auto-translated] "Filters"
-  filterFilters: "Iragazkiak",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Iragazkiak: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Iragazki guztiak",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Iragazki guztiak: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Iragazkiak",
   // [Auto-translated] "Search"
   filterSearchLabel: "Bilatu",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Bilatu {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} edo {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, edo {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Gehiago erakutsi",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var basqueSurveyStrings = {
   filterClearAll: "Denak garbitu",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Garbi {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Aurrez ezarrita",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Iragazki Aurrezarpenak",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Gorde gisa...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Gorde",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Gehitu \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Aurrezarpenak",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Iragazki Aurrezarpenak",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Erakutsi {0} elementuak",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Erakutsi 1 elementu",
   // [Auto-translated] "Show results"
   filterShowResults: "Emaitzak erakutsi",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Aurrezarpen berria",
-  // [Auto-translated] "Name"
-  filterPresetName: "Izena",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Dauka",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Iragazki Aurrezarpen Berria",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Aurrez ezarritako izena",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Iragazi beharreko eremuak",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Iragazki adierazpena",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Sartu aurrez ezarritako izen bat.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Izen horrekin aurrezarpen bat dagoeneko existitzen da.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Gutxienez baldintza bat gehitu.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Hautatu gutxienez iragazi nahi duzun eremu bat.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Sartu adierazpen bat.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Adierazpena ez da baliozkoa.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Adierazpen gisa editatu",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Editatu Tagbox gisa",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Erabili adierazpen bat",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Hautatu Eremuak",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Idatzi adierazpen bat hemen...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Editatu Aurrezarpena",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Iragazki Aurrezarpena Editatu",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Ezabatu",
   // [Auto-translated] "Add New..."
@@ -403,21 +409,21 @@ export var basqueSurveyStrings = {
   filterPresetExpression: "{0} Adierazpena",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Editatu...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Bilatu iragazkietan",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Bilatu iragazkietan eta aurrezarpenetan",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Ez da ezer aurkitu, saiatu gako-hitz desberdinak",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Sortu aurrezarpena AI-rekin",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Sortu iragazki bat AI-rekin",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Editatu aurrezarpena AI-rekin",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Adibidez, \"Alemaniako Kafea eta Tea\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Sortu",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Deskribatu nahi duzun iragazkia...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Iragazkia sortu",
   // [Auto-translated] "Edit"
   filterAiEdit: "Editatu",
-  // [Auto-translated] "Creating..."
+  // [Auto-translated] "Generating..."
   filterAiCreating: "Sortzen...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Editatzen...",

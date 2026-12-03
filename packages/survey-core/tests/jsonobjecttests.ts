@@ -7,7 +7,9 @@ import {
 } from "../src/jsonobject";
 import { property } from "../src/decorators";
 import { ItemValue } from "../src/itemvalue";
-import { Base } from "../src/base";
+import { Base, Dependencies, PropertyAccessTracker } from "../src/base";
+import { ExpressionRunner } from "../src/expressions/expressionRunner";
+import { FunctionFactory, registerFunction } from "../src/functionsfactory";
 import { Helpers } from "../src/helpers";
 import { ILocalizableOwner, LocalizableString } from "../src/localizablestring";
 import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
@@ -30,6 +32,10 @@ import { QuestionCommentModel } from "../src/question_comment";
 import { QuestionTagboxModel } from "../src/question_tagbox";
 import { QuestionFactory } from "../src/questionfactory";
 import { ComponentCollection } from "../src/question_custom";
+// Not in the Creator toolbox (ElementFactory), yet a JSON "type" creates them.
+import "../src/question_buttongroup";
+import "../src/flowpanel";
+import "../src/question_imagemap";
 
 import { describe, test, expect, vi } from "vitest";
 class Car extends Base implements ILocalizableOwner {
@@ -3102,14 +3108,20 @@ describe("JsonSerializationTests", () => {
     const pageDescription = Serializer.findProperty("page", "description");
     const panelTitle = Serializer.findProperty("panel", "title");
     const panelDescription = Serializer.findProperty("panel", "description");
-    pageTitle.placeholder = "pageT";
-    pageDescription.placeholder = "pageD";
-    panelTitle.placeholder = "panelT";
-    panelDescription.placeholder = "panelD";
-    expect(pageTitle.placeholder, "page title unique").toBe("pageT");
-    expect(pageDescription.placeholder, "page description unique").toBe("pageD");
-    expect(panelTitle.placeholder, "panel title unique").toBe("panelT");
-    expect(panelDescription.placeholder, "panel description unique").toBe("panelD");
+    const props = [pageTitle, pageDescription, panelTitle, panelDescription];
+    const savedPlaceholders = props.map(p => p.placeholder);
+    try {
+      pageTitle.placeholder = "pageT";
+      pageDescription.placeholder = "pageD";
+      panelTitle.placeholder = "panelT";
+      panelDescription.placeholder = "panelD";
+      expect(pageTitle.placeholder, "page title unique").toBe("pageT");
+      expect(pageDescription.placeholder, "page description unique").toBe("pageD");
+      expect(panelTitle.placeholder, "panel title unique").toBe("panelT");
+      expect(panelDescription.placeholder, "panel description unique").toBe("panelD");
+    } finally {
+      props.forEach((p, i) => { p.placeholder = savedPlaceholders[i]; });
+    }
   });
   test("property showMode -> locationInTable, #9291", () => {
     const prop1 = Serializer.addProperty("question", { name: "prop1", showMode: "form" });
@@ -3287,6 +3299,12 @@ describe("JsonSerializationTests", () => {
     expect(q.getLocalizableString("description"), "There is a description after setting the value").toBeTruthy();
   });
 });
+// The properties toJSON() of a text question with only a name (and title) reads through getPropertyValueCore
+const textQuestionReadKeys = "allowClear autocomplete clearIfInvisible colSpan correctAnswer dataList defaultValue defaultValueExpression " +
+  "descriptionLocation enableIf errorLocation indent inputSize inputTextAlignment inputType isRequired maskSettings maskType max maxLength " +
+  "maxValueExpression maxWidth min minValueExpression minWidth name randomize randomizeCategory readOnly readOnlyMode renderAs requiredIf resetValueIf " +
+  "setValueExpression setValueIf showCommentArea showKeyboardHints showNumber startWithNewLine state step textUpdateMode titleLocation " +
+  "useDisplayValuesInDynamicTexts validators valueName visible visibleIf width";
 describe("toJSON skips empty properties", () => {
   const customQuestionName = "tojsoncustomdropdown";
   const funcPropName = "funcSerializedProp";
@@ -3392,15 +3410,14 @@ describe("toJSON skips empty properties", () => {
         name: "q9", state: "default", visible: true, useDisplayValuesInDynamicTexts: true, width: "", minWidth: "", maxWidth: "",
         startWithNewLine: true, indent: 0, titleLocation: "default", descriptionLocation: "default", showNumber: true, valueName: "",
         clearIfInvisible: "default", isRequired: false, errorLocation: "default", readOnly: false, readOnlyMode: "default", renderAs: "default", showCommentArea: false,
-        randomize: true, allowClear: false, inputType: "text", textUpdateMode: "default", inputTextAlignment: "auto", maskType: "none", maxLength: -1,
-        allowFiltering: true
+        randomize: true, allowClear: false, inputType: "text", textUpdateMode: "default", inputTextAlignment: "auto", maskType: "none", maxLength: -1
       });
       expect(survey.getQuestionByName("q6").items[0].toJSON({ storeDefaults: true }), "storeDefaults: multiple text item").toEqual({
         name: "i1", isRequired: false, inputType: "text", maskType: "none", inputTextAlignment: "auto", title: "Item 1", maxLength: -1
       });
       expect(survey.triggers[0].toJSON({ storeDefaults: true }), "storeDefaults: trigger").toEqual({ operator: "equal", expression: "{q1} = 'x'" });
       expect(survey.calculatedValues[0].toJSON({ storeDefaults: true }), "storeDefaults: calculated value").toEqual({
-        name: "total", expression: "{q3} + 1", includeIntoResult: true
+        name: "total", expression: "{q3} + 1", includeIntoResult: true, calculateOnComplete: false
       });
       expect(survey.toJSON({ storeLocaleStrings: false }), "storeLocaleStrings: false").toEqual({
         pages: [
@@ -3525,17 +3542,13 @@ describe("toJSON skips empty properties", () => {
     };
     const text = getReadKeys("q1");
     expect(text.json, "text: json").toEqual({ name: "q1", title: "Title" });
-    expect(text.keys, "text: keys").toEqual(("allowClear allowFiltering autocomplete clearIfInvisible colSpan correctAnswer dataList defaultValue defaultValueExpression " +
-      "descriptionLocation enableIf errorLocation filterOperators indent inputSize inputTextAlignment inputType isRequired maskSettings maskType max maxLength " +
-      "maxValueExpression maxWidth min minValueExpression minWidth name randomize randomizeCategory readOnly readOnlyMode renderAs requiredIf resetValueIf " +
-      "setValueExpression setValueIf showCommentArea showKeyboardHints showNumber startWithNewLine state step textUpdateMode titleLocation " +
-      "useDisplayValuesInDynamicTexts validators valueName visible visibleIf width").split(" "));
+    expect(text.keys, "text: keys").toEqual(textQuestionReadKeys.split(" "));
     // The checkbox has no choice elements, so elements is stored in the hash and isSerializableFunc drops it before the empty check
     const checkbox = getReadKeys("q2");
     expect(checkbox.json, "checkbox: json").toEqual({ name: "q2" });
-    expect(checkbox.keys, "checkbox: keys").toEqual(("allowClear allowFiltering choiceShortcutsEnabled choiceTextsFromQuestion choiceValuesFromQuestion choices " +
+    expect(checkbox.keys, "checkbox: keys").toEqual(("allowClear choiceShortcutsEnabled choiceTextsFromQuestion choiceValuesFromQuestion choices " +
       "choicesByUrl choicesEnableIf choicesFromQuestion choicesFromQuestionMode choicesOrder choicesVisibleIf clearIfInvisible colCount colSpan " +
-      "correctAnswer defaultValue defaultValueExpression descriptionLocation enableIf errorLocation filterOperators hideIfChoicesEmpty indent isRequired " +
+      "correctAnswer defaultValue defaultValueExpression descriptionLocation enableIf errorLocation hideIfChoicesEmpty indent isRequired " +
       "itemComponent maxSelectedChoices maxWidth minSelectedChoices minWidth name randomize randomizeCategory readOnly readOnlyMode renderAs requiredIf " +
       "resetValueIf separateSpecialChoices setValueExpression setValueIf showCommentArea showDontKnowItem showKeyboardHints showNoneItem showNumber showOtherItem " +
       "showRefuseItem showSelectAllItem startWithNewLine state storeOthersAsComment titleLocation useDisplayValuesInDynamicTexts validators " +
@@ -3554,6 +3567,193 @@ describe("toJSON skips empty properties", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe("toJSON empty check and the observers of a property read", () => {
+  const createSurvey = (): SurveyModel => new SurveyModel({ elements: [{ type: "text", name: "q1" }] });
+  const surveyJson = { pages: [{ name: "page1", elements: [{ type: "text", name: "q1" }] }] };
+  // Every property survey.toJSON() of createSurvey() reads through getPropertyValueCore, per object
+  const surveyReads: { [obj: string]: string } = {
+    survey: "$schema allowResizeComment autoAdvanceAllowComplete autoAdvanceEnabled autoFocusFirstError autoFocusFirstQuestion autoGrowComment " +
+      "backgroundImage backgroundImageAttachment backgroundImageFit backgroundOpacity calculatedValues checkErrorsMode choiceShortcutsEnabled " +
+      "clearInvisibleValues commentAreaRows completedHtmlOnCondition cookieName elements firstPageIsStartPage fitToContainer gridLayoutEnabled " +
+      "headerView locale logoFit logoHeight logoPosition logoWidth matrixDragHandleArea maxCommentLength maxTextLength navigateToUrl " +
+      "navigateToUrlOnCondition navigationButtonsLocation pages partialSendEnabled previewMode progressBarInheritWidthFrom progressBarLocation " +
+      "progressBarNavigationTextLocation progressBarShowNavigationText progressBarShowPageNumbers progressBarType questionDescriptionLocation " +
+      "questionErrorLocation questionOrder questionStartIndex questionTitleLocation questionTitlePattern questionsOnPageMode readOnly readOnlyMode " +
+      "regionalFormat requiredMark showBrandInfo showCompletePage showKeyboardHints showNavigationButtons showPageNumbers showPageTitles " +
+      "showPrevButton showPreviewBeforeComplete showProgressBar showQuestionNumbers showTOC showTimer showTitle sjsVersion storeOthersAsComment " +
+      "surveyId surveyPostId surveyShowDataSaving textUpdateMode timeLimit timeLimitPerPage timerInfoMode timerLocation tocItemComponent " +
+      "tocLocation triggers validateVisitedEmptyFields width widthMode",
+    page1: "allowAdaptiveActions elements enableIf gridLayoutColumns indent innerIndent isRequired maxWidth minWidth name questionErrorLocation " +
+      "questionOrder questionStartIndex questionTitleLocation questionTitleWidth readOnly readOnlyMode requiredIf showNavigationButtons showNumber " +
+      "showQuestionNumbers startWithNewLine state timeLimit visible visibleIf width",
+    q1: textQuestionReadKeys,
+    masksettings: "saveMaskedValue"
+  };
+  const label = (obj: any): string => obj.isSurvey ? "survey" : (obj.name || obj.getType());
+  const expectedSurveyReads = (): Array<string> => {
+    const res = new Array<string>();
+    Object.keys(surveyReads).forEach(obj => surveyReads[obj].split(" ").forEach(name => res.push(obj + "." + name)));
+    return res.sort();
+  };
+  test("inside a dependency collection, the empty properties toJSON reads are collected", () => {
+    const survey = createSurvey();
+    const q1 = survey.getQuestionByName("q1");
+    let updaterCallCount = 0;
+    Base.startCollectDependencies(() => { updaterCallCount++; }, new Base(), "json");
+    let deps: Dependencies;
+    try {
+      expect(survey.toJSON()).toEqual(surveyJson);
+    } finally {
+      deps = Base.finishCollectDependencies();
+    }
+    try {
+      expect(deps.dependencies.map(dep => label(dep.obj) + "." + dep.prop).sort()).toEqual(expectedSurveyReads());
+      q1.visibleIf = "{a} empty";
+      expect(updaterCallCount, "visibleIf was empty during toJSON, its change runs the updater").toBe(1);
+    } finally {
+      deps.dispose();
+    }
+  });
+  test("inside a useCache function, a property toJSON read as empty invalidates the cached result", () => {
+    const survey = createSurvey();
+    const q1 = survey.getQuestionByName("q1");
+    let counter = 0;
+    registerFunction({ name: "toJsonObserversFunc", useCache: true, func: (): any => {
+      counter++;
+      return JSON.stringify(survey.toJSON()).length;
+    } });
+    try {
+      const runner = new ExpressionRunner("toJsonObserversFunc()");
+      const firstLength = runner.runValues({});
+      expect(counter, "the first run calls the function").toBe(1);
+      expect(runner.runValues({}), "the second run").toBe(firstLength);
+      expect(counter, "the second run comes from the cache").toBe(1);
+      q1.visibleIf = "{a} empty";
+      expect(runner.runValues({}), "the JSON has visibleIf").toBeGreaterThan(firstLength);
+      expect(counter, "visibleIf was empty during toJSON, its change invalidates the cache").toBe(2);
+    } finally {
+      FunctionFactory.Instance.unregister("toJsonObserversFunc");
+    }
+  });
+  // getSerializableValue's empty check: ItemValue.toJSON reaches it for every item property,
+  // and with storeLocaleStrings: false the loop does not skip, so every question property reaches it too
+  test.each([
+    ["default options", undefined],
+    ["storeLocaleStrings: false", { storeLocaleStrings: false }]
+  ])("with %s, an empty choice or question property toJSON reads is collected and invalidates a cached result", (_: string, options: any) => {
+    const survey = new SurveyModel({ elements: [{ type: "checkbox", name: "q1", choices: [1, 2] }] });
+    const q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
+    let updaterCallCount = 0;
+    Base.startCollectDependencies(() => { updaterCallCount++; }, new Base(), "json");
+    let deps: Dependencies;
+    try {
+      survey.toJSON(options);
+    } finally {
+      deps = Base.finishCollectDependencies();
+    }
+    let counter = 0;
+    registerFunction({ name: "toJsonObserversItemFunc", useCache: true, func: (): any => {
+      counter++;
+      return JSON.stringify(survey.toJSON(options)).length;
+    } });
+    try {
+      const runner = new ExpressionRunner("toJsonObserversItemFunc()");
+      runner.runValues({});
+      runner.runValues({});
+      expect(counter, "the second run comes from the cache").toBe(1);
+      q1.choices[1].visibleIf = "{a} empty";
+      expect(updaterCallCount, "a choice's visibleIf: the updater runs").toBeGreaterThan(0);
+      runner.runValues({});
+      expect(counter, "a choice's visibleIf: the cache is invalidated").toBe(2);
+      updaterCallCount = 0;
+      q1.visibleIf = "{a} empty";
+      expect(updaterCallCount, "the question's visibleIf: the updater runs").toBeGreaterThan(0);
+      runner.runValues({});
+      expect(counter, "the question's visibleIf: the cache is invalidated").toBe(3);
+    } finally {
+      deps.dispose();
+      FunctionFactory.Instance.unregister("toJsonObserversItemFunc");
+    }
+  });
+  test("under a property-access tracker, toJSON records the properties it reads", () => {
+    const survey = createSurvey();
+    const q1 = survey.getQuestionByName("q1");
+    const changed = new Array<string>();
+    // Labelled after tracking: reading a model's name here would be tracked again
+    const reads = new Array<{ model: Base, name: string }>();
+    class RecordingTracker extends PropertyAccessTracker {
+      public onPropertyAccessed(model: Base, propertyName: string) {
+        if (!this.isTrackingBlocked()) reads.push({ model: model, name: propertyName });
+        super.onPropertyAccessed(model, propertyName);
+      }
+    }
+    const tracker = new RecordingTracker((model: Base, options: any) => { changed.push(label(model) + "." + options.name); });
+    tracker.startTracking();
+    try {
+      expect(survey.toJSON()).toEqual(surveyJson);
+    } finally {
+      tracker.stopTracking();
+    }
+    expect(Array.from(new Set(reads.map(read => label(read.model) + "." + read.name))).sort()).toEqual(expectedSurveyReads());
+    tracker.subscribe();
+    try {
+      q1.visibleIf = "{a} empty";
+      expect(changed, "visibleIf was empty during toJSON, its change notifies the tracker").toEqual(["q1.visibleIf"]);
+    } finally {
+      tracker.unsubscribe();
+    }
+  });
+  test("a wrapper keeps the empty check through getOriginalByProperty", () => {
+    const customName = "tojsonobserverscustom";
+    ComponentCollection.Instance.add({ name: customName, inheritBaseProps: true, questionJSON: { type: "dropdown", choices: [1, 2] } });
+    const spies = new Array<any>();
+    try {
+      const survey = new SurveyModel({ elements: [
+        { type: customName, name: "q1", allowClear: false },
+        { type: "matrixdropdown", name: "q2", rows: ["r1"], columns: [{ name: "c1", cellType: "text" }, { name: "c2", title: "Column 2" }] },
+        { type: "multipletext", name: "q3", items: [{ name: "i1", title: "Item 1" }, { name: "i2" }] }
+      ] });
+      const q2 = <any>survey.getQuestionByName("q2");
+      const q3 = <any>survey.getQuestionByName("q3");
+      const wrappers: Array<Base> = [survey.getQuestionByName("q1"), q2.columns[0], q2.columns[1], q3.items[0], q3.items[1]];
+      wrappers.forEach(obj => {
+        expect(obj.getOriginalObj(), label(obj) + " is a wrapper").not.toBe(obj);
+        spies.push(vi.spyOn(obj, "getOriginalByProperty"));
+      });
+      expect(survey.toJSON()).toEqual({ pages: [{ name: "page1", elements: [
+        { type: customName, name: "q1", allowClear: false },
+        { type: "matrixdropdown", name: "q2", rows: ["r1"], columns: [{ name: "c1", cellType: "text" }, { name: "c2", title: "Column 2" }] },
+        { type: "multipletext", name: "q3", items: [{ name: "i1", title: "Item 1" }, { name: "i2" }] }
+      ] }] });
+      wrappers.forEach((obj, index) => {
+        const names = new Set(spies[index].mock.calls.map((call: Array<any>) => call[0]));
+        Serializer.getProperties(obj.getType()).forEach(prop => {
+          if (!prop.isSerializable || prop.isSerializableFunc || prop.onSerializeValue) return;
+          expect(names.has(prop.name), label(obj) + "." + prop.name + " is checked through getOriginalByProperty").toBe(true);
+        });
+      });
+    } finally {
+      spies.forEach(spy => spy.mockRestore());
+      ComponentCollection.Instance.remove(customName);
+    }
+  });
+  test("inside survey.toJSON(), an object with getPropertyValueCoreHandler reads every property through it", () => {
+    const survey = createSurvey();
+    const q1 = survey.getQuestionByName("q1");
+    const keys = new Set<string>();
+    q1.getPropertyValueCoreHandler = (hash: any, key: string): any => {
+      keys.add(key);
+      return hash[key];
+    };
+    try {
+      expect(survey.toJSON()).toEqual(surveyJson);
+    } finally {
+      q1.getPropertyValueCoreHandler = undefined;
+    }
+    expect(Array.from(keys).sort()).toEqual(textQuestionReadKeys.split(" "));
   });
 });
 
@@ -4006,5 +4206,72 @@ describe("A value of the wrong type in the JSON", () => {
   test("a numeric sjsVersion loads", () => {
     const survey = new SurveyModel({ sjsVersion: 3, elements: [{ type: "text", name: "q" }] });
     expect(survey.getAllQuestions()).toHaveLength(1);
+  });
+});
+
+describe("Serializer.isCreatableClass and JsonObjectProperty.getObjClassName", () => {
+  test("isCreatableClass answers whether createClass builds an object", () => {
+    expect(["buttongroup", "flowpanel", "imagemap", "text", "Text"].map(name => Serializer.isCreatableClass(name)),
+      "registered classes with a creator").toEqual([true, true, true, true, true]);
+    expect(["", "nosuchclass", "constructor", undefined, null, 5].map(name => Serializer.isCreatableClass(<any>name)),
+      "nothing to create, no throw").toEqual([false, false, false, false, false, false]);
+    expect(Serializer.isCreatableClass("question"), "a class with no creator in its chain").toBe(false);
+    expect(!!Serializer.createClass("question"), "createClass agrees").toBe(false);
+  });
+  test("isCreatableClass and createClass find a creator on an ancestor", () => {
+    Serializer.addClass("textwithoutcreator", [], undefined, "text");
+    try {
+      expect(Serializer.isCreatableClass("textwithoutcreator")).toBe(true);
+      const obj = Serializer.createClass("textwithoutcreator");
+      expect(obj.getType(), "created by the text creator as a custom type").toBe("textwithoutcreator");
+      expect(obj.getTemplate(), "rendered as a text question").toBe("text");
+    } finally {
+      Serializer.removeClass("textwithoutcreator");
+    }
+  });
+  test("getObjClassName completes a JSON type with classNamePart", () => {
+    const triggers = Serializer.findProperty("survey", "triggers");
+    expect(triggers.getObjClassName("setvalue"), "short name").toBe("setvaluetrigger");
+    expect(triggers.getObjClassName("SetValueTrigger"), "full name, lower-cased").toBe("setvaluetrigger");
+    expect(triggers.getObjClassName("triggerx"), "the part anywhere in the name is kept as is").toBe("triggerx");
+    expect(triggers.getObjClassName(""), "empty").toBe("");
+    expect(triggers.getObjClassName(undefined as any), "no type").toBeUndefined();
+    expect(Serializer.findProperty("question", "validators").getObjClassName("expression")).toBe("expressionvalidator");
+  });
+  test("getObjClassName: the property's className wins over the JSON type", () => {
+    const choices = Serializer.findProperty("selectbase", "choices");
+    expect(!!choices.className, "an array of a class").toBe(true);
+    expect(choices.getObjClassName("anything")).toBe(choices.className.toLowerCase());
+    expect(Serializer.findProperty("question", "name").getObjClassName("Text"), "no className and no part").toBe("text");
+  });
+});
+
+class EmptyArrayOwner extends Base {
+  public itemsDefined: boolean = false;
+  public getType(): string { return "emptyarrayowner"; }
+  public get items(): Array<string> { return this.getPropertyValue("items", []); }
+  public set items(val: Array<string>) { this.setPropertyValue("items", val); }
+  public get other(): Array<string> { return this.getPropertyValue("other", []); }
+  public set other(val: Array<string>) { this.setPropertyValue("other", val); }
+}
+describe("JsonObject: serializeEmptyArray", () => {
+  test("serializeEmptyArray writes an empty array that onSerializeValue gives; other arrays keep skipping it", () => {
+    Serializer.addClass("emptyarrayowner", [
+      { name: "items:string[]", serializeEmptyArray: true, onSerializeValue: (obj: EmptyArrayOwner): any => obj.itemsDefined ? obj.items : undefined },
+      { name: "other:string[]", onSerializeValue: (obj: EmptyArrayOwner): any => obj.other }
+    ], () => new EmptyArrayOwner());
+    try {
+      const obj = new EmptyArrayOwner();
+      let json: any = new JsonObject().toJsonObject(obj);
+      expect("items" in json, "#1: undefined from onSerializeValue writes nothing").toBe(false);
+      obj.itemsDefined = true;
+      json = new JsonObject().toJsonObject(obj);
+      expect(json.items, "#2").toEqual([]);
+      expect("other" in json, "#3: no attribute, no empty array").toBe(false);
+      obj.items = ["a"];
+      expect(new JsonObject().toJsonObject(obj).items, "#4").toEqual(["a"]);
+    } finally {
+      Serializer.removeClass("emptyarrayowner");
+    }
   });
 });

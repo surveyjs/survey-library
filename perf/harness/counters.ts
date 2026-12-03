@@ -1,8 +1,11 @@
 // Call counts through a few funnels of survey-core, read in the untimed counter run. Only these methods are
 // wrapped; a funnel the build lacks gives null, not 0. On master element conditions (visibleIf, enableIf, ...) run
 // through ExpressionRunner, so expressionRuns counts them; conditionRuns counts ConditionRunner runs (filters of the
-// array functions, triggers and the callers that still use it).
-export type CounterKind = "work" | "dom";
+// array functions, triggers and the callers that still use it); conditionsPasses counts SurveyModel.runConditionsCore.
+// What a counter is, not how to judge it (the caller decides): work: calls through the funnels; dom: elements under
+// #root; render: layouts and style recalcs; leak: growth of listeners and nodes; heap: growth of a heap in KB (CDP,
+// browser suites only, cdp.ts).
+export type CounterKind = "work" | "dom" | "render" | "leak" | "heap";
 
 export interface CounterValue {
   value: number | null;
@@ -21,7 +24,13 @@ export const funnels: ReadonlyArray<Funnel> = [
   { name: "conditionRuns", className: "ConditionRunner", method: "runContext" },
   { name: "expressionRuns", className: "ExpressionRunner", method: "runContextCore" },
   { name: "rowsCreated", className: "QuestionMatrixDynamicModel", method: "createMatrixRow" },
-  { name: "panelsCreated", className: "QuestionPanelDynamicModel", method: "createNewPanel" }
+  { name: "panelsCreated", className: "QuestionPanelDynamicModel", method: "createNewPanel" },
+  // One pass over the survey's conditions (calculated values, element conditions, triggers): what a value change
+  // costs on a survey with many conditions is passes x the cost of one.
+  { name: "conditionsPasses", className: "SurveyModel", method: "runConditionsCore" },
+  // Every SurveyModel.setValue call, the survey's own included (mergeData, triggers, a question that writes its value
+  // back). An internal write may return early on an equal value, so this is not the onValueChanged count.
+  { name: "surveyWrites", className: "SurveyModel", method: "setValue" }
 ];
 
 export interface FunnelCounters {
@@ -67,4 +76,16 @@ export function work(value: number | null): CounterValue {
 
 export function dom(value: number | null): CounterValue {
   return { value: value, kind: "dom" };
+}
+
+export function render(value: number | null): CounterValue {
+  return { value: value, kind: "render" };
+}
+
+export function leak(value: number | null): CounterValue {
+  return { value: value, kind: "leak" };
+}
+
+export function heap(value: number | null): CounterValue {
+  return { value: value, kind: "heap" };
 }

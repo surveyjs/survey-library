@@ -14,8 +14,10 @@ import { ActionContainer } from "./actions/container";
 import type { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
 import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
 import { cleanHtmlElementAfterAnimation, prepareElementForVerticalAnimation } from "./utils/animation-dom";
+import { Scope } from "./utils/scope";
 import { ISortCriterion, SortDirection } from "./dynamic-data/dynamic-data-interfaces";
 import { getSortDirectionLocStringName } from "./records/records-sort-directions";
+import { addRecordGetter } from "./question_records";
 
 function getId(id: string, isError: boolean, isDetail: boolean) {
   return id + (isError ? "-error" : "") + (isDetail ? "-detail" : "");
@@ -54,6 +56,10 @@ export class QuestionMatrixDropdownRenderedCell {
   public isErrorsCell: boolean = false;
   public isDetailRowCell: boolean = false;
   private classNameValue: string = "";
+  /* A data cell: the rendered row that keeps the classes an onUpdateMatrixCellCss handler gave it, under
+     cssKey. The cell is not a Base; the renderers follow what they read from the rendered row. */
+  public cssOwner: QuestionMatrixDropdownRenderedRow;
+  public cssKey: string;
   public constructor() {
   }
   public getSurvey(): ISurvey {
@@ -228,10 +234,15 @@ export class QuestionMatrixDropdownRenderedCell {
   public set className(val: string) {
     this.classNameValue = val;
   }
+  // The classes the cell was built with: an onUpdateMatrixCellCss handler starts from them.
+  public get defaultClassName(): string {
+    return this.classNameValue;
+  }
   public get className(): string {
     const hasQuestion = this.hasQuestion;
+    const customCss = !!this.cssOwner ? this.cssOwner.getCustomCss(this.cssKey) : undefined;
     return toCssClasses(
-      this.classNameValue,
+      customCss !== undefined ? customCss : this.classNameValue,
       this.isSortable && this.matrix.cssClasses.headerCellSortable,
       hasQuestion && this.question.errors.length > 0 && this.question.cssClasses.hasError,
       hasQuestion && this.question.isAnswered && this.question.cssClasses.answered
@@ -315,6 +326,17 @@ export class QuestionMatrixDropdownRenderedRow extends Base {
   public row: MatrixDropdownRowModelBase;
   public isErrorsRow = false;
   public cells: Array<QuestionMatrixDropdownRenderedCell> = [];
+  public pairedErrorRow: QuestionMatrixDropdownRenderedRow;
+  public pairedDataRow: QuestionMatrixDropdownRenderedRow;
+  public detailRow: QuestionMatrixDropdownRenderedRow;
+  // The error row is rendered under the data row. Above otherwise.
+  public isBelowDataRow = false;
+  // False on a phone, where the error row is not a separate table row.
+  public isPlacedInTable = false;
+  @property({ defaultValue: false }) hasVisibleError: boolean;
+  @property({ defaultValue: false }) isAlternate: boolean;
+  @property({ defaultValue: false }) detailIsOpen: boolean;
+  @property({ defaultValue: false }) errorIsVisible: boolean;
 
   public constructor(public cssClasses: any, public isDetailRow: boolean = false) {
     super();
@@ -342,7 +364,45 @@ export class QuestionMatrixDropdownRenderedRow extends Base {
     if (!this.row) return {};
     return { "data-sv-drop-target-matrix-row": this.row.id };
   }
+  // The data cells that take the classes of an onUpdateMatrixCellCss handler (addCustomCssCell).
+  public customCssCells: Array<QuestionMatrixDropdownRenderedCell> = [];
+  public addCustomCssCell(cell: QuestionMatrixDropdownRenderedCell): void {
+    cell.cssOwner = this;
+    cell.cssKey = "cellCss" + this.customCssCells.length;
+    this.customCssCells.push(cell);
+  }
+  // A horizontal data row: it takes the classes of an onUpdateMatrixRowCss handler.
+  public get isCustomCssRow(): boolean {
+    return !!this.row && !this.isErrorsRow && !this.isDetailRow;
+  }
+  /* What a handler gave the row (key "rowCss") or one of its data cells; undefined while it gave nothing
+     else than the default classes, so a matrix without a handler renders the same classes as before. */
+  public getCustomCss(key: string): string {
+    return this.getPropertyValue(key);
+  }
+  public setCustomCss(key: string, css: string): void {
+    this.setPropertyValue(key, css);
+  }
+  // The classes of a data row an onUpdateMatrixRowCss handler starts from: className adds what changes while the row is shown.
+  public get defaultCss(): string {
+    return toCssClasses(
+      this.cssClasses.row,
+      this.cssClasses.dataRow,
+      this.isAlternate && this.cssClasses.alternateRow,
+      this.row?.hasPanel && this.cssClasses.rowHasPanel,
+      this.hasEndActions && this.cssClasses.rowHasEndActions
+    );
+  }
   public get className(): string {
+    const customCss = this.getCustomCss("rowCss");
+    if (customCss !== undefined) {
+      return toCssClasses(
+        customCss,
+        this.row?.isDetailPanelShowing && this.cssClasses.expandedRow,
+        this.isGhostRow && this.cssClasses.ghostRow,
+        this.isAdditionalClasses && this.cssClasses.rowAdditional
+      );
+    }
     return toCssClasses(
       this.cssClasses.row,
       this.isErrorsRow && this.cssClasses.errorRow,
@@ -352,8 +412,18 @@ export class QuestionMatrixDropdownRenderedRow extends Base {
       this.row?.isDetailPanelShowing && !this.isDetailRow && this.cssClasses.expandedRow,
       this.hasEndActions && this.cssClasses.rowHasEndActions,
       this.isGhostRow && this.cssClasses.ghostRow,
-      this.isAdditionalClasses && this.cssClasses.rowAdditional
+      this.isAdditionalClasses && this.cssClasses.rowAdditional,
+      this.isAlternate && this.cssClasses.alternateRow,
+      this.hasVisibleError && this.pairedErrorRow?.isBelowDataRow && this.cssClasses.dataRowWithErrorBelow,
+      this.hasVisibleError && this.pairedErrorRow && !this.pairedErrorRow.isBelowDataRow && this.cssClasses.dataRowWithErrorAbove,
+      this.isDetailRow && this.errorIsVisible && this.pairedDataRow?.pairedErrorRow?.isBelowDataRow && this.cssClasses.detailUnderError
     );
+  }
+  public syncVisibleError(visible: boolean): void {
+    this.hasVisibleError = visible;
+    if (this.detailRow) {
+      this.detailRow.errorIsVisible = visible;
+    }
   }
   private rootElement: HTMLTableRowElement;
   public setRootElement(val: HTMLTableRowElement): void {
@@ -382,11 +452,19 @@ export class QuestionMatrixDropdownRenderedErrorRow extends QuestionMatrixDropdo
     return {};
   }
   public get className(): string {
-    return toCssClasses(this.cssClasses.row, this.cssClasses.errorRow);
+    return toCssClasses(
+      this.cssClasses.row,
+      this.cssClasses.errorRow,
+      this.isBelowDataRow && this.cssClasses.errorRowBelow,
+      !this.isBelowDataRow && this.cssClasses.errorRowAbove,
+      this.isAlternate && this.cssClasses.alternateRow,
+      this.isBelowDataRow && this.detailIsOpen && this.cssClasses.errorRowHasDetail
+    );
   }
   public onAfterCreated(): void {
     const callback = () => {
       this.visible = this.cells.some((cell) => cell.question && cell.question.hasVisibleErrors);
+      this.pairedDataRow?.syncVisibleError(this.visible && this.isPlacedInTable);
     };
     this.cells.forEach((cell) => {
       if (cell.question) {
@@ -423,12 +501,20 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
   private cssClasses: any;
   @propertyArray({
     onPush: (_: any, i: number, target: QuestionMatrixDropdownRenderedTable) => {
-      target.updateRenderedRows();
+      target.onRowsChanged();
     },
     onRemove: (_: any, i: number, target: QuestionMatrixDropdownRenderedTable) => {
-      target.updateRenderedRows();
+      target.onRowsChanged();
     }
   }) rows: Array<QuestionMatrixDropdownRenderedRow>;
+  /* buildRows assigns every row in one splice, and the array calls onPush once per row after it: each call
+     would walk the whole table. The build updates the rendered rows and the marks once, after the assignment. */
+  private buildRowsScope = new Scope();
+  private onRowsChanged(): void {
+    if (this.buildRowsScope.isActive) return;
+    this.updateRenderedRows();
+    this.updateAlternateMarks();
+  }
   protected getIsAnimationAllowed(): boolean {
     return super.getIsAnimationAllowed() && this.matrix.animationAllowed;
   }
@@ -541,6 +627,10 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     //todo
     return this.matrix.getErrorLocation() === "bottom";
   }
+  // Stripes are drawn only when the matrix asks for them, and never in the list layout.
+  private getAlternateRows(): boolean {
+    return this.matrix.alternateRows && !this.matrix.isMobile;
+  }
 
   protected build() {
     this.hasRemoveRowsValue = this.matrix.canRemoveRows;
@@ -636,8 +726,15 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       return;
     if (isShowing) {
       var detailRow = this.createDetailPanelRow(row, this.rows[rowIndex]);
+      if (this.rows[rowIndex].pairedErrorRow) {
+        this.rows[rowIndex].pairedErrorRow.detailIsOpen = true;
+      }
       this.rows.splice(currentIndex + 1, 0, detailRow);
     } else {
+      if (this.rows[rowIndex].pairedErrorRow) {
+        this.rows[rowIndex].pairedErrorRow.detailIsOpen = false;
+      }
+      this.rows[rowIndex].detailRow = undefined;
       this.rows.splice(panelRowIndex, 1);
     }
   }
@@ -816,7 +913,9 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       var rows = this.matrix.isColumnLayoutHorizontal
         ? this.buildHorizontalRows()
         : this.buildVerticalRows();
-      this.rows = rows;
+      this.buildRowsScope.run(() => { this.rows = rows; });
+      this.updateRenderedRows();
+      this.updateAlternateMarks();
     });
   }
   private hasActionCellInRowsValues: any = {};
@@ -850,6 +949,28 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     }
     return renderedRows;
   }
+  private linkErrorRow(dataRow: QuestionMatrixDropdownRenderedRow, errorRow: QuestionMatrixDropdownRenderedRow, placeInTable: boolean): void {
+    dataRow.pairedErrorRow = errorRow;
+    errorRow.pairedDataRow = dataRow;
+    errorRow.isBelowDataRow = !this.showCellErrorsTop;
+    errorRow.isPlacedInTable = placeInTable;
+    errorRow.detailIsOpen = !!dataRow.row?.isDetailPanelShowing;
+    dataRow.syncVisibleError(errorRow.visible && placeInTable);
+  }
+  private updateAlternateMarks(): void {
+    const rows = this.rows;
+    if (!rows) return;
+    const useAlternateRows = this.getAlternateRows();
+    let dataIndex = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (row.isErrorsRow || row.isDetailRow || row instanceof QuestionMatrixDropdownRenderedEmptyRow) continue;
+      const alternate = useAlternateRows && dataIndex % 2 === 0;
+      row.isAlternate = alternate;
+      if (row.pairedErrorRow) row.pairedErrorRow.isAlternate = alternate;
+      dataIndex++;
+    }
+  }
   private addHorizontalRow(
     renderedRows: Array<QuestionMatrixDropdownRenderedRow>,
     row: MatrixDropdownRowModelBase,
@@ -858,6 +979,8 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     const renderedRow = this.createHorizontalRow(row);
     const errorRow = this.createErrorRow(renderedRow);
     renderedRow.row = row;
+    this.linkErrorRow(renderedRow, errorRow, !this.matrix.isMobile);
+    this.updateRowCustomCss(renderedRow);
     if (index < 0) {
       index = renderedRows.length;
     }
@@ -1052,6 +1175,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
         }
         var renderedCell = this.createEditCell(cell);
         res.cells.push(renderedCell);
+        res.addCustomCssCell(renderedCell);
         this.setCellWidth(cell.column, renderedCell);
       }
     }
@@ -1083,6 +1207,9 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     const panelFullWidth: boolean = this.matrix.isDesignMode;
     const res = this.createRenderedRow(this.cssClasses, true);
     res.row = row;
+    res.pairedDataRow = renderedRow;
+    renderedRow.detailRow = res;
+    res.errorIsVisible = renderedRow.hasVisibleError;
     let buttonCell = null;
     if ((this.hasActionCellInRows("start") || this.matrix.hasRowText) && !panelFullWidth) {
       buttonCell = this.createEmptyCell();
@@ -1130,6 +1257,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
         } else {
           const renderedRow = this.createVerticalRow(col, i);
           const errorRow = this.createErrorRow(renderedRow);
+          this.linkErrorRow(renderedRow, errorRow, true);
           if (this.showCellErrorsTop) {
             renderedRows.push(errorRow);
             renderedRows.push(renderedRow);
@@ -1155,6 +1283,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     for (var i = 0; i < choices.length; i++) {
       const renderedRow = this.createVerticalRow(column, index, choices[i], i);
       const errorRow = this.createErrorRow(renderedRow);
+      this.linkErrorRow(renderedRow, errorRow, true);
       if (this.showCellErrorsTop) {
         renderedRows.push(errorRow);
         renderedRows.push(renderedRow);
@@ -1190,14 +1319,19 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       var rCell = this.createEditCell(cell, rChoice);
       rCell.item = rChoice;
       rCell.choiceIndex = rChoiceIndex;
+      // The same classes as a choice cell of the horizontal layout (createMutlipleEditCells): they center the choice.
+      if (!!rChoice) {
+        this.setItemCellCssClasses(rCell);
+      }
       res.cells.push(rCell);
+      res.addCustomCssCell(rCell);
     }
     if (this.matrix.hasTotal) {
       res.cells.push(
         this.createEditCell(this.matrix.visibleTotalRow.cells[index])
       );
     }
-
+    this.updateRowCustomCss(res);
     return res;
   }
   private createEndVerticalActionRow(): QuestionMatrixDropdownRenderedRow {
@@ -1229,8 +1363,47 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
         //rCell.item = choices[i];
         this.setItemCellCssClasses(rCell);
         rCell.choiceIndex = i;
+        rRow.addCustomCssCell(rCell);
       }
       rRow.cells.push(rCell);
+    }
+  }
+  /* onUpdateMatrixCellCss / onUpdateMatrixRowCss: the data cells and a horizontal data row take the
+     classes a handler computes from their row's record - when they are built, and again when the record
+     of a row changes (row given: the matrix's onRowRecordChanged). Every run starts from the default
+     classes. Header, footer, error, actions, row-text and detail cells, the detail row and the vertical
+     layout's rows take none: a detail panel has onUpdatePanelCssClasses. */
+  public updateCustomCss(row: MatrixDropdownRowModelBase): void {
+    if (!this.hasCellCssHandler() && !this.hasRowCssHandler()) return;
+    this.rows.forEach((renderedRow: QuestionMatrixDropdownRenderedRow): void => { this.updateRowCustomCss(renderedRow, row); });
+  }
+  private hasSurveyEventHandler(name: string): boolean {
+    const survey: any = this.matrix.survey;
+    return !!survey && !!survey[name] && !survey[name].isEmpty;
+  }
+  private hasCellCssHandler(): boolean {
+    return this.hasSurveyEventHandler("onUpdateMatrixCellCss");
+  }
+  private hasRowCssHandler(): boolean {
+    return this.hasSurveyEventHandler("onUpdateMatrixRowCss");
+  }
+  private updateRowCustomCss(renderedRow: QuestionMatrixDropdownRenderedRow, row?: MatrixDropdownRowModelBase): void {
+    // A horizontal row holds the cells of its own row only; a vertical one has no row and holds a cell of each.
+    if (!!row && !!renderedRow.row && renderedRow.row !== row) return;
+    if (this.hasCellCssHandler()) {
+      renderedRow.customCssCells.forEach((cell: QuestionMatrixDropdownRenderedCell): void => {
+        if (!row || cell.row === row) {
+          const options = addRecordGetter({ row: cell.row, column: cell.column, cellQuestion: cell.question, css: cell.defaultClassName }, cell.row);
+          this.matrix.matrixCallbacks.updateMatrixCellCss(this.matrix, options);
+          renderedRow.setCustomCss(cell.cssKey, options.css !== cell.defaultClassName ? options.css : undefined);
+        }
+      });
+    }
+    if (renderedRow.isCustomCssRow && (!row || renderedRow.row === row) && this.hasRowCssHandler()) {
+      const defaultCss = renderedRow.defaultCss;
+      const options = addRecordGetter({ row: renderedRow.row, css: defaultCss }, renderedRow.row);
+      this.matrix.matrixCallbacks.updateMatrixRowCss(this.matrix, options);
+      renderedRow.setCustomCss("rowCss", options.css !== defaultCss ? options.css : undefined);
     }
   }
   private setItemCellCssClasses(cell: QuestionMatrixDropdownRenderedCell) {

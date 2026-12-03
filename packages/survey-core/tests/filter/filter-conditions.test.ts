@@ -90,6 +90,14 @@ describe("getFilterFieldOperators", () => {
       expect(ops, f.name).not.toContain("notcontains");
     });
   });
+  test("an expression field with a number displayStyle takes no contains, one without it does (#12389)", () => {
+    const field = new FilterField("f");
+    field.fieldType = "expression";
+    expect(getFilterFieldOperators(field.getFilterField()), "#1: the result type is not known").toContain("contains");
+    (<any>field.templateQuestion).displayStyle = "currency";
+    expect(field.valueType, "#2").toBe("number");
+    expect(getFilterFieldOperators(field.getFilterField()), "#3").not.toContain("contains");
+  });
   test("a typeless boolean field takes no comparisons at all", () => {
     const field = new FilterField("b");
     field.valueType = "boolean";
@@ -109,7 +117,7 @@ describe("getFilterFieldOperators: the operators the author allows", () => {
   const dropdown = (operators: Array<string>): IDynamicDataFilterField => {
     const f = new FilterField("f");
     f.fieldType = "dropdown";
-    f.filterOperators = operators;
+    f.operators = operators;
     return f.getFilterField();
   };
   test("only the allowed operators, and the first of them is the default when the natural one is not allowed", () => {

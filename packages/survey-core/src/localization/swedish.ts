@@ -335,18 +335,20 @@ export var swedishSurveyStrings = {
   conditionOperatorGreaterorequal: "Större än eller lika med",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Mindre än eller lika med",
-  // [Auto-translated] "Save"
-  filterSave: "Spara",
-  // [Auto-translated] "Filters"
-  filterFilters: "Filter",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Filter: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Alla filter",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Alla filter: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Filter",
   // [Auto-translated] "Search"
   filterSearchLabel: "Sök",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Sök efter {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} eller {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, eller {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Visa mer",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var swedishSurveyStrings = {
   filterClearAll: "Rensa allt",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Klart {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Förinställning",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filterförinställningar",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Spara som...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Spara",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Lägg till \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Förinställningar",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filterförinställningar",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Visa {0} objekt",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Visa 1 objekt",
   // [Auto-translated] "Show results"
   filterShowResults: "Resultat",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Ny förinställning",
-  // [Auto-translated] "Name"
-  filterPresetName: "Namn",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Innehåller",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Ny filterförinställning",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Förinställt namn",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Fält att filtrera efter",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filteruttryck",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Ange ett förinställt namn.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "En förinställning med detta namn finns redan.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Lägg till minst ett villkor.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Välj minst ett fält att filtrera efter.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Skriv in ett uttryck.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Uttrycket är inte giltigt.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Redigera som uttryck",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Redigera som Tagbox",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Använd ett uttryck",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Välj fält",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Skriv ett uttryck här...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Redigera förinställning",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Redigera filterförinställning",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Ta bort",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var swedishSurveyStrings = {
   filterPresetExpression: "{0} Uttryck",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Edit...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Sök i filter",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Sök i filter och förinställningar",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Inget hittats, prova olika nyckelord",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Skapa förinställningar med AI",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Generera ett filter med AI",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Redigera förinställning med AI",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Till exempel \"Coffee & Tea from Germany\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Skapa",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Beskriv filtret du vill ha...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Generera filter",
   // [Auto-translated] "Edit"
   filterAiEdit: "Redigera",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Skapar...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Genererar...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Redigering...",
   // [Auto-translated] "AI could not make a filter. Try again."

@@ -1,3 +1,4 @@
+import type { ChangedKeys } from "../conditions/conditionProcessValue";
 import type { HashTable } from "../helpers";
 import type { LocalizableString } from "../localizablestring";
 import type { AdaptiveActionContainer } from "../actions/adaptive-container";
@@ -27,7 +28,7 @@ export interface ISurveyElement extends IShortcutText {
   onFirstRendering(): any;
   getType(): string;
   setVisibleIndex(value: number): number;
-  locStrsChanged(): any;
+  locStrsChanged(changes?: ChangedKeys): any;
   delete(doDispose?: boolean): void;
   toggleState(): void;
   stateChangedCallback(): void;
@@ -64,7 +65,6 @@ export interface IElement extends IConditionRunner, ISurveyElement {
   needResponsiveWidth(): boolean;
   updateRootStyle(): void;
   updateElementVisibility(): void;
-  ensureRowsVisibility(): void;
 }
 
 export interface IQuestion extends IElement, ISurveyErrorOwner {
@@ -104,8 +104,9 @@ export interface IPanel extends ISurveyElement, IParentElement {
   elementWidthChanged(el: IElement): any;
   indexOf(el: IElement): number;
   elements: Array<IElement>;
-  ensureRowsVisibility(): void;
   validateContainerOnly(): void;
+  // A child question's name or value name changed: rebuild the question list (and its value-name index)
+  markQuestionListDirty?(): void;
 }
 export interface IPage extends IPanel, IConditionRunner {
   isStartPage: boolean;

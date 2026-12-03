@@ -58,6 +58,7 @@
     grid-template-columns: subgrid;
 
     .sd-multipletext__item-title {
+      min-width: 0;
       max-width: none;
       height: auto;
       align-self: stretch;

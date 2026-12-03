@@ -339,6 +339,34 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.timeListModel.selectedItem.id).toBe("09:00");
   });
 
+  test("A time list can replace the value it already shows", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "list", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const input = document.createElement("input");
+    q["inputElements"] = [input];
+    q.value = "09:00";
+    input.value = "09:00";
+    q.togglePopup();
+    const slots = () => q.timeListModel.visibleItems.map(item => item.id);
+    expect(slots()).toEqual(["09:00", "09:30", "10:00"]);
+    q.timeListModel.onItemClick(q.timeListModel.visibleItems.filter(item => item.id === "10:00")[0]);
+    expect(q.value).toBe("09:00");
+    expect(slots()).toEqual(["09:00", "09:30", "10:00"]);
+    expect(q.timeListModel.selectedItem.id).toBe("10:00");
+    const popup = document.createElement("div");
+    popup.className = "sv-popup";
+    const apply = document.createElement("button");
+    popup.appendChild(apply);
+    document.body.appendChild(popup);
+    q.onBlur({ target: input, relatedTarget: apply });
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.value).toBe("09:00");
+    applyPopup(q);
+    expect(q.value).toBe("10:00");
+    expect(q.inputValue).toBe("10:00");
+    expect(q.popupModel.isVisible).toBe(false);
+    popup.remove();
+  });
+
   test("ArrowDown on the end time field opens only the later slots", () => {
     const q = createQuestion({ pickerType: "time", timeView: "list", range: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     const end = document.createElement("input");

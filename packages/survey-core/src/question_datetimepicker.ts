@@ -1253,7 +1253,10 @@ export class QuestionDateTimePickerModel extends Question {
     const next = event?.relatedTarget;
     const rootClass = (this.cssClasses?.root || "").split(" ")[0];
     const root = !!rootClass && !!event?.target && typeof event.target.closest === "function" ? event.target.closest("." + rootClass) : undefined;
-    return !!root && !!next && root.contains(next);
+    if (!!root && !!next && root.contains(next)) return true;
+    // The list is mounted on the page body. A click on a slot or Apply leaves the question, and
+    // settling that blur would write the old input back and close the list before Apply runs.
+    return !!next && typeof next.closest === "function" && !!next.closest(".sv-popup");
   }
   public onKeyUp = (event: any): void => {
     const target = event?.target;
@@ -1494,8 +1497,14 @@ export class QuestionDateTimePickerModel extends Question {
     if (this.isDateTime) return "";
     const input = this.activeInputText;
     if (!input || input === this.emptyInputText) return "";
-    const committed = this.committedTimeValue[this.activeField()];
+    const field = this.activeField();
+    const committed = this.committedTimeValue[field];
     if (!!committed && input === this.maskSettings.getMaskedValue(committed)) return "";
+    // Picking another slot stores it before the input changes. The text still in the field is the
+    // value from when the list opened, so it must not hide the rest of the slots.
+    const opened = this.openedInputDraft;
+    const openedText = !!opened ? (field === "end" ? opened.end : field === "start" ? opened.start : opened.single) : undefined;
+    if (this.isPopupVisible && input === openedText) return "";
     return input;
   }
   public selectTime(value: string, field?: "start" | "end"): void {

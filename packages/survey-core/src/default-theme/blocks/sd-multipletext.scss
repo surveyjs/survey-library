@@ -114,10 +114,8 @@
     display: grid;
     grid-template-columns: subgrid;
 
-    // A track never gets narrower than its items' minimum, so a long word would push the input out.
     .sd-multipletext__item-title {
       max-width: none;
-      min-width: 0;
       overflow-wrap: break-word;
       height: auto;
       align-self: stretch;

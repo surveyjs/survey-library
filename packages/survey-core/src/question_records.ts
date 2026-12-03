@@ -1985,8 +1985,9 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      count, which the list does not announce: the question syncs it. Returns whether a flag changed.
      canSkip: the condition run of a pass (rebuildStalePage) skips the walk when it changed nothing the
      condition reads (canSkipRecordsWalk); the walks that decide the page (decideRecordsVisibility) always
-     run. While a record has a condition of its own (the fixed matrix's row visibleIf) the walk keeps
-     nothing, so it is never skipped then nor right after the condition is removed. */
+     run. While a record has a condition of its own (the fixed matrix's row visibleIf and visible flag) the
+     walk is never skipped and keeps nothing: the condition has no key, and setting it at runtime makes no
+     structural call. Right after it is removed nothing is kept, so that walk runs too. */
   protected updatePagedRecordsVisibility(properties: HashTable<any>, canSkip?: boolean): boolean {
     // isPagingActive is false in design mode.
     if (!this.isPagingActive || this.isLoadingFromJson) {
@@ -1997,7 +1998,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const isShowingAll = this.areInvisibleElementsShowing;
     const readCondition = isShowingAll ? undefined : this.getRecordConditionReader();
     const getInputs = (): Array<any> => [this._dataList, this.dataListChangeCount, expression, isShowingAll];
-    if (canSkip && !!expression && this.canSkipRecordsWalk(this.recordVisibilityInputs,
+    if (canSkip && !!expression && !readCondition && this.canSkipRecordsWalk(this.recordVisibilityInputs,
       [{ question: this, runner: this.getRecordVisibilityKeysRunner(expression) }], getInputs)) return false;
     const isChanged = this._dataList.updateRecordsVisibility(isShowingAll ? "" : expression,
       (index: number): any => this.getListRecordAt(index), (): IDynamicDataRecordScope => this.createRecordVisibilityScope(properties),

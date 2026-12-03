@@ -281,6 +281,20 @@ describe("Paging: the records without an object cost nothing in a pass that chan
     expect(m.visibleRows.map(r => r.rowName), "#2").toEqual(["r2", "r4"]);
     expect(m.pageCount, "#3").toBe(2);
   });
+  test("fixed matrix: a row visibleIf added at runtime hides its row on the next pass", () => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "showk" }, { type: "boolean", name: "flag" },
+      { type: "matrixdropdown", name: "m", pageSize: 2, rowsVisibleIf: "{row.k} = {showk}",
+        rows: ["r1", "r2", "r3", "r4", "r5"],
+        columns: [{ name: "k", cellType: "text" }] }] });
+    survey.data = { showk: "b", m: { r1: { k: "a" }, r2: { k: "b" }, r3: { k: "a" }, r4: { k: "b" }, r5: { k: "b" } } };
+    const m = <QuestionMatrixDropdownModel>survey.getQuestionByName("m");
+    expect(m.visibleRows.map(r => r.rowName), "#1").toEqual(["r2", "r4"]);
+    expect(m.pageCount, "#2").toBe(2);
+    m.rows[1].visibleIf = "{flag} = true";
+    survey.setValue("flag", false);
+    expect(m.visibleRows.map(r => r.rowName), "#3: the row's own condition hides r2").toEqual(["r4", "r5"]);
+    expect(m.pageCount, "#4").toBe(1);
+  });
   test("fixed matrix with a row visibleIf: the record condition is not skipped", () => {
     const survey = new SurveyModel({ elements: [
       { type: "text", name: "other" },

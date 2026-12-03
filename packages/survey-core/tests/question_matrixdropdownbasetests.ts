@@ -484,6 +484,43 @@ describe("Survey_QuestionMatrixDropdownBase", () => {
     expect(renderedTable.rows[1].cells[1].className).toBe("sv_matrix_cell custom-item-cell custom-radio-item-cell");
     expect(renderedTable.rows[1].cells[3].className).toBe("sv_matrix_cell custom-item-cell custom-checkbox-item-cell");
   });
+  test("Choice cells of columns shown in multiple columns keep the item cell classes in the transposed layout, Bug#12485", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "matrixdropdown",
+          name: "matrix",
+          transposeData: true,
+          rows: ["row1", "row2"],
+          columns: [
+            { name: "col1", cellType: "radiogroup", showInMultipleColumns: true, choices: ["Item 1", "Item 2"] },
+            { name: "col2", cellType: "checkbox", showInMultipleColumns: true, choices: ["Item 1", "Item 2"] }
+          ]
+        },
+      ],
+    });
+    setOldTheme(survey);
+    survey.css = {
+      matrixdropdown: {
+        itemCell: "custom-item-cell",
+        radioCell: "custom-radio-item-cell",
+        checkboxCell: "custom-checkbox-item-cell"
+      }
+    };
+
+    const matrix = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("matrix");
+    const choiceRows = matrix.renderedTable.rows.filter(row => !row.isErrorsRow);
+    expect(choiceRows.length, "a row per choice of each column").toBe(4);
+    const cellClasses = choiceRows.map(row => row.cells.slice(1).map(cell => cell.className));
+    const radioCss = "sv_matrix_cell custom-item-cell custom-radio-item-cell";
+    const checkboxCss = "sv_matrix_cell custom-item-cell custom-checkbox-item-cell";
+    expect(cellClasses).toEqual([
+      [radioCss, radioCss],
+      [radioCss, radioCss],
+      [checkboxCss, checkboxCss],
+      [checkboxCss, checkboxCss]
+    ]);
+  });
   test("Check matrixdropdown cells cssClasses with showInMultipleColumns", () => {
     const survey = new SurveyModel({
       elements: [

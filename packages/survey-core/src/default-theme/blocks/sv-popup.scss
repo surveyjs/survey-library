@@ -257,8 +257,9 @@ sv-popup {
   white-space: normal;
 }
 
-// The button lives in the header row. The base rule's absolute offsets would pull it over the title.
-.sv-popup__body-header > .sv-popup__close-button {
+// A bottom sheet keeps the close button in the header row, beside the title. A modal leaves it
+// absolute: in the row it sits inside the modal padding, x400 from the corner instead of x200.
+.sv-popup--sheet .sv-popup__body-header > .sv-popup__close-button {
   position: static;
   top: auto;
   right: auto;

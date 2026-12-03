@@ -234,39 +234,18 @@ sv-popup {
 
 .sv-popup__body-header {
   display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: var(--sjs2-spacing-x100);
-  @include sjs2--typography--medium-strong;
-  color: $foreground;
-}
-
-.sv-popup__body-header-text {
-  display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--sjs2-spacing-x050);
-  min-width: 0;
-  overflow: hidden;
-  text-align: start;
+  @include sjs2--typography--medium-strong;
+  color: $foreground;
 }
 
 .sv-popup__body-header-title {
   min-width: 0;
   overflow-wrap: anywhere;
   white-space: normal;
-}
-
-// A bottom sheet keeps the close button in the header row, beside the title. A modal leaves it
-// absolute: in the row it sits inside the modal padding, x400 from the corner instead of x200.
-.sv-popup--sheet .sv-popup__body-header > .sv-popup__close-button {
-  position: static;
-  top: auto;
-  right: auto;
-  inset: auto;
-  z-index: auto;
-  flex: 0 0 auto;
-  margin-inline-start: auto;
+  // The close button is absolute, x200 from the corner, so it covers the end of the title row.
+  padding-inline-end: calc(var(--sjs2-spacing-x100) * 2 + var(--sjs2-size-x300) + var(--sjs2-spacing-x100));
 }
 
 .sv-popup__body-header-description {

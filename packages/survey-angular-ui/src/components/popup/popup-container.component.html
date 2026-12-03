@@ -1,16 +1,13 @@
 <ng-container *ngIf="model.hasBeenShown">
     <div class="sv-popup" tabindex="-1" [class]="model.styleClass" [visible]="model.isVisible" (focusout)="model.blur($event)" (click)="model.clickOutside($event)" (keydown)="model.onKeyDown($event)">
         <div class="sv-popup__container" [style]="{ left: model.left, top: model.top, height: model.height, minWidth: model.minWidth, width: model.width }" (click)="clickInside($event)">
-            <ng-container *ngIf="model.showHeader && !model.showCloseButton">
+            <ng-container *ngIf="model.showHeader">
                 <ng-template [component]="{ name: model.popupHeaderTemplate, data: { model: model } }"></ng-template>
             </ng-container>
             <div class="sv-popup__body-content">
-                <div *ngIf="model.title || model.showCloseButton" class="sv-popup__body-header">
-                    <div class="sv-popup__body-header-text" *ngIf="model.title || model.description">
-                        <div *ngIf="model.title" class="sv-popup__body-header-title">{{ model.title }}</div>
-                        <div *ngIf="model.description" class="sv-popup__body-header-description">{{ model.description }}</div>
-                    </div>
-                    <sv-ng-popup-close-button *ngIf="model.showCloseButton" [model]="model"></sv-ng-popup-close-button>
+                <div *ngIf="model.title" class="sv-popup__body-header">
+                    <div class="sv-popup__body-header-title">{{ model.title }}</div>
+                    <div *ngIf="model.description" class="sv-popup__body-header-description">{{ model.description }}</div>
                 </div>
                 <div class="sv-popup__scrolling-content">
                     <div class="sv-popup__content">

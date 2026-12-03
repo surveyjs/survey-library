@@ -768,7 +768,7 @@ describe("Fixed matrix pages its rows", () => {
   test("rowOrder random: the pages are the randomized order cut in threes", () => {
     const { survey, matrix } = createFixed({ rowOrder: "random" });
     survey.randomSeed = 12345;
-    const order = names(matrix.rows.map(item => ({ rowName: item.value })));
+    const order = names(matrix["getRecordItems"]().map(item => ({ rowName: item.value })));
     expect(names(matrix.visibleRows), "#1: page 0").toEqual(order.slice(0, 3));
     matrix.nextPage();
     expect(names(matrix.visibleRows), "#2: page 1").toEqual(order.slice(3, 6));

@@ -1525,7 +1525,10 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
 export class RenderingCompletedAwaiter {
   constructor(private _elements: Array<SurveyElement>, private _renderedHandler: () => void, waitingTimeout = 100) {
     this._elements.forEach(element => {
-      if (element.onAfterRenderElement) {
+      // An element that is in the DOM already won't fire onAfterRenderElement again: waiting for it would only
+      // delay the handler until the timeout. A renderer may unmount an element without beforeDestroy, so check
+      // that its root element is still connected.
+      if (element.onAfterRenderElement && !element["rootElement"]?.isConnected) {
         element.onAfterRenderElement.add(this._elementRenderedHandler);
         this._elementsToRenderCount++;
       }

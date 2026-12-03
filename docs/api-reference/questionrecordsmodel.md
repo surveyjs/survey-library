@@ -36,6 +36,22 @@ In matrix questions, you can set an individual column's [`allowSort`](/form-libr
 
 **Related APIs:** [`maxSortLevel`](#maxSortLevel), [`sortCriteria`](#sortCriteria), [`sort`](#sort)
 
+### `filterExpression`
+
+**Type**: `string`
+
+A pre-filter that records must satisfy to appear in the question's view.
+
+Default value: `""` (no filtering)
+
+Use [SurveyJS expression syntax](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to reference fields in the current record. For example, `{price} < 100` matches records with a price below 100.
+
+The view displays only records that match the filter, but the question's [`value`](#value) retains any nonmatching records it held before filtering.
+
+When a [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) control targets this question, this pre-filter is combined with the control's active filters using `and`. Use [`getDataView().filter`](#getDataView) to read the combined expression. Assign an empty string to `filterExpression` if you want to clear the pre-filter.
+
+**Related APIs:** [`getDataView`](#getDataView)
+
 ### `maxSortLevel`
 
 **Type**: `number`
@@ -138,6 +154,16 @@ Equivalent to setting [`sortCriteria`](#sortCriteria) to an empty array.
 [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
 
 **Related APIs:** [`sort`](#sort)
+
+### `getDataView()`
+
+**Return value:** `{ filter: string; sort: ISortCriterion[]; }` &ndash; An object with `filter` and `sort` properties.`.
+
+Returns the filter and sort criteria currently in effect for the question's records.
+
+The `filter` string uses `and` to combine [`filterExpression`](#filterExpression) with all active filters from [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) controls that target this question. The `sort` array contains copies of the current [`sortCriteria`](#sortCriteria) in priority order.
+
+A paged data source that applies filtering and sorting receives these settings in its read requests.
 
 ### `sort()`
 

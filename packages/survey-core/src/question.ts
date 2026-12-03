@@ -1482,6 +1482,17 @@ export class Question extends SurveyElement<Question>
      rebuild: their questions write no static default into a record, and a question their first
      conditions hide keeps its answer, as for the objects built while the survey loads its data. */
   protected isBuildingChildrenForStoredRecords(): boolean { return false; }
+  // A records question while its value is being assigned (QuestionRecordsModel): its objects follow the assignment.
+  protected isAssigningRecordsOfChildren(): boolean { return false; }
+  /* The question is in an object a records question - at any depth - builds or updates while its value is
+     being assigned. The values the assignment brings are not recalculated yet: a calculated value, or
+     another question, reads what it read before the assignment. */
+  protected isInRecordsValueAssignment(): boolean {
+    for (let parent = this.parentQuestion; !!parent; parent = parent.parentQuestion) {
+      if (parent.isAssigningRecordsOfChildren()) return true;
+    }
+    return false;
+  }
   private notifySurveyVisibilityChanged(): void {
     if (!this.canUpdateValueOnVisibleChanged()) return;
     this.lifecycleCallbacks.questionVisibilityChanged(this, this.isVisible,

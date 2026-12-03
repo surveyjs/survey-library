@@ -1660,9 +1660,6 @@ export class PanelModelBase extends SurveyElement<Question>
     }
     const createRowAtIndex = (index: number) => {
       const row = this.createRowAndSetLazy(index);
-      if (this.isDesignMode) {
-        row.setIsLazyRendering(false);
-      }
       this.rows.splice(index, 0, row);
       return row;
     };
@@ -1671,12 +1668,14 @@ export class PanelModelBase extends SurveyElement<Question>
       row.updateVisible();
       return removedElements;
     };
-    if (!targetElement) {
-      if (index == 0 || element.startWithNewLine) {
-        updateRow(createRowAtIndex(this.rows.length), 0, 0, element);
-      } else {
-        this.rows[this.rows.length - 1].addElement(element);
+    const insertIntoRow = (row: QuestionRowModel, start: number = row.elements.length, ...elementsAfter: IElement[]) => {
+      updateRow(row, start, 0, element, ...elementsAfter);
+      if (this.isDesignMode && !row.isNeedRender) {
+        row.setIsLazyRendering(false);
       }
+    };
+    if (!targetElement) {
+      insertIntoRow(index == 0 || element.startWithNewLine ? createRowAtIndex(this.rows.length) : this.rows[this.rows.length - 1]);
       return;
     }
     const targetRow = this.findRowByElement(targetElement);
@@ -1685,17 +1684,17 @@ export class PanelModelBase extends SurveyElement<Question>
     const targetElementIndexInRow = targetRow.elements.indexOf(targetElement);
     if (targetElementIndexInRow == 0) {
       if (!targetElement.startWithNewLine) {
-        updateRow(targetRow, 0, 0, element);
+        insertIntoRow(targetRow, 0);
       } else if (element.startWithNewLine || targetRowIndex < 1) {
-        createRowAtIndex(targetRowIndex).addElement(element);
+        insertIntoRow(createRowAtIndex(targetRowIndex));
       } else {
-        this.rows[targetRowIndex - 1].addElement(element);
+        insertIntoRow(this.rows[targetRowIndex - 1]);
       }
     } else {
       if (element.startWithNewLine) {
-        updateRow(createRowAtIndex(targetRowIndex + 1), 0, 0, ...[element].concat(updateRow(targetRow, targetElementIndexInRow, targetRow.elements.length)));
+        insertIntoRow(createRowAtIndex(targetRowIndex + 1), 0, ...updateRow(targetRow, targetElementIndexInRow, targetRow.elements.length));
       } else {
-        updateRow(targetRow, targetElementIndexInRow, 0, element);
+        insertIntoRow(targetRow, targetElementIndexInRow);
       }
     }
   }

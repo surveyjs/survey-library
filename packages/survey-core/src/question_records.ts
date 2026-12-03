@@ -1839,13 +1839,13 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   /* What the expression-field walk reads besides the records and the survey values: each question of
      the group with its list and the list's change count, the records it has an object for, and its
-     expression questions with their texts. */
+     expression questions with their texts and the precision the walk rounds the result to. */
   private getExpressionFieldsInputs(parts: Array<IRecordExpressionFields>): Array<any> {
     const res: Array<any> = [];
     parts.forEach((part: IRecordExpressionFields): void => {
       const question = part.question;
       res.push(question, question._dataList, question.dataListChangeCount, Array.from(part.built).join(","));
-      part.questions.forEach((q: QuestionExpressionModel): void => { res.push(q, q.expression); });
+      part.questions.forEach((q: QuestionExpressionModel): void => { res.push(q, q.expression, q.precision); });
     });
     return res;
   }

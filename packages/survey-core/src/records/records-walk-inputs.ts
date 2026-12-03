@@ -40,13 +40,14 @@ export class RecordsWalkInputs {
 
 /* The names a record item resolves from outside its record: its position among the visible records,
    the objects around it, the matrix's total row - which changes inside a pass, after the cells run -
-   and the parent panel. They change with no key of the pass, so an expression that reads one is never
+   the parent panel, and the matrix's data ({matrix}), which leaves out the records the visibility
+   condition hides. They change with no key of the pass, so an expression that reads one is never
    skipped. The record ({row.x}, {panel.x}) and its index ({rowIndex}, {panelIndex}) change with the
    records, which are inputs of the walk. */
 function getPositionVariableNames(): Array<string> {
   const vars = settings.expressionVariables;
   return [vars.visibleRowIndex, vars.visiblePanelIndex, vars.prevRow, vars.nextRow, vars.prevPanel, vars.nextPanel,
-    vars.rowName, vars.rowTitle, vars.rowValue, vars.item, vars.totalRow, vars.parentPanel]
+    vars.rowName, vars.rowTitle, vars.rowValue, vars.item, vars.totalRow, vars.parentPanel, vars.matrix]
     .filter((name: string): boolean => !!name).map((name: string): string => name.toLowerCase());
 }
 export function readsRecordPositionVariable(runner: ExpressionRunnerBase): boolean {

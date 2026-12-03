@@ -299,4 +299,35 @@ describe("Paging: the records without an object cost nothing in a pass that chan
     expect(counts.vis > 0, "#3: a row's own condition has no key").toBe(true);
     expect(m.visibleRows.map(r => r.rowName), "#4").toEqual(["r1", "r2"]);
   });
+  test("{matrix} in an expression column follows a record rowsVisibleIf hides on another page", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "other" },
+      { type: "text", name: "hideQty", inputType: "number" },
+      { type: "matrixdynamic", name: "md", pageSize: 2, rowCount: 0, rowsVisibleIf: "{row.qty} <> {hideQty}",
+        columns: [{ name: "qty", cellType: "text", inputType: "number" },
+          { name: "tot", cellType: "expression", expression: "sumInArray({matrix}, 'qty')" }] }
+    ] });
+    survey.data = { hideQty: 0, md: [{ qty: 1 }, { qty: 2 }, { qty: 3 }, { qty: 4 }] };
+    const q = <QuestionMatrixDynamicModel>survey.getQuestionByName("md");
+    q.visibleRows;
+    survey.setValue("other", "a");
+    expect(survey.getValue("md").map((r: any) => r.tot), "#1").toEqual([10, 10, 10, 10]);
+    survey.setValue("hideQty", 4);
+    survey.setValue("other", "b");
+    expect(survey.getValue("md").map((r: any) => r.tot), "#2").toEqual([6, 6, 6, 6]);
+  });
+  test("an expression field follows its precision changed at runtime", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "other" },
+      { type: "paneldynamic", name: "pd", pageSize: 1,
+        templateElements: [{ type: "text", name: "n" }, { type: "expression", name: "e", expression: "{panel.n} / 3", precision: 4 }] }
+    ] });
+    survey.data = { pd: [{ n: 1 }, { n: 2 }, { n: 4 }] };
+    survey.setValue("other", "a");
+    expect(survey.getValue("pd").map((r: any) => r.e), "#1").toEqual([0.3333, 0.6667, 1.3333]);
+    const q = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    (<any>q.template.getQuestionByName("e")).precision = 1;
+    survey.setValue("other", "b");
+    expect(survey.getValue("pd").map((r: any) => r.e), "#2").toEqual([0.3, 0.7, 1.3]);
+  });
 });

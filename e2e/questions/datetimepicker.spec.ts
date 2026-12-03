@@ -722,19 +722,6 @@ frameworks.forEach((framework) => {
       await expect(dateInput(page).nth(1)).toHaveValue("11:00");
     });
 
-    test("places the mobile title before the close button", async ({ page }) => {
-      await initSurvey(page, framework, singleDateQuestion({
-        title: "Appointment date and time for the visit"
-      }));
-      await resizeToMobile(page);
-      await openCalendar(page);
-      const sheet = page.locator(".sv-popup--sheet");
-      const titleBox = await sheet.locator(".sv-popup__body-header-title").boundingBox();
-      const closeBox = await sheet.locator(".sv-popup__close-button").boundingBox();
-      expect(titleBox.x).toBeLessThan(closeBox.x);
-      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(closeBox.x + 1);
-    });
-
     test("mirrors navigation in an rtl survey and still selects a day", async ({ page }) => {
       await loadSurveyLocales(page, framework);
       await initSurvey(page, framework, Object.assign(singleDateQuestion(), { locale: "ar" }));

@@ -14,8 +14,20 @@
 // Rows share the question's tracks through subgrid, so labels in one column
 // use the widest label, and that track stays within 30% of the column.
 .sd-multipletext:not(.sd-multipletext--mobile) {
+  --sd-multipletext-column: calc(
+    (100% - (var(--sd-multipletext-col-count) - 1) * var(--sjs2-spacing-x200))
+    / var(--sd-multipletext-col-count)
+  );
+  --sd-multipletext-title-text-max: calc(
+    (var(--sd-multipletext-column) - 2 * var(--sjs2-layout-component-formbox-medium-padding-horizontal)) * 0.3
+  );
+  --sd-multipletext-title-extra: calc(
+    2 * var(--sjs2-layout-component-input-medium-label-padding-horizontal)
+    + var(--sjs2-layout-component-formbox-medium-gap)
+    + var(--sjs2-border-width-x100)
+  );
   --sd-multipletext-title-max: calc(
-    (100% - (var(--sd-multipletext-col-count) - 1) * var(--sjs2-spacing-x200)) / var(--sd-multipletext-col-count) * 0.3
+    var(--sd-multipletext-title-text-max) + var(--sd-multipletext-title-extra)
   );
   display: grid;
   grid-template-columns: repeat(

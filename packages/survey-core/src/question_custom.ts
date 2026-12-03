@@ -769,7 +769,9 @@ export abstract class QuestionCustomModelBase extends Question
     return !!this.data ? this.data.getFilteredProperties() : {};
   }
   findQuestionByName(name: string): IQuestion {
-    return !!this.data ? this.data.findQuestionByName(name) : null;
+    // The template question of a matrix column has no data, its matrix (parentQuestion) has
+    const data = this.data || this.parentQuestion?.data;
+    return !!data ? data.findQuestionByName(name) : null;
   }
   //IPanel
   addElement(element: IElement, index: number) { }
@@ -1135,7 +1137,7 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
   updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     super.updateValueFromSurvey(newValue, clearData);
     const q: any = this.contentQuestion;
-    if (!!q && typeof q.updateValueForPanels === "function") q.updateValueForPanels(clearData, false);
+    if (!!q && typeof q.updateValueForPanels === "function") q.updateValueForPanels(clearData);
   }
   protected getValueCore(): any {
     if (!!this.contentQuestion) return this.getContentQuestionValue();

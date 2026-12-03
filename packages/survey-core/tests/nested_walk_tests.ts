@@ -337,9 +337,11 @@ const walks: { [name: string]: IWalk } = {
   "getAllErrors": { methods: ["getAllErrors"], trigger: (survey) => forEachContainer(survey, q => q.getAllErrors()) },
   "clearErrors": { methods: ["clearErrors"], trigger: (survey) => forEachContainer(survey, q => q.clearErrors()) },
   "onAnyValueChanged": { methods: ["onAnyValueChanged"], trigger: (survey) => survey.setValue("root", "changed") },
-  "runTriggers": { methods: ["runTriggers"], trigger: (survey) => survey.setValue("root", "changed") },
+  // A forwarder asks a nested question canRunTriggers() first and calls runTriggers() only when it has a trigger;
+  // the nested questions here have none, so the walk is the one that reaches canRunTriggers().
+  "runTriggers": { methods: ["runTriggers", "canRunTriggers"], trigger: (survey) => survey.setValue("root", "changed") },
   "runTriggersOnFirstBuild": {
-    methods: ["runTriggers"], freshOnly: true,
+    methods: ["runTriggers", "canRunTriggers"], freshOnly: true,
     // A value assigned before the rows and panels exist arms the triggers they run once built.
     trigger: (survey) => { const data = createData("2"); ["md", "mx", "pd"].forEach(name => survey.setValue(name, data[name])); buildAll(survey); }
   },

@@ -335,18 +335,20 @@ export var danishSurveyStrings = {
   conditionOperatorGreaterorequal: "Større end eller lig med",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Mindre end eller lig med",
-  // [Auto-translated] "Save"
-  filterSave: "Gem",
-  // [Auto-translated] "Filters"
-  filterFilters: "Filtre",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Filtre: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Alle filtre",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Alle filtre: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Filtre",
   // [Auto-translated] "Search"
   filterSearchLabel: "Søg",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Søg efter {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} eller {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, eller {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Vis mere",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var danishSurveyStrings = {
   filterClearAll: "Ryd alt",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Clear {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Forudindstilling",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filterindstillinger",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Gem som...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Gem",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Tilføj \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Presets",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filterindstillinger",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Vis {0} elementer",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Vis 1 vare",
   // [Auto-translated] "Show results"
   filterShowResults: "Vis resultater",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nyt forudindstilling",
-  // [Auto-translated] "Name"
-  filterPresetName: "Navn",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Indeholder",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nyt filterpreset",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Forudindstillet navn",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Felter, der skal filtreres efter",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filterudtryk",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Indtast et forudindstillet navn.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Et preset med dette navn eksisterer allerede.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Tilføj mindst én betingelse.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Vælg mindst ét felt til filtrering.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Indtast et udtryk.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Udtrykket er ikke gyldigt.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Rediger som udtryk",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Rediger som Tagbox",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Brug et udtryk",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Vælg felter",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Skriv et udtryk her...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Rediger forudindstilling",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Rediger filterforudindstilling",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Slet",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var danishSurveyStrings = {
   filterPresetExpression: "{0} Udtryk",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Rediger...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Søg i filtre",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Søg i filtre og forudindstillinger",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Intet fundet, prøv forskellige søgeord",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Opret forudindstilling med AI",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Generer et filter med AI",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Rediger forudindstilling med AI",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "For eksempel \"Kaffe & Te fra Tyskland\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Opret",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Beskriv det filter, du ønsker...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Generer filter",
   // [Auto-translated] "Edit"
   filterAiEdit: "Rediger",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "At skabe...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Genererer...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Redigering...",
   // [Auto-translated] "AI could not make a filter. Try again."

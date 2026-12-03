@@ -154,6 +154,7 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   isLoadingFromJson: boolean;
   isEditingSurveyElement: boolean;
   isSettingData(): boolean;
+  getDataAssignmentTriggers(): "none" | "computed" | undefined;
   areInvisibleElementsShowing: boolean;
   areEmptyElementsHidden: boolean;
   //#endregion

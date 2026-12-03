@@ -335,18 +335,20 @@ export var philippinesStrings = {
   conditionOperatorGreaterorequal: "Mas malaki o katumbas ng",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Mas mababa o katumbas ng",
-  // [Auto-translated] "Save"
-  filterSave: "I-save",
-  // [Auto-translated] "Filters"
-  filterFilters: "Mga Filter",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Mga filter: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Lahat ng Filter",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Lahat ng Filter: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Mga Filter",
   // [Auto-translated] "Search"
   filterSearchLabel: "Maghanap",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Maghanap ayon sa {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} o {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, o {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Ipakita Pa",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var philippinesStrings = {
   filterClearAll: "Linisin Lahat",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Linisin ang {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Preset",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filter Presets",
   // [Auto-translated] "Save as..."
   filterSaveAs: "I-save bilang...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "I-save",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Idagdag ang \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Mga preset",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filter Presets",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Ipakita ang mga {0} item",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Ipakita ang 1 item",
   // [Auto-translated] "Show results"
   filterShowResults: "Ipakita ang mga resulta",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Bagong Preset",
-  // [Auto-translated] "Name"
-  filterPresetName: "Pangalan",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Naglalaman",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Bagong Filter Preset",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Pangalan ng preset",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Mga patlang na i-filter",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "I-filter ang ekspresyon",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Ilagay ang isang preset na pangalan.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "May preset na may ganitong pangalan na.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Magdagdag ng kahit isang kondisyon.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Pumili ng hindi bababa sa isang field para i-filter.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Ipasok ang isang ekspresyon.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Hindi wasto ang ekspresyon.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "I-edit bilang Ekspresyon",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "I-edit bilang Tagbox",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Gumamit ng Ekspresyon",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Piliin ang mga Field",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Mag-type ng ekspresyon dito...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "I-edit ang Preset",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "I-edit ang Filter Preset",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Tanggalin",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var philippinesStrings = {
   filterPresetExpression: "{0} Pagpapahayag",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Edit...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Maghanap sa Filters",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Maghanap sa mga filter at preset",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Walang nahanap, subukan ang iba't ibang keywords",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Gumawa ng preset gamit ang AI",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Gumawa ng filter gamit ang AI",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "I-edit ang preset gamit ang AI",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Halimbawa, \"Kape at Tsaa mula sa Germany\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Lumikha",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Ilarawan ang filter na gusto mo...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Gumawa ng Filter",
   // [Auto-translated] "Edit"
   filterAiEdit: "I-edit",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Paglikha...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Pagbuo...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Editing...",
   // [Auto-translated] "AI could not make a filter. Try again."

@@ -335,18 +335,20 @@ export var kazakhStrings = {
   conditionOperatorGreaterorequal: "Үлкен немесе тең",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Кем немесе тең",
-  // [Auto-translated] "Save"
-  filterSave: "Сақтау",
-  // [Auto-translated] "Filters"
-  filterFilters: "Сүзгілер",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Сүзгілер: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Барлық сүзгілер",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Барлық сүзгілер: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Сүзгілер",
   // [Auto-translated] "Search"
   filterSearchLabel: "Іздеу",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Іздеу {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} немесе {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, немесе {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Толығырақ көрсету",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var kazakhStrings = {
   filterClearAll: "Барлығын жою",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Таза {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Алдын ала орнатылған",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Сүзгі алдын ала орнатулар",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Сақтаңыз...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Сақтау",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "\"{0}\" қосыңыз...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Алдын ала орнатулар",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Сүзгі алдын ала орнатулар",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "{0} элементтерді көрсету",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "1 затты көрсету",
   // [Auto-translated] "Show results"
   filterShowResults: "Нәтижелерді көрсету",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Жаңа алдын ала орнатылған",
-  // [Auto-translated] "Name"
-  filterPresetName: "Атауы",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Құрамында",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Жаңа сүзгі алдын ала орнату",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Алдын ала орнату атауы",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Сүзгілеу үшін өрістер",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Сүзгі өрнегі",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Алдын ала орнатылған атауды енгізіңіз.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Осы атаумен алдын ала орнату қазірдің өзінде бар.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Кем дегенде бір шарт қосыңыз.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Сүзгіден өткізу үшін кем дегенде бір өрісті таңдаңыз.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Өрнекті енгізіңіз.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Бұл тіркес жарамсыз.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Өрнек ретінде өңдеу",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Тегбокс ретінде өңдеу",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Өрнекті пайдалану",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Өрістерді таңдаңыз",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Мұнда өрнек теріңіз...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Алдын ала орнатуды өңдеу",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Сүзгі алдын ала орнатуын өңдеу",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Жою",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var kazakhStrings = {
   filterPresetExpression: "{0} Өрнек",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Өзгерту...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Фильтрлерде іздеу",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Сүзгілер мен алдын ала орнатулар бойынша іздеу",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Ештеңе табылмады, әртүрлі кілт сөздерді қолданып көріңіз",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "AI көмегімен алдын ала орнатуды жасаңыз",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "AI көмегімен сүзгіні жасаңыз",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "AI көмегімен алдын ала орнатуды өңдеу",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Мысалы, «Германиядан келген кофе мен шай»",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Жасау",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Қандай сүзгі керек екенін сипаттаңыз...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Сүзгіні жасау",
   // [Auto-translated] "Edit"
   filterAiEdit: "Өңдеу",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Жасау...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Генерациялау...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Монтаж...",
   // [Auto-translated] "AI could not make a filter. Try again."

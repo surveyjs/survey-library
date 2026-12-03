@@ -1140,7 +1140,7 @@ export class QuestionRatingModel extends dropdownQuestionMixin(Question) impleme
     });
   }
   private resetReadOnlyText(): void {
-    this.resetPropertyValue("readOnlyText");
+    this.resetLocalizableProperty("readOnlyText");
   }
   public needResponsiveWidth() {
     const rateStep = this.getPropertyValue("rateStep");

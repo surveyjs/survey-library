@@ -335,18 +335,20 @@ export var simplifiedChineseSurveyStrings = {
   conditionOperatorGreaterorequal: "大于或等于",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "小于或等于",
-  // [Auto-translated] "Save"
-  filterSave: "保存",
-  // [Auto-translated] "Filters"
-  filterFilters: "筛选器",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "筛选条件：{0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "所有筛选器",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "所有筛选条件：{0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "筛选器",
   // [Auto-translated] "Search"
   filterSearchLabel: "搜索",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "按{0}搜索",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0}还是{1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}，或者{1}",
   // [Auto-translated] "Show More"
   filterShowMore: "显示更多",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var simplifiedChineseSurveyStrings = {
   filterClearAll: "清除所有",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "清{0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "预设",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "滤镜预设",
   // [Auto-translated] "Save as..."
   filterSaveAs: "另存为......",
   // [Auto-translated] "Save"
   filterSaveAsSave: "保存",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "加上“{0}”......",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "预设",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "滤镜预设",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "显示{0}项",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "显示1件商品",
   // [Auto-translated] "Show results"
   filterShowResults: "显示结果",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "新预设",
-  // [Auto-translated] "Name"
-  filterPresetName: "名称",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "包含",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "新滤镜预设",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "预设名称",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "可筛选的字段",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "过滤器表达式",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "输入一个预设名称。",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "已有同名预设存在。",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "至少添加一个条件。",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "选择至少一个字段进行筛选。",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "输入一个表达式。",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "该表达式无效。",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "作为表达式进行编辑",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "编辑为标签框",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "使用表达式",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "选择字段",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "在此输入表达式...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "编辑预设",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "编辑滤镜预设",
   // [Auto-translated] "Delete"
   filterDeletePreset: "删除",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var simplifiedChineseSurveyStrings = {
   filterPresetExpression: "{0}表达式",
   // [Auto-translated] "Edit..."
   filterEditExpression: "编辑......",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "在筛选器中搜索",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "在筛选器和预设中搜索",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "没找到什么，试试不同关键词",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "用 AI 创建预设",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "用 AI 生成过滤器",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "使用 AI 编辑预设",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "例如，“来自德国的咖啡与茶”",
-  // [Auto-translated] "Create"
-  filterAiCreate: "创建",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "描述你想要的过滤器......",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "生成过滤器",
   // [Auto-translated] "Edit"
   filterAiEdit: "编辑",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "创造......",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "正在生成......",
   // [Auto-translated] "Editing..."
   filterAiEditing: "编辑中......",
   // [Auto-translated] "AI could not make a filter. Try again."

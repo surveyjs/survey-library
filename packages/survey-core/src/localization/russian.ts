@@ -335,18 +335,20 @@ export var russianSurveyStrings = {
   conditionOperatorGreaterorequal: "Больше или равно",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Меньше или равно",
-  // [Auto-translated] "Save"
-  filterSave: "Сохранить",
-  // [Auto-translated] "Filters"
-  filterFilters: "Фильтры",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Фильтры: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Все фильтры",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Все фильтры: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Фильтры",
   // [Auto-translated] "Search"
   filterSearchLabel: "Поиск",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Поиск по {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} или {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, или {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Показать больше",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var russianSurveyStrings = {
   filterClearAll: "Очистить всё",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Очистить {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Пресет",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Предустановки фильтров",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Сохранить как...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Сохранить",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Добавьте «{0}»...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Пресеты",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Предустановки фильтров",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Показать {0} элементы",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Показать 1 товар",
   // [Auto-translated] "Show results"
   filterShowResults: "Показать результаты",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Новый пресет",
-  // [Auto-translated] "Name"
-  filterPresetName: "Название",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Содержит",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Новый пресет фильтра",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Имя пресета",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Поля для фильтрации",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Выражение фильтра",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Введите имя предустановки.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Пресет с таким именем уже существует.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Добавьте хотя бы одно условие.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Выберите хотя бы одно поле для фильтрации.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Вводите выражение.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Это выражение недействительно.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Редактировать как выражение",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Редактировать как Tagbox",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Использовать выражение",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Выберите поля",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Введите здесь выражение...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Редактировать пресет",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Редактировать пресет фильтра",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Удалить",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var russianSurveyStrings = {
   filterPresetExpression: "{0} Выражение",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Редактирование...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Поиск в фильтрах",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Поиск по фильтрам и пресетам",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Ничего не нашли, попробуй разные ключевые слова",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Создание пресета с помощью ИИ",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Генерируйте фильтр с помощью искусственного интеллекта",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Редактирование пресета с помощью ИИ",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Например, «Кофе и чай из Германии»",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Создать",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Опишите фильтр, который вы хотите...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Создать фильтр",
   // [Auto-translated] "Edit"
   filterAiEdit: "Редактировать",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Создавая...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Генерирую...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Монтаж...",
   // [Auto-translated] "AI could not make a filter. Try again."

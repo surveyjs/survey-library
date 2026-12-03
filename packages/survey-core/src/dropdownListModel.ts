@@ -200,6 +200,10 @@ export class DropdownListModel extends Base {
     this._popupModel.isFocusedContainer = false;
     this._popupModel.isFocusedContent = IsTouch;
     this._popupModel.setWidthByTarget = !IsTouch;
+    this._popupModel.shouldUpdatePositionOnScroll = () => {
+      const survey = <SurveyModel>this.question?.survey;
+      return !!survey && survey.updateDropdownPopupPositionOnScroll === true;
+    };
     this._popupModel.locale = this.question.getLocale();
     this.updatePopupFocusFirstInputSelector();
     this.listModel.registerPropertyChangedHandlers(["showFilter"], () => {
@@ -724,6 +728,11 @@ export class DropdownListModel extends Base {
 
   public updateItems(): void {
     this.listModel.setItems(this.getAvailableItems());
+    // Choices can change while the popup is open. Measure again with the same placement as on open:
+    // flip toward the side that fits, then shrink that side so the list scrolls inside the screen.
+    if (this._popupModel?.isVisible) {
+      this.popupRecalculatePosition(true);
+    }
   }
 
   public onClick(event?: any): void {

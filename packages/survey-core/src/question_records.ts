@@ -9,6 +9,7 @@ import { settings } from "./settings";
 import { getRuntimeSettingsOfSurvey } from "./survey-settings";
 import { isFocusInsideOrIdle } from "./utils/focus-utils";
 import { DynamicDataList } from "./dynamic-data/dynamic-data-list";
+import { normalizeSort } from "./dynamic-data/dynamic-data-view";
 import { ArrayDynamicDataSource, hasFixedMembership, IArrayDynamicDataSourceOptions, isLocalSource, LocalDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { TextContextProcessor } from "./textPreProcessor";
@@ -16,7 +17,7 @@ import { SurveyError } from "./survey-error";
 import { KeyDuplicationError } from "./error";
 import {
   DynamicDataErrorOperation, DynamicDataFieldType, DynamicDataSourceMethod, IDynamicDataField, IDynamicDataListChange, IDynamicDataOwner,
-  ISortCriterion, IDynamicDataSource, SortDirection, IDynamicDataFilterSource
+  ISortCriterion, IDynamicDataSource, SortDirection, IDynamicDataFilterTarget
 } from "./dynamic-data/dynamic-data-interfaces";
 // For its side effect: the "sortcriterion" serializer class, which sortCriteria loads its items with.
 import "./records/records-sort-criterion";
@@ -54,6 +55,8 @@ import type { SurveyElement } from "./survey-element";
 import type { QuestionExpressionModel } from "./question_expression";
 import { ExpressionRunner } from "./expressions/expressionRunner";
 
+// Why a rebuild keeps the objects of the records that stay on the page (QuestionRecordsModel.getKeepItemsReason).
+export type KeepItemsReason = "visibility" | "assignment";
 /* An item of the nested walk of a records question: a matrix row, or a dynamic panel's panel - not its
    QuestionPanelDynamicItem: in design mode the panel shown is the template, which has none. */
 export type NestedWalkItem = QuestionRecordItem | PanelModelBase;
@@ -134,7 +137,7 @@ const rebindableQuestionTypes = ["text", "comment", "dropdown", "checkbox", "rad
  * A base class for questions whose answers contain collections of records. Manages shared data, paging, and validation behavior.
  * @since 3.2.2
  */
-export abstract class QuestionRecordsModel extends Question implements IDynamicDataFilterSource {
+export abstract class QuestionRecordsModel extends Question implements IDynamicDataFilterTarget {
   private _dataList: DynamicDataList;
   private _paging: RecordsPagingController;
   private _pageValidation: RecordsPageValidation;
@@ -888,6 +891,20 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     return this.collectRecordValues((func: (index: number, item: QuestionRecordItem) => void): void => this.forEachViewRecord(visibleOnly, func),
       (index: number, item: QuestionRecordItem, add: (value: any) => void): void => this.addFilteredRecordValue(index, item, add));
   }
+  /**
+   * Returns the filter and sort criteria currently in effect for the question's records.
+   *
+   * The `filter` string uses `and` to combine [`filterExpression`](#filterExpression) with all active filters from [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) controls that target this question. The `sort` array contains copies of the current [`sortCriteria`](#sortCriteria) in priority order.
+   *
+   * A paged data source that applies filtering and sorting receives these settings in its read requests.
+   * @returns An object with `filter` and `sort` properties.`.
+   */
+  public getDataView(): { filter: string, sort: Array<ISortCriterion> } {
+    // It reads the list, not the mirror: the control filters are never mirrored.
+    const list = this.dataListValue;
+    if (!list) return { filter: "", sort: [] };
+    return { filter: list.sourceFilter, sort: normalizeSort(list.sort) };
+  }
   // There is nothing to walk: without a view every record is in the value.
   protected isValueFilteredData(): boolean {
     return !this.hasDataListView;
@@ -1371,9 +1388,27 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const isChanged = this.updatePagedRecordsVisibility(properties);
     const isRebuilt = isViewChanged || isChanged && this.isPageStale();
     if (isRebuilt) {
-      this.rebuildFromDataList(false);
+      this.runKeepingItems("visibility", (): void => this.rebuildFromDataList(false));
     }
     return { isChanged: isChanged, isRebuilt: isRebuilt };
+  }
+  /* A rebuild for a change of which records the page shows - a record shown or hidden, records assigned
+     from outside - keeps the objects of the records that stay on it and builds objects only for the
+     others, as the objects of a question without paging stay: an object keeps its state (a checkbox's
+     answers its hidden choices took away, a panel's collapsed state), and it is not built again inside
+     the change, where its first condition run would read values the change has not recalculated yet.
+     Every other rebuild - a sort, a page move, a template or a page size change - builds the page anew.
+     A rebuild the change itself starts takes its reason: when carousel or tab mode follows its current
+     record to another page (showPageOfRecord), that page move keeps the objects of the records on both
+     pages, the current one among them.
+     The owner asks it (getKeepItemsReason) and decides which objects it keeps: the reason tells a record
+     shown or hidden ("visibility") from records assigned from outside ("assignment"). */
+  private keepItemsScope: ValueScope<KeepItemsReason> = new ValueScope<KeepItemsReason>(undefined);
+  protected getKeepItemsReason(): KeepItemsReason {
+    return this.isRemoteData ? undefined : this.keepItemsScope.value;
+  }
+  private runKeepingItems(reason: KeepItemsReason, func: () => void): void {
+    this.keepItemsScope.run(reason, func);
   }
   /* An object's visibility reaches its record: the owner-visibility layer of the list, which the
      visible count and the page count follow. Under paging the records decide the flags and nothing is
@@ -2577,11 +2612,18 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   /* Whether the rendered column headers sort. The dynamic panel has no headers, so its sort bar is the only
      sort UI; the matrix's showSortBar "auto" shows the bar while this is false or a detail field is offered. */
   public get canSortByHeaders(): boolean { return false; }
-  /* A survey expression over the record values - the same language as visibleIf, with the record
-     fields as its variables. A record that does not satisfy it has no object; the question value
-     keeps every record. An empty string = no filter. It is not rowsVisibleIf / templateVisibleIf:
-     that one is a per-object expression with the object's context and stays the owner-visibility
-     layer. */
+  /**
+   * A pre-filter that records must satisfy to appear in the question's view.
+   *
+   * Default value: `""` (no filtering)
+   *
+   * Use [SurveyJS expression syntax](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to reference fields in the current record. For example, `{price} < 100` matches records with a price below 100.
+   *
+   * The view displays only records that match the filter, but the question's [`value`](#value) retains any nonmatching records it held before filtering.
+   *
+   * When a [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) control targets this question, this pre-filter is combined with the control's active filters using `and`. Use [`getDataView().filter`](#getDataView) to read the combined expression. Assign an empty string to `filterExpression` if you want to clear the pre-filter.
+   * @see getDataView
+   */
   public get filterExpression(): string { return this.paging.filterExpression; }
   public set filterExpression(val: string) { this.paging.filterExpression = val; }
   /* The entrance a Filter Control bound to this question writes through. It is not filterExpression
@@ -2613,6 +2655,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   // The fields a Filter Control offers for the records: the matrix columns, the panel template's
   // questions. A records question with no fields of its own offers none.
   public getFilterFields(): Array<IDynamicDataFilterField> { return []; }
+  public hasRecordField(name: string): boolean { return false; }
   public refreshView(): void { this.paging.refreshView(); }
   /* The bar the renderers show: the pager under the records and the sort bar in the header. Created on
      its first read; the question keeps it current through updateRecordsBar(). */
@@ -3283,10 +3326,16 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      (onRecordsValueStored) and after it (onRecordsValueAssigned) - and update isAnswered there, after
      that work: the value is stored with updateIsAnswered = false, whatever the caller passed. */
   protected setQuestionValue(newValue: any, updateIsAnswered: boolean = true): void {
-    this.runRecordsOperation(this.valueAssignmentScope, (): void => this.setQuestionValueCore(newValue));
+    this.runOneDataWrite((): void => this.runRecordsOperation(this.valueAssignmentScope, (): void => this.setQuestionValueCore(newValue)));
+  }
+  protected setValueCore(newValue: any): void {
+    this.runOneDataWrite((): void => super.setValueCore(newValue));
   }
   // The objects follow the assignment inside it: their condition runs owe the expression-field pass (runOwedExpressionFields).
   private valueAssignmentScope: Scope = new Scope();
+  protected isAssigningRecordsOfChildren(): boolean {
+    return this.valueAssignmentScope.isActive;
+  }
   private setQuestionValueCore(newValue: any): void {
     const oldRecords = copyRecords(this.getStoredRecords());
     const assignment = this.beginValueAssignment(newValue, oldRecords);
@@ -3391,20 +3440,24 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const isMembershipChanged = created === null
       ? list.hasView && this.isPageStale()
       : !!created && !Helpers.isTwoValueEquals(created, list.getCreatedIndexes());
-    if (isMembershipChanged) {
-      /* The page is a slice of the visible records, and the assigned records have no flags yet: they
-         are decided before the page is read, as a rebuild decides them. Otherwise objects are appended
-         for a page the held run then finds stale, and the page is built twice. An own write needs no
-         decision here: the condition run that follows it decides the flags. */
-      this.decideRecordsVisibility();
-      this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex, true); });
-    }
-    if (!this.isPagedByList) return;
-    // The page is rebuilt when it names other records than its objects hold now - unless the type
-    // takes in a record that landed at the end of the page without one (followRecordAppendedToPage).
-    if (this.isPageStale() && !this.followRecordAppendedToPage()) {
-      this.rebuildFromDataList(false);
-    }
+    /* The objects of the records that stay keep their state, as without paging; they take the assigned
+       records afterwards (updateItemsFromRecords). */
+    this.runKeepingItems("assignment", (): void => {
+      if (isMembershipChanged) {
+        /* The page is a slice of the visible records, and the assigned records have no flags yet: they
+           are decided before the page is read, as a rebuild decides them. Otherwise objects are appended
+           for a page the held run then finds stale, and the page is built twice. An own write needs no
+           decision here: the condition run that follows it decides the flags. */
+        this.decideRecordsVisibility();
+        this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex, true); });
+      }
+      if (!this.isPagedByList) return;
+      // The page is rebuilt when it names other records than its objects hold now - unless the type
+      // takes in a record that landed at the end of the page without one (followRecordAppendedToPage).
+      if (this.isPageStale() && !this.followRecordAppendedToPage()) {
+        this.rebuildFromDataList(false);
+      }
+    });
   }
   /* An assignment from outside under in-memory paging left the objects one record short of the page:
      the type appends an object for it and returns true, or returns false and the page is rebuilt. The
@@ -3427,8 +3480,80 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   // The values the objects' setValueExpression and resetValueIf compute are not edits (runComputedWrites).
   public runTriggers(name: string, value: any, keys?: any): void {
-    super.runTriggers(name, value, keys);
-    this.runComputedWrites((): void => { this.runTriggersInObjects(name, value, keys); });
+    this.runOneDataWrite((): void => {
+      // The question's own triggers do not run on its own write, as they do not inside its setNewValue (Question.runTriggers).
+      if (!this.owedWriteScope.isActive) super.runTriggers(name, value, keys);
+      this.runComputedWrites((): void => { this.runTriggersInObjects(name, value, keys); });
+    });
+  }
+  /* The question tells its data (the survey, or the record item that holds it) about its value once per operation:
+     an assignment of the value and a trigger walk. Each of them can write the value many times - the objects
+     normalize and write their records back, every setValueExpression of a walk writes one - and every write to the
+     survey is a conditions cycle with the triggers, onValueChanging, onValueChanged and auto-advance. Inside the
+     operation a write is owed; when the outermost one ends, however it ends, the question writes the value it holds
+     then, through the same path (setValueToData). Meanwhile expressions read the question, not the survey's hash
+     (SurveyValueGetterContext), so only a read of the hash - survey.getValue, survey.data, a record field no question
+     answers - sees the value from before the operation. A value another question shares is written at once: that
+     question follows the survey.
+     The conditions walk (runCondition) writes at once: a write inside the survey's pass starts no cycle of its own,
+     and the item handlers it fires (onMatrixCellValueChanged) may read the survey's value and assign it back.
+     A write that clears an answered question of an object goes at once too (answerClearScope) when the survey
+     validates on it (isValidatedOnValueChange): the survey checks that question for required, and only that question
+     of the object, while it writes. */
+  private dataWriteScope: Scope = new Scope();
+  private owedWriteScope: Scope = new Scope();
+  private answerClearScope: ValueScope<boolean> = new ValueScope<boolean>(false);
+  private owedDataWrite: { isOnExpression: boolean } = undefined;
+  private runOneDataWrite(func: () => void): void {
+    try {
+      this.dataWriteScope.run(func);
+    } finally {
+      if (!this.dataWriteScope.isActive)this.writeOwedValueToData();
+    }
+  }
+  protected setValueToData(newValue: any): void {
+    if (!this.dataWriteScope.isActive || this.answerClearScope.value || this.isValueSharedInSurvey()) {
+      // The value carries every write owed before it.
+      if (this.dataWriteScope.isActive)this.owedDataWrite = undefined;
+      super.setValueToData(newValue);
+      return;
+    }
+    // A write a setValueExpression, a resetValueIf or a default value expression made: the survey tells its handlers
+    // (options.reason) when every owed write was one.
+    const isOnExpression = this.isSurveySettingValueOnExpression();
+    this.owedDataWrite = { isOnExpression: isOnExpression && (!this.owedDataWrite || this.owedDataWrite.isOnExpression) };
+  }
+  /* The survey validates this question when its value is written (SurveyModel.validateOnValueChanging and
+     validateQuestionOnValueChanged): in the checkErrorsMode that check on a value change, or while it shows errors. */
+  private isValidatedOnValueChange(): boolean {
+    const survey = this.validationCallbacks;
+    if (!survey) return false;
+    return survey.isValidateOnValueChanged || survey.isValidateOnValueChanging || this.getAllErrors().length > 0;
+  }
+  private writeOwedValueToData(): void {
+    const owed = this.owedDataWrite;
+    if (!owed) return;
+    this.owedDataWrite = undefined;
+    if (this.isDisposed || !this.data || !this.canSetValueToSurvey()) return;
+    this.owedWriteScope.run((): void => {
+      if (!owed.isOnExpression) {
+        super.setValueToData(this.valueForSurvey);
+        return;
+      }
+      this.startSetValueOnExpression();
+      try {
+        super.setValueToData(this.valueForSurvey);
+      } finally {
+        this.finishSetValueOnExpression();
+      }
+    });
+  }
+  private isValueSharedInSurvey(): boolean {
+    return !!this.survey && this.getQuestionsSharingValue().some((question: IQuestion): boolean => question !== this);
+  }
+  private isSurveySettingValueOnExpression(): boolean {
+    const survey: any = this.survey;
+    return !!survey && survey.isSettingValueOnExpression === true;
   }
   // Forwards triggers to the questions of its rows or panels, so the survey always walks it
   public canRunTriggers(): boolean {
@@ -4102,12 +4227,17 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       }
     });
     let record: any;
-    this.writeRecords((): void => {
+    // A question that clears its answer is checked for required on a value change while it writes
+    // (isAnsweredBeforeValueChange): that write goes to the survey at once (setValueToData) when the survey
+    // validates on it. Otherwise it is owed like the operation's other writes.
+    const isAnswerCleared = !!question && question.isAnsweredBeforeValueChange && (isDeleting || Helpers.isValueEmpty(val)) &&
+      this.dataWriteScope.isActive && this.isValidatedOnValueChange();
+    this.answerClearScope.run(isAnswerCleared, (): void => this.writeRecords((): void => {
       this.dataList.batch((): void => {
         this.ensureItemRecord(recordIndex);
         record = isDefault ? this.runShowingRecords(write) : write();
       });
-    });
+    }));
     return record !== undefined ? { record: record, oldValue: oldValue } : undefined;
   }
   /* The write of one field into a copy of the record. An empty value removes the key; the emptiness
@@ -4791,7 +4921,7 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
   public abstract get questions(): Array<Question>;
   public runTriggers(name: string, value: any, keys?: any): void {
     if (!name && !keys) return;
-    this.forEachQuestion((q: Question): void => q.runTriggers(name, value, keys));
+    this.forEachQuestion((q: Question): void => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
   }
   /* The questions of a panel item are the panel's, nested panels included, in the order
      PanelModel.onAnyValueChanged reaches them through its elements. */
@@ -5009,7 +5139,7 @@ export function isSortAllowed(obj: any): boolean {
    adds its own: showSortBar and the header row's inputs (QuestionMatrixDropdownModelBase.onPropertyValueChanged). */
 const recordsBarInputs = [pagingStateKeys.pageCount, pagingStateKeys.sortCriteria, "allowSort", "maxSortLevel", "state",
   "_isMobile", "isDataLoading", pagingStateKeys.isPageMovePending, "titleLocation", "title"];
-function isVisibleInTemplate(q: Question, template: PanelModelBase): boolean {
+export function isVisibleInTemplate(q: Question, template: PanelModelBase): boolean {
   let el: any = q;
   while(!!el && el !== template) {
     if (!el.visible) return false;

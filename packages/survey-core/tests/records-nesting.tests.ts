@@ -1,7 +1,6 @@
 import { SurveyModel } from "../src/survey";
 import { Question } from "../src/question";
 import { PanelModel, PanelModelBase } from "../src/panel";
-import { Serializer } from "../src/jsonobject";
 import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
 import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
 import { QuestionMatrixDropdownModel } from "../src/question_matrixdropdown";
@@ -702,13 +701,10 @@ describe("records nesting: where a panel may nest", () => {
   });
 });
 
-describe("records nesting: the filter settings of a dynamic panel's template", () => {
-  // A question inside a record's nesting panel is no filter field (getRecordTemplateFieldQuestions), so the
-  // property grid must not offer it allowFiltering or filterOperators.
-  // Each question's own class: text registers filterOperators again.
-  const allow = (q: any): boolean => Serializer.findProperty(q.getType(), "allowFiltering").isVisible("", q);
-  const operators = (q: any): boolean => Serializer.findProperty(q.getType(), "filterOperators").isVisible("", q);
-  const settingsOf = (q: any): Array<boolean> => [allow(q), operators(q)];
+describe("records nesting: the filter fields of a dynamic panel's template and a matrix's detail panel", () => {
+  // A question inside a record's nesting panel is a key of the panel's object, no field of the record
+  // (getRecordTemplateFieldQuestions): getFilterFields does not offer it and hasRecordField does not take it, so a
+  // Filter Control's fields entry for it is ignored.
   const cityJson = (dataNesting: string, valueName?: string): any => ({ dataNesting: dataNesting, elements: [
     { type: "paneldynamic", name: "pd", templateElements: [
       { type: "text", name: "a" },
@@ -720,98 +716,76 @@ describe("records nesting: the filter settings of a dynamic panel's template", (
     survey.fromJSON(json);
     return survey;
   };
-  const templateOf = (survey: SurveyModel): PanelModel => <PanelModel>(<QuestionPanelDynamicModel>survey.getQuestionByName("pd")).template;
+  const pdIn = (survey: SurveyModel): QuestionPanelDynamicModel => <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+  const fieldNames = (target: any): Array<string> => target.getFilterFields().map((f: any) => f.valueName);
   afterEach(() => { ComponentCollection.Instance.clear(); });
 
-  test("a question in a nesting panel: hidden in \"auto\" with a valueName and in \"panel\"", () => {
+  test("a question in a nesting panel: no field in \"auto\" with a valueName and in \"panel\"", () => {
     [false, true].forEach(isDesign => {
       ["auto", "panel"].forEach(mode => {
         const label = (isDesign ? "design, " : "runtime, ") + mode + ": ";
-        const template = templateOf(surveyOf(cityJson(mode, "info"), isDesign));
-        expect(settingsOf(template.getQuestionByName("city")), label + "city").toEqual([false, false]);
-        expect(settingsOf(template.getQuestionByName("a")), label + "a, in the record").toEqual([true, true]);
+        const pd = pdIn(surveyOf(cityJson(mode, "info"), isDesign));
+        expect(fieldNames(pd), label + "the fields").toEqual(["a"]);
+        expect(pd.hasRecordField("city"), label + "city").toBe(false);
+        expect(pd.hasRecordField("a"), label + "a, in the record").toBe(true);
       });
     });
   });
-  test("the same panel where it does not nest: shown, as on master", () => {
+  test("the same panel where it does not nest: a field, as on master", () => {
     [false, true].forEach(isDesign => {
       const label = isDesign ? "design: " : "runtime: ";
-      expect(settingsOf(templateOf(surveyOf(cityJson("none", "info"), isDesign)).getQuestionByName("city")), label + "\"none\"").toEqual([true, true]);
-      expect(settingsOf(templateOf(surveyOf(cityJson("auto"), isDesign)).getQuestionByName("city")), label + "\"auto\", no valueName").toEqual([true, true]);
+      const none = pdIn(surveyOf(cityJson("none", "info"), isDesign));
+      expect(fieldNames(none), label + "\"none\"").toEqual(["a", "city"]);
+      expect(none.hasRecordField("city"), label + "\"none\", city").toBe(true);
+      const noKey = pdIn(surveyOf(cityJson("auto"), isDesign));
+      expect(fieldNames(noKey), label + "\"auto\", no valueName").toEqual(["a", "city"]);
+      expect(noKey.hasRecordField("city"), label + "\"auto\", no valueName, city").toBe(true);
     });
   });
-  test("a composite and a Multiple Textboxes in a nesting panel: hidden on the question and on its items", () => {
+  test("a composite and a Multiple Textboxes in a nesting panel: neither they nor their items are fields", () => {
     ComponentCollection.Instance.add({ name: "filtercomp", elementsJSON: [{ type: "text", name: "first" }] });
-    const survey = new SurveyModel({ dataNesting: "auto", elements: [{ type: "paneldynamic", name: "pd", templateElements: [
+    const pd = pdIn(new SurveyModel({ dataNesting: "auto", elements: [{ type: "paneldynamic", name: "pd", templateElements: [
       { type: "filtercomp", name: "c0" }, { type: "multipletext", name: "mt0", items: [{ name: "i1" }] },
       { type: "panel", name: "inner", valueName: "info", elements: [
-        { type: "filtercomp", name: "c1" }, { type: "multipletext", name: "mt1", items: [{ name: "i1" }] }] }] }] });
-    const template = templateOf(survey);
-    const itemOf = (name: string): Question => (<Question>template.getQuestionByName(name)).getNestedQuestions(false, false)[0];
-    expect(allow(template.getQuestionByName("c0")), "#1: a composite in the record").toBe(true);
-    expect(settingsOf(itemOf("c0")), "#2: its item").toEqual([true, true]);
-    expect(allow(template.getQuestionByName("mt0")), "#3: a Multiple Textboxes in the record").toBe(true);
-    expect(settingsOf(itemOf("mt0")), "#4: its item").toEqual([true, true]);
-    expect(allow(template.getQuestionByName("c1")), "#5: a composite in the nesting panel").toBe(false);
-    expect(settingsOf(itemOf("c1")), "#6: its item").toEqual([false, false]);
-    expect(allow(template.getQuestionByName("mt1")), "#7: a Multiple Textboxes in the nesting panel").toBe(false);
-    expect(settingsOf(itemOf("mt1")), "#8: its item").toEqual([false, false]);
+        { type: "filtercomp", name: "c1" }, { type: "multipletext", name: "mt1", items: [{ name: "i1" }] }] }] }] }));
+    expect(fieldNames(pd), "#1: the items of the record's own").toEqual(["c0.first", "mt0.i1"]);
+    expect(pd.hasRecordField("c0.first"), "#2: an item of a composite in the record").toBe(true);
+    expect(pd.hasRecordField("c1"), "#3: a composite in the nesting panel").toBe(false);
+    expect(pd.hasRecordField("c1.first"), "#4: its item").toBe(false);
+    expect(pd.hasRecordField("mt1.i1"), "#5: an item of a Multiple Textboxes in the nesting panel").toBe(false);
   });
-  test("a nesting panel inside a plain panel, and a plain panel inside a nesting panel: hidden", () => {
-    const survey = new SurveyModel({ dataNesting: "auto", elements: [{ type: "paneldynamic", name: "pd", templateElements: [
+  test("a nesting panel inside a plain panel, and a plain panel inside a nesting panel: no fields", () => {
+    const pd = pdIn(new SurveyModel({ dataNesting: "auto", elements: [{ type: "paneldynamic", name: "pd", templateElements: [
       { type: "panel", name: "plain", elements: [
         { type: "text", name: "p" },
         { type: "panel", name: "nest1", valueName: "n1", elements: [{ type: "text", name: "x" }] }] },
       { type: "panel", name: "nest2", valueName: "n2", elements: [
-        { type: "panel", name: "plain2", elements: [{ type: "text", name: "y" }] }] }] }] });
-    const template = templateOf(survey);
-    expect(settingsOf(template.getQuestionByName("p")), "#1: in a plain panel").toEqual([true, true]);
-    expect(settingsOf(template.getQuestionByName("x")), "#2: a nesting panel in a plain one").toEqual([false, false]);
-    expect(settingsOf(template.getQuestionByName("y")), "#3: a plain panel in a nesting one").toEqual([false, false]);
+        { type: "panel", name: "plain2", elements: [{ type: "text", name: "y" }] }] }] }] }));
+    expect(fieldNames(pd), "#1: the fields").toEqual(["p"]);
+    expect(pd.hasRecordField("x"), "#2: a nesting panel in a plain one").toBe(false);
+    expect(pd.hasRecordField("y"), "#3: a plain panel in a nesting one").toBe(false);
   });
   test("dataNesting changed at runtime: the answer follows", () => {
     const survey = new SurveyModel(cityJson("none", "info"));
-    const city = templateOf(survey).getQuestionByName("city");
-    expect(settingsOf(city), "#1: \"none\"").toEqual([true, true]);
+    const pd = pdIn(survey);
+    expect(fieldNames(pd), "#1: \"none\"").toEqual(["a", "city"]);
     survey.dataNesting = "auto";
-    expect(settingsOf(city), "#2: \"auto\"").toEqual([false, false]);
+    expect(fieldNames(pd), "#2: \"auto\"").toEqual(["a"]);
+    expect(pd.hasRecordField("city"), "#2: \"auto\", city").toBe(false);
     survey.dataNesting = "none";
-    expect(settingsOf(city), "#3: \"none\" again").toEqual([true, true]);
+    expect(fieldNames(pd), "#3: \"none\" again").toEqual(["a", "city"]);
   });
-  // This test keeps the property rule (isFilterFieldInReach) and the field list (getFilterFields) from drifting apart.
-  test("the two rules agree: a template question offers allowFiltering exactly when it, or an item of it, is a filter field", () => {
-    ComponentCollection.Instance.add({ name: "filtercomp", elementsJSON: [{ type: "text", name: "first" }, { type: "text", name: "last" }] });
-    const templateElements = [
-      { type: "text", name: "a" },
-      { type: "file", name: "f" },
-      { type: "filtercomp", name: "c0" },
-      { type: "multipletext", name: "mt0", items: [{ name: "i1" }, { name: "i2" }] },
-      { type: "panel", name: "plain", elements: [
-        { type: "text", name: "p" },
-        { type: "panel", name: "nest1", valueName: "n1", elements: [{ type: "text", name: "x" }, { type: "multipletext", name: "mt1", items: [{ name: "i1" }] }] }] },
-      { type: "panel", name: "nest2", valueName: "n2", elements: [
-        { type: "text", name: "z" }, { type: "filtercomp", name: "c1" },
-        { type: "panel", name: "plain2", elements: [{ type: "text", name: "y" }] }] },
-      { type: "panel", name: "noKey", elements: [{ type: "text", name: "w" }] }];
-    ["auto", "panel", "none"].forEach(mode => {
-      [false, true].forEach(isDesign => {
-        const label = (isDesign ? "design, " : "runtime, ") + mode + ": ";
-        const survey = surveyOf({ dataNesting: mode, elements: [{ type: "paneldynamic", name: "pd", templateElements: templateElements }] }, isDesign);
-        const pd = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
-        const fields = pd.getFilterFields().map(f => f.templateQuestion);
-        const isField = (q: Question): boolean => fields.indexOf(q) > -1;
-        pd.template.questions.forEach((q: Question) => {
-          const items = q.hasNestedFilterFields ? q.getNestedQuestions(false, false) : [];
-          expect(allow(q), label + q.name).toBe(isField(q) || items.some(isField));
-          expect(operators(q), label + q.name + ", filterOperators").toBe(isField(q));
-          items.forEach(item => {
-            expect(settingsOf(item), label + q.name + "." + item.name).toEqual([isField(item), isField(item)]);
-          });
-        });
-        const expected = mode === "none" ? ["a", "first", "last", "i1", "i2", "p", "x", "i1", "z", "first", "last", "y", "w"] : ["a", "first", "last", "i1", "i2", "p", "w"];
-        expect(fields.map(q => q.name), label + "the fields").toEqual(expected);
-      });
-    });
+  test("a matrix's detail panel: a question in a nesting panel is no field", () => {
+    const json = (dataNesting: string): any => ({ dataNesting: dataNesting, elements: [
+      { type: "matrixdynamic", name: "m", rowCount: 1, detailPanelMode: "underRow", columns: [{ name: "col1", cellType: "text" }],
+        detailElements: [{ type: "text", name: "d" }, { type: "panel", name: "p1", valueName: "address", elements: [{ type: "text", name: "street" }] }] }] });
+    const nesting = <QuestionMatrixDynamicModel>new SurveyModel(json("auto")).getQuestionByName("m");
+    expect(fieldNames(nesting), "#1: \"auto\"").toEqual(["col1", "d"]);
+    expect(nesting.hasRecordField("street"), "#2: \"auto\", street").toBe(false);
+    expect(nesting.hasRecordField("d"), "#3: \"auto\", d").toBe(true);
+    const flat = <QuestionMatrixDynamicModel>new SurveyModel(json("none")).getQuestionByName("m");
+    expect(fieldNames(flat), "#4: \"none\"").toEqual(["col1", "d", "street"]);
+    expect(flat.hasRecordField("street"), "#5: \"none\", street").toBe(true);
   });
 });
 

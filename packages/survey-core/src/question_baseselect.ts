@@ -395,6 +395,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     if (!!this.getQuestionWithChoicesCore(q) || !!this.getQuestionWithArrayValue(q)) {
       (<any>q).removeDependedQuestion(this);
     }
+    this.selectChoicesCache = undefined;
     const dist = this.commentAreaModelValues;
     if (!!dist) {
       Object.keys(dist).forEach((key) => { dist[key].dispose(); });
@@ -517,6 +518,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     return new TextContextProcessor(item).processText(commentPlaceholder, true);
   }
   protected resetDependedQuestion(): void {
+    this.selectChoicesCache = undefined;
     this.choicesFromQuestion = "";
   }
   public get otherId(): string {
@@ -974,7 +976,19 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     this.runItemsEnableCondition(properties);
     return this.runItemsCondition(properties);
   }
+  /* The question's object was built inside a records question's value assignment: true from its first
+     conditions run there until its first run after it. undefined before the first run. */
+  private isBuiltInRecordsAssignment: boolean;
+  private updateIsBuiltInRecordsAssignment(): void {
+    const isInAssignment = this.isInRecordsValueAssignment();
+    if (this.isBuiltInRecordsAssignment === undefined) {
+      this.isBuiltInRecordsAssignment = isInAssignment;
+    } else if (!isInAssignment) {
+      this.isBuiltInRecordsAssignment = false;
+    }
+  }
   protected runItemsCondition(properties: HashTable<any>): boolean {
+    this.updateIsBuiltInRecordsAssignment();
     const hasChanges = this.runConditionsForItems(properties);
     if (
       !!this.filteredChoicesValue &&
@@ -984,7 +998,14 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     }
     if (hasChanges) {
       this.onVisibleChoicesChanged();
-      this.clearIncorrectOwnValue();
+      /* An object built inside a records question's value assignment decides its choices on values the
+         assignment has not recalculated yet: an answer they hide is not cleared there. The conditions pass
+         after the assignment decides, as for the objects of a question without paging, which existed before
+         it. An object that existed before the assignment clears it, as without paging: no later pass would,
+         since the choices it hides then are hidden already. */
+      if (!this.isBuiltInRecordsAssignment) {
+        this.clearIncorrectOwnValue();
+      }
     }
     return hasChanges;
   }
@@ -2018,8 +2039,40 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     if (this.carryForwardQuestionType !== "array") return false;
     return this.getArrayQuestionProjection(question) === prev;
   }
+  /* The copies of a select source's choices are kept while the source shows the same items with the same
+     values (and, in "selected"/"unselected" mode, has the same value). The source's visibleChoices is one
+     array filled in place, so the key is its items, not the array. A notification from the source
+     (updateDependedQuestion) marks the copies stale: they are made again, but each new copy equal to an old
+     one is replaced by the old one, so visibleChoices and activeChoices keep the same objects and the item
+     state (isEnabled, isVisible) written on them is not lost. */
+  private selectChoicesCache: {
+    source: QuestionSelectBase, items: Array<ItemValue>, values: Array<any>, mode: string, showOther: boolean,
+    value?: any, otherValue?: string, copies: Array<ItemValue>, isStale?: boolean,
+  };
   private getChoicesFromSelectQuestion(question: QuestionSelectBase): Array<ItemValue> {
     if (this.isInDesignMode) return [];
+    const cache = this.selectChoicesCache;
+    const mode = this.choicesFromQuestionMode;
+    const byValue = mode === "selected" || mode === "unselected";
+    const items = question.visibleChoices;
+    if (!!cache && !cache.isStale && cache.source === question && cache.mode === mode && cache.showOther === this.showOtherItem &&
+      cache.items.length === items.length && items.every((item, i) => item === cache.items[i] && item.value === cache.values[i]) &&
+      (!byValue || Helpers.isTwoValueEquals(cache.value, question.value) && cache.otherValue === question.otherValue)) {
+      return cache.copies;
+    }
+    const copies = this.copyChoicesFromSelectQuestion(question);
+    if (!!cache) {
+      for (let i = 0; i < copies.length; i++) {
+        const old = ItemValue.getItemByValue(cache.copies, copies[i].value);
+        if (!!old && old.equals(copies[i])) copies[i] = old;
+      }
+    }
+    this.selectChoicesCache = { source: question, items: [].concat(items), values: items.map(item => item.value), mode: mode,
+      showOther: this.showOtherItem, value: byValue ? Helpers.getUnbindValue(question.value) : undefined,
+      otherValue: byValue ? question.otherValue : undefined, copies: copies };
+    return copies;
+  }
+  private copyChoicesFromSelectQuestion(question: QuestionSelectBase): Array<ItemValue> {
     const res: Array<ItemValue> = [];
     var isSelected =
       this.choicesFromQuestionMode == "selected"
@@ -2279,7 +2332,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     var newComment = "";
     if (this.showOtherItem && this.activeChoices.length > 0 &&
       !this.isRunningChoices && this.getStoreOthersAsComment()) {
-      if (this.hasUnknownValue(newValue) && !this.isOtherValue(newValue)) {
+      if (this.hasUnknownValue(newValue, false, false) && !this.isOtherValue(newValue)) {
         newComment = this.getCommentFromValue(newValue);
         newValue = this.setOtherValueIntoValue(newValue);
       } else {
@@ -2300,29 +2353,23 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
         this.isUpdatingValueFromSurvey = false;
       }
     }
-    this.updateValueForPanels(clearData, false);
+    this.updateValueForPanels(clearData);
   }
   updateCommentFromSurvey(newValue: any): any {
     super.updateCommentFromSurvey(newValue);
-    this.updateValueForPanels(false, true);
+    this.forEachChoicePanelQuestion((q: Question): void => q.updateCommentFromSurvey(q.data.getComment(q.getValueName())));
+  }
+  // The choice panels' questions read their values and comments. A custom question calls it for its content question.
+  private updateValueForPanels(clearData: boolean): void {
+    this.forEachChoicePanelQuestion((q: Question): void => q.updateFromSurvey(q.data, clearData));
   }
   // Every created panel, showing or not: the questions of a hidden panel hold their values too. Each reads its own
   // data: a question in a nesting panel inside a choice panel reads that panel's object.
-  private updateValueForPanels(clearData: boolean, isComment: boolean): void {
-    if (this.data) {
-      this.forEachNestedElement(info => {
-        (<PanelModel>info.element).questions.forEach(q => {
-          const data = q.data;
-          if (!data) return;
-          const valName = q.getValueName();
-          if (isComment) {
-            q.updateCommentFromSurvey(data.getComment(valName));
-          } else {
-            q.updateValueFromSurvey(data.getValue(valName), clearData);
-          }
-        });
-      }, allChoicePanels);
-    }
+  private forEachChoicePanelQuestion(func: (q: Question) => void): void {
+    if (!this.data) return;
+    this.forEachNestedElement(info => (<PanelModel>info.element).questions.forEach(q => {
+      if (!!q.data) func(q);
+    }), allChoicePanels);
   }
   protected getCommentFromValue(newValue: any): string {
     return newValue;
@@ -2507,6 +2554,9 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     this.choicesDependedQuestionsUpdateScope.run(() => this.updateDependedQuestions());
   }
   protected updateDependedQuestion(): void {
+    if (!!this.selectChoicesCache) {
+      this.selectChoicesCache.isStale = true;
+    }
     if (this.isArrayChoicesSourceUnchanged()) return;
     this.onVisibleChoicesChanged();
     this.clearIncorrectOwnValue();

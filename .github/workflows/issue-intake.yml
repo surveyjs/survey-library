@@ -5,34 +5,19 @@ name: Issue intake
 #   A title that starts with "[API gap]" gets the `api-gap` and `needs-triage`
 #   labels. If the body has neither a version number nor a JSON code block,
 #   one comment asks for both.
-#
-# - pull_request_target: opened
-#   A pull request from someone other than an owner, member or collaborator
-#   whose description references no issue (#123 or an issues URL) gets a linked
-#   issue "[From PR #<n>] <PR title>", labeled `api-gap` and `needs-triage`, and
-#   a comment that links to it and to AGENTS.md.
-#
-# Security: pull_request_target runs with a write token in the context of the
-# base repository. This workflow never checks out or runs pull request code;
-# it reads only the event payload.
 # ---------------------------------------------------------------------------
 
 on:
   issues:
     types: [opened]
-  pull_request_target:
-    types: [opened]
 
 permissions:
   issues: write
-  pull-requests: write
-  contents: read
 
 jobs:
   intake:
     runs-on: ubuntu-latest
     steps:
-      # No checkout: the pull request's code is never fetched or run.
       - uses: actions/github-script@v7
         with:
           script: |
@@ -73,38 +58,4 @@ jobs:
               ].join("\n"));
             }
 
-            async function onPullRequestOpened(pr) {
-              if (["OWNER", "MEMBER", "COLLABORATOR"].includes(pr.author_association)) return;
-              // Dependabot and other apps open pull requests that need no tracking issue.
-              if (pr.user.type === "Bot") return;
-              const prBody = (pr.body || "").trim();
-              const referencesIssue = /(^|[^\w&])#\d+\b/.test(prBody) || /github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/i.test(prBody);
-              if (referencesIssue) return;
-
-              // An issue body is limited to 65,536 characters.
-              const maxQuoteLength = 60000;
-              let quote = prBody ? prBody.split(/\r?\n/).map(line => "> " + line).join("\n") : "> (The pull request has no description.)";
-              if (quote.length > maxQuoteLength) quote = quote.substring(0, maxQuoteLength) + "\n>\n> (truncated)";
-
-              await ensureLabels();
-              const { data: issue } = await github.rest.issues.create({
-                ...context.repo,
-                title: `[From PR #${pr.number}] ${pr.title}`,
-                labels: labelNames,
-                body: [
-                  `Opened automatically for pull request #${pr.number} (${pr.html_url}) by @${pr.user.login}, which references no issue.`,
-                  "",
-                  "Pull request description:",
-                  "",
-                  quote
-                ].join("\n")
-              });
-              const agentsUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/blob/${context.payload.repository.default_branch}/AGENTS.md`;
-              await comment(pr.number, `Thanks for the pull request. We opened #${issue.number} to track the need behind it; please describe the use case there. New public API starts with an issue, as described in [AGENTS.md](${agentsUrl}).`);
-            }
-
-            if (context.eventName === "issues") {
-              await onIssueOpened(context.payload.issue);
-            } else if (context.eventName === "pull_request_target") {
-              await onPullRequestOpened(context.payload.pull_request);
-            }
+            await onIssueOpened(context.payload.issue);

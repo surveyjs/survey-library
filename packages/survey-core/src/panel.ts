@@ -35,7 +35,7 @@ import { ActionContainer } from "./actions/container";
 import { IValueGetterContext } from "./conditions/conditionProcessValue";
 import { SurveyModel } from "./survey";
 import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
-import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
+import { DomWindowHelper } from "./global_variables_utils";
 import { getScrollBehavior } from "./utils/reduced-motion";
 import { PanelLayoutColumnModel } from "./panel-layout-column";
 import { ValidationContext, IVerifyDataContext } from "./question";
@@ -100,10 +100,16 @@ class LazyRowsObserver {
     this.waitForRelease();
     if (visibleEntries.length === 0) return;
     visibleEntries.sort((a, b) => (a.boundingClientRect?.top ?? 0) - (b.boundingClientRect?.top ?? 0));
-    this.renderRow(this.rowsByElement.get(visibleEntries.shift().target));
+    const firstRowToRender = this.rowsByElement.get(visibleEntries.shift().target);
+    if (firstRowToRender) {
+      this.renderRow(firstRowToRender);
+    }
     for (const entry of visibleEntries) {
-      this.seenRows.add(this.rowsByElement.get(entry.target));
-      this.recheck(entry.target);
+      const row = this.rowsByElement.get(entry.target);
+      if (row) {
+        this.seenRows.add(row);
+        this.recheck(entry.target);
+      }
     }
   }
   private recheck(el: Element): void {
@@ -178,6 +184,13 @@ export class QuestionRowModel extends Base {
   public isLazyRendering(): boolean {
     return this.isLazyRenderingValue === true;
   }
+  public updateIsLazyRendering(val: boolean): void {
+    this.setIsLazyRendering(val && !this.hasNestedPanels());
+    this.updateLazyRendering();
+  }
+  private hasNestedPanels(): boolean {
+    return this.elements.some(el => el.isPanel || el.getType() === "paneldynamic");
+  }
   protected getIdPrefix(): string { return "pr"; }
   public getSurvey(isLive: boolean = false): ISurvey {
     return this.panel ? this.panel.getSurvey(isLive) : null;
@@ -248,9 +261,9 @@ export class QuestionRowModel extends Base {
       if (this.elements[i].isVisible) {
         visElements.push(this.elements[i]);
       }
-      if (this.elements[i].isPanel || this.elements[i].getType() === "paneldynamic") {
-        this.setIsLazyRendering(false);
-      }
+    }
+    if (this.hasNestedPanels()) {
+      this.setIsLazyRendering(false);
     }
     this.visibleElements = visElements;
     return;
@@ -1791,9 +1804,6 @@ export class PanelModelBase extends SurveyElement<Question>
     }
     const createRowAtIndex = (index: number) => {
       const row = this.createRowAndSetLazy(index);
-      if (this.isDesignMode) {
-        row.setIsLazyRendering(false);
-      }
       this.rows.splice(index, 0, row);
       return row;
     };
@@ -1802,12 +1812,14 @@ export class PanelModelBase extends SurveyElement<Question>
       row.updateVisible();
       return removedElements;
     };
-    if (!targetElement) {
-      if (index == 0 || element.startWithNewLine) {
-        updateRow(createRowAtIndex(this.rows.length), 0, 0, element);
-      } else {
-        this.rows[this.rows.length - 1].addElement(element);
+    const insertIntoRow = (row: QuestionRowModel, start: number = row.elements.length, ...elementsAfter: IElement[]) => {
+      updateRow(row, start, 0, element, ...elementsAfter);
+      if (this.isDesignMode && !row.isNeedRender) {
+        row.setIsLazyRendering(false);
       }
+    };
+    if (!targetElement) {
+      insertIntoRow(index == 0 || element.startWithNewLine ? createRowAtIndex(this.rows.length) : this.rows[this.rows.length - 1]);
       return;
     }
     const targetRow = this.findRowByElement(targetElement);
@@ -1816,17 +1828,17 @@ export class PanelModelBase extends SurveyElement<Question>
     const targetElementIndexInRow = targetRow.elements.indexOf(targetElement);
     if (targetElementIndexInRow == 0) {
       if (!targetElement.startWithNewLine) {
-        updateRow(targetRow, 0, 0, element);
+        insertIntoRow(targetRow, 0);
       } else if (element.startWithNewLine || targetRowIndex < 1) {
-        createRowAtIndex(targetRowIndex).addElement(element);
+        insertIntoRow(createRowAtIndex(targetRowIndex));
       } else {
-        this.rows[targetRowIndex - 1].addElement(element);
+        insertIntoRow(this.rows[targetRowIndex - 1]);
       }
     } else {
       if (element.startWithNewLine) {
-        updateRow(createRowAtIndex(targetRowIndex + 1), 0, 0, ...[element].concat(updateRow(targetRow, targetElementIndexInRow, targetRow.elements.length)));
+        insertIntoRow(createRowAtIndex(targetRowIndex + 1), 0, ...updateRow(targetRow, targetElementIndexInRow, targetRow.elements.length));
       } else {
-        updateRow(targetRow, targetElementIndexInRow, 0, element);
+        insertIntoRow(targetRow, targetElementIndexInRow);
       }
     }
   }
@@ -2468,6 +2480,21 @@ export class PanelModelBase extends SurveyElement<Question>
       this.lazyRowsObserver = new LazyRowsObserver(this.survey as SurveyModel);
     }
     this.rows.forEach(row => row.updateLazyRendering());
+  }
+  public updateLazyRendering(): void {
+    if (this.isDisposed) return;
+    const isLazyRendering = !!this.survey && this.survey.isLazyRendering;
+    if (!isLazyRendering) {
+      this.destroyLazyRowsObserver();
+    } else if (!!this.rootElement) {
+      this.startLazyRendering();
+    }
+    this.rows.forEach((row, index) => row.updateIsLazyRendering(this.isLazyRenderInRow(index)));
+    this.getElementsForRows().forEach(el => {
+      if (el.isPanel) {
+        (<PanelModelBase><any>el).updateLazyRendering();
+      }
+    });
   }
   public observeLazyRow(row: QuestionRowModel): void {
     if (!this.isLazyRenderingStarted) return;

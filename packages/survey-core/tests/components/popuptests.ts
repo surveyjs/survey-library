@@ -13,7 +13,7 @@ import { ListModel } from "../../src/list";
 import { Action, IAction } from "../../src/actions/action";
 import { activateLazyRenderingChecks } from "../../src/utils/dom-utils";
 
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect, vi, afterEach, afterAll } from "vitest";
 // const popupTemplate = require("html-loader?interpolate!val-loader!../../../../src/knockout/components/popup/popup.html");
 
 const popupTemplate = `<div>
@@ -106,9 +106,22 @@ describe("Popup", () => {
     (<any>window).setTimeout = function (callback: any) {
       callback();
     };
-    toggleVisibility.apply(this, arguments);
-    window.setTimeout = prevSetTimeout;
+    try {
+      toggleVisibility.apply(this, arguments);
+    } finally {
+      window.setTimeout = prevSetTimeout;
+    }
   };
+  // The patch above is made at collect time, and src classes stay in the worker after this file.
+  afterAll(() => {
+    PopupModel.prototype.toggleVisibility = toggleVisibility;
+  });
+  // addElementIntoBody and the RTL and overlay tests write dir and styles on <html> and <body>.
+  afterEach(() => {
+    document.documentElement.removeAttribute("dir");
+    document.documentElement.removeAttribute("style");
+    document.body.removeAttribute("style");
+  });
   //
 
   test("PopupModel defaults", () => {
@@ -212,27 +225,27 @@ describe("Popup", () => {
     stubFromInlineStyle(targetElement);
 
     const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
-    viewModel.initializePopupContainer();
-    viewModel.container.innerHTML = popupTemplate;
-    let popupContainer = viewModel.container.querySelector(".sv-popup__container") as HTMLElement;
-    popupContainer.style.width = "200px";
-    popupContainer.style.height = "400px";
-    popupContainer.style.margin = "8px";
-    stubElementLayout(popupContainer, { width: 200, height: 400 });
-    const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
-    if (scrollContent) stubElementLayout(scrollContent, { width: 200, height: 400 });
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      let popupContainer = viewModel.container.querySelector(".sv-popup__container") as HTMLElement;
+      popupContainer.style.width = "200px";
+      popupContainer.style.height = "400px";
+      popupContainer.style.margin = "8px";
+      stubElementLayout(popupContainer, { width: 200, height: 400 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      if (scrollContent) stubElementLayout(scrollContent, { width: 200, height: 400 });
 
-    (<any>window).innerHeight = 2000;
-    (<any>window).innerWidth = 2000;
-    viewModel.updateOnShowing();
+      (<any>window).innerHeight = 2000;
+      (<any>window).innerWidth = 2000;
+      viewModel.updateOnShowing();
 
-    viewModel.updatePosition(false, false);
-    expect(viewModel.popupDirection).toBe("left");
-
-    viewModel.dispose();
-    targetElement.remove();
-    document.dir = "";
-    document.body.style.direction = "";
+      viewModel.updatePosition(false, false);
+      expect(viewModel.popupDirection).toBe("left");
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+    }
   });
 
   test("PopupDropdownViewModel custom environment", () => {
@@ -253,32 +266,29 @@ describe("Popup", () => {
       popupMountContainer
     };
 
+    const savedEnvironment = settings.environment;
     settings.environment = environment as any;
 
     const targetElement: HTMLElement = document.createElement("div");
     const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
-    viewModel.initializePopupContainer();
-    viewModel.container.innerHTML = popupTemplate;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
 
-    const container: HTMLElement = viewModel.container;
-    expect(!!container).toBe(true);
-    expect(container.tagName).toBe("DIV");
-    expect(container.innerHTML.indexOf('<div class="sv-popup"')).not.toBe(0);
+      const container: HTMLElement = viewModel.container;
+      expect(!!container).toBe(true);
+      expect(container.tagName).toBe("DIV");
+      expect(container.innerHTML.indexOf('<div class="sv-popup"')).not.toBe(0);
 
-    expect(container.parentElement?.tagName).toBe("DIV");
-    expect(container.parentElement?.id).toBe("shadowElement");
-
-    viewModel.dispose();
-    targetElement.remove();
-    popupMountContainer.remove();
-    shadowRootWrapper.remove();
-
-    settings.environment = {
-      ...settings.environment,
-      root: document,
-      rootElement: document.body,
-      popupMountContainer: document.body,
-    };
+      expect(container.parentElement?.tagName).toBe("DIV");
+      expect(container.parentElement?.id).toBe("shadowElement");
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+      popupMountContainer.remove();
+      shadowRootWrapper.remove();
+      settings.environment = savedEnvironment;
+    }
   });
 
   test("PopupModalViewModel defaults", () => {
@@ -1179,32 +1189,32 @@ describe("Popup", () => {
     const model: PopupModel = new PopupModel("sv-list", {}, { displayMode: "overlay" });
     const targetElement: HTMLElement = document.createElement("div");
     const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
-    viewModel.initializePopupContainer();
-    viewModel.container.innerHTML = popupTemplate;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
 
-    const visualViewport: any = new EventTarget();
-    visualViewport.height = 800;
-    visualViewport.offsetTop = 0;
-    visualViewport.scale = 1;
-    Object.defineProperty(window, "visualViewport", { configurable: true, value: visualViewport });
+      const visualViewport: any = new EventTarget();
+      visualViewport.height = 800;
+      visualViewport.offsetTop = 0;
+      visualViewport.scale = 1;
+      Object.defineProperty(window, "visualViewport", { configurable: true, value: visualViewport });
 
-    const documentStyle = document.documentElement.style;
-    viewModel.updateOnShowing();
-    expect(documentStyle.getPropertyValue("--sv-popup-overlay-height")).toBe("800px");
-    expect(documentStyle.getPropertyValue("--sv-popup-overlay-top")).toBe("0px");
+      const documentStyle = document.documentElement.style;
+      viewModel.updateOnShowing();
+      expect(documentStyle.getPropertyValue("--sv-popup-overlay-height")).toBe("800px");
+      expect(documentStyle.getPropertyValue("--sv-popup-overlay-top")).toBe("0px");
 
-    // the on-screen keyboard shrinks the visual viewport and shifts it within the layout viewport
-    visualViewport.height = 400;
-    visualViewport.offsetTop = 150;
-    visualViewport.dispatchEvent(new Event("scroll"));
-    expect(documentStyle.getPropertyValue("--sv-popup-overlay-height")).toBe("400px");
-    expect(documentStyle.getPropertyValue("--sv-popup-overlay-top")).toBe("150px");
-
-    viewModel.dispose();
-    documentStyle.removeProperty("--sv-popup-overlay-height");
-    documentStyle.removeProperty("--sv-popup-overlay-top");
-    delete (<any>window).visualViewport;
-    targetElement.remove();
+      // the on-screen keyboard shrinks the visual viewport and shifts it within the layout viewport
+      visualViewport.height = 400;
+      visualViewport.offsetTop = 150;
+      visualViewport.dispatchEvent(new Event("scroll"));
+      expect(documentStyle.getPropertyValue("--sv-popup-overlay-height")).toBe("400px");
+      expect(documentStyle.getPropertyValue("--sv-popup-overlay-top")).toBe("150px");
+    } finally {
+      viewModel.dispose();
+      delete (<any>window).visualViewport;
+      targetElement.remove();
+    }
   });
 
   test("PopupDropdownViewModel is not closed by a scroll event dispatched by script", () => {
@@ -1232,6 +1242,310 @@ describe("Popup", () => {
       expect(model.isVisible, "a scroll by the user closes the popup").toBe(false);
     } finally {
       vi.useRealTimers();
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel moves with the page when updatePositionOnScroll is set", () => {
+    vi.useFakeTimers();
+    const model: PopupModel = new PopupModel("sv-list", {});
+    model.shouldUpdatePositionOnScroll = () => true;
+    const targetElement: HTMLElement = document.createElement("div");
+    document.body.appendChild(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    const updatePosition = vi.spyOn(viewModel, "updatePosition");
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      model.isVisible = true;
+      viewModel.updateOnShowing();
+      updatePosition.mockClear();
+
+      viewModel["scrollEventCallBack"]({ isTrusted: false, stopPropagation: () => {}, preventDefault: () => {} });
+      viewModel["scrollEventCallBack"]({ isTrusted: true, stopPropagation: () => {}, preventDefault: () => {} });
+      viewModel["scrollEventCallBack"]({ isTrusted: true, stopPropagation: () => {}, preventDefault: () => {} });
+      expect(model.isVisible, "the popup stays open").toBe(true);
+      expect(updatePosition, "the measure waits for the frame").not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(0);
+      expect(model.isVisible, "the frame does not close the popup").toBe(true);
+      expect(updatePosition, "one frame measures once").toHaveBeenCalledTimes(1);
+      expect(updatePosition).toHaveBeenCalledWith(true, false, true);
+    } finally {
+      vi.useRealTimers();
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel closes when a scroll puts its top edge out of view", () => {
+    const model: PopupModel = new PopupModel("sv-list", {});
+    model.shouldUpdatePositionOnScroll = () => true;
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.top = "100px";
+    targetElement.style.left = "100px";
+    targetElement.style.width = "120px";
+    targetElement.style.height = "40px";
+    addElementIntoBody(targetElement);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      popupContainer.style.width = "120px";
+      popupContainer.style.height = "160px";
+      stubElementLayout(popupContainer, { width: 120, height: 160 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      stubElementLayout(scrollContent, { width: 120, height: 160 });
+      (<any>window).innerHeight = 800;
+      (<any>window).innerWidth = 800;
+      model.isVisible = true;
+
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the list is still on screen").toBe(true);
+
+      targetElement.style.top = "-80px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the top edge has left the view").toBe(false);
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel opened upward closes only when its bottom edge leaves the view", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "top", horizontalPosition: "center" });
+    model.shouldUpdatePositionOnScroll = () => true;
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.left = "100px";
+    targetElement.style.width = "120px";
+    targetElement.style.height = "40px";
+    targetElement.style.top = "200px";
+    addElementIntoBody(targetElement);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      popupContainer.style.width = "120px";
+      popupContainer.style.height = "350px";
+      stubElementLayout(popupContainer, { width: 120, height: 350 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      stubElementLayout(scrollContent, { width: 120, height: 350 });
+      (<any>window).innerHeight = 400;
+      (<any>window).innerWidth = 800;
+      model.isVisible = true;
+
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the top edge is above the screen and the bottom edge is still in it").toBe(true);
+
+      targetElement.style.top = "420px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the bottom edge has left the view").toBe(false);
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel opened downward resizes at the bottom edge and closes at the top edge", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "bottom", horizontalPosition: "center" });
+    model.shouldUpdatePositionOnScroll = () => true;
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.top = "100px";
+    targetElement.style.left = "100px";
+    targetElement.style.width = "120px";
+    targetElement.style.height = "40px";
+    addElementIntoBody(targetElement);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      popupContainer.style.width = "120px";
+      popupContainer.style.height = "200px";
+      stubElementLayout(popupContainer, { width: 120, height: 200 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      stubElementLayout(scrollContent, { width: 120, height: 200 });
+      (<any>window).innerHeight = 800;
+      (<any>window).innerWidth = 800;
+      model.isVisible = true;
+
+      viewModel.updatePosition(false, false);
+      expect(model.isVisible, "the list fits below the input").toBe(true);
+      expect(viewModel.popupDirection, "the list opened downward").toBe("bottom");
+
+      // More room above than below: a scroll must shrink the list, not flip it upward.
+      targetElement.style.top = "620px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the bottom edge is still resized into the screen").toBe(true);
+      expect(viewModel.popupDirection, "the list stays below the input").toBe("bottom");
+      expect(viewModel.height).toBe((800 - 16 - 660) + "px");
+      expect(viewModel.top).toBe("660px");
+
+      targetElement.style.top = "-80px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the top edge has left the screen").toBe(false);
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel uses the scrolling page as the screen edge", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "bottom", horizontalPosition: "center" });
+    model.shouldUpdatePositionOnScroll = () => true;
+    const scroller = document.createElement("div");
+    scroller.style.overflowY = "auto";
+    scroller.getBoundingClientRect = () => ({
+      x: 0, y: 100, left: 0, top: 100, width: 800, height: 500, right: 800, bottom: 600, toJSON() { return this; }
+    } as DOMRect);
+    Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 500 });
+    Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 2000 });
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.top = "200px";
+    targetElement.style.left = "100px";
+    targetElement.style.width = "120px";
+    targetElement.style.height = "40px";
+    scroller.appendChild(targetElement);
+    addElementIntoBody(scroller);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      popupContainer.style.width = "120px";
+      popupContainer.style.height = "200px";
+      stubElementLayout(popupContainer, { width: 120, height: 200 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      stubElementLayout(scrollContent, { width: 120, height: 200 });
+      (<any>window).innerHeight = 900;
+      (<any>window).innerWidth = 800;
+      model.isVisible = true;
+
+      viewModel.updatePosition(false, false);
+      expect(viewModel.popupDirection, "the list opened downward").toBe("bottom");
+      // The window still has room, but the scrolling page ends at 600.
+      targetElement.style.top = "520px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the list stays open inside the page").toBe(true);
+      expect(viewModel.popupDirection).toBe("bottom");
+      expect(viewModel.height).toBe((500 - 16 - 460) + "px");
+      expect(viewModel.top).toBe("560px");
+
+      targetElement.style.top = "40px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the top edge has left the scrolling page").toBe(false);
+    } finally {
+      viewModel.dispose();
+      scroller.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel closes when the input leaves the window inside a taller positioning area", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "bottom", horizontalPosition: "center" });
+    model.shouldUpdatePositionOnScroll = () => true;
+    // The creator root is the positioning area. The page has scrolled, so the root starts above the window.
+    const area = document.createElement("div");
+    area.getBoundingClientRect = () => ({
+      x: 0, y: -400, left: 0, top: -400, width: 800, height: 1200, right: 800, bottom: 800, toJSON() { return this; }
+    } as DOMRect);
+    model.getAreaCallback = () => area;
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.top = "100px";
+    targetElement.style.left = "100px";
+    targetElement.style.width = "120px";
+    targetElement.style.height = "40px";
+    area.appendChild(targetElement);
+    addElementIntoBody(area);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      popupContainer.style.width = "120px";
+      popupContainer.style.height = "200px";
+      stubElementLayout(popupContainer, { width: 120, height: 200 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      stubElementLayout(scrollContent, { width: 120, height: 200 });
+      (<any>window).innerHeight = 800;
+      (<any>window).innerWidth = 800;
+      model.isVisible = true;
+
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the input is still inside the window").toBe(true);
+      expect(viewModel.popupDirection, "the list stays below the input").toBe("bottom");
+
+      // Above the window, still inside the positioning area (it starts at -400).
+      targetElement.style.top = "-80px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the input has left the window").toBe(false);
+    } finally {
+      viewModel.dispose();
+      area.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel opened upward resizes at the top edge and closes at the bottom edge", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "top", horizontalPosition: "center" });
+    model.shouldUpdatePositionOnScroll = () => true;
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.left = "100px";
+    targetElement.style.width = "120px";
+    targetElement.style.height = "40px";
+    targetElement.style.top = "400px";
+    addElementIntoBody(targetElement);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      popupContainer.style.width = "120px";
+      popupContainer.style.height = "200px";
+      stubElementLayout(popupContainer, { width: 120, height: 200 });
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      stubElementLayout(scrollContent, { width: 120, height: 200 });
+      (<any>window).innerHeight = 800;
+      (<any>window).innerWidth = 800;
+      model.isVisible = true;
+
+      viewModel.updatePosition(false, false);
+      expect(model.isVisible, "the list fits above the input").toBe(true);
+      expect(viewModel.popupDirection, "the list opened upward").toBe("top");
+
+      targetElement.style.top = "80px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the top edge is resized back onto the screen").toBe(true);
+      expect(viewModel.popupDirection, "the list stays above the input").toBe("top");
+      expect(viewModel.height).toBe("80px");
+      expect(viewModel.top).toBe("0px");
+
+      targetElement.style.top = "900px";
+      stubFromInlineStyle(targetElement);
+      viewModel.updatePosition(false, false, true);
+      expect(model.isVisible, "the bottom edge has left the screen").toBe(false);
+    } finally {
       viewModel.dispose();
       targetElement.remove();
     }
@@ -2006,29 +2320,32 @@ describe("Popup", () => {
     settings.animationEnabled = true;
     const oldQueueMicrotask = window.queueMicrotask;
     window.queueMicrotask = (cb) => cb();
-    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "top", horizontalPosition: "center" });
-    model.onVisibilityChanged.add((_: PopupModel, options: { isVisible: boolean }) => {
-      logger.log += `->model:isVisible:${options.isVisible}`;
-    });
-    const viewModel: TestAnimationPopupViewModel = new TestAnimationPopupViewModel(model);
-    viewModel.setComponentElement(document.createElement("div"));
-    viewModel.logger = logger;
-    viewModel.initializePopupContainer();
-    viewModel.container.innerHTML = popupTemplate;
-    viewModel.onVisibilityChanged.add((_: PopupBaseViewModel, options: { isVisible: boolean }) => {
-      logger.log += `->viewModel:isVisible:${options.isVisible}`;
-    });
-    viewModel.enableOnElementRerenderedEvent();
-    model.isVisible = true;
-    viewModel.afterRerender();
-    expect(logger.log, "correct order of updates when entering").toBe("->model:isVisible:true->viewModel:isVisible:true->onEnter");
-    expect(viewModel.getAnimation().passedEnterClass, "correct css classes passed to animation's onEnter").toEqual("sv-popup--enter");
-    logger.log = "";
-    model.isVisible = false;
-    expect(logger.log, "correct order of updates when leaving").toBe("->model:isVisible:false->onLeave->viewModel:isVisible:false");
-    expect(viewModel.getAnimation().passedLeaveClass, "correct css classes passed to animation's onLeave").toEqual("sv-popup--leave");
-    settings.animationEnabled = false;
-    window.queueMicrotask = oldQueueMicrotask;
+    try {
+      const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "top", horizontalPosition: "center" });
+      model.onVisibilityChanged.add((_: PopupModel, options: { isVisible: boolean }) => {
+        logger.log += `->model:isVisible:${options.isVisible}`;
+      });
+      const viewModel: TestAnimationPopupViewModel = new TestAnimationPopupViewModel(model);
+      viewModel.setComponentElement(document.createElement("div"));
+      viewModel.logger = logger;
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      viewModel.onVisibilityChanged.add((_: PopupBaseViewModel, options: { isVisible: boolean }) => {
+        logger.log += `->viewModel:isVisible:${options.isVisible}`;
+      });
+      viewModel.enableOnElementRerenderedEvent();
+      model.isVisible = true;
+      viewModel.afterRerender();
+      expect(logger.log, "correct order of updates when entering").toBe("->model:isVisible:true->viewModel:isVisible:true->onEnter");
+      expect(viewModel.getAnimation().passedEnterClass, "correct css classes passed to animation's onEnter").toEqual("sv-popup--enter");
+      logger.log = "";
+      model.isVisible = false;
+      expect(logger.log, "correct order of updates when leaving").toBe("->model:isVisible:false->onLeave->viewModel:isVisible:false");
+      expect(viewModel.getAnimation().passedLeaveClass, "correct css classes passed to animation's onLeave").toEqual("sv-popup--leave");
+    } finally {
+      settings.animationEnabled = false;
+      window.queueMicrotask = oldQueueMicrotask;
+    }
   });
 
   test("PopupViewModel: check popupViewModel without container is working correctly", () => {
@@ -2038,15 +2355,19 @@ describe("Popup", () => {
       logger.log += `->model:isVisible:${options.isVisible}`;
     });
     const viewModel: PopupDropdownViewModel = new PopupDropdownViewModel(model);
-    viewModel.initializePopupContainer();
-    viewModel.onVisibilityChanged.add((_: PopupBaseViewModel, options: { isVisible: boolean }) => {
-      logger.log += `->viewModel:isVisible:${options.isVisible}`;
-    });
-    model.isVisible = true;
-    expect(logger.log, "correct order of updates when entering without animation").toBe("->model:isVisible:true->viewModel:isVisible:true");
-    logger.log = "";
-    model.isVisible = false;
-    expect(logger.log, "correct order of updates when leaving without animation").toBe("->model:isVisible:false->viewModel:isVisible:false");
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.onVisibilityChanged.add((_: PopupBaseViewModel, options: { isVisible: boolean }) => {
+        logger.log += `->viewModel:isVisible:${options.isVisible}`;
+      });
+      model.isVisible = true;
+      expect(logger.log, "correct order of updates when entering without animation").toBe("->model:isVisible:true->viewModel:isVisible:true");
+      logger.log = "";
+      model.isVisible = false;
+      expect(logger.log, "correct order of updates when leaving without animation").toBe("->model:isVisible:false->viewModel:isVisible:false");
+    } finally {
+      viewModel.dispose();
+    }
   });
 
   test("PopupViewModel: check popupViewModel is working correctly when shouldRunAnimation is false", () => {

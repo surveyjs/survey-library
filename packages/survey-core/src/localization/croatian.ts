@@ -335,18 +335,20 @@ export var croatianStrings = {
   conditionOperatorGreaterorequal: "Veće ili jednako",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Manje ili jednako",
-  // [Auto-translated] "Save"
-  filterSave: "Spremi",
-  // [Auto-translated] "Filters"
-  filterFilters: "Filteri",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Filteri: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Svi filteri",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Svi filteri: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Filteri",
   // [Auto-translated] "Search"
   filterSearchLabel: "Pretraži",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Pretraži po {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} ili {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, ili {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Prikaži više",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var croatianStrings = {
   filterClearAll: "Očisti sve",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Očisti {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Predložak",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Predlošci filtera",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Spremi kao...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Spremi",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Dodaj \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Predlošci",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Predlošci filtera",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Prikaži {0} stavke",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Prikaži 1 artikl",
   // [Auto-translated] "Show results"
   filterShowResults: "Prikaži rezultate",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Novi predložak",
-  // [Auto-translated] "Name"
-  filterPresetName: "Naziv",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Sadrži",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Novi predložak filtera",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Naziv predloška",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Polja za filtriranje",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Izraz filtra",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Unesite naziv predloška.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Predložak s ovim imenom već postoji.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Dodajte barem jedan uvjet.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Odaberite barem jedno polje po kojem želite filtrirati.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Unesite izraz.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Izraz nije valjan.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Uredi kao izraz",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Uredi kao okvir za oznake",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Koristite izraz",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Odaberite polja",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Ovdje upišite izraz...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Uredi predložak",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Uredi predložak filtra",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Izbriši",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var croatianStrings = {
   filterPresetExpression: "{0} Izraz",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Uređivanje...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Pretraži u filterima",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Pretraži u filtrima i predlošcima",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Ništa nije pronađeno, pokušajte s različitim ključnim riječima",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Kreirajte unaprijed postavljene postavke pomoću AI-a",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Generirajte filtar pomoću umjetne inteligencije",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Uređivanje unaprijed postavljenih postavki pomoću AI-ja",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Na primjer, \"Kava i čaj iz Njemačke\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Kreiraj",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Opišite filter koji želite...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Generiraj filtar",
   // [Auto-translated] "Edit"
   filterAiEdit: "Uredi",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Stvarajući...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Generira...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Uređivanje...",
   // [Auto-translated] "AI could not make a filter. Try again."

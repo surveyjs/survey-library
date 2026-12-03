@@ -2912,7 +2912,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
         this.clearGeneratedRows();
         this.getVisibleRows();
       } finally {
-        this.keptRows = undefined;
+        this.disposeKeptRowsLeftOut();
       }
       this.onRowsChanged();
     }
@@ -2945,6 +2945,22 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   private isKeptRow(row: MatrixDropdownRowModelBase): boolean {
     return !!this.keptRows && this.keptRows.get(this.getBuiltRecordIndex(row)) === row;
+  }
+  // A kept row the rebuild did not take back - it builds no rows under beginUpdate - leaves as a replaced row does (clearGeneratedRows).
+  private disposeKeptRowsLeftOut(): void {
+    const kept = this.keptRows;
+    this.keptRows = undefined;
+    if (!kept) return;
+    const taken = new Set<MatrixDropdownRowModelBase>(this.generatedVisibleRows || []);
+    const left: Array<MatrixDropdownRowModelBase> = [];
+    kept.forEach((row: MatrixDropdownRowModelBase): void => {
+      if (!taken.has(row)) {
+        left.push(row);
+      }
+    });
+    if (left.length === 0) return;
+    this.keepDetailPanelPageStates(left);
+    left.forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
   }
   /* The rows follow a view change by rebinding (rebindItems), for the changes the Dynamic Matrix allows
      it for (getRebindRecordIndexes), the way a row move keeps them (followRecordMove). The rendered table

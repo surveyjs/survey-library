@@ -408,3 +408,20 @@ describe("Paging: a cleared value builds the panels as the first time", () => {
     }
   });
 });
+
+/* A rebuild that builds no rows - the matrix is locked by beginUpdate - takes back none of the rows it
+   keeps: they leave as the rows it replaces do. */
+describe("Paging: the kept rows a rebuild does not take back are disposed", () => {
+  test("matrix: a rebuild under beginUpdate disposes the kept rows it does not take back", () => {
+    const survey = new SurveyModel({ elements: [{ type: "boolean", name: "flag" },
+      matrixJson(10, [{ name: "k", cellType: "text" }], { rowsVisibleIf: "{row.k} <> 'h' or {flag} = true" })] });
+    survey.data = { flag: true, q: [{ k: "x" }, { k: "h" }] };
+    const q = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q");
+    const old = q.visibleRows.slice();
+    q.beginUpdate();
+    survey.setValue("flag", false);
+    q.endUpdate();
+    expect(q.visibleRows.map(row => row.getQuestionByColumnName("k").value)).toEqual(["x"]);
+    expect(old[0].cells[0].question.isDisposed, "the row of the record that stays").toBe(true);
+  });
+});

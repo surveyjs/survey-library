@@ -518,9 +518,12 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   }
   /* A full rebuild: the panels are re-created for the records the view - under paging, the page -
      now holds. It costs the per-panel state - collapsed/expanded state, panel errors, question
-     state. It fires no onDynamicPanelAdded: no record was added (Andrew's decision 2026-09-25); a
-     question created by it is announced through survey.onQuestionCreated. It is the same path a
-     remote read, a sort, a filter and an in-memory page change take, so there is one.
+     state - except for a rebuild for a record shown or hidden or for records assigned from outside:
+     it keeps the panels of the records that stay on the page, with their state (getPanelsToKeep),
+     and creates and announces only the others. It fires no onDynamicPanelAdded: no record was added
+     (Andrew's decision 2026-09-25); a question created by it is announced through
+     survey.onQuestionCreated. It is the same path a remote read, a sort, a filter and an in-memory
+     page change take, so there is one.
      The panels it replaces are disposed: a page visit would otherwise leave every dropdown of the
      page registered with its choicesFromQuestion source.
      QuestionRecordsModel hook: the panels' side of a list change (onDataListChanged). */
@@ -594,7 +597,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     this.restoreNestedPageStates(newPanels);
     // A kept panel keeps the state the respondent gave it.
     this.panelsCore.forEach((panel: PanelModel, index: number): void => {
-      if (newPanels.indexOf(panel) > -1)this.setPanelState(panel, index);
+      if (!kept.has(panel)) {
+        this.setPanelState(panel, index);
+      }
     });
     this.reRunCondition();
     this.updateFooterActions();

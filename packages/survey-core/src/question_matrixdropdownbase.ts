@@ -2896,7 +2896,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   /* A full rebuild: the rows are re-created for the records the view now holds. It costs the
      per-row state - open detail panels, row errors, cell question state, row ids - and fires the
-     row-creation callbacks again. It is the same path a remote page change takes, so there is one.
+     row-creation callbacks again, except for a rebuild for a record shown or hidden: it keeps the rows
+     of the records that stay on the page, with their state (getRowsToKeep), and creates and announces
+     only the others. It is the same path a remote page change takes, so there is one.
      The rows' side of a list change, see QuestionRecordsModel.onDataListChanged. */
   protected rebuildFromDataList(isPageMove: boolean): void {
     if (this.isEditingObjectValue) return;

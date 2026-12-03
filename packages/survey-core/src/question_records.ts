@@ -1321,6 +1321,9 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      answers its hidden choices took away, a panel's collapsed state), and it is not built again inside
      the change, where its first condition run would read values the change has not recalculated yet.
      Every other rebuild - a sort, a page move, a template or a page size change - builds the page anew.
+     A rebuild the change itself starts takes its reason: when carousel or tab mode follows its current
+     record to another page (showPageOfRecord), that page move keeps the objects of the records on both
+     pages, the current one among them.
      The owner asks it (getKeepItemsReason) and decides which objects it keeps: the reason tells a record
      shown or hidden ("visibility") from records assigned from outside ("assignment"). */
   private keepItemsScope: ValueScope<KeepItemsReason> = new ValueScope<KeepItemsReason>(undefined);

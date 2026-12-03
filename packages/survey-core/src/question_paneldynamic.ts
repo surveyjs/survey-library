@@ -3415,12 +3415,23 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      defaults (see isBuildingChildrenForStoredRecords), for a cleared value with them. What the build
      writes is dropped, and what the new panels hold is stored once afterwards - nothing when they hold
      nothing: the empty records the first build pads the value with are no answer. */
+  /* A cleared value builds the panels as the question built from its JSON: their template defaults are no
+     answers the assignment brings, so a choice hidden then clears its default, as on the first build. */
+  private clearedBuildScope: Scope = new Scope();
+  protected isAssigningRecordsOfChildren(): boolean {
+    return super.isAssigningRecordsOfChildren() && !this.clearedBuildScope.isActive;
+  }
   private buildPanelsAgain(isCleared: boolean): void {
     const oldPanels = this.panelsCore.splice(0, this.panelsCore.length);
     this.markPanelsLeft(oldPanels);
     this.hasPanelBuildFirstTime = false;
+    const build = (): void => this.storedRecordsBuildScope.run(!isCleared, (): void => this.buildPanelsFirstTime(true));
     this.panelCountByValueScope.run(true, (): void => {
-      this.storedRecordsBuildScope.run(!isCleared, (): void => this.buildPanelsFirstTime(true));
+      if (isCleared) {
+        this.clearedBuildScope.run(build);
+      } else {
+        build();
+      }
     });
     this.disposePanels(oldPanels);
     const values = this.panelsCore.map((panel: PanelModel): any => panel.getValue());

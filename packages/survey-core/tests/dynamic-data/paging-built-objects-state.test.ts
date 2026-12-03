@@ -388,3 +388,23 @@ describe("Paging: answers that end differently than unpaged, by design", () => {
     }
   });
 });
+
+/* A cleared value builds the panels as the question built from its JSON: a template default is not an
+   answer the assignment brings, and a choice hidden at that time clears it, as on the first build. */
+describe("Paging: a cleared value builds the panels as the first time", () => {
+  test("clearValue and survey.clear clear a template default its hidden choice makes invalid", () => {
+    for (const how of ["clearValue", "survey.clear"]) {
+      for (const pageSize of pageSizes) {
+        const survey = new SurveyModel({ elements: [{ type: "boolean", name: "flag" },
+          panelJson(pageSize, [{ type: "dropdown", name: "d", defaultValue: "b", choices: ["a", { value: "b", visibleIf: "{flag} = true" }] }],
+            { panelCount: 1 })] });
+        const q = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+        const name = how + " pageSize " + pageSize;
+        expect(q.panels[0].getQuestionByName("d").value, name + " first build").toBeUndefined();
+        if (how === "clearValue") q.clearValue(); else survey.clear();
+        expect(q.panels[0]?.getQuestionByName("d").value, name).toBeUndefined();
+        expect(survey.getValue("q")?.[0]?.d, name).toBeUndefined();
+      }
+    }
+  });
+});

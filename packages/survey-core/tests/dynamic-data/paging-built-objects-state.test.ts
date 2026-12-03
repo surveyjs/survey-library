@@ -425,3 +425,26 @@ describe("Paging: the kept rows a rebuild does not take back are disposed", () =
     expect(old[0].cells[0].question.isDisposed, "the row of the record that stays").toBe(true);
   });
 });
+
+/* While a rebuild creates the panels of the records shown in front of a kept panel, the kept panel waits
+   outside the panels for its position: it still reads and writes its own record. */
+describe("Paging: a kept panel keeps its record while a rebuild creates panels", () => {
+  test("paneldynamic: a kept panel written while a rebuild creates a panel writes its own record", () => {
+    const survey = new SurveyModel({ elements: [{ type: "boolean", name: "flag" },
+      panelJson(10, [{ type: "text", name: "k" }], { templateVisibleIf: "{panel.k} <> 'h' or {flag} = true" })] });
+    survey.data = { flag: false, q: [{ k: "h" }, { k: "x" }] };
+    const q = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+    const kept = q.panels[0];
+    let reads: Array<any> = [];
+    survey.onQuestionCreated.add(() => {
+      if (reads.length > 0) return;
+      reads = [kept.getQuestionByName("k").value, kept.data.getValue("k")];
+      kept.getQuestionByName("k").value = "changed";
+    });
+    survey.setValue("flag", true);
+    expect(reads, "what the kept panel reads").toEqual(["x", "x"]);
+    expect(survey.getValue("q")).toEqual([{ k: "h" }, { k: "changed" }]);
+    expect(q.panels[1]).toBe(kept);
+    expect(q.panels.map((panel: PanelModel) => panel.getQuestionByName("k").value)).toEqual(["h", "changed"]);
+  });
+});

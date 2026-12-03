@@ -566,22 +566,31 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const kept = new Set<PanelModel>(keptPanels.values());
     this.keepNestedPageStatesOfPanels(oldPanels.filter((panel: PanelModel): boolean => !kept.has(panel)));
     const newPanels: Array<PanelModel> = [];
-    this.buildPanels((): void => {
-      this.rebuildingPanelsScope.run((): void => {
-        this.panelsCore.splice(0, this.panelsCore.length);
-        this.runCreatingPanels(count - keptPanels.size, (): void => {
-          for (let i = 0; i < count; i++) {
-            // A new panel takes the record of its position (createNewPanelCore): it is pushed in place.
-            let panel = keptPanels.get(records[i]);
-            if (!panel) {
-              panel = this.createNewPanel();
-              newPanels.push(panel);
+    const keptPositions = new Map<QuestionRecordItem, number>();
+    records.forEach((recordIndex: number, position: number): void => {
+      const panel = keptPanels.get(recordIndex);
+      if (!!panel) {
+        keptPositions.set(<QuestionRecordItem>panel.data, position);
+      }
+    });
+    this.keptPanelPositionsScope.run(keptPositions, (): void => {
+      this.buildPanels((): void => {
+        this.rebuildingPanelsScope.run((): void => {
+          this.panelsCore.splice(0, this.panelsCore.length);
+          this.runCreatingPanels(count - keptPanels.size, (): void => {
+            for (let i = 0; i < count; i++) {
+              // A new panel takes the record of its position (createNewPanelCore): it is pushed in place.
+              let panel = keptPanels.get(records[i]);
+              if (!panel) {
+                panel = this.createNewPanel();
+                newPanels.push(panel);
+              }
+              this.panelsCore.push(panel);
             }
-            this.panelsCore.push(panel);
-          }
+          });
         });
-      });
-    }, true);
+      }, true);
+    });
     this.restoreNestedPageStates(newPanels);
     // A kept panel keeps the state the respondent gave it.
     this.panelsCore.forEach((panel: PanelModel, index: number): void => {
@@ -2593,8 +2602,14 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     for (let i = 0; i < panels.length; i++) {
       if (panels[i].data === item) return i;
     }
-    return -1;
+    const kept = this.keptPanelPositionsScope.value;
+    const position = !!kept ? kept.get(item) : undefined;
+    return position !== undefined ? position : -1;
   }
+  /* While rebuildPanelsForView creates the panels in front of a kept panel, the kept panel waits outside
+     the panels for its position: it reads and writes the record of that position, not the one of the
+     panel being created (getRecordIndexOfUnknownItem). */
+  private keptPanelPositionsScope: ValueScope<Map<QuestionRecordItem, number>> = new ValueScope<Map<QuestionRecordItem, number>>(undefined);
   /* The panel leaves the panels, and the successor is selected. A panel on the page is selected now;
      its record is held, and the remove renumbers it, so the rebuilds that follow - the refill of the
      page, the read of a source that pages itself - keep it. A successor on the previous page has no
@@ -3533,9 +3548,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   }
   // A panel without a record reads {}; a matrix row reads null. Both as released.
   getItemData(item: ISurveyData): any {
-    const copy = this.getRecordCleanupCopy(item, this.items.indexOf(item) < 0);
+    const position = this.getItemPosition(<QuestionRecordItem>item);
+    const copy = this.getRecordCleanupCopy(item, position < 0);
     if (copy !== undefined) return copy;
-    return this.getPanelItemDataByIndex(this.items.indexOf(item));
+    return this.getPanelItemDataByIndex(position);
   }
   /* index is a CREATED position (under paging, on the page), the counterpart of getItemIndex. It used to index visiblePanels,
      which disagreed with getItemIndex whenever a panel was hidden by templateVisibleIf - the pair is

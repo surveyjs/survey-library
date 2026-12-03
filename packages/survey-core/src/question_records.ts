@@ -1796,8 +1796,9 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      Questions that share the value (Andrew, 2026-10-29): the first of them that computes fields computes
      them for all - each one's expression questions over the records it has no object for - and writes
      once; the others compute nothing and receive the write as an update in place (storeOwnListRecords).
-     A value-change pass that changed nothing the fields read skips the walk (canSkipRecordsWalk): the
-     records, the objects and the expressions are the ones of the last full walk, and no name the
+     A value-change pass that changed nothing the fields read skips the walk (canSkipRecordsWalk), unless
+     expression questions do not track their dependencies (settings.expressionQuestionTrackDependencies):
+     the records, the objects and the expressions are the ones of the last full walk, and no name the
      expressions read is a key of the pass.
      Returns whether the view - the records with an object, in their order - changed. */
   private recordExpressionRunners: Map<string, ExpressionRunner> = new Map<string, ExpressionRunner>();
@@ -1822,7 +1823,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
         if (!!q.expression) runs.push({ question: part.question, runner: this.recordExpressionRunners.get(q.expression) });
       });
     });
-    if (this.canSkipRecordsWalk(this.expressionFieldsInputs, runs, (): Array<any> => this.getExpressionFieldsInputs(parts))) return false;
+    // Without dependency tracking an expression question runs on every pass (QuestionExpressionModel.canSkipRunningExpression): so does the walk.
+    if (settings.expressionQuestionTrackDependencies && this.canSkipRecordsWalk(this.expressionFieldsInputs, runs, (): Array<any> => this.getExpressionFieldsInputs(parts))) return false;
     const isViewChanged = this.runRecordsExpressionFields(group, parts, properties);
     this.keepRecordsWalkInputs(this.expressionFieldsInputs, this.getExpressionFieldsInputs(parts));
     return isViewChanged;

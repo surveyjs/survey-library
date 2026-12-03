@@ -4,6 +4,7 @@ import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { QuestionMatrixDropdownModel } from "../../src/question_matrixdropdown";
 import { FunctionFactory } from "../../src/functionsfactory";
+import { settings } from "../../src/settings";
 
 /* With paging, the records without an object - the ones the visibility condition hides and the ones on
    other pages - have their visibility condition (templateVisibleIf / rowsVisibleIf) and their expression
@@ -343,5 +344,29 @@ describe("Paging: the records without an object cost nothing in a pass that chan
     (<any>q.template.getQuestionByName("e")).precision = 1;
     survey.setValue("other", "b");
     expect(survey.getValue("pd").map((r: any) => r.e), "#2").toEqual([0.3, 0.7, 1.3]);
+  });
+  test("expressionQuestionTrackDependencies = false: the records without an object run their fields on every pass", () => {
+    let rate = 1;
+    // The records of the first page (n <= 2) keep their value: the visible panels write nothing, so the pass has no key of pd.
+    FunctionFactory.Instance.register({ name: "rateOf", func: (params: Array<any>): any => params[0] <= 2 ? params[0] : params[0] * rate, resultDependsOn: "parameters" });
+    const prev = settings.expressionQuestionTrackDependencies;
+    settings.expressionQuestionTrackDependencies = false;
+    try {
+      const survey = new SurveyModel({ elements: [
+        { type: "text", name: "other" },
+        { type: "paneldynamic", name: "pd", pageSize: 2,
+          templateElements: [
+            { type: "text", name: "n" },
+            { type: "expression", name: "e", expression: "rateOf({panel.n})" }] }] });
+      survey.data = { pd: [{ n: 1 }, { n: 2 }, { n: 3 }, { n: 4 }, { n: 5 }] };
+      survey.setValue("other", "a");
+      expect(fields(survey, "pd"), "#1").toEqual([1, 2, 3, 4, 5]);
+      rate = 10;
+      survey.setValue("other", "b");
+      expect(fields(survey, "pd"), "#2: the records on the other pages run their field").toEqual([1, 2, 30, 40, 50]);
+    } finally {
+      settings.expressionQuestionTrackDependencies = prev;
+      FunctionFactory.Instance.unregister("rateOf");
+    }
   });
 });

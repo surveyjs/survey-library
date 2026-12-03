@@ -316,6 +316,33 @@ describe("rich text editor model", () => {
     expect(question.value).toBe("<p>a</p><p>b</p>");
   });
 
+  test("Shift+Enter at the end of a block line moves the caret onto the new line", () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    const { element, model } = mount(question);
+    const agent = Object.getOwnPropertyDescriptor(window.navigator, "userAgent");
+    Object.defineProperty(window.navigator, "userAgent", { configurable: true, get: () => "Mozilla/5.0 AppleWebKit/537.36" });
+    try {
+      element.innerHTML = "ab";
+      placeCaretAtEnd(element, model);
+      element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, cancelable: true }));
+      // The caret sits after one real break. Chromium does not paint a break that ends the line,
+      // so one extra break stays after the caret and is not part of the text.
+      expect(htmlBeforeCaret(element)).toBe("ab<br>");
+      expect(realBreaks(element)).toBe(1);
+      expect(nodeAfterCaret(element).getAttribute("data-rt-pad")).toBe("");
+      element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, cancelable: true }));
+      expect(htmlBeforeCaret(element)).toBe("ab<br><br>");
+      expect(realBreaks(element)).toBe(2);
+      expect(element.querySelectorAll("[data-rt-pad]").length).toBe(1);
+      expect(nodeAfterCaret(element).getAttribute("data-rt-pad")).toBe("");
+    } finally {
+      if (agent) Object.defineProperty(window.navigator, "userAgent", agent);
+    }
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("ab");
+  });
+
   test("Enter at the end of a line keeps the line and moves the caret below it", () => {
     const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
     const question = survey.getQuestionByName("c") as QuestionRichTextModel;

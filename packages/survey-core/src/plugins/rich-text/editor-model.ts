@@ -276,7 +276,9 @@ export class RichTextEditorModel {
     // The caret is already in the editor. Restoring an older range would split somewhere else.
     this.rememberSelection();
     if (!this.saved) return;
-    editEnter(this.element, this.saved, !!event.shiftKey);
+    // Shift+Enter inserts a <br>. Pad it, or Chromium leaves the caret on the same line
+    // until a second break gives the first one something to paint.
+    editEnter(this.element, this.saved, !!event.shiftKey, !!event.shiftKey);
     this.afterEdit();
   };
 

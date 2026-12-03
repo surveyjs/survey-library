@@ -528,8 +528,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (this.isLoadingFromJson || this.useTemplatePanel || !this.hasPanelBuildFirstTime) return;
     // A page size that changed resets the list, and the reset has rebuilt the panels already.
     if (this.syncListPageSize()) return;
-    // Every panel that is created asks for a render and a paging sync: they are collapsed into one.
-    this.runWithOneRender((): void => this.rebuildPanelsFromDataListCore(isPageMove, isSort));
+    this.runWithoutAnimations(() => {
+      // Every panel that is created asks for a render and a paging sync: they are collapsed into one.
+      this.runWithOneRender((): void => this.rebuildPanelsFromDataListCore(isPageMove, isSort));
+    });
   }
   private rebuildPanelsFromDataListCore(isPageMove: boolean, isSort: boolean): void {
     this.rebuildingViewScope.run((): void => {

@@ -124,7 +124,8 @@ export class DropdownListModel extends Base {
       question.choices = this.itemsSettings.items;
       return;
     }
-    const loaded = items.map(item => item instanceof ItemValue ? item : question.createItemValue(item));
+    const itemType = (<any>question).getItemValueType();
+    const loaded = items.map(item => item instanceof ItemValue ? item : Base.createItemValue(item, itemType));
     if (loaded.length === 0) return;
     question.choices.splice(question.choices.length, 0, ...loaded);
   }

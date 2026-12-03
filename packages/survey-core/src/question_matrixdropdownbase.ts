@@ -242,7 +242,7 @@ export class MatrixRowGetterContext extends QuestionRecordItemGetterContext {
     if (path.length > 1 && path[0].name.toLocaleLowerCase() === settings.expressionVariables.totalRow.toLocaleLowerCase()) {
       const totalRow = this.row.data.visibleTotalRow;
       if (!!totalRow) {
-        path[0].name = "row";
+        path[0] = Object.assign({}, path[0], { name: "row" });
         return totalRow.getValueGetterContext().getValue(params);
       }
     }

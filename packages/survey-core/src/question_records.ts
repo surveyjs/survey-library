@@ -4479,7 +4479,7 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
         const index = this.visibleIndex + dIndex;
         const item = this.getVisibleItem(index);
         if (!item) return { isFound: true, value: undefined, context: this };
-        path[0].name = this.variableName;
+        path[0] = Object.assign({}, path[0], { name: this.variableName });
         return item.getValueGetterContext().getValue(params);
       }
     }

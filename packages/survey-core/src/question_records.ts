@@ -57,7 +57,8 @@ export type KeepItemsReason = "visibility" | "assignment";
 export type NestedWalkItem = QuestionRecordItem | PanelModelBase;
 // Answers true to stop the walk, as a NestedElementVisit does.
 export type NestedWalkItemVisit = (item: NestedWalkItem, position: number, visible: boolean) => boolean | void;
-import type { ISurveyOldValueReads } from "./interfaces/survey-callbacks";
+import type { ISurveyOldValueReads, ISurveyVisibilityChanges } from "./interfaces/survey-callbacks";
+import { isExpressionReadingElements } from "./functionsfactory";
 
 export interface IDynamicDataRecordUniqueness {
   // The record keys whose values have to be unique; empty when none has to be.
@@ -1841,7 +1842,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   /* What the expression-field walk reads besides the records and the survey values: each question of
      the group with its list and the list's change count, the records it has an object for, and its
-     expression questions with their texts and the precision the walk rounds the result to. */
+     expression questions with their texts and the precision the walk rounds the result to, and the
+     survey's count of visibility changes when a field may read element state. */
   private getExpressionFieldsInputs(parts: Array<IRecordExpressionFields>): Array<any> {
     const res: Array<any> = [];
     parts.forEach((part: IRecordExpressionFields): void => {
@@ -1849,7 +1851,25 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       res.push(question, question._dataList, question.dataListChangeCount, Array.from(part.built).join(","));
       part.questions.forEach((q: QuestionExpressionModel): void => { res.push(q, q.expression, q.precision); });
     });
+    if (this.isRecordFieldReadingElements(parts)) {
+      res.push(this.getSurveyVisibilityChangeInput());
+    }
     return res;
+  }
+  /* A field that calls a function which may read element state is run again by its question after a
+     visibility change (QuestionExpressionModel.runAfterVisibilityChanged), with no key of the pass. The
+     records without an object follow it: the survey's count of visibility changes is an input of the walk.
+     The runners are the ones of the last walk: before the first one no walk is skipped anyway. */
+  private isRecordFieldReadingElements(parts: Array<IRecordExpressionFields>): boolean {
+    return parts.some((part: IRecordExpressionFields): boolean => part.questions.some((q: QuestionExpressionModel): boolean => {
+      const runner = !!q.expression ? this.recordExpressionRunners.get(q.expression) : undefined;
+      return !!runner && isExpressionReadingElements(runner);
+    }));
+  }
+  // A survey without the member (ISurveyVisibilityChanges) gets a new object, never equal to the kept one: the walk runs on every pass.
+  private getSurveyVisibilityChangeInput(): any {
+    const changes = <ISurveyVisibilityChanges><any>this.survey;
+    return !!changes && typeof changes.getVisibilityChangeCount === "function" ? changes.getVisibilityChangeCount() : {};
   }
   private runRecordsExpressionFields(group: Array<QuestionRecordsModel>, parts: Array<IRecordExpressionFields>, properties: HashTable<any>): boolean {
     const runners = new Map<string, ExpressionRunner>();

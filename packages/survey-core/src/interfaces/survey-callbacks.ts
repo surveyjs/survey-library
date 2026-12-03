@@ -144,6 +144,13 @@ export interface ISurveyDynamicDataWrites {
 export interface ISurveyOldValueReads {
   isQuestionOldValueRead(question: IQuestion): boolean;
 }
+/* How many times an element of the survey changed its visibility (SurveyModel.visibilityChangeCount). Not
+   part of ISurvey and not exported by the entries: SurveyModel keeps it private, and a records question
+   asks a survey for it by its member (getSurveyVisibilityChangeInput) - a custom ISurvey without it gets
+   the record fields walk on every pass, as released. */
+export interface ISurveyVisibilityChanges {
+  getVisibilityChangeCount(): number;
+}
 // The Filter Control reports every end-user change of its own UI state here, so the survey can raise
 // onUIStateChanged with the "filter" reason and a host that persists uiState knows it has to save.
 export interface ISurveyFilterCallbacks {

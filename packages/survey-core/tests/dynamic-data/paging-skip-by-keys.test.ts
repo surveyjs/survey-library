@@ -369,4 +369,30 @@ describe("Paging: the records without an object cost nothing in a pass that chan
       FunctionFactory.Instance.unregister("rateOf");
     }
   });
+  test("a field calling a function that may read element state follows a visibility change", () => {
+    let survey: SurveyModel;
+    // Registered without resultDependsOn: it may read element state (isExpressionReadingElements).
+    FunctionFactory.Instance.register("shownOf", (params: Array<any>): any => {
+      const q = survey.getQuestionByName(params[0]);
+      return !!q && q.isVisible;
+    });
+    try {
+      survey = new SurveyModel({ elements: [
+        { type: "boolean", name: "show" },
+        { type: "text", name: "other" },
+        { type: "text", name: "flagq", visibleIf: "{show} = true" },
+        { type: "paneldynamic", name: "pd", pageSize: 2,
+          templateElements: [
+            { type: "text", name: "qname" },
+            { type: "expression", name: "e", expression: "shownOf({panel.qname})" }] }] });
+      survey.data = { pd: [{ qname: "flagq" }, { qname: "flagq" }, { qname: "flagq" }, { qname: "flagq" }, { qname: "flagq" }] };
+      survey.setValue("other", "a");
+      expect(fields(survey, "pd"), "#1").toEqual([false, false, false, false, false]);
+      survey.setValue("show", true);
+      survey.setValue("other", "b");
+      expect(fields(survey, "pd"), "#2: the records on the other pages follow flagq").toEqual([true, true, true, true, true]);
+    } finally {
+      FunctionFactory.Instance.unregister("shownOf");
+    }
+  });
 });

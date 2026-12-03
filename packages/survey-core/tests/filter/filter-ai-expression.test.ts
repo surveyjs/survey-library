@@ -155,7 +155,7 @@ describe("New Preset: the answer", () => {
     dialog.aiPrompt.request();
     calls[0].callback(answer("{age} < 5 or {age} > 90", "Ends"));
     expect(dialog.apply(), "#1").toBe(true);
-    const item = q.getPresetByName("userPreset1");
+    const item = q.getPreset("userPreset1");
     expect([item.title, item.expression], "#2").toEqual(["Ends", "{age} < 5 or {age} > 90"]);
     dialog.dispose();
   });
@@ -230,7 +230,7 @@ describe("Edit Preset: AI and a preset edited as text", () => {
     calls[0].callback(answer("{age} < 18"));
     expect([dialog.isTextMode, picked(dialog), name(dialog)], "#2").toEqual([false, ["age"], "Edges"]);
     expect(dialog.apply(), "#3").toBe(true);
-    expect(q.getPresetByName("edges").expression, "#4").toBe("{age} < 18");
+    expect(q.getPreset("edges").expression, "#4").toBe("{age} < 18");
     dialog.dispose();
   });
   test("an answer that does not decompose turns a preset edited as fields into text", () => {

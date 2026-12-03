@@ -262,6 +262,18 @@
               "Title": "QuestionPanelDynamicModel"
             },
             {
+              "Name": "questionfiltermodel",
+              "Title": "QuestionFilterModel"
+            },
+            {
+              "Name": "filterfield",
+              "Title": "FilterField"
+            },
+            {
+              "Name": "filterpreset",
+              "Title": "FilterPreset"
+            },
+            {
               "Name": "choicesrestful",
               "Title": "ChoicesRestful"
             },
@@ -334,6 +346,14 @@
             {
               "Name": "ISaveToJSONOptions",
               "Title": "ISaveToJSONOptions"
+            },
+            {
+              "Name": "ISurveyOptions",
+              "Title": "ISurveyOptions"
+            },
+            {
+              "Name": "IFilterPreset",
+              "Title": "IFilterPreset"
             },
             {
               "Name": "IDataIssue",

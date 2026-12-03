@@ -263,6 +263,14 @@
     "rev": 3,
     "hash": "401458b750ef82f3abdb9f53602980d2dd800c09"
   },
+  "records-walk/answer/panels": {
+    "rev": 1,
+    "hash": "547129e77b4a250cc0eec6a0dc138fa5f1e1f86a"
+  },
+  "records-walk/answer/rows": {
+    "rev": 1,
+    "hash": "73ea7381a2f27a925fa37cad2f49995a4c3179c2"
+  },
   "slotForm/answer/cell": {
     "rev": 1,
     "hash": "e3228d2d5b603d909f7ee0b6023705956a5b19aa"

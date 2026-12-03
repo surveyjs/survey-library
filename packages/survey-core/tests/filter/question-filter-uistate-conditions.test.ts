@@ -131,7 +131,7 @@ describe("QuestionFilterModel: uiState conditions and saved presets", () => {
   test("the same applies to a saved preset's expression", () => {
     const restored = create();
     restored.uiState = { questions: { f1: { filter: { presets: { kids: { expression: "{nosuchfield} = 1 and {age} < 10" } } } } } };
-    expect(control(restored).getPresetByName("kids").expression).toBe("{nosuchfield} = 1 and {age} < 10");
+    expect(control(restored).getPreset("kids").expression).toBe("{nosuchfield} = 1 and {age} < 10");
   });
   test("restored values are coerced the way composition coerces them", () => {
     const restored = create({ defaultPreset: "" });
@@ -152,7 +152,7 @@ describe("QuestionFilterModel: uiState conditions and saved presets", () => {
     restored.uiState = state;
     expect(events.filter, "#1").toEqual([q.combinedExpression]);
     expect(events.uiState, "#2").toBe(0);
-    expect(control(restored).getPresetByName("kids").expression, "#3").toBe("{age} < 10");
+    expect(control(restored).getPreset("kids").expression, "#3").toBe("{age} < 10");
     expect(control(restored).combinedExpression, "#4").toBe(q.combinedExpression);
   });
   test("a batch of edits asked to raise uiState raises each event once, and nothing when nothing changed", () => {
@@ -180,7 +180,7 @@ describe("QuestionFilterModel: uiState conditions and saved presets", () => {
     const restored = create({ presets: readOnly, defaultPreset: "kids" });
     restored.uiState = state;
     const q2 = control(restored);
-    expect(q2.getPresetByName("kids").expression, "#2: the author's text wins").toBe("{age} <= 18");
+    expect(q2.getPreset("kids").expression, "#2: the author's text wins").toBe("{age} <= 18");
     expect(q2.combinedExpression, "#3").toBe("{age} <= 18");
     expect(restored.uiState.questions, "#4: and nothing is saved back for it").toBe(undefined);
   });
@@ -196,13 +196,13 @@ describe("QuestionFilterModel: uiState conditions and saved presets", () => {
     const restored = create();
     restored.uiState = { questions: { f1: { filter: { presets: { kids: { expression: "{nosuchfield} = 1 and {country} contains 'de'" } } } } } };
     const q = control(restored);
-    expect(q.getPresetByName("kids").expression, "#1").toBe("{nosuchfield} = 1 and {country} contains 'de'");
+    expect(q.getPreset("kids").expression, "#1").toBe("{nosuchfield} = 1 and {country} contains 'de'");
     expect(restored.uiState.questions.f1.filter.presets, "#2: and it is recorded as saved").toEqual({ kids: { expression: "{nosuchfield} = 1 and {country} contains 'de'" } });
   });
   test("a saved preset with an empty expression is restored as empty", () => {
     const restored = create();
     restored.uiState = { questions: { f1: { filter: { presets: { kids: { expression: "" } } } } } };
-    expect(control(restored).getPresetByName("kids").expression).toBe("");
+    expect(control(restored).getPreset("kids").expression).toBe("");
   });
   test("clearFilter drops restored edits still waiting for the bound source, and keeps saved presets", () => {
     const survey = new SurveyModel({ elements: [
@@ -221,7 +221,7 @@ describe("QuestionFilterModel: uiState conditions and saved presets", () => {
     survey.setValue("somethingelse", 1);
     expect(q.ownConditions, "#3: the dropped edits are not applied").toBe(undefined);
     expect(q.combinedExpression, "#4").toBe("");
-    expect(q.getPresetByName("de").expression, "#5: the saved preset is").toBe("{country} = 'gb'");
+    expect(q.getPreset("de").expression, "#5: the saved preset is").toBe("{country} = 'gb'");
   });
   test("pending saved presets are copied, not shared with the caller's state", () => {
     const survey = new SurveyModel({ elements: [
@@ -233,7 +233,7 @@ describe("QuestionFilterModel: uiState conditions and saved presets", () => {
     matrix.addColumn("country");
     survey.pages[0].addElement(matrix);
     survey.setValue("somethingelse", 1);
-    expect(control(survey).getPresetByName("de").expression).toBe("{country} = 'gb'");
+    expect(control(survey).getPreset("de").expression).toBe("{country} = 'gb'");
   });
   test("an untouched control writes no conditions or items keys", () => {
     const survey = create();
@@ -262,7 +262,7 @@ describe("QuestionFilterModel: uiState conditions and saved presets", () => {
     matrix.value = records;
     restored.uiState = state;
     const q2 = control(restored);
-    expect(q2.getPresetByName("fr").expression, "#1").toBe("{country} = 'fr' and {price} > 100");
+    expect(q2.getPreset("fr").expression, "#1").toBe("{country} = 'fr' and {price} > 100");
     expect(q2.combinedExpression, "#2").toBe("{country} = 'fr' and {price} < 600");
     expect(matrix.visibleRows.length, "#3").toBe(1);
   });
@@ -284,7 +284,7 @@ describe("QuestionFilterModel: uiState conditions and saved presets", () => {
     (<any>price).inputType = "number";
     survey.pages[0].addElement(matrix);
     survey.setValue("somethingelse", 1);
-    expect(q.getPresetByName("fr").expression, "#3").toBe("{country} = 'gb'");
+    expect(q.getPreset("fr").expression, "#3").toBe("{country} = 'gb'");
     expect(q.combinedExpression, "#4").toBe("{country} = 'de' and {price} > 100");
     expect(matrix.getControlFilter((<any>q).controlFilterKey), "#5: one write with the restored filter")
       .toBe("{country} = 'de' and {price} > 100");
@@ -335,7 +335,7 @@ describe("QuestionFilterModel: saved presets after the host replaces items", () 
     const q = control(survey);
     q.updatePresetFromConditions("kids", "", undefined, "{age} < 10");
     const saved = { kids: { expression: "{age} < 10" } };
-    q.presets = [q.getPresetByName("kids"), q.getPresetByName("adults")];
+    q.presets = [q.getPreset("kids"), q.getPreset("adults")];
     expect(filterState(survey).presets, "#1: the same object, reordered").toEqual(saved);
     const extra = new FilterPreset("extra");
     extra.expression = "{age} > 60";
@@ -356,6 +356,6 @@ describe("QuestionFilterModel: saved presets after the host replaces items", () 
     matrix.addColumn("country");
     survey.pages[0].addElement(matrix);
     survey.setValue("somethingelse", 1);
-    expect(q.getPresetByName("de").expression, "#2: the new preset keeps its own text").toBe("{country} = 'fr'");
+    expect(q.getPreset("de").expression, "#2: the new preset keeps its own text").toBe("{country} = 'fr'");
   });
 });

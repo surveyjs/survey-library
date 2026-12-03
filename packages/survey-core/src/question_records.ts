@@ -872,11 +872,14 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     return this.collectRecordValues((func: (index: number, item: QuestionRecordItem) => void): void => this.forEachViewRecord(visibleOnly, func),
       (index: number, item: QuestionRecordItem, add: (value: any) => void): void => this.addFilteredRecordValue(index, item, add));
   }
-  /* The view in force: the authored filter and every bound Filter Control, combined as a paged read
-     carries them, and the sort. A source that pages and runs the whole view gets exactly this in its
-     next paged read; any other source and local data are read whole while the list runs the view.
-     A peek, so that asking never creates the list: no list means nothing is in force. The sort is new
-     plain objects, never the ones the view and its reads share. */
+  /**
+   * Returns the filter and sort criteria currently in effect for the question's records.
+   *
+   * The `filter` string uses `and` to combine [`filterExpression`](#filterExpression) with all active filters from [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) controls that target this question. The `sort` array contains copies of the current [`sortCriteria`](#sortCriteria) in priority order.
+   *
+   * A paged data source that applies filtering and sorting receives these settings in its read requests.
+   * @returns An object with `filter` and `sort` properties.`.
+   */
   public getDataView(): { filter: string, sort: Array<ISortCriterion> } {
     // It reads the list, not the mirror: the control filters are never mirrored.
     const list = this.dataListValue;
@@ -2505,11 +2508,18 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   /* Whether the rendered column headers sort. The dynamic panel has no headers, so its sort bar is the only
      sort UI; the matrix's showSortBar "auto" shows the bar while this is false or a detail field is offered. */
   public get canSortByHeaders(): boolean { return false; }
-  /* A survey expression over the record values - the same language as visibleIf, with the record
-     fields as its variables. A record that does not satisfy it has no object; the question value
-     keeps every record. An empty string = no filter. It is not rowsVisibleIf / templateVisibleIf:
-     that one is a per-object expression with the object's context and stays the owner-visibility
-     layer. */
+  /**
+   * A pre-filter that records must satisfy to appear in the question's view.
+   *
+   * Default value: `""` (no filtering)
+   *
+   * Use [SurveyJS expression syntax](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to reference fields in the current record. For example, `{price} < 100` matches records with a price below 100.
+   *
+   * The view displays only records that match the filter, but the question's [`value`](#value) retains any nonmatching records it held before filtering.
+   *
+   * When a [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) control targets this question, this pre-filter is combined with the control's active filters using `and`. Use [`getDataView().filter`](#getDataView) to read the combined expression. Assign an empty string to `filterExpression` if you want to clear the pre-filter.
+   * @see getDataView
+   */
   public get filterExpression(): string { return this.paging.filterExpression; }
   public set filterExpression(val: string) { this.paging.filterExpression = val; }
   /* The entrance a Filter Control bound to this question writes through. It is not filterExpression
@@ -3375,8 +3385,9 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      question follows the survey.
      The conditions walk (runCondition) writes at once: a write inside the survey's pass starts no cycle of its own,
      and the item handlers it fires (onMatrixCellValueChanged) may read the survey's value and assign it back.
-     A write that clears an answered question of an object goes at once too (answerClearScope): the survey checks that
-     question for required while it writes. */
+     A write that clears an answered question of an object goes at once too (answerClearScope) when the survey
+     validates on it (isValidatedOnValueChange): the survey checks that question for required, and only that question
+     of the object, while it writes. */
   private dataWriteScope: Scope = new Scope();
   private owedWriteScope: Scope = new Scope();
   private answerClearScope: ValueScope<boolean> = new ValueScope<boolean>(false);
@@ -3399,6 +3410,13 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     // (options.reason) when every owed write was one.
     const isOnExpression = this.isSurveySettingValueOnExpression();
     this.owedDataWrite = { isOnExpression: isOnExpression && (!this.owedDataWrite || this.owedDataWrite.isOnExpression) };
+  }
+  /* The survey validates this question when its value is written (SurveyModel.validateOnValueChanging and
+     validateQuestionOnValueChanged): in the checkErrorsMode that check on a value change, or while it shows errors. */
+  private isValidatedOnValueChange(): boolean {
+    const survey = this.validationCallbacks;
+    if (!survey) return false;
+    return survey.isValidateOnValueChanged || survey.isValidateOnValueChanging || this.getAllErrors().length > 0;
   }
   private writeOwedValueToData(): void {
     const owed = this.owedDataWrite;
@@ -4096,8 +4114,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     });
     let record: any;
     // A question that clears its answer is checked for required on a value change while it writes
-    // (isAnsweredBeforeValueChange): that write goes to the survey at once (setValueToData).
-    const isAnswerCleared = !!question && question.isAnsweredBeforeValueChange && (isDeleting || Helpers.isValueEmpty(val));
+    // (isAnsweredBeforeValueChange): that write goes to the survey at once (setValueToData) when the survey
+    // validates on it. Otherwise it is owed like the operation's other writes.
+    const isAnswerCleared = !!question && question.isAnsweredBeforeValueChange && (isDeleting || Helpers.isValueEmpty(val)) &&
+      this.dataWriteScope.isActive && this.isValidatedOnValueChange();
     this.answerClearScope.run(isAnswerCleared, (): void => this.writeRecords((): void => {
       this.dataList.batch((): void => {
         this.ensureItemRecord(recordIndex);
@@ -4691,7 +4711,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   public abstract get questions(): Array<Question>;
   public runTriggers(name: string, value: any, keys?: any): void {
     if (!name && !keys) return;
-    this.questions.forEach(q => q.runTriggers(name, value, keys));
+    this.questions.forEach(q => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
   }
   /* The questions of a panel item are the panel's, nested panels included, in the order
      PanelModel.onAnyValueChanged reaches them through its elements. */

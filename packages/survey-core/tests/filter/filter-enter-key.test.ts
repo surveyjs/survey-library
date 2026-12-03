@@ -88,7 +88,7 @@ describe("Filter: Enter in a text box applies", () => {
     enter(box, "Seniors");
     expect(closed, "#2").toBe(1);
     expect(q.presets.filter(p => p.title === "Seniors").length, "#3").toBe(1);
-    expect(q.getPresetByName(q.selectedPreset).title, "#4").toBe("Seniors");
+    expect(q.getPreset(q.selectedPreset).title, "#4").toBe("Seniors");
     popup.dispose();
   });
   test("the Filters dialog: a field's text box applies the dialog, as its main button does", () => {

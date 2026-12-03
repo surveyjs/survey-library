@@ -25,7 +25,7 @@ describe("Filter Control: ARIA", () => {
     const modal = q.createFilterModal();
     const chip = (name: string): Action => <Action>modal.presetsToolbar.getActionById("sv-filter-modal-preset-" + name);
     expect([chip("adults").ariaRole, chip("adults").ariaChecked, chip("kids").ariaChecked], "#1").toEqual(["checkbox", false, true]);
-    modal.togglePreset(q.getPresetByName("adults"));
+    modal.togglePreset(q.getPreset("adults"));
     expect([chip("adults").ariaChecked, chip("kids").ariaChecked], "#2").toEqual([true, false]);
     modal.dispose();
   });

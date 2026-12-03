@@ -1712,6 +1712,36 @@ describe("Panel", () => {
       settings.lazyRowsRenderingStartRow = prevStartRowInLazyRendering;
     }
   });
+  test("row.isNeedRender: an element added in design mode renders its row, even if it joins a lazy row", () => {
+    const survey = new SurveyModel();
+    survey.lazyRenderEnabled = true;
+    survey.setDesignMode(true);
+    survey.fromJSON({
+      elements: [
+        { type: "text", name: "q1" },
+        { type: "text", name: "q2" },
+        { type: "text", name: "q3" },
+        { type: "text", name: "q4" },
+        { type: "text", name: "q5" }
+      ]
+    });
+    const page = survey.pages[0];
+    expect(page.rows.length).toBe(5);
+    expect(page.rows[4].isNeedRender, "rows[4] is lazy").toBe(false);
+    expect(page.rows[3].isNeedRender, "rows[3] is lazy").toBe(false);
+
+    const q6 = new QuestionTextModel("q6");
+    q6.startWithNewLine = false;
+    page.addElement(q6);
+    expect(page.rows.length, "q6 joins the last row").toBe(5);
+    expect(page.findRowByElement(q6)).toBe(page.rows[4]);
+    expect(page.rows[4].isNeedRender, "the row with the added element is rendered").toBe(true);
+
+    const q7 = new QuestionTextModel("q7");
+    page.addElement(q7, 4);
+    expect(page.findRowByElement(q7).isNeedRender, "a new row for the added element is rendered").toBe(true);
+    expect(page.rows[3].isNeedRender, "other lazy rows are not touched").toBe(false);
+  });
   test("row.visibleElements make it reactive", () => {
     const page = new PageModel();
     page.addNewQuestion("text", "q1");
@@ -4847,5 +4877,75 @@ describe("A panel computes its visibility once when the survey loads", () => {
     survey.fromJSON(flipJson(undefined, "onHiddenContainer"));
     expect(visibility(survey.getPanelByName("P")), "P after load").toBe("P:false/false");
     expect(survey.data, "data after load").toEqual({});
+  });
+});
+describe("PanelModelBase.getQuestionsByValueName", () => {
+  const createSurvey = (): SurveyModel => new SurveyModel({
+    elements: [
+      { type: "text", name: "q1" },
+      { type: "panel", name: "p", elements: [{ type: "text", name: "q2" }, { type: "text", name: "Q2b", valueName: "v" }] },
+      { type: "text", name: "q3", valueName: "V" }
+    ]
+  });
+  test("finds questions by value name, also in nested panels, exactly or in any letter case", () => {
+    const survey = createSurvey();
+    const page = survey.pages[0];
+    const q2 = survey.getQuestionByName("q2");
+    const q2b = survey.getQuestionByName("Q2b");
+    const q3 = survey.getQuestionByName("q3");
+    expect(page.getQuestionsByValueName("q2"), "q2").toEqual([q2]);
+    expect(page.getQuestionsByValueName("Q2"), "Q2, exact").toEqual([]);
+    expect(page.getQuestionsByValueName("Q2", true), "Q2, any case").toEqual([q2]);
+    expect(page.getQuestionsByValueName("v"), "v, exact").toEqual([q2b]);
+    expect(page.getQuestionsByValueName("v", true), "v, any case: in the order of the questions").toEqual([q2b, q3]);
+    expect(page.getQuestionsByValueName("Q2b", true), "the name of a question with a value name").toEqual([]);
+    expect(page.getQuestionsByValueName("constructor", true), "constructor").toEqual([]);
+    const res = page.getQuestionsByValueName("v", true);
+    res.pop();
+    expect(page.getQuestionsByValueName("v", true), "the result is a copy").toEqual([q2b, q3]);
+  });
+  test("follows a rename, a value name set and cleared, and a name set from empty", () => {
+    const survey = createSurvey();
+    const page = survey.pages[0];
+    const panel = <PanelModel>page.getElementByName("p");
+    const q1 = survey.getQuestionByName("q1");
+    const q2 = survey.getQuestionByName("q2");
+    expect(page.getQuestionsByValueName("q1"), "q1 before").toEqual([q1]);
+    q1.name = "q9";
+    expect(page.getQuestionsByValueName("q1"), "q1 after the rename").toEqual([]);
+    expect(page.getQuestionsByValueName("q9"), "q9 after the rename").toEqual([q1]);
+    expect(panel.getQuestionsByValueName("q2"), "q2 in the panel").toEqual([q2]);
+    q2.valueName = "w";
+    expect(panel.getQuestionsByValueName("q2"), "q2 after its value name is set").toEqual([]);
+    expect(page.getQuestionsByValueName("w"), "w on the page").toEqual([q2]);
+    q2.valueName = "";
+    expect(page.getQuestionsByValueName("q2"), "q2 after its value name is cleared").toEqual([q2]);
+    const q4 = new QuestionTextModel("");
+    panel.addElement(q4);
+    expect(page.getQuestionsByValueName("q4"), "q4 before its name is set").toEqual([]);
+    q4.name = "q4";
+    expect(page.getQuestionsByValueName("q4"), "q4 after its name is set").toEqual([q4]);
+    panel.removeElement(q4);
+    expect(page.getQuestionsByValueName("q4"), "q4 after it is removed").toEqual([]);
+  });
+  test("follows a rename without a survey", () => {
+    const panel = new PanelModel("p");
+    const q = new QuestionTextModel("q1");
+    panel.addElement(q);
+    expect(panel.getQuestionsByValueName("q1"), "q1").toEqual([q]);
+    q.name = "q2";
+    expect(panel.getQuestionsByValueName("q2"), "q2").toEqual([q]);
+    expect(panel.getQuestionsByValueName("q1"), "q1 after the rename").toEqual([]);
+  });
+  test("a dynamic panel item finds a question renamed inside it", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "paneldynamic", name: "dp", panelCount: 1, templateElements: [{ type: "text", name: "a" }] }]
+    });
+    const panel = (<any>survey.getQuestionByName("dp")).panels[0];
+    const q = panel.getQuestionByName("a");
+    expect(panel.getQuestionsByValueName("a"), "a").toEqual([q]);
+    q.name = "b";
+    expect(panel.getQuestionsByValueName("b"), "b").toEqual([q]);
+    expect(panel.getQuestionsByValueName("a"), "a after the rename").toEqual([]);
   });
 });

@@ -377,6 +377,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     if (!!this.getQuestionWithChoicesCore(q) || !!this.getQuestionWithArrayValue(q)) {
       (<any>q).removeDependedQuestion(this);
     }
+    this.selectChoicesCache = undefined;
     const dist = this.commentAreaModelValues;
     if (!!dist) {
       Object.keys(dist).forEach((key) => { dist[key].dispose(); });
@@ -482,6 +483,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     return new TextContextProcessor(item).processText(commentPlaceholder, true);
   }
   protected resetDependedQuestion(): void {
+    this.selectChoicesCache = undefined;
     this.choicesFromQuestion = "";
   }
   public get otherId(): string {
@@ -1973,8 +1975,40 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     if (this.carryForwardQuestionType !== "array") return false;
     return this.getArrayQuestionProjection(question) === prev;
   }
+  /* The copies of a select source's choices are kept while the source shows the same items with the same
+     values (and, in "selected"/"unselected" mode, has the same value). The source's visibleChoices is one
+     array filled in place, so the key is its items, not the array. A notification from the source
+     (updateDependedQuestion) marks the copies stale: they are made again, but each new copy equal to an old
+     one is replaced by the old one, so visibleChoices and activeChoices keep the same objects and the item
+     state (isEnabled, isVisible) written on them is not lost. */
+  private selectChoicesCache: {
+    source: QuestionSelectBase, items: Array<ItemValue>, values: Array<any>, mode: string, showOther: boolean,
+    value?: any, otherValue?: string, copies: Array<ItemValue>, isStale?: boolean,
+  };
   private getChoicesFromSelectQuestion(question: QuestionSelectBase): Array<ItemValue> {
     if (this.isInDesignMode) return [];
+    const cache = this.selectChoicesCache;
+    const mode = this.choicesFromQuestionMode;
+    const byValue = mode === "selected" || mode === "unselected";
+    const items = question.visibleChoices;
+    if (!!cache && !cache.isStale && cache.source === question && cache.mode === mode && cache.showOther === this.showOtherItem &&
+      cache.items.length === items.length && items.every((item, i) => item === cache.items[i] && item.value === cache.values[i]) &&
+      (!byValue || Helpers.isTwoValueEquals(cache.value, question.value) && cache.otherValue === question.otherValue)) {
+      return cache.copies;
+    }
+    const copies = this.copyChoicesFromSelectQuestion(question);
+    if (!!cache) {
+      for (let i = 0; i < copies.length; i++) {
+        const old = ItemValue.getItemByValue(cache.copies, copies[i].value);
+        if (!!old && old.equals(copies[i])) copies[i] = old;
+      }
+    }
+    this.selectChoicesCache = { source: question, items: [].concat(items), values: items.map(item => item.value), mode: mode,
+      showOther: this.showOtherItem, value: byValue ? Helpers.getUnbindValue(question.value) : undefined,
+      otherValue: byValue ? question.otherValue : undefined, copies: copies };
+    return copies;
+  }
+  private copyChoicesFromSelectQuestion(question: QuestionSelectBase): Array<ItemValue> {
     const res: Array<ItemValue> = [];
     var isSelected =
       this.choicesFromQuestionMode == "selected"
@@ -2432,6 +2466,9 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     this.choicesDependedQuestionsUpdateScope.run(() => this.updateDependedQuestions());
   }
   protected updateDependedQuestion(): void {
+    if (!!this.selectChoicesCache) {
+      this.selectChoicesCache.isStale = true;
+    }
     if (this.isArrayChoicesSourceUnchanged()) return;
     this.onVisibleChoicesChanged();
     this.clearIncorrectOwnValue();

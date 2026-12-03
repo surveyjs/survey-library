@@ -3730,8 +3730,10 @@ export class SurveyModel extends SurveyElementCore
       }
     }
     this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(locStrKeys));
-    // Called from code that runs inside a conditions pass (a custom function): ask for one more pass
+    // Called from code that runs inside a conditions pass (a custom function): ask for one more pass,
+    // over the names whose stored value changed
     if (this.isRunningConditions) {
+      changedKeys.forEach((key: string): void => this.addValueChangedKey(key, locStrKeys[key]));
       this.isValueChangedOnRunningCondition = true;
     } else {
       this.runConditions();
@@ -3860,8 +3862,9 @@ export class SurveyModel extends SurveyElementCore
       });
       assignment.isUpdatingQuestions = false;
       this.runConditions();
-      // Again after the conditions pass: a select with showOtherItem whose choices did not hold the loaded value on the
-      // first sync (choicesFromQuestion synced before its source) gets that choice, not "other" text (added for #4323)
+      // Again after the conditions pass, which can change what a loaded value is read against: a select with
+      // showOtherItem gets a choice its choicesFromQuestion source holds or shows only now, not "other" text (#4323),
+      // and a slider checks the value against the min and max its expressions give
       this.updateAllQuestionsValue(clearData);
       // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
       // isSettingData() is true, as they did when they ran at the write.
@@ -4978,7 +4981,7 @@ export class SurveyModel extends SurveyElementCore
       this.performNextAfterValidation(q);
       return true;
     }
-    const res = this.validateElements([q], true, false, (hasErrors: boolean) => {
+    const res = this.validateElements([q], true, this.autoFocusFirstError, (hasErrors: boolean) => {
       if (!hasErrors) {
         this.performNextAfterValidation(q);
       }
@@ -5165,13 +5168,14 @@ export class SurveyModel extends SurveyElementCore
     this.pages.forEach(page => page.verifyDataCore(context));
   }
   // The root keys clearIncorrectValues(true) keeps: a question found by valueName, a comment or a
-  // totals key of such a question, a calculated value that is a part of the result.
+  // totals key of such a question, a calculated value that is a part of the result. Also the key of a value
+  // computed on complete: a calculated value's write deletes the key, and a flagged value writes at completion only.
   private isKnownRootKey(key: string): boolean {
     if (!!this.getQuestionByValueName(key)) return true;
     if (this.isCorrectValueWithPostPrefix(key, settings.commentSuffix) ||
       this.isCorrectValueWithPostPrefix(key, settings.matrix.totalsSuffix)) return true;
     const calcValue = this.getCalculatedValueByName(key);
-    return !!calcValue && calcValue.includeIntoResult;
+    return !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
   }
   // The expressionResultMismatch diagnostic. Despite the name it is not limited to expressions:
   // every difference between the response and survey.data after loading is something the model did
@@ -5949,10 +5953,22 @@ export class SurveyModel extends SurveyElementCore
         this.isCompleted = true;
         this.cancelPreview();
         this.clearUnusedValues();
+        this.runOnCompleteCalculations();
         this.saveDataOnComplete(isCompleteOnTrigger, completeTrigger);
         this.setCookie();
       } else {
         this.isCompleted = false;
+      }
+    });
+  }
+  // Runs the calculated values flagged calculateOnComplete and writes their results. The completion calls it
+  // after the invisible values are cleared, so onComplete and sendResult see them. An application that sends
+  // survey.data before completion (partial saves) calls it first to have them in the data; such a call does
+  // not clear the invisible values. The write is silent: it runs no conditions and fires no onVariableChanged.
+  public runOnCompleteCalculations(): void {
+    CalculatedValue.runOnComplete(this.calculatedValues, this.getFilteredProperties(), (name: string, value: any) => {
+      if (!isProtoKey(name.toLowerCase())) {
+        this.setVariableCore(name, value);
       }
     });
   }
@@ -7660,7 +7676,7 @@ export class SurveyModel extends SurveyElementCore
       // ('other' choice workflows), so include the related name into the changed keys
       const relatedValue = this.getValue(relatedName);
       triggerKeys[relatedName] = { newValue: relatedValue, oldValue: relatedValue };
-      this.ensureValueChangedKeys().setKey(relatedName, relatedValue);
+      this.addValueChangedKey(relatedName, relatedValue);
     }
     this.runConditionOnValueChanged(name, newValue);
     this.checkTriggers(triggerKeys, false, false, false, relatedName || name);
@@ -7690,17 +7706,23 @@ export class SurveyModel extends SurveyElementCore
   public runExpressions(): void {
     this.runConditions();
   }
-  private runConditions() {
+  // rerunKeys: the names the previous pass changed; a rerun with them skips what none of them reach
+  private runConditions(rerunKeys?: ChangedKeys) {
     if (
       this.isCompleted && !this.isRunningConditionsOnComplete ||
       this.isEndLoadingFromJson === "processing" ||
       this.isRunningConditions
     )
       return;
+    this.rerunKeys = rerunKeys;
+    this.passChangedKeys = undefined;
     // The work queued during the run waits for the run to end, also when user code inside it throws.
     try {
       this.runningConditionsScope.run(() => this.runConditionsCore(this.getFilteredProperties()));
     } finally {
+      this.rerunKeys = undefined;
+      const passChangedKeys = this.passChangedKeys;
+      this.passChangedKeys = undefined;
       if (
         this.isValueChangedOnRunningCondition &&
         this.conditionRunnerCounter <
@@ -7708,7 +7730,7 @@ export class SurveyModel extends SurveyElementCore
       ) {
         this.isValueChangedOnRunningCondition = false;
         this.conditionRunnerCounter++;
-        this.runConditions();
+        this.runConditions(passChangedKeys);
       } else {
         this.isValueChangedOnRunningCondition = false;
         this.conditionRunnerCounter = 0;
@@ -7737,18 +7759,39 @@ export class SurveyModel extends SurveyElementCore
     }
     return this.valueChangedKeys;
   }
+  // A rerun pass repeats only what the previous pass's changes reach: every changed name is seen by
+  // every expression at least once after it changed (in the pass that changed it, or in the next one).
+  // The first pass of a cycle runs everything (a full pass) or by the cycle's names (a value change).
+  private rerunKeys: ChangedKeys;
+  // The names changed in the running pass: the keys of the rerun it requests
+  private passChangedKeys: ChangedKeys;
+  // Every name a change adds goes here: the cycle's names (the question triggers read them after the
+  // cycle), and while a pass runs, that pass's names and the running rerun's keys
+  private addValueChangedKey(name: string, value: any): void {
+    this.ensureValueChangedKeys().setKey(name, value);
+    if (!this.isRunningConditions) return;
+    if (!this.passChangedKeys) {
+      this.passChangedKeys = new ChangedKeys({}, this.getVariableNamesInfo());
+    }
+    this.passChangedKeys.setKey(name, value);
+    if (!!this.rerunKeys) {
+      this.rerunKeys.setKey(name, value);
+    }
+  }
   private conditionOnValueChangedScope = new Scope();
   private get isRunningConditionOnValueChanged(): boolean {
     return this.conditionOnValueChangedScope.isActive;
   }
   // The pass's changed names for the expressions that skip a run when none of their names changed.
   // undefined runs everything: outside a value-change pass, and while onExpressionRunning has a subscriber.
+  // A rerun pass (of a full pass too) gets the names the previous pass changed.
   // The triggers check their own keys and are not affected by either rule.
   public getValueChangedKeys(): ChangedKeys {
-    if (!this.isRunningConditionOnValueChanged) return undefined;
     // An onExpressionRunning subscriber can rewrite expressions on the fly, so static
     // dependency analysis of the original expressions is unreliable - run everything
     if (!this.onExpressionRunning.isEmpty) return undefined;
+    if (!!this.rerunKeys) return this.rerunKeys;
+    if (!this.isRunningConditionOnValueChanged) return undefined;
     return this.valueChangedKeys;
   }
   // The skip check's parsed variable names (ChangedKeys.isAnyChanged), shared by every runner and trigger
@@ -7777,9 +7820,8 @@ export class SurveyModel extends SurveyElementCore
         this.changesOnComplete.names[key] = values[key];
       }
     }
-    const changedKeys = this.ensureValueChangedKeys();
     for (const key in values) {
-      changedKeys.setKey(key, values[key]);
+      this.addValueChangedKey(key, values[key]);
     }
     if (this.isRunningConditions) {
       // At load, a calculated value's own write in the loop over the calculated values requests no

@@ -1140,6 +1140,19 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.value).toEqual(["2026-11-10", "2026-11-15"]);
   });
 
+  test("Closing the popup keeps a range start typed before it opened", () => {
+    const q = createQuestion({ range: true });
+    q.startInputValue = "11/05/2026";
+    q.togglePopup();
+    q.togglePopup();
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.isEmpty()).toBe(true);
+    expect(q.startInputValue).toBe("11/05/2026");
+    expect(q.endInputValue).toBe("mm/dd/yyyy");
+    q.endInputValue = "11/12/2026";
+    expect(q.value).toEqual(["2026-11-05", "2026-11-12"]);
+  });
+
   test("Opening the popup with an edited start draft takes it as rangeStart", () => {
     const q = createQuestion({ range: true });
     q.startInputValue = "02/14/2027";

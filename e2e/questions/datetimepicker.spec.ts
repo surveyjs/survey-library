@@ -316,8 +316,9 @@ frameworks.forEach((framework) => {
       await calendarDay(page, "5", undefined, todayMonthKey).click();
 
       // With no preview the start is a one-day range, so it is drawn as range-single.
+      // The fields stay empty until Apply.
       await expect(calendarDay(page, "5", undefined, todayMonthKey)).toHaveClass(/sv-calendar__day--range-single/);
-      await expect(dateInput(page).nth(0)).toHaveValue("11/05/2026");
+      await expect(dateInput(page).nth(0)).toHaveValue("");
       await expect(dateInput(page).nth(1)).toHaveValue("");
       await expect(popupContainer(page)).toBeVisible();
       expect(await getDateValue(page)).toBeUndefined();
@@ -643,7 +644,7 @@ frameworks.forEach((framework) => {
       expect(await getDateValue(page)).toEqual(["2026-11-05", "2026-11-12"]);
 
       await calendarDay(page, "5", undefined, todayMonthKey).click();
-      await expect(dateInput(page).nth(0)).toHaveValue("11/05/2026");
+      await expect(dateInput(page).nth(0)).toHaveValue("");
       await expect(dateInput(page).nth(1)).toHaveValue("");
       await expect(popupContainer(page)).toBeVisible();
       await sheet.locator(".sv-popup__body-footer").getByRole("button", { name: "Apply" }).click();
@@ -749,8 +750,9 @@ frameworks.forEach((framework) => {
       expect(previous.x).toBeGreaterThan(next.x);
 
       await calendarDay(page, "9").click();
-      expect(await getDateValue(page)).toBe("2026-11-09");
+      expect(await getDateValue(page)).toBeFalsy();
       await popupContainer(page).locator(".sv-popup__body-footer button").click();
+      expect(await getDateValue(page)).toBe("2026-11-09");
       await expect(popupContainer(page)).not.toBeVisible();
     });
   });

@@ -47,6 +47,10 @@ export class QuestionDateTimePickerModel extends Question {
   private tabClosesPopup: boolean;
   private committedTimeValue: { single?: string, start?: string, end?: string } = {};
   private discardPopupDraft: boolean;
+  // Text already in the fields when the popup opened. Closing without Apply restores it,
+  // so a typed draft is kept and a day picked in the popup is dropped.
+  private openedInputDraft: { single?: string, start?: string, end?: string };
+  private openedQuestionValue: any;
   private editorButtonsValue: { [field: string]: ActionContainer } = {};
 
   constructor(name: string) {
@@ -344,6 +348,12 @@ export class QuestionDateTimePickerModel extends Question {
         if (!!this.survey)this.processPopupVisiblilityChanged(this.popupModelValue, options.isVisible);
         if (options.isVisible) {
           this.discardPopupDraft = true;
+          this.openedInputDraft = {
+            single: this._inputValue,
+            start: this._startInputValue,
+            end: this._endInputValue
+          };
+          this.openedQuestionValue = Array.isArray(this.value) ? this.value.slice() : this.value;
           this.updateMobileMode();
           if (this.isTime || this.isDateTime)this.updateTimeList(true);
           if (!this.isTime) {
@@ -355,7 +365,7 @@ export class QuestionDateTimePickerModel extends Question {
           this.timeListValue.list.resetFocusedItem();
         }
         if (!options.isVisible && this.discardPopupDraft) {
-          this.updateInputValue();
+          this.restoreOpenedInputDraft();
           this.updateCalendarValue();
         }
         this.forEachEditorButtons((container) => {
@@ -840,6 +850,23 @@ export class QuestionDateTimePickerModel extends Question {
     this.setValueFromInput(value, true);
     this.updateCalendarValue(viewISODate);
     this.updateEditorButtons();
+    this.updateTimeList();
+  }
+  private restoreOpenedInputDraft(): void {
+    if (!this.openedInputDraft || !Helpers.isTwoValueEquals(this.value, this.openedQuestionValue)) {
+      this.updateInputValue();
+      return;
+    }
+    this.rememberCommittedTimes();
+    this._inputValue = this.openedInputDraft.single;
+    this._startInputValue = this.openedInputDraft.start;
+    this._endInputValue = this.openedInputDraft.end;
+    if (this.maskInputAdapters.length > 0) {
+      const texts = this.range ? [this._startInputValue, this._endInputValue] : [this._inputValue];
+      this.maskInputAdapters.forEach((adapter, index) => {
+        adapter.updateInputElementValue(this.getInputISODate(texts[index]));
+      });
+    }
     this.updateTimeList();
   }
   private updateInputValue(): void {

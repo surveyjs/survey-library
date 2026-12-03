@@ -374,7 +374,7 @@ Serializer.addClass(
     { name: "!name", isUnique: true },
     "expression:expression",
     "includeIntoResult:boolean",
-    { name: "calculateOnComplete:boolean", visible: false },
+    { name: "calculateOnComplete:boolean", dependsOn: "includeIntoResult", visible: false },
   ],
   function() {
     return new CalculatedValue();

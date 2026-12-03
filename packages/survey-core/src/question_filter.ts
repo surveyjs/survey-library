@@ -357,7 +357,9 @@ export class QuestionFilterModel extends QuestionNonValue {
    *
    * When both [`filterExpression`](#filterExpression) and [`searchExpression`](#searchExpression) are present, the control wraps each in parentheses and joins them with `and`. Returns an empty string (`""`) when both are empty.
    *
-   * For a standalone Filter control, use this expression to filter records in your application.
+   * The target question can have its own [`filterExpression`](https://surveyjs.io/form-library/documentation/api-reference/questionrecordsmodel#filterExpression) pre-filter. In this case, the pre-filter is joined with this control's `combinedExpression` using `and`. Use [`getDataView().filter`](https://surveyjs.io/form-library/documentation/api-reference/questionrecordsmodel#getDataView) on the target question to access the full expression.
+   *
+   * For a standalone Filter control, use `combinedExpression` to filter records in your application.
    * @readonly
    */
   public get combinedExpression(): string { return this.getPropertyValue("combinedExpression", ""); }

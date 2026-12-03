@@ -1103,6 +1103,35 @@ describe("Dropdown question", () => {
     expect(itemsSettings.items.length).toBe(25);
   });
 
+  test("lazy loading keeps loaded choices when the next page arrives", () => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "dropdown",
+        name: "q1",
+        choicesLazyLoadEnabled: true
+      }]
+    });
+    const opts = new Array<any>();
+    survey.onChoicesLazyLoad.add((_, options) => { opts.push(options); });
+    const question = <QuestionDropdownModel>survey.getAllQuestions()[0];
+    const listModel = question.popupModel.contentComponentData.model as ListModel;
+    question.dropdownListModel.popupModel.show();
+    doneCallback(opts[0]);
+    const firstPage = question.choices.slice();
+    const firstIds = firstPage.map(item => item.uniqueId);
+
+    listModel.loadingIndicatorVisibilityObserver(true);
+    doneCallback(opts[1]);
+
+    expect(question.choices.length).toBe(50);
+    expect(question.choices.slice(0, 25)).toEqual(firstPage);
+    expect(question.choices.slice(0, 25).map(item => item.uniqueId)).toEqual(firstIds);
+    expect(question.choices[25].value).toBe(26);
+    expect(question.choices[49].value).toBe(50);
+    expect(listModel.renderedActions.slice(0, 25).map(item => item.uniqueId)).toEqual(firstIds);
+    expect(listModel.renderedActions[50].id).toBe("loadingIndicator");
+  });
+
   test("selectedItem until all data is loaded", () => {
     const survey = new SurveyModel({
       elements: [{

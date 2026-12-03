@@ -109,10 +109,24 @@ export class DropdownListModel extends Base {
     this.itemsSettings.items = [];
   }
   private setItems(items: Array<any>, totalCount: number) {
+    const append = this.itemsSettings.items.length > 0;
     this.itemsSettings.items = [].concat(this.itemsSettings.items, items);
     this.itemsSettings.totalCount = totalCount;
     this.listModel.isAllDataLoaded = this.choicesLazyLoadEnabled && this.itemsSettings.items.length == this.itemsSettings.totalCount;
-    this.question.choices = this.itemsSettings.items;
+    this.applyLoadedChoices(items, append);
+  }
+  // A later page is appended. Assigning the whole list would build new choice items for the rows
+  // already on screen. The list keys those rows by the choice item, and the loading row keeps its
+  // key, so the new page is inserted above it and the scroll position jumps to keep it in view.
+  private applyLoadedChoices(items: Array<any>, append: boolean): void {
+    const question = <QuestionSelectBase>this.question;
+    if (!append) {
+      question.choices = this.itemsSettings.items;
+      return;
+    }
+    const loaded = items.map(item => item instanceof ItemValue ? item : question.createItemValue(item));
+    if (loaded.length === 0) return;
+    question.choices.splice(question.choices.length, 0, ...loaded);
   }
   private _loadQuestionChoices(callbackAfterItemsLoaded?: () => void) {
     const _filterString = this.filterString;

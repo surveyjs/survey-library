@@ -335,18 +335,20 @@ export var urduSurveyStrings = {
   conditionOperatorGreaterorequal: "زیادہ یا مساوی",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "کم یا برابر",
-  // [Auto-translated] "Save"
-  filterSave: "محفوظ کریں",
-  // [Auto-translated] "Filters"
-  filterFilters: "فلٹرز",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "فلٹرز: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "تمام فلٹرز",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "تمام فلٹرز: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "فلٹرز",
   // [Auto-translated] "Search"
   filterSearchLabel: "تلاش کریں",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "{0} کے حساب سے تلاش کریں",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} یا {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}، یا {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "مزید دکھائیں",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var urduSurveyStrings = {
   filterClearAll: "سب صاف کریں",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "صاف {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "پری سیٹ",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "فلٹر پری سیٹس",
   // [Auto-translated] "Save as..."
   filterSaveAs: "محفوظ کریں جسے...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "محفوظ کریں",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "\"{0}\" شامل کریں...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "پری سیٹس",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "فلٹر پری سیٹس",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "{0} آئٹمز دکھائیں",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "1 آئٹم دکھائیں",
   // [Auto-translated] "Show results"
   filterShowResults: "نتائج دکھائیں",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "نیا پری سیٹ",
-  // [Auto-translated] "Name"
-  filterPresetName: "نام",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "شامل ہے",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "نیا فلٹر پری سیٹ",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "پری سیٹ نام",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "فلٹر کرنے کے لیے فیلڈز",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "فلٹر اظہار",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "ایک پری سیٹ نام درج کریں۔",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "اس نام کا ایک پری سیٹ پہلے سے موجود ہے۔",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "کم از کم ایک شرط شامل کریں۔",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "فلٹر کرنے کے لیے کم از کم ایک فیلڈ منتخب کریں۔",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "ایک اظہار داخل کریں۔",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "اظہار درست نہیں ہے۔",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "اظہار کے طور پر ترمیم کریں",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "ٹیگ باکس کے طور پر ترمیم کریں",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "ایکسپریشن استعمال کریں",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "فیلڈز منتخب کریں",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "یہاں ایک اظہار ٹائپ کریں...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "پری سیٹ میں ترمیم کریں",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "فلٹر پری سیٹ میں ترمیم کریں",
   // [Auto-translated] "Delete"
   filterDeletePreset: "حذف کریں",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var urduSurveyStrings = {
   filterPresetExpression: "{0} اظہار",
   // [Auto-translated] "Edit..."
   filterEditExpression: "ترمیم...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "فلٹرز میں تلاش کریں",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "فلٹرز اور پری سیٹس میں تلاش کریں",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "کچھ نہیں ملا، مختلف کی ورڈز آزما کر دیکھیں",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "AI کے ساتھ پری سیٹ بنائیں",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "AI کے ذریعے فلٹر تیار کریں",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "AI کے ساتھ پری سیٹ میں ترمیم کریں",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "مثال کے طور پر، \"جرمنی سے کافی اور چائے\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "تخلیق کریں",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "وہ فلٹر بیان کریں جو آپ چاہتے ہیں...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "فلٹر تیار کریں",
   // [Auto-translated] "Edit"
   filterAiEdit: "ترمیم کریں",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "تخلیق...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "جنریٹنگ...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "ایڈیٹنگ...",
   // [Auto-translated] "AI could not make a filter. Try again."

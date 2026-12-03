@@ -461,7 +461,7 @@ export class QuestionTextModel extends QuestionTextBase {
         value = this.maskInstance.getUnmaskedValue(val);
         if (value === undefined || value === null || value === "") {
           keepEnteredText = true;
-          // An erased input is the respondent's clear that data.keepEmptyValues keeps as "".
+          // An erased input is the respondent's clear that keepEmptyValues keeps as "".
           // An incomplete entry has no value.
           value = this.isKeepingEmptyValues() && this.isMaskInputErased(val) ? "" : undefined;
         } else {
@@ -1107,9 +1107,6 @@ Serializer.addClass(
       default: "text",
       choices: settings.questions.inputTypes,
     },
-    // The question's own, with inputType added to dependsOn: a filter field's operators follow it
-    // (a number offers "greater", a text "contains").
-    { name: "filterOperators:string[]", dependsOn: ["allowFiltering", "inputType"] },
     {
       name: "inputSize:number", alternativeName: "size", minValue: 0, dependsOn: "inputType",
       visibleIf: function(obj: any) {

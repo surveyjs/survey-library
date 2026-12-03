@@ -337,18 +337,20 @@ export var haitianCreoleStrings = {
   conditionOperatorGreaterorequal: "Pi gran oswa egal a",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Pi piti oswa egal a",
-  // [Auto-translated] "Save"
-  filterSave: "Sove",
-  // [Auto-translated] "Filters"
-  filterFilters: "Filtè",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Filtè: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Tout Filtè yo",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Tout Filtè: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Filtè",
   // [Auto-translated] "Search"
   filterSearchLabel: "Rechèch",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Chèche pa {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} oswa {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, oswa {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Montre plis",
   // [Auto-translated] "Show Less"
@@ -357,44 +359,48 @@ export var haitianCreoleStrings = {
   filterClearAll: "Efase Tout",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Klè {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Predefini",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Predefini Filtè",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Sove kòm...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Sove",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Ajoute \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Predefini",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Predefini Filtè",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Montre {0} atik yo",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Montre 1 atik",
   // [Auto-translated] "Show results"
   filterShowResults: "Montre rezilta yo",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Nouvo Preset",
-  // [Auto-translated] "Name"
-  filterPresetName: "Fe-apel",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Gen ladan",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nouvo Predefinisyon Filtè",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Non predefini",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Chan pou filtre pa yo",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Ekspresyon filtè",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Antre yon non predefini.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Yon preset ak non sa a deja egziste.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Ajoute omwen yon kondisyon.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Chwazi omwen yon chan pou filtre pa li.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Antre yon ekspresyon.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Ekspresyon an pa valab.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Modifye kòm Ekspresyon",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Modifye kòm Tagbox",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Itilize yon Ekspresyon",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Chwazi Champs",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Tape yon ekspresyon isit la...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Modifye Predefini",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Modifye Predefini Filtè a",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Efase",
   // [Auto-translated] "Add New..."
@@ -405,22 +411,22 @@ export var haitianCreoleStrings = {
   filterPresetExpression: "{0} Ekspresyon",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Edit...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Chèche nan Filtè yo",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Rechèch nan filtè ak predefini",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Pa jwenn anyen, eseye diferan mo kle",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Kreye preset ak AI",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Jenere yon filtè ak AI",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Modifye preset ak AI",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Pa egzanp, \"Kafe & Te soti Almay\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Kreye",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Dekri filtè ou vle a...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Jenere Filtè",
   // [Auto-translated] "Edit"
   filterAiEdit: "Edit",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Kreyasyon...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Ap jenere...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Edite...",
   // [Auto-translated] "AI could not make a filter. Try again."

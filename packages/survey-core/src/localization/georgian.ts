@@ -335,18 +335,20 @@ export var georgianSurveyStrings = {
   conditionOperatorGreaterorequal: "მეტია ან ტოლია",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "ნაკლები ან ტოლია",
-  // [Auto-translated] "Save"
-  filterSave: "შენახვა",
-  // [Auto-translated] "Filters"
-  filterFilters: "ფილტრები",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "ფილტრები: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "ყველა ფილტრი",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "ყველა ფილტრი: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "ფილტრები",
   // [Auto-translated] "Search"
   filterSearchLabel: "ძებნა",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "ძებნა {0} მიხედვით",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} თუ {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, ან {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "მეტის ჩვენება",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var georgianSurveyStrings = {
   filterClearAll: "წაშლა",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "სუფთა {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "წინასწარ განსაზღვრული პარამეტრები",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "ფილტრის პრესეტები",
   // [Auto-translated] "Save as..."
   filterSaveAs: "შეინახეთ როგორც...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "შენახვა",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "დაამატეთ \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "პრესეტები",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "ფილტრის პრესეტები",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "{0} ელემენტის ჩვენება",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "აჩვენე 1 ნივთი",
   // [Auto-translated] "Show results"
   filterShowResults: "შედეგების ჩვენება",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "ახალი პრესეტი",
-  // [Auto-translated] "Name"
-  filterPresetName: "სახელი",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "შეიცავს",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "ახალი ფილტრის პრესეტი",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "პრესეტის სახელი",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "ველები, რომლითაც უნდა ფილტრირდეს",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "ფილტრის გამოსახულება",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "შეიყვანეთ წინასწარ განსაზღვრული სახელი.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "ამ სახელით წინასწარ განსაზღვრული პარამეტრი უკვე არსებობს.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "დაამატეთ მინიმუმ ერთი პირობა.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "აირჩიეთ მინიმუმ ერთი ველი ფილტრაციისთვის.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "შეიყვანეთ გამოსახულება.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "გამოთქმა არ არის ვალიდური.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "რედაქტირება როგორც გამოსახულება",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "რედაქტირება ტეგბოქსის სახით",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "გამოიყენეთ გამოსახულება",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "აირჩიეთ ველები",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "შეიყვანეთ გამოსახულება აქ...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "პრესეტის რედაქტირება",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "ფილტრის პრესეტის რედაქტირება",
   // [Auto-translated] "Delete"
   filterDeletePreset: "წაშლა",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var georgianSurveyStrings = {
   filterPresetExpression: "{0} გამოხატულება",
   // [Auto-translated] "Edit..."
   filterEditExpression: "რედაქტირება...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "ძებნა ფილტრებში",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "ძებნა ფილტრებსა და პრესეტებში",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "არაფერი ვიპოვეთ, სცადეთ სხვადასხვა საკვანძო სიტყვები",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "შექმენით წინასწარ განსაზღვრული პარამეტრები AI-ით",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "შექმენით ფილტრი AI-ით",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "პრესეტის რედაქტირება AI-ით",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "მაგალითად, \"ყავა და ჩაი გერმანიიდან\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "შექმნა",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "აღწერეთ ფილტრი, რომელიც გსურთ...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "ფილტრის გენერირება",
   // [Auto-translated] "Edit"
   filterAiEdit: "რედაქტირება",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "შექმნა...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "გენერაცია...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "რედაქტირება...",
   // [Auto-translated] "AI could not make a filter. Try again."

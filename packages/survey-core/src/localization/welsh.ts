@@ -335,18 +335,20 @@ export var welshSurveyStrings = {
   conditionOperatorGreaterorequal: "Yn fwy na neu'n hafal i",
   // [Auto-translated] "Less than or equal to"
   conditionOperatorLessorequal: "Llai na neu'n hafal i",
-  // [Auto-translated] "Save"
-  filterSave: "Cadw",
-  // [Auto-translated] "Filters"
-  filterFilters: "Hidlwyr",
-  // [Auto-translated] "Filters: {0}"
-  filterFiltersCount: "Hidlwyr: {0}",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Pob hidlydd",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Pob hidlydd: {0}",
   // [Auto-translated] "Filters"
   filterDialogTitle: "Hidlwyr",
   // [Auto-translated] "Search"
   filterSearchLabel: "Chwilio",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Chwilio yn ôl {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} neu {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, neu {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "Dangos Mwy",
   // [Auto-translated] "Show Less"
@@ -355,44 +357,48 @@ export var welshSurveyStrings = {
   filterClearAll: "Clirio popeth",
   // [Auto-translated] "Clear {0}"
   filterClearChip: "Clir {0}",
-  // [Auto-translated] "Preset"
-  filterPreset: "Rhagosodiad",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Rhagosodiadau hidlo",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Cadw fel...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Cadw",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Ychwanegwch \"{0}\"...",
-  // [Auto-translated] "Presets"
-  filterPresetsTitle: "Rhagosodiadau",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Rhagosodiadau hidlo",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "Dangos {0} eitemau",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "Dangos 1 eitem",
   // [Auto-translated] "Show results"
   filterShowResults: "Dangos canlyniadau",
-  // [Auto-translated] "New Preset"
-  filterAddPresetTitle: "Rhagosodiad Newydd",
-  // [Auto-translated] "Name"
-  filterPresetName: "Enw",
-  // [Auto-translated] "Contains"
-  filterPresetContains: "Yn cynnwys",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Rhagosodiad Hidlo Newydd",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Enw rhagosodedig",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Meysydd i'w hidlo yn ôl",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Mynegiad hidlo",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Rhowch enw rhagosodedig.",
   // [Auto-translated] "A preset with this name already exists."
   filterPresetTitleExists: "Mae rhagosodiad gyda'r enw hwn eisoes yn bodoli.",
-  // [Auto-translated] "Add at least one condition."
-  filterPresetNoConditions: "Ychwanegwch o leiaf un amod.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Dewiswch o leiaf un maes i hidlo yn ei ôl.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Rhowch fynegiad.",
   // [Auto-translated] "The expression is not valid."
   filterPresetInvalidExpression: "Nid yw'r mynegiad yn ddilys.",
-  // [Auto-translated] "Edit as Expression"
-  filterEditAsText: "Golygu fel mynegiant",
-  // [Auto-translated] "Edit as Tagbox"
-  filterEditAsFields: "Golygu fel Tagbox",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Defnyddio Mynegiad",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Dewis Meysydd",
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Teipiwch ymadrodd yma...",
-  // [Auto-translated] "Edit Preset"
-  filterEditPreset: "Golygu Rhagosodiad",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Golygu rhagosodiad hidlo",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Dileu",
   // [Auto-translated] "Add New..."
@@ -403,22 +409,22 @@ export var welshSurveyStrings = {
   filterPresetExpression: "{0} Mynegiant",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Golygu...",
-  // [Auto-translated] "Search in Filters"
-  filterSearchInFilters: "Chwilio mewn hidlwyr",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Chwilio mewn hidlwyr a rhagosodiadau",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Dim byd wedi'i ganfod, rhowch gynnig ar allweddeiriau gwahanol",
-  // [Auto-translated] "Create preset with AI"
-  filterAiPromptNew: "Creu rhagosodiad gydag AI",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Cynhyrchu hidlydd gydag AI",
   // [Auto-translated] "Edit preset with AI"
   filterAiPromptEdit: "Golygu rhagosodiad gydag AI",
-  // [Auto-translated] "For example, “Coffee & Tea from Germany”"
-  filterAiPromptPlaceholder: "Er enghraifft, \"Coffi a Te o'r Almaen\"",
-  // [Auto-translated] "Create"
-  filterAiCreate: "Creu",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Disgrifiwch yr hidlydd rydych chi ei eisiau...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Cynhyrchu Hidlydd",
   // [Auto-translated] "Edit"
   filterAiEdit: "Golygu",
-  // [Auto-translated] "Creating..."
-  filterAiCreating: "Creu...",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Yn cynhyrchu...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Golygu...",
   // [Auto-translated] "AI could not make a filter. Try again."

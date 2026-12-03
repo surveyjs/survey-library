@@ -1,6 +1,6 @@
 # SurveyJS survey JSON: an authoring guide
 
-Generated from survey-core 3.2.7 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
+Generated from survey-core 3.2.9 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
 
 ## Output rules
 
@@ -15,7 +15,7 @@ When you are asked for a survey, reply with **one JSON object and nothing else**
 - Give every question a `name` that is unique in the document; it is the key in the result data.
 - An expression may only reference the `name` of a question that exists in the document.
 
-Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.2.7/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
+Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.2.9/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
 
 ## The shape of a survey
 
@@ -243,7 +243,6 @@ A base class for all questions. Required: `name`.
 | `clearIfInvisible` | `default, none, onComplete, onHidden, onHiddenContainer` | `"default"` | Specifies when to clear the question value if the question becomes invisible. |
 | `descriptionLocation` | `default, underInput, underTitle, hidden` | `"default"` | Specifies where to display a question description. |
 | `errorLocation` | `default, top, bottom` | `"default"` | Specifies the error message position. |
-| `filterOperators` | `empty, notempty, equal, notequal, contains, notcontains, anyof, noneof, allof, greater, less, greaterorequal, lessorequal` |  |  |
 | `indent` | `0, 1, 2, 3` | `0` | Increases or decreases an indent of survey element content from the left edge. |
 | `readOnlyMode` | `default, readonly, view` | `"default"` | Specifies how the survey element is displayed when it is read-only. |
 | `state` | `default, collapsed, expanded` | `"default"` | Gets and sets the survey element's expand state. |
@@ -268,7 +267,6 @@ A base class for all questions. Required: `name`.
 | `valueName` | `string` |  | Specifies an object property that should store the question value. |
 | `visible` | `boolean` | `true` | Gets or sets question visibility. |
 | `width` | `string` |  | Sets survey element width in CSS values. |
-| `allowFiltering` | `boolean` | `true` |  |
 | `bindings` | `string` |  |  |
 
 ### `selectbase`
@@ -475,19 +473,25 @@ A class that describes the File Upload question type. Inherits the properties of
 
 ### `filter`
 
-Inherits the properties of `nonvalue`.
+The Filter control lets respondents narrow down the rows or panels displayed by another question. Inherits the properties of `nonvalue`.
+
+[API](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel.md) · [Demo](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list)
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `items` | `array` of `filteritem` |  |  |
-| `allowAddItems` | `boolean` | `true` |  |
-| `allowAdvancedMode` | `boolean` | `true` |  |
-| `allowFastMode` | `boolean` | `true` |  |
-| `allowMultipleItems` | `boolean` | `true` |  |
-| `defaultItem` | `string` |  |  |
-| `searchFields` | `string` |  |  |
-| `showSearch` | `boolean` | `false` |  |
-| `source` | `string` |  |  |
+| `fields` | `array` of `filterfield` |  | An array of filter field configuration objects in display order. |
+| `presets` | `array` of `filterpreset` |  | An array of filter preset objects. |
+| `allowAddPresets` | `boolean` | `false` | Specifies whether users can create filter presets or save the current filter as a preset. |
+| `allowDeletePresets` | `boolean` | `false` | Specifies whether users can delete survey-defined filter presets. |
+| `allowEditPresets` | `boolean` | `false` | Specifies whether users can edit survey-defined filter presets. |
+| `defaultPreset` | `string` |  | The name of the filter preset from `presets` that the Filter control applies at startup. |
+| `searchFields` | `array` |  | An array that specifies which filter fields to search. |
+| `searchPlaceholder` *(loc)* | `string` |  | The localizable placeholder text displayed when the search bar is empty. |
+| `showAllFiltersButton` | `boolean` | `true` | Specifies whether the Filter control displays the **All Filters** button. |
+| `showPresets` | `boolean` | `true` | Specifies whether users can see and apply filter presets in the Filter control. |
+| `showQuickFilters` | `boolean` | `true` | Specifies whether the Filter control displays quick filter chips. |
+| `showSearchBar` | `boolean` | `true` | Specifies whether the Filter control displays a search bar for finding records. |
+| `targetQuestion` | `string` |  | The name of the question whose rows or panels the Filter control narrows down. |
 
 ```json
 {
@@ -997,7 +1001,7 @@ A class that describes the Single-Line Input question type, which is used to cre
 | `inputType` | `color, date, datetime-local, email, month, number, password, range, tel, text, time, url, week` | `"text"` | A value passed on to the `type` attribute of the underlying `<input>` element. |
 | `maskType` | `none, pattern, datetime, numeric, currency` | `"none"` | Specifies the type of a mask applied to the input. |
 | `textUpdateMode` | `default, onBlur, onTyping` | `"default"` | Specifies when to update the question value. |
-| `dataList` *(loc)* | `string` |  | An array of predefined options from which users can select. |
+| `dataList` *(loc)* | `array` |  | An array of predefined options from which users can select. |
 | `inputSize` | `number` |  | A value passed on to the `size` attribute of the underlying `<input>` element. |
 | `max` | `string` |  | A value passed on to the `max` attribute of the underlying `<input>` element. |
 | `maxErrorText` *(loc)* | `string` |  | An error message to display when the entered value exceeds the maximum accepted value. |
@@ -1505,23 +1509,30 @@ Configures access to a RESTful service that returns choices for Checkbox, Dropdo
 
 ### `filterfield`
 
-Required: `name`.
+An entry in a Filter control's field list. Required: `name`.
+
+[API](https://surveyjs.io/form-library/documentation/api-reference/filterfield.md)
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | `string` |  | Unique. |
+| `name` | `string` |  | A unique name that identifies this field within the Filter control. Unique. |
+| `operators` | `empty, notempty, equal, notequal, contains, notcontains, anyof, noneof, allof, greater, less, greaterorequal, lessorequal` |  | An array of operator names that determines which operators users can choose when filtering by this field. |
+| `showInQuickFilters` | `boolean` | `true` | Specifies whether this field appears as a quick filter. |
+| `title` *(loc)* | `string` |  | The localizable label users see for this field in the Filter control. |
 
-### `filteritem`
+### `filterpreset`
 
-Required: `name`.
+A saved filter that users can select in the Filter control. Required: `name`.
+
+[API](https://surveyjs.io/form-library/documentation/api-reference/filterpreset.md)
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | `string` |  | Unique. |
-| `allowDelete` | `boolean` | `true` |  |
-| `allowEdit` | `boolean` | `true` |  |
-| `expression` | `string` |  |  |
-| `title` *(loc)* | `string` |  |  |
+| `name` | `string` |  | A unique name that identifies this preset within the Filter control. Unique. |
+| `allowDelete` | `boolean` |  | Specifies whether users can delete this survey-defined preset. |
+| `allowEdit` | `boolean` |  | Specifies whether users can edit this survey-defined preset. |
+| `expression` | `string` |  | The filter expression that determines which records match this preset. |
+| `title` *(loc)* | `string` |  | The localizable label users see for this preset in the Filter control. |
 
 ### `htmlconditionitem`
 
@@ -1587,7 +1598,6 @@ An auxiliary class that describes a column in a Multi-Select Matrix or Dynamic M
 | `visibleIf` | `expression` |  | A Boolean expression. |
 | `cellType` | `default, dropdown, checkbox, radiogroup, tagbox, text, comment, boolean, expression, rating, slider` | `"default"` | Specifies the type of column cells. |
 | `colCount` | `-1, 0, 1, 2, 3, 4` | `-1` | Gets or sets the number of columns used to arrange choice options. |
-| `filterOperators` | `empty, notempty, equal, notequal, contains, notcontains, anyof, noneof, allof, greater, less, greaterorequal, lessorequal` |  |  |
 | `totalAlignment` | `auto, left, center, right` | `"auto"` | An alignment for calculated total values. |
 | `totalCurrency` | `AED, AFN, ALL, AMD, ANG, AOA, ARS, AUD, AWG, AZN, BAM, BBD, BDT, BGN, BHD, BIF, BMD, BND, BOB, BOV, BRL, BSD, BTN, BWP, BYN, BZD, CAD, CDF, CHE, CHF, CHW, CLF, CLP, CNY, COP, COU, CRC, CUC, CUP, CVE, CZK, DJF, DKK, DOP, DZD, EGP, ERN, ETB, EUR, FJD, FKP, GBP, GEL, GHS, GIP, GMD, GNF, GTQ, GYD, HKD, HNL, HRK, HTG, HUF, IDR, ILS, INR, IQD, IRR, ISK, JMD, JOD, JPY, KES, KGS, KHR, KMF, KPW, KRW, KWD, KYD, KZT, LAK, LBP, LKR, LRD, LSL, LYD, MAD, MDL, MGA, MKD, MMK, MNT, MOP, MRO, MUR, MVR, MWK, MXN, MXV, MYR, MZN, NAD, NGN, NIO, NOK, NPR, NZD, OMR, PAB, PEN, PGK, PHP, PKR, PLN, PYG, QAR, RON, RSD, RUB, RWF, SAR, SBD, SCR, SDG, SEK, SGD, SHP, SLL, SOS, SRD, SSP, STD, SVC, SYP, SZL, THB, TJS, TMT, TND, TOP, TRY, TTD, TWD, TZS, UAH, UGX, USD, USN, UYI, UYU, UZS, VEF, VND, VUV, WST, XAF, XAG, XAU, XBA, XBB, XBC, XBD, XCD, XDR, XOF, XPD, XPF, XPT, XSU, XTS, XUA, XXX, YER, ZAR, ZMW, ZWL` | `"USD"` | Specifies a currency used to display calculated total values. |
 | `totalDisplayStyle` | `none, decimal, currency, percent` | `"none"` | A format for calculated total values. |
@@ -1604,7 +1614,6 @@ An auxiliary class that describes a column in a Multi-Select Matrix or Dynamic M
 | `totalFormat` *(loc)* | `string` |  | A string pattern used to display column totals. |
 | `visible` | `boolean` | `true` | Gets or sets column visibility. |
 | `width` | `string` |  | Gets or sets column width in CSS values. |
-| `allowFiltering` | `boolean` | `true` |  |
 | `totalMaximumFractionDigits` | `number` | `-1` |  |
 | `totalMinimumFractionDigits` | `number` | `-1` |  |
 

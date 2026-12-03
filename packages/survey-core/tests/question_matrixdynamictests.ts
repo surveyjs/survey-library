@@ -3743,34 +3743,38 @@ describe("Survey_QuestionMatrixDynamic", () => {
       return params[0] || rowCount;
     }
     FunctionFactory.Instance.register("newIndexFor", newIndexFor);
-    var survey = new SurveyModel({
-      elements: [
-        {
-          type: "matrixdynamic",
-          name: "foo",
-          columns: [
-            {
-              name: "bar",
-              cellType: "text",
-            },
-            {
-              name: "id",
-              cellType: "expression",
-              expression: "newIndexFor({row.id})",
-            },
-          ],
-          rowCount: 1,
-        },
-      ],
-    });
-    var question = <QuestionMatrixDynamicModel>survey.getQuestionByName("foo");
-    var visibleRows = question.visibleRows;
-    var counter = 0;
-    survey.onValueChanged.add(function (sender, options) {
-      counter++;
-    });
-    question.addRow();
-    expect(counter, "onValueChanged has been called").toBe(1);
+    try {
+      var survey = new SurveyModel({
+        elements: [
+          {
+            type: "matrixdynamic",
+            name: "foo",
+            columns: [
+              {
+                name: "bar",
+                cellType: "text",
+              },
+              {
+                name: "id",
+                cellType: "expression",
+                expression: "newIndexFor({row.id})",
+              },
+            ],
+            rowCount: 1,
+          },
+        ],
+      });
+      var question = <QuestionMatrixDynamicModel>survey.getQuestionByName("foo");
+      var visibleRows = question.visibleRows;
+      var counter = 0;
+      survey.onValueChanged.add(function (sender, options) {
+        counter++;
+      });
+      question.addRow();
+      expect(counter, "onValueChanged has been called").toBe(1);
+    } finally {
+      FunctionFactory.Instance.unregister("newIndexFor");
+    }
   });
   test("survey.onMatrixRenderRemoveButton", () => {
     var survey = new SurveyModel({
@@ -7637,6 +7641,54 @@ describe("Survey_QuestionMatrixDynamic", () => {
     table.rows[3].cells[2].question.value = "Item1";
     expect(table.rows[0].visible).toBe(false);
     expect(table.rows[2].visible).toBe(false);
+  });
+
+  test("An error row uses the data row position modifier", () => {
+    const survey = new SurveyModel({
+      questionErrorLocation: "bottom",
+      elements: [{
+        type: "matrixdynamic", name: "matrix", rowCount: 2, alternateRows: true,
+        columns: [{ name: "col1", isRequired: true }]
+      }]
+    });
+    const table = (<QuestionMatrixDynamicModel>survey.getQuestionByName("matrix")).renderedTable;
+    expect(table.rows[0].className).not.toContain("sd-table__row--data-with-error-below");
+    survey.tryComplete();
+    expect(table.rows[0].className).toContain("sd-table__row--data-with-error-below");
+    expect(table.rows[1].className).toContain("sd-table__row--error-below");
+    expect(table.rows[1].className).toContain("sd-table__row--alternate");
+    expect(table.rows[2].className).toContain("sd-table__row--data-with-error-below");
+    expect(table.rows[3].className).not.toContain("sd-table__row--alternate");
+
+    const top = new SurveyModel({
+      questionErrorLocation: "top",
+      elements: [{
+        type: "matrixdynamic", name: "matrix", rowCount: 1, alternateRows: true,
+        columns: [{ name: "col1", isRequired: true }]
+      }]
+    });
+    const topTable = (<QuestionMatrixDynamicModel>top.getQuestionByName("matrix")).renderedTable;
+    top.tryComplete();
+    expect(topTable.rows[1].className).toContain("sd-table__row--data-with-error-above");
+    expect(topTable.rows[0].className).toContain("sd-table__row--error-above");
+    expect(topTable.rows[0].className).toContain("sd-table__row--alternate");
+  });
+  test("No row is marked as alternate when alternateRows is off", () => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "matrixdynamic", name: "matrix", rowCount: 3,
+        columns: [{ name: "col1" }]
+      }]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+    const alternateRows = () => matrix.renderedTable.rows
+      .filter(row => !row.isErrorsRow && !row.isDetailRow)
+      .map(row => row.className.indexOf("sd-table__row--alternate") > -1);
+    expect(alternateRows(), "no stripes by default").toEqual([false, false, false]);
+    matrix.alternateRows = true;
+    expect(alternateRows(), "every other row").toEqual([true, false, true]);
+    matrix.alternateRows = false;
+    expect(alternateRows(), "the stripes are gone").toEqual([false, false, false]);
   });
 
   test("Errors: matrixdynamic", () => {
@@ -12757,5 +12809,27 @@ describe("Dynamic Matrix: the plain data of an other answer is the stored answer
   });
   test("without the expression the plain value is the same", () => {
     expect(create(false).matrix.getPlainData().value).toEqual(create(true).matrix.getPlainData().value);
+  });
+});
+describe("Rows created inside a conditions pass run their cell conditions", () => {
+  test("rowCountExpression adds rows on a value change that their cell conditions do not read", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "text", name: "n" },
+        { type: "matrixdynamic", name: "m", rowCount: 0, rowCountExpression: "{n}", columns: [
+          { name: "c1", cellType: "text", enableIf: "{x} = 2" },
+          { name: "c2", cellType: "text", requiredIf: "{x} = 1" }
+        ] }
+      ]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    expect(matrix.visibleRows.length, "no rows at the start").toBe(0);
+    survey.setValue("x", 1);
+    survey.setValue("n", 2);
+    const rows = matrix.visibleRows;
+    expect(rows.length, "rowCount").toBe(2);
+    expect(rows.map(row => row.getQuestionByColumnName("c1").isReadOnly), "c1 is read-only").toEqual([true, true]);
+    expect(rows.map(row => row.getQuestionByColumnName("c2").isRequired), "c2 is required").toEqual([true, true]);
   });
 });

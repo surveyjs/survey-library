@@ -42,7 +42,7 @@ import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
 import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
 import { setOldTheme } from "./oldTheme";
 import { SurveyError } from "../src/survey-error";
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
 describe("Survey_Questions", () => {
   settings.autoAdvanceDelay = 0;
 
@@ -2099,24 +2099,31 @@ describe("Survey_Questions", () => {
     expect(qComment["isReadOnlyRenderDiv"](), "1. Comment - isReadOnlyRenderDiv false").toBe(false);
     expect(qText["isReadOnlyRenderDiv"](), "1. Text - isReadOnlyRenderDiv false").toBe(false);
 
-    settings.readOnlyCommentRenderMode = "div";
+    const savedCommentRenderMode = settings.readOnlyCommentRenderMode;
+    const savedTextRenderMode = settings.readOnlyTextRenderMode;
+    try {
+      settings.readOnlyCommentRenderMode = "div";
 
-    expect(qComment["isReadOnlyRenderDiv"](), "2. Comment - isReadOnlyRenderDiv true").toBe(true);
-    expect(qText["isReadOnlyRenderDiv"](), "3. Text - isReadOnlyRenderDiv false").toBe(false);
+      expect(qComment["isReadOnlyRenderDiv"](), "2. Comment - isReadOnlyRenderDiv true").toBe(true);
+      expect(qText["isReadOnlyRenderDiv"](), "3. Text - isReadOnlyRenderDiv false").toBe(false);
 
-    settings.readOnlyTextRenderMode = "div";
-    expect(qComment["isReadOnlyRenderDiv"](), "3. Comment - isReadOnlyRenderDiv true").toBe(true);
+      settings.readOnlyTextRenderMode = "div";
+      expect(qComment["isReadOnlyRenderDiv"](), "3. Comment - isReadOnlyRenderDiv true").toBe(true);
 
-    expect(qText["isReadOnlyRenderDiv"](), "3. Text - isReadOnlyRenderDiv true").toBe(true);
+      expect(qText["isReadOnlyRenderDiv"](), "3. Text - isReadOnlyRenderDiv true").toBe(true);
 
-    settings.readOnlyCommentRenderMode = "textarea";
-    expect(qComment["isReadOnlyRenderDiv"](), "4. Comment - isReadOnlyRenderDiv false").toBe(false);
-    expect(qText["isReadOnlyRenderDiv"](), "4. Text - isReadOnlyRenderDiv true").toBe(true);
+      settings.readOnlyCommentRenderMode = "textarea";
+      expect(qComment["isReadOnlyRenderDiv"](), "4. Comment - isReadOnlyRenderDiv false").toBe(false);
+      expect(qText["isReadOnlyRenderDiv"](), "4. Text - isReadOnlyRenderDiv true").toBe(true);
 
-    settings.readOnlyCommentRenderMode = "div";
-    survey.readOnly = false;
-    expect(qComment["isReadOnlyRenderDiv"](), "5. Comment - isReadOnlyRenderDiv false").toBe(false);
-    expect(qText["isReadOnlyRenderDiv"](), "5. Text - isReadOnlyRenderDiv false").toBe(false);
+      settings.readOnlyCommentRenderMode = "div";
+      survey.readOnly = false;
+      expect(qComment["isReadOnlyRenderDiv"](), "5. Comment - isReadOnlyRenderDiv false").toBe(false);
+      expect(qText["isReadOnlyRenderDiv"](), "5. Text - isReadOnlyRenderDiv false").toBe(false);
+    } finally {
+      settings.readOnlyCommentRenderMode = savedCommentRenderMode;
+      settings.readOnlyTextRenderMode = savedTextRenderMode;
+    }
   });
 
   test("runCondition on adding element into survey", () => {
@@ -3770,23 +3777,28 @@ describe("Survey_Questions", () => {
   });
 
   test("QuestionText min/max properties and global setting", () => {
-    settings.minDate = "1900-01-01";
-    settings.maxDate = "2100-01-01";
-    var survey = new SurveyModel({
-      elements: [
-        { type: "text", inputType: "date", name: "q1", min: "2020-01-01" },
-        { type: "text", inputType: "date", name: "q2", max: "2030-01-01" },
-      ],
-    });
-    var q1 = <QuestionTextModel>survey.getQuestionByName("q1");
-    var q2 = <QuestionTextModel>survey.getQuestionByName("q2");
+    const savedMinDate = settings.minDate;
+    const savedMaxDate = settings.maxDate;
+    try {
+      settings.minDate = "1900-01-01";
+      settings.maxDate = "2100-01-01";
+      var survey = new SurveyModel({
+        elements: [
+          { type: "text", inputType: "date", name: "q1", min: "2020-01-01" },
+          { type: "text", inputType: "date", name: "q2", max: "2030-01-01" },
+        ],
+      });
+      var q1 = <QuestionTextModel>survey.getQuestionByName("q1");
+      var q2 = <QuestionTextModel>survey.getQuestionByName("q2");
 
-    expect(q1.renderedMin).toBe("2020-01-01");
-    expect(q1.renderedMax).toBe("2100-01-01");
-    expect(q2.renderedMin).toBe("1900-01-01");
-    expect(q2.renderedMax).toBe("2030-01-01");
-    settings.minDate = "";
-    settings.maxDate = "";
+      expect(q1.renderedMin).toBe("2020-01-01");
+      expect(q1.renderedMax).toBe("2100-01-01");
+      expect(q2.renderedMin).toBe("1900-01-01");
+      expect(q2.renderedMax).toBe("2030-01-01");
+    } finally {
+      settings.minDate = savedMinDate;
+      settings.maxDate = savedMaxDate;
+    }
   });
   test("QuestionText min/max properties for date-time and browser errors, bug#10561", () => {
     const survey = new SurveyModel({
@@ -3926,7 +3938,8 @@ describe("Survey_Questions", () => {
       survey.setValue("b", 1);
       expect(callCount, "b is not used").toBe(0);
       survey.setValue("a", 4);
-      expect(callCount, "a is used").toBe(2);
+      // The rerun that q's new value requests is keyed by q only
+      expect(callCount, "a is used").toBe(1);
       expect(q.value, "q follows a").toBe(4);
     } finally {
       FunctionFactory.Instance.unregister("countCalls");
@@ -4019,6 +4032,64 @@ describe("Survey_Questions", () => {
     expect(q.isEmpty(), "hidden and cleared").toBe(true);
     survey.setValue("b", 2);
     expect(q.value, "shown again").toBe(2);
+  });
+  test("defaultValueExpression of a question hidden with clearInvisibleValues: onHidden waits until the question is visible", () => {
+    const survey = new SurveyModel({
+      clearInvisibleValues: "onHidden",
+      elements: [
+        { type: "text", name: "a" },
+        { type: "text", name: "b" },
+        { type: "text", name: "q", defaultValueExpression: "{a} + 1", visibleIf: "{b} != 1" }
+      ]
+    });
+    const q = survey.getQuestionByName("q");
+    survey.setValue("b", 1);
+    survey.setValue("a", 1);
+    expect(q.isVisible, "#1: hidden").toBe(false);
+    expect(q.isEmpty(), "#2: no value while hidden").toBe(true);
+    expect(survey.getValue("q"), "#3: no survey value while hidden").toBeUndefined();
+    survey.setValue("b", 2);
+    expect(q.value, "#4: the expression applies once visible").toBe(2);
+  });
+  test("defaultValueExpression set at runtime on a question without one follows the values it uses", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "a" },
+        { type: "text", name: "b" },
+        { type: "text", name: "q" }
+      ]
+    });
+    const q = survey.getQuestionByName("q");
+    survey.setValue("a", 1);
+    expect(q.isEmpty(), "#1: no expression, no value").toBe(true);
+    q.defaultValueExpression = "{a} + 1";
+    expect(q.value, "#2: applies at once").toBe(2);
+    survey.setValue("a", 5);
+    expect(q.value, "#3: follows a on the next pass").toBe(6);
+  });
+  test("a value change does not read isClearValueOnHidden for a question without a defaultValueExpression", () => {
+    const survey = new SurveyModel({
+      clearInvisibleValues: "onHidden",
+      elements: [
+        { type: "text", name: "a" },
+        { type: "text", name: "b" },
+        { type: "text", name: "q", defaultValueExpression: "{a} + 1" }
+      ]
+    });
+    const readers: Array<string> = [];
+    const descriptor = Object.getOwnPropertyDescriptor(Question.prototype, "isClearValueOnHidden");
+    const spy = vi.spyOn(<any>Question.prototype, "isClearValueOnHidden", "get").mockImplementation(function (this: Question) {
+      readers.push(this.name);
+      return descriptor.get.call(this);
+    });
+    try {
+      survey.setValue("a", 1);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(survey.getValue("q"), "#1: the expression applies").toBe(2);
+    expect(readers.indexOf("q") > -1, "#2: the question with an expression is checked").toBe(true);
+    expect(readers.filter(name => name !== "q"), "#3: the questions without one are not").toEqual([]);
   });
   test("defaultValueExpression with a custom function that reads another survey value by itself is stale while settings.expressionQuestionTrackDependencies is true (a change from the earlier behaviour)", () => {
     FunctionFactory.Instance.register("readOther", function (this: any) {
@@ -4153,7 +4224,7 @@ describe("Survey_Questions", () => {
       });
       callCount = 0;
       survey.data = { a: 3, b: 1 };
-      expect(callCount, "survey.data").toBe(3);
+      expect(callCount, "survey.data: the full pass, then a rerun keyed by the names it changed").toBe(2);
       expect(survey.getValue("q"), "q after survey.data").toBe(3);
       callCount = 0;
       survey.runExpressions();

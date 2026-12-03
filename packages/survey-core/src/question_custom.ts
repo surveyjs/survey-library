@@ -770,7 +770,9 @@ export abstract class QuestionCustomModelBase extends Question
     return !!this.data ? this.data.getFilteredProperties() : {};
   }
   findQuestionByName(name: string): IQuestion {
-    return !!this.data ? this.data.findQuestionByName(name) : null;
+    // The template question of a matrix column has no data, its matrix (parentQuestion) has
+    const data = this.data || this.parentQuestion?.data;
+    return !!data ? data.findQuestionByName(name) : null;
   }
   //IPanel
   addElement(element: IElement, index: number) { }
@@ -799,9 +801,6 @@ export abstract class QuestionCustomModelBase extends Question
   }
   indexOf(el: IElement): number {
     return -1;
-  }
-  ensureRowsVisibility(): void {
-    // do nothing
   }
   validateContainerOnly(): void {
     // do nothing

@@ -8,7 +8,9 @@ import {
   Serializer,
 } from "./jsonobject";
 import { settings } from "./settings";
-import { ISurveySettings, getSettingsOfSurvey } from "./survey-settings";
+import { ISurveyRuntimeSettings, getRuntimeSettingsOfSurvey } from "./survey-settings";
+import { PropertyDefaultsLayer } from "./survey-property-defaults";
+import { propertyDefaultsState } from "./survey-property-defaults-state";
 import { ItemValue } from "./itemvalue";
 import { IElement, IFindElement, IProgressInfo, ISurvey, ILoadFromJSONOptions, ISaveToJSONOptions } from "./base-interfaces";
 import { ExpressionRunner } from "./expressions/expressionRunner";
@@ -773,7 +775,7 @@ export class Base implements IObjectValueContext {
    */
   public clone(): Base {
     var clonedObj = <Base>Serializer.createClass(this.getType());
-    clonedObj.fromJSON(this.toJSON());
+    clonedObj.fromJSON(this.toJSON(), this.getLoadOptionsForCopy());
     return clonedObj;
   }
   /**
@@ -900,6 +902,15 @@ export class Base implements IObjectValueContext {
     return Helpers.isValueUndefined(value);
   }
   public getDefaultPropertyValue(name: string): any {
+    // A survey's own property defaults. With no live layer anywhere, this is one compare and the old path below.
+    // A value from a layer never reads or writes the class cache below: that cache is shared by every survey.
+    if (propertyDefaultsState.liveLayerCount > 0) {
+      const layer = this.getPropertyDefaultsLayer();
+      if (!!layer) {
+        const layerRes = layer.resolve(this, name);
+        if (layerRes !== PropertyDefaultsLayer.notCovered) return layerRes;
+      }
+    }
     const classInfo = this.getClassMetaData();
     const entry = !!classInfo && !!classInfo["defaultValues"] ? classInfo["defaultValues"].get(name) : undefined;
     if (!!entry) {
@@ -922,6 +933,28 @@ export class Base implements IObjectValueContext {
       }
     }
     return res;
+  }
+  // Set by a JSON load with the propertyDefaults option (JsonObject.toObjectCore)
+  public propertyDefaultsOfLoad: PropertyDefaultsLayer;
+  // The defaults of the survey the object is in; an object not in a survey yet uses the defaults it was loaded with
+  protected getPropertyDefaultsLayer(): PropertyDefaultsLayer {
+    const survey = this.getSurvey();
+    if (!survey) return this.propertyDefaultsOfLoad;
+    return typeof survey.getOwnPropertyDefaults === "function" ? survey.getOwnPropertyDefaults() : undefined;
+  }
+  // The load options for a copy that is added to this object's survey after it loads (a clone, a dynamic panel,
+  // a row's detail panel, a matrix cell): the copy compares its JSON with the survey's defaults while it loads.
+  protected getLoadOptionsForCopy(): ILoadFromJSONOptions {
+    if (propertyDefaultsState.liveLayerCount === 0) return undefined;
+    const propertyDefaults = this.getPropertyDefaultsLayer();
+    return !!propertyDefaults ? { propertyDefaults: propertyDefaults } : undefined;
+  }
+  // The survey's own default of the property for this object, or propertyDefaultNotSet. For serialization: a value
+  // equal to it is the default in this survey and is not written. A column keeps its values on its template question.
+  public getSurveyPropertyDefault(name: string): any {
+    const obj = this.getOriginalByProperty(name);
+    const layer = obj.getPropertyDefaultsLayer();
+    return !!layer ? layer.resolve(obj, name) : PropertyDefaultsLayer.notCovered;
   }
   private isDefaultPropertyValueCacheable(prop: JsonObjectProperty, name: string, res: any): boolean {
     if (prop.isCustom || prop.isLocalizable || !!prop.defaultValueFunc || !!prop.onGetValue || !!prop.className) return false;
@@ -957,6 +990,11 @@ export class Base implements IObjectValueContext {
     } else {
       this.setPropertyValue(name, undefined);
     }
+  }
+  // Resets a localizable string that its getter creates on the first read: until then there is nothing to reset
+  protected resetLocalizableProperty(name: string): void {
+    if (!this.getLocalizableString(name)) return;
+    this.resetPropertyValue(name);
   }
   // The counterpart of a lazy getter (getPropertyValue with calcFunc). A value that was read is calculated
   // again and written only when it differs, so its readers are notified on a real change only, while
@@ -1012,7 +1050,11 @@ export class Base implements IObjectValueContext {
   public getOriginalByProperty(propName: string): Base {
     const obj = this.getOriginalObj();
     if (obj === this) return this;
-    return !!obj.getPropertyByName(propName) ? obj : this;
+    if (!!obj.getPropertyByName(propName)) return obj;
+    // The original object can take the property from its own original object: the template question of a matrix column
+    // with a specialized cell type (questionJSON + inheritBaseProps) gets it from the question it wraps.
+    const res = obj.getOriginalByProperty(propName);
+    return res !== obj ? res : this;
   }
   protected getPropertyValueWithoutDefault(name: string): any {
     const res = this.getPropertyValueCore(this.propertyHash, name);
@@ -1115,7 +1157,10 @@ export class Base implements IObjectValueContext {
     } else {
       if (val !== oldValue) {
         this.setPropertyValueDirectly(name, val);
-        if (!this.isTwoValueEquals(oldValue, val)) {
+        /* A new Base instance is a change. Comparing two Base objects serializes both of them (equalsCore
+           compares toJSON()), and classes not registered in Serializer (Action, PopupModel) serialize to {},
+           so any two of them compared equal. Other values keep the value comparison. */
+        if ((oldValue instanceof Base && val instanceof Base) || !this.isTwoValueEquals(oldValue, val)) {
           this.propertyValueChanged(name, oldValue, val);
         }
       }
@@ -1325,10 +1370,17 @@ export class Base implements IObjectValueContext {
     const expression = this.getPropertyValue(propName);
     if (!expression) return;
     if (!!info.canRun && !info.canRun(this)) return;
-    if (info.useStrictDependencies && this.canSkipRunningExpression(propName)) return;
+    if (info.useStrictDependencies && this.hasRunExpression(propName) && this.canSkipRunningExpression(propName)) return;
     this.runExpressionByProperty(propName, properties, (res) => {
       info.onExecute(this, res);
     });
+  }
+  // An expression this object has not run yet (an element created inside a value-change pass, a changed
+  // expression) is never skipped by the pass keys: its result is still the property default.
+  // The skip check itself creates the hash entry, so "has an entry" does not mean "has run".
+  private hasRunExpression(propName: string): boolean {
+    const info = !!this.runExpressionHash ? this.runExpressionHash[propName] : undefined;
+    return !!info && info.ranExpression === this[propName];
   }
   protected canSkipRunningExpression(propName: string): boolean {
     const keys = this.getValueChangedKeys();
@@ -1402,6 +1454,7 @@ export class Base implements IObjectValueContext {
     const expression = this.getExpressionFromSurvey(propName);
     if (!!expression) {
       const info = this.getExpressionInfoByProperty(propName, expression);
+      info.ranExpression = this[propName];
       const runner = info.runner;
       if (!info.isRunning && (!canRun || canRun(runner))) {
         const doRun = () => runner.runContext(this.getValueGetterContext(), this.getPropertiesCopy(properties, propName));
@@ -1640,8 +1693,9 @@ export class Base implements IObjectValueContext {
     this.locStringAccessed(locStr);
     return locStr?.textOrHtml || "";
   }
-  // A read of a localizable string's value; the value is not in the property hash, so getPropertyValueCore does not see it
-  private locStringAccessed(locStr: LocalizableString): void {
+  // A read of a localizable string's value; the value is not in the property hash, so getPropertyValueCore does not see it.
+  // A getter that reads the string some other way (calculatedText) calls it, or a component that rendered it is not redrawn.
+  protected locStringAccessed(locStr: LocalizableString): void {
     const name = locStr?.name;
     if (!name) return;
     Base.collectDependency(this, name);
@@ -1921,11 +1975,11 @@ export class Base implements IObjectValueContext {
     const tX = typeof x;
     const tY = typeof y;
     const mayCompareStrings = tX === "string" && tY === "string" || tX === "object" && tY === "object" && x !== null && y !== null;
-    return Helpers.checkIfValuesEqual(x, y, { ignoreOrder: false, settings: mayCompareStrings ? this.getSurveySettings() : undefined });
+    return Helpers.checkIfValuesEqual(x, y, { ignoreOrder: false, settings: mayCompareStrings ? this.getSurveyRuntimeSettings() : undefined });
   }
   // The settings of the survey this object belongs to; undefined (the global settings) without one
-  protected getSurveySettings(): ISurveySettings {
-    return getSettingsOfSurvey(this.getSurvey());
+  protected getSurveyRuntimeSettings(): ISurveyRuntimeSettings {
+    return getRuntimeSettingsOfSurvey(this.getSurvey());
   }
   private static copyObject(dst: any, src: any) {
     for (var key in src) {

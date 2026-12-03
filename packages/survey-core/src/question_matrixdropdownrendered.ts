@@ -1319,6 +1319,10 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       var rCell = this.createEditCell(cell, rChoice);
       rCell.item = rChoice;
       rCell.choiceIndex = rChoiceIndex;
+      // The same classes as a choice cell of the horizontal layout (createMutlipleEditCells): they center the choice.
+      if (!!rChoice) {
+        this.setItemCellCssClasses(rCell);
+      }
       res.cells.push(rCell);
       res.addCustomCssCell(rCell);
     }

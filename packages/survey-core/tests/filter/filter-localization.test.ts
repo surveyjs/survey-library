@@ -191,7 +191,7 @@ describe("Filter localization: the Filters dialog", () => {
       expect(modal.showResultsText, "#5").toBe("1 Zeile zeigen");
       modal.resultCount = 12;
       expect(modal.showResultsText, "#6").toBe("12 Zeilen zeigen");
-      modal.togglePreset(q.getPresetByName("adults"));
+      modal.togglePreset(q.getPreset("adults"));
       expect(modal.expressionTitle, "#7").toBe("Ausdruck von Adults");
       host.model.hide();
     } finally {

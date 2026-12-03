@@ -19493,6 +19493,18 @@ describe("Survey", () => {
     expect(model["onScrollCallback"]).toBeFalsy();
     model.onScroll();
   });
+  test("SurveyModel: updateDropdownPopupPositionOnScroll moves an open popup instead of closing it", () => {
+    const model = new SurveyModel({ elements: [{ type: "dropdown", name: "q1", choices: ["Item1", "Item2", "Item3"] }] });
+    model.updateDropdownPopupPositionOnScroll = true;
+    const question = <QuestionDropdownModel>model.getAllQuestions()[0];
+    const popup = question.dropdownListModel.popupModel;
+    popup.toggleVisibility();
+    const recalculate = vi.spyOn(popup, "recalculatePosition");
+    model.onScroll();
+    expect(popup.isVisible, "the popup stays open").toBe(true);
+    expect(recalculate, "the list is measured again").toHaveBeenCalledWith(false, true);
+    expect(model["onScrollCallback"], "the next scroll still moves it").toBeTruthy();
+  });
   test("SurveyModel: a scroll event dispatched by script does not close a popup inside survey", () => {
     const survey = new SurveyModel({ elements: [{ type: "dropdown", name: "q1", choices: ["Item1", "Item2", "Item3"] }] });
     const question = <QuestionDropdownModel>survey.getAllQuestions()[0];

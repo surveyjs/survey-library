@@ -22,6 +22,8 @@ import { scenarioTimeoutMs, resultSchema } from "../manifest.ts";
 const processScript = path.join(runnerRoot, "perf", "core", "scenario-process.ts");
 
 const env = readEnv();
+// The scenario processes run in the checkout root: a relative PERF_STATE_DIR is the caller's, as PERF_RESULT_FILE is.
+if (env.stateDir) process.env.PERF_STATE_DIR = path.resolve(env.stateDir);
 const core = resolveCoreDir();
 const mainFile = path.join(core.dir, "fesm", "survey-core.mjs");
 const german = path.join(core.dir, "fesm", "i18n", "german.mjs");

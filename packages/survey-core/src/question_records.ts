@@ -50,6 +50,8 @@ import { ExpressionRunner, ExpressionRunnerBase } from "./expressions/expression
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { RecordsWalkInputs, readsRecordPositionVariable } from "./records/records-walk-inputs";
 
+// Why a rebuild keeps the objects of the records that stay on the page (QuestionRecordsModel.getKeepItemsReason).
+export type KeepItemsReason = "visibility" | "assignment";
 /* An item of the nested walk of a records question: a matrix row, or a dynamic panel's panel - not its
    QuestionPanelDynamicItem: in design mode the panel shown is the template, which has none. */
 export type NestedWalkItem = QuestionRecordItem | PanelModelBase;
@@ -882,11 +884,14 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     return this.collectRecordValues((func: (index: number, item: QuestionRecordItem) => void): void => this.forEachViewRecord(visibleOnly, func),
       (index: number, item: QuestionRecordItem, add: (value: any) => void): void => this.addFilteredRecordValue(index, item, add));
   }
-  /* The view in force: the authored filter and every bound Filter Control, combined as a paged read
-     carries them, and the sort. A source that pages and runs the whole view gets exactly this in its
-     next paged read; any other source and local data are read whole while the list runs the view.
-     A peek, so that asking never creates the list: no list means nothing is in force. The sort is new
-     plain objects, never the ones the view and its reads share. */
+  /**
+   * Returns the filter and sort criteria currently in effect for the question's records.
+   *
+   * The `filter` string uses `and` to combine [`filterExpression`](#filterExpression) with all active filters from [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) controls that target this question. The `sort` array contains copies of the current [`sortCriteria`](#sortCriteria) in priority order.
+   *
+   * A paged data source that applies filtering and sorting receives these settings in its read requests.
+   * @returns An object with `filter` and `sort` properties.`.
+   */
   public getDataView(): { filter: string, sort: Array<ISortCriterion> } {
     // It reads the list, not the mirror: the control filters are never mirrored.
     const list = this.dataListValue;
@@ -1319,9 +1324,27 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const isChanged = this.updatePagedRecordsVisibility(properties, /* canSkip */ true);
     const isRebuilt = isViewChanged || isChanged && this.isPageStale();
     if (isRebuilt) {
-      this.rebuildFromDataList(false);
+      this.runKeepingItems("visibility", (): void => this.rebuildFromDataList(false));
     }
     return { isChanged: isChanged, isRebuilt: isRebuilt };
+  }
+  /* A rebuild for a change of which records the page shows - a record shown or hidden, records assigned
+     from outside - keeps the objects of the records that stay on it and builds objects only for the
+     others, as the objects of a question without paging stay: an object keeps its state (a checkbox's
+     answers its hidden choices took away, a panel's collapsed state), and it is not built again inside
+     the change, where its first condition run would read values the change has not recalculated yet.
+     Every other rebuild - a sort, a page move, a template or a page size change - builds the page anew.
+     A rebuild the change itself starts takes its reason: when carousel or tab mode follows its current
+     record to another page (showPageOfRecord), that page move keeps the objects of the records on both
+     pages, the current one among them.
+     The owner asks it (getKeepItemsReason) and decides which objects it keeps: the reason tells a record
+     shown or hidden ("visibility") from records assigned from outside ("assignment"). */
+  private keepItemsScope: ValueScope<KeepItemsReason> = new ValueScope<KeepItemsReason>(undefined);
+  protected getKeepItemsReason(): KeepItemsReason {
+    return this.isRemoteData ? undefined : this.keepItemsScope.value;
+  }
+  private runKeepingItems(reason: KeepItemsReason, func: () => void): void {
+    this.keepItemsScope.run(reason, func);
   }
   /* An object's visibility reaches its record: the owner-visibility layer of the list, which the
      visible count and the page count follow. Under paging the records decide the flags and nothing is
@@ -2596,11 +2619,18 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   /* Whether the rendered column headers sort. The dynamic panel has no headers, so its sort bar is the only
      sort UI; the matrix's showSortBar "auto" shows the bar while this is false or a detail field is offered. */
   public get canSortByHeaders(): boolean { return false; }
-  /* A survey expression over the record values - the same language as visibleIf, with the record
-     fields as its variables. A record that does not satisfy it has no object; the question value
-     keeps every record. An empty string = no filter. It is not rowsVisibleIf / templateVisibleIf:
-     that one is a per-object expression with the object's context and stays the owner-visibility
-     layer. */
+  /**
+   * A pre-filter that records must satisfy to appear in the question's view.
+   *
+   * Default value: `""` (no filtering)
+   *
+   * Use [SurveyJS expression syntax](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to reference fields in the current record. For example, `{price} < 100` matches records with a price below 100.
+   *
+   * The view displays only records that match the filter, but the question's [`value`](#value) retains any nonmatching records it held before filtering.
+   *
+   * When a [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) control targets this question, this pre-filter is combined with the control's active filters using `and`. Use [`getDataView().filter`](#getDataView) to read the combined expression. Assign an empty string to `filterExpression` if you want to clear the pre-filter.
+   * @see getDataView
+   */
   public get filterExpression(): string { return this.paging.filterExpression; }
   public set filterExpression(val: string) { this.paging.filterExpression = val; }
   /* The entrance a Filter Control bound to this question writes through. It is not filterExpression
@@ -3309,6 +3339,9 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   // The objects follow the assignment inside it: their condition runs owe the expression-field pass (runOwedExpressionFields).
   private valueAssignmentScope: Scope = new Scope();
+  protected isAssigningRecordsOfChildren(): boolean {
+    return this.valueAssignmentScope.isActive;
+  }
   private setQuestionValueCore(newValue: any): void {
     const oldRecords = copyRecords(this.getStoredRecords());
     const assignment = this.beginValueAssignment(newValue, oldRecords);
@@ -3413,20 +3446,24 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const isMembershipChanged = created === null
       ? list.hasView && this.isPageStale()
       : !!created && !Helpers.isTwoValueEquals(created, list.getCreatedIndexes());
-    if (isMembershipChanged) {
-      /* The page is a slice of the visible records, and the assigned records have no flags yet: they
-         are decided before the page is read, as a rebuild decides them. Otherwise objects are appended
-         for a page the held run then finds stale, and the page is built twice. An own write needs no
-         decision here: the condition run that follows it decides the flags. */
-      this.decideRecordsVisibility();
-      this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex, true); });
-    }
-    if (!this.isPagedByList) return;
-    // The page is rebuilt when it names other records than its objects hold now - unless the type
-    // takes in a record that landed at the end of the page without one (followRecordAppendedToPage).
-    if (this.isPageStale() && !this.followRecordAppendedToPage()) {
-      this.rebuildFromDataList(false);
-    }
+    /* The objects of the records that stay keep their state, as without paging; they take the assigned
+       records afterwards (updateItemsFromRecords). */
+    this.runKeepingItems("assignment", (): void => {
+      if (isMembershipChanged) {
+        /* The page is a slice of the visible records, and the assigned records have no flags yet: they
+           are decided before the page is read, as a rebuild decides them. Otherwise objects are appended
+           for a page the held run then finds stale, and the page is built twice. An own write needs no
+           decision here: the condition run that follows it decides the flags. */
+        this.decideRecordsVisibility();
+        this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex, true); });
+      }
+      if (!this.isPagedByList) return;
+      // The page is rebuilt when it names other records than its objects hold now - unless the type
+      // takes in a record that landed at the end of the page without one (followRecordAppendedToPage).
+      if (this.isPageStale() && !this.followRecordAppendedToPage()) {
+        this.rebuildFromDataList(false);
+      }
+    });
   }
   /* An assignment from outside under in-memory paging left the objects one record short of the page:
      the type appends an object for it and returns true, or returns false and the page is rebuilt. The

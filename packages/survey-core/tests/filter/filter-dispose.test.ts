@@ -58,7 +58,7 @@ describe("QuestionFilterModel: the presets and fields it lets go of", () => {
     const q = createFilter();
     const old = q.addPresetFromConditions("Old", [{ field: "age", operator: "less", value: 5 }]);
     (<SurveyModel>q.survey).uiState = { questions: { f1: { filter: { userPresets: [userPreset("userPreset1", "New", 6)] } } } };
-    const restored = q.getPresetByName("userPreset1");
+    const restored = q.getPreset("userPreset1");
     expect([old.isDisposed, restored !== old, restored.isDisposed], "#1").toEqual([true, true, false]);
   });
   test("deleting the respondent's preset disposes it, once its row in the presets' list is gone", () => {

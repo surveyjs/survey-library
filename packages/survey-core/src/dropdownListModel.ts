@@ -200,6 +200,10 @@ export class DropdownListModel extends Base {
     this._popupModel.isFocusedContainer = false;
     this._popupModel.isFocusedContent = IsTouch;
     this._popupModel.setWidthByTarget = !IsTouch;
+    this._popupModel.shouldUpdatePositionOnScroll = () => {
+      const survey = <SurveyModel>this.question?.survey;
+      return !!survey && survey.updateDropdownPopupPositionOnScroll === true;
+    };
     this._popupModel.locale = this.question.getLocale();
     this.updatePopupFocusFirstInputSelector();
     this.listModel.registerPropertyChangedHandlers(["showFilter"], () => {

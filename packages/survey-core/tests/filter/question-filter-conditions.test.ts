@@ -34,7 +34,7 @@ describe("QuestionFilterModel: conditions over the active preset", () => {
     expect(q.ownConditions, "#5: replaced in place, not moved to the end").toEqual([
       { field: "age", operator: "greater", value: 21 }, { field: "country", operator: "equal", value: "de" }]);
     expect(q.selectedPreset, "#6: the preset is off").toBe("");
-    expect(q.getPresetByName("adults").expression, "#7: and is not changed").toBe("{age} > 18 and {country} = 'de'");
+    expect(q.getPreset("adults").expression, "#7: and is not changed").toBe("{age} > 18 and {country} = 'de'");
   });
   test("an edit that leaves the preset's conditions as they are keeps the preset on", () => {
     const q = createControl();
@@ -74,7 +74,7 @@ describe("QuestionFilterModel: conditions over the active preset", () => {
     q.setFieldCondition("age", "greater", 40);
     expect(q.combinedExpression, "#4").toBe("{age} > 40");
     expect(q.isRawExpression, "#5").toBe(false);
-    expect(q.getPresetByName("edges").expression, "#6").toBe("{age} < 18 or {age} > 35");
+    expect(q.getPreset("edges").expression, "#6").toBe("{age} < 18 or {age} > 35");
     expect(q.selectedPreset, "#7: the edit took the preset off").toBe("");
   });
   test("isRawExpression is false for a decomposable preset and without a preset", () => {

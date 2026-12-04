@@ -113,6 +113,11 @@ function getChoicePanelSelect(el: any): any {
   const select = el.contentQuestion || el;
   return typeof select.supportElementsInChoice === "function" && select.supportElementsInChoice() ? select : null;
 }
+// A choice panel holds no key itself (walkKeyLevel reaches its questions only), so an empty one changes no index.
+// item.panel creates one on a read, as a shown choice or a matrix column's listeners do, many times on a load.
+export function isEmptyChoicePanel(el: IElement): boolean {
+  return !el.isQuestion && !!(<any>el).choiceItem && (<PanelModelBase><any>el).elements.length === 0;
+}
 // Whether a choice panel shares its question's data: a matrix cell's stay on the survey.
 function isOnQuestionData(panel: PanelModelBase, question: any): boolean {
   return (panel.data || null) === (question.data || null);

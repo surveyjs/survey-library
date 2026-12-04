@@ -6,7 +6,7 @@ import { Helpers, HashTable } from "../helpers";
 import type { PanelDataScope } from "./panel-data-scope";
 import { DataKeysScope, getRootObjectScope, getKeyHolderScope } from "./panel-data-scope";
 import type { ISurveyDataElement, IElement, IPanel } from "../base-interfaces";
-import { IDataScope, getElementDataScope, getInnerLevels } from "./data-key-index";
+import { IDataScope, getElementDataScope, getInnerLevels, isEmptyChoicePanel } from "./data-key-index";
 import { asScopeObject } from "./data-object-utils";
 
 // One write of a survey data key, passed down the write's steps (the changing event, the validation, the
@@ -88,6 +88,7 @@ export class SurveyRootDataScope extends DataKeysScope {
   // The instance of the scope the element joined takes it in place when it comes last in document order, and is
   // dropped otherwise. Below the root the instances of the scopes inside the element are dropped too.
   public elementAdded(el: IElement): void {
+    if (isEmptyChoicePanel(el)) return;
     const scope = getKeyHolderScope((<any>el).data);
     if (!!scope) {
       scope.dataKeyElementAdded(el);

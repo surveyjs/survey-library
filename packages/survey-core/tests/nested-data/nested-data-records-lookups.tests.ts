@@ -1,10 +1,11 @@
-import { describe, test, expect, afterEach } from "vitest";
+import { describe, test, expect, afterEach, vi } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { Question } from "../../src/question";
 import { PanelModel } from "../../src/panel";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { ComponentCollection } from "../../src/question_custom";
+import { DataKeysScope } from "../../src/nested-data/panel-data-scope";
 import "../../src/question_text";
 import "../../src/question_dropdown";
 
@@ -92,5 +93,29 @@ describe("a question of a record nesting panel keeps its path in the record", ()
     const detail = matrix.visibleRows[0].detailPanel;
     expect([matrix.visibleRows[0].getQuestionByColumnName("col1").value, detail.getQuestionByName("street").value,
       detail.getQuestionByName("lat").value], "#2").toEqual(["x", "y", "z"]);
+  });
+});
+describe("a record read as a value builds no key index", () => {
+  // A matrix row's expression falls back to a dynamic panel bound to the same value; the panel answers a record
+  // that has no panel on its page with the record read as a value, which holds no elements and so no keys.
+  test("a filter over the records of a matrix that shares its value with a paged dynamic panel", () => {
+    const orders = Array.from({ length: 100 }, (_, i) => ({ id: i, qty: i % 7 + 1, price: 10 + i, status: i % 2 ? "open" : "shipped" }));
+    const survey = new SurveyModel({ pages: [
+      { elements: [{ type: "matrixdynamic", name: "orders", pageSize: 5, cellType: "text", columns: [
+        { name: "id" }, { name: "qty" }, { name: "price" }, { name: "status" },
+        { name: "total", cellType: "expression", expression: "{row.qty} * {row.price}" }] }] },
+      { elements: [{ type: "paneldynamic", name: "ordersPanel", valueName: "orders", pageSize: 5,
+        templateElements: [{ type: "text", name: "id" }, { type: "text", name: "qty" }] }] }] });
+    survey.data = { orders: orders };
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("orders");
+    matrix.visibleRows;
+    const builds = vi.spyOn(DataKeysScope.prototype as any, "buildDataKeyIndex");
+    matrix.filterExpression = "{status} = 'open' and {total} > 500";
+    const buildCount = builds.mock.calls.length;
+    builds.mockRestore();
+    const kept = orders.filter(o => o.status === "open" && o.qty * o.price > 500);
+    expect(matrix.pageCount, "the filtered pages").toBe(Math.ceil(kept.length / 5));
+    expect(matrix.visibleRows[0].getValue("total"), "the first row's total").toBe(kept[0].qty * kept[0].price);
+    expect(buildCount < 20, "builds: " + buildCount + ", not one per record").toBe(true);
   });
 });

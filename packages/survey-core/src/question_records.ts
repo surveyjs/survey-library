@@ -37,7 +37,8 @@ import { Action } from "./actions/action";
 import { ILocalizableOwner, LocalizableString } from "./localizablestring";
 import { ConsoleWarnings } from "./console-warnings";
 import { Scope, ValueScope } from "./utils/scope";
-import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost, getDataScopeRoot } from "./nested-data/panel-data-scope";
+import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost, getDataScopeRoot, noKeys } from "./nested-data/panel-data-scope";
+import type { ElementIndex } from "./nested-data/element-index";
 import { isNameScopeMode, findQuestionFromData } from "./nested-data/name-scope";
 import { getElementDataScope, getInnerLevels, getLevelsQuestion, getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/data-key-index";
 import { RecordKeyLevel, hasRecordDataNesting, hasRecordKeyLevel, isInRecordNestingPanel } from "./nested-data/record-key-level";
@@ -5053,6 +5054,13 @@ class RecordValueItem extends QuestionRecordItem {
     return [];
   }
   protected getScopeElements(): Array<IElement> {
+    return [];
+  }
+  // No elements, so no keys: an expression's lookup asks one of these per record it reads, and builds no index.
+  public getDataKeyIndex(): ElementIndex {
+    return noKeys;
+  }
+  public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
     return [];
   }
 }

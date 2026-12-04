@@ -6,6 +6,8 @@ import { QuestionTextModel } from "../../src/question_text";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { panelNamed } from "../test-helpers";
+import "../../src/question_checkbox";
+import "../../src/question_radiogroup";
 
 // The index of data keys per data scope, through public behaviour: after a change, a write reaches the right
 // question and an expression resolves.
@@ -902,5 +904,40 @@ describe("nested data index: hasDataNesting", () => {
     expect(pageSurvey.hasDataNesting(), "#3: the page nests").toBe(true);
     pageSurvey.pages[0].name = "";
     expect(pageSurvey.hasDataNesting(), "#4: \"page\": a panel does not nest").toBe(false);
+  });
+});
+describe("nested data index: an empty choice panel created on a read", () => {
+  // item.panel creates an empty panel on the first read (a shown choice's renderedIsPanelShowing, a matrix
+  // column's listeners): the walk reaches a choice panel's questions only, so no index is built again.
+  const json = (): any => ({ dataNesting: "auto", elements: [
+    { type: "radiogroup", name: "r1", choices: ["a", "b", "c"] },
+    { type: "panel", name: "pa", valueName: "a", elements: [
+      { type: "checkbox", name: "c1", choices: ["x", "y"] },
+      { type: "text", name: "t1" }] },
+    { type: "text", name: "t2" }] });
+  test("the root's and the container's indexes are kept", () => {
+    const survey = new SurveyModel(json());
+    const scope = panelNamed(survey, "pa").getDataScope();
+    const rootIndex = survey.getDataKeyIndex();
+    const scopeIndex = scope.getDataKeyIndex();
+    [survey.getQuestionByName("r1"), panelNamed(survey, "pa").getQuestionByName("c1")].forEach((q: any) => q.choices.forEach((c: any) => c.panel));
+    // Compared as booleans: a failed toBe would print the indexes, which hold the survey.
+    expect(survey.getDataKeyIndex() === rootIndex, "the root's").toBe(true);
+    expect(scope.getDataKeyIndex() === scopeIndex, "the container's").toBe(true);
+  });
+  test("a question added to the choice panel afterwards is a key of the select question's scope", () => {
+    const survey = new SurveyModel(json());
+    const scope = panelNamed(survey, "pa").getDataScope();
+    survey.getDataKeyIndex();
+    scope.getDataKeyIndex();
+    const rootPanel = (<any>survey.getQuestionByName("r1")).choices[0].panel;
+    const innerPanel = (<any>panelNamed(survey, "pa").getQuestionByName("c1")).choices[0].panel;
+    rootPanel.addNewQuestion("text", "rootDetail");
+    innerPanel.addNewQuestion("text", "innerDetail");
+    expect(names(survey.getQuestionsByValueName("rootDetail")), "a root key").toEqual(["rootDetail"]);
+    expect(names(scope.getDataKeyIndex().getQuestions("innerDetail")), "a key of pa").toEqual(["innerDetail"]);
+    expect(survey.getQuestionsByValueName("innerDetail"), "not a root key").toBeNull();
+    survey.setValue("a", { innerDetail: "v" });
+    expect(innerPanel.getQuestionByName("innerDetail").value, "a write of pa's object reaches it").toBe("v");
   });
 });

@@ -42,6 +42,7 @@ import { ValidationContext, IVerifyDataContext } from "./question";
 import type { PanelDataScope } from "./nested-data/panel-data-scope";
 import { getDataScopeHost, getKeyHolderScope } from "./nested-data/panel-data-scope";
 import { ContainerDataNesting } from "./nested-data/container-data-nesting";
+import { isEmptyChoicePanel } from "./nested-data/data-key-index";
 import { Scope } from "./utils/scope";
 
 class LazyRowsObserver {
@@ -530,8 +531,9 @@ export class PanelModelBase extends SurveyElement<Question>
       }
       this.containerNesting.elementsAttached();
       // A key index the holding scope built during the attach saw only some of the elements: drop it (one never
-      // built costs nothing). The survey may be gone already (a page taken out of the pages).
-      getKeyHolderScope(this.data)?.resetDataKeyIndex();
+      // built costs nothing). The survey may be gone already (a page taken out of the pages). An empty choice
+      // panel has no elements to see.
+      if (!isEmptyChoicePanel(<IElement><any>this)) getKeyHolderScope(this.data)?.resetDataKeyIndex();
       // An attach can start or stop the nesting (a panel attached before its parent is set does not nest, and nests
       // once attached again): the instances it touches are dropped, as at a key change.
       if (this.getDataScopeKey() !== prevKey) {

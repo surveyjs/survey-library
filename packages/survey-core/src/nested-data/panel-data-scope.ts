@@ -257,7 +257,8 @@ export abstract class ObjectDataScope extends DataKeysScope implements INameScop
   }
 }
 
-const noKeys = new ElementIndex();
+// The index of a scope that holds no keys: shared, so it is only read.
+export const noKeys = new ElementIndex();
 // The data of the elements of a nesting panel or page: they read and write parentData.getValue(key)[name]. It
 // composes over the parent's ISurveyData, so a container inside a container needs no special code. The scope is
 // inactive (passes every call through to the parent) while the owner has no key: the owner keeps one scope once it

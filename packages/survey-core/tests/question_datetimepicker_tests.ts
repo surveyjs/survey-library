@@ -1590,6 +1590,23 @@ describe("QuestionDateTimePickerModel date and time", () => {
     expect(sectionTexts(q, "hours")).toContain("10");
   });
 
+  test("A date and time popup with a left title takes the question and the label as its width", () => {
+    const q = createQuestion({ pickerType: "dateTime", titleLocation: "left", timeView: "list", timePattern: "HH:MM" });
+    const root = document.createElement("div");
+    root.id = q.renderedId;
+    const title = document.createElement("div");
+    const input = document.createElement("input");
+    root.appendChild(title);
+    root.appendChild(input);
+    document.body.appendChild(root);
+    q.afterRenderQuestionElement(root);
+    q.togglePopup();
+    expect(q.popupModel.setWidthByTarget).toBe(true);
+    expect(q.popupModel.getWidthTargetCallback(undefined)).toBe(root);
+    expect(q.hasTitleOnLeft).toBe(true);
+    root.remove();
+  });
+
   test("A date and time range edits each field in its own popup", () => {
     const q = createQuestion({ pickerType: "dateTime", range: true, timeView: "list", timePattern: "HH:MM", step: 60 });
     const startField = document.createElement("div");

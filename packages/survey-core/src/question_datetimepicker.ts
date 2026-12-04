@@ -556,8 +556,29 @@ export class QuestionDateTimePickerModel extends Question {
     if (!popup) return;
     const timeDropdown = this.isTime && this.hasTimePopup;
     const fieldPopup = timeDropdown || (this.isDateTime && this.range);
-    popup.setWidthByTarget = timeDropdown && !this.isMultiSection && !this.isMobile && !IsTouch;
+    const widthTarget = this.getTitleWidthTarget();
+    // The title on the left is outside the input. Matching that question, label included, gives the
+    // popup the value column and the label, instead of clipping the calendar and the time list to the input.
+    popup.setWidthByTarget = !this.isMobile && !IsTouch && (!!widthTarget || (timeDropdown && !this.isMultiSection));
+    popup.getWidthTargetCallback = !!widthTarget ? () => widthTarget : undefined;
     popup.getTargetCallback = fieldPopup ? () => this.getTimePopupTarget() : undefined;
+  }
+  private getTitleWidthTarget(): HTMLElement {
+    if (!this.hasTitleOnLeft || !this.renderedId) return undefined;
+    let node: HTMLElement = this.inputElements[this.fieldIndex(this.activeField())] || this.inputElements[0];
+    const seen: Array<HTMLElement> = [];
+    while(!!node && seen.indexOf(node) < 0) {
+      seen.push(node);
+      if (node.id === this.renderedId && node !== this.inputElements[0] && node !== this.inputElements[1]) return node;
+      const parent = node.parentElement;
+      if (!!parent) {
+        node = parent;
+        continue;
+      }
+      const root: any = typeof node.getRootNode === "function" ? node.getRootNode() : undefined;
+      node = !!root && root.host !== node ? root.host : undefined;
+    }
+    return undefined;
   }
 
   public get locOpenCalendarCaption(): LocalizableString {

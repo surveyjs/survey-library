@@ -448,6 +448,30 @@ describe("SurveyVariablePresets with a nested definition", () => {
     expect(presets.getVariablePaths()).toEqual([]);
     expect(presets.getVariableElement("users")).toBeUndefined();
   });
+  test("dataNesting is the definition's mode", () => {
+    ["auto", "none", "panel", "page", "panelAndPage"].forEach(mode => {
+      const presets = create(nestedDefinition(mode));
+      expect(presets.dataNesting, mode).toBe(mode);
+      presets.dispose();
+    });
+    // a definition that omits it has the survey's default
+    const presets = create(nestedDefinition());
+    expect(presets.dataNesting).toBe("none");
+    presets.dispose();
+    const model = new SurveyModel({ dataNesting: "panel", elements: [{ type: "text", name: "q1" }] });
+    const withModel = new SurveyVariablePresets({}, { definitionModel: model });
+    expect(withModel.dataNesting).toBe("panel");
+    withModel.dispose();
+    model.dispose();
+  });
+  test("no definition and a disposed companion have no dataNesting", () => {
+    expect(new SurveyVariablePresets().dataNesting).toBeUndefined();
+    expect(create("not an object").dataNesting).toBeUndefined();
+    const presets = create(nestedDefinition("panel"));
+    expect(presets.dataNesting).toBe("panel");
+    presets.dispose();
+    expect(presets.dataNesting).toBeUndefined();
+  });
   const required = (): any => ({ variable: "users.tier", question: "tier", errors: ["Response required."] });
   const incorrect = (): any => ({ variable: "users", question: "user", errors: ["The value is incorrect."] });
   const valid = { unknownVariables: [], errors: [], isValid: true };

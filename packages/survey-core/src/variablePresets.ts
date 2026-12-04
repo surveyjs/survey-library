@@ -105,6 +105,12 @@ export class SurveyVariablePresets {
     if (this.isDisposedValue) return false;
     return !!this.definitionModel || this.isRecord(this.sourceValue.definition);
   }
+  // The definition's dataNesting as its model reads it (the serializer default when the definition omits it);
+  // undefined without a definition. Builds the model on first need, as the variable lookups do.
+  public get dataNesting(): string {
+    const model = this.getModel();
+    return !!model ? model.dataNesting : undefined;
+  }
   // The root data keys: what the host passes to setVariables. An object variable is one name.
   public getVariableNames(): Array<string> {
     return this.getNames().slice();

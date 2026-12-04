@@ -1,4 +1,4 @@
-import { SurveyModel, SurveyVariablePresets } from "survey-core";
+import { isPlainObject, SurveyModel, SurveyVariablePresets } from "survey-core";
 import {
   countBySeverity, ILintFinding, ILintRuleInfo, ISurveyLintOptions, ISurveyLintResult,
 } from "./types";
@@ -26,19 +26,13 @@ function isPresent(value: any): boolean {
   return value !== undefined && value !== null;
 }
 
-// The container is a document a host stores, so it has to be one: a string, an array or a class
-// instance is a call the host got wrong, and it hears about it the way a bad survey JSON does.
-// What is *inside* the container - a definition that is not an object, a presets that is not an
-// array - is data, and data is what the variable/preset rule reports on rather than throws over.
-function isPlainObject(value: any): boolean {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const proto = Object.getPrototypeOf(value);
-  return proto === null || proto === Object.prototype;
-}
-
 // The definition model is named, not built: the no-model rule of #11693 is about the linted
 // document, and this one is the host's, already normalized by the host's own build.
 function createVariablePresets(opts: ISurveyLintOptions): SurveyVariablePresets | undefined {
+  // The container is a document a host stores, so it has to be a plain object: a string, an array or a class
+  // instance is a call the host got wrong, and it hears about it the way a bad survey JSON does.
+  // What is *inside* the container - a definition that is not an object, a presets that is not an
+  // array - is data, and data is what the variable/preset rule reports on rather than throws over.
   if (isPresent(opts.variablePresets) && !isPlainObject(opts.variablePresets)) {
     throw new TypeError("lintSurvey expects options.variablePresets to be a variable presets object: { definition?, presets? }.");
   }

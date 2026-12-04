@@ -1,5 +1,6 @@
 import { Serializer } from "./jsonobject";
 import { ConsoleWarnings } from "./console-warnings";
+import { isPlainObject } from "./utils/utils";
 import { propertyDefaultNotSet } from "./survey-property-defaults-state";
 import type { Base } from "./base";
 
@@ -10,11 +11,6 @@ export interface IPropertyDefaults {
   [className: string]: { [propertyName: string]: PropertyDefaultValue | undefined } | undefined;
 }
 
-function isPlainObject(v: any): boolean {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
-  const proto = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
-}
 function isPrimitive(v: any): boolean {
   return v === null || typeof v === "string" || typeof v === "number" || typeof v === "boolean";
 }

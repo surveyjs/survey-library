@@ -1,5 +1,6 @@
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { getNameOfSuffixedKey, HashTable, Helpers } from "./helpers";
+import { copyPlainValue } from "./utils/utils";
 import type { QuestionExpressionModel } from "./question_expression";
 import {
   IElement,
@@ -229,16 +230,6 @@ const panelCountNames = getRecordCountNamesOf("Panel");
 const panelCreationEvents = ["onQuestionCreated", "onAfterRenderQuestion", "onAfterRenderQuestionInput", "onAfterRenderPanel",
   "onGetQuestionTitleActions", "onGetPanelTitleActions", "onGetPanelFooterActions", "onUpdateQuestionCssClasses",
   "onUpdatePanelCssClasses", "onDynamicPanelAdded"];
-/* A copy of the plain objects and arrays of a JSON. Any other value - a Date or a class instance a property
-   holds - stays the same reference, as toJSON hands it to every panel: a JSON.stringify round trip would
-   turn a Date into a string. */
-function copyPlainJson(value: any): any {
-  if (Array.isArray(value)) return value.map(copyPlainJson);
-  if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return value;
-  const res: any = {};
-  Object.keys(value).forEach((key: string): void => { res[key] = copyPlainJson(value[key]); });
-  return res;
-}
 
 /**
   * A class that describes the Dynamic Panel question type.
@@ -3317,10 +3308,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private getNewPanelJson(): any {
     const batch = this.newPanelsJsonScope.value;
     if (!batch) return this.template.toJSON();
-    if (batch.json !== undefined && batch.fireCount === Event.getHandledFireCount()) return copyPlainJson(batch.json);
+    if (batch.json !== undefined && batch.fireCount === Event.getHandledFireCount()) return copyPlainValue(batch.json);
     const json = this.template.toJSON();
     // Copied before the panel loads it.
-    batch.json = copyPlainJson(json);
+    batch.json = copyPlainValue(json);
     batch.fireCount = Event.getHandledFireCount();
     return json;
   }

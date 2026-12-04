@@ -1,0 +1,13 @@
+<div [class]="model.rootCss" #root>
+  <div *ngFor="let section of model.sections" [class]="model.columnCss" role="listbox" [attr.aria-label]="section.id">
+    <div
+      *ngFor="let item of section.items"
+      [class]="model.getItemClass(item)"
+      role="option"
+      [attr.aria-selected]="item.selected"
+      [attr.data-selected]="item.selected ? 'true' : null"
+      [attr.data-focused]="item.focused ? 'true' : null"
+      (click)="model.select(section.id, item.id)"
+    >{{ item.text }}</div>
+  </div>
+</div>

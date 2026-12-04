@@ -4724,10 +4724,18 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
   // The context is its own finder (nothing re-enters it during a step), so a step allocates nothing. The metadata
   // mode also asks the template's keys: its nesting panels have no scope, and a row's detail panel is not built.
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
+    // A record read as a value holds no elements: no key of it answers, and the bound questions are asked next.
+    if (!this.hasRecordKeys(!!res.isMetadata)) return;
     this.isMetadataStep = !!res.isMetadata;
     this.stepLevel = undefined;
     updateValueByDataLevel(name, res, this);
     this.stepLevel = undefined;
+  }
+  // Whether a step can find a key: the record's index holds an element, or, in the metadata mode, the template
+  // gives one. The runtime step has no comment fallback (no getCommentValue), so an empty index answers nothing.
+  private hasRecordKeys(isMetadata: boolean): boolean {
+    if (this.item.getDataKeyIndex().elements.length > 0) return true;
+    return isMetadata && this.item.getRecordKeyElements().length > 0;
   }
   private isMetadataStep: boolean;
   private stepLevel: RecordKeyLevel;

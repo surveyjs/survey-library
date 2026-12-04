@@ -4,7 +4,7 @@ import type { SurveyModel } from "../survey";
 import { ValueGetter } from "../conditions/conditionProcessValue";
 import { Helpers, HashTable } from "../helpers";
 import type { PanelDataScope } from "./panel-data-scope";
-import { DataKeysScope, getRootObjectScope, getKeyHolderScope } from "./panel-data-scope";
+import { DataKeysScope, getActiveDataScope, getRootObjectScope, getKeyHolderScope } from "./panel-data-scope";
 import type { ISurveyDataElement, IElement, IPanel } from "../base-interfaces";
 import { IDataScope, getElementDataScope, getInnerLevels, isEmptyChoicePanel } from "./data-key-index";
 import { asScopeObject } from "./data-object-utils";
@@ -210,9 +210,26 @@ export class SurveyRootDataScope extends DataKeysScope {
   // question in a record or a composite is looked up at the root: its data path starts at the record or the
   // composite's value, not the survey.
   public getQuestionsSharingValue(question: Question): Array<Question> {
+    return this.isRootValue(question) ? [].concat(this.getRootQuestions(question)) : this.getQuestionsSharingValueByPath(question);
+  }
+  // The same list without a copy: read it, do not change it. A matrix row's or a panel's expression falls back to
+  // the questions bound to its owner's value on each read of a record read as a value.
+  public readQuestionsSharingValue(question: Question): Array<Question> {
+    return this.isRootValue(question) ? this.getRootQuestions(question) : this.getQuestionsSharingValueByPath(question);
+  }
+  // Whether the question's data path is empty: its value is a key of the survey data, or the question is in a record
+  // or a composite, below any nesting container there.
+  private isRootValue(question: Question): boolean {
+    return !getActiveDataScope(question.data) || !!getRootObjectScope(question.data);
+  }
+  // The root's list on the value name, as its index stores it.
+  private getRootQuestions(question: Question): Array<Question> {
+    return this.getDataKeyIndex().getQuestions(question.getValueName());
+  }
+  // A question inside an active nesting container that is no part of a record or a composite.
+  private getQuestionsSharingValueByPath(question: Question): Array<Question> {
     const res: Array<Question> = [];
-    const path = !getRootObjectScope(question.data) ? question.getValueScope().getDataPath() : [];
-    let scopes = this.getScopesByPath(path);
+    let scopes = this.getScopesByPath(question.getValueScope().getDataPath());
     // A container no index reaches (one taken off its page): its own scope holds the value.
     if (scopes.length === 0) scopes = [question.getValueScope()];
     scopes.forEach(scope => res.push(...scope.getDataKeyIndex().getQuestions(question.getValueName())));

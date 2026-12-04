@@ -34,7 +34,7 @@ import { Scope, ValueScope } from "./utils/scope";
 import { IKeyboardHintData, KeyboardHintModel } from "./keyboard-hints";
 import { IsTouch } from "./utils/devices";
 import { isNameScopeMode } from "./nested-data/name-scope";
-import { getDataScopeRoot } from "./nested-data/panel-data-scope";
+import { getDataScopeHost, getDataScopeRoot } from "./nested-data/panel-data-scope";
 
 export const readOnlyViewEmptyText = "\u2014";
 
@@ -158,7 +158,8 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
       this.fillQuestions((<PanelModel>q.parent).getQuestionsByValueName(q.getValueName()), q, res);
     }
     if (res.length === 0 && !!q.survey) {
-      this.fillQuestions(q.getValueScope()?.getQuestionsSharingValue(q), q, res);
+      // The value scope's getQuestionsSharingValue ends at the root's; this read makes no copy (fillQuestions does).
+      this.fillQuestions(getDataScopeHost(q.survey).getRootDataScope().readQuestionsSharingValue(q), q, res);
     }
     return res;
   }

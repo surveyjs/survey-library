@@ -378,6 +378,7 @@ export * from "../../src/utils/file-utils";
 export * from "../../src/utils/icons";
 export * from "../../src/utils/key2click";
 export * from "../../src/utils/animation-dom";
+export * from "../../src/utils/scope";
 export { InputMaskBase } from "../../src/mask/mask_base";
 export { IMaskLocaleChange } from "../../src/mask/mask_utils";
 export { IDateTimeInputFragments } from "../../src/mask/mask_datetime";

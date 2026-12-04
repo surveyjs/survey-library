@@ -973,6 +973,9 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       for (var i = 0; i < columns.length; i++) {
         var cell = this.createCell(columns[i]);
         this.cells.push(cell);
+        // A cell built next looks up the cells built so far (an expression column reads {row.qty}): an index built
+        // before this cell takes it in place.
+        this.dataKeyElementAdded(cell.question);
         this.assignQuestionFromRecord(cell.question, cell.column.name, value, true);
       }
     });

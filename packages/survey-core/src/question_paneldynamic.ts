@@ -2823,20 +2823,25 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const contextQ = !!context?.isValidator ? context.errorOwner : context;
     const hasContext = !!context && (context === true || this.template.questions.indexOf(contextQ) > -1);
     const panelObjs = new Array<IConditionObject>();
+    // the keys of the nesting panels around each entry's question: a record stores it under them
+    const keyPrefixes = new Array<string>();
     const questions = this.template.questions;
     for (var i = 0; i < questions.length; i++) {
       questions[i].addConditionObjectsByContext(panelObjs, context);
+      const keyPrefix = this.getConditionObjectsKeyPrefix(questions[i], this.template);
+      while(keyPrefixes.length < panelObjs.length) keyPrefixes.push(keyPrefix);
     }
+    const ownName = this.getConditionObjectsPrefixName();
     for (var index = 0; index < settings.panel.maxPanelCountInCondition; index++) {
       const indexStr = "[" + index + "].";
-      const prefixName = this.getValueName() + indexStr;
+      const prefixName = ownName + indexStr;
       const prefixText = this.processedTitle + indexStr;
       for (var i = 0; i < panelObjs.length; i++) {
         if (!!panelObjs[i].context) {
           objects.push(panelObjs[i]);
         } else {
           objects.push({
-            name: prefixName + panelObjs[i].name,
+            name: prefixName + keyPrefixes[i] + panelObjs[i].name,
             text: prefixText + panelObjs[i].text,
             question: panelObjs[i].question,
           });
@@ -2844,8 +2849,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       }
     }
     if (hasContext) {
-      const prefixName = context === true ? this.getValueName() + "." : "";
+      const prefixName = context === true ? ownName + "." : "";
       const prefixText = context === true ? this.processedTitle + "." : "";
+      // {panel.street} reads a question inside the record's nesting panel by its name: no key in front of it
       const panelPrefix = settings.expressionVariables.panel + ".";
       for (var i = 0; i < panelObjs.length; i++) {
         if (panelObjs[i].question == context) continue;

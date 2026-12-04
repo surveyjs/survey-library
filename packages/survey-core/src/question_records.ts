@@ -41,7 +41,7 @@ import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost, 
 import type { ElementIndex } from "./nested-data/element-index";
 import { isNameScopeMode, findQuestionFromData } from "./nested-data/name-scope";
 import { getElementDataScope, getInnerLevels, getLevelsQuestion, getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/data-key-index";
-import { RecordKeyLevel, hasRecordDataNesting, hasRecordKeyLevel, isInRecordNestingPanel } from "./nested-data/record-key-level";
+import { RecordKeyLevel, getRecordNestingKeys, hasRecordDataNesting, hasRecordKeyLevel, isInRecordNestingPanel } from "./nested-data/record-key-level";
 import { PanelDataScopeValueGetterContext, RecordKeyLevelValueGetterContext, updateValueByDataLevel } from "./nested-data/data-scope-contexts";
 import type { IDataLevelFinder } from "./nested-data/data-scope-contexts";
 import { asScopeObject, deleteRecordValueByPath, getValueByPath } from "./nested-data/data-object-utils";
@@ -995,6 +995,22 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const questions = template.questions;
     if (!hasRecordDataNesting(template.elements)) return questions;
     return questions.filter((q: Question): boolean => !isInRecordNestingPanel(q, template));
+  }
+  // The text condition entries name the records by: the variable a root expression reads them by (address.pd for a
+  // dynamic panel inside a nesting panel), else the value name. A records question inside a record or a composite
+  // gives its value name: the outer question writes the path in front of it.
+  protected getConditionObjectsPrefixName(): string {
+    const survey: any = this.survey;
+    if (this.getDataPath().length < 2 || !!this.parentQuestion || !survey || typeof survey.getQuestionVariableName !== "function") {
+      return this.getValueName();
+    }
+    return survey.getQuestionVariableName(this);
+  }
+  // The keys of the nesting panels between a template question and the template, as the start of its entries
+  // inside a record (address. for street inside a panel with valueName "address"); "" when none nests.
+  protected getConditionObjectsKeyPrefix(question: Question, template: PanelModelBase): string {
+    const keys = getRecordNestingKeys(question, template);
+    return keys.length > 0 ? keys.join(".") + "." : "";
   }
   /* Adds one record's inputs to a progress count. inputs are what a record has questions for (the
      columns, the template questions); a question that is empty in the record and has a visibleIf is

@@ -2756,6 +2756,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (hasContext) {
       rowsIndeces.push(-1);
     }
+    // a detail question inside a nesting panel is stored under its keys in the row ({row.address.zip})
+    const keyPrefixes = rowElements.map(el => el.isQuestion ? this.getConditionObjectsKeyPrefix(el, this.detailPanel) : "");
+    const ownName = this.getConditionObjectsPrefixName();
     for (var i = 0; i < rowsIndeces.length; i++) {
       const index = rowsIndeces[i];
       const rowName = index > -1 ? this.getConditionObjectRowName(index) : "row";
@@ -2763,13 +2766,13 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       const rowTitle = index > -1 ? this.getConditionObjectRowText(index) : "row";
       const hasQuestionPrefix = index > -1 || context === true;
       const dot = hasQuestionPrefix && index === -1 ? "." : "";
-      const prefixName = (hasQuestionPrefix ? this.getValueName() : "") + dot + rowName + ".";
+      const prefixName = (hasQuestionPrefix ? ownName : "") + dot + rowName + ".";
       const prefixTitle = (hasQuestionPrefix ? this.processedTitle : "") + dot + rowTitle + ".";
       for (var j = 0; j < rowElements.length; j++) {
         const rowElement = rowElements[j];
         if (index === -1 && context === rowElement) continue;
         const obj: IConditionObject = {
-          name: prefixName + rowElement.name,
+          name: prefixName + keyPrefixes[j] + rowElement.name,
           text: prefixTitle + rowElement.fullTitle,
           question: this
         };

@@ -1744,7 +1744,7 @@ Serializer.addClass(
     { name: "rangeErrorText", serializationProperty: "locRangeErrorText", dependsOn: "range", visibleIf: isRangeMode },
     { name: "timeView", default: "none", choices: ["none", "list", "multiSection"], dependsOn: ["pickerType", "range"], visibleIf: showsTimeSettings },
     { name: "step:number", default: 15, minValue: 1, dependsOn: ["pickerType", "timeView", "range"], visibleIf: isTimePopupMode },
-    { name: "placeholder", serializationProperty: "locPlaceholder" },
+    { name: "placeholder", serializationProperty: "locPlaceholder", dependsOn: "range", visibleIf: (obj: any) => !isRangeMode(obj) },
     { name: "startPlaceholder", serializationProperty: "locStartPlaceholder", dependsOn: "range", visibleIf: isRangeMode },
     { name: "endPlaceholder", serializationProperty: "locEndPlaceholder", dependsOn: "range", visibleIf: isRangeMode },
     { name: "datePattern", dependsOn: "pickerType", visibleIf: isDateMode },

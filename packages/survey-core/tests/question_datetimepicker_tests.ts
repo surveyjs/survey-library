@@ -1071,6 +1071,11 @@ describe("QuestionDateTimePickerModel range", () => {
       q.range = true;
       expect(prop.isVisible("", q), name + " visible").toBe(true);
     });
+    const placeholder = Serializer.findProperty("datetimepicker", "placeholder");
+    q.range = false;
+    expect(placeholder.isVisible("", q)).toBe(true);
+    q.range = true;
+    expect(placeholder.isVisible("", q)).toBe(false);
   });
 
   test("Value is shown in both fields and in the calendar", () => {

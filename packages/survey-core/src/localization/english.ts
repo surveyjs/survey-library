@@ -139,6 +139,7 @@ export var englishStrings = {
   questionTitlePatternText: "Question Title",
   modalCancelButtonText: "Cancel",
   modalApplyButtonText: "Apply",
+  popupCloseButtonText: "Close",
   filterStringPlaceholder: "Type to search...",
   emptyMessage: "No data to display",
   loadingPage: "Loading...",

@@ -1,7 +1,7 @@
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { IAction } from "./actions/action";
 import { ComputedUpdater } from "./base";
-import { DropdownListModel } from "./dropdownListModel";
+import { DropdownListModel, getQuestionChoiceActions } from "./dropdownListModel";
 import { DropdownMultiSelectRenderState, DropdownRenderState } from "./dropdownRenderState";
 import { ItemValue } from "./itemvalue";
 import { property } from "./decorators";
@@ -9,6 +9,16 @@ import { IMultiSelectListModel, MultiSelectListModel } from "./multiSelectListMo
 import { Question } from "./question";
 import { settings } from "./settings";
 import { IsTouch } from "./utils/devices";
+
+class DropdownMultiChoiceListModel extends MultiSelectListModel<ItemValue> {
+  private getQuestionChoices: () => Array<ItemValue>;
+  public setQuestionChoices(getQuestionChoices: () => Array<ItemValue>): void {
+    this.getQuestionChoices = getQuestionChoices;
+  }
+  protected getRenderedActions(): Array<ItemValue> {
+    return getQuestionChoiceActions(this, this.getQuestionChoices, () => super.getRenderedActions());
+  }
+}
 
 export class DropdownMultiSelectListModel extends DropdownListModel {
   @property({ defaultValue: "" }) filterStringPlaceholder: string;
@@ -76,7 +86,8 @@ export class DropdownMultiSelectListModel extends DropdownListModel {
       locOwner: this.question,
       elementId: this.listElementId
     };
-    const res = new MultiSelectListModel<ItemValue>(listOptions);
+    const res = new DropdownMultiChoiceListModel(listOptions);
+    res.setQuestionChoices(() => this.getRenderedQuestionChoices());
     this.setOnTextSearchCallbackForListModel(res);
     res.forceShowFilter = this.question.choicesLazyLoadEnabled || this.question.allowCustomChoices;
     return res;

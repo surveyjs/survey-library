@@ -392,11 +392,16 @@ export class QuestionDateTimePickerModel extends Question {
     // on hide focuses the input again and opens the popup once more.
     popup.isFocusedContent = !isMobile && !fieldDropdown;
     this.updatePopupAnchor();
-    popup.showFooter = true;
+    // A desktop time list is a dropdown: choosing a slot writes it and closes the popup.
+    // On a phone the list keeps Apply, as do the calendar and the time columns.
+    popup.showFooter = !this.isTimeListDropdown;
     popup.onFooterActionsUpdated.fire(popup, { actions: this.getPopupFooterActions() });
   }
-  // Every open popup and bottom sheet has Apply. A time list still closes when the field is left.
+  private get isTimeListDropdown(): boolean {
+    return this.isTime && !this.isMultiSection && !this.isMobile;
+  }
   private getPopupFooterActions(): Array<IAction> {
+    if (this.isTimeListDropdown) return [];
     const actions: Array<IAction> = [{
       id: "sv-datetimepicker-apply",
       title: this.getLocalizationFormatString("modalApplyButtonText"),
@@ -1521,12 +1526,13 @@ export class QuestionDateTimePickerModel extends Question {
   public selectTime(value: string, field?: "start" | "end"): void {
     const target = this.editingField(field);
     if (!!target)this.activeTimeField = target;
-    if (this.isPopupVisible) {
+    if (this.isPopupVisible && !this.isTimeListDropdown) {
       this.committedTimeValue[target || "single"] = value;
       this.updateTimeList();
       return;
     }
     this.commitTime(value, target);
+    if (this.isPopupVisible && this.isTimeListDropdown)this.hidePopup();
   }
   private commitTime(value: string, field?: "start" | "end"): void {
     const target = this.editingField(field);

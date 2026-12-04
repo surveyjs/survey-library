@@ -673,15 +673,13 @@ frameworks.forEach((framework) => {
       await expect(calendarTitle(page)).toHaveText("November 2026");
     });
 
-    test("selects a time from the list and keeps the popup until Apply", async ({ page }) => {
+    test("selects a time from the list", async ({ page }) => {
       await initSurvey(page, framework, timeQuestion());
       await timeButton(page).click();
       await expect(timeOption(page, "10:00")).toBeVisible();
       await timeOption(page, "10:00").click();
-      expect(await getDateValue(page)).toBeFalsy();
-      await expect(popupContainer(page)).toBeVisible();
-      await confirmCalendar(page);
       expect(await getDateValue(page)).toBe("10:00");
+      await expect(popupContainer(page)).not.toBeVisible();
       await expect(dateInput(page)).toHaveValue("10:00");
     });
 
@@ -713,10 +711,10 @@ frameworks.forEach((framework) => {
       await initSurvey(page, framework, timeQuestion({ range: true, title: "Hours" }));
       await timeButton(page).nth(0).click();
       await timeOption(page, "09:00").click();
-      await confirmCalendar(page);
+      await expect(popupContainer(page)).not.toBeVisible();
       await timeButton(page).nth(1).click();
       await timeOption(page, "11:00").click();
-      await confirmCalendar(page);
+      await expect(popupContainer(page)).not.toBeVisible();
       expect(await getDateValue(page)).toEqual(["09:00", "11:00"]);
       await expect(dateInput(page).nth(0)).toHaveValue("09:00");
       await expect(dateInput(page).nth(1)).toHaveValue("11:00");

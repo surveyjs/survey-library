@@ -92,8 +92,10 @@ frameworks.forEach(framework => {
 
     test("Check time list", async ({ page }) => {
       await initSurvey(page, framework, timeQuestion());
+      await page.evaluate(() => {
+        (window as any).survey.getQuestionByName("date").value = "10:00";
+      });
       await timeButton(page).click();
-      await timeOption(page, "10:00").click();
       await expect(timeOption(page, "10:00")).toHaveClass(/sd-selectlist__item--selected/);
       await shoot(page, popupContainer(page).locator(".sv-popup__content"), "datetimepicker-time-list-selected.png");
     });

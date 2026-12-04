@@ -168,8 +168,8 @@ describe("QuestionDateTimePickerModel", () => {
     const footerActions = mobileFooterActions(q);
     q.togglePopup();
     expect(q.popupModel.isVisible).toBe(true);
-    expect(q.popupModel.showFooter).toBe(true);
-    expect(footerActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+    expect(q.popupModel.showFooter).toBe(false);
+    expect(footerActions).toEqual([]);
     expect(q.popupModel.contentComponentName).toBe("sv-list");
     expect(q["timeListValue"].list).toBe(q.timeListModel);
   });
@@ -291,30 +291,28 @@ describe("QuestionDateTimePickerModel", () => {
     q.onKeyDown(keyEvent("ArrowUp", 38));
     expect(q.timeListModel.focusedItem.id).toBe("09:00");
     q.onKeyDown(keyEvent("Enter", 13));
-    expect(q.isEmpty()).toBe(true);
-    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.value).toBe("09:00");
+    expect(q.popupModel.isVisible).toBe(false);
 
     q.onKeyDown(keyEvent("ArrowDown", 40));
+    q.onKeyDown(keyEvent("ArrowDown", 40));
     q.onKeyDown(keyEvent(" ", 32));
-    expect(q.isEmpty()).toBe(true);
-    expect(q.popupModel.isVisible).toBe(true);
-    applyPopup(q);
     expect(q.value).toBe("09:30");
     expect(q.popupModel.isVisible).toBe(false);
   });
 
-  test("Closing the time popup without Apply drops the picked slot", () => {
+  test("Choosing a time list slot writes it and closes the popup", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     q.value = "09:00";
     q.popupModel.show();
-    q.selectTime("09:30");
-    expect(q.value).toBe("09:00");
-    expect(q.inputValue).toBe("09:00");
     q.popupModel.hide();
     expect(q.value).toBe("09:00");
     expect(q.inputValue).toBe("09:00");
     q.popupModel.show();
-    expect(q.timeListModel.selectedItem.id).toBe("09:00");
+    q.selectTime("09:30");
+    expect(q.value).toBe("09:30");
+    expect(q.inputValue).toBe("09:30");
+    expect(q.popupModel.isVisible).toBe(false);
   });
 
   test("A time list can replace the value it already shows", () => {
@@ -327,22 +325,9 @@ describe("QuestionDateTimePickerModel", () => {
     const slots = () => q.timeListModel.visibleItems.map(item => item.id);
     expect(slots()).toEqual(["09:00", "09:30", "10:00"]);
     q.timeListModel.onItemClick(q.timeListModel.visibleItems.filter(item => item.id === "10:00")[0]);
-    expect(q.value).toBe("09:00");
-    expect(slots()).toEqual(["09:00", "09:30", "10:00"]);
-    expect(q.timeListModel.selectedItem.id).toBe("10:00");
-    const popup = document.createElement("div");
-    popup.className = "sv-popup";
-    const apply = document.createElement("button");
-    popup.appendChild(apply);
-    document.body.appendChild(popup);
-    q.onBlur({ target: input, relatedTarget: apply });
-    expect(q.popupModel.isVisible).toBe(true);
-    expect(q.value).toBe("09:00");
-    applyPopup(q);
     expect(q.value).toBe("10:00");
     expect(q.inputValue).toBe("10:00");
     expect(q.popupModel.isVisible).toBe(false);
-    popup.remove();
   });
 
   test("ArrowDown on the end time field opens only the later slots", () => {
@@ -396,11 +381,6 @@ describe("QuestionDateTimePickerModel", () => {
     q.onKeyDown(keyEvent("ArrowDown", 40, end));
     expect(q.timeListModel.focusedItem.id).toBe("11:00");
     q.onKeyDown(keyEvent("Enter", 13, end));
-    q.onKeyUp({ key: "Enter", keyCode: 13, target: end });
-    expect(q.endInputValue).toBe("1");
-    expect(q.isEmpty()).toBe(true);
-    expect(q.popupModel.isVisible).toBe(true);
-    applyPopup(q);
     expect(q.endInputValue).toBe("11:00");
     expect(q.value).toEqual(["09:00", "11:00"]);
     expect(q.popupModel.isVisible).toBe(false);
@@ -1485,28 +1465,37 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(drop.popupModel.isVisible).toBe(false);
   });
 
-  test("Mobile time views close with Apply", () => {
-    ["list", "multiSection"].forEach(timeView => {
-      const q = createQuestion({ pickerType: "time", timeView: timeView, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
-      const actions = mobileFooterActions(q);
-      q.isMobile = true;
-      q.popupModel.show();
-      expect(q.popupModel.showFooter).toBe(true);
-      expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
-      q.selectTime("09:30");
-      actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
-      expect(q.value).toBe("09:30");
-      expect(q.popupModel.isVisible).toBe(false);
-    });
+  test("A mobile time list closes with Apply and a desktop list closes on the chosen slot", () => {
+    const list = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const actions = mobileFooterActions(list);
+    list.isMobile = true;
+    list.popupModel.show();
+    expect(list.popupModel.showFooter).toBe(true);
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+    list.selectTime("09:30");
+    expect(list.value).toBeFalsy();
+    actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    expect(list.value).toBe("09:30");
+    expect(list.popupModel.isVisible).toBe(false);
+
     const desktop = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
-    const desktopActions = mobileFooterActions(desktop);
     desktop.popupModel.show();
-    expect(desktop.popupModel.showFooter).toBe(true);
-    expect(desktopActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
-    desktop.selectTime("09:00");
-    desktopActions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
-    expect(desktop.value).toBe("09:00");
+    expect(desktop.popupModel.showFooter).toBe(false);
+    desktop.selectTime("09:30");
+    expect(desktop.value).toBe("09:30");
     expect(desktop.popupModel.isVisible).toBe(false);
+
+    const columns = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const columnActions = mobileFooterActions(columns);
+    columns.isMobile = true;
+    columns.popupModel.show();
+    expect(columns.popupModel.showFooter).toBe(true);
+    expect(columnActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+    columns.selectTime("09:30");
+    expect(columns.value).toBeFalsy();
+    columnActions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    expect(columns.value).toBe("09:30");
+    expect(columns.popupModel.isVisible).toBe(false);
   });
 });
 

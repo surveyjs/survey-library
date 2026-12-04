@@ -275,6 +275,8 @@ export var welshSurveyStrings = {
   modalCancelButtonText: "Canslo",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Cynnig",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Cau",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Teipiwch i chwilio...",
   // [Auto-translated] "No data to display"

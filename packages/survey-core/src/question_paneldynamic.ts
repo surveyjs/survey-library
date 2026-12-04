@@ -58,7 +58,7 @@ export class PanelDynamicItemGetterContext extends QuestionRecordItemGetterConte
     if (path.length > 1 && path[0].name.toLocaleLowerCase() === settings.expressionVariables.parentPanel.toLocaleLowerCase()) {
       const q = this.item.data;
       if (!!q && !!q.parentQuestion && !!q.parent && !!(<PanelModel>q.parent).data) {
-        path[0].name = this.variableName;
+        path[0] = Object.assign({}, path[0], { name: this.variableName });
         params.isRoot = true;
         return (<QuestionPanelDynamicItem>(<PanelModel>q.parent).data).getValueGetterContext().getValue(params);
       }

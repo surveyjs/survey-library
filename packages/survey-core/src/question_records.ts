@@ -54,7 +54,9 @@ import { IRecordsSortField } from "./records/records-sort-bar";
 import type { PanelModelBase } from "./panel";
 import type { SurveyElement } from "./survey-element";
 import type { QuestionExpressionModel } from "./question_expression";
-import { ExpressionRunner } from "./expressions/expressionRunner";
+import { ExpressionRunner, ExpressionRunnerBase } from "./expressions/expressionRunner";
+import { ConditionRunner } from "./conditions/conditionRunner";
+import { RecordsWalkInputs, readsRecordPositionVariable } from "./records/records-walk-inputs";
 
 // Why a rebuild keeps the objects of the records that stay on the page (QuestionRecordsModel.getKeepItemsReason).
 export type KeepItemsReason = "visibility" | "assignment";
@@ -63,7 +65,8 @@ export type KeepItemsReason = "visibility" | "assignment";
 export type NestedWalkItem = QuestionRecordItem | PanelModelBase;
 // Answers true to stop the walk, as a NestedElementVisit does.
 export type NestedWalkItemVisit = (item: NestedWalkItem, position: number, visible: boolean) => boolean | void;
-import type { ISurveyOldValueReads } from "./interfaces/survey-callbacks";
+import type { ISurveyOldValueReads, ISurveyVisibilityChanges } from "./interfaces/survey-callbacks";
+import { isExpressionReadingElements } from "./functionsfactory";
 
 export interface IDynamicDataRecordUniqueness {
   // The record keys whose values have to be unique; empty when none has to be.
@@ -111,6 +114,11 @@ interface IRecordExpressionFields {
   questions: Array<QuestionExpressionModel>;
   built: Set<number>;
   scope?: IDynamicDataRecordScope;
+}
+// One expression of a walk over the stored records, with the question whose keys rule decides its skip.
+interface IRecordsWalkRun {
+  question: QuestionRecordsModel;
+  runner: ExpressionRunnerBase;
 }
 // The types of the removal flow keep importing these from here.
 export type { IRecordTarget, IRecordRemoval } from "./records/records-target-resolver";
@@ -410,7 +418,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      hasMaterializedView remembers that the objects were last built for a view: clearing the filter
      leaves hasView false and still has to rebuild. */
   private hasMaterializedView: boolean = false;
+  // Every change the list raises; a walk over the stored records that kept another count runs (RecordsWalkInputs).
+  private dataListChangeCount: number = 0;
   private onDataListChanged(change: IDynamicDataListChange): void {
+    this.dataListChangeCount++;
     const list = this._dataList;
     // The reset the list raises while it is being created.
     if (!list) return;
@@ -1402,7 +1413,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      conditions of the new objects itself. Returns whether a flag changed and whether it rebuilt. */
   protected rebuildStalePage(properties: HashTable<any>): { isChanged: boolean, isRebuilt: boolean } {
     const isViewChanged = this.updateRecordsExpressionFields(properties);
-    const isChanged = this.updatePagedRecordsVisibility(properties);
+    const isChanged = this.updatePagedRecordsVisibility(properties, /* canSkip */ true);
     const isRebuilt = isViewChanged || isChanged && this.isPageStale();
     if (isRebuilt) {
       this.runKeepingItems("visibility", (): void => this.rebuildFromDataList(false));
@@ -1877,21 +1888,79 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      Questions that share the value (Andrew, 2026-10-29): the first of them that computes fields computes
      them for all - each one's expression questions over the records it has no object for - and writes
      once; the others compute nothing and receive the write as an update in place (storeOwnListRecords).
+     A value-change pass that changed nothing the fields read skips the walk (canSkipRecordsWalk), unless
+     expression questions do not track their dependencies (settings.expressionQuestionTrackDependencies):
+     the records, the objects and the expressions are the ones of the last full walk, and no name the
+     expressions read is a key of the pass.
      Returns whether the view - the records with an object, in their order - changed. */
   private recordExpressionRunners: Map<string, ExpressionRunner> = new Map<string, ExpressionRunner>();
+  private expressionFieldsInputs: RecordsWalkInputs = new RecordsWalkInputs();
   private updateRecordsExpressionFields(properties: HashTable<any>): boolean {
-    if (!this.isExpressionFieldsComputed()) return false;
-    const group = this.getExpressionFieldsQuestions();
-    if (group.some((question: QuestionRecordsModel): boolean => question.isRecordsOperationOpen)) {
-      group.forEach((question: QuestionRecordsModel): void => { question.owedExpressionFields = properties; });
+    const group = this.getExpressionFieldsGroupToRun(properties);
+    if (!group) {
+      // A walk that does not run keeps nothing: what it reads may change until it runs again.
+      this.expressionFieldsInputs.reset();
       return false;
     }
-    if (group[0] !== this) return false;
     const parts = group.map((question: QuestionRecordsModel): IRecordExpressionFields => {
       const built = new Set<number>();
       question.forEachItem((item: QuestionRecordItem): void => { built.add(question.getBuiltRecordIndex(item)); });
       return { question: question, questions: question.getRecordExpressionFieldQuestions(), built: built };
     });
+    const runs: Array<IRecordsWalkRun> = [];
+    parts.forEach((part: IRecordExpressionFields): void => {
+      part.questions.forEach((q: QuestionExpressionModel): void => {
+        if (!!q.expression) runs.push({ question: part.question, runner: this.recordExpressionRunners.get(q.expression) });
+      });
+    });
+    // Without dependency tracking an expression question runs on every pass (QuestionExpressionModel.canSkipRunningExpression): so does the walk.
+    if (settings.expressionQuestionTrackDependencies && this.canSkipRecordsWalk(this.expressionFieldsInputs, runs, (): Array<any> => this.getExpressionFieldsInputs(parts))) return false;
+    const isViewChanged = this.runRecordsExpressionFields(group, parts, properties);
+    this.keepRecordsWalkInputs(this.expressionFieldsInputs, this.getExpressionFieldsInputs(parts));
+    return isViewChanged;
+  }
+  // The questions the walk computes the fields of, or undefined when this question does not run it now.
+  private getExpressionFieldsGroupToRun(properties: HashTable<any>): Array<QuestionRecordsModel> {
+    if (!this.isExpressionFieldsComputed()) return undefined;
+    const group = this.getExpressionFieldsQuestions();
+    if (group.some((question: QuestionRecordsModel): boolean => question.isRecordsOperationOpen)) {
+      group.forEach((question: QuestionRecordsModel): void => { question.owedExpressionFields = properties; });
+      return undefined;
+    }
+    return group[0] === this ? group : undefined;
+  }
+  /* What the expression-field walk reads besides the records and the survey values: each question of
+     the group with its list and the list's change count, the records it has an object for, and its
+     expression questions with their texts and the precision the walk rounds the result to, and the
+     survey's count of visibility changes when a field may read element state. */
+  private getExpressionFieldsInputs(parts: Array<IRecordExpressionFields>): Array<any> {
+    const res: Array<any> = [];
+    parts.forEach((part: IRecordExpressionFields): void => {
+      const question = part.question;
+      res.push(question, question._dataList, question.dataListChangeCount, Array.from(part.built).join(","));
+      part.questions.forEach((q: QuestionExpressionModel): void => { res.push(q, q.expression, q.precision); });
+    });
+    if (this.isRecordFieldReadingElements(parts)) {
+      res.push(this.getSurveyVisibilityChangeInput());
+    }
+    return res;
+  }
+  /* A field that calls a function which may read element state is run again by its question after a
+     visibility change (QuestionExpressionModel.runAfterVisibilityChanged), with no key of the pass. The
+     records without an object follow it: the survey's count of visibility changes is an input of the walk.
+     The runners are the ones of the last walk: before the first one no walk is skipped anyway. */
+  private isRecordFieldReadingElements(parts: Array<IRecordExpressionFields>): boolean {
+    return parts.some((part: IRecordExpressionFields): boolean => part.questions.some((q: QuestionExpressionModel): boolean => {
+      const runner = !!q.expression ? this.recordExpressionRunners.get(q.expression) : undefined;
+      return !!runner && isExpressionReadingElements(runner);
+    }));
+  }
+  // A survey without the member (ISurveyVisibilityChanges) gets a new object, never equal to the kept one: the walk runs on every pass.
+  private getSurveyVisibilityChangeInput(): any {
+    const changes = <ISurveyVisibilityChanges><any>this.survey;
+    return !!changes && typeof changes.getVisibilityChangeCount === "function" ? changes.getVisibilityChangeCount() : {};
+  }
+  private runRecordsExpressionFields(group: Array<QuestionRecordsModel>, parts: Array<IRecordExpressionFields>, properties: HashTable<any>): boolean {
     const runners = new Map<string, ExpressionRunner>();
     const getRunner = (text: string): ExpressionRunner => {
       if (!text) return undefined;
@@ -2010,6 +2079,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   // The expression questions of a record: the expression columns, the expression questions of the template.
   protected abstract getRecordExpressionQuestions(): Array<QuestionExpressionModel>;
+  private recordVisibilityInputs: RecordsWalkInputs = new RecordsWalkInputs();
+  private recordVisibilityKeysRunner: ConditionRunner;
   /* rowsVisibleIf / templateVisibleIf under paging (Andrew's decision 2026-09-25): a page is a slice
      of the VISIBLE records, so the condition is evaluated over every record without an object and
      the list's hidden flags are written from it (DynamicDataRecordVisibility), without building a
@@ -2022,19 +2093,62 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      question the condition reads is computed before it (updateRecordsExpressionFields).
      The expression is read only past the guards, and before areInvisibleElementsShowing is applied:
      the survey's onExpressionRunning fires in that mode too. A flag that changed changes the page
-     count, which the list does not announce: the question syncs it. Returns whether a flag changed. */
-  protected updatePagedRecordsVisibility(properties: HashTable<any>): boolean {
+     count, which the list does not announce: the question syncs it. Returns whether a flag changed.
+     canSkip: the condition run of a pass (rebuildStalePage) skips the walk when it changed nothing the
+     condition reads (canSkipRecordsWalk); the walks that decide the page (decideRecordsVisibility) always
+     run. While a record has a condition of its own (the fixed matrix's row visibleIf and visible flag) the
+     walk is never skipped and keeps nothing: the condition has no key, and setting it at runtime makes no
+     structural call. Right after it is removed nothing is kept, so that walk runs too. */
+  protected updatePagedRecordsVisibility(properties: HashTable<any>, canSkip?: boolean): boolean {
     // isPagingActive is false in design mode.
-    if (!this.isPagingActive || this.isLoadingFromJson) return false;
+    if (!this.isPagingActive || this.isLoadingFromJson) {
+      this.recordVisibilityInputs.reset();
+      return false;
+    }
     const expression = this.getExpressionFromSurvey(this.getRecordVisibleIfPropertyName());
     const isShowingAll = this.areInvisibleElementsShowing;
+    const readCondition = isShowingAll ? undefined : this.getRecordConditionReader();
+    const getInputs = (): Array<any> => [this._dataList, this.dataListChangeCount, expression, isShowingAll];
+    if (canSkip && !!expression && !readCondition && this.canSkipRecordsWalk(this.recordVisibilityInputs,
+      [{ question: this, runner: this.getRecordVisibilityKeysRunner(expression) }], getInputs)) return false;
     const isChanged = this._dataList.updateRecordsVisibility(isShowingAll ? "" : expression,
       (index: number): any => this.getListRecordAt(index), (): IDynamicDataRecordScope => this.createRecordVisibilityScope(properties),
-      isShowingAll ? undefined : this.getRecordConditionReader());
+      readCondition);
     if (isChanged) {
       this.syncPagingState();
     }
+    if (!readCondition) {
+      this.keepRecordsWalkInputs(this.recordVisibilityInputs, getInputs());
+    } else {
+      this.recordVisibilityInputs.reset();
+    }
     return isChanged;
+  }
+  // The runner the pass keys are checked against: the list keeps the one that runs.
+  private getRecordVisibilityKeysRunner(expression: string): ConditionRunner {
+    if (!this.recordVisibilityKeysRunner || this.recordVisibilityKeysRunner.expression !== expression) {
+      this.recordVisibilityKeysRunner = new ConditionRunner(expression);
+    }
+    return this.recordVisibilityKeysRunner;
+  }
+  /* A walk over the stored records - the expression fields, the record visibility - may be skipped in a
+     value-change pass when its result cannot have changed since its last full walk: the pass has keys,
+     each expression may keep its result by them (Question.canSkipItemCondition: no name it reads changed,
+     nor the question's own value or a container's), it reads no position of a record among the visible
+     ones (readsRecordPositionVariable), and the inputs - the records by identity, the list's change
+     count, the expressions, the objects - are the kept ones. The inputs make every structural call run
+     after a change, whatever path reaches the walk: those calls come before the pass sets the key of a
+     value written inside it. An async expression is never skipped. */
+  private canSkipRecordsWalk(inputs: RecordsWalkInputs, runs: Array<IRecordsWalkRun>, getValues: () => Array<any>): boolean {
+    if (runs.length === 0) return false;
+    for (let i = 0; i < runs.length; i++) {
+      const runner = runs[i].runner;
+      if (!runner || runner.isAsync || readsRecordPositionVariable(runner) || !runs[i].question.canSkipItemCondition(runner)) return false;
+    }
+    return inputs.matches(getValues(), this._dataList.loadedCount, (index: number): any => this.getListRecordAt(index));
+  }
+  private keepRecordsWalkInputs(inputs: RecordsWalkInputs, values: Array<any>): void {
+    inputs.keep(values, this._dataList.loadedCount, (index: number): any => this.getListRecordAt(index));
   }
   // The visibility of template elements in the records without an object (HiddenAnswerTracker).
   protected createRecordElementVisibility(properties: HashTable<any>): IRecordElementVisibility {
@@ -4583,7 +4697,7 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
         const index = this.visibleIndex + dIndex;
         const item = this.getVisibleItem(index);
         if (!item) return { isFound: true, value: undefined, context: this };
-        path[0].name = this.variableName;
+        path[0] = Object.assign({}, path[0], { name: this.variableName });
         return item.getValueGetterContext().getValue(params);
       }
     }

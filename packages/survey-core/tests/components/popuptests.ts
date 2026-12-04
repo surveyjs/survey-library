@@ -1579,6 +1579,31 @@ describe("Popup", () => {
     targetElement.remove();
   });
 
+  test("The close button's text is localized in the popup's locale", () => {
+    surveyLocalization.currentLocale = "";
+    const model: PopupModel = new PopupModel("sv-list", {}, { showCloseButton: true });
+    const targetElement: HTMLElement = document.createElement("div");
+    const viewModel: PopupBaseViewModel = createPopupViewModelTest(model, targetElement);
+    const deModel: PopupModel = new PopupModel("sv-list", {}, { showCloseButton: true });
+    deModel.locale = "de";
+    const deViewModel: PopupBaseViewModel = createPopupViewModelTest(deModel, targetElement);
+    expect(viewModel.closeButtonText, "en").toBe("Close");
+    const deStrings: any = surveyLocalization.locales["de"];
+    const oldDeText = deStrings.popupCloseButtonText;
+    deStrings.popupCloseButtonText = "Schliessen";
+    try {
+      expect(deViewModel.closeButtonText, "de from the popup model").toBe("Schliessen");
+      viewModel.locale = "de";
+      expect(viewModel.closeButtonText, "de set on the view model").toBe("Schliessen");
+    } finally {
+      if (oldDeText === undefined) delete deStrings.popupCloseButtonText;
+      else deStrings.popupCloseButtonText = oldDeText;
+      viewModel.dispose();
+      deViewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
   test("PopupModel top+center position calculate", () => {
     const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "top", horizontalPosition: "center", showPointer: true });
     const targetElement: HTMLElement = document.createElement("button");

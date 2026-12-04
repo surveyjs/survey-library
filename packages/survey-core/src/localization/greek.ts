@@ -275,6 +275,8 @@ export var greekSurveyStrings = {
   modalCancelButtonText: "Άκυρο",
   // "Apply"
   modalApplyButtonText: "Εφαρμογή",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Κλείσιμο",
   // "Type to search..."
   filterStringPlaceholder: "Πληκτρολογήστε για αναζήτηση...",
   // "No data to display"

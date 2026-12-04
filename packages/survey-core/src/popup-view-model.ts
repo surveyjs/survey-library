@@ -210,6 +210,10 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   public get cancelButtonText(): string {
     return this.getLocalizationString("modalCancelButtonText");
   }
+  // The accessible name (aria-label and title) of the icon-only close button.
+  public get closeButtonText(): string {
+    return this.getLocalizationString("popupCloseButtonText");
+  }
   public get footerToolbar(): ActionContainer {
     if (!this.footerToolbarValue) {
       Base.runUntracked(() => this.createFooterActionBar());

@@ -8045,6 +8045,10 @@ export class SurveyModel extends SurveyElementCore
   }
   // Grows when a page, panel or question changes its visibility, or a question its visible rows, columns or inputs
   private visibilityChangeCount: number = 0;
+  // Private: a records question reaches it through ISurveyVisibilityChanges.
+  private getVisibilityChangeCount(): number {
+    return this.visibilityChangeCount;
+  }
   // Set while the load runs its conditions, unless the load runs its whole passes as before
   private calculatedValuesAtLoad: ICalculatedValuesAtLoad;
   private createCalculatedValuesAtLoad(): ICalculatedValuesAtLoad {

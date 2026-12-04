@@ -275,6 +275,8 @@ export var russianSurveyStrings = {
   modalCancelButtonText: "Отменить",
   // "Apply"
   modalApplyButtonText: "Применять",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Закрыть",
   // "Type to search..."
   filterStringPlaceholder: "Введите для поиска...",
   // [Auto-translated] "No data to display"

@@ -275,6 +275,8 @@ export var hebrewSurveyStrings = {
   modalCancelButtonText: "ביטל",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "החל",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "סגור",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "הקלד כדי לחפש...",
   // [Auto-translated] "No data to display"

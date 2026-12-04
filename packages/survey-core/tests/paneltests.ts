@@ -3683,6 +3683,28 @@ describe("Panel", () => {
       }
     });
   });
+  test("forceRenderElement calls back at once for an element that is already rendered", () => {
+    vi.useFakeTimers();
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }, { type: "text", name: "q2" }] });
+    survey.lazyRenderEnabled = true;
+    const page: PageModel = survey.pages[0];
+    const q2 = survey.getQuestionByName("q2");
+    const q2El = document.body.appendChild(document.createElement("div"));
+    try {
+      page.forceRenderElement(q2);
+      expect(page.findRowByElement(q2).isNeedRender, "q2's row is rendered").toBe(true);
+      q2.afterRender(q2El);
+
+      let log = "";
+      page.forceRenderElement(q2, () => { log += "->rendered"; });
+      expect(log, "q2 is in the DOM already: no wait for the rendering timeout").toBe("->rendered");
+      vi.advanceTimersByTime(100);
+      expect(log, "the callback runs once").toBe("->rendered");
+    } finally {
+      q2El.remove();
+      vi.useRealTimers();
+    }
+  });
   test("forceRenderElement for page the exact element, gap = 0", async () => {
     return new Promise(function(resolve) {
       let __remaining = 1;

@@ -19,10 +19,11 @@ import { getMatrixCellAriaLabel, getMatrixTableBodyCss, getMatrixTableCss, getMa
 import { IPlainDataOptions, ISaveToJSONOptions } from "./base-interfaces";
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { Question, QuestionValueType, IVerifyDataContext, readOnlyViewEmptyText } from "./question";
-import { ISurveyData, ITextProcessor, IQuestion } from "./base-interfaces";
+import { ISurveyData, ISurveyImpl, ITextProcessor, IQuestion } from "./base-interfaces";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import { Scope } from "./utils/scope";
+import { MatrixRowOrder } from "./matrix-row-order";
 
 export interface IMatrixData {
   onMatrixRowChanged(row: MatrixRowModel): void;
@@ -387,7 +388,6 @@ export class QuestionMatrixModel
     }
     if (name === "rows") {
       this.executeOnSyncPropertiesChanged(() => {
-        this.rows = this.sortVisibleRows(this.rows);
         this.runCondition(this.getDataFilteredProperties());
         this.onRowsChanged();
       });
@@ -814,7 +814,8 @@ export class QuestionMatrixModel
     const result = new Array<MatrixRowModel>();
     let val = this.value;
     if (!val) val = {};
-    const rows = this.rows;
+    // rowOrder applies to the built rows only: rows keep the order they were written in (toJSON).
+    const rows = this.sortVisibleRows(this.rows.slice());
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (!row.hasValue) continue;
@@ -906,23 +907,33 @@ export class QuestionMatrixModel
   getFilteredProperties(): any { return this.data?.getFilteredProperties(); }
   findQuestionByName(name: string): IQuestion { return this.data?.findQuestionByName(name); }
   //#endregion
-  protected sortVisibleRows(array: Array<MatrixRowModel>): Array<MatrixRowModel> {
-    if (!!this.survey && this.survey.isDesignMode)
-      return array;
-    var order = this.rowOrder.toLowerCase();
-    if (order === "random")
-      return Helpers.randomizeArray<MatrixRowModel>(array, this.randomSeed);
-    return array;
+  // Created on first use: the constructor assigns the rows before the fields of this class are initialized.
+  private rowOrderHelperValue: MatrixRowOrder;
+  private get rowOrderHelper(): MatrixRowOrder {
+    if (!this.rowOrderHelperValue) {
+      this.rowOrderHelperValue = new MatrixRowOrder(this, (): void => this.onRowsChanged());
+    }
+    return this.rowOrderHelperValue;
+  }
+  // array: a copy of the rows items (ItemValue). Typed any: an override typed with the row model still compiles.
+  protected sortVisibleRows(array: Array<any>): Array<any> {
+    return this.rowOrderHelper.sort(array);
   }
   public randomSeedChanged(): void {
-    if (this.rowOrder.toLowerCase() !== "random") return;
-    this.rows = this.sortVisibleRows(this.rows);
-    this.onRowsChanged();
+    this.rowOrderHelper.randomInputsChanged();
+  }
+  public setSurveyImpl(value: ISurveyImpl, isLight?: boolean): void {
+    const oldSurvey = this.survey;
+    super.setSurveyImpl(value, isLight);
+    this.rowOrderHelper.surveyChanged(oldSurvey);
+  }
+  public onDesignModeChanged(): void {
+    super.onDesignModeChanged();
+    this.rowOrderHelper.randomInputsChanged();
   }
   endLoadingFromJson(): void {
     super.endLoadingFromJson();
     this.updateVisibilityBasedOnRows();
-    this.rows = this.sortVisibleRows(this.rows);
     this.onRowsChanged();
     this.onColumnsChanged();
   }

@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
 import { SurveyModel } from "../../src/survey";
-import { ValueGetter, VariableGetterContext } from "../../src/conditions/conditionProcessValue";
+import { ValueGetter, VariableGetterContext, IValueGetterContext, IValueGetterItem } from "../../src/conditions/conditionProcessValue";
 import { ConditionRunner } from "../../src/conditions/conditionRunner";
 import { QuestionValueGetterContext } from "../../src/question";
 import { QuestionSelectBase } from "../../src/question_baseselect";
@@ -57,5 +57,25 @@ describe("a variable lookup parses its name once and asks each context once", ()
     expect(new ConditionRunner("{q1} = 1").runContext(survey.getQuestionByName("md").getValueGetterContext()), "#2: matrix dropdown").toBe(true);
     expect(variableReads.mock.calls.length, "#3").toBe(0);
     survey.dispose();
+  });
+});
+
+describe("a level with a root gets its own array of the parsed items", () => {
+  test("two contexts that miss the name: the first reads a copy of the array, the last the parsed array", () => {
+    const paths: Array<Array<IValueGetterItem>> = [];
+    const last: IValueGetterContext = { getValue: (params) => { paths.push(params.path); return undefined; } };
+    const first: IValueGetterContext = {
+      getValue: (params) => { paths.push(params.path); return undefined; },
+      getRootObj: () => <any>{ getValueGetterContext: () => last }
+    };
+    const parses = vi.spyOn(ValueGetter.prototype, "getPath");
+    expect(new ValueGetter().getValueInfo({ name: "a.b", context: first }).isFound, "#1").toBe(false);
+    const parsed = parses.mock.results[0].value;
+    expect(paths.length, "#2").toBe(2);
+    expect(paths[1], "#3: the last level reads the parsed array").toBe(parsed);
+    expect(paths[0] !== parsed, "#4: the first level reads its own array").toBe(true);
+    expect(paths[0].length, "#5").toBe(2);
+    expect(paths[0][0], "#6: holding the parsed items").toBe(parsed[0]);
+    expect(paths[0][1], "#7").toBe(parsed[1]);
   });
 });

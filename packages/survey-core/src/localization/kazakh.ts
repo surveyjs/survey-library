@@ -275,6 +275,8 @@ export var kazakhStrings = {
   modalCancelButtonText: "Болдырмау",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Қолдану",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Жабу",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Іздеу үшін теріңіз...",
   // [Auto-translated] "No data to display"

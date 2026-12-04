@@ -275,6 +275,8 @@ export var germanSurveyStrings = {
   modalCancelButtonText: "Abbrechen",
   // "Apply"
   modalApplyButtonText: "Anwenden",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Schließen",
   // "Type to search..."
   filterStringPlaceholder: "Tippen Sie, um zu suchen...",
   // "No data to display"

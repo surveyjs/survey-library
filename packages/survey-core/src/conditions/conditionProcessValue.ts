@@ -102,7 +102,8 @@ export class ValueGetter {
   }
   // The context answers the name, or each root after it up to the survey: the first one that finds it wins.
   // The name is parsed once. A context may change the path it reads ({prevRow.x} is read as {row.x},
-  // {panel.x} loses its first part), so each context gets a copy and the next one reads the name as written.
+  // {panel.x} loses its first part), so each context with a root gets its own array and the next one reads the
+  // name as written. A context replaces an item it renames, never changes it, so the arrays share the items.
   private getValueInfoCore(params: IValueInfoParams): IReturnValue {
     const name = params.name;
     const path = this.getPath(name);
@@ -113,7 +114,7 @@ export class ValueGetter {
     }
     const info = this.runInContexts(params.context, (cxt: IValueGetterContext): IValueGetterInfo => {
       // The last context, the one without a root, reads the parsed path itself
-      const cxtPath = !!cxt.getRootObj ? this.copyPath(path) : path;
+      const cxtPath = !!cxt.getRootObj ? path.slice() : path;
       return this.run(cxtPath, cxt, isProperty, params.createObjects, params.isOriginalValue);
     });
     const res: IReturnValue = { isFound: false, value: undefined };
@@ -198,9 +199,6 @@ export class ValueGetter {
   private run(path: Array<IValueGetterItem>, context: IValueGetterContext, isProperty: boolean, createObjects: boolean, isOriginalValue?: boolean): IValueGetterInfo {
     const info = context.getValue({ path, isRoot: true, index: -1, createObjects, isProperty, isOriginalValue });
     return info?.isFound ? info : undefined;
-  }
-  private copyPath(path: Array<IValueGetterItem>): Array<IValueGetterItem> {
-    return path.map(item => Object.assign({}, item));
   }
   public getPath(name: string): Array<IValueGetterItem> {
     return parseValuePath(name);

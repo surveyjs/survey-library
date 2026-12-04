@@ -275,6 +275,8 @@ export var norwegianSurveyStrings = {
   modalCancelButtonText: "Avbryt",
   // "Apply"
   modalApplyButtonText: "Bruk",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Lukk",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Skriv for å søke ...",
   // [Auto-translated] "No data to display"

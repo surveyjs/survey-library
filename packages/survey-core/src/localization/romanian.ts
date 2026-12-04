@@ -275,6 +275,8 @@ export var romanianSurveyStrings = {
   modalCancelButtonText: "Anula",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Aplica",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Închide",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Tastați pentru a căuta...",
   // [Auto-translated] "No data to display"

@@ -275,6 +275,8 @@ export var portugueseSurveyStrings = {
   modalCancelButtonText: "Cancelar",
   // "Apply"
   modalApplyButtonText: "Aplicar",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Fechar",
   // "Type to search..."
   filterStringPlaceholder: "Digite para pesquisar...",
   // "No data to display"

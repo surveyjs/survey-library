@@ -625,6 +625,33 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, matrixdynamicRoot, "matrixdynamic-show-in-multiple-columns.png");
     });
 
+    // The choices of a transposed matrix stay centered under their headers, as in the normal layout.
+    test("Check matrixdropdown with showInMultipleColumns, transposed", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 1100 });
+      await initSurvey(page, framework, {
+        "showQuestionNumbers": "off",
+        "elements": [
+          {
+            "type": "matrixdropdown",
+            "name": "matrix",
+            "transposeData": true,
+            "columns": [
+              {
+                "name": "col1",
+                "cellType": "checkbox",
+                "showInMultipleColumns": true,
+                "choices": ["Item 1", "Item 2", "Item 3", "Item 4", "Item 5"]
+              }
+            ],
+            "rows": ["Row 1", "Row 2", "Row 3", "Row 4", "Row 5"]
+          }
+        ]
+      });
+
+      const matrixdynamicRoot = page.locator(".sd-question");
+      await compareScreenshot(page, matrixdynamicRoot, "matrixdynamic-show-in-multiple-columns-transposed.png");
+    });
+
     test("Check Matrixdynamic with totals", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 1100 });
       await initSurvey(page, framework, {

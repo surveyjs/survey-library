@@ -275,6 +275,8 @@ export var vietnameseSurveyStrings = {
   modalCancelButtonText: "Hủy",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Áp dụng",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Đóng",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Nhập để tìm kiếm...",
   // [Auto-translated] "No data to display"

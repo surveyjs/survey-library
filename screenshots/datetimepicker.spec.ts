@@ -156,8 +156,9 @@ frameworks.forEach(framework => {
       await initSurvey(page, framework, singleDateQuestion({ title: "Appointment date and time for the visit" }));
       await resizeToMobile(page);
       await openCalendar(page);
-      const header = page.locator(".sv-popup--sheet .sv-popup__body-header");
-      await expect(header.locator(".sv-popup__close-button")).toBeVisible();
+      const sheet = page.locator(".sv-popup--sheet");
+      const header = sheet.locator(".sv-popup__body-header");
+      await expect(sheet.locator(".sv-popup__close-button")).toBeVisible();
       await shoot(page, header, "datetimepicker-mobile-header.png");
     });
   });

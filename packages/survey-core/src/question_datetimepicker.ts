@@ -99,7 +99,7 @@ export class QuestionDateTimePickerModel extends Question {
   @property({ localizable: true }) startPlaceholder: string;
   @property({ localizable: true }) endPlaceholder: string;
   @property() datePattern: string;
-  @property({ defaultValue: "none" }) timeView: string;
+  @property({ defaultValue: "list" }) timeView: string;
   @property({ defaultValue: 15 }) step: number;
   public get firstDayOfWeek(): number {
     return this.getPropertyValue("firstDayOfWeek");
@@ -176,10 +176,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   // A time range and a date-time range edit each field in its own popup.
   private get hasSeparateFieldPopup(): boolean {
-    return this.range && ((this.isTime && this.hasTimePopup) || this.isDateTime);
-  }
-  private get hasTimePopup(): boolean {
-    return this.timeView === "list" || this.timeView === "multiSection";
+    return this.range && (this.isTime || this.isDateTime);
   }
   private get isMultiSection(): boolean {
     return this.timeView === "multiSection";
@@ -388,19 +385,18 @@ export class QuestionDateTimePickerModel extends Question {
     popup.showCloseButton = isMobile;
     popup.title = isMobile ? this.locTitle.renderedHtml : "";
     popup.description = isMobile ? this.locDescription.renderedHtml : "";
-    const timeDropdown = this.isTime && this.hasTimePopup && !isMobile;
+    const timeDropdown = this.isTime && !isMobile;
     const fieldDropdown = timeDropdown || (this.isDateTime && this.range && !isMobile);
     popup.cssClass = toCssClasses(this.cssClasses?.popup, timeDropdown && "sv-dropdown-popup", isMobile && "sv-popup--sheet");
     // These popups open from the field's focus. Taking the focus into the popup and returning it
     // on hide focuses the input again and opens the popup once more.
     popup.isFocusedContent = !isMobile && !fieldDropdown;
     this.updatePopupAnchor();
-    popup.showFooter = !this.isTime || this.hasTimePopup;
+    popup.showFooter = true;
     popup.onFooterActionsUpdated.fire(popup, { actions: this.getPopupFooterActions() });
   }
   // Every open popup and bottom sheet has Apply. A time list still closes when the field is left.
   private getPopupFooterActions(): Array<IAction> {
-    if (this.isTime && !this.hasTimePopup) return [];
     const actions: Array<IAction> = [{
       id: "sv-datetimepicker-apply",
       title: this.getLocalizationFormatString("modalApplyButtonText"),
@@ -511,7 +507,6 @@ export class QuestionDateTimePickerModel extends Question {
   public togglePopup(field?: string): void {
     const nextField = field || "single";
     if (nextField === "start" || nextField === "end")this.activeTimeField = nextField;
-    if (this.isTime && !this.hasTimePopup) return;
     const switchField = this.hasSeparateFieldPopup && this.isPopupVisible && this.openedPopupTarget !== nextField;
     if (this.isPopupVisible && !switchField) {
       this.popupModel.hide();
@@ -554,12 +549,11 @@ export class QuestionDateTimePickerModel extends Question {
   private updatePopupAnchor(): void {
     const popup = this.popupModelValue;
     if (!popup) return;
-    const timeDropdown = this.isTime && this.hasTimePopup;
-    const fieldPopup = timeDropdown || (this.isDateTime && this.range);
+    const fieldPopup = this.isTime || (this.isDateTime && this.range);
     const widthTarget = this.getTitleWidthTarget();
     // The title on the left is outside the input. Matching that question, label included, gives the
     // popup the value column and the label, instead of clipping the calendar and the time list to the input.
-    popup.setWidthByTarget = !this.isMobile && !IsTouch && (!!widthTarget || (timeDropdown && !this.isMultiSection));
+    popup.setWidthByTarget = !this.isMobile && !IsTouch && (!!widthTarget || (this.isTime && !this.isMultiSection));
     popup.getWidthTargetCallback = !!widthTarget ? () => widthTarget : undefined;
     popup.getTargetCallback = fieldPopup ? () => this.getTimePopupTarget() : undefined;
   }
@@ -586,9 +580,6 @@ export class QuestionDateTimePickerModel extends Question {
   }
   public get locOpenTimeCaption(): LocalizableString {
     return this.getLocalizableString("openTimeCaption") || this.createLocalizableString("openTimeCaption", this, false, true);
-  }
-  public get locTimeCaption(): LocalizableString {
-    return this.getLocalizableString("timeCaption") || this.createLocalizableString("timeCaption", this, false, true);
   }
   public get locClearCaption(): LocalizableString {
     return this.getLocalizableString("clearCaption") || this.createLocalizableString("clearCaption", this, false, true);
@@ -647,7 +638,7 @@ export class QuestionDateTimePickerModel extends Question {
         visible: true,
         // Keep the caret in the input, so closing the list is this click and not a blur that hides it first.
         onMouseDown: (event: any) => {
-          if (this.isTime && this.hasTimePopup && this.isPopupVisible) {
+          if (this.isTime && this.isPopupVisible) {
             event?.preventDefault();
           }
         },
@@ -667,10 +658,10 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private get pickerButtonTitle(): LocalizableString {
     if (!this.isTime) return this.locOpenCalendarCaption;
-    return this.hasTimePopup ? this.locOpenTimeCaption : this.locTimeCaption;
+    return this.locOpenTimeCaption;
   }
   private get isPickerButtonEnabled(): boolean {
-    return !this.isInputReadOnly && (!this.isTime || this.hasTimePopup);
+    return !this.isInputReadOnly;
   }
   private updateEditorButtons(): void {
     this.forEachEditorButtons((container, field) => {
@@ -763,7 +754,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   // The committed value of a complete entry: an ISO date, or HH:MM[:ss] in time mode.
   private isListedTime(value: string): boolean {
-    if (!value || !this.isTime || !this.hasTimePopup) return true;
+    if (!value || !this.isTime) return true;
     return this.timeItems.some(item => item.value === value);
   }
   private slotsForField(field: PickerField): Array<{ value: string, text: string }> {
@@ -782,7 +773,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   // Typed text only narrows the list. A character that leaves no slot is ignored.
   private keepTimeDraft(field: PickerField, val: string): boolean {
-    if (!this.isTime || !this.hasTimePopup) return false;
+    if (!this.isTime) return false;
     if (field === "start" || field === "end")this.activeTimeField = field;
     if (!this.timeDraftHasMatch(val, field)) return true;
     this.setDraft(field, val);
@@ -809,7 +800,7 @@ export class QuestionDateTimePickerModel extends Question {
     this.updateTimeList();
   }
   private settleTimeDraft(target: any): void {
-    if (!this.isTime || !this.hasTimePopup) return;
+    if (!this.isTime) return;
     const field = this.fieldOf(target);
     if (field === "start" || field === "end")this.activeTimeField = field;
     const draft = this.fieldDraftText(field);
@@ -1096,7 +1087,7 @@ export class QuestionDateTimePickerModel extends Question {
       this.updateTimeList();
     }
     if (name === "timeView") {
-      const keepChooser = (this.isTime && this.hasTimePopup) || this.isDateTime;
+      const keepChooser = this.isTime || this.isDateTime;
       if (!keepChooser)this.disposeTimeList();
       else if (!this.isMultiSection)this.disposeTimeSections();
       this.syncPopupContent();
@@ -1267,7 +1258,7 @@ export class QuestionDateTimePickerModel extends Question {
       if (!inside)this.settleTimeDraft(target);
     }
     super.onBlurCore(event);
-    if (inside || !this.isTime || !this.hasTimePopup || !this.isPopupVisible) return;
+    if (inside || !this.isTime || !this.isPopupVisible) return;
     this.popupModelValue.hide();
   }
   private isFocusInsideQuestion(event: any): boolean {
@@ -1285,7 +1276,7 @@ export class QuestionDateTimePickerModel extends Question {
     if (this.isTime || !!this.getInputISODate(target.value)) {
       const field = this.fieldOf(target);
       this.setInputText(target, target.value);
-      if (this.isTime && this.hasTimePopup)this.syncTimeInputElement(target, field);
+      if (this.isTime)this.syncTimeInputElement(target, field);
     }
   };
   public onKeyDown = (event: any): void => {
@@ -1293,10 +1284,10 @@ export class QuestionDateTimePickerModel extends Question {
     const keyCode = event.keyCode || event.which;
     if (this.isKey(event.key, keyCode, "Tab", 9)) {
       if (this.isPopupVisible) {
-        if (this.isTime && this.hasTimePopup && this.isMultiSection) {
+        if (this.isTime && this.isMultiSection) {
           const value = this.timeSectionsValue?.selectFocused();
           if (!!value)this.commitTime(value, this.timeField(this.getFieldFromEvent(event)));
-        } else if (this.isTime && this.hasTimePopup) {
+        } else if (this.isTime) {
           this.commitFocusedTime(event);
         }
         this.tabClosesPopup = true;
@@ -1307,7 +1298,7 @@ export class QuestionDateTimePickerModel extends Question {
     }
     if (this.isKey(event.key, keyCode, "Escape", 27)) {
       if (this.isPopupVisible) {
-        if (this.isTime && this.hasTimePopup) {
+        if (this.isTime) {
           const field = this.fieldOf(event.target);
           this.restoreCommittedTime(field);
           this.syncTimeInputElement(event.target, field);
@@ -1317,7 +1308,7 @@ export class QuestionDateTimePickerModel extends Question {
       }
       return;
     }
-    const timeList = this.isTime && this.hasTimePopup;
+    const timeList = this.isTime;
     const down = this.isKey(event.key, keyCode, "ArrowDown", 40);
     const up = this.isKey(event.key, keyCode, "ArrowUp", 38);
     const left = this.isKey(event.key, keyCode, "ArrowLeft", 37);
@@ -1374,7 +1365,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private openPopupForField(field: string): void {
     if (field === "start" || field === "end")this.activeTimeField = field;
-    if ((this.isTime && !this.hasTimePopup) || this.isInputReadOnly) return;
+    if (this.isInputReadOnly) return;
     if (this.isPopupVisible && this.openedPopupTarget === field) return;
     this.openedPopupTarget = field;
     this.openPopup();
@@ -1422,7 +1413,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private onTimeBeforeInput = (event: any): void => {
     const target = event?.target;
-    if (!this.isTime || !this.hasTimePopup || !target || typeof target.value !== "string") return;
+    if (!this.isTime || !target || typeof target.value !== "string") return;
     const field = this.fieldOf(target);
     this.setInputText(target, target.value);
     this.syncTimeInputElement(target, field);
@@ -1489,14 +1480,13 @@ export class QuestionDateTimePickerModel extends Question {
   }
 
   public get timeSectionsModel(): TimeSectionsModel {
-    if (!this.isMultiSection || !(this.isDateTime || this.hasTimePopup)) return undefined;
+    if (!this.isMultiSection || !(this.isDateTime || this.isTime)) return undefined;
     if (!this.timeSectionsValue) {
       this.timeSectionsValue = new TimeSectionsModel((value) => this.selectTime(value));
     }
     return this.timeSectionsValue;
   }
   public get timeListModel(): ListModel {
-    if (this.isTime && !this.hasTimePopup) return undefined;
     if (!this.isTime && !(this.isDateTime && !this.isMultiSection)) return undefined;
     if (!this.timeListValue) {
       this.timeListValue = new TimeListModel((value) => this.selectTime(value));
@@ -1590,7 +1580,7 @@ export class QuestionDateTimePickerModel extends Question {
     }
   }
   private updateTimeList(forceScroll = false): void {
-    if (!((this.isTime && this.hasTimePopup) || this.isDateTime)) return;
+    if (!(this.isTime || this.isDateTime)) return;
     // The combined popup is created before its time model, so the chooser has to exist before the slots are written.
     if (this.isDateTime && !(this.isMultiSection ? this.timeSectionsModel : this.timeListModel)) return;
     const field = this.activeField();
@@ -1674,17 +1664,13 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private getPopupContent(): { name: string, data: any } {
     if (this.isDateTime) return { name: "sv-datetime", data: { model: this } };
-    if (this.isTime && this.hasTimePopup && this.isMultiSection) return { name: "sv-time-sections", data: { model: this.timeSectionsModel } };
-    if (this.isTime && this.hasTimePopup) return { name: "sv-list", data: { model: this.timeListModel } };
+    if (this.isTime && this.isMultiSection) return { name: "sv-time-sections", data: { model: this.timeSectionsModel } };
+    if (this.isTime) return { name: "sv-list", data: { model: this.timeListModel } };
     return { name: "sv-calendar", data: { model: this.calendarViewModel } };
   }
   private syncPopupContent(): void {
     const popup = this.popupModelValue;
     if (!popup) return;
-    if (this.isTime && !this.hasTimePopup) {
-      if (popup.isVisible) popup.hide();
-      return;
-    }
     const content = this.getPopupContent();
     popup.contentComponentName = content.name;
     popup.contentComponentData = content.data;
@@ -1736,7 +1722,6 @@ const isRangeMode = (obj: any): boolean => !!obj && !!obj.range;
 const isTimeMode = (obj: any): boolean => !!obj && obj.pickerType === "time";
 const isDateTimeMode = (obj: any): boolean => !!obj && obj.pickerType === "dateTime";
 const showsTimeSettings = (obj: any): boolean => isTimeMode(obj) || isDateTimeMode(obj);
-const isTimePopupMode = (obj: any): boolean => isDateTimeMode(obj) || (isTimeMode(obj) && (obj.timeView === "list" || obj.timeView === "multiSection"));
 const isDateMode = (obj: any): boolean => !obj || obj.pickerType !== "time";
 function normalizeFirstDay(val: any): number | undefined {
   if (val === null || val === undefined || val === "") return undefined;
@@ -1763,8 +1748,14 @@ Serializer.addClass(
     { name: "minErrorText", serializationProperty: "locMinErrorText" },
     { name: "maxErrorText", serializationProperty: "locMaxErrorText" },
     { name: "rangeErrorText", serializationProperty: "locRangeErrorText", dependsOn: "range", visibleIf: isRangeMode },
-    { name: "timeView", default: "none", choices: ["none", "list", "multiSection"], dependsOn: ["pickerType", "range"], visibleIf: showsTimeSettings },
-    { name: "step:number", default: 15, minValue: 1, dependsOn: ["pickerType", "timeView", "range"], visibleIf: isTimePopupMode },
+    {
+      name: "timeView",
+      default: "list",
+      choices: ["list", "multiSection"],
+      dependsOn: ["pickerType", "range"],
+      visibleIf: showsTimeSettings
+    },
+    { name: "step:number", default: 15, minValue: 1, dependsOn: ["pickerType", "range"], visibleIf: showsTimeSettings },
     { name: "placeholder", serializationProperty: "locPlaceholder", dependsOn: "range", visibleIf: (obj: any) => !isRangeMode(obj) },
     { name: "startPlaceholder", serializationProperty: "locStartPlaceholder", dependsOn: "range", visibleIf: isRangeMode },
     { name: "endPlaceholder", serializationProperty: "locEndPlaceholder", dependsOn: "range", visibleIf: isRangeMode },

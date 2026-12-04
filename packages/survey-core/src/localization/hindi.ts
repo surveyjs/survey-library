@@ -275,6 +275,8 @@ export var hindiStrings = {
   modalCancelButtonText: "रद्द करना",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "लागू करना",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "घुटनभरा",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "खोज करने के लिए टाइप करें...",
   // [Auto-translated] "No data to display"

@@ -275,6 +275,8 @@ export var basqueSurveyStrings = {
   modalCancelButtonText: "Ezeztatu",
   // "Apply"
   modalApplyButtonText: "Ezarri",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Itxi",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Idatzi bila...",
   // [Auto-translated] "No data to display"

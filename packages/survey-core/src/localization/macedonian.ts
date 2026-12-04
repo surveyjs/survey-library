@@ -275,6 +275,8 @@ export var macedonianSurveyStrings = {
   modalCancelButtonText: "Откажи",
   // "Apply"
   modalApplyButtonText: "Аплицирај",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Затвори",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Тип за пребарување...",
   // [Auto-translated] "No data to display"

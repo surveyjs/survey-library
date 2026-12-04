@@ -275,6 +275,8 @@ export var georgianSurveyStrings = {
   modalCancelButtonText: "გაუქმება",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "მიღება",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "დახურვა",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "ჩაწერეთ ძებნა...",
   // [Auto-translated] "No data to display"

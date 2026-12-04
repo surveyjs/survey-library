@@ -275,6 +275,8 @@ export var koreanStrings = {
   modalCancelButtonText: "취소",
   // "Apply"
   modalApplyButtonText: "적용",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "닫기",
   // "Type to search..."
   filterStringPlaceholder: "검색 유형...",
   // [Auto-translated] "No data to display"

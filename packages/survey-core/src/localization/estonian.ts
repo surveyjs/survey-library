@@ -275,6 +275,8 @@ export var estonianSurveyStrings = {
   modalCancelButtonText: "Tühistama",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Kohaldata",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Sulge",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Tippige otsimiseks...",
   // [Auto-translated] "No data to display"

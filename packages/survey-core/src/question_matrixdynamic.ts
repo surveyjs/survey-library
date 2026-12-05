@@ -454,8 +454,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   private updateDefaultRowValue(column: MatrixDropdownColumn): void {
     let val = this.defaultRowValue;
     if (!!val) {
-      if (column.cellType === "file" && val[column.name]) {
-        delete val[column.name];
+      // defaultRowValue is keyed as a record: by the column's valueName, else the column name.
+      const key = column.sortField;
+      if (column.cellType === "file" && val[key]) {
+        delete val[key];
         if (Object.keys(val).length === 0) {
           val = undefined;
         }
@@ -1096,13 +1098,14 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     }
     return row;
   }
-  // The record a new row starts with, null when nothing applies.
+  /* The record a new row starts with, null when nothing applies. A column default goes under the key its
+     cell writes (the valueName, else the column name), as defaultRowValue is keyed. */
   private getDefaultRowValue(isRowAdded: boolean): any {
     /* The local add runs after rowCount was already grown, so the count before the add is rowCount - 1; the
        remote add builds the record before the insert. */
     const copyFrom = isRowAdded && this.copyDefaultValueFromLastEntry ? this.getLastEntryRecord(this.rowCount - 1) : undefined;
     const res = this.composeNewRecord(this.columns, (column: MatrixDropdownColumn): Question => column.templateQuestion,
-      (column: MatrixDropdownColumn): string => column.name, this.defaultRowValue, copyFrom);
+      (column: MatrixDropdownColumn): string => column.sortField, this.defaultRowValue, copyFrom);
     return Object.keys(res).length > 0 ? res : null;
   }
   public focusAddBUtton(): void {

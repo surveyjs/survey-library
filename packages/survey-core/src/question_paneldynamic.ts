@@ -592,6 +592,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
             }
           });
         });
+        this.renderPanelsOfView(currentRecord);
       }, true);
     });
     this.restoreNestedPageStates(newPanels);
@@ -741,6 +742,11 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   // visibleIndex: where a move went, clamped to the page; undefined: the panel of recordIndex.
   private restoreCurrentPanel(visibleIndex: number, recordIndex: number): void {
     if (this.isRenderModeList || this.useTemplatePanel) return;
+    const panel = this.getPanelToSelect(visibleIndex, recordIndex);
+    this.setPropertyValue("currentPanel", null);
+    this.currentPanel = panel;
+  }
+  private getPanelToSelect(visibleIndex: number, recordIndex: number): PanelModel {
     let panel: PanelModel = undefined;
     if (visibleIndex !== undefined) {
       panel = this.getVisiblePanelAt(visibleIndex);
@@ -748,8 +754,18 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       const item = recordIndex < 0 ? undefined : <QuestionPanelDynamicItem>this.getItemByRecordIndex(recordIndex);
       panel = !!item ? item.panel : undefined;
     }
-    this.setPropertyValue("currentPanel", null);
-    this.currentPanel = !!panel && panel.visible ? panel : this.visiblePanelsCore[0];
+    return !!panel && panel.visible ? panel : this.visiblePanelsCore[0];
+  }
+  /* The panels the view shows render inside the build's buffer, as the build without a view renders each
+     panel it pushes (setRecordCountCore): the values their nested containers write on their first render
+     go with the build's one write, and run one conditions pass instead of one each. In tab and carousel
+     mode that is the panel restoreCurrentPanelByRecord selects next. renderedPanels is still set once,
+     after the run (runWithOneRender). */
+  private renderPanelsOfView(recordIndex: number): void {
+    if (this.wasNotRenderedInSurvey) return;
+    const panels = this.isRenderModeList ? this.visiblePanelsCore :
+      [this.getPanelToSelect(this.peekPendingVisibleIndex(), recordIndex)];
+    panels.forEach((panel: PanelModel): void => { if (!!panel) panel.onFirstRendering(); });
   }
   /* Every rebuild of the panels hands the pages of the paged questions nested in them to their records,
      and the new panels take them back once built (restoreNestedPageStates), as the matrix does on every

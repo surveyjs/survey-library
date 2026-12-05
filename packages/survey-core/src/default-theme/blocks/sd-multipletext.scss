@@ -2,9 +2,31 @@
 
 .sd-multipletext {
   width: 100%;
-  table-layout: fixed;
-  border-spacing: 0;
-  height: 1px;
+}
+
+.sd-multipletext__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sd-multipletext--columns-2 .sd-multipletext__row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sd-multipletext--columns-3 .sd-multipletext__row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sd-multipletext--columns-4 .sd-multipletext__row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.sd-multipletext--columns-5 .sd-multipletext__row {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.sd-multipletext--mobile .sd-multipletext__row {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .sd-multipletext__cell {
@@ -18,7 +40,18 @@
 .sd-multipletext__item-container {
   display: flex;
   align-items: flex-start;
-  height: 100%;
+}
+// The formbox label's percentage height grows the row. A stretched auto height
+// matches the input instead, and a normal min-content size keeps a title from
+// shrinking below its longest word while a word that cannot fit still wraps.
+.sd-multipletext__item-title.sd-formbox__label {
+  height: auto;
+  align-self: stretch;
+}
+.sd-multipletext__item-title .sv-string-viewer {
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 .sd-multipletext__item {
   flex-grow: 1;

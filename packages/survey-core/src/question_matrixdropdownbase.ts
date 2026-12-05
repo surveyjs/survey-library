@@ -380,16 +380,11 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       super.rebindToRecord(record);
     });
   }
-  /* A question takes its record the way a new row fills it: a cell as buildCells does, by the column
-     name - not by a column's valueName, which an update reads - and a detail panel question as
-     ensureDetailPanel does, without the comment. */
+  /* A question takes its record the way a new row fills it: a cell as buildCells does, by its value
+     name with the comment, and a detail panel question as ensureDetailPanel does, without the comment. */
   protected fillQuestionFromRecord(question: Question, record: any): void {
     const cell = this.getCellByColumnName(question.name);
-    if (!!cell && cell.question === question) {
-      this.assignQuestionFromRecord(question, cell.column.name, record, true);
-    } else {
-      this.assignQuestionFromRecord(question, question.getValueName(), record, false);
-    }
+    this.assignQuestionFromRecord(question, question.getValueName(), record, !!cell && cell.question === question);
   }
   /* The row notifies each question right after updating it, and it keeps a comment the question
      typed while the record has none, unless the question's comment was the record's. A cell gets a copy
@@ -912,7 +907,8 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       for (var i = 0; i < columns.length; i++) {
         var cell = this.createCell(columns[i]);
         this.cells.push(cell);
-        this.assignQuestionFromRecord(cell.question, cell.column.name, value, true);
+        // A cell reads its answer where it writes it: under the column's valueName, else the column name.
+        this.assignQuestionFromRecord(cell.question, cell.question.getValueName(), value, true);
       }
     });
   }
@@ -2771,10 +2767,10 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       this.updateProgressInfoByRow(res, this.getListRecordAt(i, {}) || {});
     }
   }
-  // A record is counted by its columns: the value is under the column name.
+  // A record is counted by its columns: the value is under the column's valueName, else the column name.
   protected updateProgressInfoByRow(res: IProgressInfo, rowValue: any): void {
     this.addRecordProgress(res, rowValue, this.columns, (col: MatrixDropdownColumn): Question => col.templateQuestion,
-      (col: MatrixDropdownColumn): string => col.name, (col: MatrixDropdownColumn): boolean => col.isRequired);
+      (col: MatrixDropdownColumn): string => col.sortField, (col: MatrixDropdownColumn): boolean => col.isRequired);
   }
   private getCellQuestions(): Array<Question> {
     const res: Array<Question> = [];

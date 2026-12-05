@@ -3,6 +3,7 @@ import { IInitMessage, IValueMessage } from "../collab-messages";
 import { decodeSurveyName, decodeValueKey, encodeValueKey, IDecodedKey } from "./value-record";
 import { normalizeOutgoingValue, syncMatrixRowCount, withNestedMatrixRows } from "./value-normalize";
 import { commitFocusedEditor, ICommittedEditor, writeEditorText } from "./editor-commit";
+import { getValueAt, isInContainer, isPlainObject } from "./container-values";
 
 // Answer synchronisation: local edits out, peer edits in.
 //
@@ -34,6 +35,15 @@ export class ValueSyncController {
     const onRowsChanged = (_sender: SurveyModel, options: { question: Question }) => {
       const matrix = options.question;
       const owner = matrix.rootParentQuestion;
+      // Inside a nesting container the owner's value is a key of the container's object, and the container's key is
+      // what travels.
+      const ownerPath = owner.getDataPath();
+      if (ownerPath.length > 1) {
+        const key = ownerPath[0];
+        if (!isInContainer(this.survey, key, owner)) return;
+        this.emitName(key, withNestedMatrixRows(this.survey.getValue(key), matrix as QuestionMatrixDynamicModel, ownerPath.slice(1)));
+        return;
+      }
       const name = owner.getValueName();
       // Silence rather than a phantom key: a container that does not reach survey.data
       // under this name (a single-question custom type nests its content WITHOUT a
@@ -96,17 +106,22 @@ export class ValueSyncController {
   // Did applying the peer's value wipe the field under the caret WITHOUT the peer saying
   // anything about it?
   //
-  // Only a composite can do that: its whole object rides one key, so a peer answering any
-  // other field of it arrives carrying nothing for this one. A question whose own key was
-  // answered is a plain conflict, and there the peer still wins exactly as before - which
-  // is also what keeps two people typing in one field from bouncing a value between them
-  // for ever, each restoring their own text on every message.
+  // Only a composite and a nesting container can do that: the whole object rides one key,
+  // so a peer answering any other field of it arrives carrying nothing for this one. A
+  // question whose own key was answered is a plain conflict, and there the peer still wins
+  // exactly as before - which is also what keeps two people typing in one field from
+  // bouncing a value between them for ever, each restoring their own text on every message.
   private isSilentlyOverwritten(rescued: ICommittedEditor | null, decoded: IDecodedKey, value: any): boolean {
     if (!rescued || rescued.topName !== decoded.name) return false;
-    if (rescued.question === rescued.top || rescued.question.isDisposed) return false;
-    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const path = rescued.path;
+    if (path.length === 0 || rescued.question.isDisposed) return false;
+    if (!isPlainObject(value)) return false;
+    // The object that would hold the field: a peer's object without it carries nothing for the field either.
+    const holder = getValueAt(value, path.slice(0, path.length - 1));
+    if (holder === undefined || holder === null) return true;
+    if (!isPlainObject(holder)) return false;
     const suffix = rescued.field === "comment" ? settings.commentSuffix : "";
-    return !(rescued.question.getValueName() + suffix in value);
+    return !(path[path.length - 1] + suffix in holder);
   }
 
   // The authoritative full state. Emits NOTHING, and erases keys the state does not

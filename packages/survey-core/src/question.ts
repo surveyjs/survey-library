@@ -4,7 +4,7 @@ import { property } from "./decorators";
 import { IElement, IQuestion, IPanel, IConditionRunner, ISurveyImpl, IPage, ITitleOwner, IProgressInfo, ISurvey, IPlainDataOptions, IDropdownMenuOptions, ISurveyElement, ISurveyAfterRenderCallbacks, ISurveyValidation, IDataVerificationOptions, IDataIssue, DataIssueType, ISurveyData } from "./base-interfaces";
 import { Base, ComputedUpdater } from "./base";
 import { EventBase } from "./event";
-import { SurveyElement, getReadOnlyModePropertyInfo } from "./survey-element";
+import { SurveyElement, getReadOnlyModePropertyInfo, makeNameValid } from "./survey-element";
 import { AnswerRequiredError, CustomError } from "./error";
 import { SurveyValidator, IValidatorOwner, ValidatorRunner, AsyncElementsRunner } from "./validator";
 import { LocalizableString } from "./localizablestring";
@@ -33,6 +33,8 @@ import { ArrayValueChoices, IArrayValueChoice } from "./utils/array-value-choice
 import { Scope, ValueScope } from "./utils/scope";
 import { IKeyboardHintData, KeyboardHintModel } from "./keyboard-hints";
 import { IsTouch } from "./utils/devices";
+import { isNameScopeMode } from "./nested-data/name-scope";
+import { getDataScopeHost, getDataScopeRoot, getActiveDataScope } from "./nested-data/panel-data-scope";
 
 export const readOnlyViewEmptyText = "\u2014";
 
@@ -53,6 +55,8 @@ export interface IQuestionPlainData {
   questionType?: string;
   data?: Array<IQuestionPlainData>;
   getString: (val: any) => string;
+  // The question that built the item. A function, as getString is, so JSON.stringify skips it.
+  getQuestion?: () => Question;
   [key: string]: any;
 }
 
@@ -90,7 +94,9 @@ export class QuestionValueGetterContext implements IValueGetterContext {
           new QuestionArrayGetterContext(panel.questions).getValue(params);
       }
     }
-    if (!this.question.isEmpty()) {
+    // The own value answers a name first ({r1.c1} in a matrix's own expressions). The metadata mode reads no
+    // value, so it skips the step: the name goes on to the question's container.
+    if (!params.isMetadata && !this.question.isEmpty()) {
       let val = this.question.value;
       if (index >= 0) {
         if (!Array.isArray(val || index >= val.length)) return undefined;
@@ -123,7 +129,7 @@ export class QuestionValueGetterContext implements IValueGetterContext {
 export abstract class QuestionItemValueGetterContext extends ValueGetterContextCore {
   protected abstract getIndex(): number;
   protected abstract getQuestionData(): Question;
-  protected getValueFromBindedQuestions(path: Array<IValueGetterItem>, objValue: any): IValueGetterInfo {
+  protected getValueFromBindedQuestions(path: Array<IValueGetterItem>, objValue: any, isMetadata?: boolean): IValueGetterInfo {
     if (typeof objValue !== "object") {
       objValue = undefined;
     }
@@ -135,7 +141,7 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
       if (!!name && q.valuePropertyName === name && !!objValue && objValue.hasOwnProperty(name)) {
         return { isFound: true, value: objValue[name], context: q.getValueGetterContext() };
       }
-      const res = q.getValueGetterContext().getValue({ path, isRoot: false, index: this.getIndex(), existingObjectsOnly: this.readsExistingObjectsOnly() });
+      const res = q.getValueGetterContext().getValue({ path, isRoot: false, index: this.getIndex(), existingObjectsOnly: this.readsExistingObjectsOnly(), isMetadata });
       if (!!res && res.isFound) return res;
     }
     return undefined;
@@ -148,18 +154,27 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
     const res = new Array<Question>();
     const q = this.getQuestionData();
     if (!q || !q.isQuestion) return res;
+    let hasNamesakes = false;
     if (q.parent && q.parent.isPanel) {
-      this.fillQuestions((<PanelModel>q.parent).getQuestionsByValueName(q.getValueName()), q, res);
+      // Only the questions whose value is the same key: one of the same value name inside a nesting panel keeps its
+      // value in the panel's object (a composite's content panel lists them too).
+      const qs = (<PanelModel>q.parent).getQuestionsByValueName(q.getValueName());
+      hasNamesakes = qs.some(question => question !== q);
+      const scope = getActiveDataScope(q.data);
+      this.fillQuestions(qs, q, res, (question: Question): boolean => getActiveDataScope(question.data) === scope);
     }
-    if (res.length === 0 && !!q.survey) {
-      this.fillQuestions((<any>q.survey).getQuestionsByValueName(q.getValueName()), q, res);
+    // Not when the parent listed only questions of other scopes: the root's list then holds no question of this
+    // value either (for a composite's or a record's question, it holds the survey's questions of that name).
+    if (!hasNamesakes && !!q.survey) {
+      // The value scope's getQuestionsSharingValue ends at the root's; this read makes no copy (fillQuestions does).
+      this.fillQuestions(getDataScopeHost(q.survey).getRootDataScope().readQuestionsSharingValue(q), q, res);
     }
     return res;
   }
-  private fillQuestions(qs: Array<Question>, q: Question, res: Array<Question>): void {
+  private fillQuestions(qs: Array<Question>, q: Question, res: Array<Question>, isSharing?: (question: Question) => boolean): void {
     if (Array.isArray(qs)) {
       qs.forEach((question) => {
-        if (question !== q) {
+        if (question !== q && (!isSharing || isSharing(question))) {
           res.push(question);
         }
       });
@@ -271,8 +286,11 @@ export type NestedElementLocation =
   // The element holds the container's own value and adds no key: the content question of a custom
   // question (its getDataSegment() is undefined).
   | "same"
-  // The value is a root key of the survey data: the questions of a choice panel, whose panel is bound
-  // to the survey (ChoiceItem.setPanelSurvey). Addressed from an empty segment stack.
+  // The value is a key next to the container's own value: the questions of a choice panel, which takes the select
+  // question's survey impl. Addressed from the segment stack before the container's own key is pushed.
+  | "beside"
+  // The value is a root key of the survey data: the questions of a matrix cell's choice panel, which stays on the
+  // survey (a row holds no keys of them). Addressed from an empty segment stack.
   | "root";
 export interface INestedElementInfo {
   element: Question | PanelModel;
@@ -574,6 +592,16 @@ export class Question extends SurveyElement<Question>
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     super.onPropertyValueChanged(name, oldValue, newValue);
+    // The survey's index takes the new key here, before the change is announced: a listener (the Creator rewrites
+    // expressions on a rename) reads the question by its new variable. A first name (none before) is not a rename.
+    // The setters report again after the change, as before: a set that changes nothing, or one while loading, comes
+    // only there (a dynamic panel's template question enters the index that way). A second report changes nothing.
+    if (name === "name" && !!oldValue) {
+      this.keyRenamed(oldValue, this.valueName);
+    }
+    if (name === "valueName") {
+      this.keyRenamed(this.name, oldValue);
+    }
     if (this.isTriggerPropertyName(name)) {
       this.notifySurveyOnTriggersChanged();
     }
@@ -690,6 +718,15 @@ export class Question extends SurveyElement<Question>
     if (!!this.valueName) return this.valueName.toString();
     return this.name;
   }
+  protected getDataKey(): string {
+    return this.getValueName();
+  }
+  protected getDataKeyFor(valueName: string, name: string): string {
+    // A question that is no element of a container holds no data key of its own: a matrix cell, a column's or a
+    // filter field's template question. The column is renamed, and its name is a key of a row.
+    if (!this.parent) return "";
+    return !!valueName ? valueName.toString() : name || "";
+  }
   /**
    * Specifies an object property that should store the question value.
    *
@@ -700,6 +737,7 @@ export class Question extends SurveyElement<Question>
   }
   public set valueName(val: string) {
     var oldValueName = this.getValueName();
+    this.dataKeyChanging("valueName", val);
     this.setPropertyValue("valueName", val);
     if (oldValueName !== this.getValueName()) {
       this.markParentQuestionListDirty();
@@ -708,21 +746,16 @@ export class Question extends SurveyElement<Question>
   }
   protected onValueNameChanged(oldValue: string): void {
     if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      this.name,
-      !!oldValue ? oldValue : this.name
-    );
+    this.keyRenamed(this.name, oldValue);
     this.initDataFromSurvey();
   }
   protected onNameChanged(oldValue: string): void {
     this.locTitle.strChanged();
+    this.keyRenamed(oldValue, this.valueName);
+  }
+  private keyRenamed(oldName: string, oldValueName: string): void {
     if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      oldValue,
-      this.valueName ? this.valueName : oldValue
-    );
+    this.lifecycleCallbacks.questionRenamed(this, oldName, oldValueName || oldName);
   }
   protected getAllChildren(): Base[] {
     return [
@@ -804,7 +837,19 @@ export class Question extends SurveyElement<Question>
     return this.getIsReadyDependendCore(false);
   }
   protected getDependedQuestionsByValueName(isDependOn: boolean): Array<IQuestion> {
-    return this.survey.questionsByValueName(this.getValueName());
+    return this.getQuestionsSharingValue();
+  }
+  // The questions that hold the same value, this one included. The value scope answers: a question does not know
+  // where its value is stored.
+  protected getQuestionsSharingValue(): Array<Question> {
+    const scope = this.getValueScope();
+    return !!scope ? scope.getQuestionsSharingValue(this) : [];
+  }
+  // Internal: whether another visible question holds this question's value, so the value is not cleared as invisible.
+  public hasVisibleValueSharer(): boolean {
+    const qs = this.getQuestionsSharingValue();
+    if (qs.length < 2) return false;
+    return qs.some(q => q !== this && q.isVisible && q.isParentVisible && !q.parentQuestion && q.parentQuestion === this.parentQuestion);
   }
   private getIsReadyDependendCore(isDependOn: boolean): Array<Question> {
     if (!this.survey) return [];
@@ -1199,7 +1244,9 @@ export class Question extends SurveyElement<Question>
     while(!!question) {
       const valueName = question.getValueName();
       if (!!valueName && keys.hasKey(valueName)) return true;
-      let data: any = question.data;
+      // Inside nesting containers the walk goes on from the record item or the composite the containers are in (the
+      // scopes write that record's or composite's key); at the survey's root the survey reports the inner names itself
+      let data: any = getDataScopeRoot(question.data);
       // A dynamic panel item or a matrix row hands over to the question that holds it. The walk stops
       // at the survey: its data getter builds the whole result object.
       if (!!data && data !== survey && !(data instanceof Question) && data.data instanceof Question) {
@@ -2552,7 +2599,7 @@ export class Question extends SurveyElement<Question>
     if (!this.data || !this.isKeepingEmptyValues() || !this.canSetValueToSurvey()) return;
     const val = this.data.getValue(this.getValueName());
     if (val === undefined || !this.isValueEmpty(val)) return;
-    this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this.name);
+    this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this);
   }
   protected isKeepingEmptyValues(): boolean {
     return !!this.survey && !!this.survey.runtimeSettings.keepEmptyValues;
@@ -2613,7 +2660,7 @@ export class Question extends SurveyElement<Question>
     if (this.isVisibleInSurvey) return false;
     if (!!this.page && this.page.isStartPage) return false;
     if (!this.survey) return true;
-    return !this.survey.hasVisibleQuestionByValueName(this);
+    return !this.hasVisibleValueSharer();
   }
   /**
    * Returns `true` if a parent element (page or panel) is visible.
@@ -2807,6 +2854,9 @@ export class Question extends SurveyElement<Question>
         displayValue: this.displayValue,
         isNode: false,
         getString: (val: any) => this.getValueAsString(val),
+        // Only a question's own item gives its question: a choice, a matrix row, a record and a comment are parts
+        // of its value, and a nesting container builds no item of its own.
+        getQuestion: (): Question => this,
       };
       if (options.includeQuestionTypes === true) {
         questionPlainData.questionType = this.getType();
@@ -3444,14 +3494,22 @@ export class Question extends SurveyElement<Question>
   }
   // Pass 2: the question adds its own segment, reports its own value and walks into the instances
   // that hold its nested values.
-  public verifyDataCore(context: IVerifyDataContext): void {
+  // beside: where a question that adds no segment (a custom question's content question) hands the instances of its
+  // location "beside" to its wrapper, whose segment is still on the stack.
+  public verifyDataCore(context: IVerifyDataContext, beside?: Array<Question | PanelModel>): void {
     const segment = this.getDataSegment();
     if (segment !== undefined) context.pushSegment(segment);
     this.verifyOwnValue(context);
+    const own = segment === undefined && !!beside ? beside : [];
     if (!context.stopOnFirst || !context.hasIssues) {
-      this.verifyNestedValues(context);
+      this.verifyNestedValues(context, own);
     }
     if (segment !== undefined) context.popSegment();
+    if (own === beside) return;
+    // The instances whose values are keys next to this question's own, from the segments of the scope that holds it.
+    own.forEach(element => {
+      if (!context.stopOnFirst || !context.hasIssues) element.verifyDataCore(context);
+    });
   }
   // The key this question adds to a location: its value name. Undefined for the content question of
   // a custom question, which holds the wrapper's value and adds nothing: the wrapper's key is the
@@ -3482,17 +3540,31 @@ export class Question extends SurveyElement<Question>
   }
   // verifyDataCore() on every nested instance, so that the question of a finding is the instance that
   // actually holds the value. "none": pass 1 built the rows and panels, and collecting builds nothing.
-  public verifyNestedValues(context: IVerifyDataContext): void {
+  // beside: collects the instances of the location "beside", which verifyDataCore verifies once the question's own
+  // segment is off the stack; without it they are verified here.
+  public verifyNestedValues(context: IVerifyDataContext, beside?: Array<Question | PanelModel>): void {
     this.forEachNestedElement(info => {
       if (info.role === "total") return;
       const element = info.element;
+      if (info.location === "beside") {
+        if (!!beside) {
+          beside.push(element);
+        } else {
+          element.verifyDataCore(context);
+        }
+        return;
+      }
       if (info.location === "root") {
         context.runWithEmptySegments(() => element.verifyDataCore(context));
         return;
       }
-      // "same" needs no branch: its segment is undefined and so is its getDataSegment().
+      // "same": its segment is undefined and so is its getDataSegment(); it hands its "beside" ones on.
       if (info.segment !== undefined) context.pushSegment(info.segment);
-      element.verifyDataCore(context);
+      if (info.location === "same") {
+        (<Question>element).verifyDataCore(context, beside);
+      } else {
+        element.verifyDataCore(context);
+      }
       if (info.segment !== undefined) context.popSegment();
     }, { build: "none", visibleOnly: false });
   }
@@ -3563,9 +3635,7 @@ export class Question extends SurveyElement<Question>
   protected isValueKeyKnown(key: string): boolean {
     if (this.hasValueKey(key)) return true;
     if (!this.survey) return false;
-    const questions = this.survey.questionsByValueName(this.getValueName());
-    if (!Array.isArray(questions)) return false;
-    return questions.some((q: any) => q !== this && q instanceof Question && q.hasValueKey(key));
+    return this.getQuestionsSharingValue().some((q: any) => q !== this && q instanceof Question && q.hasValueKey(key));
   }
   // Tells whether a value has the JSON shape getValueType() reports.
   protected isValueOfValueType(val: any): boolean {
@@ -3578,7 +3648,7 @@ export class Question extends SurveyElement<Question>
   }
   protected clearIncorrectValueInData(): void {
     if (!this.hasIncorrectValueInData()) return;
-    this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this.name);
+    this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this);
   }
   // Compares val with the question value (a value-change check, see Base.isTwoValueEquals).
   // Unlike isNewValueEqualsToValue, the same array/object instance counts as equal.
@@ -3629,7 +3699,7 @@ export class Question extends SurveyElement<Question>
     }
   }
   private setValueToDataCore(newValue: any): void {
-    this.data.setValue(this.getValueName(), newValue, this.getDataLocNotification(), this.allowNotifyValueChanged, this.name);
+    this.data.setValue(this.getValueName(), newValue, this.getDataLocNotification(), this.allowNotifyValueChanged, this);
   }
   // keepEmptyValues: false for a question whose empty value is never the respondent's own clear.
   protected canKeepEmptyValue(): boolean {
@@ -3857,20 +3927,25 @@ export class Question extends SurveyElement<Question>
   protected get isSurveyAutoAdvanceEnabled(): boolean {
     return (this.survey as SurveyModel)?.autoAdvanceEnabled === true;
   }
-  // getQuestionByValueName only sees top-level questions. A nested question with the same
-  // name must not advance on behalf of that other question.
+  // Another question with the same value name must not advance on behalf of the question getQuestionByValueName finds.
+  // One whose value is in a container is its own owner. One in a record never is: the root holds no record's question.
   protected get isAutoAdvanceOwner(): boolean {
-    return (this.survey as SurveyModel)?.getQuestionByValueName(this.getValueName()) === this;
+    const survey = this.survey as SurveyModel;
+    if (!survey) return false;
+    const rootFirst = survey.getQuestionByValueName(this.getValueName());
+    if (rootFirst === this) return true;
+    const sharers = this.getQuestionsSharingValue();
+    return sharers.indexOf(this) > -1 && sharers.indexOf(rootFirst) < 0;
   }
-  // A question nested in a choice item is found by value name, but it is not in the page's question
-  // list, so the survey advances for it only when it is the single input on screen.
+  // A question nested in a choice item is found as the writer, but it is not in the page's question list, so the
+  // survey advances for it only when it is the single input on screen.
   public canAdvanceOnEnter(): boolean {
     if (!this.isSurveyAutoAdvanceEnabled || !this.isAutoAdvanceOwner) return false;
     return !this.parentQuestion || this.parentQuestion.singleInputQuestion === this;
   }
   protected requestAutoAdvance(): boolean {
     if (!this.isAutoAdvanceOwner) return false;
-    return this.autoAdvanceRequestScope.run(() => (this.survey as SurveyModel).tryGoNextPageAutomatic(this.getValueName()));
+    return this.autoAdvanceRequestScope.run(() => (this.survey as SurveyModel).tryGoNextPageAutomatic(this.getValueName(), { name: this.getValueName(), writer: this }));
   }
   protected commitAutoAdvance(event?: any): void {
     if (event?.preventDefault) event.preventDefault();
@@ -3927,8 +4002,8 @@ export class Question extends SurveyElement<Question>
     this.errors = [];
   }
   public clearUnusedValues(): void { }
-  onAnyValueChanged(name: string, questionName: string): void {
-    this.validateOnAnyQuestionValueChanged(name, questionName);
+  onAnyValueChanged(name: string, questionName: string, question?: IQuestion): void {
+    this.validateOnAnyQuestionValueChanged(name, questionName, question);
   }
   checkBindings(valueName: string, value: any): void {
     if (this.bindings.isEmpty() || !this.data) return;
@@ -4167,7 +4242,9 @@ export class Question extends SurveyElement<Question>
     }
     return this.validationDependentNames;
   }
-  private validateOnAnyQuestionValueChanged(name: string, questionName: string): void {
+  // question: the question that wrote, when the write carries it. A nesting mode uses it: a name is not unique
+  // there.
+  private validateOnAnyQuestionValueChanged(name: string, questionName: string, question: IQuestion): void {
     if (!this.survey) return;
     const deps = this.getValidationDependentNames();
     if (deps.length === 0) return;
@@ -4175,7 +4252,7 @@ export class Question extends SurveyElement<Question>
     if (deps.indexOf(name) < 0 && !deps.some(d => d.indexOf(prefix) === 0)) return;
     let hasToValidate = this.getAllErrors().length > 0;
     if (!hasToValidate && this.validationCallbacks.isValidateOnValueChanged) {
-      const changedQuestion = <Question>this.data.findQuestionByName(questionName);
+      const changedQuestion = <Question>(!!question && isNameScopeMode(this.survey) ? question : this.data.findQuestionByName(questionName));
       hasToValidate = !changedQuestion || changedQuestion.getAllErrors().length == 0;
     }
     if (hasToValidate) {
@@ -4285,15 +4362,6 @@ export class Question extends SurveyElement<Question>
   @property() randomize: boolean;
   @property() randomizeCategory: string;
 }
-function makeNameValid(str: string): string {
-  if (!str) return str;
-  str = str.trim().replace(/[\{\}]+/g, "");
-  while(!!str && str[0] === settings.expressionDisableConversionChar) {
-    str = str.substring(1);
-  }
-  return str;
-}
-
 Serializer.addClass("question", [
   { name: "!name", onSettingValue: (obj: any, val: any): any => { return makeNameValid(val); } },
   {

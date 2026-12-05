@@ -8,6 +8,8 @@ import type { PanelModelBase } from "../panel";
 import type { LocalDynamicDataSource } from "../dynamic-data/dynamic-data-sources";
 import type { IDynamicDataRecordScope } from "../dynamic-data/dynamic-data-record-visibility";
 import type { IRecordElementVisibility, QuestionRecordItem } from "../question_records";
+import { RecordKeyLevel } from "../nested-data/record-key-level";
+import { getInnerLevels, getLevelsQuestion } from "../nested-data/data-key-index";
 
 // What the hidden-answer tracker reads from the records question.
 export interface IHiddenAnswerTrackerOwner {
@@ -27,7 +29,9 @@ export interface IHiddenAnswerTrackerOwner {
   collectRecordChangesWithoutObjects(properties: HashTable<any>, clean: (index: number, record: any, visibility: IRecordElementVisibility) => any,
     onItem?: (index: number, record: any, item: QuestionRecordItem) => void): Array<{ index: number, record: any }>;
   isRecordInputContainerVisible(visibility: IRecordElementVisibility, q: Question): boolean;
-  removeRecordAnswer(record: any, cleared: any, name: string): any;
+  // Where a template input stores its answer in a record: inside the objects of the nesting panels around it.
+  getRecordAnswerPath(q: Question): Array<string>;
+  removeRecordAnswer(record: any, cleared: any, path: Array<string>): any;
   writeRecordChanges(changes: Array<{ index: number, record: any }>): void;
   keepsHiddenAnswerStates(oldCount: number, newCount: number): boolean;
   // The built objects with the key their record's hidden-answer state is kept under.
@@ -40,11 +44,32 @@ const HIDDEN_ANSWER_CONTAINER = 2;
 // The flags taken before an assignment builds objects anew, and the objects that existed then (takeHiddenAnswerFlags).
 export interface IHiddenAnswerFlags {
   inputs: Array<Question>;
+  // The inputs' answer paths in a record (getRecordAnswerPath).
+  paths: Array<Array<string>>;
   items: Set<QuestionRecordItem>;
   flags: Map<any, HashTable<number>>;
 }
 function getHiddenAnswerFlags(isSelfVisible: boolean, isContainerVisible: boolean): number {
   return (isSelfVisible ? HIDDEN_ANSWER_SELF : 0) | (isContainerVisible ? HIDDEN_ANSWER_CONTAINER : 0);
+}
+/* The input's answer path as the key of its flags: two inputs with one value name in two nesting panels keep
+   their own. */
+function getInputStateKey(path: Array<string>): string {
+  return path.length === 1 ? path[0] : JSON.stringify(path);
+}
+/* The questions of a built object by the path of their answer in the object's record. The key level of the
+   object's nesting panels is built once, on the first path that goes into one. */
+function createItemQuestionFinder(item: QuestionRecordItem): (path: Array<string>) => Question {
+  let level: RecordKeyLevel;
+  return (path: Array<string>): Question => {
+    if (path.length === 1) return item.getQuestionsByValueName(path[0])[0];
+    if (!level) level = new RecordKeyLevel(item.getRecordKeyElements());
+    let levels = [level];
+    for (let i = 0; i < path.length - 1 && levels.length > 0; i++) {
+      levels = getInnerLevels(levels, path[i]);
+    }
+    return getLevelsQuestion(levels, path[path.length - 1]);
+  };
 }
 export function isHiddenAnswerContainerVisible(isVisible: (el: PanelModelBase) => boolean, q: Question, container: PanelModelBase): boolean {
   for (let el = <PanelModelBase>q.parent; !!el && el !== container && !el.isPage; el = <PanelModelBase>el.parent) {
@@ -63,7 +88,8 @@ export function isHiddenAnswerContainerVisible(isVisible: (el: PanelModelBase) =
    hidden container only under "onHiddenContainer"; the pass does the same. A record that has an
    object takes its flags from the object's questions, so the history goes on when it loses the
    object; a record seen for the first time is only noted. On a transition the input's key and its
-   comment go, as clearValue() removes them; the writes of one run go in one batch of the list.
+   comment go, as clearValue() removes them - inside the objects of the nesting panels around the
+   input (getRecordAnswerPath); the writes of one run go in one batch of the list.
    The flags are kept per record (the source's getRecordStateKey): by record index for the array types, shifted by
    the question's own insert, remove and move and kept across an assignment from outside as a built
    object keeps them (followAssignment).
@@ -139,22 +165,23 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
     if (!this.states)this.states = new Map<any, HashTable<number>>();
     const states = this.states;
     const source = owner.recordsSource;
+    const paths = inputs.map((q: Question): Array<string> => owner.getRecordAnswerPath(q));
     owner.writeRecordChanges(owner.collectRecordChangesWithoutObjects(properties, (index: number, record: any, visibility: IRecordElementVisibility): any => {
       const key = source["getRecordStateKey"](index, record);
       const prevState = states.get(key);
       const state: HashTable<number> = {};
       let cleared: any = undefined;
-      inputs.forEach((q: Question): void => {
-        const name = q.getValueName();
+      inputs.forEach((q: Question, i: number): void => {
+        const name = getInputStateKey(paths[i]);
         const flags = this.getRecordInputFlags(visibility, q);
         state[name] = flags;
         if (!prevState || !this.isHiddenAnswerCleared(q, prevState[name], flags)) return;
-        cleared = owner.removeRecordAnswer(record, cleared, name);
+        cleared = owner.removeRecordAnswer(record, cleared, paths[i]);
       });
       states.set(key, state);
       return cleared;
     }, (index: number, record: any, item: QuestionRecordItem): void => {
-      states.set(source["getRecordStateKey"](index, record), this.getItemHiddenAnswerState(item, inputs));
+      states.set(source["getRecordStateKey"](index, record), this.getItemHiddenAnswerState(item, inputs, paths));
     }));
   }
   // The visibility flags of an input in a record without an object: its own and that of the panels around it.
@@ -162,13 +189,13 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
     return getHiddenAnswerFlags(visibility.isVisible(q), this.owner.isRecordInputContainerVisible(visibility, q));
   }
   // The flags a built object's questions give the inputs (see clearHiddenAnswersWithoutObjects).
-  private getItemHiddenAnswerState(item: QuestionRecordItem, inputs: Array<Question>): HashTable<number> {
+  private getItemHiddenAnswerState(item: QuestionRecordItem, inputs: Array<Question>, paths: Array<Array<string>>): HashTable<number> {
     const state: HashTable<number> = {};
-    inputs.forEach((input: Question): void => {
-      const name = input.getValueName();
-      const q = item.getQuestionsByValueName(name)[0];
+    const findQuestion = createItemQuestionFinder(item);
+    inputs.forEach((input: Question, i: number): void => {
+      const q = findQuestion(paths[i]);
       if (!q) return;
-      state[name] = getHiddenAnswerFlags(q.visible, isHiddenAnswerContainerVisible((el: PanelModelBase): boolean => el.visible, q, null));
+      state[getInputStateKey(paths[i])] = getHiddenAnswerFlags(q.visible, isHiddenAnswerContainerVisible((el: PanelModelBase): boolean => el.visible, q, null));
     });
     return state;
   }
@@ -224,6 +251,7 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
     if (!owner.keepsHiddenAnswerStates(owner.asRecords(oldRecords).length, owner.asRecords(owner.getStoredRecords()).length)) return undefined;
     const inputs = owner.getRecordConditionalInputs().filter((q: Question): boolean => owner.canRecordQuestionBeCleared(q, "onHidden"));
     if (inputs.length === 0) return undefined;
+    const paths = inputs.map((q: Question): Array<string> => owner.getRecordAnswerPath(q));
     const flags = new Map<any, HashTable<number>>();
     if (!!this.states) {
       this.states.forEach((state: HashTable<number>, key: any): void => { flags.set(key, state); });
@@ -231,19 +259,20 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
     const items = new Set<QuestionRecordItem>();
     owner.forEachBuiltRecordItem((key: any, item: QuestionRecordItem): void => {
       items.add(item);
-      flags.set(key, this.getItemHiddenAnswerState(item, inputs));
+      flags.set(key, this.getItemHiddenAnswerState(item, inputs, paths));
     });
-    return { inputs: inputs, items: items, flags: flags };
+    return { inputs: inputs, paths: paths, items: items, flags: flags };
   }
   public clearAnswersHiddenInNewObjects(taken: IHiddenAnswerFlags): void {
     this.owner.forEachBuiltRecordItem((key: any, item: QuestionRecordItem): void => {
       const prevState = taken.flags.get(key);
       if (taken.items.has(item) || !prevState) return;
-      const state = this.getItemHiddenAnswerState(item, taken.inputs);
-      taken.inputs.forEach((input: Question): void => {
-        const name = input.getValueName();
+      const state = this.getItemHiddenAnswerState(item, taken.inputs, taken.paths);
+      const findQuestion = createItemQuestionFinder(item);
+      taken.inputs.forEach((input: Question, i: number): void => {
+        const name = getInputStateKey(taken.paths[i]);
         if (!this.isHiddenAnswerCleared(input, prevState[name], state[name])) return;
-        const q = item.getQuestionsByValueName(name)[0];
+        const q = findQuestion(taken.paths[i]);
         const isSelfHidden = (prevState[name] & HIDDEN_ANSWER_SELF) && !(state[name] & HIDDEN_ANSWER_SELF);
         if (!!q) q.clearValueIfInvisible(isSelfHidden ? "onHidden" : "onHiddenContainer");
       });

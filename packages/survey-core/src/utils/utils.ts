@@ -39,6 +39,22 @@ export function getRenderedStyleSize(val: string | number): string {
 export function isProtoKey(key: string): boolean {
   return key === "__proto__";
 }
+// An object literal or an object with a null prototype; not an array, a Date or a class instance.
+// Not Helpers.isValueObject: a DOM element passes it in a browser.
+export function isPlainObject(val: any): boolean {
+  if (!val || typeof val !== "object" || Array.isArray(val)) return false;
+  const proto = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
+}
+// A copy of the plain objects and arrays in val; any other value (a Date, a class instance, a function) is kept by
+// reference, where a JSON round trip would turn a Date into a string. The copies have Object.prototype.
+export function copyPlainValue(val: any): any {
+  if (Array.isArray(val)) return val.map(item => copyPlainValue(item));
+  if (!isPlainObject(val)) return val;
+  const res: any = {};
+  Object.keys(val).forEach(key => { if (!isProtoKey(key)) res[key] = copyPlainValue(val[key]); });
+  return res;
+}
 
 export function mergeValues(src: any, dest: any): void {
   if (!dest || !src) return;

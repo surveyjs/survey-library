@@ -44,6 +44,7 @@ class FakeOwner implements IRecordCleanupRunnerOwner {
   }
   public getDataFilteredProperties(): any { return {}; }
   public isRecordCleanupSkipped(question: any): boolean { return this.skipped.indexOf(question.name) > -1; }
+  public getRecordAnswerPath(q: any): Array<string> { return [q.getValueName()]; }
 }
 // A temporary object: item is what it writes as; the callbacks run inside the clean-up.
 function createObject(item: any, actions: { runCondition?: () => void, clean?: () => void, onDispose?: () => void } = {}): IRecordCleanupObject {

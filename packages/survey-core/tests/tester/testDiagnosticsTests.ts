@@ -683,3 +683,128 @@ describe("Expression traces never re-run what they explain", () => {
     expect(trace.result, "and the result is not computed by running it").toBeUndefined();
   });
 });
+
+describe("Expression traces inside a nesting container", () => {
+  function createAddressSurvey(dataNesting: string): SurveyModel {
+    return new SurveyModel({
+      dataNesting: dataNesting,
+      elements: [
+        {
+          type: "panel", name: "address", valueName: "address",
+          elements: [
+            { type: "text", name: "street" },
+            { type: "text", name: "city", visibleIf: "{street} notempty" },
+          ],
+        },
+        { type: "text", name: "zip", visibleIf: "{address.street} notempty" },
+        { type: "text", name: "outside", visibleIf: "{street} notempty" },
+      ],
+    });
+  }
+  test("a name inside the container is read in the owner's scope, as the runtime reads it", () => {
+    const survey = createAddressSurvey("auto");
+    survey.data = { address: { street: "x" } };
+    const city = survey.getQuestionByName("address.city");
+    expect(city.isVisible, "the runtime shows city").toBe(true);
+    const trace = getExpressionTrace(city, city.visibleIf);
+    expect(trace.values).toEqual({ street: "x" });
+    expect(trace.result).toBe(true);
+    expect(trace.unknownNames).toBeUndefined();
+  });
+  test("an empty question inside the container is a known name", () => {
+    const survey = createAddressSurvey("auto");
+    const city = survey.getQuestionByName("address.city");
+    const trace = getExpressionTrace(city, city.visibleIf);
+    expect(trace.result).toBe(false);
+    expect(trace.unknownNames, "street exists, it is only empty").toBeUndefined();
+  });
+  test("a path from outside the container traces too", () => {
+    const survey = createAddressSurvey("auto");
+    survey.data = { address: { street: "x" } };
+    const zip = survey.getQuestionByName("zip");
+    expect(zip.isVisible).toBe(true);
+    const trace = getExpressionTrace(zip, zip.visibleIf);
+    expect(trace.values).toEqual({ "address.street": "x" });
+    expect(trace.result).toBe(true);
+    expect(trace.unknownNames).toBeUndefined();
+  });
+  test("an empty question reached by a path from outside is a known name", () => {
+    const survey = createAddressSurvey("auto");
+    const zip = survey.getQuestionByName("zip");
+    const trace = getExpressionTrace(zip, zip.visibleIf);
+    expect(trace.result).toBe(false);
+    expect(trace.unknownNames).toBeUndefined();
+  });
+  test("a bare inner name from outside its container reads nothing, as at runtime", () => {
+    const survey = createAddressSurvey("auto");
+    survey.data = { address: { street: "x" } };
+    const outside = survey.getQuestionByName("outside");
+    expect(outside.isVisible, "the runtime does not read street from here").toBe(false);
+    const trace = getExpressionTrace(outside, outside.visibleIf);
+    expect(trace.values).toEqual({ street: undefined });
+    expect(trace.result).toBe(false);
+    expect(trace.unknownNames).toEqual(["street"]);
+  });
+  test("without nesting the trace is unchanged", () => {
+    const survey = createAddressSurvey("none");
+    survey.data = { street: "x" };
+    const city = survey.getQuestionByName("city");
+    const zip = survey.getQuestionByName("zip");
+    expect(getExpressionTrace(city, city.visibleIf)).toStrictEqual({
+      kind: "expression", expression: "{street} notempty", values: { street: "x" }, result: true,
+    });
+    expect(getExpressionTrace(zip, zip.visibleIf), "address is a panel's name, so the name is known")
+      .toStrictEqual({ kind: "expression", expression: "{address.street} notempty", values: { "address.street": undefined }, result: false });
+  });
+  test("without nesting a record's names trace as the runtime reads them", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "paneldynamic", name: "pd", panelCount: 1,
+          templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b", visibleIf: "{panel.a} = 1" }],
+        },
+        {
+          type: "matrixdynamic", name: "m", rowCount: 1,
+          columns: [{ name: "c1", cellType: "text" }, { name: "c2", cellType: "text", visibleIf: "{row.c1} = 1" }],
+        },
+      ],
+    });
+    survey.data = { pd: [{ a: 1 }], m: [{ c1: 1 }] };
+    const b = (survey.getQuestionByName("pd") as any).panels[0].getQuestionByName("b");
+    expect(b.isVisible).toBe(true);
+    expect(getExpressionTrace(b, b.visibleIf)).toEqual({ kind: "expression", expression: "{panel.a} = 1", values: { "panel.a": 1 }, result: true });
+    const c2 = (survey.getQuestionByName("m") as any).visibleRows[0].getQuestionByColumnName("c2");
+    expect(c2.isVisible).toBe(true);
+    expect(getExpressionTrace(c2, c2.visibleIf)).toEqual({ kind: "expression", expression: "{row.c1} = 1", values: { "row.c1": 1 }, result: true });
+  });
+  test("without nesting an empty question is known by its value name", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "text", name: "q1", valueName: "vn" }, { type: "text", name: "q2", visibleIf: "{vn} notempty" }],
+    });
+    const q2 = survey.getQuestionByName("q2");
+    const trace = getExpressionTrace(q2, q2.visibleIf);
+    expect(trace.result).toBe(false);
+    expect(trace.unknownNames, "vn is q1's value name, it is only empty").toBeUndefined();
+  });
+  test("a blocked answer of a hidden question inside the container carries the trace", async () => {
+    const outcome = await runSteps({
+      dataNesting: "auto",
+      elements: [{
+        type: "panel", name: "address", valueName: "address",
+        elements: [
+          { type: "text", name: "street" },
+          { type: "text", name: "city", visibleIf: "{street} = 'main'" },
+        ],
+      }],
+    }, [
+      { set: { "address.street": "side" } },
+      { set: { "address.city": "Oslo" } },
+    ]);
+    const issue = findIssue(outcome, SurveyTestIssueCodes.elementNotVisible);
+    expect(issue, "city is hidden").toBeTruthy();
+    const trace = issue.data.expression;
+    expect(trace.values).toEqual({ street: "side" });
+    expect(trace.result).toBe(false);
+    expect(trace.unknownNames).toBeUndefined();
+  });
+});

@@ -1,5 +1,5 @@
 import { ILintRule, LintContext } from "../rule";
-import { buildTriggerSetStep, classifySiteRefs, splitRefSegments } from "../expression-utils";
+import { buildTriggerSetStep, canonicalTargetSlot, classifySiteRefs, cycleSlotsOverlap, getRefCycleSlot, splitRefSegments } from "../expression-utils";
 import { reportCycles } from "../cycle-report";
 import { TriggerRecord } from "../symbols";
 import { ILintReproduction } from "../types";
@@ -10,6 +10,7 @@ const reasons = SurveyLintReasons["cycle/trigger"];
 // Triggers write and expressions read DATA keys: a question's name and its
 // valueName identify the same signal. Canonicalize both edge endpoints to the
 // resolved element name so "setToName: q1" links to "{v1}" when v1 is q1's valueName.
+// A nesting mode links data paths instead (getCycleSlot).
 function canonicalRoot(ctx: LintContext, root: string): string {
   const record = ctx.index.findByDataName(root);
   return (record && record.name ? record.name : root).toLowerCase();
@@ -25,14 +26,13 @@ function getExpressionRoots(ctx: LintContext, trigger: TriggerRecord): Array<str
     if (!site.ast) return;
     classifySiteRefs(site, ctx.index, ctx.options)
       .filter(ref => ref.status !== "skipped" && ref.segments.length > 0)
-      .forEach(ref => res.push(ref.resolvedTo && ref.resolvedTo.name
-        ? ref.resolvedTo.name.toLowerCase()
-        : canonicalRoot(ctx, ref.segments[0].name)));
+      .forEach(ref => res.push(getRefCycleSlot(ref, ctx.index, () => canonicalRoot(ctx, ref.segments[0].name))));
   });
   const fromName = trigger.json ? trigger.json.fromName : undefined;
   if (typeof fromName === "string" && fromName) {
     const root = splitRefSegments(fromName)[0];
-    if (root && root.name) res.push(canonicalRoot(ctx, root.name));
+    const slot = canonicalTargetSlot(fromName, ctx.index, ctx.options, root && root.name ? canonicalRoot(ctx, root.name) : "");
+    if (slot) res.push(slot);
   }
   return res;
 }
@@ -61,8 +61,9 @@ export const cycleTriggerRule: ILintRule = {
     // and messageData.cycle names the loop the way the other cycle rule names it
     const ids = triggers.map(trigger => trigger.path);
     const getEdges = (id: string): Array<string> => {
-      const setRoot = canonicalRoot(ctx, byId.get(id).setRoot);
-      return ids.filter(otherId => roots.get(otherId).indexOf(setRoot) > -1);
+      const trigger = byId.get(id);
+      const setRoot = canonicalTargetSlot(trigger.setToName, ctx.index, ctx.options, canonicalRoot(ctx, trigger.setRoot));
+      return ids.filter(otherId => roots.get(otherId).some(read => cycleSlotsOverlap(setRoot, read, ctx.index)));
     };
     reportCycles<TriggerRecord>(ctx, {
       nodes: ids,

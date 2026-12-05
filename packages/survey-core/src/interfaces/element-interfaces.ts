@@ -105,6 +105,8 @@ export interface IPanel extends ISurveyElement, IParentElement {
   indexOf(el: IElement): number;
   elements: Array<IElement>;
   validateContainerOnly(): void;
+  // A child question's name or value name changed: rebuild the question list (and its value-name index)
+  markQuestionListDirty?(): void;
 }
 export interface IPage extends IPanel, IConditionRunner {
   isStartPage: boolean;

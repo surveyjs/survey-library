@@ -1022,19 +1022,30 @@ export class PanelModelBase extends SurveyElement<Question>
     return res.length > 0 ? res[0] : null;
   }
   public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
-    const res = [];
-    if (caseInsensitive) {
-      valueName = valueName.toLowerCase();
-    }
-    var questions = this.questions;
-    for (var i = 0; i < questions.length; i++) {
-      let name = questions[i].getValueName();
-      if (caseInsensitive) {
-        name = name.toLowerCase();
+    const list = this.getValueNameIndex().get(valueName.toLowerCase());
+    if (!list) return [];
+    if (caseInsensitive) return [].concat(list);
+    return list.filter(q => q.getValueName() == valueName);
+  }
+  private valueNameIndex: Map<string, Array<Question>>;
+  private valueNameIndexSource: Array<Question>;
+  // Questions by lower-case value name, in the order of `questions`. A record's value reads
+  // ({panel.x}) look names up here on every read, so a scan of `questions` per read is too slow.
+  // `questions` is a new array after any change of the list or of a question's name or value name.
+  private getValueNameIndex(): Map<string, Array<Question>> {
+    const questions = this.questions;
+    if (this.valueNameIndexSource !== questions) {
+      const index = new Map<string, Array<Question>>();
+      for (let i = 0; i < questions.length; i++) {
+        const name = questions[i].getValueName().toLowerCase();
+        const list = index.get(name);
+        if (list) list.push(questions[i]);
+        else index.set(name, [questions[i]]);
       }
-      if (name == valueName) res.push(questions[i]);
+      this.valueNameIndex = index;
+      this.valueNameIndexSource = questions;
     }
-    return res;
+    return this.valueNameIndex;
   }
   /**
    * Returns a JSON object with question values nested in the panel/page.
@@ -1173,7 +1184,7 @@ export class PanelModelBase extends SurveyElement<Question>
     }
     this.errors = [];
   }
-  private markQuestionListDirty() {
+  public markQuestionListDirty(): void {
     this.isQuestionsReady = false;
     if (this.parent)this.parent.markQuestionListDirty();
   }

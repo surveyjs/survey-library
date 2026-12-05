@@ -1581,7 +1581,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     } else {
       val = setObjectKey(val, commentName, newValue, this.getEmptyValuesSurvey(), "comment");
     }
-    const q = <Question>this.getQuestionByName(name);
+    const q = this.getKeyQuestion(name);
     if (!!q && q.comment !== newValue) {
       q.comment = newValue;
     }
@@ -1590,7 +1590,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     }
   }
   getComment(name: string): string {
-    const q = <Question>this.getQuestionByName(name);
+    const q = this.getKeyQuestion(name);
     return !!q ? q.comment : this.dataScope.getComment(name);
   }
   private runPanelTriggers(name: string, value: any): void {
@@ -1664,8 +1664,13 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     this.nestedObjects[name] = newValue;
     return true;
   }
+  // The content question whose value is the key of the composite's value, not one of that name inside a nesting
+  // panel: that one's value is a key of the panel's object.
+  private getKeyQuestion(key: string): Question {
+    return !!this.contentPanel ? this.dataScope.getQuestion(key) : undefined;
+  }
   private setNewValueIntoQuestion(name: string, newValue: any): void {
-    var q = this.getQuestionByName(name);
+    const q = this.getKeyQuestion(name);
     if (!!q && !this.isTwoValueEquals(newValue, q.value)) {
       q.value = newValue;
     }

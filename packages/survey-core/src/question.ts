@@ -34,7 +34,7 @@ import { Scope, ValueScope } from "./utils/scope";
 import { IKeyboardHintData, KeyboardHintModel } from "./keyboard-hints";
 import { IsTouch } from "./utils/devices";
 import { isNameScopeMode } from "./nested-data/name-scope";
-import { getDataScopeHost, getDataScopeRoot } from "./nested-data/panel-data-scope";
+import { getDataScopeHost, getDataScopeRoot, getActiveDataScope } from "./nested-data/panel-data-scope";
 
 export const readOnlyViewEmptyText = "\u2014";
 
@@ -154,19 +154,27 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
     const res = new Array<Question>();
     const q = this.getQuestionData();
     if (!q || !q.isQuestion) return res;
+    let hasNamesakes = false;
     if (q.parent && q.parent.isPanel) {
-      this.fillQuestions((<PanelModel>q.parent).getQuestionsByValueName(q.getValueName()), q, res);
+      // Only the questions whose value is the same key: one of the same value name inside a nesting panel keeps its
+      // value in the panel's object (a composite's content panel lists them too).
+      const qs = (<PanelModel>q.parent).getQuestionsByValueName(q.getValueName());
+      hasNamesakes = qs.some(question => question !== q);
+      const scope = getActiveDataScope(q.data);
+      this.fillQuestions(qs, q, res, (question: Question): boolean => getActiveDataScope(question.data) === scope);
     }
-    if (res.length === 0 && !!q.survey) {
+    // Not when the parent listed only questions of other scopes: the root's list then holds no question of this
+    // value either (for a composite's or a record's question, it holds the survey's questions of that name).
+    if (!hasNamesakes && !!q.survey) {
       // The value scope's getQuestionsSharingValue ends at the root's; this read makes no copy (fillQuestions does).
       this.fillQuestions(getDataScopeHost(q.survey).getRootDataScope().readQuestionsSharingValue(q), q, res);
     }
     return res;
   }
-  private fillQuestions(qs: Array<Question>, q: Question, res: Array<Question>): void {
+  private fillQuestions(qs: Array<Question>, q: Question, res: Array<Question>, isSharing?: (question: Question) => boolean): void {
     if (Array.isArray(qs)) {
       qs.forEach((question) => {
-        if (question !== q) {
+        if (question !== q && (!isSharing || isSharing(question))) {
           res.push(question);
         }
       });

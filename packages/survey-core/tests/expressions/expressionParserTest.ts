@@ -1843,7 +1843,7 @@ describe("Expressions", () => {
     values.s = undefined;
     expect(runner.runValues(values), "undefined").toBe("");
     values.s = 10;
-    expect(runner.runValues(values), "10").toBe("");
+    expect(runner.runValues(values), "10, a number is read as its text, Bug#12502").toBe("0");
   });
   test("ExpressionRunner: apply custom converter, #8634", () => {
     const newParseNumber = (stringValue: any, numericValue: number): number => {

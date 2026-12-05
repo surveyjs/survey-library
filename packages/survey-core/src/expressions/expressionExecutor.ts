@@ -1,7 +1,7 @@
 import { HashTable } from "../helpers";
 import { IValueGetterContext, ProcessValue, VariableGetterContextEx } from "../conditions/conditionProcessValue";
 import { ConsoleWarnings } from "../console-warnings";
-import { Operand, FunctionOperand, AsyncFunctionItem, Variable } from "./expressions";
+import { Operand, FunctionOperand, AsyncFunctionItem, Variable, markResultVariables } from "./expressions";
 import { ConditionsParser } from "../conditions/conditionsParser";
 import { FunctionFactory } from "../functionsfactory";
 import { IExpressionValidationOptions } from "../base";
@@ -166,6 +166,7 @@ export class ExpressionExecutor implements IExpressionExecutor {
     if (this.expression === value) return;
     this.expressionValue = value;
     this.operand = this.parser.parseExpression(value);
+    if (this.operand) markResultVariables(this.operand);
     this.hasFunctionValue = this.canRun() ? this.operand.hasFunction() : false;
     this.isAsyncValue = this.hasFunction()
       ? this.operand.hasAsyncFunction()

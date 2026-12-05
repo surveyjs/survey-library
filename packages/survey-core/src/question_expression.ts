@@ -205,7 +205,11 @@ export class QuestionExpressionModel extends Question {
     if (val === Infinity) return undefined;
     if (this.precision < 0) return val;
     if (!Helpers.isNumber(val)) return val;
-    return parseFloat(val.toFixed(this.precision));
+    return parseFloat(this.getNumberValue(val).toFixed(this.precision));
+  }
+  // A text of a number ("1.50", read from a text question) is rounded and formatted as the number.
+  private getNumberValue(val: any): any {
+    return typeof val === "string" ? Helpers.getNumber(val) : val;
   }
   protected getValueAsStr(val: any): string {
     if (this.displayStyle == "date") {
@@ -226,7 +230,7 @@ export class QuestionExpressionModel extends Question {
       if (this.minimumFractionDigits > -1) {
         (<any>options)["minimumFractionDigits"] = this.minimumFractionDigits;
       }
-      return val.toLocaleString(locale, options);
+      return this.getNumberValue(val).toLocaleString(locale, options);
     }
     return val.toString();
   }

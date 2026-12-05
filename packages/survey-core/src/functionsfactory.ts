@@ -29,12 +29,43 @@ export function isExpressionReadingElements(runner: ExpressionRunner): boolean {
 export interface IFunctionCachedResult {
   result: any;
 }
+// The parameters declared exactly "string" (Bug#12502): a variable there gets the text it read, not the number
+// or boolean the text converts to. A rest parameter declared "string" covers every value from restFrom on.
+interface IFunctionTextParams {
+  indexes: Array<number>;
+  restFrom: number;
+}
+function createTextParams(parameters: Array<IFunctionParameter>): IFunctionTextParams | undefined {
+  if (!Array.isArray(parameters)) return undefined;
+  const res: IFunctionTextParams = { indexes: [], restFrom: -1 };
+  for (let i = 0; i < parameters.length; i++) {
+    if (parameters[i]?.type !== "string") continue;
+    if (parameters[i].isRest) {
+      res.restFrom = i;
+    } else {
+      res.indexes.push(i);
+    }
+  }
+  return res.indexes.length > 0 || res.restFrom > -1 ? res : undefined;
+}
+export function isFunctionTextParam(textParams: IFunctionTextParams | undefined, index: number): boolean {
+  if (!textParams) return false;
+  return textParams.indexes.indexOf(index) > -1 || textParams.restFrom > -1 && index >= textParams.restFrom;
+}
+let getTextParams: (factory: FunctionFactory, name: string) => IFunctionTextParams | undefined;
+// Not exported from the entries. A new object on every register, so a caller can compare it with the one it
+// read before to know that the registration changed.
+export function getFunctionTextParams(name: string): IFunctionTextParams | undefined {
+  return getTextParams(FunctionFactory.Instance, name);
+}
+
 interface IFunctionInfo {
   func: (params: any[], originalParams: any[]) => any;
   name: string;
   isAsync: boolean;
   useCache: boolean;
   originalValueParams?: Array<number>;
+  textParams?: IFunctionTextParams;
   description?: string;
   parameters?: Array<IFunctionParameter>;
   returnType?: string;
@@ -60,6 +91,9 @@ export class FunctionFactory {
   public static Instance: FunctionFactory = new FunctionFactory();
   private functionHash: HashTable<IFunctionInfo> = {};
   private functionCache: HashTable<Array<IFunctionCachedInfo>> = {};
+  static {
+    getTextParams = (factory: FunctionFactory, name: string): IFunctionTextParams | undefined => factory.functionHash[name]?.textParams;
+  }
 
   public register(info: IFunctionRegistration): void;
   public register(name: string, func: (params: any[], originalParams?: any[]) => any, isAsync?: boolean, useCache?: boolean): void;
@@ -73,7 +107,7 @@ export class FunctionFactory {
     this.functionHash[info.name] = {
       name: info.name, func: info.func, isAsync: !!info.isAsync, useCache: !!useCacheValue, originalValueParams: info.originalValueParams,
       description: info.description, parameters: info.parameters, returnType: info.returnType,
-      resultDependsOn: info.resultDependsOn,
+      resultDependsOn: info.resultDependsOn, textParams: createTextParams(info.parameters),
     };
   }
   // Returns the indexes of the parameters that must receive the original (unfiltered) value.
@@ -266,10 +300,11 @@ export interface IFunctionRegistration {
   // Indexes of the parameters that must receive the original (unfiltered) value instead of the
   // default unwrapped value - e.g. the *InArray functions operate on the array of objects.
   originalValueParams?: Array<number>;
-  // What the function does, its parameters and the type it returns. The runtime does not read
-  // them: they are for tools that explain expressions or write them - documentation, an AI
-  // assistant in Survey Creator. Types are "number", "string", "boolean", "date", "array",
-  // "condition" (an expression evaluated as a filter), "any", or several joined by "|".
+  // What the function does, its parameters and the type it returns, for tools that explain expressions
+  // or write them - documentation, an AI assistant in Survey Creator. Types are "number", "string",
+  // "boolean", "date", "array", "condition" (an expression evaluated as a filter), "any", or several
+  // joined by "|". The runtime reads one thing: a variable in a parameter declared exactly "string"
+  // gets the text it read, not a number or boolean ("123" stays "123").
   description?: string;
   parameters?: Array<IFunctionParameter>;
   returnType?: string;
@@ -1088,7 +1123,8 @@ FunctionFactory.Instance.register({
 });
 function substring_(params: any[]): any {
   if (params.length < 2) return "";
-  const s = params[0];
+  // A number (a numeric answer, a function or iif result) is read as its text: substring(12345, 0, 3) is "123"
+  const s = typeof params[0] === "number" && isFinite(params[0]) ? String(params[0]) : params[0];
   if (!s || typeof s !== "string") return "";
   const start = params[1];
   if (!Helpers.isNumber(start)) return "";

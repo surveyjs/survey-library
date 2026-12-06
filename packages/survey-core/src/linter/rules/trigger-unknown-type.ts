@@ -1,5 +1,5 @@
 import { ILintRule, LintContext } from "../rule";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { didYouMean } from "../message-utils";
 import { SurveyLintFixReasons, SurveyLintReasons } from "../reasons";
 import { setFix } from "../fix-utils";
@@ -14,7 +14,7 @@ export const triggerUnknownTypeRule: ILintRule = {
     const knownTypes = ctx.metadata.getTriggerTypes();
     ctx.index.triggers.forEach(trigger => {
       if (!!ctx.metadata.getTriggerDef(trigger.type)) return;
-      const suggestion = trigger.type ? closestMatch(trigger.type, knownTypes) : undefined;
+      const suggestion = trigger.type ? ExpressionNameFixer.getClosestNames(trigger.type, knownTypes, 1)[0] : undefined;
       const reason = trigger.type ? reasons.unknownType : reasons.noType;
       const message = trigger.type
         ? "The trigger type \"" + trigger.type + "\" is not known."

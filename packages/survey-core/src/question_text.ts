@@ -491,7 +491,7 @@ export class QuestionTextModel extends QuestionTextBase {
     return this.maskSettings.unmaskedValue;
   }
   // Converts a value that is not this question's own: a record's value through a column's template.
-  getExpressionValue(val: any): any {
+  getExpressionValue(val: any, isOriginalValue?: boolean): any {
     if (!this.maskTypeIsEmpty && this.maskSettings.saveMaskedValue)
       return this.maskInstance.getUnmaskedValue(val);
     return val;

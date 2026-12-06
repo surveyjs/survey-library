@@ -3598,7 +3598,8 @@ export class Question extends SurveyElement<Question>
     return !!this.survey ? this.survey.isUpdateValueTextOnTyping : false;
   }
   get requireStrictCompare(): boolean { return false; }
-  getExpressionValue(val: any): any { return val; }
+  // A value that is not this question's own (a record's field) as an expression reads this question's value.
+  getExpressionValue(val: any, isOriginalValue?: boolean): any { return val; }
   private getDataLocNotification(): any {
     return this.isInputTextUpdate ? "text" : false;
   }

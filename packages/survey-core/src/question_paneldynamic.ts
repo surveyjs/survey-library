@@ -459,8 +459,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   protected getNestedStateQuestions(item: QuestionRecordItem): Array<Question> {
     return item instanceof QuestionPanelDynamicItem ? item.panel.questions : undefined;
   }
-  protected getFields(): Array<IDynamicDataField> {
-    return this.getFieldsOfQuestions(this.template.questions);
+  protected getRecordTemplateQuestions(): Array<Question> {
+    return this.template.questions;
   }
   public getFilterFields(): Array<IDynamicDataFilterField> {
     const template = this.template;
@@ -2739,9 +2739,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     for (var i = 0; i < this.panelsCore.length; i++) {
       this.clearIncorrectValuesInPanel(i);
     }
-  }
-  protected getRecordTemplateQuestion(key: string): Question {
-    return <Question>this.template.getQuestionByValueName(key) || undefined;
   }
   /* QuestionRecordsModel hook: a temporary panel for a record without one, built from the template as
      a page builds a panel (onQuestionCreated is raised), without the questions the clean-up does not

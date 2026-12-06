@@ -200,7 +200,7 @@ export const referenceUnknownRule: ILintRule = {
         context: getNameRefContext(nameRef),
         fix: setFix(fixReasons.renameReference, nameRef.path, nameRef.kind === "binding"
           ? respellRaw(ref)
-          : rewriteReference(fixer, nameRef.text, ref)),
+          : fixer.renameTextReference(nameRef.text, ref.raw, respellRaw(ref))),
       });
     });
     ctx.index.allElements.forEach(record => checkKeyName(ctx, record));

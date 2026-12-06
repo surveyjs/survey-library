@@ -107,6 +107,83 @@ describe("ExpressionNameFixer.fixReference", () => {
       { name: "q1", text: "{q1} + {#q1} + {q1x0}" },
     ]);
   });
+  test("a typo after an indexed container respells only the name after it, and the reference's index stays", () => {
+    expect(fixer.fixReference("{m[0].colx} = 1", "m[0].colx", ["m[0].col1", "m[0].col2", "m", "m.col1"], 3)).toEqual([
+      { name: "m[0].col1", text: "{m[0].col1} = 1" },
+      { name: "m[0].col2", text: "{m[0].col2} = 1" },
+    ]);
+    expect(fixer.fixReference("{m[1].colx} = 1", "m[1].colx", ["m[0].col1"])).toEqual([
+      { name: "m[1].col1", text: "{m[1].col1} = 1" },
+    ]);
+    expect(fixer.fixReference("{pd[0].innr} notempty", "pd[0].innr", ["pd[0].inner", "pd"])).toEqual([
+      { name: "pd[0].inner", text: "{pd[0].inner} notempty" },
+    ]);
+    expect(fixer.fixReference("{M[0].colx} = 1", "M[0].colx", ["m[0].col1"])).toEqual([
+      { name: "M[0].col1", text: "{M[0].col1} = 1" },
+    ]);
+    expect(fixer.fixReference("{pd[1].m[2].colx} = 1", "pd[1].m[2].colx", ["pd[0].m[0].col1", "pd[0].q1"])).toEqual([
+      { name: "pd[1].m[2].col1", text: "{pd[1].m[2].col1} = 1" },
+    ]);
+    expect(fixer.fixReference("{panel.m[0].colx} = 1", "panel.m[0].colx", ["panel.m[0].col1", "m[0].col2"])).toEqual([
+      { name: "panel.m[0].col1", text: "{panel.m[0].col1} = 1" },
+    ]);
+  });
+  test("after an indexed container the cutoff is the one of the name after it, and nothing close gives no fix", () => {
+    expect(fixer.fixReference("{m[0].coxy} = 1", "m[0].coxy", ["m[0].col1", "mx"], 3)).toEqual([]);
+    expect(fixer.fixReference("{m[1].col1} = 1", "m[1].col1", ["m[0].col1", "m[0].col2"])).toEqual([
+      { name: "m[1].col2", text: "{m[1].col2} = 1" },
+    ]);
+  });
+  test("a typo in an indexed container is matched against the candidates' containers", () => {
+    expect(fixer.fixReference("{mm[0].col1} = 1", "mm[0].col1", ["m[0].col1", "m[0].col2"], 3)).toEqual([
+      { name: "m", text: "{m[0].col1} = 1" },
+    ]);
+    expect(fixer.fixReference("{mm[0]} = 1", "mm[0]", ["m[0].col1"])).toEqual([{ name: "m", text: "{m[0]} = 1" }]);
+    expect(fixer.fixReference("{mx} = 1", "mx", ["m[0].col1"])).toEqual([]);
+    expect(fixer.fixReference("{pd[0].mm[1].col1} = 1", "pd[0].mm[1].col1", ["pd[0].m[0].col1"])).toEqual([
+      { name: "pd[0].m", text: "{pd[0].m[1].col1} = 1" },
+    ]);
+  });
+  test("after an indexed container a trailing .length and the conversion char stay", () => {
+    expect(fixer.fixReference("{m[0].colx.length} > 1", "m[0].colx.length", ["m[0].col1"])).toEqual([
+      { name: "m[0].col1", text: "{m[0].col1.length} > 1" },
+    ]);
+    expect(fixer.fixReference("{#m[0].colx} = 1", "#m[0].colx", ["m[0].col1"])).toEqual([
+      { name: "m[0].col1", text: "{#m[0].col1} = 1" },
+    ]);
+  });
+  test("an empty or missing candidate is skipped", () => {
+    expect(fixer.fixReference("{m[0].colx} = 1", "m[0].colx", [<any>undefined, <any>null, "", "m[0].col1"], 3)).toEqual([
+      { name: "m[0].col1", text: "{m[0].col1} = 1" },
+    ]);
+  });
+  test("a reference inside a string literal is left as written", () => {
+    expect(fixer.fixReference("{frut} = 'x {frut} y'", "frut", ["fruit"])).toEqual([
+      { name: "fruit", text: "{fruit} = 'x {frut} y'" },
+    ]);
+    expect(fixer.fixReference("{frut} = \"x {frut}\" or {frut} = 'it\\'s {frut}' or {frut} = 'a\\b' + {frut}", "frut", ["fruit"])).toEqual([
+      { name: "fruit", text: "{fruit} = \"x {frut}\" or {fruit} = 'it\\'s {frut}' or {fruit} = 'a\\b' + {fruit}" },
+    ]);
+    expect(fixer.fixReference("{frut} = 'x {frut}", "frut", ["fruit"])).toEqual([
+      { name: "fruit", text: "{fruit} = 'x {frut}" },
+    ]);
+    expect(fixer.fixReference("{a'b} = {frut}", "frut", ["fruit"])).toEqual([
+      { name: "fruit", text: "{a'b} = {fruit}" },
+    ]);
+    expect(fixer.renameReference("{q1x} = '{q1x}'", "q1x", "q1")).toBe("{q1} = '{q1x}'");
+    const custom = new ExpressionNameFixer({ expressionVariableStartDelimiter: "[[", expressionVariableEndDelimiter: "]]" });
+    expect(custom.fixReference("[[frut]] = 'x [[frut]]'", "frut", ["fruit"])).toEqual([
+      { name: "fruit", text: "[[fruit]] = 'x [[frut]]'" },
+    ]);
+  });
+  test("piped text has no string literals: renameTextReference respells after an apostrophe or inside an attribute", () => {
+    expect(fixer.renameTextReference("Don't miss {frut}!", "frut", "fruit")).toBe("Don't miss {fruit}!");
+    expect(fixer.renameTextReference("<a href='{frut}'>it's {Frut}</a>", "frut", "fruit")).toBe("<a href='{fruit}'>it's {Frut}</a>");
+    expect(fixer.renameTextReference("{q1}", "frut", "fruit")).toBeUndefined();
+  });
+  test("a reference that stands only inside a string literal gets no fix", () => {
+    expect(fixer.fixReference("{q1} = 'x {frut} y'", "frut", ["fruit"])).toEqual([]);
+  });
   test("renameReference keeps case: the linter reports each spelling on its own", () => {
     expect(fixer.renameReference("{Q1x} + {q1x}", "q1x", "q1")).toBe("{Q1x} + {q1}");
   });
@@ -131,6 +208,13 @@ describe("ExpressionNameFixer.fixFunction", () => {
     expect(fixer.fixFunction("iff({a} > 1, 'iff', myiff(1)) + obj.iff(2) + iff ({b})", "iff", ["iif", "sum"])).toEqual([
       { name: "iif", text: "iif({a} > 1, 'iff', myiff(1)) + obj.iff(2) + iif ({b})" },
     ]);
+  });
+  test("a call inside a string literal is left as written, with either quote", () => {
+    expect(fixer.fixFunction("iff(1, 2, 'iff(')", "iff", ["iif"])).toEqual([{ name: "iif", text: "iif(1, 2, 'iff(')" }]);
+    expect(fixer.fixFunction("iff(\"iff(\") + iff('\\'iff(') + 'iff(", "iff", ["iif"])).toEqual([
+      { name: "iif", text: "iif(\"iff(\") + iif('\\'iff(') + 'iff(" },
+    ]);
+    expect(fixer.fixFunction("'iff(1)' + \"iff(2)\"", "iff", ["iif"])).toEqual([]);
   });
   test("maxCount fixes, nearest first", () => {
     expect(fixer.fixFunction("avgg({a})", "avgg", ["avggg", "avg", "sum", "Avgg", "agg"], 3)).toEqual([

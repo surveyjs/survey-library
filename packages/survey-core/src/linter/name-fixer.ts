@@ -172,6 +172,69 @@ interface IScopedCandidates {
   candidates: Array<string>;
 }
 
+// A candidate as matched at one level of the reference: its name from that level on, and the
+// candidate it was cut from, by index.
+interface ILevelCandidate {
+  name: string;
+  owner: number;
+}
+
+interface ILevelMatch {
+  // the segment the matched names start at, after the indexed containers walked into
+  start: number;
+  end: number;
+  names: Array<ILevelCandidate>;
+}
+
+function firstIndexed(segments: Array<{ index?: number }>, start: number): number {
+  for (let i = start; i < segments.length; i++) {
+    if (segments[i].index !== undefined) return i;
+  }
+  return -1;
+}
+
+function joinNames(segments: Array<{ name: string }>, start: number, end: number): string {
+  const names: Array<string> = [];
+  for (let i = start; i <= end; i++) names.push(segments[i].name);
+  return names.join(".");
+}
+
+// The text outside string literals, mapped by fn, with the strings kept as written. Both quote
+// kinds; a backslash escapes only a quote, as in the parser, and an unclosed string runs to the
+// end of the text. A token between the delimiters is code as a whole: the parser reads no string
+// inside it.
+function mapOutsideStrings(text: string, startDelimiter: string, endDelimiter: string,
+  fn: (code: string) => string): string {
+  let res = "";
+  let code = "";
+  let i = 0;
+  while(i < text.length) {
+    const ch = text.charAt(i);
+    if (!!startDelimiter && !!endDelimiter && text.substring(i, i + startDelimiter.length) === startDelimiter) {
+      const close = text.indexOf(endDelimiter, i + startDelimiter.length);
+      const next = close > -1 ? close + endDelimiter.length : text.length;
+      code += text.substring(i, next);
+      i = next;
+      continue;
+    }
+    if (ch !== "'" && ch !== "\"") {
+      code += ch;
+      i++;
+      continue;
+    }
+    let end = i + 1;
+    while(end < text.length && text.charAt(end) !== ch) {
+      const next = text.charAt(end + 1);
+      end += text.charAt(end) === "\\" && (next === "'" || next === "\"") ? 2 : 1;
+    }
+    end = Math.min(text.length, end + 1);
+    res += fn(code) + text.substring(i, end);
+    code = "";
+    i = end;
+  }
+  return res + fn(code);
+}
+
 // Finds names that are close to a misspelled one and rewrites expression text with them. It knows
 // nothing of a survey: the caller picks the candidate names. The linter and Creator's expression
 // editor both run it, so a typo gets the same names and the same repair in both.
@@ -206,6 +269,9 @@ export class ExpressionNameFixer {
   // whole against the candidates ({address.cty} against "address.city"); an index or a postfix
   // stays. Behind a scope prefix ({row.colx}) only the name after it is matched, against the
   // candidates under that prefix ("row.col1"), as the linter does: the prefix is never respelled.
+  // A container written with an index ({m[1].colx}) is handled the same way, against candidates
+  // under that container with any index ("m[0].col1"), and its index stays. The text is an
+  // expression: a token inside a string literal stays as written.
   // Tokens are found with case ignored - the runtime reads {Q1x} and {q1x} as one name, so a fix
   // repairs both. (The linter reports each spelling as a finding of its own, so its rule rewrites
   // through renameReference, which keeps case.)
@@ -219,18 +285,63 @@ export class ExpressionNameFixer {
     const parsed = parseReference(raw, this.settings);
     if (!parsed || parsed.segments.length === 0 || !parsed.segments[0].name || !Array.isArray(candidates)) return res;
     // a candidate the reference already names gives no fix, so it takes no place among maxCount
-    const pool = candidates.filter(candidate => candidate !== raw);
+    const pool = candidates.filter(candidate => typeof candidate === "string" && !!candidate && candidate !== raw);
     const scoped = this.getScopedCandidates(parsed.segments, pool);
     const start = !!scoped ? 1 : 0;
-    const suggestion = suggestForSegments(parsed.segments, start, !!scoped ? scoped.names : pool, maxCount);
-    if (!suggestion) return res;
+    const names = !!scoped ? scoped.names : pool;
+    const match = this.matchLevel(parsed.segments, start, names.map((name, i) => ({ name: name, owner: i })), raw, maxCount);
+    if (!match) return res;
     const ref = { raw: raw, segments: parsed.segments };
-    suggestion.names.forEach(name => {
-      const newText = this.replaceTokens(text, raw, respellRef(ref, start, suggestion.end, name), true);
-      const fullName = !!scoped ? scoped.candidates[scoped.names.indexOf(name)] : name;
-      if (!!newText) res.push({ name: fullName, text: newText });
+    // the containers walked into are named as the reference writes them, their indexes included
+    const containers = match.start > start ? raw.substring(parsed.segments[start].from, parsed.segments[match.start].from) : "";
+    match.names.forEach(found => {
+      const newText = this.replaceTokens(text, raw, respellRef(ref, match.start, match.end, found.name), true, true);
+      const scope = !!scoped ? scoped.candidates[found.owner].substring(0, parsed.segments[0].name.length + 1) : "";
+      if (!!newText) res.push({ name: scope + containers + found.name, text: newText });
     });
     return res;
+  }
+
+  // The names closest to the segments from start. A container written with an index ({m[0].colx})
+  // is handled like a scope prefix: when candidates are under the same container, indexes ignored
+  // ("m[0].col1"), only the names after it are matched, so the container and its index stay as
+  // written - the candidate's index is only an example. Otherwise the container itself is matched,
+  // against the candidates' containers ({mm[0].col1} against "m").
+  private matchLevel(segments: Array<ParsedRefSegment>, start: number, pool: Array<ILevelCandidate>,
+    raw: string, maxCount: number): ILevelMatch | undefined {
+    const indexed = firstIndexed(segments, start);
+    if (indexed < 0) return this.suggestAtLevel(segments, start, pool, maxCount);
+    if (indexed < segments.length - 1) {
+      const container = joinNames(segments, start, indexed).toLowerCase();
+      // a candidate the rest of the reference already names gives no fix
+      const rest = raw.substring(segments[indexed + 1].from);
+      const under: Array<ILevelCandidate> = [];
+      pool.forEach(candidate => {
+        const candidateSegments = parseValuePath(candidate.name, true);
+        const candidateIndexed = firstIndexed(candidateSegments, 0);
+        if (candidateIndexed < 0 || candidateIndexed === candidateSegments.length - 1) return;
+        if (joinNames(candidateSegments, 0, candidateIndexed).toLowerCase() !== container) return;
+        const name = candidate.name.substring(candidateSegments[candidateIndexed + 1].from);
+        if (name !== rest) under.push({ name: name, owner: candidate.owner });
+      });
+      if (under.length > 0) return this.matchLevel(segments, indexed + 1, under, raw, maxCount);
+    }
+    // an indexed candidate is matched by its container, the part an indexed reference spells here
+    return this.suggestAtLevel(segments, start, pool.map(candidate => {
+      const candidateSegments = parseValuePath(candidate.name);
+      const candidateIndexed = firstIndexed(candidateSegments, 0);
+      return candidateIndexed < 0 ? candidate : { name: joinNames(candidateSegments, 0, candidateIndexed), owner: candidate.owner };
+    }), maxCount);
+  }
+
+  private suggestAtLevel(segments: Array<ParsedRefSegment>, start: number, pool: Array<ILevelCandidate>,
+    maxCount: number): ILevelMatch | undefined {
+    const suggestion = suggestForSegments(segments, start, pool.map(candidate => candidate.name), maxCount);
+    if (!suggestion) return undefined;
+    return {
+      start: start, end: suggestion.end,
+      names: suggestion.names.map(name => pool.filter(candidate => candidate.name === name)[0]),
+    };
   }
 
   // Fixes for an unknown function: one per suggested name, each with every call respelled.
@@ -250,39 +361,49 @@ export class ExpressionNameFixer {
   // A reference stands between the configured delimiters, so the whole token is replaced rather
   // than the name inside it - {q1} then never matches inside {q10}. Every occurrence goes: they
   // are one and the same defect. The core drops the conversion char from the name it hands over
-  // ({#q1}), so the token is looked for with that char as well, and keeps it.
+  // ({#q1}), so the token is looked for with that char as well, and keeps it. A token inside a
+  // string literal is a value, not a reference, so it stays.
   public renameReference(text: string, reference: string, newReference: string): string | undefined {
-    return this.replaceTokens(text, reference, newReference, false);
+    return this.replaceTokens(text, reference, newReference, false, true);
+  }
+
+  // renameReference for piped text (a title, html, a choicesByUrl URL): it has no string literals -
+  // a quote there is an apostrophe or an attribute quote, and the runtime reads a token inside it.
+  public renameTextReference(text: string, reference: string, newReference: string): string | undefined {
+    return this.replaceTokens(text, reference, newReference, false, false);
   }
 
   private replaceTokens(text: string, reference: string, newReference: string,
-    ignoreCase: boolean): string | undefined {
+    ignoreCase: boolean, skipStrings: boolean): string | undefined {
     if (!text || !reference || !newReference) return undefined;
     const start = this.settings.expressionVariableStartDelimiter;
     const end = this.settings.expressionVariableEndDelimiter;
     const prefixes = [""];
     if (!!this.settings.expressionDisableConversionChar) prefixes.push(this.settings.expressionDisableConversionChar);
-    let res = text;
-    prefixes.forEach(prefix => {
-      const token = start + prefix + reference + end;
-      const replacement = start + prefix + newReference + end;
-      if (!ignoreCase) {
-        res = res.split(token).join(replacement);
-        return;
-      }
-      let next = "";
-      let i = 0;
-      while(i < res.length) {
-        if (startsWithCI(res.substring(i, i + token.length), token)) {
-          next += replacement;
-          i += token.length;
-        } else {
-          next += res.charAt(i);
-          i++;
+    const replace = (code: string): string => {
+      prefixes.forEach(prefix => {
+        const token = start + prefix + reference + end;
+        const replacement = start + prefix + newReference + end;
+        if (!ignoreCase) {
+          code = code.split(token).join(replacement);
+          return;
         }
-      }
-      res = next;
-    });
+        let next = "";
+        let i = 0;
+        while(i < code.length) {
+          if (startsWithCI(code.substring(i, i + token.length), token)) {
+            next += replacement;
+            i += token.length;
+          } else {
+            next += code.charAt(i);
+            i++;
+          }
+        }
+        code = next;
+      });
+      return code;
+    };
+    const res = skipStrings ? mapOutsideStrings(text, start, end, replace) : replace(text);
     return res === text ? undefined : res;
   }
 
@@ -306,28 +427,25 @@ export class ExpressionNameFixer {
 
   // A call is the name followed by "(". The occurrence is found by hand rather than through a
   // pattern built out of the name: an identifier boundary on the left, spaces and the opening
-  // bracket on the right. So the same word written as a string argument, or as part of a longer
-  // name, is left exactly where it stands.
+  // bracket on the right. So the same word as part of a longer name, or anywhere inside a string
+  // literal, is left exactly where it stands.
   public renameFunction(text: string, name: string, newName: string): string | undefined {
     if (!text || !name || !newName) return undefined;
-    let res = "";
-    let rest = text;
-    let found = false;
-    let at = rest.indexOf(name);
-    while(at > -1) {
-      const before = at > 0 ? rest.charAt(at - 1) : "";
-      let after = at + name.length;
-      while(after < rest.length && rest.charAt(after).trim() === "") after++;
-      if (!isIdentChar(before) && before !== "." && rest.charAt(after) === "(") {
-        res += rest.substring(0, at) + newName;
-        found = true;
-      } else {
-        res += rest.substring(0, at + name.length);
-      }
-      rest = rest.substring(at + name.length);
-      at = rest.indexOf(name);
-    }
-    res += rest;
-    return found && res !== text ? res : undefined;
+    const res = mapOutsideStrings(text, this.settings.expressionVariableStartDelimiter,
+      this.settings.expressionVariableEndDelimiter, code => {
+        let renamed = "";
+        let rest = code;
+        let at = rest.indexOf(name);
+        while(at > -1) {
+          const before = at > 0 ? rest.charAt(at - 1) : "";
+          let after = at + name.length;
+          while(after < rest.length && rest.charAt(after).trim() === "") after++;
+          renamed += rest.substring(0, at) + (!isIdentChar(before) && before !== "." && rest.charAt(after) === "(" ? newName : name);
+          rest = rest.substring(at + name.length);
+          at = rest.indexOf(name);
+        }
+        return renamed + rest;
+      });
+    return res !== text ? res : undefined;
   }
 }

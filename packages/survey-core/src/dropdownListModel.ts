@@ -21,7 +21,7 @@ import { toCssClasses } from "./utils/cssClassBuilder";
 import { IsTouch, calculateIsTablet } from "./utils/devices";
 import { classesToSelector } from "./utils/dom-utils";
 import { doKey2ClickBlur, doKey2ClickUp } from "./utils/key2click";
-import { ValueScope } from "./utils/scope";
+import { Scope, ValueScope } from "./utils/scope";
 
 export class DropdownListModel extends Base {
   readonly minPageSize = 25;
@@ -31,6 +31,7 @@ export class DropdownListModel extends Base {
 
   private _markdownMode = false;
   private skipListFilterUpdateScope = new ValueScope<boolean>(false);
+  private loadedPageScope = new Scope();
   private _popupModel: PopupModel;
   private renderStateValue: DropdownRenderState;
   private ownEditorButtons: DropdownEditorButtons;
@@ -95,6 +96,8 @@ export class DropdownListModel extends Base {
   }
   private _loadQuestionChoices(callbackAfterItemsLoaded?: () => void) {
     const _filterString = this.filterString;
+    // Read before the request: a synchronous setItems runs before skip moves to the next page.
+    const isFirstPage = this.itemsSettings.skip === 0;
     this.listModel.isAllDataLoaded = false;
     this.setIsChoicesLoading(true);
     this.question.survey.loadQuestionChoices({
@@ -103,12 +106,14 @@ export class DropdownListModel extends Base {
       skip: this.itemsSettings.skip,
       take: this.itemsSettings.take,
       setItems: (items: Array<any>, totalCount: number) => {
-        this.setItems(items || [], totalCount || 0);
-        this.popupRecalculatePosition(this.itemsSettings.skip === this.itemsSettings.take);
+        // A loaded page is measured once, here. A reset measurement from updateItems on every page can run
+        // before the renderer applies the reset height, and then the popup grows to its CSS cap.
+        this.loadedPageScope.run(() => this.setItems(items || [], totalCount || 0));
+        this.popupRecalculatePosition(isFirstPage);
         if (!!callbackAfterItemsLoaded) {
           callbackAfterItemsLoaded();
         }
-        this.processCustomValue(_filterString);
+        this.loadedPageScope.run(() => this.processCustomValue(_filterString));
         this.setIsChoicesLoading(false);
       }
     });
@@ -730,7 +735,7 @@ export class DropdownListModel extends Base {
     this.listModel.setItems(this.getAvailableItems());
     // Choices can change while the popup is open. Measure again with the same placement as on open:
     // flip toward the side that fits, then shrink that side so the list scrolls inside the screen.
-    if (this._popupModel?.isVisible) {
+    if (this._popupModel?.isVisible && !this.loadedPageScope.isActive) {
       this.popupRecalculatePosition(true);
     }
   }

@@ -3922,7 +3922,7 @@ Serializer.addClass(
       name: panelCountNames.count + ":number",
       isBindable: true,
       default: 0,
-      choices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      minValue: 0, maxValue: settings.panel.maxPanelCount,
       isSerializableFunc: QuestionRecordsModel.isRecordCountSerializable,
       onSettingValue: (obj: any, val: any): any => {
         if (val < obj.minPanelCount) return obj.minPanelCount;

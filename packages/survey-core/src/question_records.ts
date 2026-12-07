@@ -131,6 +131,9 @@ type RecordsHelperOwner = IDynamicDataOwner & IRecordsPageValidationOwner & IRec
 function getRecordNumberOf(item: QuestionRecordItem): number {
   return item.getIndex() + (!!item.data ? item.data.getRecordNumberOffset() : 0);
 }
+// The handlers an object's first render runs that may assign the question (runFirstRenderInOneWrite).
+const firstRenderEvents = ["onQuestionCreated", "onDynamicPanelAdded", "onDynamicPanelValueChanged", "onMatrixRowAdded",
+  "onMatrixDetailPanelVisibleChanged", "onMatrixCellCreated", "onMatrixCellValueChanging", "onMatrixCellValueChanged"];
 // The question types an object rebinds with (canRebindTemplateQuestion): the ones the conformance tests pass.
 const rebindableQuestionTypes = ["text", "comment", "dropdown", "checkbox", "radiogroup", "boolean", "expression", "rating", "tagbox"];
 
@@ -3576,6 +3579,20 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       if (!this.dataWriteScope.isActive)this.writeOwedValueToData();
     }
   }
+  /* The first render of an object outside a build - a tab or a carousel panel selected, a row's detail panel
+     shown - writes what its nested containers compute (their defaults, rows and panels) one by one: the survey
+     gets them as one write, one conditions pass, also when the render throws. They are defaults, as the
+     writes of new objects are (writeItemRecord): a source gets them with the record's next update. A
+     handler the render runs that assigns the question from the survey's hash (survey.getValue) would drop
+     the writes still owed: with such handlers the render writes as it goes. */
+  private firstRenderScope: Scope = new Scope();
+  protected runFirstRenderInOneWrite(func: () => void): void {
+    if (this.isDesignMode || this.hasSurveyHandlers(firstRenderEvents)) {
+      func();
+    } else {
+      this.firstRenderScope.run((): void => this.runOneDataWrite(func));
+    }
+  }
   protected setValueToData(newValue: any): void {
     if (!this.dataWriteScope.isActive || this.answerClearScope.value || this.isValueSharedInSurvey()) {
       // The value carries every write owed before it.
@@ -4279,13 +4296,14 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      getRecordIndexOfUnknownItem names - takes the write as mergeItemWrite merges it, as one batch with
      what ensureItemRecord adds before it. The question of the written field touches the record; the
      values new objects write (isAddingNewItems) - their defaults - are not the respondent's and only
-     show a record a source holds. Returns the record written and the field value it replaced;
+     show a record a source holds; so do the ones of a first render (runFirstRenderInOneWrite). Returns the
+     record written and the field value it replaced;
      undefined when nothing changed. */
   protected writeItemRecord(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): { record: any, oldValue: any } {
     const recordIndex = position < 0 ? this.getRecordIndexOfUnknownItem() : this.getRecordIndexAtCreatedPosition(position);
     if (recordIndex < 0) return undefined;
     const question = position < 0 ? undefined : this.getRecordFieldQuestion(item, name);
-    const isDefault = this.isAddingNewItems;
+    const isDefault = this.isAddingNewItems || this.firstRenderScope.isActive;
     let oldValue: any;
     const write = (): any => this.writeRecordAt(recordIndex, (record: any): void => {
       oldValue = record[name];

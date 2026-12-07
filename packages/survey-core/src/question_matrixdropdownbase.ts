@@ -384,7 +384,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
      name with the comment, and a detail panel question as ensureDetailPanel does, without the comment. */
   protected fillQuestionFromRecord(question: Question, record: any): void {
     const cell = this.getCellByColumnName(question.name);
-    this.assignQuestionFromRecord(question, question.getValueName(), record, !!cell && cell.question === question);
+    this.assignQuestionFromRecord(question, record, !!cell && cell.question === question);
   }
   /* The row notifies each question right after updating it, and it keeps a comment the question
      typed while the record has none, unless the question's comment was the record's. A cell gets a copy
@@ -508,7 +508,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       var value = this.getDataRowValue();
       if (!Helpers.isValueEmpty(value)) {
         for (var i = 0; i < questions.length; i++) {
-          this.assignQuestionFromRecord(questions[i], questions[i].getValueName(), value, false);
+          this.assignQuestionFromRecord(questions[i], value, false);
         }
       }
       this.detailPanelValue.setSurveyImpl(this);
@@ -908,7 +908,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
         var cell = this.createCell(columns[i]);
         this.cells.push(cell);
         // A cell reads its answer where it writes it: under the column's valueName, else the column name.
-        this.assignQuestionFromRecord(cell.question, cell.question.getValueName(), value, true);
+        this.assignQuestionFromRecord(cell.question, value, true);
       }
     });
   }

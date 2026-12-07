@@ -144,6 +144,19 @@
   border-spacing: 0;
   white-space: normal;
 }
+
+.sd-table > thead > tr,
+.sd-table__row {
+  --sjs2-color-component-matrix-row-background: transparent;
+  --sd-table-sticky-background-color: #{table-sticky-background(
+      (
+        var(--sjs2-color-component-matrix-row-background),
+        var(--sd-question-container-background),
+        var(--sjs2-color-utility-surface-survey),
+        var(--sjs2-color-utility-body)
+      )
+    )};
+}
 //cell
 .sd-table__cell {
   box-sizing: content-box;
@@ -156,7 +169,7 @@
     var(--sjs2-layout-component-matrix-cell-padding-right);
   color: $foreground;
   text-align: center;
-
+  background-color: var(--sjs2-color-component-matrix-row-background);
   &:not(.sd-table__cell--empty, .sd-table__cell--actions, :empty) {
     min-width: var(--sd-table-cell-min-width);
   }
@@ -341,19 +354,6 @@
         var(--sjs2-color-utility-body)
       )
     )};
-}
-.sd-table > thead > tr,
-.sd-table__row {
-  --sjs2-color-component-matrix-row-background: transparent;
-  --sd-table-sticky-background-color: #{table-sticky-background(
-      (
-        var(--sjs2-color-component-matrix-row-background),
-        var(--sd-question-container-background),
-        var(--sjs2-color-utility-surface-survey),
-        var(--sjs2-color-utility-body)
-      )
-    )};
-  background-color: var(--sjs2-color-component-matrix-row-background);
 }
 //alternative rows
 .sd-table__row--alternate {

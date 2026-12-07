@@ -3,7 +3,7 @@ import { FUNCTION_NAME_ARGS, FunctionArgNameScope } from "./catalog";
 import { ISurveyLintOptions, LintReproductionStep } from "./types";
 import { SurveyLintHintReasons, SurveyLintReasons } from "./reasons";
 import { ILintResolvedSettings } from "./lint-settings";
-import { closestMatch } from "./levenshtein";
+import { ExpressionNameFixer, parseReference, RefSuggestion, suggestForSegments } from "./name-fixer";
 import {
   ElementRecord, ExpressionSite, getEffectiveType, NameRef, ParsedRef, ParsedRefSegment, ScopeFrame,
   ScopeFrameArrayItem, ScopeFrameComposite, ScopeFrameItemValue, ScopeFrameMatrixRow, ScopeFramePanelDynamic,
@@ -239,48 +239,12 @@ export function nameCandidates(index: SurveyIndex, options: ISurveyLintOptions,
   return res;
 }
 
-// The reference with segments start..end respelled. A reference and a trigger target both name a
-// container and something inside it, so the suggestion replaces the names of those segments only,
-// and all around them - an index, a postfix, the segments before and after - stays as the author
-// wrote it. Nothing to respell, a segment without a position, or a spelling that changes nothing
-// answers undefined, which is no repair.
-export function respellRef(ref: ParsedRef, start: number, end: number,
-  suggestion: string): string | undefined {
-  const raw = ref.raw;
-  const first = ref.segments[start];
-  const last = ref.segments[end];
-  if (!raw || !suggestion || !first || !last || first.from === undefined || last.to === undefined) {
-    return undefined;
-  }
-  const res = raw.substring(0, first.from) + suggestion + raw.substring(last.to);
-  return res === raw ? undefined : res;
-}
-
-// A typo suggestion and the last segment it replaces.
-export interface RefSuggestion {
-  name: string;
-  end: number;
-}
-
-// The name closest to what the segments from start tried to address. A typo inside a dotted name
-// ({address.cty}) is closest to the full registered name, so the longest run of segments is tried
-// first, through the same walk that resolves the names.
-export function suggestForSegments(segments: Array<ParsedRefSegment>, start: number,
-  pool: Array<string>): RefSuggestion | undefined {
-  let name: string;
-  const end = findDottedName(segments, start, joined => {
-    name = closestMatch(joined, pool);
-    return !!name;
-  });
-  return end > -1 ? { name: name, end: end } : undefined;
-}
-
 export function suggestForRef(ref: ParsedRef, pool: Array<string>): RefSuggestion | undefined {
-  return suggestForSegments(ref.segments, 0, pool);
+  return suggestForSegments(ref.segments, 0, pool, 1);
 }
 
 function setSuggestion(ref: ParsedRef, suggestion: RefSuggestion | undefined): void {
-  ref.suggestion = suggestion ? suggestion.name : undefined;
+  ref.suggestion = suggestion ? suggestion.names[0] : undefined;
   ref.suggestionEnd = suggestion ? suggestion.end : undefined;
 }
 
@@ -321,7 +285,7 @@ function scopedUnknown(ref: ParsedRef, prefix: string, segmentIndex: number, can
   ref.status = "scoped-unknown";
   ref.scopePrefix = prefix;
   ref.unknownSegmentIndex = segmentIndex;
-  setSuggestion(ref, suggestForSegments(ref.segments, segmentIndex, candidates));
+  setSuggestion(ref, suggestForSegments(ref.segments, segmentIndex, candidates, 1));
   return ref;
 }
 
@@ -504,7 +468,7 @@ function markUnknownSegment(ref: ParsedRef, index: number, candidates: Array<str
   ref.status = "unknown";
   ref.unknownSegmentIndex = index;
   ref.unknownSegmentLevel = level;
-  setSuggestion(ref, suggestForSegments(ref.segments, index, candidates));
+  setSuggestion(ref, suggestForSegments(ref.segments, index, candidates, 1));
 }
 
 // The segments from start name nothing the container holds, not even joined into a dotted
@@ -618,13 +582,6 @@ function foldRootSegments(ref: ParsedRef, last: number, name: string): void {
   ref.segments = [root].concat(ref.segments.slice(last + 1));
 }
 
-function stripUnwrapPostfix(name: string, postfix: string): string {
-  if (!!postfix && name.length > postfix.length && name.endsWith(postfix)) {
-    return name.substring(0, name.length - postfix.length);
-  }
-  return name;
-}
-
 // The total-row data key of a matrixdropdown/matrixdynamic ({matrix1-total.col1}
 // by default); the suffix comes from settings.matrix.totalsSuffix. The runtime keys
 // the total row off getValueName(), so a matrix with a valueName is addressed by it.
@@ -690,40 +647,14 @@ function tryResolveArrayItem(ref: ParsedRef, scope: Array<ScopeFrame>, settings:
 function classifyRefCore(raw: string, site: { owner?: ElementRecord, scope: Array<ScopeFrame> },
   index: SurveyIndex, options: ISurveyLintOptions, flags: { nameOnly?: boolean }): ParsedRef {
   const ref: ParsedRef = { raw: raw, segments: [], status: "skipped" };
-  if (!raw) return ref;
   const nameOnly = flags.nameOnly === true;
-  let name = raw;
-  if (!nameOnly) {
-    // {"key": 1}-style JSON object literals are not references
-    if (name.indexOf(":") > -1) return ref;
-    // element property references ({$q1.isVisible}) are out of scope for v1
-    const propPrefix = index.settings.expressionElementPropertyPrefix;
-    if (!!propPrefix && name[0] === propPrefix) return ref;
-    const disableConversion = index.settings.expressionDisableConversionChar;
-    if (!!disableConversion && name.length > 1 && name[0] === disableConversion) {
-      name = name.substring(1);
-    }
-  }
-  // positions are kept in raw, which still holds a stripped conversion char
-  const offset = raw.length - name.length;
-  ref.segments = parseValuePath(name, true);
-  ref.segments.forEach(seg => {
-    seg.from += offset;
-    seg.to += offset;
-  });
+  // a {"key": 1}-style JSON object literal and an element property reference ({$q1.isVisible},
+  // out of scope for v1) parse to nothing
+  const parsed = parseReference(raw, index.settings, nameOnly);
+  if (!parsed) return ref;
+  ref.segments = parsed.segments;
   if (ref.segments.length === 0 || !ref.segments[0].name) return ref;
-  if (!nameOnly) {
-    // a single trailing ".length" is valid whenever the base reference is
-    if (ref.segments.length > 1 && ref.segments[ref.segments.length - 1].name === "length") {
-      ref.segments = ref.segments.slice(0, ref.segments.length - 1);
-      ref.readsLength = true;
-    }
-    const first = ref.segments[0];
-    const rootName = stripUnwrapPostfix(first.name, index.settings.expressionVariables.unwrapPostfix);
-    ref.segments[0] = {
-      name: rootName, index: first.index, from: first.from, to: first.from + rootName.length,
-    };
-  }
+  if (parsed.readsLength) ref.readsLength = true;
 
   // a scope prefix answers the reference outright; otherwise what it says about an inactive
   // scope is the hint an unknown root is reported with, further down
@@ -958,7 +889,7 @@ function classifyArrayItemName(name: string, map: CIMultiMap<ElementRecord>): Pa
   }
   ref.status = "unknown";
   ref.unknownSegmentIndex = 0;
-  ref.suggestion = closestMatch(name, map.names());
+  ref.suggestion = ExpressionNameFixer.getClosestNames(name, map.names(), 1)[0];
   return ref;
 }
 

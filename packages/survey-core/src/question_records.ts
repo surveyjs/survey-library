@@ -11,7 +11,7 @@ import { isFocusInsideOrIdle } from "./utils/focus-utils";
 import { DynamicDataList } from "./dynamic-data/dynamic-data-list";
 import { normalizeSort } from "./dynamic-data/dynamic-data-view";
 import { ArrayDynamicDataSource, hasFixedMembership, IArrayDynamicDataSourceOptions, isLocalSource, LocalDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
-import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, VariableGetterContext } from "./conditions/conditionProcessValue";
+import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { TextContextProcessor } from "./textPreProcessor";
 import { SurveyError } from "./survey-error";
 import { KeyDuplicationError } from "./error";
@@ -2183,8 +2183,39 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   protected cleanRecordsWithoutObjectsAtComplete(container: PanelModelBase, clean: (cleanupObject: IRecordCleanupObject) => void): void {
     this.recordCleanup.cleanRecordsWithoutObjectsAtComplete(container, clean);
   }
-  // The question of a record's template that stores key, for the value-only clean-ups.
-  protected abstract getRecordTemplateQuestion(key: string): Question;
+  /* The question of a record's template that stores key: for the value-only clean-ups, and for a record
+     field read or converted without the object's question (getRecordFieldByTemplate,
+     getRecordFieldValueConverter). caseInsensitive: {row.x} and {panel.x} are. The first template
+     question of a value name stores it (getRecordTemplateQuestions). Records are read through it field
+     by field, so the questions are indexed by value name; the index is dropped whenever the template may
+     have changed (updateRecordsBar), and a hit checks the question's value name. */
+  private recordTemplateIndex: Map<string, Array<Question>>;
+  protected getRecordTemplateQuestion(key: string, caseInsensitive?: boolean): Question {
+    if (!this.recordTemplateIndex) {
+      this.recordTemplateIndex = this.createRecordTemplateIndex();
+    }
+    const name = key.toLowerCase();
+    const list = this.recordTemplateIndex.get(name);
+    if (!list) return undefined;
+    for (let i = 0; i < list.length; i++) {
+      const valueName = list[i].getValueName();
+      if (caseInsensitive ? valueName.toLowerCase() === name : valueName === key) return list[i];
+    }
+    return undefined;
+  }
+  private createRecordTemplateIndex(): Map<string, Array<Question>> {
+    const res = new Map<string, Array<Question>>();
+    this.getRecordTemplateQuestions().forEach((question: Question): void => {
+      const name = question.getValueName().toLowerCase();
+      const list = res.get(name);
+      if (!!list) {
+        list.push(question);
+      } else {
+        res.set(name, [question]);
+      }
+    });
+    return res;
+  }
   // The copy a temporary object of the clean-up reads, and its build (RecordCleanupRunner).
   protected getRecordCleanupCopy(item: ISurveyData, isUnknownItem: boolean): any {
     return this.recordCleanup.getRecordCleanupCopy(item, isUnknownItem);
@@ -2701,6 +2732,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      allows sorting creates it, because where its sort bar goes is stored on the question
      (sortBarLocation) and the header reads it before anything else reads the bar. */
   protected updateRecordsBar(): void {
+    // Every change of the template's questions comes here (getRecordTemplateQuestion).
+    this.recordTemplateIndex = undefined;
     if (this.isLoadingFromJson || this.isDisposed) return;
     if (!this.recordsBarValue && this.allowSort !== true) return;
     this.recordsBar.update();
@@ -4099,7 +4132,12 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   // The conditions of the objects, and of what the type derives from them (the matrix's columns and totals).
   protected abstract runItemsCondition(properties: HashTable<any>): void;
   // The record fields the list knows (see getFieldsOfQuestions).
-  protected abstract getFields(): Array<IDynamicDataField>;
+  protected getFields(): Array<IDynamicDataField> {
+    return this.getFieldsOfQuestions(this.getRecordTemplateQuestions());
+  }
+  /* The questions a record's object holds, in the order a field is looked up in: the matrix's column
+     cell questions and then its detail panel questions, the dynamic panel's template questions. */
+  protected abstract getRecordTemplateQuestions(): Array<Question>;
   /* The objects are re-created for the records the view - under paging, the page - holds now.
      isSort: the reset of a sort or a cleared sort (onDataListChanged); with isPageMove the only
      changes a type may answer by rebinding the objects it has instead of re-creating them. */
@@ -4613,6 +4651,8 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
       let res = super.getValue(params);
       if (!!res && res.isFound) return res;
       const allValues = this.item.getAllValues();
+      res = this.getRecordFieldByTemplate(path, allValues, params);
+      if (!!res) return res;
       if (params.isRoot) {
         res = this.getValueFromBindedQuestions(path, allValues);
         if (!!res) return res;
@@ -4620,6 +4660,20 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
       return new VariableGetterContext(allValues).getValue(params);
     }
     return undefined;
+  }
+  /* A field without a question of the object - a record without a row or a panel, or a matrix row whose
+     detail panel is not created yet - is read as the question would read it: through the owner's template
+     question (an unmasked text, checkbox values without their valuePropertyName, a strict compare). A
+     question bound to the same value answers only for a record it has an object for, so the record's
+     value would depend on what that question built. A field the record lacks (an expression field a
+     sibling has not computed yet) is still looked up as before. */
+  private getRecordFieldByTemplate(path: Array<IValueGetterItem>, allValues: any, params: IValueGetterContextGetValueParams): IValueGetterInfo {
+    if (path.length !== 1 || path[0].index !== undefined) return undefined;
+    const template: Question = this.item.data["getRecordTemplateQuestion"](path[0].name, true);
+    if (!template) return undefined;
+    const res = new VariableGetterContext(allValues).getValue(params);
+    if (!res || !res.isFound) return undefined;
+    return { isFound: true, value: template.getExpressionValue(res.value, params.isOriginalValue), context: res.context, requireStrictCompare: template.requireStrictCompare };
   }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
     const qs = this.item.getQuestionsByValueName(name, true);

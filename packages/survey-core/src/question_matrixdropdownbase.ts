@@ -2001,13 +2001,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       rows[i].clearIncorrectValues(this.getRowRecordValue(i));
     }
   }
-  protected getRecordTemplateQuestion(key: string): Question {
-    for (let i = 0; i < this.columns.length; i++) {
-      const question = this.columns[i].templateQuestion;
-      if (!!question && question.getValueName() === key) return question;
-    }
-    return <Question>this.getRecordSortTemplate()?.getQuestionByValueName(key) || undefined;
-  }
   // QuestionRecordsModel hook of updateRecordsExpressionFields: the cell questions of the expression columns.
   protected getRecordExpressionQuestions(): Array<QuestionExpressionModel> {
     return this.columns.map((column: MatrixDropdownColumn): Question => column.templateQuestion)
@@ -2789,16 +2782,16 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.updateIsAnswered();
   }
   // The QuestionRecordsModel hooks in matrix terms.
-  protected getFields(): Array<IDynamicDataField> {
-    const questions = new Array<Question>();
+  // The columns first: a key they share with the detail panel is the column's field.
+  protected getRecordTemplateQuestions(): Array<Question> {
+    const res = new Array<Question>();
     this.columns.forEach(column => {
       if (!!column.templateQuestion) {
-        questions.push(column.templateQuestion);
+        res.push(column.templateQuestion);
       }
     });
-    // The columns first: a key they share with the detail panel keeps the column's type.
     const template = this.getRecordSortTemplate();
-    return this.getFieldsOfQuestions(!!template ? questions.concat(template.questions) : questions);
+    return !!template ? res.concat(template.questions) : res;
   }
   // A filterable column is one field, described by the column itself: its title and its opt-out are
   // the column's, not the cell question's. A cell whose value is a record of its own - a composite

@@ -342,6 +342,7 @@
       )
     )};
 }
+.sd-table > thead > tr,
 .sd-table__row {
   --sjs2-color-component-matrix-row-background: transparent;
   --sd-table-sticky-background-color: #{table-sticky-background(

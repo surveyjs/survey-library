@@ -3182,6 +3182,9 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   protected hasPendingVisibleIndex(): boolean {
     return this.pendingVisibleIndex !== undefined;
   }
+  protected peekPendingVisibleIndex(): number {
+    return this.pendingVisibleIndex;
+  }
   // The position a pending move went to, once; undefined when there is none.
   protected takePendingVisibleIndex(): number {
     const res = this.pendingVisibleIndex;
@@ -3922,7 +3925,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   protected runTriggersOnFirstBuild(getItems: () => Array<QuestionRecordItem>, getItemValue: (item: QuestionRecordItem, value: any) => any, variablePrefix: string): void {
     if (!this.data || !this.takeValueChangedBeforeBuild()) return;
     const value = this.value;
-    this.runTriggersOnItems(getItems(), (item: QuestionRecordItem): any => getItemValue(item, value), variablePrefix);
+    // What the triggers set goes to the survey in one write, not one per item.
+    this.runOneDataWrite((): void => this.runTriggersOnItems(getItems(), (item: QuestionRecordItem): any => getItemValue(item, value), variablePrefix));
   }
   /* A remove on a page the source reads again (the refill of a source that pages itself) is answered
      by a rebuild of every item on the page, which disposes the one the question has just focused.

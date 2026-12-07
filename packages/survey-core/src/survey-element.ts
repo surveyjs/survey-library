@@ -464,10 +464,15 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
   protected createActionContainer(allowAdaptiveActions?: boolean): ActionContainer {
     return this.initActionContainer(allowAdaptiveActions ? new AdaptiveActionContainer() : new ActionContainer());
   }
-  // Gives a container the survey's action bar classes.
+  // Gives a container the survey's action bar classes, and this element as its owner when it has none.
+  // The owner is how its actions reach the survey: without it an action's renderedId comes from the
+  // shared fallback generator, which differs between the server and the client and breaks SSR hydration.
   protected initActionContainer<T extends ActionContainer>(actionContainer: T): T {
     if (this.survey && !!this.survey.getCss().actionBar) {
       actionContainer.cssClasses = this.survey.getCss().actionBar;
+    }
+    if (!actionContainer.locOwner) {
+      actionContainer.locOwner = this;
     }
     return actionContainer;
   }

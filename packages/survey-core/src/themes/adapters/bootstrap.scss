@@ -142,11 +142,11 @@
   --sjs2-border-effect-component-formbox-invalid-focused:
     inset 0px 0px 0px 1px var(--bs-form-invalid-color), 0 0 0 0.25rem rgba(var(--bs-danger-rgb), 0.25);
 
-  --sjs2-color-component-formbox-default-border: var(--bs-border-color);
+  --sjs2-color-component-formbox-default-border: var(--bs-border-color, #dee2e6);
   --sjs2-color-component-formbox-default-fg: var(--bs-body-color);
   --sjs2-color-component-formbox-focused-border: var(--bs-primary);
 
-  --sjs2-radius-component-formbox: var(--bs-border-radius);
+  --sjs2-radius-component-formbox: var(--bs-border-radius, 0.375rem);
   --sjs2-layout-component-formbox-medium-padding-vertical: calc(0.125rem + var(--bs-border-width));
   --sjs2-layout-component-formbox-medium-padding-horizontal: calc(0.125rem + var(--bs-border-width));
   --sjs2-layout-component-input-medium-content-padding-horizontal: 0.625rem;
@@ -194,10 +194,10 @@
   --sjs2-color-component-checkbox-true-hovered-icon: var(--bs-body-bg);
   --sjs2-color-component-radio-true-hovered-icon: var(--bs-body-bg);
 
-  --sjs2-border-effect-component-checkbox-false-default: inset 0 0 0 1px var(--bs-border-color);
-  --sjs2-border-effect-component-radio-false-default: inset 0 0 0 1px var(--bs-border-color);
-  --sjs2-border-effect-component-checkbox-false-hovered: inset 0 0 0 1px var(--bs-border-color);
-  --sjs2-border-effect-component-radio-false-hovered: inset 0 0 0 1px var(--bs-border-color);
+  --sjs2-border-effect-component-checkbox-false-default: inset 0 0 0 1px var(--bs-border-color, #dee2e6);
+  --sjs2-border-effect-component-radio-false-default: inset 0 0 0 1px var(--bs-border-color, #dee2e6);
+  --sjs2-border-effect-component-checkbox-false-hovered: inset 0 0 0 1px var(--bs-border-color, #dee2e6);
+  --sjs2-border-effect-component-radio-false-hovered: inset 0 0 0 1px var(--bs-border-color, #dee2e6);
 
   /* toggle */
   --sjs2-color-component-toggle-true-default-thumb: rgb(255, 255, 255);
@@ -208,7 +208,7 @@
   --sjs2-color-component-toggle-false-hovered-thumb: rgba(0, 0, 0, 0.25);
   --sjs2-color-component-toggle-false-default-bg: var(--bs-body-bg);
   --sjs2-color-component-toggle-false-hovered-bg: var(--bs-body-bg);
-  --sjs2-color-component-toggle-false-default-border: var(--bs-border-color);
+  --sjs2-color-component-toggle-false-default-border: var(--bs-border-color, #dee2e6);
   --sjs2-color-component-toggle-true-default-border: var(--bs-primary);
 
   /* tagbox */
@@ -234,7 +234,7 @@
   --sjs2-color-fg-basic-primary-disabled: rgba(from var(--bs-body-color) r g b / 0.5);
 
   --sjs2-color-border-basic-primary: var(--bs-emphasis-color, var(--bs-body-color));
-  --sjs2-color-border-basic-secondary: var(--bs-border-color);
+  --sjs2-color-border-basic-secondary: var(--bs-border-color, #dee2e6);
 
   --sjs2-color-component-slider-default-bg: var(--bs-secondary-bg);
   --sjs2-color-component-slider-default-dot: var(--bs-primary);
@@ -244,14 +244,14 @@
   --sjs2-color-fg-alert-on-primary: #fff;
   --sjs2-color-fg-basic-primary: var(--bs-body-color);
   --sjs2-color-component-shortcut-key-bg: var(--bs-body-bg);
-  --sjs2-color-component-shortcut-key-border: var(--bs-border-color);
+  --sjs2-color-component-shortcut-key-border: var(--bs-border-color, #dee2e6);
   --sjs2-color-component-shortcut-key-text: var(--bs-body-color);
   --sjs2-radius-component-shortcut-key: var(--bs-border-radius-sm, 0.25rem);
   --sjs2-color-fg-basic-secondary: var(--bs-secondary-color);
   --sjs2-color-fg-brand-on-primary: var(--sjs-bs-on-primary);
   --sjs2-color-fg-brand-on-secondary: var(--sjs-bs-on-secondary);
   --sjs2-color-project-brand-600: var(--bs-primary);
-  --sjs2-color-utility-shadow-surface-default: var(--bs-border-color-translucent);
+  --sjs2-color-utility-shadow-surface-default: var(--bs-border-color-translucent, rgba(0, 0, 0, 0.175));
   --sjs2-color-utility-shadow-trigger-default: transparent;
 
   --sjs2-radius-component-drop: 0px;
@@ -321,7 +321,7 @@
 
   --sjs2-radius-component-panel: var(--bs-border-radius-lg, var(--bs-border-radius));
   --sjs2-color-component-panel-default-bg: var(--bs-card-bg, var(--bs-body-bg));
-  --sjs2-color-component-panel-default-border: var(--bs-card-border-color, var(--bs-border-color-translucent));
+  --sjs2-color-component-panel-default-border: var(--bs-card-border-color, var(--bs-border-color-translucent, rgba(0, 0, 0, 0.175)));
   --sjs2-color-component-panel-default-separator: transparent;
   --sjs2-color-component-panel-default-description: var(--bs-card-subtitle-color, var(--bs-secondary-color));
   /* a .card is a border plus the theme's card shadow, and that border is drawn inside the card
@@ -469,7 +469,7 @@
 
   --sjs-bs-matrix-cell-padding: 0.5rem;
   --sjs2-border-width-component-matrix-default-separator: var(--bs-border-width);
-  --sjs2-color-component-matrix-default-separator: var(--bs-border-color);
+  --sjs2-color-component-matrix-default-separator: var(--bs-border-color, #dee2e6);
   --sjs2-layout-component-matrix-cell-padding-top: var(--sjs-bs-matrix-cell-padding);
   --sjs2-layout-component-matrix-cell-padding-bottom: var(--sjs-bs-matrix-cell-padding);
   --sjs2-layout-component-matrix-cell-padding-left: var(--sjs-bs-matrix-cell-padding);

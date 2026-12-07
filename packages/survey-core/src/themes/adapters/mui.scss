@@ -712,6 +712,12 @@
 .sd-action {
   transform: none;
   overflow: clip;
+}
+/* A positioning context for the ripple. :where keeps this weaker than any
+   absolute action (the dialog close button, a file question's camera buttons):
+   a plain .sd-action rule has the same specificity as those and, loaded after
+   survey-core.css, would put the button back into the flex row. */
+:where(.sd-action) {
   position: relative;
 }
 .sd-action--primary:active {

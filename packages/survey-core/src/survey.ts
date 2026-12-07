@@ -5713,6 +5713,8 @@ export class SurveyModel extends SurveyElementCore
         } else {
           this.visiblePages.forEach(page => page.updateRows());
         }
+        // currentSingleElementValue is not a reactive property, so refresh the calculated width mode explicitly
+        this.setCalculatedWidthModeUpdater();
       };
 
       if (!options) {
@@ -9326,6 +9328,10 @@ export class SurveyModel extends SurveyElementCore
   public calculateWidthMode(): string {
     if (this.widthMode == "auto") {
       let isResponsive = false;
+      const singleEl: any = !this.isDesignMode && this.isSingleVisibleQuestionVal(this.questionsOnPageMode) ? this.currentSingleElement : undefined;
+      if (!!singleEl) {
+        return singleEl.needResponsiveWidth() ? "responsive" : "static";
+      }
       if (!this.isSingleVisibleInput) {
         this.pages.forEach((page) => {
           if (page.needResponsiveWidth())

@@ -254,4 +254,128 @@ describe("Survey", () => {
     expect(survey.renderedWidth).toBe("900px");
   });
 
+  const questionPerPageJSON = (mode: string = "questionPerPage"): any => ({
+    questionsOnPageMode: mode,
+    pages: [{ elements: [
+      { type: "text", name: "q1" },
+      { type: "radiogroup", name: "q2", choices: ["A", "B", "C"] },
+      { type: "matrix", name: "q3", columns: ["Col 1", "Col 2"], rows: ["Row 1", "Row 2"] }
+    ] }]
+  });
+
+  test("questionPerPage: width mode follows the current single element", () => {
+    const survey = new SurveyModel(questionPerPageJSON());
+    expect(survey.currentSingleElement.name).toBe("q1");
+    expect(survey.calculateWidthMode(), "calculateWidthMode, q1").toBe("static");
+    expect(survey.calculatedWidthMode, "calculatedWidthMode, q1").toBe("static");
+    survey.performNext();
+    expect(survey.currentSingleElement.name).toBe("q2");
+    expect(survey.calculatedWidthMode, "q2").toBe("static");
+    survey.performNext();
+    expect(survey.currentSingleElement.name).toBe("q3");
+    expect(survey.calculateWidthMode(), "calculateWidthMode, q3").toBe("responsive");
+    expect(survey.calculatedWidthMode, "calculatedWidthMode, q3").toBe("responsive");
+    survey.performPrevious();
+    expect(survey.calculatedWidthMode, "back to q2").toBe("static");
+    survey.performPrevious();
+    expect(survey.currentSingleElement.name).toBe("q1");
+    expect(survey.calculatedWidthMode, "back to q1").toBe("static");
+  });
+
+  test("questionPerPage: width mode on setting currentSingleQuestion/currentSingleElement", () => {
+    const survey = new SurveyModel(questionPerPageJSON());
+    expect(survey.calculatedWidthMode).toBe("static");
+    survey.currentSingleQuestion = survey.getQuestionByName("q3");
+    expect(survey.calculatedWidthMode, "q3").toBe("responsive");
+    survey.currentSingleQuestion = survey.getQuestionByName("q1");
+    expect(survey.calculatedWidthMode, "q1").toBe("static");
+    survey.currentSingleElement = survey.getQuestionByName("q3");
+    expect(survey.calculatedWidthMode, "q3 by element").toBe("responsive");
+    survey.currentSingleElement = survey.getQuestionByName("q2");
+    expect(survey.calculatedWidthMode, "q2 by element").toBe("static");
+  });
+
+  test("questionPerPage: width mode follows the current element across pages", () => {
+    const survey = new SurveyModel({
+      questionsOnPageMode: "questionPerPage",
+      pages: [
+        { elements: [{ type: "text", name: "q1" }] },
+        { elements: [{ type: "matrix", name: "q2", columns: ["Col 1", "Col 2"], rows: ["Row 1", "Row 2"] }] },
+        { elements: [{ type: "text", name: "q3" }] }
+      ]
+    });
+    expect(survey.calculatedWidthMode, "q1").toBe("static");
+    survey.performNext();
+    expect(survey.calculatedWidthMode, "q2").toBe("responsive");
+    survey.performNext();
+    expect(survey.calculatedWidthMode, "q3").toBe("static");
+  });
+
+  test("questionOnPage alias: width mode follows the current single element", () => {
+    const survey = new SurveyModel(questionPerPageJSON("questionOnPage"));
+    expect(survey.calculatedWidthMode, "q1").toBe("static");
+    survey.performNext();
+    survey.performNext();
+    expect(survey.calculatedWidthMode, "q3").toBe("responsive");
+  });
+
+  test("questionPerPage: current element is a top-level panel", () => {
+    const survey = new SurveyModel({
+      questionsOnPageMode: "questionPerPage",
+      pages: [{ elements: [
+        { type: "panel", name: "panelText", elements: [{ type: "text", name: "q1" }, { type: "text", name: "q2" }] },
+        { type: "panel", name: "panelMatrix", elements: [{ type: "matrix", name: "q3", columns: ["Col 1", "Col 2"], rows: ["Row 1", "Row 2"] }] }
+      ] }]
+    });
+    expect(survey.currentSingleElement.name).toBe("panelText");
+    expect(survey.calculatedWidthMode, "panel with text only").toBe("static");
+    survey.performNext();
+    expect(survey.currentSingleElement.name).toBe("panelMatrix");
+    expect(survey.calculateWidthMode(), "panel with matrix").toBe("responsive");
+    expect(survey.calculatedWidthMode, "panel with matrix").toBe("responsive");
+    survey.currentSingleQuestion = survey.getQuestionByName("q1");
+    expect(survey.currentSingleElement.name).toBe("panelText");
+    expect(survey.calculatedWidthMode, "panel with text only, again").toBe("static");
+  });
+
+  test("questionPerPage: no current single element falls back to the whole survey", () => {
+    const json: any = questionPerPageJSON();
+    json.showPreviewBeforeComplete = "showAllQuestions";
+    const survey = new SurveyModel(json);
+    expect(survey.calculateWidthMode(), "q1").toBe("static");
+    survey.showPreview();
+    expect(survey.isShowingPreview).toBe(true);
+    expect(survey.currentSingleElement).toBeUndefined();
+    expect(survey.calculateWidthMode(), "preview").toBe("responsive");
+  });
+
+  test("width mode in other questionsOnPageMode values and explicit widthMode", () => {
+    ["standard", "singlePage"].forEach(mode => {
+      const survey = new SurveyModel(questionPerPageJSON(mode));
+      expect(survey.calculateWidthMode(), mode).toBe("responsive");
+      expect(survey.calculatedWidthMode, mode).toBe("responsive");
+    });
+    const inputSurvey = new SurveyModel(questionPerPageJSON("inputPerPage"));
+    expect(inputSurvey.calculateWidthMode(), "inputPerPage").toBe("static");
+    inputSurvey.currentSingleQuestion = inputSurvey.getQuestionByName("q3");
+    expect(inputSurvey.calculateWidthMode(), "inputPerPage, q3").toBe("static");
+    ["static", "responsive"].forEach(widthMode => {
+      const json = questionPerPageJSON();
+      json.widthMode = widthMode;
+      const survey = new SurveyModel(json);
+      expect(survey.calculateWidthMode(), widthMode + " q1").toBe(widthMode);
+      survey.performNext();
+      survey.performNext();
+      expect(survey.calculateWidthMode(), widthMode + " q3").toBe(widthMode);
+      expect(survey.calculatedWidthMode, widthMode + " q3").toBe(widthMode);
+    });
+  });
+
+  test("questionPerPage: design mode still looks at all pages", () => {
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    survey.fromJSON(questionPerPageJSON());
+    expect(survey.calculateWidthMode()).toBe("responsive");
+  });
+
 });

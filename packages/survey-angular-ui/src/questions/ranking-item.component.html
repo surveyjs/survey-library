@@ -15,7 +15,20 @@
         </svg> 
       </div>
 
-      <div *ngIf="!unrankedItem && question.getNumberByIndex(index); else elseBlock" [class]="question.getItemIndexClasses(model)">{{ question.getNumberByIndex(index) }}</div>
+      <div *ngIf="question.isRankDropdownVisible(model); else indexBlock" [class]="question.cssClasses.itemRankDropdown">
+        <select [class]="question.cssClasses.itemRankDropdownControl"
+          [disabled]="question.isRankDropdownDisabled(model)"
+          [attr.aria-label]="question.getRankDropdownAriaLabel(model)"
+          (change)="question.setItemRank(model, $any($event.target).value)">
+          <option *ngFor="let option of question.getRankDropdownOptions()" [value]="option.value" [selected]="option.value === question.getRankDropdownValue(model)">{{ option.text }}</option>
+        </select>
+        <svg [class]="question.cssClasses.itemRankDropdownIcon" aria-hidden="true">
+          <use [attr.xlink:href]="question.rankDropdownSvgIcon"></use>
+        </svg>
+      </div>
+      <ng-template #indexBlock>
+        <div *ngIf="!unrankedItem && question.getNumberByIndex(index); else elseBlock" [class]="question.getItemIndexClasses(model)">{{ question.getNumberByIndex(index) }}</div>
+      </ng-template>
       <ng-template #elseBlock><div [class]="question.getItemIndexClasses(model)">
         <svg>
           <use [attr.xlink:href]="question.emptyIndexSvgIcon"></use>

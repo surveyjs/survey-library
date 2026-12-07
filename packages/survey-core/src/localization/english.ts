@@ -151,6 +151,7 @@ export var englishStrings = {
   tagboxDoneButtonCaption: "OK",
   selectToRankEmptyRankedAreaText: "All choices are selected for ranking",
   selectToRankEmptyUnrankedAreaText: "Drag choices here to rank them",
+  rankDropdownAriaLabel: "Rank for {0}",
   ok: "OK",
   cancel: "Cancel",
   createCustomItem: "Create \"{0}\" item...",

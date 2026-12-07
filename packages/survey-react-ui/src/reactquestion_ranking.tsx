@@ -178,6 +178,28 @@ export class SurveyQuestionRankingItem extends ReactSurveyElement {
     );
   }
 
+  protected renderRankDropdown(): React.JSX.Element {
+    const options = this.question.getRankDropdownOptions().map((option: { value: string, text: string }) =>
+      <option key={option.value} value={option.value}>{option.text}</option>
+    );
+    return (
+      <div className={this.cssClasses.itemRankDropdown}>
+        <select
+          className={this.cssClasses.itemRankDropdownControl}
+          value={this.question.getRankDropdownValue(this.item)}
+          disabled={this.question.isRankDropdownDisabled(this.item)}
+          aria-label={this.question.getRankDropdownAriaLabel(this.item)}
+          onChange={(event: React.ChangeEvent<HTMLSelectElement>) => this.question.setItemRank(this.item, event.target.value)}
+        >
+          {options}
+        </select>
+        <svg className={this.cssClasses.itemRankDropdownIcon} aria-hidden="true">
+          <use xlinkHref={this.question.rankDropdownSvgIcon}></use>
+        </svg>
+      </div>
+    );
+  }
+
   protected renderElement(): React.JSX.Element {
     let itemContent = ReactElementFactory.Instance.createElement(this.question.itemComponent, { item: this.item, cssClasses: this.cssClasses });
     return (
@@ -206,9 +228,11 @@ export class SurveyQuestionRankingItem extends ReactSurveyElement {
               </svg>
             </div>
 
-            <div className={this.question.getItemIndexClasses(this.item)}>
-              {(!this.unrankedItem && this.indexText) ? this.indexText : this.renderEmptyIcon()}
-            </div>
+            {this.question.isRankDropdownVisible(this.item) ? this.renderRankDropdown() :
+              <div className={this.question.getItemIndexClasses(this.item)}>
+                {(!this.unrankedItem && this.indexText) ? this.indexText : this.renderEmptyIcon()}
+              </div>
+            }
             {itemContent}
           </div>
         </div>

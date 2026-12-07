@@ -64,6 +64,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   supportElementsInChoice(): boolean { return false; }
   public getItemTabIndex(item: ItemValue) {
     if (this.isDesignMode || item.disabled) return undefined;
+    if (this.isRankDropdownVisible(item)) return undefined;
     return 0;
   }
   protected supportContainerQueries() {
@@ -79,6 +80,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       !!this.isDesignMode && this.cssClasses.rootDesignMode,
       this.hasCssError() && this.cssClasses.itemOnError,
       settings.rankingDragHandleArea === "icon" && this.cssClasses.rootDragHandleAreaIcon,
+      this.rankDropdownEnabled && this.cssClasses.rootRankDropdownMod,
       this.selectToRankEnabled && this.cssClasses.rootSelectToRankMod,
       this.isEmpty() && this.cssClasses.rootSelectToRankEmptyValueMod,
       this.selectToRankEnabled && this.renderedSelectToRankAreasLayout === "horizontal" && this.cssClasses.rootSelectToRankAlignHorizontal,
@@ -432,6 +434,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   ): void => {
     const target: HTMLElement = <HTMLElement>event.target;
 
+    if (this.isRankDropdownNode(target)) return;
     if (!this.isDragStartNodeValid(target)) return;
 
     if (
@@ -513,6 +516,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
 
   public handleKeydown = (event: KeyboardEvent, choice: ItemValue): void => {
     if (this.isReadOnlyAttr) return;
+    if (this.isRankDropdownNode(<HTMLElement>event.target)) return;
     if (event.key === "Enter" || event.keyCode === 13) {
       if (this.canCommitAutoAdvanceOnEnter(event)) {
         this.commitAutoAdvance(event);
@@ -631,6 +635,49 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   */
   @property() longTap: boolean;
 
+  /**
+   * Specifies whether each ranked choice displays a dropdown that lets users select the choice's rank instead of dragging it.
+   *
+   * Default value: `false`
+   */
+  @property({ defaultValue: false }) rankDropdownEnabled: boolean;
+
+  public isRankDropdownVisible(item: ItemValue): boolean {
+    return !!this.rankDropdownEnabled && this.rankingChoices.indexOf(item) > -1;
+  }
+  public isRankDropdownDisabled(item: ItemValue): boolean {
+    return this.isReadOnly || !!this.isDesignMode || !item.enabled;
+  }
+  public getRankDropdownOptions(): Array<{ value: string, text: string }> {
+    const options: Array<{ value: string, text: string }> = [];
+    if (this.isEmpty()) {
+      options.push({ value: "", text: "\u2013" });
+    }
+    for (let i = 1; i <= this.rankingChoices.length; i++) {
+      options.push({ value: i + "", text: i + "" });
+    }
+    return options;
+  }
+  public getRankDropdownValue(item: ItemValue): string {
+    if (this.isEmpty()) return "";
+    const index = this.rankingChoices.indexOf(item);
+    return index > -1 ? index + 1 + "" : "";
+  }
+  public getRankDropdownAriaLabel(item: ItemValue): string {
+    return this.getLocalizationFormatString("rankDropdownAriaLabel", item.text);
+  }
+  public setItemRank(item: ItemValue, rank: number | string): void {
+    if (this.isRankDropdownDisabled(item)) return;
+    const fromIndex = this.rankingChoices.indexOf(item);
+    const toIndex = Number(rank) - 1;
+    if (fromIndex < 0 || isNaN(toIndex) || toIndex < 0 || toIndex >= this.rankingChoices.length) return;
+    this.dragDropRankingChoices.reorderRankedItem(this, fromIndex, toIndex);
+    this.setValue();
+  }
+  private isRankDropdownNode(target: HTMLElement): boolean {
+    return !!this.rankDropdownEnabled && !!target?.closest && !!target.closest("." + this.cssClasses.itemRankDropdown);
+  }
+
   protected getDefaultItemComponent(): string {
     return "sv-ranking-item";
   }
@@ -700,6 +747,9 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   public get plusSvgIcon(): string {
     return this.cssClasses.plusSvgIconId || "#icon-rankingplus-16x16";
   }
+  public get rankDropdownSvgIcon(): string {
+    return this.cssClasses.rankDropdownSvgIconId || "#icon-chevrondown-24x24";
+  }
   public get emptyIndexSvgIcon(): string {
     return this.selectToRankEnabled ? this.plusSvgIcon : this.dotSvgIcon;
   }
@@ -734,6 +784,10 @@ Serializer.addClass(
       default: true,
       visible: false,
       isSerializable: false,
+    },
+    {
+      name: "rankDropdownEnabled:switch",
+      default: false,
     },
     {
       name: "selectToRankEnabled:switch",

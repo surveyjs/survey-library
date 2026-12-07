@@ -43,7 +43,34 @@
         </div>
 
         <div
-          v-if="!unrankedItem && indexText"
+          v-if="question.isRankDropdownVisible(item)"
+          :class="question.cssClasses.itemRankDropdown"
+        >
+          <select
+            :class="question.cssClasses.itemRankDropdownControl"
+            :value="question.getRankDropdownValue(item)"
+            :disabled="question.isRankDropdownDisabled(item)"
+            :aria-label="question.getRankDropdownAriaLabel(item)"
+            v-on:change="
+              (event) => {
+                question.setItemRank(item, (event.target as HTMLSelectElement).value);
+              }
+            "
+          >
+            <option
+              v-for="option in question.getRankDropdownOptions()"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.text }}
+            </option>
+          </select>
+          <svg :class="question.cssClasses.itemRankDropdownIcon" aria-hidden="true">
+            <use :xlink:href="question.rankDropdownSvgIcon"></use>
+          </svg>
+        </div>
+        <div
+          v-else-if="!unrankedItem && indexText"
           :class="question.getItemIndexClasses(item)"
         >
           {{ indexText }}

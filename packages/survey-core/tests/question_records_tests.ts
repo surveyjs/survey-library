@@ -408,6 +408,27 @@ describe("Records questions: one API across the three types", () => {
     q.releaseAnimations();
     expect(q.animationAllowed, "#2: released by its owner").toBe(true);
   });
+  /* A sort and a filter rebuild the panels for the new view: the shown panels are swapped at once,
+     so the question blocks its animations for the rebuild and releases them after it. */
+  test("paneldynamic: sorting and filtering run without animations", () => {
+    settings.animationEnabled = true;
+    const q = create(kinds[2]);
+    q.enableOnElementRerenderedEvent();
+    expect(q.animationAllowed, "#1: animations are on before the changes").toBe(true);
+    const log: Array<boolean> = [];
+    const rebuild = q["rebuildPanelsFromDataListCore"].bind(q);
+    vi.spyOn(q, "rebuildPanelsFromDataListCore").mockImplementation((...args: Array<any>) => {
+      log.push(q.animationAllowed);
+      return rebuild(...args);
+    });
+    q.sort([{ field: "a", direction: "desc" }]);
+    expect(kinds[2].shown(q), "#2: sorted").toEqual(["3", "2", "1"]);
+    expect(q.animationAllowed, "#2: released after the sort").toBe(true);
+    q.filterExpression = "{a} != '2'";
+    expect(kinds[2].shown(q), "#3: filtered").toEqual(["3", "1"]);
+    expect(q.animationAllowed, "#3: released after the filter").toBe(true);
+    expect(log, "#4: blocked during both rebuilds").toEqual([false, false]);
+  });
   test("the single-select matrix has none of these members, and its answer, rows and JSON are its own", () => {
     const json = { type: "matrix", name: "m", columns: ["c1", "c2"], rows: ["r1", "r2"] };
     const survey = new SurveyModel({ elements: [json] });

@@ -147,9 +147,11 @@
 
 .sd-table > thead > tr,
 .sd-table__row {
+  --sjs2-color-component-matrix-cell-background: transparent;
   --sjs2-color-component-matrix-row-background: transparent;
   --sd-table-sticky-background-color: #{table-sticky-background(
       (
+        var(--sjs2-color-component-matrix-cell-background),
         var(--sjs2-color-component-matrix-row-background),
         var(--sd-question-container-background),
         var(--sjs2-color-utility-surface-survey),
@@ -169,7 +171,7 @@
     var(--sjs2-layout-component-matrix-cell-padding-right);
   color: $foreground;
   text-align: center;
-  background-color: var(--sjs2-color-component-matrix-row-background);
+  background-color: var(--sjs2-color-component-matrix-cell-background);
   &:not(.sd-table__cell--empty, .sd-table__cell--actions, :empty) {
     min-width: var(--sd-table-cell-min-width);
   }
@@ -357,7 +359,7 @@
 }
 //alternative rows
 .sd-table__row--alternate {
-  --sjs2-color-component-matrix-row-background: #{$background-dark};
+  --sjs2-color-component-matrix-cell-background: #{$background-dark};
 
   & > .sd-table__cell {
     &.sd-matrix__text--checked {

@@ -3879,6 +3879,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
        is refreshed. Otherwise an object without a record is padding. */
     const isRefreshedWithoutRecord = this.isRecordMembershipFixed();
     this.forEachItem((item: QuestionRecordItem, position: number): void => {
+      if (this.isItemHoldingAssignedRecord(item)) return;
       const recordIndex = !!list ? list.materializedIndexToIndex(position) : position;
       const newRecord = this.getAssignedRecord(newRecords, recordIndex);
       if (isEveryChanged || newRecord === undefined && isRefreshedWithoutRecord ||
@@ -3886,6 +3887,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
         item.updateFromRecord(newRecord);
       }
     });
+  }
+  // The object wrote the assigned record itself and shows it: the assignment is not pushed into it.
+  protected isItemHoldingAssignedRecord(item: QuestionRecordItem): boolean {
+    return false;
   }
   private static isRecordChanged(oldRecord: any, newRecord: any): boolean {
     if (oldRecord === newRecord && oldRecord !== undefined) return true;

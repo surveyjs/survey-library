@@ -673,6 +673,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     try {
       this.storedRecordsBuildScope.run(areRecordsStored && !this.isRemoteData, (): void => {
         this.prepareValueForPanelCreating();
+        this.panelsBeforeCreating = [].concat(this.panelsCore);
         func();
         this.setValueAfterPanelsCreating();
       });
@@ -1484,20 +1485,35 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private clearPanelsCreating(): void {
     this.isAddingNewPanels = false;
     this.lightBuiltPanels = [];
+    this.panelsBeforeCreating = [];
   }
   private setValueAfterPanelsCreating() {
     this.runLightBuiltPanelsConditions();
     this.isAddingNewPanels = false;
+    const itemsBefore = new Set<QuestionRecordItem>(this.panelsBeforeCreating.map((panel: PanelModel): QuestionRecordItem => <QuestionRecordItem>panel.data));
+    this.panelsBeforeCreating = [];
     if (this.isNewPanelsValueChanged) {
       const value = this.addingNewPanelsValue;
       this.runInternalValueChange((): void => {
         if (this.isNewPanelsValueAssignedFromOutside) {
           this.value = value;
         } else {
-          this.setOwnRecordsValueInPlace(value);
+          this.itemsBeforeBuildScope.run(itemsBefore, (): void => this.setOwnRecordsValueInPlace(value));
         }
       });
     }
+  }
+  /* The panels that existed before a build for the view (buildPanels) - the ones a rebuild keeps, the
+     ones an append adds to - wrote into the buffered value themselves and show their records: the store
+     of the new panels' values does not push the records back into them (isItemHoldingAssignedRecord). It
+     would reset what their questions hold besides the value - the answers a checkbox keeps for its hidden
+     choices -, which an unpaged question keeps when a record is shown again. The new panels take it:
+     their nested containers create their rows inside this write (initDataUI). */
+  private panelsBeforeCreating: Array<PanelModel> = [];
+  private itemsBeforeBuildScope: ValueScope<Set<QuestionRecordItem>> = new ValueScope<Set<QuestionRecordItem>>();
+  protected isItemHoldingAssignedRecord(item: QuestionRecordItem): boolean {
+    const before = this.itemsBeforeBuildScope.value;
+    return !!before && before.has(item);
   }
   /* A change the question makes to its own value or records: the panel count does not follow the
      value meanwhile (setPanelCountBasedOnValue), and the on-value-change validation skips it unless

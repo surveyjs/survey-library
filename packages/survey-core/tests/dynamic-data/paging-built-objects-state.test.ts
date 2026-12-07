@@ -344,6 +344,28 @@ describe("Paging: a visibility change keeps the objects of the records that stay
       expect(res[1], displayMode + " paged").toEqual(res[0]);
     }
   });
+  /* The panel built for the record shown again clears an answer its own choices hide, and the question
+     stores what the new panel wrote: the kept panels hold their records already and keep the answers
+     their hidden choices remember, as unpaged. The shown record's own answer differs by design: unpaged,
+     its panel existed and kept it. */
+  test("paneldynamic: a panel built for a record shown again does not refresh the kept panels", () => {
+    const choice = (value: string, visibleIf: string = ""): any => ({ value, visibleIf: "{panel.k} <> '" + value + "'" + visibleIf });
+    for (const displayMode of ["list", "tab"]) {
+      const res = inBothModes((pageSize: number) => {
+        const survey = new SurveyModel({ elements: [{ type: "boolean", name: "flag" },
+          panelJson(pageSize, [{ type: "text", name: "k" },
+            { type: "checkbox", name: "c", choices: [choice("a"), choice("b", " and {flag} = true"), choice("c")] }],
+          { displayMode, templateVisibleIf: "{panel.k} <> 'b' or {flag} = true" })] });
+        survey.data = { flag: true, q: ["a", "b", "c"].map((k: string) => ({ k, c: ["a", "b", "c"] })) };
+        survey.setValue("flag", false);
+        survey.setValue("flag", true);
+        return survey.getValue("q").map((record: any) => record.c);
+      });
+      expect(res[0], displayMode + " unpaged").toEqual([["c", "b"], ["a", "b", "c"], ["a", "b"]]);
+      expect([res[1][0], res[1][2]], displayMode + " paged, kept panels").toEqual([res[0][0], res[0][2]]);
+      expect(res[1][1], displayMode + " paged, the panel built again").toEqual(["a", "c"]);
+    }
+  });
   test("paneldynamic: a record shown in front of a kept one keeps the kept panel and its state", () => {
     const survey = new SurveyModel({ elements: [{ type: "boolean", name: "flag" },
       panelJson(10, [{ type: "text", name: "k" }], { templateVisibleIf: "{panel.k} <> 'h' or {flag} = true" })] });

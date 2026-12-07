@@ -29,9 +29,9 @@ import { Base } from "./base";
 import { MatrixDropdownBaseSingleInputBehavior } from "./question_matrixdropdownbase";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import { IRecordRemoval, IRecordTarget, QuestionRecordItem, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf, addRecordGetter } from "./question_records";
-import { DynamicDataSourceMethod, IDynamicDataSource } from "./dynamic-data/dynamic-data-interfaces";
-import { ArrayDynamicDataSource, IArrayDynamicDataSourceOptions } from "./dynamic-data/dynamic-data-sources";
-import { isRecordEmpty } from "./dynamic-data/dynamic-data-records";
+import { DataSourceMethod, IDataSource } from "./data-source/data-source-interfaces";
+import { ArrayDataSource, IArrayDataSourceOptions } from "./data-source/data-sources";
+import { isRecordEmpty } from "./data-source/data-source-records";
 import { ValueScope } from "./utils/scope";
 
 export class MatrixDynamicValueGetterContext extends QuestionRecordsValueGetterContext {
@@ -156,12 +156,12 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
    * };
    * ```
    *
-   * [`IDynamicDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idynamicdatasource)
+   * [`IDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idatasource)
    */
-  public get dataSource(): IDynamicDataSource {
+  public get dataSource(): IDataSource {
     return this.getDataSource();
   }
-  public set dataSource(val: IDynamicDataSource) {
+  public set dataSource(val: IDataSource) {
     this.setDataSource(val);
   }
   // The cells read isMatrixReadOnly() through their readOnlyCallback and need the reactive refresh
@@ -175,12 +175,12 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     return this.refreshSource();
   }
   // The respondent adds, removes and reorders the rows: an array source, not the matrix base's rows source.
-  protected createRecordsSource(): ArrayDynamicDataSource {
+  protected createRecordsSource(): ArrayDataSource {
     return this.createArrayRecordsSource();
   }
   // The narrowing holds: createRecordsSource above returns createArrayRecordsSource().
-  private get arrayRecordsSource(): ArrayDynamicDataSource {
-    return <ArrayDynamicDataSource>this.recordsSource;
+  private get arrayRecordsSource(): ArrayDataSource {
+    return <ArrayDataSource>this.recordsSource;
   }
   /* A move does not carry the row objects (moveRowByIndex): they stay where they are and take the
      reordered records, so each row names the record its position holds now, not the record it held
@@ -226,14 +226,14 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
      value, as createNewValue() pads it. The padding is virtual - it reaches question.value only when a
      write materializes it - and the array is never truncated: the rowCount setter needs the records
      beyond the new rowCount in order to remove them through the list. */
-  protected getRecordsSourceOptions(): IArrayDynamicDataSourceOptions {
+  protected getRecordsSourceOptions(): IArrayDataSourceOptions {
     const res = super.getRecordsSourceOptions();
     res.getMinCount = (): number => this.rowCount;
     res.getDefaultRecord = (): any => this.getDefaultRowValue(false) || {};
     return res;
   }
   // The write rules are the matrix's: a removal's count-down, and the value shape of each kind of write.
-  protected setListRecords(records: Array<any>, operations: Array<DynamicDataSourceMethod>): void {
+  protected setListRecords(records: Array<any>, operations: Array<DataSourceMethod>): void {
     // A removal whose count-down waits for the store (removeStoredRecord): the padding stays virtual.
     if ((operations || []).indexOf("remove") > -1) {
       const length = this.takeRowCountDown();
@@ -256,10 +256,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
      empty and keeps minRowCount empty records instead; a row the matrix removes itself drops such a
      value and keeps no empty records; an insert, a move and the records a lower rowCount cuts off are
      stored as they are. operations: the writes the default source made, one or every write of a batch
-     (ArrayDynamicDataSource.write and batch, the only callers). */
-  private normalizeRecords(records: Array<any>, operations: Array<DynamicDataSourceMethod>): any {
+     (ArrayDataSource.write and batch, the only callers). */
+  private normalizeRecords(records: Array<any>, operations: Array<DataSourceMethod>): any {
     const res = Array.isArray(records) ? records : [];
-    const isOnly = (operation: DynamicDataSourceMethod): boolean => operations.every((op: DynamicDataSourceMethod): boolean => op === operation);
+    const isOnly = (operation: DataSourceMethod): boolean => operations.every((op: DataSourceMethod): boolean => op === operation);
     if (isOnly("update")) return this.correctValueForMinMaxRows(res);
     return res;
   }

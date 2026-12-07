@@ -32,10 +32,10 @@ import {
   QuestionRecordsSingleInputBehavior, IRecordRemoval, IRecordCleanupObject, removeRecordCleanupSkipped, getRecordViewProperties, isSortAllowed,
   addRecordGetter, isVisibleInTemplate
 } from "./question_records";
-import { IDynamicDataField } from "./dynamic-data/dynamic-data-interfaces";
-import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDynamicDataFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./dynamic-data/dynamic-data-filter-fields";
-import { LocalDynamicDataSource, RowsDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
-import { createIndexes, isRecordEmpty } from "./dynamic-data/dynamic-data-records";
+import { IDataSourceField } from "./data-source/data-source-interfaces";
+import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
+import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
+import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
 import type { QuestionExpressionModel } from "./question_expression";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
@@ -2454,7 +2454,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (rowIndex >= rows.length) return null;
     return this.unbindRowValue(this.getRowValueByIndexCore(rowIndex));
   }
-  /* The seam for the record storage: matrix dynamic reads the record from its DynamicDataList,
+  /* The seam for the record storage: matrix dynamic reads the record from its DataSourceRecordList,
      matrix dropdown keeps reading the object keyed by rowName. The unbinding and the range checks
      stay in getRowValue, so both paths keep its public contract. */
   protected getRowValueByIndexCore(index: number): any {
@@ -2802,8 +2802,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   // The detail panel's questions follow the columns: their values are in the row record too, and the
   // sort bar offers them (getRecordSortTemplate). A key a column has stays the column's, as in
   // getFields; an expression is no field, as it is no sort field (isDetailExpression).
-  public getFilterFields(): Array<IDynamicDataFilterField> {
-    const res = new Array<IDynamicDataFilterField>();
+  public getFilterFields(): Array<IDataSourceFilterField> {
+    const res = new Array<IDataSourceFilterField>();
     this.columns.forEach((column: MatrixDropdownColumn): void => {
       const field = column.getFilterField();
       if (!!field) {
@@ -2880,8 +2880,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   /* The rows define the records, and the base matrix has none: a rows source over no rows, which holds
      no record and has no insert, remove or move. The Multi-Select Matrix returns a rows source over its
      rows, and the Dynamic Matrix an array source. */
-  protected createRecordsSource(): LocalDynamicDataSource {
-    return new RowsDynamicDataSource((): Array<ItemValue> => [], (): any => undefined, (): void => { });
+  protected createRecordsSource(): LocalDataSource {
+    return new RowsDataSource((): Array<ItemValue> => [], (): any => undefined, (): void => { });
   }
   /* A full rebuild: the rows are re-created for the records the view now holds. It costs the
      per-row state - open detail panels, row errors, cell question state, row ids - and fires the

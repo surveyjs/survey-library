@@ -7,7 +7,7 @@ import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
 import { FunctionFactory } from "../src/functionsfactory";
 import { settings } from "../src/settings";
 import { CustomError } from "../src/error";
-import { ArrayDynamicDataSource } from "../src/dynamic-data/dynamic-data-sources";
+import { ArrayDataSource } from "../src/data-source/data-sources";
 import { ItemValue } from "../src/itemvalue";
 import { SurveyElement } from "../src/survey-element";
 import { Serializer, JsonRequiredPropertyError } from "../src/jsonobject";
@@ -1309,7 +1309,7 @@ describe("Records questions: public surface", () => {
     matrix.value = [{ a: 1 }, { a: 2 }];
     expect(matrix.refreshDataSource(), "#1: question.value is read through: nothing to read").toBeUndefined();
     const stored = [{ a: 1 }, { a: 2 }, { a: 3 }];
-    const source = ArrayDynamicDataSource.fromArray(stored);
+    const source = ArrayDataSource.fromArray(stored);
     matrix.dataSource = source;
     stored.push({ a: 4 });
     expect(matrix.rowCount, "#2: an assigned array is read, not watched").toBe(3);
@@ -1342,7 +1342,7 @@ describe("Records questions: public surface", () => {
     matrix.value = { r1: { a: "x" } };
     const list = matrix["dataList"];
     const source = list.source;
-    const other = ArrayDynamicDataSource.fromArray([{ a: "y" }]);
+    const other = ArrayDataSource.fromArray([{ a: "y" }]);
     expect(() => { list.source = other; }, "#1: the source setter").toThrow();
     expect(() => list.assignSource(other), "#2: assignSource").toThrow();
     expect(list.source === source, "#3: the source is the matrix's own").toBe(true);

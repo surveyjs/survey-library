@@ -11,7 +11,7 @@ import type { GetMatrixRowActionsEvent, MatrixAllowRemoveRowEvent, MatrixCellVal
 import { setUpDialogSurvey } from "../utils/dialog-survey";
 import { focusElement } from "../utils/focus-utils";
 import { getActiveElement } from "../utils/dom-utils";
-import { ISortCriterion, SortDirection } from "../dynamic-data/dynamic-data-interfaces";
+import { ISortCriterion, SortDirection } from "../data-source/data-source-interfaces";
 import { getFirstSortDirection, getSortDirectionItems, ISortDirectionItem } from "./records-sort-directions";
 import { copySort, getShownSortField, isFocusInsideOrIdle, isSameSort } from "./records-sort-items";
 import type { IRecordsSortBarOwner, IRecordsSortField } from "./records-sort-bar";

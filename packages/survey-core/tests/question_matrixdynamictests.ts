@@ -23,7 +23,7 @@ import { AnimationGroup } from "../src/utils/animation";
 import { setOldTheme } from "./oldTheme";
 import { ProcessValue, ValueGetter } from "../src/conditions/conditionProcessValue";
 import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
-import { ArrayDynamicDataSource } from "../src/dynamic-data/dynamic-data-sources";
+import { ArrayDataSource } from "../src/data-source/data-sources";
 import { describe, test, expect, vi } from "vitest";
 
 // The current sort of a records question, as plain { field, direction } criteria.
@@ -10682,7 +10682,7 @@ describe("Survey_QuestionMatrixDynamic", () => {
   });
 });
 
-describe("Survey_QuestionMatrixDynamic: DynamicDataList integration", () => {
+describe("Survey_QuestionMatrixDynamic: DataSourceRecordList integration", () => {
   const createMatrix = (json: any, data?: any): QuestionMatrixDynamicModel => {
     const survey = new SurveyModel({ elements: [Object.assign({ type: "matrixdynamic", name: "matrix" }, json)] });
     if (!!data) {
@@ -12118,7 +12118,7 @@ describe("matrixdynamic: the padded records", () => {
   test("a matrix detached from an assigned source stores its records up to rowCount", () => {
     const survey = createSurvey();
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
-    matrix.dataSource = ArrayDynamicDataSource.fromArray([{ col1: "a" }]);
+    matrix.dataSource = ArrayDataSource.fromArray([{ col1: "a" }]);
     expect(matrix["dataList"].isRemote, "#1").toBe(true);
     matrix.dataSource = undefined;
     matrix.rowCount = ROW_COUNT;
@@ -12265,7 +12265,7 @@ describe("value assigned by a handler during an add or remove", () => {
       throw new Error("handler error");
     });
     const errors: Array<string> = [];
-    survey.onDynamicDataError.add((_, options) => { errors.push(options.operation + ": " + options.error.message); });
+    survey.onDataSourceError.add((_, options) => { errors.push(options.operation + ": " + options.error.message); });
     // A survey handler is not a data source: what it throws is the caller's, as it is without a list.
     expect(() => matrix.removeRow(0), "#1: the exception reaches the caller").toThrow("handler error");
     expect(errors, "#1: and it is not reported as a source error").toEqual([]);
@@ -12607,7 +12607,7 @@ describe("the minimum row count check of a required matrix", () => {
       columns: [{ name: "a", cellType: "text" }] }] });
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
     let arr: Array<any> = [{ a: 1 }];
-    matrix.dataSource = new ArrayDynamicDataSource((): Array<any> => arr, (a: Array<any>): void => { arr = a; });
+    matrix.dataSource = new ArrayDataSource((): Array<any> => arr, (a: Array<any>): void => { arr = a; });
     matrix.visibleRows;
     expect(errorsOf(matrix), "#1").toEqual([]);
     expect(matrix.canRemoveRows, "#2: the removal is still gated").toBe(false);

@@ -4,12 +4,12 @@ import { ValueScope } from "../utils/scope";
 import type { ISurveyData } from "../base-interfaces";
 import type { PanelModelBase } from "../panel";
 import type { ItemValue } from "../itemvalue";
-import type { DynamicDataList } from "../dynamic-data/dynamic-data-list";
+import type { DataSourceRecordList } from "../data-source/data-source-record-list";
 import type { IRecordCleanupObject, QuestionRecordItem } from "../question_records";
 
 // What the records clean-up reads from the records question.
 export interface IRecordCleanupRunnerOwner {
-  getDataList(): DynamicDataList;
+  getDataList(): DataSourceRecordList;
   readonly isPagedByList: boolean;
   readonly isRemoteData: boolean;
   isEmpty(): boolean;

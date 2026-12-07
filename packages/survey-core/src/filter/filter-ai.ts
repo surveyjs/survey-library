@@ -2,7 +2,7 @@ import { ItemValue } from "../itemvalue";
 import { settings } from "../settings";
 import { surveyLocalization } from "../surveyStrings";
 import type { Question } from "../question";
-import { IDynamicDataFilterField, getFilterFieldTitle } from "../dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField, getFilterFieldTitle } from "../data-source/data-source-filter-fields";
 import { IFilterCondition } from "../interfaces/ui-interfaces";
 import { AIRequestIssue, AIResponseFormat, FilterAIRequestEvent } from "../interfaces/ai-interfaces";
 import { AIRequestResult, AIRequestSession, IAIFeature, IAIRequest } from "../ai/ai-request";
@@ -90,17 +90,17 @@ export interface IFilterTargetInfo {
 // What the context is read from: the control's public API.
 export interface IFilterAIContextOwner {
   getAllFieldKeys(): Array<string>;
-  getFieldByName(key: string): IDynamicDataFilterField;
+  getFieldByName(key: string): IDataSourceFilterField;
   getFieldOperators(key: string): Array<string>;
   getFieldEditorKind(key: string): FilterFieldEditorKind;
   getLocale(): string;
   // the target's catalog, a hidden field included; empty with no target
-  getTargetFilterFields(): Array<IDynamicDataFilterField>;
+  getTargetFilterFields(): Array<IDataSourceFilterField>;
   // undefined with no target
   getFilterTargetInfo(): IFilterTargetInfo;
 }
 
-function getAIChoices(field: IDynamicDataFilterField, locale: string, truncated: { choices: boolean }): Array<{ value: any, text: string }> {
+function getAIChoices(field: IDataSourceFilterField, locale: string, truncated: { choices: boolean }): Array<{ value: any, text: string }> {
   const items = getFilterFieldListItems(field, locale);
   if (items.length === 0) return undefined;
   if (items.length > filterAIMaxChoices) truncated.choices = true;
@@ -119,7 +119,7 @@ function buildFilterAIList(owner: IFilterAIContextOwner, fields: Array<IFilterAI
   }
   res.otherValues = [];
   const used = fields.map((field: IFilterAIField): string => field.name);
-  owner.getTargetFilterFields().forEach((field: IDynamicDataFilterField): void => {
+  owner.getTargetFilterFields().forEach((field: IDataSourceFilterField): void => {
     if (used.indexOf(field.valueName) > -1) return;
     used.push(field.valueName);
     const value: IFilterAIValue = { name: field.valueName, title: getFilterFieldTitle(field), valueType: field.valueType };
@@ -199,7 +199,7 @@ function getFunctionsText(): string {
 const filterAIListWords: { [type: string]: [string, string] } = {
   matrixdynamic: ["row", "dynamic matrix"], matrixdropdown: ["row", "matrix"], paneldynamic: ["panel", "dynamic panel"]
 };
-// The expression runs over the whole record, with nothing of the survey around it (see DynamicDataView).
+// The expression runs over the whole record, with nothing of the survey around it (see DataSourceView).
 function getListText(list: IFilterAIList): string {
   const words = filterAIListWords[list.type] || ["record", "question"];
   const record = words[0];
@@ -299,7 +299,7 @@ const choiceOperators: { [operator: string]: boolean } = { equal: true, notequal
 const syntaxMessage = "The filter is not a valid SurveyJS expression. Check the brackets, the quotes and the operators.";
 // A condition on a field that lists choices must hold their values: an answer that compares with a
 // choice's text would filter out every record.
-function getChoiceIssue(field: IDynamicDataFilterField, condition: IFilterCondition): AIRequestIssue {
+function getChoiceIssue(field: IDataSourceFilterField, condition: IFilterCondition): AIRequestIssue {
   if (!choiceOperators[condition.operator]) return undefined;
   const items = getFieldChoiceItems(field);
   if (items.length === 0) return undefined;
@@ -329,7 +329,7 @@ function getAnswerTitle(data: any, text: string, expression: string): string {
 export class FilterAIFeature implements IAIFeature<IFilterAIResponse, AIRequestIssue> {
   public readonly responseFormat = filterAIResponseFormat;
 
-  constructor(private getFields: () => Array<IDynamicDataFilterField>) { }
+  constructor(private getFields: () => Array<IDataSourceFilterField>) { }
 
   public parse(data: any, text: string): IFilterAIResponse {
     // data is the first object the text holds; one that is no answer leaves the text to read
@@ -383,7 +383,7 @@ export type FilterAIResult =
   { status: "error", error: string };
 // What a request reads from the control and calls on it.
 export interface IFilterAIRequestOwner extends IFilterAIContextOwner {
-  getFilterFields(): Array<IDynamicDataFilterField>;
+  getFilterFields(): Array<IDataSourceFilterField>;
   fireAIRequest(options: FilterAIRequestEvent): void;
 }
 
@@ -396,7 +396,7 @@ export class FilterAIRequest {
 
   // The control: the owner, and the question the event names.
   constructor(private owner: IFilterAIRequestOwner & Question) {
-    this.feature = new FilterAIFeature((): Array<IDynamicDataFilterField> => owner.getFilterFields());
+    this.feature = new FilterAIFeature((): Array<IDataSourceFilterField> => owner.getFilterFields());
     this.session = new AIRequestSession<IFilterAIResponse, AIRequestIssue, FilterAIRequestEvent>({
       fire: (options: FilterAIRequestEvent): void => { owner.fireAIRequest(options); },
       getFixAttempts: (): number => filterAIFixAttempts

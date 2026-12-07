@@ -1,8 +1,8 @@
 import { confirmActionAsync } from "../utils/confirm-dialog";
 import { IRecordIndexFollower, RecordIndexEvent, isRecordListChange, toKnownRemap } from "./records-index-followers";
 import type { ISurvey, ISurveyData } from "../base-interfaces";
-import type { DynamicDataList } from "../dynamic-data/dynamic-data-list";
-import type { DynamicDataSourceMethod } from "../dynamic-data/dynamic-data-interfaces";
+import type { DataSourceRecordList } from "../data-source/data-source-record-list";
+import type { DataSourceMethod } from "../data-source/data-source-interfaces";
 import type { QuestionRecordItem } from "../question_records";
 
 /* What a number, a panel or a row names: the record, its position in the whole view, its object when
@@ -29,7 +29,7 @@ export interface IRecordRemoval {
 
 // What the targets of a removal, a move and an insert read from the records question.
 export interface IRecordTargetResolverOwner {
-  getDataList(): DynamicDataList;
+  getDataList(): DataSourceRecordList;
   getSurvey(): ISurvey;
   readonly isDisposed: boolean;
   readonly isPagingActive: boolean;
@@ -44,8 +44,8 @@ export interface IRecordTargetResolverOwner {
   getRecordIndexAtVisibleIndex(visibleIndex: number): number;
   isRecordNotLoaded(recordIndex: number): boolean;
   getVisibleNumberEnd(unpagedCount: number): number;
-  refuseOperationOfSource(operation: DynamicDataSourceMethod): boolean;
-  reportRecordNotLoaded(operation: DynamicDataSourceMethod): void;
+  refuseOperationOfSource(operation: DataSourceMethod): boolean;
+  reportRecordNotLoaded(operation: DataSourceMethod): void;
   removeResolvedRecord(removal: IRecordRemoval): void;
   keepFocusIndexForRead(index: number): void;
   getLocale(): string;
@@ -171,12 +171,12 @@ export class RecordTargetResolver implements IRecordIndexFollower {
   /* The record a created position of the whole view names, for an operation on it: -1 when there is
      none, and a record a source that pages itself has not loaded is refused and reported under the
      operation. */
-  public getRecordIndexForOperation(createdIndex: number, operation: DynamicDataSourceMethod): number {
+  public getRecordIndexForOperation(createdIndex: number, operation: DataSourceMethod): number {
     const target = this.getRecordTargetForOperation(createdIndex, operation);
     return !!target ? target.recordIndex : -1;
   }
   // The same, with the record's object when it has one: undefined when there is no record to act on.
-  public getRecordTargetForOperation(createdIndex: number, operation: DynamicDataSourceMethod): IRecordTarget {
+  public getRecordTargetForOperation(createdIndex: number, operation: DataSourceMethod): IRecordTarget {
     const target = this.getRecordTargetAtCreatedIndex(createdIndex);
     if (!target) return undefined;
     if (target.isNotLoaded) {

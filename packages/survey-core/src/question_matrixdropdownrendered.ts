@@ -15,7 +15,7 @@ import type { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
 import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
 import { cleanHtmlElementAfterAnimation, prepareElementForVerticalAnimation } from "./utils/animation-dom";
 import { Scope } from "./utils/scope";
-import { ISortCriterion, SortDirection } from "./dynamic-data/dynamic-data-interfaces";
+import { ISortCriterion, SortDirection } from "./data-source/data-source-interfaces";
 import { getSortDirectionLocStringName } from "./records/records-sort-directions";
 import { addRecordGetter } from "./question_records";
 

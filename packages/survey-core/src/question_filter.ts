@@ -30,9 +30,9 @@ import {
   canParseFilterExpression, hasFilterConditionValue
 } from "./filter/filter-conditions";
 import { FilterFieldEditorKind, getFilterChipText, getFilterFieldEditorKind } from "./filter/filter-field-kinds";
-import { IDynamicDataFilterField, getFilterFieldTitle } from "./dynamic-data/dynamic-data-filter-fields";
-import { IDynamicDataFilterTarget } from "./dynamic-data/dynamic-data-interfaces";
-import { combineFilterExpressions } from "./dynamic-data/dynamic-data-filter";
+import { IDataSourceFilterField, getFilterFieldTitle } from "./data-source/data-source-filter-fields";
+import { IDataSourceFilterTarget } from "./data-source/data-source-interfaces";
+import { combineFilterExpressions } from "./data-source/data-source-filter";
 import { toCssClasses } from "./utils/cssClassBuilder";
 
 // What uiState keeps of the authored presets the respondent changed, by name.
@@ -46,7 +46,7 @@ type FilterOriginalPreset = IFilterPresetPermissions & { preset: FilterPreset, e
 type FilterDeletedPreset = { name: string, preset: FilterPreset, index: number, original: FilterOriginalPreset };
 // The operators whose value is a set of values - see isSameConditionSet().
 // The target is always the question findQuestionByName returns, asked by capability - see filterTarget.
-type FilterTargetQuestion = Question & IDynamicDataFilterTarget;
+type FilterTargetQuestion = Question & IDataSourceFilterTarget;
 const multiValueOperators: { [operator: string]: boolean } = { anyof: true, noneof: true, allof: true };
 
 // A fields entry from what an author or a host gives: a FilterField as it is, or a JSON definition (read
@@ -313,13 +313,13 @@ export class QuestionFilterModel extends QuestionNonValue {
   // out (showInQuickFilters: false), and with a duplicate valueName
   // collapsed to its first field, the same one getFieldByName's dotted-path lookup would reach -
   // so both modes edit the same field, never two different ones that happen to share a name.
-  public getQuickFilterFields(): Array<IDynamicDataFilterField> {
+  public getQuickFilterFields(): Array<IDataSourceFilterField> {
     return this.collapseDuplicateValueNames(this.getFilterFields().filter(
-      (field: IDynamicDataFilterField): boolean => field.showInQuickFilters !== false));
+      (field: IDataSourceFilterField): boolean => field.showInQuickFilters !== false));
   }
-  private collapseDuplicateValueNames(fields: Array<IDynamicDataFilterField>): Array<IDynamicDataFilterField> {
+  private collapseDuplicateValueNames(fields: Array<IDataSourceFilterField>): Array<IDataSourceFilterField> {
     const firstByValueName = getFieldsByValueName(fields);
-    return fields.filter((field: IDynamicDataFilterField): boolean => firstByValueName[field.valueName] === field);
+    return fields.filter((field: IDataSourceFilterField): boolean => firstByValueName[field.valueName] === field);
   }
 
   /**
@@ -386,15 +386,15 @@ export class QuestionFilterModel extends QuestionNonValue {
 
   // Standalone or bound: one uniform field list, so nothing downstream has to know which one it is.
   // While a pass over the toolbars runs it is the list that pass read (see updateToolbars).
-  public getFilterFields(): Array<IDynamicDataFilterField> {
+  public getFilterFields(): Array<IDataSourceFilterField> {
     return this.passFields || this.buildFilterFields();
   }
   // The catalog of a target question: every field it can be filtered by, a hidden one too (isVisible).
   // targetName: another question than targetQuestion (Creator reads the target a control is leaving).
-  public getTargetFilterFields(targetName?: string, visibleOnly: boolean = false): Array<IDynamicDataFilterField> {
+  public getTargetFilterFields(targetName?: string, visibleOnly: boolean = false): Array<IDataSourceFilterField> {
     const target = this.findFilterTarget(targetName === undefined ? this.targetQuestion : targetName);
     const res = !!target ? target.getFilterFields() : [];
-    return visibleOnly ? res.filter((field: IDynamicDataFilterField): boolean => field.isVisible !== false) : res;
+    return visibleOnly ? res.filter((field: IDataSourceFilterField): boolean => field.isVisible !== false) : res;
   }
   // The target as the AI context describes it: its type, name and title, and the rows of a target whose
   // rows are its records - asked by capability, as hasRecordField. undefined with no target.
@@ -407,25 +407,25 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // The field of the target an entry names: by the field's valueName - what Creator names an entry by -
   // then by its name.
-  public findTargetFilterField(name: string): IDynamicDataFilterField {
+  public findTargetFilterField(name: string): IDataSourceFilterField {
     return this.findCatalogField(this.getTargetFilterFields(), name);
   }
-  private findCatalogField(catalog: Array<IDynamicDataFilterField>, name: string): IDynamicDataFilterField {
+  private findCatalogField(catalog: Array<IDataSourceFilterField>, name: string): IDataSourceFilterField {
     if (!name) return undefined;
-    return catalog.filter((field: IDynamicDataFilterField): boolean => field.valueName === name)[0] ||
-      catalog.filter((field: IDynamicDataFilterField): boolean => field.name === name)[0];
+    return catalog.filter((field: IDataSourceFilterField): boolean => field.valueName === name)[0] ||
+      catalog.filter((field: IDataSourceFilterField): boolean => field.name === name)[0];
   }
   // With no target, the entries. With one: fields left out - its visible fields, in its order; set - the
   // entries in their order, each the field of the target it names as it overrides it, or a field of the
   // record the target has no column for. A second entry of one field adds nothing, and an entry naming a
   // key the target cannot filter by (hasRecordField) is ignored. A target builds its catalog anew on every call.
-  private buildFilterFields(): Array<IDynamicDataFilterField> {
+  private buildFilterFields(): Array<IDataSourceFilterField> {
     const target = this.filterTarget;
-    if (!target) return this.fields.map((field: FilterField): IDynamicDataFilterField => field.getFilterField());
+    if (!target) return this.fields.map((field: FilterField): IDataSourceFilterField => field.getFilterField());
     const catalog = target.getFilterFields();
-    if (!this.isFieldsDefined) return catalog.filter((field: IDynamicDataFilterField): boolean => field.isVisible !== false);
-    const used: Array<IDynamicDataFilterField> = [];
-    const res: Array<IDynamicDataFilterField> = [];
+    if (!this.isFieldsDefined) return catalog.filter((field: IDataSourceFilterField): boolean => field.isVisible !== false);
+    const used: Array<IDataSourceFilterField> = [];
+    const res: Array<IDataSourceFilterField> = [];
     this.fields.forEach((entry: FilterField): void => {
       if (!entry.name) return;
       const field = this.findCatalogField(catalog, entry.name);
@@ -445,7 +445,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // The field an entry stands for, by the rules of buildFilterFields; undefined for an entry the control
   // ignores. The designer offers an entry's operators by it. An entry of getDesignFieldEntries() that is not
   // in fields yet stands for its field.
-  public getFieldOfEntry(entry: FilterField): IDynamicDataFilterField {
+  public getFieldOfEntry(entry: FilterField): IDataSourceFilterField {
     if (!entry || !entry.name) return undefined;
     if (this.fields.indexOf(entry) < 0 && entry.designOwner !== this) return undefined;
     const target = this.filterTarget;
@@ -459,7 +459,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // rows into fields. New entries on every call.
   public getDesignFieldEntries(): Array<FilterField> {
     if (this.isFieldsDefined || !this.filterTarget) return [].concat(this.fields);
-    return this.getTargetFilterFields(undefined, true).map((field: IDynamicDataFilterField): FilterField => {
+    return this.getTargetFilterFields(undefined, true).map((field: IDataSourceFilterField): FilterField => {
       const entry = new FilterField(field.valueName);
       entry.designOwner = this;
       return entry;
@@ -475,14 +475,14 @@ export class QuestionFilterModel extends QuestionNonValue {
   // path ("mt.city"), and only the path is unique, so searchFields has to be able to name it that
   // way; a dotted path is never a field name, so the second pass cannot take a match away from the
   // first one.
-  public getFieldByName(name: string): IDynamicDataFilterField {
+  public getFieldByName(name: string): IDataSourceFilterField {
     if (!name) return undefined;
     return this.findFieldInList(this.getFilterFields(), name);
   }
   // Takes the field list instead of rebuilding it: a bound control asks its target for the whole
   // list on every call, and getSearchFields() would otherwise pay for it once per name, inside
   // runCondition, on every survey value change.
-  private findFieldInList(fields: Array<IDynamicDataFilterField>, name: string): IDynamicDataFilterField {
+  private findFieldInList(fields: Array<IDataSourceFilterField>, name: string): IDataSourceFilterField {
     if (!name) return undefined;
     for (let i = 0; i < fields.length; i++) {
       if (fields[i].name === name) return fields[i];
@@ -494,11 +494,11 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // searchFields empty = every field. A name that matches no field is skipped, not turned into a
   // variable that does not exist: an undefined variable is empty and no record would pass.
-  public getSearchFields(): Array<IDynamicDataFilterField> {
+  public getSearchFields(): Array<IDataSourceFilterField> {
     const all = this.getFilterFields();
     const names = this.searchFields;
     if (!Array.isArray(names) || names.length === 0) return all;
-    const res: Array<IDynamicDataFilterField> = [];
+    const res: Array<IDataSourceFilterField> = [];
     names.forEach((n: string) => { const f = this.findFieldInList(all, n); if (!!f) res.push(f); });
     return res;
   }
@@ -992,9 +992,9 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // By name and valueName and not by object: a standalone field's descriptor is rebuilt on every
   // getFilterFields() call, so the two lists never share an object.
-  private isQuickFilterField(field: IDynamicDataFilterField): boolean {
+  private isQuickFilterField(field: IDataSourceFilterField): boolean {
     if (!field) return false;
-    return this.getQuickFilterFields().some((f: IDynamicDataFilterField): boolean =>
+    return this.getQuickFilterFields().some((f: IDataSourceFilterField): boolean =>
       f.name === field.name && f.valueName === field.valueName);
   }
   // The Filters dialog: every field - those the quick filters hide too, a duplicate valueName still collapsed
@@ -1058,7 +1058,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   public getAllFieldKeys(): Array<string> {
     const all = this.getFilterFields();
     const names: Array<string> = [];
-    this.collapseDuplicateValueNames(all).forEach((field: IDynamicDataFilterField): void => {
+    this.collapseDuplicateValueNames(all).forEach((field: IDataSourceFilterField): void => {
       const key = this.findFieldKey(all, field);
       if (!!key) names.push(key);
     });
@@ -1068,8 +1068,8 @@ export class QuestionFilterModel extends QuestionNonValue {
   // an earlier field holds that name (a bound nested field is named by its leaf, and two leaves can
   // match), then its valueName, which is unique once duplicates are collapsed. Undefined when
   // neither leads back to it.
-  private findFieldKey(fields: Array<IDynamicDataFilterField>, field: IDynamicDataFilterField): string {
-    const isSame = (f: IDynamicDataFilterField): boolean => !!f && f.name === field.name && f.valueName === field.valueName;
+  private findFieldKey(fields: Array<IDataSourceFilterField>, field: IDataSourceFilterField): string {
+    const isSame = (f: IDataSourceFilterField): boolean => !!f && f.name === field.name && f.valueName === field.valueName;
     if (isSame(this.findFieldInList(fields, field.name))) return field.name;
     if (isSame(this.findFieldInList(fields, field.valueName))) return field.valueName;
     return undefined;
@@ -1077,7 +1077,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // The name a renderer addresses a field by in every call that takes one (getFieldCondition,
   // createQuickFilterEditor, ...), by the rule above. A renderer that used field.name would reach the
   // first of two bound nested fields sharing a leaf name from both badges.
-  public getFieldKey(field: IDynamicDataFilterField): string {
+  public getFieldKey(field: IDataSourceFilterField): string {
     return !!field ? this.findFieldKey(this.getFilterFields(), field) : undefined;
   }
   // The Filters dialog's apply(): the editor's conditions replace the own ones and its search text
@@ -1237,11 +1237,11 @@ export class QuestionFilterModel extends QuestionNonValue {
   // change of the control.
   public getQuickFilterFieldStates(): Array<IFilterFieldState> {
     const all = this.getFilterFields();
-    const quick = this.collapseDuplicateValueNames(all.filter((field: IDynamicDataFilterField): boolean => field.showInQuickFilters !== false));
+    const quick = this.collapseDuplicateValueNames(all.filter((field: IDataSourceFilterField): boolean => field.showInQuickFilters !== false));
     const conditions = this.getCurrentConditions();
     const locale = this.getLocale();
     const res: Array<IFilterFieldState> = [];
-    quick.forEach((field: IDynamicDataFilterField): void => {
+    quick.forEach((field: IDataSourceFilterField): void => {
       const key = this.findFieldKey(all, field);
       if (!key) return;
       const condition = (conditions || []).filter((c: IFilterCondition): boolean => c.field === field.valueName)[0];
@@ -1348,11 +1348,11 @@ export class QuestionFilterModel extends QuestionNonValue {
   // badges, each parse of the active preset, the counts - and a bound target builds it anew each time.
   // Each field's operators and editor kind are read once in the pass too (runWithFilterFieldCache).
   // Kept for the pass only: nothing tells the control when a bound list changes.
-  private passFields: Array<IDynamicDataFilterField>;
+  private passFields: Array<IDataSourceFilterField>;
   // What the toolbars showed of the fields after their last pass - see getToolbarFieldsSignature.
   private toolbarFieldsSignature: string;
   // fields: the list the caller has just read, to be used for the pass.
-  private updateToolbars(fields?: Array<IDynamicDataFilterField>): void {
+  private updateToolbars(fields?: Array<IDataSourceFilterField>): void {
     if (!this.toolbarsValue || this.isDisposed) return;
     if (!!this.passFields) {
       this.toolbarsValue.update();
@@ -1387,8 +1387,8 @@ export class QuestionFilterModel extends QuestionNonValue {
   // locale every text they compose is in. The editor kind and the operators come from the template
   // question's type (its object stands for it), its value type and the author's operators; the badges'
   // texts from the title and the choices.
-  private getToolbarFieldsSignature(fields: Array<IDynamicDataFilterField>): string {
-    return JSON.stringify([this.getLocale(), fields.map((field: IDynamicDataFilterField): Array<any> => [
+  private getToolbarFieldsSignature(fields: Array<IDataSourceFilterField>): string {
+    return JSON.stringify([this.getLocale(), fields.map((field: IDataSourceFilterField): Array<any> => [
       field.name, field.valueName, field.fieldType, field.valueType, !!field.isTypeless, field.showInQuickFilters, field.operators,
       getFilterFieldTitle(field), !!field.templateQuestion ? field.templateQuestion.uniqueId : undefined,
       getFieldChoiceItems(field).map((item: any): Array<any> => [item.value, item.calculatedText])])]);
@@ -2293,7 +2293,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     // record.
     if (fields.length === 0) return "";
     const fragments: Array<string> = [];
-    fields.forEach((f: IDynamicDataFilterField): void => {
+    fields.forEach((f: IDataSourceFilterField): void => {
       const fragment = buildSearchFragment(f, text);
       if (!!fragment) fragments.push(fragment);
     });
@@ -2347,17 +2347,17 @@ export class QuestionFilterModel extends QuestionNonValue {
 // that keeps only listed values does not drop it.
 function getSearchFieldChoices(obj: any): Array<any> {
   if (!obj || typeof obj.getFilterFields !== "function") return [];
-  const fields: Array<IDynamicDataFilterField> = obj.getFilterFields();
+  const fields: Array<IDataSourceFilterField> = obj.getFilterFields();
   const counts: { [name: string]: number } = {};
-  fields.forEach((field: IDynamicDataFilterField): void => { counts[field.name] = (counts[field.name] || 0) + 1; });
-  const res: Array<any> = fields.map((field: IDynamicDataFilterField): any => counts[field.name] > 1
+  fields.forEach((field: IDataSourceFilterField): void => { counts[field.name] = (counts[field.name] || 0) + 1; });
+  const res: Array<any> = fields.map((field: IDataSourceFilterField): any => counts[field.name] > 1
     ? { value: field.valueName, text: getFilterFieldTitle(field) + " (" + field.valueName + ")" }
     : { value: field.name, text: getFilterFieldTitle(field) });
   const current = obj.searchFields;
   if (Array.isArray(current)) {
     current.forEach((val: string): void => {
       if (res.some((item: any): boolean => item.value === val)) return;
-      const field: IDynamicDataFilterField = obj.getFieldByName(val);
+      const field: IDataSourceFilterField = obj.getFieldByName(val);
       if (!!field) res.push({ value: val, text: getFilterFieldTitle(field) + " (" + val + ")" });
     });
   }

@@ -7,7 +7,7 @@ import { ExpressionRunner } from "../src/expressions/expressionRunner";
 import { QuestionTextModel } from "../src/question_text";
 import { QuestionCheckboxModel } from "../src/question_checkbox";
 import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
-import { applyFilter } from "../src/dynamic-data/dynamic-data-filter";
+import { applyFilter } from "../src/data-source/data-source-filter";
 import { ISurveyRuntimeSettings } from "../src/survey-settings";
 
 export * from "../src/question_text";
@@ -323,7 +323,7 @@ describe("Survey runtime settings", () => {
     expect(q2.renderedMin, "#3: after load, the survey is found through the context").toBe(2);
   });
 
-  test("a dynamic-data list filter uses the survey's runtime settings", () => {
+  test("a data source record list filter uses the survey's runtime settings", () => {
     const json = {
       elements: [{
         type: "matrixdynamic", name: "m", rowCount: 3, filterExpression: "{name} = 'us'",

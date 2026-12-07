@@ -651,9 +651,10 @@
   border-color: var(--bs-primary);
 }
 
-/* btn-sm */
+/* btn-sm. Radius stays on the variable .sd-action already reads, so a chip that
+   sets its own --sd-action-border-radius (the round preset pill) still wins. */
 .sd-action--small {
-  border-radius: var(--sjs2-radius-component-action-small);
+  --sd-action-border-radius: var(--sjs2-radius-component-action-small);
   padding-block: var(--sjs2-layout-component-action-small-box-padding-vertical);
   padding-inline: var(--sjs2-layout-component-action-small-box-padding-horizontal);
   font-size: var(--sjs2-typography-font-size-component-action-small-content);

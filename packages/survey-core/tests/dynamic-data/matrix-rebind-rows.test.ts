@@ -734,3 +734,34 @@ describe("Matrix rebind: the rendered table and its callbacks", () => {
     expect(countHandlers(), "#2").toBe(handlers);
   });
 });
+
+/* A column with a valueName: its cells read the record under the valueName on build and on rebind. The data
+   are checked against the JSON that was loaded: a comparison with a fresh matrix alone cannot see an answer
+   the first render dropped. */
+describe("Matrix rebind: a column with a valueName", () => {
+  const columns = [{ name: "key", cellType: "text", inputType: "number" }, { name: "a", valueName: "b", cellType: "text" }];
+  const data = [{ key: 2, b: "two" }, { key: 1, b: "one" }, { key: 3, b: "three" }];
+  const modes: Array<{ name: string, isRebound: boolean, setup?: (matrix: QuestionMatrixDynamicModel) => void }> = [
+    { name: "rebound", isRebound: true },
+    { name: "rebuilt", isRebound: false, setup: (m) => { surveyOf(m).onMatrixCellCreated.add(() => { }); } }
+  ];
+  modes.forEach((mode): void => {
+    test(mode.name + ": a sort keeps the cells and the stored data", () => {
+      const matrix = createMatrix(columns, data);
+      if (!!mode.setup) mode.setup(matrix);
+      render(matrix);
+      const cells = (): Array<any> => matrix.visibleRows.map((row: MatrixDropdownRowModelBase): any => row.cells[1].question.value);
+      expect(cells(), "#1: built").toEqual(["two", "one", "three"]);
+      expect(storedRecords(matrix), "#2: the data after the render").toEqual(data);
+      const rows = rowsOf(matrix);
+      matrix.sort([{ field: "key", direction: "asc" }]);
+      expect(isSameRows(matrix, rows), "#3: the rows are rebound or rebuilt").toBe(mode.isRebound);
+      expect(cells(), "#4: sorted").toEqual(["one", "two", "three"]);
+      expectSameAsFresh(matrix, columns, undefined, undefined, "#5: sorted");
+      expect(storedRecords(matrix), "#6: the data after the sort").toEqual(data);
+      matrix.sort([]);
+      expect(cells(), "#7: the sort is cleared").toEqual(["two", "one", "three"]);
+      expect(storedRecords(matrix), "#8: the data").toEqual(data);
+    });
+  });
+});

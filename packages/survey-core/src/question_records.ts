@@ -4818,11 +4818,12 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
   // How a question of a new object takes its record: by its value name, with the comment.
   protected fillQuestionFromRecord(question: Question, record: any): void {
-    this.assignQuestionFromRecord(question, question.getValueName(), record, true);
+    this.assignQuestionFromRecord(question, record, true);
   }
-  /* A question takes the record's field name: an empty field leaves it as it is, and the comment comes
+  /* A question takes the record's field under its value name: an empty field leaves it as it is, and the comment comes
      with a value only. The question writes nothing back while it has no data or the item sets values. */
-  protected assignQuestionFromRecord(question: Question, name: string, record: any, withComment: boolean): void {
+  protected assignQuestionFromRecord(question: Question, record: any, withComment: boolean): void {
+    const name = question.getValueName();
     const val = this.getRecordFieldValue(record, name);
     if (Helpers.isValueEmpty(val)) return;
     question.value = val;

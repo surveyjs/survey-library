@@ -275,6 +275,8 @@ export var teluguStrings = {
   modalCancelButtonText: "రద్దు",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "సరిపడు",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "మూసివేయండి",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "శోధించడానికి టైప్ చేయండి...",
   // [Auto-translated] "No data to display"

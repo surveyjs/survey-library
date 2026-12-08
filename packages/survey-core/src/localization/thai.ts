@@ -275,6 +275,8 @@ export var thaiStrings = {
   modalCancelButtonText: "ยกเลิก",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "ใช้",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "ปิด",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "พิมพ์เพื่อค้นหา...",
   // [Auto-translated] "No data to display"

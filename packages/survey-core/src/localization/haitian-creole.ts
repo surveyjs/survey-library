@@ -277,6 +277,8 @@ export var haitianCreoleStrings = {
   modalCancelButtonText: "Anile",
   // "Apply"
   modalApplyButtonText: "Aplike",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Fèmen",
   // "Type to search..."
   filterStringPlaceholder: "Tape pou chèche...",
   // "No data to display"

@@ -5,7 +5,7 @@ import type { ListModel } from "../list";
 import { settings } from "../settings";
 import { focusElement } from "../utils/focus-utils";
 import { getActiveElement } from "../utils/dom-utils";
-import { DynamicDataFieldType, ISortCriterion, SortDirection } from "../dynamic-data/dynamic-data-interfaces";
+import { DataSourceFieldType, ISortCriterion, SortDirection } from "../data-source/data-source-interfaces";
 import { getSortDirectionItems, ISortDirectionItem } from "./records-sort-directions";
 import type { IRecordsSortBarOwner, IRecordsSortField } from "./records-sort-bar";
 
@@ -49,7 +49,7 @@ export function getSortFieldItems(fields: Array<IRecordsSortField>, otherFields:
   return items;
 }
 // The direction list of a level: the item that does not sort (when given), then the two directions of the field's type.
-export function getSortDirectionListItems(owner: IRecordsSortBarOwner, dataType: DynamicDataFieldType, noSortItem?: IAction): Array<IAction> {
+export function getSortDirectionListItems(owner: IRecordsSortBarOwner, dataType: DataSourceFieldType, noSortItem?: IAction): Array<IAction> {
   const items: Array<IAction> = !!noSortItem ? [noSortItem] : [];
   getSortDirectionItems(dataType).forEach((item: ISortDirectionItem): void => {
     items.push({ id: "sv-sort-direction-" + item.direction, title: owner.getLocalizationString(item.locStringName), data: item.direction });

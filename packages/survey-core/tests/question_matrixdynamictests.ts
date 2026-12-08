@@ -18,12 +18,12 @@ import { QuestionTextModel } from "../src/question_text";
 import { SurveyElement } from "../src/survey-element";
 import { Action } from "../src/actions/action";
 import { MatrixDropdownColumn, matrixDropdownColumnTypes } from "../src/question_matrixdropdowncolumn";
-import { QuestionMatrixDropdownRenderedErrorRow, QuestionMatrixDropdownRenderedRow } from "../src/question_matrixdropdownrendered";
+import { QuestionMatrixDropdownRenderedErrorRow, QuestionMatrixDropdownRenderedRow, QuestionMatrixDropdownRenderedTable } from "../src/question_matrixdropdownrendered";
 import { AnimationGroup } from "../src/utils/animation";
 import { setOldTheme } from "./oldTheme";
 import { ProcessValue, ValueGetter } from "../src/conditions/conditionProcessValue";
 import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
-import { ArrayDynamicDataSource } from "../src/dynamic-data/dynamic-data-sources";
+import { ArrayDataSource } from "../src/data-source/data-sources";
 import { describe, test, expect, vi } from "vitest";
 
 // The current sort of a records question, as plain { field, direction } criteria.
@@ -7690,6 +7690,145 @@ describe("Survey_QuestionMatrixDynamic", () => {
     matrix.alternateRows = false;
     expect(alternateRows(), "the stripes are gone").toEqual([false, false, false]);
   });
+  // R/E/D: data, error and detail rows; 1: marked as alternate.
+  const getRenderedRowMarks = (table: QuestionMatrixDropdownRenderedTable): string => table.rows
+    .map(row => (row.isDetailRow ? "D" : row.isErrorsRow ? "E" : "R") + (row.isAlternate ? "1" : "0")).join(" ");
+  // The rendered rows are the table rows: the same items in the same order.
+  const isSameRenderedRows = (table: QuestionMatrixDropdownRenderedTable): boolean =>
+    table.renderedRows.length === table.rows.length && table.renderedRows.every((row, index) => row === table.rows[index]);
+  const createMatrixWithDetailPanel = (errorLocation: string, extra: any = {}): QuestionMatrixDynamicModel => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "matrixdynamic", name: "matrix", rowCount: 5, alternateRows: true, errorLocation: errorLocation,
+        detailPanelMode: "underRow", detailElements: [{ type: "text", name: "detail" }],
+        columns: [{ name: "col1", cellType: "text", isRequired: true }], ...extra
+      }]
+    });
+    return <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+  };
+  test("Building the rendered table marks the alternate rows and updates the rendered rows once", () => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "matrixdynamic", name: "matrix", rowCount: 200, alternateRows: true,
+        columns: [{ name: "col1", cellType: "text" }]
+      }]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+    expect(matrix.visibleRows.length).toBe(200);
+    const proto: any = QuestionMatrixDropdownRenderedTable.prototype;
+    const marksSpy = vi.spyOn(proto, "updateAlternateMarks");
+    const renderedRowsSpy = vi.spyOn(proto, "updateRenderedRows");
+    try {
+      const table = matrix.renderedTable;
+      expect(table.rows.length, "a data row and an error row per row").toBe(400);
+      expect(marksSpy, "the marks are computed once").toHaveBeenCalledTimes(1);
+      expect(renderedRowsSpy, "the rendered rows are updated once").toHaveBeenCalledTimes(1);
+    } finally {
+      marksSpy.mockRestore();
+      renderedRowsSpy.mockRestore();
+    }
+  });
+  test("A built rendered table marks every other data row and its error row", () => {
+    const createMatrix = (alternateRows: boolean): QuestionMatrixDynamicModel => {
+      const survey = new SurveyModel({
+        elements: [{
+          type: "matrixdynamic", name: "matrix", rowCount: 4, alternateRows: alternateRows,
+          columns: [{ name: "col1", cellType: "text" }]
+        }]
+      });
+      return <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+    };
+    const striped = createMatrix(true).renderedTable;
+    expect(getRenderedRowMarks(striped), "stripes on").toBe("E1 R1 E0 R0 E1 R1 E0 R0");
+    striped.rows.filter(row => row.isErrorsRow).forEach(errorRow => {
+      expect(errorRow.isAlternate, "an error row has its data row's mark").toBe((<any>errorRow).pairedDataRow.isAlternate);
+    });
+    expect(isSameRenderedRows(striped), "stripes on: the rendered rows").toBe(true);
+    const plain = createMatrix(false).renderedTable;
+    expect(getRenderedRowMarks(plain), "stripes off").toBe("E0 R0 E0 R0 E0 R0 E0 R0");
+    expect(isSameRenderedRows(plain), "stripes off: the rendered rows").toBe(true);
+  });
+  test("The alternate marks skip the error and detail rows when the table is built", () => {
+    const top = createMatrixWithDetailPanel("top");
+    top.visibleRows[1].showDetailPanel();
+    expect(getRenderedRowMarks(top.renderedTable), "errors on top").toBe("E1 R1 E0 R0 D0 E1 R1 E0 R0 E1 R1");
+    expect(isSameRenderedRows(top.renderedTable), "errors on top: the rendered rows").toBe(true);
+    const bottom = createMatrixWithDetailPanel("bottom");
+    bottom.visibleRows[1].showDetailPanel();
+    expect(getRenderedRowMarks(bottom.renderedTable), "errors at the bottom").toBe("R1 E1 R0 E0 D0 R1 E1 R0 E0 R1 E1");
+    expect(isSameRenderedRows(bottom.renderedTable), "errors at the bottom: the rendered rows").toBe(true);
+  });
+  test("Adding, removing and expanding a row in a built table updates the alternate marks and the rendered rows", () => {
+    const expected = {
+      top: [
+        "E1 R1 E0 R0 D0 E1 R1 E0 R0 E1 R1 E0 R0",
+        "E1 R1 D0 E0 R0 E1 R1 E0 R0 E1 R1",
+        "E1 R1 D0 E0 R0 E1 R1 D0 E0 R0 E1 R1",
+        "E1 R1 E0 R0 E1 R1 D0 E0 R0 E1 R1"
+      ],
+      bottom: [
+        "R1 E1 R0 E0 D0 R1 E1 R0 E0 R1 E1 R0 E0",
+        "R1 E1 D0 R0 E0 R1 E1 R0 E0 R1 E1",
+        "R1 E1 D0 R0 E0 R1 E1 D0 R0 E0 R1 E1",
+        "R1 E1 R0 E0 R1 E1 D0 R0 E0 R1 E1"
+      ]
+    };
+    ["top", "bottom"].forEach(errorLocation => {
+      const matrix = createMatrixWithDetailPanel(errorLocation);
+      matrix.visibleRows[1].showDetailPanel();
+      const table = matrix.renderedTable;
+      const steps = [
+        () => matrix.addRow(),
+        () => matrix.removeRow(0),
+        () => matrix.visibleRows[2].showDetailPanel(),
+        () => matrix.visibleRows[0].hideDetailPanel()
+      ];
+      steps.forEach((step, index) => {
+        step();
+        expect(matrix.renderedTable, errorLocation + ", step " + index + ": the same table").toBe(table);
+        expect(getRenderedRowMarks(table), errorLocation + ", step " + index + ": the marks").toBe(expected[errorLocation][index]);
+        expect(isSameRenderedRows(table), errorLocation + ", step " + index + ": the rendered rows").toBe(true);
+      });
+    });
+  });
+  test("An added or removed row of a built table still goes through the rendered rows animation", async () => {
+    const animationEnabled = settings.animationEnabled;
+    settings.animationEnabled = true;
+    try {
+      const survey = new SurveyModel({
+        elements: [{ type: "matrixdynamic", name: "matrix", rowCount: 3, columns: [{ name: "col1", cellType: "text" }] }]
+      });
+      const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+      const table = matrix.renderedTable;
+      matrix.enableOnElementRerenderedEvent();
+      table.enableOnElementRerenderedEvent();
+      expect(table.animationAllowed, "animations are on").toBe(true);
+      expect(isSameRenderedRows(table), "built: the rendered rows").toBe(true);
+      matrix.addRow();
+      expect(table.renderedRows.length, "an added row enters later").toBe(6);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(isSameRenderedRows(table), "the added row is rendered").toBe(true);
+      matrix.removeRow(0);
+      expect(table.renderedRows.length, "a removed row leaves later").toBe(8);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(isSameRenderedRows(table), "the removed row is gone").toBe(true);
+    } finally {
+      settings.animationEnabled = animationEnabled;
+    }
+  });
+  test("The list layout marks no row as alternate", () => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "matrixdynamic", name: "matrix", rowCount: 5, alternateRows: true,
+        columns: [{ name: "col1", cellType: "text" }]
+      }]
+    });
+    survey.setIsMobile(true);
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+    const table = matrix.renderedTable;
+    expect(getRenderedRowMarks(table)).toBe("R0 R0 R0 R0 R0");
+    expect(isSameRenderedRows(table)).toBe(true);
+  });
 
   test("Errors: matrixdynamic", () => {
     const survey = new SurveyModel({
@@ -10543,7 +10682,7 @@ describe("Survey_QuestionMatrixDynamic", () => {
   });
 });
 
-describe("Survey_QuestionMatrixDynamic: DynamicDataList integration", () => {
+describe("Survey_QuestionMatrixDynamic: DataSourceRecordList integration", () => {
   const createMatrix = (json: any, data?: any): QuestionMatrixDynamicModel => {
     const survey = new SurveyModel({ elements: [Object.assign({ type: "matrixdynamic", name: "matrix" }, json)] });
     if (!!data) {
@@ -11979,7 +12118,7 @@ describe("matrixdynamic: the padded records", () => {
   test("a matrix detached from an assigned source stores its records up to rowCount", () => {
     const survey = createSurvey();
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
-    matrix.dataSource = ArrayDynamicDataSource.fromArray([{ col1: "a" }]);
+    matrix.dataSource = ArrayDataSource.fromArray([{ col1: "a" }]);
     expect(matrix["dataList"].isRemote, "#1").toBe(true);
     matrix.dataSource = undefined;
     matrix.rowCount = ROW_COUNT;
@@ -12126,7 +12265,7 @@ describe("value assigned by a handler during an add or remove", () => {
       throw new Error("handler error");
     });
     const errors: Array<string> = [];
-    survey.onDynamicDataError.add((_, options) => { errors.push(options.operation + ": " + options.error.message); });
+    survey.onDataSourceError.add((_, options) => { errors.push(options.operation + ": " + options.error.message); });
     // A survey handler is not a data source: what it throws is the caller's, as it is without a list.
     expect(() => matrix.removeRow(0), "#1: the exception reaches the caller").toThrow("handler error");
     expect(errors, "#1: and it is not reported as a source error").toEqual([]);
@@ -12468,7 +12607,7 @@ describe("the minimum row count check of a required matrix", () => {
       columns: [{ name: "a", cellType: "text" }] }] });
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
     let arr: Array<any> = [{ a: 1 }];
-    matrix.dataSource = new ArrayDynamicDataSource((): Array<any> => arr, (a: Array<any>): void => { arr = a; });
+    matrix.dataSource = new ArrayDataSource((): Array<any> => arr, (a: Array<any>): void => { arr = a; });
     matrix.visibleRows;
     expect(errorsOf(matrix), "#1").toEqual([]);
     expect(matrix.canRemoveRows, "#2: the removal is still gated").toBe(false);
@@ -12809,5 +12948,27 @@ describe("Dynamic Matrix: the plain data of an other answer is the stored answer
   });
   test("without the expression the plain value is the same", () => {
     expect(create(false).matrix.getPlainData().value).toEqual(create(true).matrix.getPlainData().value);
+  });
+});
+describe("Rows created inside a conditions pass run their cell conditions", () => {
+  test("rowCountExpression adds rows on a value change that their cell conditions do not read", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "text", name: "n" },
+        { type: "matrixdynamic", name: "m", rowCount: 0, rowCountExpression: "{n}", columns: [
+          { name: "c1", cellType: "text", enableIf: "{x} = 2" },
+          { name: "c2", cellType: "text", requiredIf: "{x} = 1" }
+        ] }
+      ]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    expect(matrix.visibleRows.length, "no rows at the start").toBe(0);
+    survey.setValue("x", 1);
+    survey.setValue("n", 2);
+    const rows = matrix.visibleRows;
+    expect(rows.length, "rowCount").toBe(2);
+    expect(rows.map(row => row.getQuestionByColumnName("c1").isReadOnly), "c1 is read-only").toEqual([true, true]);
+    expect(rows.map(row => row.getQuestionByColumnName("c2").isRequired), "c2 is required").toEqual([true, true]);
   });
 });

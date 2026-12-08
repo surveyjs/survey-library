@@ -61,7 +61,7 @@ describe("FilterModal: the buffer", () => {
   test("apply() of a dialog that is already closed writes nothing", () => {
     const q = control();
     const modal = q.createFilterModal();
-    modal.togglePreset(q.getPresetByName("adults"));
+    modal.togglePreset(q.getPreset("adults"));
     modal.dispose();
     expect(() => modal.apply(), "#1").not.toThrow();
     expect(q.selectedPreset, "#2").toBe("");

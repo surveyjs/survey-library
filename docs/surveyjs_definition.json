@@ -5277,6 +5277,9 @@
         },
         "includeIntoResult": {
           "type": "boolean"
+        },
+        "calculateOnComplete": {
+          "type": "boolean"
         }
       },
       "required": [

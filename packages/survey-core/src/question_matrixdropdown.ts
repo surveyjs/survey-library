@@ -10,19 +10,21 @@ import { property } from "./decorators";
 import { ItemValue } from "./itemvalue";
 import { QuestionFactory } from "./questionfactory";
 import { QuestionValueType, IVerifyDataContext } from "./question";
+import { ISurveyImpl } from "./base-interfaces";
 import { LocalizableString } from "./localizablestring";
 import { HashTable, Helpers } from "./helpers";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { ArrayChanges, Base } from "./base";
 import { QuestionMatrixDropdownRenderedTable } from "./question_matrixdropdownrendered";
-import { QuestionRecordItem, IDynamicDataRecordUniqueness, getRecordFieldValueConverter } from "./question_records";
-import { IRowsChange, RowsDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
-import { IDynamicDataRecordCondition } from "./dynamic-data/dynamic-data-record-visibility";
-import { IDynamicDataField } from "./dynamic-data/dynamic-data-interfaces";
-import { IDynamicDataFilterField } from "./dynamic-data/dynamic-data-filter-fields";
+import { QuestionRecordItem, IDataSourceRecordUniqueness, getRecordFieldValueConverter } from "./question_records";
+import { IRowsChange, RowsDataSource } from "./data-source/data-sources";
+import { IDataSourceRecordCondition } from "./data-source/data-source-record-visibility";
+import { IDataSourceField } from "./data-source/data-source-interfaces";
+import { IDataSourceFilterField } from "./data-source/data-source-filter-fields";
 import { settings } from "./settings";
 import { ItemsByNameIndex } from "./utils/items-by-name-index";
+import { MatrixRowOrder } from "./matrix-row-order";
 
 export class MatrixDropdownValueGetterContext extends ValueGetterContextCore {
   // hasRowName, findRow: the question's lookups by row name, which it keeps private.
@@ -151,6 +153,9 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     if (name === "hideIfRowsEmpty") {
       this.updateVisibilityBasedOnRows();
     }
+    if (name === "rowOrder") {
+      this.rowOrderHelper.rowOrderChanged();
+    }
   }
   public itemValuePropertyChanged(item: ItemValue, name: string, oldValue: any, newValue: any): void {
     // Reset before super: it fires onItemValuePropertyChanged, and a listener may look up the renamed row.
@@ -176,10 +181,11 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
      rows are records, composing them from the keyed answer, the write back by key and where the
      records go when the rows change. It is the list's default source. Created on first use: the base
      constructor assigns the rows before the fields of this class are initialized. */
-  private rowsSourceValue: RowsDynamicDataSource<ItemValue>;
-  private get rowsSource(): RowsDynamicDataSource<ItemValue> {
+  private rowsSourceValue: RowsDataSource<ItemValue>;
+  private get rowsSource(): RowsDataSource<ItemValue> {
     if (!this.rowsSourceValue) {
-      this.rowsSourceValue = new RowsDynamicDataSource<ItemValue>((): Array<ItemValue> => this.rows,
+      // The records are the rows in rowOrder; rows keep the order they were written in (toJSON).
+      this.rowsSourceValue = new RowsDataSource<ItemValue>((): Array<ItemValue> => this.sortVisibleRows(this.rows.slice()),
         (): any => this.getStoredRecords(), (newValue: any, changedIndexes: Array<number>): void => { this.storeRowsValue(newValue, changedIndexes); });
       /* A touched row follows its row name; a removed row leaves the touched set. Without a list the
          states kept for nested paged questions follow as well (followRemappedRecords creates nothing). */
@@ -189,7 +195,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     }
     return this.rowsSourceValue;
   }
-  protected createRecordsSource(): RowsDynamicDataSource<ItemValue> {
+  protected createRecordsSource(): RowsDataSource<ItemValue> {
     return this.rowsSource;
   }
   /* The lookups by row name: is a name a rows item (any order), and which visible row answers it (the
@@ -235,17 +241,17 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
      stores - item, rowName and rowValue are the row value, rowTitle its text, under the names the row
      context answers in rowsVisibleIf. A virtual field wins over a column or a detail question of the same
      value name, as the row context does: its name sorts and filters by the row, not by its own value. */
-  protected getFields(): Array<IDynamicDataField> {
+  protected getFields(): Array<IDataSourceField> {
     const vars = settings.expressionVariables;
     const readItem = (index: number): ItemValue => this.getRecordItems()[index];
-    const virtualFields: Array<IDynamicDataField> = [vars.item, vars.rowName, vars.rowValue].map((name: string): IDynamicDataField => ({
+    const virtualFields: Array<IDataSourceField> = [vars.item, vars.rowName, vars.rowValue].map((name: string): IDataSourceField => ({
       name: name, dataType: "any", getValue: (record: any, index: number): any => { const item = readItem(index); return !!item ? item.value : undefined; }
     }));
     virtualFields.push({
       name: vars.rowTitle, dataType: "string", getValue: (record: any, index: number): any => { const item = readItem(index); return !!item ? item.text : undefined; }
     });
-    const names = virtualFields.map((field: IDynamicDataField): string => field.name);
-    return super.getFields().filter((field: IDynamicDataField): boolean => names.indexOf(field.name) < 0).concat(virtualFields);
+    const names = virtualFields.map((field: IDataSourceField): string => field.name);
+    return super.getFields().filter((field: IDataSourceField): boolean => names.indexOf(field.name) < 0).concat(virtualFields);
   }
   // The rows the records are, every rows item: the AI of a Filter Control lists them.
   public getFilterRows(): Array<{ value: any, text: string }> {
@@ -253,10 +259,10 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
   }
   // A column getFields leaves out for a row field of the same name is not a filter field either: a
   // filter by it would read the row, not the cell. The row fields themselves are not offered.
-  public getFilterFields(): Array<IDynamicDataFilterField> {
-    const rowFields = this.getFields().filter((field: IDynamicDataField): boolean => !!field.getValue)
-      .map((field: IDynamicDataField): string => field.name);
-    return super.getFilterFields().filter((field: IDynamicDataFilterField): boolean => rowFields.indexOf(field.valueName.split(".")[0]) < 0);
+  public getFilterFields(): Array<IDataSourceFilterField> {
+    const rowFields = this.getFields().filter((field: IDataSourceField): boolean => !!field.getValue)
+      .map((field: IDataSourceField): string => field.name);
+    return super.getFilterFields().filter((field: IDataSourceFilterField): boolean => rowFields.indexOf(field.valueName.split(".")[0]) < 0);
   }
   // The rows items of the records, in record order.
   protected getRecordItems(): Array<ItemValue> {
@@ -266,10 +272,10 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     return new MatrixDropdownRecordGetterContext((): Array<ItemValue> => this.getRecordItems(), item);
   }
   // Under paging a record is visible when its row's visibleIf passes and the row is visible, besides rowsVisibleIf.
-  protected getRecordConditionReader(): (index: number) => IDynamicDataRecordCondition {
+  protected getRecordConditionReader(): (index: number) => IDataSourceRecordCondition {
     const items = this.getRecordItems();
     if (!items.some((item: ItemValue): boolean => !!item.visibleIf || !item.isVisible)) return undefined;
-    return (index: number): IDynamicDataRecordCondition => {
+    return (index: number): IDataSourceRecordCondition => {
       const item = items[index];
       return !item ? undefined : { visible: item.isVisible, expression: item.visibleIf };
     };
@@ -339,12 +345,26 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     const itemsToAdd = arrayChanges.itemsToAdd || [];
     const deleteCount = arrayChanges.deleteCount || 0;
     if (itemsToAdd.length === 1 && deleteCount === 0) {
-      return this.tryAddSingleRow(<ItemValue>itemsToAdd[0], change.getAddedIndexes());
+      const added = change.getAddedIndexes();
+      return added.length === 1 && this.isShiftAround(change, added[0], 1) && this.tryAddSingleRow(<ItemValue>itemsToAdd[0], added);
     }
     if (itemsToAdd.length === 0 && deleteCount === 1) {
-      return this.tryRemoveSingleRow(change.getRemovedIndexes());
+      const removed = change.getRemovedIndexes();
+      return removed.length === 1 && this.isShiftAround(change, removed[0], -1) && this.tryRemoveSingleRow(removed);
     }
     return false;
+  }
+  /* The built rows stay where they are, so a single row is spliced in only when every other record keeps
+     its place around it (index: the added record, new index, or the removed one, old index). A reorder of
+     the others - rowOrder "random" orders the new rows anew - rebuilds the matrix. */
+  private isShiftAround(change: IRowsChange, index: number, delta: number): boolean {
+    const remap = change.getRemap();
+    const oldCount = this.rowsSource.recordCount - delta;
+    for (let i = 0; i < oldCount; i++) {
+      if (delta < 0 && i === index) continue;
+      if (remap(i) !== (i < index ? i : i + delta)) return false;
+    }
+    return true;
   }
   // The source knows the new rows already (rowsChanged runs first): the record index is the item's place among them.
   private tryAddSingleRow(item: ItemValue, addedIndexes: Array<number>): boolean {
@@ -539,7 +559,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     return true;
   }
   // Only rows in the view take part, as only they are checked without paging.
-  protected getRecordUniqueness(): IDynamicDataRecordUniqueness {
+  protected getRecordUniqueness(): IDataSourceRecordUniqueness {
     const res = super.getRecordUniqueness();
     res.includeFilteredOut = false;
     return res;
@@ -662,29 +682,45 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
    */
   @property({ isLowerCase: true }) rowOrder: string;
 
-  protected sortVisibleRows(array: Array<MatrixDropdownRowModel>): Array<MatrixDropdownRowModel> {
-    if (!!this.survey && this.survey.isDesignMode) return array;
-    if (this.rowOrder.toLowerCase() === "random") return Helpers.randomizeArray<MatrixDropdownRowModel>(array, this.randomSeed);
-    return array;
+  // Created on first use, as the rows source.
+  private rowOrderHelperValue: MatrixRowOrder;
+  private get rowOrderHelper(): MatrixRowOrder {
+    if (!this.rowOrderHelperValue) {
+      this.rowOrderHelperValue = new MatrixRowOrder(this, (): void => this.reorderRecords());
+    }
+    return this.rowOrderHelperValue;
+  }
+  // array: a copy of the rows items (ItemValue). Typed any: an override typed with the row model still compiles.
+  protected sortVisibleRows(array: Array<any>): Array<any> {
+    return this.rowOrderHelper.sort(array);
   }
 
-  // The rows are reordered in place, which an assignment of the same array may not announce: the
-  // records follow explicitly.
+  // The rows were refilled while loading, which announces nothing: the records follow explicitly.
   endLoadingFromJson(): void {
-    // The rows were refilled while loading, which announces nothing. A lookup that ends the load sees them.
+    // A lookup that ends the load sees the refilled rows.
     this.rowItemsByNameIndex?.reset();
     super.endLoadingFromJson();
-    this.rows = this.sortVisibleRows(this.rows);
     this.rowsSource.rowsChanged();
   }
-
-  public randomSeedChanged(): void {
-    if (this.rowOrder.toLowerCase() !== "random") return;
-    this.rows = this.sortVisibleRows(this.rows);
+  // The records and the built rows follow a new order. A source not created yet reads the order when it is.
+  private reorderRecords(): void {
+    if (!this.rowsSourceValue) return;
     this.rowsSource.rowsChanged();
     this.clearGeneratedRows();
     this.resetRenderedTable();
+  }
+  public randomSeedChanged(): void {
+    this.rowOrderHelper.randomInputsChanged();
     super.randomSeedChanged();
+  }
+  public setSurveyImpl(value: ISurveyImpl, isLight?: boolean): void {
+    const oldSurvey = this.survey;
+    super.setSurveyImpl(value, isLight);
+    this.rowOrderHelper.surveyChanged(oldSurvey);
+  }
+  public onDesignModeChanged(): void {
+    super.onDesignModeChanged();
+    this.rowOrderHelper.randomInputsChanged();
   }
 }
 

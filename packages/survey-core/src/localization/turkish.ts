@@ -275,6 +275,8 @@ export var turkishSurveyStrings = {
   modalCancelButtonText: "İptal",
   // "Apply"
   modalApplyButtonText: "Uygula",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Kapat",
   // "Type to search..."
   filterStringPlaceholder: "Aramak için yazın...",
   // "No data to display"

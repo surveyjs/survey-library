@@ -2105,6 +2105,43 @@ frameworks.forEach((framework) => {
 });
 
 frameworks.forEach((framework) => {
+  test.describe(`${framework} ${title} horizontalScroll`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto(`${url}${framework}`);
+      await page.setViewportSize({ width: 800, height: 900 });
+    });
+
+    const scrollJson = (columnCount: number) => ({
+      showNavigationButtons: false,
+      elements: [{
+        type: "matrixdynamic",
+        name: "matrix",
+        rowCount: 2,
+        horizontalScroll: true,
+        columns: Array.from({ length: columnCount }, (_, i) => ({ name: `col${i + 1}`, cellType: "text" }))
+      }]
+    });
+    const scrollState = (el: HTMLElement) => ({ overflowX: getComputedStyle(el).overflowX, scrolls: el.scrollWidth > el.clientWidth });
+
+    test("a narrow table reserves no horizontal scrollbar, Bug#12464", async ({ page }) => {
+      await initSurvey(page, framework, scrollJson(2));
+      const question = page.locator(".sd-question--scroll");
+      await expect(question).toBeVisible();
+      expect(await question.evaluate(scrollState)).toEqual({ overflowX: "auto", scrolls: false });
+      expect(await page.locator(".sd-table-wrapper").evaluate(scrollState)).toEqual({ overflowX: "auto", scrolls: false });
+    });
+
+    test("a wide table gets one horizontal scroller, Bug#12464", async ({ page }) => {
+      await initSurvey(page, framework, scrollJson(12));
+      const question = page.locator(".sd-question--scroll");
+      await expect(question).toBeVisible();
+      expect(await question.evaluate(scrollState)).toEqual({ overflowX: "auto", scrolls: false });
+      expect(await page.locator(".sd-table-wrapper").evaluate(scrollState)).toEqual({ overflowX: "auto", scrolls: true });
+    });
+  });
+});
+
+frameworks.forEach((framework) => {
   test.describe(`${framework} ${title} loading overlay`, () => {
     test.beforeEach(async ({ page }) => {
       await page.goto(`${url}${framework}`);

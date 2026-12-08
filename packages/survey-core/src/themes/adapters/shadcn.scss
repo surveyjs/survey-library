@@ -103,8 +103,8 @@
   --sjs2-layout-component-action-large-label-padding-vertical: 0;
   --sjs2-border-effect-component-action-large-default: 0px 0px 0px 0px transparent;
 
-  --sjs2-typography-line-height-component-action-large-content: var(--text-sm--line-height);
-  --sjs2-typography-font-weight-component-action-large-content: var(--font-weight-medium);
+  --sjs2-typography-line-height-component-action-large-content: var(--text-sm--line-height, calc(1.25 / 0.875));
+  --sjs2-typography-font-weight-component-action-large-content: var(--font-weight-medium, 500);
 
   /* primary buttons (variant=default: bg-primary text-primary-foreground) */
   --sjs2-color-component-action-brand-primary-default-label: var(--primary-foreground);
@@ -160,7 +160,7 @@
   --sjs2-border-effect-component-action-brand-secondary-disabled: 0 0 0 0 transparent;
 
   /* secondary buttons */
-  --sjs2-color-component-action-neutral-secondary-default-bg: --secondary;
+  --sjs2-color-component-action-neutral-secondary-default-bg: var(--secondary);
   --sjs2-color-component-action-neutral-secondary-default-icon: var(--secondary-foreground);
   --sjs2-color-component-action-neutral-secondary-default-label: var(--secondary-foreground);
 
@@ -201,7 +201,7 @@
   --sjs2-layout-component-input-medium-label-padding-vertical: calc(var(--spacing) * 2);
   --sjs2-color-component-input-default-value: var(--foreground);
   --sjs2-color-component-input-default-placeholder: var(--muted-foreground);
-  --sjs2-typography-line-height-component-input-content: var(--text-sm--line-height);
+  --sjs2-typography-line-height-component-input-content: var(--text-sm--line-height, calc(1.25 / 0.875));
 
   /* error message */
   --sjs2-color-component-message-error-bg: initial;
@@ -224,7 +224,7 @@
   --sjs2-layout-component-labeled-item-box-gap-horizontal: calc(var(--spacing) * 3);
   --sjs2-layout-component-labeled-group-box-gap-vertical: calc(var(--spacing) * 3);
   --sjs2-layout-component-labeled-group-box-padding-vertical: 0;
-  --sjs2-typography-font-weight-component-label-content: var(--font-weight-medium);
+  --sjs2-typography-font-weight-component-label-content: var(--font-weight-medium, 500);
   --sjs2-typography-line-height-component-label-content: 1;
   --sjs2-color-component-label-default-text: var(--foreground);
 
@@ -333,17 +333,20 @@
   --sjs2-radius-component-drop: var(--radius);
   --sjs2-radius-component-panel: var(--radius);
 
+  /* Tailwind v4 emits --text-*, --font-weight-* and --leading-* only when a utility uses them.
+     Fallbacks are the default theme values, so a missing token keeps its size instead of
+     inheriting the body font. A host override applies when that variable is emitted. */
   --sjs2-typography-font-family-text: var(--default-font-family);
-  --sjs2-typography-font-size-large: var(--text-lg);
-  --sjs2-typography-font-size-default: var(--text-sm);
-  --sjs2-typography-line-height-default: calc(var(--leading-normal) * 1em);
-  --sjs2-typography-line-height-large: calc(var(--text-lg--line-height) * 1em);
-  --sjs2-typography-line-height-component-question-title: calc(var(--leading-snug) * 1em);
-  --sjs2-typography-font-weight-component-question-title: var(--font-weight-medium);
+  --sjs2-typography-font-size-large: var(--text-lg, 1.125rem);
+  --sjs2-typography-font-size-default: var(--text-sm, 0.875rem);
+  --sjs2-typography-line-height-default: calc(var(--leading-normal, 1.5) * 1em);
+  --sjs2-typography-line-height-large: calc(var(--text-lg--line-height, calc(1.75 / 1.125)) * 1em);
+  --sjs2-typography-line-height-component-question-title: calc(var(--leading-snug, 1.375) * 1em);
+  --sjs2-typography-font-weight-component-question-title: var(--font-weight-medium, 500);
 
-  --sjs2-typography-font-size-component-page-title: var(--text-2xl);
+  --sjs2-typography-font-size-component-page-title: var(--text-2xl, 1.5rem);
   --sjs2-typography-line-height-component-page-title: 1;
-  --sjs2-typography-font-size-component-survey-header-title: var(--text-2xl);
+  --sjs2-typography-font-size-component-survey-header-title: var(--text-2xl, 1.5rem);
   --sjs2-typography-line-height-component-survey-header-title: 1;
   --sjs2-typography-font-size-component-survey-header-description: 1em;
 
@@ -376,9 +379,9 @@
   --sjs2-border-effect-component-panel-default:
     var(--sjs2-shadcn-card-ring) var(--sjs2-color-component-panel-default-border), var(--sjs2-shadcn-card-shadow);
 
-  --sjs2-typography-font-size-component-panel-title: var(--text-base);
-  --sjs2-typography-line-height-component-panel-title: var(--text-base--line-height);
-  --sjs2-typography-font-weight-component-panel-title: var(--font-weight-medium);
+  --sjs2-typography-font-size-component-panel-title: var(--text-base, 1rem);
+  --sjs2-typography-line-height-component-panel-title: var(--text-base--line-height, calc(1.5 / 1));
+  --sjs2-typography-font-weight-component-panel-title: var(--font-weight-medium, 500);
 
   /* <Card> is py-(--card-spacing) with gap-(--card-spacing) between its slots, so the card's
      own vertical padding is folded into the first and the last slot and the box gap keeps the
@@ -592,9 +595,9 @@
 }
 
 .sd-error__item {
-  font-weight: var(--font-weight-normal);
-  font-size: var(--text-sm);
-  line-height: var(--tw-leading, var(--text-sm--line-height));
+  font-weight: var(--font-weight-normal, 400);
+  font-size: var(--text-sm, 0.875rem);
+  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
 }
 .sd-question--boolean .sd-error__item {
   padding-left: calc(
@@ -674,9 +677,9 @@
 
 .sd-tagbox-item__text {
   padding: 0;
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--tw-leading, var(--text-xs--line-height));
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: var(--font-weight-medium, 500);
+  line-height: var(--tw-leading, var(--text-xs--line-height, calc(1 / 0.75)));
 }
 
 .sd-tagbox-item__clean {
@@ -826,7 +829,7 @@
 }
 
 .sd-table > tbody > tr:hover {
-  background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+  --sjs2-color-component-matrix-row-background: color-mix(in oklab, var(--muted) 50%, transparent);
 }
 
 .sd-table__cell--actions:not(.sd-table__cell--vertical):last-child .sd-action-bar {

@@ -65,7 +65,7 @@ describe("FilterModal: Search in Filters", () => {
   test("the presets show by their titles; Add New and Edit Selected hide while it looks", () => {
     const q = control({ allowAddPresets: true, allowEditPresets: true });
     const modal = q.createFilterModal();
-    modal.togglePreset(q.getPresetByName("cheap"));
+    modal.togglePreset(q.getPreset("cheap"));
     expect(shownPresets(modal), "#1").toEqual(["sv-filter-modal-preset-cheap", "sv-filter-modal-preset-low", "sv-filter-modal-add-preset", "sv-filter-modal-edit-preset"]);
     modal.filterText = "beverage";
     expect([shownPresets(modal), shownFields(modal), renderedCategories(modal)], "#2")
@@ -100,9 +100,9 @@ describe("FilterModal: Search in Filters", () => {
     const modal = q.createFilterModal();
     modal.filterText = "dairy";
     modal.editor.survey.getQuestionByName("f2_value").value = 5;
-    modal.togglePreset(q.getPresetByName("cheap"));
+    modal.togglePreset(q.getPreset("cheap"));
     expect([shownFields(modal), renderedCategories(modal)], "#1").toEqual([["Category"], ["Dairy Products"]]);
-    modal.togglePreset(q.getPresetByName("cheap"));
+    modal.togglePreset(q.getPreset("cheap"));
     modal.filterText = "";
     modal.editor.survey.getQuestionByName("f2_operator").value = "less";
     modal.editor.survey.getQuestionByName("f2_value").value = 7;

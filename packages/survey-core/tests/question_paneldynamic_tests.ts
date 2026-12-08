@@ -10112,7 +10112,7 @@ describe("Survey_QuestionPanelDynamic", () => {
   });
 });
 
-describe("DynamicDataList integration", () => {
+describe("DataSourceRecordList integration", () => {
   const createQuestion = (panelCount: number = 0): QuestionPanelDynamicModel => {
     const survey = new SurveyModel({
       elements: [
@@ -12207,4 +12207,85 @@ describe("Question Panel Dynamic: onUpdatePanelCssClasses follows the record", (
     question.updateElementCss(true);
     expect(containerCss(question).map((css) => has(css, "selected")), "#2").toEqual([false, true]);
   });
+});
+describe("Panels created inside a conditions pass run their conditions", () => {
+  const templateElements = [
+    { type: "text", name: "t", visibleIf: "{x} = 2" },
+    { type: "text", name: "u", enableIf: "{x} = 2" },
+    { type: "text", name: "r", requiredIf: "{x} = 1" },
+    { type: "panel", name: "p", visibleIf: "{x} = 2", elements: [{ type: "text", name: "pq" }] }
+  ];
+  const getState = (dp: QuestionPanelDynamicModel): Array<any> => dp.panels.map(panel => ({
+    t: panel.getQuestionByName("t").isVisible,
+    u: panel.getQuestionByName("u").isReadOnly,
+    r: panel.getQuestionByName("r").isRequired,
+    p: panel.getElementByName("p").isVisible
+  }));
+  const expected = { t: false, u: true, r: true, p: false };
+  test("panelCountExpression adds panels on a value change that their conditions do not read", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "text", name: "n" },
+        { type: "paneldynamic", name: "dp", panelCountExpression: "{n}", templateElements: templateElements }
+      ]
+    });
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    survey.setValue("x", 1);
+    survey.setValue("n", 2);
+    expect(dp.panelCount, "panelCount").toBe(2);
+    expect(getState(dp), "the new panels").toEqual([expected, expected]);
+    survey.setValue("n", 3);
+    expect(getState(dp), "a panel added later").toEqual([expected, expected, expected]);
+    survey.setValue("x", 2);
+    expect(getState(dp)[2], "x = 2").toEqual({ t: true, u: false, r: false, p: true });
+  });
+  test("panelCountExpression reads a value calculated after the dynamic panel, on survey.data", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "text", name: "n" },
+        { type: "paneldynamic", name: "dp", panelCountExpression: "{cnt}", templateElements: templateElements },
+        { type: "expression", name: "cnt", expression: "{n}" }
+      ]
+    });
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    survey.data = { x: 1, n: 2 };
+    expect(dp.panelCount, "panelCount").toBe(2);
+    expect(getState(dp), "the new panels").toEqual([expected, expected]);
+  });
+  test("templateVisibleIf runs for panels added by panelCountExpression on a value change", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "text", name: "n" },
+        { type: "paneldynamic", name: "dp", panelCountExpression: "{n}", templateVisibleIf: "{x} = 2",
+          templateElements: [{ type: "text", name: "t" }] }
+      ]
+    });
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    survey.setValue("x", 1);
+    survey.setValue("n", 2);
+    expect(dp.panels.map(panel => panel.isVisible), "the new panels").toEqual([false, false]);
+  });
+});
+test("questionPerPage: Next shows the carousel panel with an error, Bug#12459", () => {
+  const survey = new SurveyModel({
+    questionsOnPageMode: "questionPerPage",
+    elements: [
+      { type: "paneldynamic", name: "panel1", displayMode: "carousel", panelCount: 3,
+        templateElements: [{ type: "text", name: "q1", isRequired: true }] },
+      { type: "text", name: "q2" }
+    ]
+  });
+  const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("panel1");
+  expect(survey.currentSingleElement, "#1").toBe(panel);
+  panel.panels[0].getQuestionByName("q1").value = "a";
+  expect(panel.currentIndex, "#2").toBe(0);
+  expect(survey.performNext(), "#3").toBe(false);
+  expect(survey.currentSingleElement, "#4").toBe(panel);
+  expect(panel.currentIndex, "#5: the panel with the error is shown").toBe(1);
+  panel.panels[1].getQuestionByName("q1").value = "b";
+  expect(survey.performNext(), "#6").toBe(false);
+  expect(panel.currentIndex, "#7").toBe(2);
 });

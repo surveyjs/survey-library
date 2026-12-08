@@ -82,6 +82,20 @@ describe("property/invalid-value - numbers outside their range", () => {
       elements: [{ type: "matrixdynamic", name: "m1", columns: [{ name: "c1" }], rowCount: 3 }],
     })).toHaveLength(0);
   });
+  test("a dynamic panel's panelCount above 10 is clean, Bug#12504", () => {
+    // the runtime caps panelCount at maxPanelCount (100 by default), not at 10
+    expect(byRule({
+      elements: [{ type: "paneldynamic", name: "q1", templateElements: [{ type: "text", name: "q2" }], panelCount: 12 }],
+    })).toHaveLength(0);
+  });
+  test("a negative panelCount is flagged, Bug#12504", () => {
+    const findings = byRule({
+      elements: [{ type: "paneldynamic", name: "q1", templateElements: [{ type: "text", name: "q2" }], panelCount: -1 }],
+    });
+    expect(findings).toHaveLength(1);
+    expect(findings[0].reason).toBe("outOfRange");
+    expect(findings[0].messageData.min).toBe(0);
+  });
 });
 
 describe("property/invalid-value - a valueName that is read as a path", () => {

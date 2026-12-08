@@ -275,6 +275,8 @@ export var serbianStrings = {
   modalCancelButtonText: "Otkaži",
   // "Apply"
   modalApplyButtonText: "Primeni",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zatvori",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Otkucajte da biste pretražili...",
   // [Auto-translated] "No data to display"

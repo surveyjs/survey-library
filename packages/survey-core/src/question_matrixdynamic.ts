@@ -29,9 +29,9 @@ import { Base } from "./base";
 import { MatrixDropdownBaseSingleInputBehavior } from "./question_matrixdropdownbase";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import { IRecordRemoval, IRecordTarget, QuestionRecordItem, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf, addRecordGetter } from "./question_records";
-import { DynamicDataSourceMethod, IDynamicDataSource } from "./dynamic-data/dynamic-data-interfaces";
-import { ArrayDynamicDataSource, IArrayDynamicDataSourceOptions } from "./dynamic-data/dynamic-data-sources";
-import { isRecordEmpty } from "./dynamic-data/dynamic-data-records";
+import { DataSourceMethod, IDataSource } from "./data-source/data-source-interfaces";
+import { ArrayDataSource, IArrayDataSourceOptions } from "./data-source/data-sources";
+import { isRecordEmpty } from "./data-source/data-source-records";
 import { ValueScope } from "./utils/scope";
 
 export class MatrixDynamicValueGetterContext extends QuestionRecordsValueGetterContext {
@@ -125,15 +125,43 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       this.resetRenderedTable();
     }
   }
-  /* A data source that supplies the matrix records (IDynamicDataSource): the matrix reads them from it,
-     a page at a time when it pages, and pushes every cell edit, row insertion and row deletion to it.
-     Not serialized - a data source is code, not survey JSON. undefined goes back to question.value.
-     Declared here and in the Dynamic Panel, not in QuestionRecordsModel: the Multi-Select Matrix shares
-     the base and has no data source. The body is the shared one (getDataSource / setDataSource). */
-  public get dataSource(): IDynamicDataSource {
+  /**
+   * Specifies the data source that supplies rows for this Dynamic Matrix.
+   *
+   * Each record represents one row. The matrix sends cell edits, row additions, and row deletions to the source when it supports those operations. The records stay in your database and are not included in [`survey.data`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#data).
+   *
+   * Assign `dataSource` in JavaScript code using dot notation. The following code connects a Dynamic Matrix named `orders` to an API that returns `{ items, total }`. The API accepts a zero-based `offset` and an optional `limit`. When `limit` is omitted, it returns all remaining orders.
+   *
+   * ```js
+   * const orders = survey.getQuestionByName("orders");
+   *
+   * orders.pageSize = 25;
+   * orders.dataSource = {
+   *   capabilities: { paging: true },
+   *
+   *   async read({ skip, take }) {
+   *     const params = new URLSearchParams({ offset: String(skip) });
+   *     if (take > 0) {
+   *       params.set("limit", String(take));
+   *     }
+   *
+   *     const response = await fetch(`/api/orders?${params}`);
+   *     if (!response.ok) {
+   *       throw new Error(`Could not load orders (${response.status}).`);
+   *     }
+   *
+   *     const { items, total } = await response.json();
+   *     return { records: items, total };
+   *   }
+   * };
+   * ```
+   *
+   * [`IDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idatasource)
+   */
+  public get dataSource(): IDataSource {
     return this.getDataSource();
   }
-  public set dataSource(val: IDynamicDataSource) {
+  public set dataSource(val: IDataSource) {
     this.setDataSource(val);
   }
   // The cells read isMatrixReadOnly() through their readOnlyCallback and need the reactive refresh
@@ -147,12 +175,12 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     return this.refreshSource();
   }
   // The respondent adds, removes and reorders the rows: an array source, not the matrix base's rows source.
-  protected createRecordsSource(): ArrayDynamicDataSource {
+  protected createRecordsSource(): ArrayDataSource {
     return this.createArrayRecordsSource();
   }
   // The narrowing holds: createRecordsSource above returns createArrayRecordsSource().
-  private get arrayRecordsSource(): ArrayDynamicDataSource {
-    return <ArrayDynamicDataSource>this.recordsSource;
+  private get arrayRecordsSource(): ArrayDataSource {
+    return <ArrayDataSource>this.recordsSource;
   }
   /* A move does not carry the row objects (moveRowByIndex): they stay where they are and take the
      reordered records, so each row names the record its position holds now, not the record it held
@@ -198,14 +226,14 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
      value, as createNewValue() pads it. The padding is virtual - it reaches question.value only when a
      write materializes it - and the array is never truncated: the rowCount setter needs the records
      beyond the new rowCount in order to remove them through the list. */
-  protected getRecordsSourceOptions(): IArrayDynamicDataSourceOptions {
+  protected getRecordsSourceOptions(): IArrayDataSourceOptions {
     const res = super.getRecordsSourceOptions();
     res.getMinCount = (): number => this.rowCount;
     res.getDefaultRecord = (): any => this.getDefaultRowValue(false) || {};
     return res;
   }
   // The write rules are the matrix's: a removal's count-down, and the value shape of each kind of write.
-  protected setListRecords(records: Array<any>, operations: Array<DynamicDataSourceMethod>): void {
+  protected setListRecords(records: Array<any>, operations: Array<DataSourceMethod>): void {
     // A removal whose count-down waits for the store (removeStoredRecord): the padding stays virtual.
     if ((operations || []).indexOf("remove") > -1) {
       const length = this.takeRowCountDown();
@@ -228,10 +256,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
      empty and keeps minRowCount empty records instead; a row the matrix removes itself drops such a
      value and keeps no empty records; an insert, a move and the records a lower rowCount cuts off are
      stored as they are. operations: the writes the default source made, one or every write of a batch
-     (ArrayDynamicDataSource.write and batch, the only callers). */
-  private normalizeRecords(records: Array<any>, operations: Array<DynamicDataSourceMethod>): any {
+     (ArrayDataSource.write and batch, the only callers). */
+  private normalizeRecords(records: Array<any>, operations: Array<DataSourceMethod>): any {
     const res = Array.isArray(records) ? records : [];
-    const isOnly = (operation: DynamicDataSourceMethod): boolean => operations.every((op: DynamicDataSourceMethod): boolean => op === operation);
+    const isOnly = (operation: DataSourceMethod): boolean => operations.every((op: DataSourceMethod): boolean => op === operation);
     if (isOnly("update")) return this.correctValueForMinMaxRows(res);
     return res;
   }
@@ -454,8 +482,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   private updateDefaultRowValue(column: MatrixDropdownColumn): void {
     let val = this.defaultRowValue;
     if (!!val) {
-      if (column.cellType === "file" && val[column.name]) {
-        delete val[column.name];
+      // defaultRowValue is keyed as a record: by the column's valueName, else the column name.
+      const key = column.sortField;
+      if (column.cellType === "file" && val[key]) {
+        delete val[key];
         if (Object.keys(val).length === 0) {
           val = undefined;
         }
@@ -1096,13 +1126,14 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     }
     return row;
   }
-  // The record a new row starts with, null when nothing applies.
+  /* The record a new row starts with, null when nothing applies. A column default goes under the key its
+     cell writes (the valueName, else the column name), as defaultRowValue is keyed. */
   private getDefaultRowValue(isRowAdded: boolean): any {
     /* The local add runs after rowCount was already grown, so the count before the add is rowCount - 1; the
        remote add builds the record before the insert. */
     const copyFrom = isRowAdded && this.copyDefaultValueFromLastEntry ? this.getLastEntryRecord(this.rowCount - 1) : undefined;
     const res = this.composeNewRecord(this.columns, (column: MatrixDropdownColumn): Question => column.templateQuestion,
-      (column: MatrixDropdownColumn): string => column.name, this.defaultRowValue, copyFrom);
+      (column: MatrixDropdownColumn): string => column.sortField, this.defaultRowValue, copyFrom);
     return Object.keys(res).length > 0 ? res : null;
   }
   public focusAddBUtton(): void {

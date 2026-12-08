@@ -928,6 +928,17 @@ describe("JsonSerializationTests", () => {
       .toBe("The property value: 'wrong' is incorrect for property 'customProp'.");
     Serializer.removeProperty("choicesByUrl", "customProp");
   });
+  test("validatePropertyValues accepts a dynamic panel's panelCount above 10, Bug#12504", () => {
+    const survey = new SurveyModel();
+    survey.fromJSON({
+      elements: [
+        { type: "paneldynamic", name: "q1", templateElements: [{ type: "text", name: "q2" }], panelCount: 12 }
+      ]
+    }, { validatePropertyValues: true });
+    const errors = (survey.jsonErrors || []).map(e => e.message);
+    expect(errors, "panelCount 12 is a valid value").toEqual([]);
+    expect(survey.getQuestionByName("q1").panelCount, "the value is applied").toBe(12);
+  });
   test("Unknown property error on deserialization for nested objects (ItemValue/choices in radiogroup), Bug#11251", () => {
     const survey = new SurveyModel();
     survey.fromJSON({
@@ -3417,7 +3428,7 @@ describe("toJSON skips empty properties", () => {
       });
       expect(survey.triggers[0].toJSON({ storeDefaults: true }), "storeDefaults: trigger").toEqual({ operator: "equal", expression: "{q1} = 'x'" });
       expect(survey.calculatedValues[0].toJSON({ storeDefaults: true }), "storeDefaults: calculated value").toEqual({
-        name: "total", expression: "{q3} + 1", includeIntoResult: true
+        name: "total", expression: "{q3} + 1", includeIntoResult: true, calculateOnComplete: false
       });
       expect(survey.toJSON({ storeLocaleStrings: false }), "storeLocaleStrings: false").toEqual({
         pages: [

@@ -9,7 +9,7 @@ import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
 import { QuestionMatrixDropdownModel } from "../src/question_matrixdropdown";
 import { MatrixDropdownColumn } from "../src/question_matrixdropdowncolumn";
 import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
-import { ArrayDynamicDataSource } from "../src/dynamic-data/dynamic-data-sources";
+import { ArrayDataSource } from "../src/data-source/data-sources";
 
 function createSurvey(elements: Array<any>): SurveyModel {
   return new SurveyModel({ elements: elements });
@@ -832,8 +832,8 @@ describe("Bug#12147 a Dynamic Matrix keeps its empty rows in the value, as a Dyn
   });
   test("a detach stores the records of the authored count, for both", () => {
     const { survey, m, p } = createSurveyWithBoth({ rowCount: 3 }, { panelCount: 3 });
-    m.dataSource = ArrayDynamicDataSource.fromArray([{ q: "a" }]);
-    p.dataSource = ArrayDynamicDataSource.fromArray([{ q: "a" }]);
+    m.dataSource = ArrayDataSource.fromArray([{ q: "a" }]);
+    p.dataSource = ArrayDataSource.fromArray([{ q: "a" }]);
     expect(survey.data, "#1: attached").toEqual({});
     m.dataSource = undefined;
     p.dataSource = undefined;
@@ -846,8 +846,8 @@ describe("Bug#12147 a Dynamic Matrix keeps its empty rows in the value, as a Dyn
     ] });
     const m = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
     const p = <QuestionPanelDynamicModel>survey.getQuestionByName("p");
-    const mSource = ArrayDynamicDataSource.fromArray([{ q: "a" }]);
-    const pSource = ArrayDynamicDataSource.fromArray([{ q: "a" }]);
+    const mSource = ArrayDataSource.fromArray([{ q: "a" }]);
+    const pSource = ArrayDataSource.fromArray([{ q: "a" }]);
     m.dataSource = mSource;
     p.dataSource = pSource;
     m.addRow();

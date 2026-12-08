@@ -47,6 +47,32 @@ frameworks.forEach(framework => {
       });
     });
 
+    // A boolean cell is centered under its column header in every display mode, like the segmented control.
+    // On a phone the cells stack under their titles, so the control stays on the left.
+    ["checkbox", "radio", "switch"].forEach(displayMode => {
+      [{ name: "desktop", width: 1280 }, { name: "mobile", width: 420 }].forEach(viewport => {
+        test(`Matrixdynamic boolean column, displayMode ${displayMode}, ${viewport.name}`, async ({ page }) => {
+          await page.setViewportSize({ width: viewport.width, height: 1080 });
+          await initSurvey(page, framework, {
+            showQuestionNumbers: false,
+            elements: [{
+              type: "matrixdynamic",
+              name: "matrix",
+              title: "Equipment inspection",
+              rowCount: 2,
+              defaultValue: [{ equipment: "Projector", passed: true }, { equipment: "Microphone", passed: false }],
+              columns: [
+                { name: "equipment", title: "Equipment", cellType: "text" },
+                { name: "passed", title: "Inspection passed", cellType: "boolean", displayMode: displayMode }
+              ]
+            }]
+          });
+          await resetFocusToBody(page);
+          await compareScreenshot(page, page.locator(".sd-question--matrixdynamic"), `matrixdynamic-boolean-${displayMode}-${viewport.name}.png`);
+        });
+      });
+    });
+
     test("Matrixdynamic empty placeholder", async ({ page }) => {
       await page.setViewportSize({ width: 1920, height: 1080 });
       await initSurvey(page, framework, {
@@ -598,6 +624,33 @@ frameworks.forEach(framework => {
 
       const matrixdynamicRoot = page.locator(".sd-question");
       await compareScreenshot(page, matrixdynamicRoot, "matrixdynamic-show-in-multiple-columns.png");
+    });
+
+    // The choices of a transposed matrix stay centered under their headers, as in the normal layout.
+    test("Check matrixdropdown with showInMultipleColumns, transposed", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 1100 });
+      await initSurvey(page, framework, {
+        "showQuestionNumbers": "off",
+        "elements": [
+          {
+            "type": "matrixdropdown",
+            "name": "matrix",
+            "transposeData": true,
+            "columns": [
+              {
+                "name": "col1",
+                "cellType": "checkbox",
+                "showInMultipleColumns": true,
+                "choices": ["Item 1", "Item 2", "Item 3", "Item 4", "Item 5"]
+              }
+            ],
+            "rows": ["Row 1", "Row 2", "Row 3", "Row 4", "Row 5"]
+          }
+        ]
+      });
+
+      const matrixdynamicRoot = page.locator(".sd-question");
+      await compareScreenshot(page, matrixdynamicRoot, "matrixdynamic-show-in-multiple-columns-transposed.png");
     });
 
     test("Check Matrixdynamic with totals", async ({ page }) => {

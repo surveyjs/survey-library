@@ -1,8 +1,10 @@
 import { describe, test, expect } from "vitest";
 import { createFilter, records } from "./filter-test-helpers";
-import { applyFilter } from "../../src/dynamic-data/dynamic-data-filter";
+import { applyFilter } from "../../src/data-source/data-source-filter";
 import { FilterPreset } from "../../src/filter/filter-preset";
 import { FilterField } from "../../src/filter/filter-field";
+import { SurveyModel } from "../../src/survey";
+import { QuestionFilterModel } from "../../src/question_filter";
 
 describe("QuestionFilterModel: quick search", () => {
   test("a string field searches with contains", () => {
@@ -49,10 +51,17 @@ describe("QuestionFilterModel: quick search", () => {
     q.searchString = "an";
     expect(q.combinedExpression).toBe("({age} > 18) and ({name} contains 'an')");
   });
-  test("showSearchBar false ignores the search text entirely", () => {
+  test("showSearchBar false hides the bar only: a search the application sets still filters", () => {
     const q = createFilter({ showSearchBar: false, searchFields: ["name"] });
     q.searchString = "an";
-    expect(q.combinedExpression).toBe("");
+    expect(q.combinedExpression).toBe("{name} contains 'an'");
+  });
+  test("a search restored from uiState filters while the bar is hidden", () => {
+    const survey = new SurveyModel({ elements: [{ type: "filter", name: "f1", showSearchBar: false, searchFields: ["name"],
+      fields: [{ name: "name" }, { name: "age" }] }] });
+    survey.uiState = { questions: { f1: { filter: { searchString: "an" } } } };
+    const q = <QuestionFilterModel>survey.getQuestionByName("f1");
+    expect([q.searchString, q.combinedExpression]).toEqual(["an", "{name} contains 'an'"]);
   });
 
   test("the result actually runs over records", () => {
@@ -74,12 +83,12 @@ describe("QuestionFilterModel: quick search", () => {
     q.searchFields = ["country"];
     expect(q.combinedExpression).toBe("{country} anyof ['de', 'fr']");
   });
-  test("turning showSearchBar off recomputes the expression", () => {
+  test("turning showSearchBar off keeps the search", () => {
     const q = createFilter({ showSearchBar: true, searchFields: ["name"] });
     q.searchString = "an";
     expect(q.combinedExpression, "#1").toBe("{name} contains 'an'");
     q.showSearchBar = false;
-    expect(q.combinedExpression, "#2").toBe("");
+    expect(q.combinedExpression, "#2").toBe("{name} contains 'an'");
   });
   test("a blank search text is no search", () => {
     const q = createFilter({ showSearchBar: true, searchFields: ["name"] });

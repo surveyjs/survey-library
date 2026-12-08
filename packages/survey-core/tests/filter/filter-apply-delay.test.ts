@@ -3,8 +3,8 @@ import { SurveyModel } from "../../src/survey";
 import { QuestionFilterModel } from "../../src/question_filter";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { settings } from "../../src/settings";
-import { ArrayDynamicDataSource } from "../../src/dynamic-data/dynamic-data-sources";
-import { FakeServerSource, serverRecords, flush } from "../dynamic-data/remote-source-integration-helpers";
+import { ArrayDataSource } from "../../src/data-source/data-sources";
+import { FakeServerSource, serverRecords, flush } from "../data-source/remote-source-integration-helpers";
 import { pickPreset } from "./filter-test-helpers";
 
 const columns = [{ name: "col1", cellType: "text" }, { name: "col2", cellType: "text", inputType: "number" }];
@@ -154,12 +154,12 @@ describe("Filter Control over a remote source: the respondent's changes are debo
     survey.uiState = { questions: { f: { filter: { selectedPreset: "small" } } } };
     expect(writes.m, "#1").toEqual(["{col2} < 3"]);
   });
-  test("a target over an in-memory source (ArrayDynamicDataSource) is filtered at once: there is no request to save", async () => {
+  test("a target over an in-memory source (ArrayDataSource) is filtered at once: there is no request to save", async () => {
     const survey = new SurveyModel({ elements: [
       { type: "matrixdynamic", name: "m", rowCount: 0, columns: columns },
       { type: "filter", name: "f", targetQuestion: "m", showSearchBar: true, searchFields: ["col1"] }] });
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
-    matrix.dataSource = ArrayDynamicDataSource.fromArray(serverRecords(12));
+    matrix.dataSource = ArrayDataSource.fromArray(serverRecords(12));
     const control = <QuestionFilterModel>survey.getQuestionByName("f");
     expect(matrix.visibleRows.length, "#1").toBe(12);
     control.onSearchInput("v1");

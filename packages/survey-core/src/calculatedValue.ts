@@ -38,7 +38,7 @@ export class CalculatedValue extends Base {
   }
   protected override onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     super.onPropertyValueChanged(name, oldValue, newValue);
-    if (name === "expression") {
+    if (name === "expression" || name === "calculateOnComplete") {
       this.lastRun = undefined;
       this.rerunExpression();
     }
@@ -74,6 +74,31 @@ export class CalculatedValue extends Base {
    * Example: "({quantity} * {price}) * (100 - {discount}) / 100"
    */
   @property() expression: string;
+  // No conditions pass runs the value: the survey runs it once, at completion (runOnComplete)
+  public get calculateOnComplete(): boolean {
+    return this.getPropertyValue("calculateOnComplete");
+  }
+  public set calculateOnComplete(val: boolean) {
+    this.setPropertyValue("calculateOnComplete", val);
+  }
+  // Set while the survey's completion runs the value: the result goes there, silently
+  private writeOnComplete: (name: string, value: any) => void;
+  // For internal use: SurveyModel.doComplete calls it with all its calculated values
+  public static runOnComplete(allValues: Array<CalculatedValue>, properties: HashTable<any>, write: (name: string, value: any) => void): void {
+    const calculatedValues = allValues.filter(item => item.calculateOnComplete);
+    if (calculatedValues.length === 0) return;
+    const positionsByName = CalculatedValue.getPositionsByName(calculatedValues, true);
+    calculatedValues.forEach(item => {
+      item.resetCalculation();
+      item.lastRun = undefined;
+      item.writeOnComplete = write;
+    });
+    try {
+      calculatedValues.forEach(item => item.doCalculation(calculatedValues, properties, positionsByName));
+    } finally {
+      calculatedValues.forEach(item => item.writeOnComplete = undefined);
+    }
+  }
   public locCalculation() {
     this.expressionIsRunning = true;
   }
@@ -93,10 +118,12 @@ export class CalculatedValue extends Base {
     return runs;
   }
   // The positions of the values in the list by name. The survey builds it once per pass, so a value
-  // finds the ones it reads without a scan of the list
-  public static getPositionsByName(calculatedValues: Array<CalculatedValue>): Map<string, Array<number>> {
+  // finds the ones it reads without a scan of the list. A pass leaves the values calculated on complete out;
+  // the completion takes them only
+  public static getPositionsByName(calculatedValues: Array<CalculatedValue>, onComplete: boolean = false): Map<string, Array<number>> {
     const res = new Map<string, Array<number>>();
     calculatedValues.forEach((item, i) => {
+      if (!!item.calculateOnComplete !== onComplete) return;
       const positions = res.get(item.name);
       if (!!positions) positions.push(i);
       else res.set(item.name, [i]);
@@ -125,7 +152,11 @@ export class CalculatedValue extends Base {
   }
   protected setValue(val: any) {
     if (!this.data) return;
-    this.data.setVariable(this.name, val);
+    if (!!this.writeOnComplete) {
+      this.writeOnComplete(this.name, val);
+    } else {
+      this.data.setVariable(this.name, val);
+    }
   }
   private get canRunExpression(): boolean {
     return (
@@ -133,7 +164,8 @@ export class CalculatedValue extends Base {
       !this.isLoadingFromJson &&
       !!this.expression &&
       !this.expressionIsRunning &&
-      !!this.name
+      !!this.name &&
+      (!this.calculateOnComplete || !!this.writeOnComplete)
     );
   }
   private rerunExpression() {
@@ -206,7 +238,9 @@ export class CalculatedValue extends Base {
   // others. "A reads B": the first segment of a variable of A is the name of B, in any letter case.
   // Returns undefined when an expression calls a function whose result may depend on element state
   // (resultDependsOn is "elements" or not set): such a load runs its whole passes as before.
-  public static getRepeatedAtLoad(calculatedValues: Array<CalculatedValue>): Array<CalculatedValue> {
+  // The values calculated on complete are left out: no pass runs them.
+  public static getRepeatedAtLoad(allValues: Array<CalculatedValue>): Array<CalculatedValue> {
+    const calculatedValues = allValues.filter(item => !item.calculateOnComplete);
     const count = calculatedValues.length;
     const variables = new Array<Array<string>>(count);
     for (let i = 0; i < count; i++) {
@@ -340,6 +374,7 @@ Serializer.addClass(
     { name: "!name", isUnique: true },
     "expression:expression",
     "includeIntoResult:boolean",
+    { name: "calculateOnComplete:boolean", dependsOn: "includeIntoResult" },
   ],
   function() {
     return new CalculatedValue();

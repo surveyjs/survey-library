@@ -11,6 +11,7 @@ import * as manyPages from "./many-pages.ts";
 import * as records from "./records.ts";
 import * as extra from "./extra.ts";
 import * as slotForm from "./slot-form.ts";
+import * as recordsWalk from "./records-walk.ts";
 import * as browser from "./browser.ts";
 import type { ExtraOp } from "./extra.ts";
 
@@ -33,6 +34,7 @@ export function allScenarios(): Array<PerfScenario> {
     manyPages.manyPagesScenarios(),
     records.recordsScenarios(),
     slotForm.slotFormScenarios("slotForm"),
+    recordsWalk.recordsWalkScenarios(),
     browser.browserScenarios()
   ).map(withPageRev));
 }
@@ -56,7 +58,7 @@ export function extraScenarioIds(key: string, ops?: Array<ExtraOp>): Array<strin
 // perf/scenarios.
 export function helperFunctions(): { [name: string]: any } {
   const res: { [name: string]: any } = {};
-  [helpers, common, large, expressions, calculations, complexLogic, manyPages, records, extra, slotForm, browser].forEach((mod: any) => {
+  [helpers, common, large, expressions, calculations, complexLogic, manyPages, records, extra, slotForm, recordsWalk, browser].forEach((mod: any) => {
     for (const key of Object.keys(mod)) res[key] = mod[key];
   });
   return res;

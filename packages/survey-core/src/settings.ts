@@ -531,7 +531,7 @@ export var settings = {
   // The delay, in milliseconds, between the respondent's last change in a Filter Control's UI and the moment it writes
   // its filter into a question that reads its records page by page from a data source (dataSource): the changes made
   // within the delay are written once. 0 writes at once. Always written at once: records with no data source, an
-  // in-memory one (ArrayDynamicDataSource) or one read whole (no paging), a call of the control's API (searchString,
+  // in-memory one (ArrayDataSource) or one read whole (no paging), a call of the control's API (searchString,
   // setFieldCondition, applyPreset and the rest), the Filters dialog's Apply, and a restored state (uiState).
   filterApplyDelay: 300,
   /**

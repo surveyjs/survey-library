@@ -1,10 +1,10 @@
 import { ValidationContext } from "./question";
-import { DynamicDataList } from "./dynamic-data/dynamic-data-list";
+import { DataSourceRecordList } from "./data-source/data-source-record-list";
 import { IRecordsPageState, pagingStateKeys } from "./records/records-paging";
 import { IRecordIndexFollower, RecordIndexEvent, RecordRemap, isRecordListChange } from "./records/records-index-followers";
 
 export interface IRecordsPageValidationOwner {
-  getDataList(): DynamicDataList;
+  getDataList(): DataSourceRecordList;
   // Layer 1 is on: the question is in a running survey whose settings validate a page before a
   // forward move (see SurveyModel.canLeavePageWithErrors).
   isPageLeaveValidated(): boolean;
@@ -273,7 +273,7 @@ export class RecordsPageValidation {
         return false;
       }
       if (res === undefined) {
-        const id = "dynamic-data-page-" + (++RecordsPageValidation.asyncPageId);
+        const id = "data-source-page-" + (++RecordsPageValidation.asyncPageId);
         context.addElement(id);
         const page = pages[i];
         const pageRecords = this.owner.getDataList().getMaterializedIndexes().slice();

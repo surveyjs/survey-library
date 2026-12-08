@@ -20,6 +20,8 @@ export interface PerfEnv {
   extraJson?: string;
   // Local only: the hang guard of an extra/ or a local-id scenario process, for a slow local form (default scenarioTimeoutMs).
   extraTimeoutMs?: number;
+  // Local only: where the core runner writes the state after each op (state-dump.ts). Not in the result file.
+  stateDir?: string;
 }
 
 const value = (env: NodeJS.ProcessEnv, name: string): string | undefined => {
@@ -51,6 +53,7 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): PerfEnv {
     resultFile: value(env, "PERF_RESULT_FILE"),
     machineExtra: value(env, "PERF_MACHINE_EXTRA") || "",
     extraJson: value(env, "PERF_EXTRA_JSON"),
-    extraTimeoutMs: extraTimeout === undefined ? undefined : Number(extraTimeout)
+    extraTimeoutMs: extraTimeout === undefined ? undefined : Number(extraTimeout),
+    stateDir: value(env, "PERF_STATE_DIR")
   };
 }

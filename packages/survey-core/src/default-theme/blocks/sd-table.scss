@@ -15,8 +15,9 @@
   @return $result;
 }
 
+// `.sd-table-wrapper` scrolls the table itself; `scroll` here would reserve an empty scrollbar around it (#12464)
 .sd-question--scroll {
-  overflow-x: scroll;
+  overflow-x: auto;
 }
 .sd-question--table,
 .sd-composite {
@@ -121,13 +122,6 @@
 }
 .sd-table-wrapper {
   display: block;
-  --sd-table-sticky-background-color: #{table-sticky-background(
-      (
-        var(--sd-question-container-background),
-        var(--sjs2-color-utility-surface-survey),
-        var(--sjs2-color-utility-body)
-      )
-    )};
 
   //todo
   --sjs2-layout-component-panel-content-area-padding-horizontal: 0;
@@ -150,6 +144,22 @@
   border-spacing: 0;
   white-space: normal;
 }
+
+.sd-table > thead > tr,
+.sd-table__row {
+  --sjs2-color-component-matrix-cell-background: transparent;
+  --sjs2-color-component-matrix-row-background: transparent;
+  --sd-table-sticky-background-color: #{table-sticky-background(
+      (
+        var(--sjs2-color-component-matrix-cell-background),
+        var(--sjs2-color-component-matrix-row-background),
+        var(--sd-question-container-background),
+        var(--sjs2-color-utility-surface-survey),
+        var(--sjs2-color-utility-body)
+      )
+    )};
+  background-color: var(--sjs2-color-component-matrix-row-background);
+}
 //cell
 .sd-table__cell {
   box-sizing: content-box;
@@ -162,7 +172,7 @@
     var(--sjs2-layout-component-matrix-cell-padding-right);
   color: $foreground;
   text-align: center;
-
+  background-color: var(--sjs2-color-component-matrix-cell-background);
   &:not(.sd-table__cell--empty, .sd-table__cell--actions, :empty) {
     min-width: var(--sd-table-cell-min-width);
   }
@@ -266,6 +276,21 @@
   .sd-boolean-root {
     margin: auto;
   }
+  // The checkbox, radio and switch display modes fill the cell width, so they shrink to their
+  // content to be centered like the segmented control.
+  .sd-boolean-fieldset,
+  .sd-boolean-switch {
+    width: fit-content;
+    margin-inline: auto;
+  }
+  // A table in view mode aligns its content to the start.
+  .sd-table--view & {
+    .sd-boolean-fieldset,
+    .sd-boolean-switch {
+      width: auto;
+      margin-inline: 0;
+    }
+  }
   // A boolean checkbox in view mode is a single item. The cell already pads it, so the
   // labeled-group padding of the first and last item would add vertical space around the box.
   .sd-checkbox--view {
@@ -335,18 +360,9 @@
 }
 //alternative rows
 .sd-table__row--alternate {
-  --sd-table-sticky-background-color: #{table-sticky-background(
-      (
-        #{$background-dark},
-        var(--sd-question-container-background),
-        var(--sjs2-color-utility-surface-survey),
-        var(--sjs2-color-utility-body)
-      )
-    )};
+  --sjs2-color-component-matrix-cell-background: #{$background-dark};
 
-  & > td.sd-table__cell:not(.sd-table__cell--actions),
-  td:first-of-type {
-    background-color: $background-dark;
+  & > .sd-table__cell {
     &.sd-matrix__text--checked {
       background-color: var(--sjs2-color-bg-brand-secondary);
     }
@@ -375,7 +391,6 @@
     }
   }
 }
-
 
 .sd-question--disabled .sd-table__cell {
   opacity: 0.25;
@@ -435,11 +450,11 @@
     overflow-x: visible;
     padding: 0;
     margin: 0;
-    --sd-table-sticky-background-color: transparent;
   }
   .sd-table__row {
     display: flex;
     flex-direction: column;
+    --sd-table-sticky-background-color: transparent;
     padding-inline: var(--sjs2-layout-component-panel-nested-content-area-padding-horizontal);
     padding-block: var(--sjs2-layout-component-panel-nested-content-area-padding-top)
       var(--sjs2-layout-component-panel-nested-content-area-padding-bottom);
@@ -576,6 +591,11 @@
   .sd-table__question-wrapper {
     .sd-boolean-root {
       margin: initial;
+    }
+    .sd-boolean-fieldset,
+    .sd-boolean-switch {
+      width: auto;
+      margin-inline: 0;
     }
   }
   .sd-table__row--expanded .sd-table__cell-action--show-detail {

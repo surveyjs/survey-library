@@ -701,6 +701,9 @@ export class Question extends SurveyElement<Question>
   public set valueName(val: string) {
     var oldValueName = this.getValueName();
     this.setPropertyValue("valueName", val);
+    if (oldValueName !== this.getValueName()) {
+      this.markParentQuestionListDirty();
+    }
     this.onValueNameChanged(oldValueName);
   }
   protected onValueNameChanged(oldValue: string): void {
@@ -1253,9 +1256,20 @@ export class Question extends SurveyElement<Question>
     this.triggersInfo.push(info);
     this.notifySurveyOnTriggersChanged();
   }
-  // The survey walks only the questions that answer true (SurveyModel.runQuestionsTriggers): a trigger
-  // whose property is empty runs nothing. A question that forwards triggers to nested questions overrides it.
+  // The survey walks only the questions that answer true (SurveyModel.runQuestionsTriggers), and so do a matrix's
+  // cells and a dynamic panel's questions: a trigger whose property is empty runs nothing. A question that forwards
+  // triggers to nested questions overrides it.
+  // The answer is kept until a trigger property changes, a trigger info is added, a JSON load ends or the question
+  // joins a survey (notifySurveyOnTriggersChanged, setSurveyImpl). A changed Serializer default or a trigger kept
+  // in a plain field of a subclass is not seen until then.
+  private canRunTriggersValue: boolean;
   public canRunTriggers(): boolean {
+    if (this.canRunTriggersValue === undefined) {
+      this.canRunTriggersValue = this.hasTriggerToRun();
+    }
+    return this.canRunTriggersValue;
+  }
+  private hasTriggerToRun(): boolean {
     for (let i = 0; i < this.triggersInfo.length; i++) {
       const info = this.triggersInfo[i];
       if (!!this[info.name] || !!info.secondName && !!this[info.secondName]) return true;
@@ -1272,6 +1286,7 @@ export class Question extends SurveyElement<Question>
     return false;
   }
   private notifySurveyOnTriggersChanged(): void {
+    this.canRunTriggersValue = undefined;
     if (!!this.survey && !this.parentQuestion) {
       this.lifecycleCallbacks.questionTriggersChanged();
     }
@@ -1304,6 +1319,8 @@ export class Question extends SurveyElement<Question>
   }
   public setSurveyImpl(value: ISurveyImpl, isLight?: boolean): void {
     super.setSurveyImpl(value);
+    // The survey's property defaults may give the question a trigger
+    this.canRunTriggersValue = undefined;
     if (!this.survey) return;
     this.lifecycleCallbacks.questionCreated(this);
     if (isLight !== true) {
@@ -1465,6 +1482,17 @@ export class Question extends SurveyElement<Question>
      rebuild: their questions write no static default into a record, and a question their first
      conditions hide keeps its answer, as for the objects built while the survey loads its data. */
   protected isBuildingChildrenForStoredRecords(): boolean { return false; }
+  // A records question while its value is being assigned (QuestionRecordsModel): its objects follow the assignment.
+  protected isAssigningRecordsOfChildren(): boolean { return false; }
+  /* The question is in an object a records question - at any depth - builds or updates while its value is
+     being assigned. The values the assignment brings are not recalculated yet: a calculated value, or
+     another question, reads what it read before the assignment. */
+  protected isInRecordsValueAssignment(): boolean {
+    for (let parent = this.parentQuestion; !!parent; parent = parent.parentQuestion) {
+      if (parent.isAssigningRecordsOfChildren()) return true;
+    }
+    return false;
+  }
   private notifySurveyVisibilityChanged(): void {
     if (!this.canUpdateValueOnVisibleChanged()) return;
     this.lifecycleCallbacks.questionVisibilityChanged(this, this.isVisible,
@@ -2618,7 +2646,7 @@ export class Question extends SurveyElement<Question>
      it judges the answer itself (getAnswerCleanupAtCompleteCore).
      The records question calls it by element access: a protected member of Question cannot be called
      on another Question from a subclass. The compiler checks the signature;
-     tests/dynamic-data/internal-access.test.ts checks that the member exists. */
+     tests/data-source/internal-access.test.ts checks that the member exists. */
   protected getAnswerCleanupAtComplete(value: any): string {
     if (this.getClearIfInvisible() === "none" || this.isValueEmpty(value)) return "keep";
     if (this.clearValueIfInvisibleCore === Question.prototype.clearValueIfInvisibleCore) return "keep";
@@ -3570,7 +3598,8 @@ export class Question extends SurveyElement<Question>
     return !!this.survey ? this.survey.isUpdateValueTextOnTyping : false;
   }
   get requireStrictCompare(): boolean { return false; }
-  getExpressionValue(val: any): any { return val; }
+  // A value that is not this question's own (a record's field) as an expression reads this question's value.
+  getExpressionValue(val: any, isOriginalValue?: boolean): any { return val; }
   private getDataLocNotification(): any {
     return this.isInputTextUpdate ? "text" : false;
   }

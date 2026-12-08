@@ -12,7 +12,7 @@ import { getCurrecyCodes } from "./question_expression";
 import { settings } from "./settings";
 import { MatrixDropdownRowModelBase, QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
-import { IDynamicDataFilterField } from "./dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField } from "./data-source/data-source-filter-fields";
 
 export interface IMatrixColumnOwner extends ILocalizableOwner {
   hasChoices(): boolean;
@@ -585,7 +585,7 @@ export class MatrixDropdownColumn extends Base
   public get sortField(): string {
     return this.templateQuestion?.getValueName() || this.name;
   }
-  public getFilterField(): IDynamicDataFilterField {
+  public getFilterField(): IDataSourceFilterField {
     if (!this.isFilterable) return undefined;
     const q = this.templateQuestion;
     return {

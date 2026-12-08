@@ -506,6 +506,46 @@ describe("SurveyElement", () => {
     expect(q2.onAfterRenderElement.isEmpty).toBeTruthy();
   });
 
+  test("RenderingCompletedAwaiter doesn't wait for elements that are already rendered", () => {
+    vi.useFakeTimers();
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "text", name: "q1" },
+          { type: "text", name: "q2" }
+        ]
+      });
+      const [q1, q2] = survey.getAllQuestions();
+      const q1El = document.body.appendChild(document.createElement("div"));
+      const q2El = document.body.appendChild(document.createElement("div"));
+      q1.afterRender(q1El);
+      q2.afterRender(q2El);
+
+      let log = "";
+      new RenderingCompletedAwaiter([q1, q2], () => { log += "->elementsRendered"; });
+      expect(log, "all elements are rendered: no wait for the timeout").toBe("->elementsRendered");
+      expect(q1.onAfterRenderElement.isEmpty).toBeTruthy();
+      expect(q2.onAfterRenderElement.isEmpty).toBeTruthy();
+
+      // A renderer may unmount a question without beforeDestroy: its root element is then detached.
+      q2El.remove();
+      log = "";
+      new RenderingCompletedAwaiter([q1, q2], () => { log += "->elementsRendered"; });
+      expect(log, "q2 is unmounted: wait for it").toBe("");
+      expect(q1.onAfterRenderElement.isEmpty, "q1 is rendered: no subscription").toBeTruthy();
+      expect(q2.onAfterRenderElement.length).toBe(1);
+      const q2NewEl = document.body.appendChild(document.createElement("div"));
+      q2.afterRender(q2NewEl);
+      expect(log, "q2 is rendered again").toBe("->elementsRendered");
+      vi.advanceTimersByTime(100);
+      expect(log, "the handler runs once").toBe("->elementsRendered");
+      q1El.remove();
+      q2NewEl.remove();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("wait for elements to render RenderingCompletedAwaiter by timeout", () => {
     vi.useFakeTimers();
     try {

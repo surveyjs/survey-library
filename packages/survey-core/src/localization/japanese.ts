@@ -275,6 +275,8 @@ export var japaneseSurveyStrings = {
   modalCancelButtonText: "キャンセル",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "申し込む",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "閉じる",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "検索するタイプ...",
   // [Auto-translated] "No data to display"

@@ -275,6 +275,8 @@ export var slovakSurveyStrings = {
   modalCancelButtonText: "Zrušiť",
   // "Apply"
   modalApplyButtonText: "Použiť",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zavrieť",
   // "Type to search..."
   filterStringPlaceholder: "Vyhľadávanie písaním...",
   // [Auto-translated] "No data to display"

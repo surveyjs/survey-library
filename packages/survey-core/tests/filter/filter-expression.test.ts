@@ -1,6 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { escapeExpressionText, toExpressionConst } from "../../src/filter/filter-expression";
-import { combineFilterExpressions } from "../../src/dynamic-data/dynamic-data-filter";
+import { combineFilterExpressions } from "../../src/data-source/data-source-filter";
 import { ConditionRunner } from "../../src/conditions/conditionRunner";
 
 // Proves that the built text parses and runs, straight through the expression engine.

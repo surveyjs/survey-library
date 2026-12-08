@@ -1,7 +1,7 @@
 import { ILintRule, LintContext } from "../rule";
 import { ILintFix } from "../types";
 import { PropertySite } from "../property-walk";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { didYouMean, ownerText, quoteValues } from "../message-utils";
 import { SurveyLintFixReasons, SurveyLintReasons } from "../reasons";
 import { removeFix, setFix } from "../fix-utils";
@@ -67,7 +67,7 @@ function checkChoices(ctx: LintContext, site: PropertySite): void {
   // a value spelled with the wrong case is still the wrong value: most setters compare it
   // as written, so the suggestion carries the spelling that works
   const suggestion = caseInsensitiveMatch(allowed, site.value) ||
-    closestMatch(String(site.value), allowed.map(item => String(item)));
+    ExpressionNameFixer.getClosestNames(String(site.value), allowed.map(item => String(item)), 1)[0];
   ctx.report({
     message: "The " + site.key + " of " + ownerText(site.owner.name, site.className) + " is " +
       JSON.stringify(site.value) + " - not one of the allowed values (" + quoteValues(allowed) + ")." +

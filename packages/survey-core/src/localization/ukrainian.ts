@@ -275,6 +275,8 @@ export var ukrainianSurveyStrings = {
   modalCancelButtonText: "Скасувати",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Застосовувати",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Закрити",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Введіть для пошуку...",
   // [Auto-translated] "No data to display"

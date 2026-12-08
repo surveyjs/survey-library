@@ -1,5 +1,5 @@
 import { ILintRule, LintContext } from "../rule";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { didYouMean, ownerText } from "../message-utils";
 import { SurveyLintFixReasons, SurveyLintReasons } from "../reasons";
 import { UnknownKeySite } from "../property-walk";
@@ -24,7 +24,7 @@ export const propertyUnknownRule: ILintRule = {
   defaultSeverity: "warning",
   run(ctx: LintContext): void {
     ctx.getPropertyWalk().unknownKeys.forEach(entry => {
-      const suggestion = closestMatch(entry.key, entry.knownKeys);
+      const suggestion = ExpressionNameFixer.getClosestNames(entry.key, entry.knownKeys, 1)[0];
       ctx.report({
         message: "\"" + entry.key + "\" is not a property of " +
           ownerText(entry.owner.name, entry.className) + " (" + entry.className + ")." +

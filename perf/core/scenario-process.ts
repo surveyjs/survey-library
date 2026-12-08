@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { scenarioById } from "../scenarios/index.ts";
 import { getFixture } from "../fixtures/index.ts";
 import { getExtraFixtures } from "../fixtures/extra.ts";
-import { sampleLoop, scenarioDriver } from "../harness/sample.ts";
+import { sampleLoop, scenarioDriver, stateRun } from "../harness/sample.ts";
 import { installFunnels } from "../harness/counters.ts";
 import { summarize } from "../harness/stats.ts";
 import type { PerfContext, PerfFixture } from "../harness/scenario.ts";
@@ -12,6 +12,7 @@ import type { ResultEntry } from "../harness/node/result.ts";
 import { resolveCoreDir } from "../harness/node/build.ts";
 import { readEnv } from "../harness/node/env.ts";
 import { isLocalId } from "../harness/ids.ts";
+import { writeSurveyState } from "../harness/node/state-dump.ts";
 
 // One scenario in this fresh process: `node --expose-gc perf/core/scenario-process.ts <id>`. It prints one JSON
 // line on stdout, { type: "entry" | "skipped" | "failed", ... }, and nothing on stderr.
@@ -97,6 +98,8 @@ async function main(): Promise<void> {
   };
   if (scenario.repeat) entry.repeat = scenario.repeat;
   if (scenario.counterOnly) entry.counterOnly = true;
+  // PERF_STATE_DIR (local only): one more untimed run of the op for its state, after everything the entry records.
+  if (env.stateDir) await stateRun(scenario, ctx, (survey: any): void => writeSurveyState(env.stateDir as string, id, survey));
   print({ type: "entry", entry: entry });
 }
 

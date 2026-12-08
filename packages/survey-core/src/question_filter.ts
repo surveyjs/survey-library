@@ -30,9 +30,9 @@ import {
   canParseFilterExpression, hasFilterConditionValue
 } from "./filter/filter-conditions";
 import { FilterFieldEditorKind, getFilterChipText, getFilterFieldEditorKind } from "./filter/filter-field-kinds";
-import { IDynamicDataFilterField, getFilterFieldTitle } from "./dynamic-data/dynamic-data-filter-fields";
-import { IDynamicDataFilterTarget } from "./dynamic-data/dynamic-data-interfaces";
-import { combineFilterExpressions } from "./dynamic-data/dynamic-data-filter";
+import { IDataSourceFilterField, getFilterFieldTitle } from "./data-source/data-source-filter-fields";
+import { IDataSourceFilterTarget } from "./data-source/data-source-interfaces";
+import { combineFilterExpressions } from "./data-source/data-source-filter";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { settings } from "./settings";
 
@@ -47,7 +47,7 @@ type FilterOriginalPreset = IFilterPresetPermissions & { preset: FilterPreset, e
 type FilterDeletedPreset = { name: string, preset: FilterPreset, index: number, original: FilterOriginalPreset };
 // The operators whose value is a set of values - see isSameConditionSet().
 // The target is always the question findQuestionByName returns, asked by capability - see filterTarget.
-type FilterTargetQuestion = Question & IDynamicDataFilterTarget;
+type FilterTargetQuestion = Question & IDataSourceFilterTarget;
 const multiValueOperators: { [operator: string]: boolean } = { anyof: true, noneof: true, allof: true };
 
 // A fields entry from what an author or a host gives: a FilterField as it is, or a JSON definition (read
@@ -76,9 +76,15 @@ function toFilterObjects(val: Array<any>, className: string): Array<any> {
     return obj;
   });
 }
-// The Filter Control. It descends from QuestionNonValue because it is a control and not an answer:
-// it never assigns this.value, so it stays out of survey.data, out of the condition editor and out
-// of validation. What the end user does with it is UI state, not survey data.
+/**
+ * The Filter control lets respondents narrow down the rows or panels displayed by another question.
+ *
+ * Assign the name of the question you want to filter to the [`targetQuestion`](#targetQuestion) property. The Filter control is compatible with the following question types:
+ *
+ * - [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list)
+ * - [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model)
+ * - [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model)
+ */
 export class QuestionFilterModel extends QuestionNonValue {
   // The searchFields the JSON authored, taken once the JSON is read. getUIState() stores searchFields
   // only when they differ from it, so an authored value is not duplicated into the saved state and
@@ -139,6 +145,19 @@ export class QuestionFilterModel extends QuestionNonValue {
   // JSON (setValueIf, defaultValueExpression) or a call from the host.
   protected canSetValueToSurvey(): boolean { return false; }
 
+  /**
+   * The name of the question whose rows or panels the Filter control narrows down.
+   *
+   * The control is compatible with the following question types:
+   *
+   * - [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list)
+   * - [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model)
+   * - [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model)
+   *
+   * By default, the Filter control builds its field list from the target question's visible fields. Specify the [`fields`](#fields) array to customize that list.
+   *
+   * For a standalone Filter control, leave this property empty, define the `fields` array, and apply the control's [`combinedExpression`](#combinedExpression) in your application.
+   */
   public get targetQuestion(): string { return this.getPropertyValue("targetQuestion", ""); }
   public set targetQuestion(val: string) { this.setPropertyValue("targetQuestion", val); }
 
@@ -147,8 +166,13 @@ export class QuestionFilterModel extends QuestionNonValue {
   // added entry set it; nothing but new JSON clears it, so an undo in Creator never needs to (spec G, Q4).
   private isFieldsDefinedValue: boolean = false;
   public get isFieldsDefined(): boolean { return this.isFieldsDefinedValue; }
-  // Both take JSON definitions as well as instances, as choices take plain values: a definition becomes
-  // a FilterField or a FilterPreset.
+  /**
+   * An array of [filter field configuration objects](https://surveyjs.io/form-library/documentation/api-reference/filterfield) in display order. Use an object such as `{ name: "price" }` to include a field by name.
+   *
+   * When [`targetQuestion`](#targetQuestion) is set, its visible fields are used by default. Specify `fields` to replace that list with your selection of target fields and any additional fields from the underlying records. Each entry can customize a target field, for example by changing its `title`.
+   *
+   * For a standalone Filter control, use this array to define the available fields from scratch.
+   */
   public get fields(): Array<FilterField> { return this.getPropertyValue("fields"); }
   public set fields(val: Array<FilterField>) {
     this.isFieldsDefinedValue = true;
@@ -183,27 +207,80 @@ export class QuestionFilterModel extends QuestionNonValue {
     return this.fields.length > 0 || !!this.targetQuestion ? this.fields : undefined;
   }
 
+  /**
+   * An array of [filter preset objects](https://surveyjs.io/form-library/documentation/api-reference/filterpreset). Users can select a preset to apply its saved filter.
+   * @see defaultPreset
+   * @see showPresets
+   */
   public get presets(): Array<FilterPreset> { return this.getPropertyValue("presets"); }
   public set presets(val: Array<FilterPreset>) { this.setPropertyValue("presets", toFilterObjects(val, "filterpreset")); }
 
+  /**
+   * The [name](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#name) of the filter preset from [`presets`](#presets) that the Filter control applies at startup.
+   *
+   * Default value: `""` (no default preset)
+   * @see selectedPreset
+   * @see applyPreset
+   */
   public get defaultPreset(): string { return this.getPropertyValue("defaultPreset", ""); }
   public set defaultPreset(val: string) { this.setPropertyValue("defaultPreset", val); }
 
+  /**
+   * Specifies whether users can see and apply [filter presets](#presets) in the Filter control.
+   *
+   * Default value: `true`
+   *
+   * When this property is disabled, the [`defaultPreset`](#defaultPreset) still applies at startup.
+   */
   public get showPresets(): boolean { return this.getPropertyValue("showPresets"); }
   public set showPresets(val: boolean) { this.setPropertyValue("showPresets", val); }
 
-  // The respondent's permissions in the UI (canAddPresets, canEditPreset, canDeletePreset): the
-  // methods of the API do not ask them.
+  /**
+   * Specifies whether users can create [filter presets](#presets) or save the current filter as a preset. Applies when [`showPresets`](#showPresets) is `true`.
+   *
+   * Default value: `false`
+   */
   public get allowAddPresets(): boolean { return this.getPropertyValue("allowAddPresets"); }
   public set allowAddPresets(val: boolean) { this.setPropertyValue("allowAddPresets", val); }
+
+  /**
+   * Specifies whether users can edit survey-defined [filter presets](#presets). Applies when [`showPresets`](#showPresets) is `true`. User-created presets can be edited regardless of this setting.
+   *
+   * Default value: `false`
+   *
+   * To override this setting for an individual preset, set its [`allowEdit`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowEdit) property.
+   */
   public get allowEditPresets(): boolean { return this.getPropertyValue("allowEditPresets"); }
   public set allowEditPresets(val: boolean) { this.setPropertyValue("allowEditPresets", val); }
+
+  /**
+   * Specifies whether users can delete survey-defined [filter presets](#presets). Applies when [`showPresets`](#showPresets) is `true`. User-created presets can be deleted regardless of this setting.
+   *
+   * Default value: `false`
+   *
+   * To override this setting for an individual preset, set its [`allowDelete`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowDelete) property.
+   */
   public get allowDeletePresets(): boolean { return this.getPropertyValue("allowDeletePresets"); }
   public set allowDeletePresets(val: boolean) { this.setPropertyValue("allowDeletePresets", val); }
 
+  /**
+   * Specifies whether the Filter control displays a search bar for finding records.
+   *
+   * Default value: `true`
+   *
+   * Specify the [`searchFields`](#searchFields) array to choose the fields to search.
+   * @see searchPlaceholder
+   */
   public get showSearchBar(): boolean { return this.getPropertyValue("showSearchBar"); }
   public set showSearchBar(val: boolean) { this.setPropertyValue("showSearchBar", val); }
 
+  /**
+   * An array that specifies which [filter fields](#fields) to search.
+   *
+   * Specify each field by name, value name, or dotted path, as in `["name", "address.city"]`.
+   *
+   * Default value: `undefined` (searches all available filter fields)
+   */
   public get searchFields(): Array<string> { return this.getPropertyValue("searchFields"); }
   public set searchFields(val: Array<string>) {
     if (Helpers.isTwoValueEquals(val, this.searchFields)) return;
@@ -211,9 +288,25 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.raiseUIStateChanged();
   }
 
+  /**
+   * Specifies whether the Filter control displays quick filter chips. Each chip lets users filter by a single field.
+   *
+   * Default value: `true`
+   *
+   * Quick filters include all available fields by default. To hide a field's chip, set its [`showInQuickFilters`](https://surveyjs.io/form-library/documentation/api-reference/filterfield#showInQuickFilters) property to `false`.
+   *
+   * Fields hidden from quick filters remain available in the dialog opened by the [All Filters button](#showAllFiltersButton).
+   */
   public get showQuickFilters(): boolean { return this.getPropertyValue("showQuickFilters"); }
   public set showQuickFilters(val: boolean) { this.setPropertyValue("showQuickFilters", val); }
 
+  /**
+   * Specifies whether the Filter control displays the **All Filters** button. The button opens a dialog where users can set filter conditions for any available field.
+   *
+   * Default value: `true`
+   *
+   * To hide a field from the dialog and [quick filters](#showQuickFilters), specify a [`fields`](#fields) array that omits it.
+   */
   public get showAllFiltersButton(): boolean { return this.getPropertyValue("showAllFiltersButton"); }
   public set showAllFiltersButton(val: boolean) { this.setPropertyValue("showAllFiltersButton", val); }
 
@@ -221,18 +314,20 @@ export class QuestionFilterModel extends QuestionNonValue {
   // out (showInQuickFilters: false), and with a duplicate valueName
   // collapsed to its first field, the same one getFieldByName's dotted-path lookup would reach -
   // so both modes edit the same field, never two different ones that happen to share a name.
-  public getQuickFilterFields(): Array<IDynamicDataFilterField> {
+  public getQuickFilterFields(): Array<IDataSourceFilterField> {
     return this.collapseDuplicateValueNames(this.getFilterFields().filter(
-      (field: IDynamicDataFilterField): boolean => field.showInQuickFilters !== false));
+      (field: IDataSourceFilterField): boolean => field.showInQuickFilters !== false));
   }
-  private collapseDuplicateValueNames(fields: Array<IDynamicDataFilterField>): Array<IDynamicDataFilterField> {
+  private collapseDuplicateValueNames(fields: Array<IDataSourceFilterField>): Array<IDataSourceFilterField> {
     const firstByValueName = getFieldsByValueName(fields);
-    return fields.filter((field: IDynamicDataFilterField): boolean => firstByValueName[field.valueName] === field);
+    return fields.filter((field: IDataSourceFilterField): boolean => firstByValueName[field.valueName] === field);
   }
 
-  // What the end user typed into the quick search box. Not registered in the serializer: it is
-  // runtime state and never authored. It is not named searchText because Base.searchText(text,
-  // founded) is a method PanelModelBase.searchText calls on every element of a survey.
+  /**
+   * The current search text used to generate [`searchExpression`](#searchExpression). Assign a string to search programmatically or `""` to clear the search.
+   *
+   * Default value: `""`
+   */
   public get searchString(): string { return this.getPropertyValue("searchString", ""); }
   public set searchString(val: string) {
     val = val || "";
@@ -246,13 +341,33 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.runRespondentChange((): void => { this.searchString = val; });
   }
 
-  // The filter alone: the selected preset's text or the control's own filter. Not registered either,
-  // like the two below: they are computed, never authored.
+  /**
+   * The expression supplied by the [selected preset](#selectedPreset), by conditions set in the Filter control, or by the [`applyFilter()`](#applyFilter) method.
+   *
+   * The Filter control includes this expression in [`combinedExpression`](#combinedExpression). Returns an empty string (`""`) when no filter expression is active.
+   * @readonly
+   */
   public get filterExpression(): string { return this.getPropertyValue("filterExpression", ""); }
-  // The quick search as an expression over searchFields.
+
+  /**
+   * The expression generated from the current [search text](#searchString) and the [`searchFields`](#searchFields) configuration.
+   *
+   * Returns an empty string (`""`) when the search text is blank or there are no fields to search.
+   * @see combinedExpression
+   * @readonly
+   */
   public get searchExpression(): string { return this.getPropertyValue("searchExpression", ""); }
-  // What the target question is filtered by: the filter and the search, each bracketed, an empty one
-  // left out.
+
+  /**
+   * The expression the Filter control applies to its [`targetQuestion`](#targetQuestion).
+   *
+   * When both [`filterExpression`](#filterExpression) and [`searchExpression`](#searchExpression) are present, the control wraps each in parentheses and joins them with `and`. Returns an empty string (`""`) when both are empty.
+   *
+   * The target question can have its own [`filterExpression`](https://surveyjs.io/form-library/documentation/api-reference/questionrecordsmodel#filterExpression) pre-filter. In this case, the pre-filter is joined with this control's `combinedExpression` using `and`. Use [`getDataView().filter`](https://surveyjs.io/form-library/documentation/api-reference/questionrecordsmodel#getDataView) on the target question to access the full expression.
+   *
+   * For a standalone Filter control, use `combinedExpression` to filter records in your application.
+   * @readonly
+   */
   public get combinedExpression(): string { return this.getPropertyValue("combinedExpression", ""); }
 
   // The key this control's filter lives under on the target. Neither the name nor the id: both can
@@ -283,15 +398,15 @@ export class QuestionFilterModel extends QuestionNonValue {
 
   // Standalone or bound: one uniform field list, so nothing downstream has to know which one it is.
   // While a pass over the toolbars runs it is the list that pass read (see updateToolbars).
-  public getFilterFields(): Array<IDynamicDataFilterField> {
+  public getFilterFields(): Array<IDataSourceFilterField> {
     return this.passFields || this.buildFilterFields();
   }
   // The catalog of a target question: every field it can be filtered by, a hidden one too (isVisible).
   // targetName: another question than targetQuestion (Creator reads the target a control is leaving).
-  public getTargetFilterFields(targetName?: string, visibleOnly: boolean = false): Array<IDynamicDataFilterField> {
+  public getTargetFilterFields(targetName?: string, visibleOnly: boolean = false): Array<IDataSourceFilterField> {
     const target = this.findFilterTarget(targetName === undefined ? this.targetQuestion : targetName);
     const res = !!target ? target.getFilterFields() : [];
-    return visibleOnly ? res.filter((field: IDynamicDataFilterField): boolean => field.isVisible !== false) : res;
+    return visibleOnly ? res.filter((field: IDataSourceFilterField): boolean => field.isVisible !== false) : res;
   }
   // The target as the AI context describes it: its type, name and title, and the rows of a target whose
   // rows are its records - asked by capability, as hasRecordField. undefined with no target.
@@ -304,25 +419,25 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // The field of the target an entry names: by the field's valueName - what Creator names an entry by -
   // then by its name.
-  public findTargetFilterField(name: string): IDynamicDataFilterField {
+  public findTargetFilterField(name: string): IDataSourceFilterField {
     return this.findCatalogField(this.getTargetFilterFields(), name);
   }
-  private findCatalogField(catalog: Array<IDynamicDataFilterField>, name: string): IDynamicDataFilterField {
+  private findCatalogField(catalog: Array<IDataSourceFilterField>, name: string): IDataSourceFilterField {
     if (!name) return undefined;
-    return catalog.filter((field: IDynamicDataFilterField): boolean => field.valueName === name)[0] ||
-      catalog.filter((field: IDynamicDataFilterField): boolean => field.name === name)[0];
+    return catalog.filter((field: IDataSourceFilterField): boolean => field.valueName === name)[0] ||
+      catalog.filter((field: IDataSourceFilterField): boolean => field.name === name)[0];
   }
   // With no target, the entries. With one: fields left out - its visible fields, in its order; set - the
   // entries in their order, each the field of the target it names as it overrides it, or a field of the
   // record the target has no column for. A second entry of one field adds nothing, and an entry naming a
   // key the target cannot filter by (hasRecordField) is ignored. A target builds its catalog anew on every call.
-  private buildFilterFields(): Array<IDynamicDataFilterField> {
+  private buildFilterFields(): Array<IDataSourceFilterField> {
     const target = this.filterTarget;
-    if (!target) return this.fields.map((field: FilterField): IDynamicDataFilterField => field.getFilterField());
+    if (!target) return this.fields.map((field: FilterField): IDataSourceFilterField => field.getFilterField());
     const catalog = target.getFilterFields();
-    if (!this.isFieldsDefined) return catalog.filter((field: IDynamicDataFilterField): boolean => field.isVisible !== false);
-    const used: Array<IDynamicDataFilterField> = [];
-    const res: Array<IDynamicDataFilterField> = [];
+    if (!this.isFieldsDefined) return catalog.filter((field: IDataSourceFilterField): boolean => field.isVisible !== false);
+    const used: Array<IDataSourceFilterField> = [];
+    const res: Array<IDataSourceFilterField> = [];
     this.fields.forEach((entry: FilterField): void => {
       if (!entry.name) return;
       const field = this.findCatalogField(catalog, entry.name);
@@ -342,7 +457,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // The field an entry stands for, by the rules of buildFilterFields; undefined for an entry the control
   // ignores. The designer offers an entry's operators by it. An entry of getDesignFieldEntries() that is not
   // in fields yet stands for its field.
-  public getFieldOfEntry(entry: FilterField): IDynamicDataFilterField {
+  public getFieldOfEntry(entry: FilterField): IDataSourceFilterField {
     if (!entry || !entry.name) return undefined;
     if (this.fields.indexOf(entry) < 0 && entry.designOwner !== this) return undefined;
     const target = this.filterTarget;
@@ -356,7 +471,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // rows into fields. New entries on every call.
   public getDesignFieldEntries(): Array<FilterField> {
     if (this.isFieldsDefined || !this.filterTarget) return [].concat(this.fields);
-    return this.getTargetFilterFields(undefined, true).map((field: IDynamicDataFilterField): FilterField => {
+    return this.getTargetFilterFields(undefined, true).map((field: IDataSourceFilterField): FilterField => {
       const entry = new FilterField(field.valueName);
       entry.designOwner = this;
       return entry;
@@ -372,14 +487,14 @@ export class QuestionFilterModel extends QuestionNonValue {
   // path ("mt.city"), and only the path is unique, so searchFields has to be able to name it that
   // way; a dotted path is never a field name, so the second pass cannot take a match away from the
   // first one.
-  public getFieldByName(name: string): IDynamicDataFilterField {
+  public getFieldByName(name: string): IDataSourceFilterField {
     if (!name) return undefined;
     return this.findFieldInList(this.getFilterFields(), name);
   }
   // Takes the field list instead of rebuilding it: a bound control asks its target for the whole
   // list on every call, and getSearchFields() would otherwise pay for it once per name, inside
   // runCondition, on every survey value change.
-  private findFieldInList(fields: Array<IDynamicDataFilterField>, name: string): IDynamicDataFilterField {
+  private findFieldInList(fields: Array<IDataSourceFilterField>, name: string): IDataSourceFilterField {
     if (!name) return undefined;
     for (let i = 0; i < fields.length; i++) {
       if (fields[i].name === name) return fields[i];
@@ -391,19 +506,23 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // searchFields empty = every field. A name that matches no field is skipped, not turned into a
   // variable that does not exist: an undefined variable is empty and no record would pass.
-  public getSearchFields(): Array<IDynamicDataFilterField> {
+  public getSearchFields(): Array<IDataSourceFilterField> {
     const all = this.getFilterFields();
     const names = this.searchFields;
     if (!Array.isArray(names) || names.length === 0) return all;
-    const res: Array<IDynamicDataFilterField> = [];
+    const res: Array<IDataSourceFilterField> = [];
     names.forEach((n: string) => { const f = this.findFieldInList(all, n); if (!!f) res.push(f); });
     return res;
   }
-
-  // presets is the live list: the authored presets the respondent did not delete, then the
-  // respondent's own and the ones the application added. toJSON() stores the authored presets as the
-  // JSON made them (getSerializablePresetsValue); uiState holds what the respondent changed over them.
-  public getPresetByName(name: string): FilterPreset {
+  /**
+   * Returns a filter preset from the [`presets`](#presets) array.
+   * @param name The preset's [name](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#name).
+   * @returns The matching [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the name is empty or unknown.
+   * @see addPreset
+   * @see updatePreset
+   * @see deletePreset
+   */
+  public getPreset(name: string): FilterPreset {
     if (!name) return undefined;
     const presets = this.presets;
     for (let i = 0; i < presets.length; i++) {
@@ -411,9 +530,14 @@ export class QuestionFilterModel extends QuestionNonValue {
     }
     return undefined;
   }
-  // The selected preset by name, or "". Held by name and not by object: the name is what uiState
-  // saves, what defaultPreset speaks in, and it degrades correctly - a deleted preset simply stops
-  // being found. Read-only: applyPreset() selects, applyFilter() and clearFilter() unselect.
+  /**
+   * The [name](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#name) of the currently selected preset.
+   *
+   * Returns an empty string (`""`) when no preset is selected.
+   * @see defaultPreset
+   * @see applyPreset
+   * @readonly
+   */
   public get selectedPreset(): string { return this.getPropertyValue("selectedPreset", ""); }
   // A preset that is selected, or stops being selected, replaces the whole filter: the control's
   // own filter was made over the previous one and means nothing over the next.
@@ -425,14 +549,23 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.updateFilterExpression();
     this.raiseUIStateChanged();
   }
-  public get activePreset(): FilterPreset { return this.getPresetByName(this.selectedPreset); }
+  public get activePreset(): FilterPreset { return this.getPreset(this.selectedPreset); }
+
+  /**
+   * Selects a preset at runtime and applies its expression as [`filterExpression`](#filterExpression).
+   * @param name The name of a preset in [`presets`](#presets).
+   */
   public applyPreset(name: string): void {
-    if (this.isDesignMode || !this.getPresetByName(name)) return;
+    if (this.isDesignMode || !this.getPreset(name)) return;
     this.runBatch((): void => { this.setSelectedPreset(name); }, true);
   }
-  // The control's own filter, as text: one the fields can show becomes their conditions (the chips
-  // show them), any other is kept as it is and filters as it is. A text that does not parse changes
-  // nothing.
+  /**
+   * Applies a filter expression at runtime.
+   *
+   * Applying a valid expression clears the current [preset selection](#selectedPreset) and updates [`filterExpression`](#filterExpression). Expressions with invalid syntax are ignored.
+   * @param expression The [filter expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to apply. Pass `""` to clear the filter expression.
+   * @see clearFilter
+   */
   public applyFilter(expression: string): void {
     if (this.isDesignMode) return;
     const text = (expression || "").trim();
@@ -459,8 +592,12 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.setOwnFilter(normalizeFilterConditions(conditions, this.getFilterFields()), undefined);
     }
   }
-  // No preset and no filter of the control's own; the search stays. Restored conditions still
-  // waiting for a bound target are a filter of its own too and go with it (setOwnFilter drops them).
+  /**
+   * Clears [`filterExpression`](#filterExpression) and the current [preset selection](#selectedPreset) at runtime.
+   *
+   * To clear the search as well, set [`searchString`](#searchString) to `""`.
+   * @see applyFilter
+   */
   public clearFilter(): void {
     if (this.isDesignMode) return;
     this.runBatch((): void => {
@@ -578,7 +715,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // decompose - whatever the respondent changed since: what resetPreset() brings back. A preset of the
   // respondent's own is what it is. Its text: getOriginalPresetExpression().
   public getOriginalPresetState(name: string): { title: string, conditions: Array<IFilterCondition> | null } {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     if (!preset) return undefined;
     if (!this.isPresetModified(preset)) return { title: preset.title, conditions: this.parsePresetConditions(preset) };
     const original = this.createOriginalPreset(preset.name);
@@ -589,7 +726,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // The text a preset has in the JSON, whatever the respondent changed since: what resetPreset() brings
   // back. A preset of the respondent's own is what it is. "" for no preset.
   public getOriginalPresetExpression(name: string): string {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     if (!preset) return "";
     const original = this.isPresetModified(preset) ? this.originalPresets[preset.name].expression : preset.expression;
     return (original || "").trim();
@@ -607,10 +744,14 @@ export class QuestionFilterModel extends QuestionNonValue {
     if (conditions === null || original.conditions === null) return conditions === original.conditions;
     return this.isSameConditionSet(normalizeFilterConditions(conditions, this.getFilterFields()), original.conditions);
   }
-  // Adds a preset to presets and returns it. A name that is empty or taken (a deleted authored preset's
-  // too: a name is what uiState holds) and a text that is empty or does not parse add nothing: a preset
-  // that filters by nothing is no preset. The permissions of the respondent are not asked: they are the
-  // UI's. Nothing in the designer.
+  /**
+   * Adds a user-created preset to [`presets`](#presets) at runtime. Use [`applyPreset()`](#applyPreset) to select and apply it.
+   * @param data The [preset configuration](https://surveyjs.io/form-library/documentation/api-reference/ifilterpreset). Specify a unique `name` and a non-empty, valid `expression`. Set `title` to the label users should see.
+   * @returns The new [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the preset could not be added.
+   * @see getPreset
+   * @see updatePreset
+   * @see deletePreset
+   */
   public addPreset(data: IFilterPreset): FilterPreset {
     if (this.isDesignMode || !data || typeof data.name !== "string" || !data.name || this.isPresetNameUsed(data.name)) return undefined;
     const expression = this.toPresetExpression(data.expression);
@@ -623,15 +764,20 @@ export class QuestionFilterModel extends QuestionNonValue {
     }, true);
     return preset;
   }
-  // Replaces the title, text and permissions of the preset data.name names. A title that is empty or
-  // not given keeps the title, and a text that filters the same keeps the text. An authored preset
-  // remembers what the JSON made it before its first change - resetPreset() puts that back - and a
-  // change that brings it back to that is a reset. A selected preset filters by its new text at once:
-  // one write into the target and one onUIStateChanged, none of them for a change that changes nothing.
+  /**
+   * Updates an existing preset at runtime.
+   *
+   * If the preset is selected, the Filter control applies its updated expression immediately.
+   * @param data The updated [preset configuration](https://surveyjs.io/form-library/documentation/api-reference/ifilterpreset). Supply the existing preset's `name` and the properties you want to change.
+   * @returns The updated [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the preset could not be updated.
+   * @see getPreset
+   * @see addPreset
+   * @see deletePreset
+   */
   public updatePreset(data: IFilterPreset): FilterPreset {
-    const preset = !!data && typeof data.name === "string" ? this.getPresetByName(data.name) : undefined;
+    const preset = !!data && typeof data.name === "string" ? this.getPreset(data.name) : undefined;
     if (!preset || this.isDesignMode) return undefined;
-    const expression = this.toPresetExpression(data.expression);
+    const expression = data.expression !== undefined ? this.toPresetExpression(data.expression) : (preset.expression || "");
     if (expression === undefined) return undefined;
     const before = JSON.stringify(this.getPresetJson(preset));
     this.runBatch((): void => {
@@ -672,18 +818,17 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // A preset's new title and filter (Edit Preset): conditions, or a text (expression) for a preset edited
   // as text. Neither keeps the filter it has, and so do conditions none of which the fields can hold and a
-  // text that is empty or does not parse; an empty title keeps the title.
+  // text that is empty or does not parse (composePresetExpression gives no text for them, and updatePreset
+  // keeps the text it is not given); an empty title keeps the title.
   public updatePresetFromConditions(name: string, title: string, conditions?: Array<IFilterCondition>, expression?: string): void {
-    const preset = this.getPresetByName(name);
-    if (!preset) return;
     const next = conditions !== undefined || expression !== undefined ? this.composePresetExpression(conditions, expression) : undefined;
-    this.updatePreset({ name: name, title: title, expression: next !== undefined ? next : preset.expression,
-      allowEdit: preset.allowEdit, allowDelete: preset.allowDelete, allowCopy: preset.allowCopy });
+    this.updatePreset({ name: name, title: title, expression: next });
   }
-  // A preset filters by a text that parses; "" filters by nothing and is no preset.
+  // A preset filters by a text that parses, or by nothing: "" - also for no text at all - is the preset
+  // the JSON makes with no expression. undefined for a text that does not parse.
   private toPresetExpression(text: any): string {
     const res = typeof text === "string" ? text.trim() : "";
-    return !!res && canParseFilterExpression(res) ? res : undefined;
+    return !res || canParseFilterExpression(res) ? res : undefined;
   }
   private getPresetJson(preset: FilterPreset): any {
     const res: any = { title: preset.locTitle.getJson(), expression: preset.expression };
@@ -693,7 +838,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // Brings an authored preset back to what the JSON made it: its title and its expression. A preset
   // that is on filters by it at once.
   public resetPreset(name: string): void {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     if (!this.canResetPreset(preset)) return;
     this.runBatch((): void => {
       this.restoreOriginal(preset);
@@ -701,12 +846,15 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.raiseUIStateChanged();
     }, true);
   }
-  // Removes a preset from presets. The respondent's own is disposed once the toolbars have let go of its
-  // chip; an authored one is remembered as deleted (rememberDeletedPreset), so uiState can tell it from
-  // one never there and toJSON() still stores it. A preset that is selected is unselected, and the
-  // filter with it: there is nothing left to filter by.
+  /**
+   * Removes a preset from [`presets`](#presets) at runtime. Deleting the selected preset clears the [preset selection](#selectedPreset) and [`filterExpression`](#filterExpression).
+   * @param name The name of the preset to delete.
+   * @see getPreset
+   * @see addPreset
+   * @see updatePreset
+   */
   public deletePreset(name: string): void {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     if (!preset || this.isDesignMode) return;
     const isUser = this.isUserPreset(preset);
     this.runBatch((): void => {
@@ -856,9 +1004,9 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // By name and valueName and not by object: a standalone field's descriptor is rebuilt on every
   // getFilterFields() call, so the two lists never share an object.
-  private isQuickFilterField(field: IDynamicDataFilterField): boolean {
+  private isQuickFilterField(field: IDataSourceFilterField): boolean {
     if (!field) return false;
-    return this.getQuickFilterFields().some((f: IDynamicDataFilterField): boolean =>
+    return this.getQuickFilterFields().some((f: IDataSourceFilterField): boolean =>
       f.name === field.name && f.valueName === field.valueName);
   }
   // The Filters dialog: every field - those the quick filters hide too, a duplicate valueName still collapsed
@@ -922,7 +1070,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   public getAllFieldKeys(): Array<string> {
     const all = this.getFilterFields();
     const names: Array<string> = [];
-    this.collapseDuplicateValueNames(all).forEach((field: IDynamicDataFilterField): void => {
+    this.collapseDuplicateValueNames(all).forEach((field: IDataSourceFilterField): void => {
       const key = this.findFieldKey(all, field);
       if (!!key) names.push(key);
     });
@@ -932,8 +1080,8 @@ export class QuestionFilterModel extends QuestionNonValue {
   // an earlier field holds that name (a bound nested field is named by its leaf, and two leaves can
   // match), then its valueName, which is unique once duplicates are collapsed. Undefined when
   // neither leads back to it.
-  private findFieldKey(fields: Array<IDynamicDataFilterField>, field: IDynamicDataFilterField): string {
-    const isSame = (f: IDynamicDataFilterField): boolean => !!f && f.name === field.name && f.valueName === field.valueName;
+  private findFieldKey(fields: Array<IDataSourceFilterField>, field: IDataSourceFilterField): string {
+    const isSame = (f: IDataSourceFilterField): boolean => !!f && f.name === field.name && f.valueName === field.valueName;
     if (isSame(this.findFieldInList(fields, field.name))) return field.name;
     if (isSame(this.findFieldInList(fields, field.valueName))) return field.valueName;
     return undefined;
@@ -941,7 +1089,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // The name a renderer addresses a field by in every call that takes one (getFieldCondition,
   // createQuickFilterEditor, ...), by the rule above. A renderer that used field.name would reach the
   // first of two bound nested fields sharing a leaf name from both badges.
-  public getFieldKey(field: IDynamicDataFilterField): string {
+  public getFieldKey(field: IDataSourceFilterField): string {
     return !!field ? this.findFieldKey(this.getFilterFields(), field) : undefined;
   }
   // The Filters dialog's apply(): the editor's conditions replace the own ones and its search text
@@ -983,14 +1131,14 @@ export class QuestionFilterModel extends QuestionNonValue {
     if (!state) return "";
     if (state.expression !== undefined) return state.expression;
     if (state.conditions !== undefined) return "";
-    const preset = this.getPresetByName(state.selectedPreset);
+    const preset = this.getPreset(state.selectedPreset);
     if (!preset || this.parsePresetConditions(preset) !== null) return "";
     return (preset.expression || "").trim();
   }
   // A preset's text as conditions - what the Filters dialog shows in the fields when the preset is
   // turned on in it - or null when the text has none to offer, or there is no such preset.
   public getPresetConditions(name: string): Array<IFilterCondition> | null {
-    return this.parsePresetConditions(this.getPresetByName(name));
+    return this.parsePresetConditions(this.getPreset(name));
   }
   // The filterExpression a state would give, without applying it: what the Filters dialog counts the
   // records of. Composed the way updateFilterExpression() composes the control's own combinedExpression.
@@ -1003,7 +1151,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     } else if (state.conditions !== undefined) {
       text = conditionsToExpression(normalizeFilterConditions(state.conditions, fields), fields);
     } else {
-      const preset = this.getPresetByName(state.selectedPreset);
+      const preset = this.getPreset(state.selectedPreset);
       text = !!preset ? (preset.expression || "").trim() : "";
     }
     return combineFilterExpressions(text, this.calcSearchExpression(state.searchString));
@@ -1103,11 +1251,11 @@ export class QuestionFilterModel extends QuestionNonValue {
   // change of the control.
   public getQuickFilterFieldStates(): Array<IFilterFieldState> {
     const all = this.getFilterFields();
-    const quick = this.collapseDuplicateValueNames(all.filter((field: IDynamicDataFilterField): boolean => field.showInQuickFilters !== false));
+    const quick = this.collapseDuplicateValueNames(all.filter((field: IDataSourceFilterField): boolean => field.showInQuickFilters !== false));
     const conditions = this.getCurrentConditions();
     const locale = this.getLocale();
     const res: Array<IFilterFieldState> = [];
-    quick.forEach((field: IDynamicDataFilterField): void => {
+    quick.forEach((field: IDataSourceFilterField): void => {
       const key = this.findFieldKey(all, field);
       if (!key) return;
       const condition = (conditions || []).filter((c: IFilterCondition): boolean => c.field === field.valueName)[0];
@@ -1178,7 +1326,11 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // The search box's accessible name: the placeholder is no label.
   public get searchLabel(): string { return this.getLocalizationString("filterSearchLabel"); }
-  // The author's text for the search box; with none, the text that says what the search looks in.
+  /**
+   * The localizable placeholder text displayed when the [search bar](#showSearchBar) is empty.
+   *
+   * By default, the placeholder lists the titles of the [fields to search](#searchFields) (for example, `"Search by Name or City"`). If there are no fields to search, the English placeholder is `"Type to search..."`.
+   */
   public get searchPlaceholder(): string {
     const locStr = this.locSearchPlaceholder;
     this.locStringAccessed(locStr);
@@ -1210,11 +1362,11 @@ export class QuestionFilterModel extends QuestionNonValue {
   // badges, each parse of the active preset, the counts - and a bound target builds it anew each time.
   // Each field's operators and editor kind are read once in the pass too (runWithFilterFieldCache).
   // Kept for the pass only: nothing tells the control when a bound list changes.
-  private passFields: Array<IDynamicDataFilterField>;
+  private passFields: Array<IDataSourceFilterField>;
   // What the toolbars showed of the fields after their last pass - see getToolbarFieldsSignature.
   private toolbarFieldsSignature: string;
   // fields: the list the caller has just read, to be used for the pass.
-  private updateToolbars(fields?: Array<IDynamicDataFilterField>): void {
+  private updateToolbars(fields?: Array<IDataSourceFilterField>): void {
     if (!this.toolbarsValue || this.isDisposed) return;
     if (!!this.passFields) {
       this.toolbarsValue.update();
@@ -1249,8 +1401,8 @@ export class QuestionFilterModel extends QuestionNonValue {
   // locale every text they compose is in. The editor kind and the operators come from the template
   // question's type (its object stands for it), its value type and the author's operators; the badges'
   // texts from the title and the choices.
-  private getToolbarFieldsSignature(fields: Array<IDynamicDataFilterField>): string {
-    return JSON.stringify([this.getLocale(), fields.map((field: IDynamicDataFilterField): Array<any> => [
+  private getToolbarFieldsSignature(fields: Array<IDataSourceFilterField>): string {
+    return JSON.stringify([this.getLocale(), fields.map((field: IDataSourceFilterField): Array<any> => [
       field.name, field.valueName, field.fieldType, field.valueType, !!field.isTypeless, field.showInQuickFilters, field.operators,
       getFilterFieldTitle(field), !!field.templateQuestion ? field.templateQuestion.uniqueId : undefined,
       getFieldChoiceItems(field).map((item: any): Array<any> => [item.value, item.calculatedText])])]);
@@ -1428,7 +1580,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // A name is a key, not a title: matched exactly, with no trimming or case folding.
   private isPresetNameUsed(name: string): boolean {
-    return !!this.getPresetByName(name) || this.deletedPresetsValue.some((item: FilterDeletedPreset): boolean => item.name === name);
+    return !!this.getPreset(name) || this.deletedPresetsValue.some((item: FilterDeletedPreset): boolean => item.name === name);
   }
   // A title the respondent typed is the text in every locale: set as the default text,
   // with no translations left that would show the author's text in another locale.
@@ -1496,7 +1648,8 @@ export class QuestionFilterModel extends QuestionNonValue {
   // The text a preset gets for an edit: conditions, normalized and composed (undefined when none of
   // them is left), or a text - one that decomposes (decomposeExpression) is normalized and composed
   // the same way, so it reads as the fields would write it; any other is kept as typed, trimmed. A
-  // text that is empty or does not parse is undefined: no preset filters by nothing or by a broken text.
+  // text that is empty or does not parse is undefined: the dialogs make no preset that filters by nothing
+  // or by a broken text.
   private composePresetExpression(conditions: Array<IFilterCondition>, expression?: string): string {
     const fields = this.getFilterFields();
     let list = conditions || [];
@@ -1706,7 +1859,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     // comparing against the raw name would make an untouched control store selectedPreset: "". That
     // would both produce a spurious save and, once the author fixed or added the preset, keep the now
     // valid default from ever applying to a returning respondent.
-    const appliedDefault = !!this.getPresetByName(this.defaultPreset) ? this.defaultPreset : "";
+    const appliedDefault = !!this.getPreset(this.defaultPreset) ? this.defaultPreset : "";
     if (this.selectedPreset !== appliedDefault) {
       state.selectedPreset = this.selectedPreset;
       isEmpty = false;
@@ -1757,7 +1910,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     // A preset changed in this session wins over one still waiting for its target: it is newer. Its
     // text goes only when it is not the JSON's: a preset given a title alone keeps the author's text.
     Object.keys(this.originalPresets).forEach((name: string): void => {
-      const preset = this.getPresetByName(name);
+      const preset = this.getPreset(name);
       const entry: IFilterSavedPresetState = { title: this.savedPresetTitles[name] };
       const original = this.originalPresets[name];
       if (!!preset && (preset.expression || "").trim() !== (original.expression || "").trim()) {
@@ -1851,7 +2004,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     Object.keys(presets).forEach((name: string): void => {
       const entry = presets[name];
       if (!this.canRestoreSavedPreset(name) || !entry) return;
-      const preset = this.getPresetByName(name);
+      const preset = this.getPreset(name);
       if (this.getAuthoredPreset(preset).allowEdit === false) return;
       const title = typeof entry.title === "string" ? entry.title.trim() : "";
       if (!!title) {
@@ -1877,7 +2030,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   private restoreDeletedPresets(names: Array<string>): void {
     if (!Array.isArray(names)) return;
     names.forEach((name: string): void => {
-      const preset = typeof name === "string" ? this.getPresetByName(name) : undefined;
+      const preset = typeof name === "string" ? this.getPreset(name) : undefined;
       if (!preset || this.isUserPreset(preset) || this.getAuthoredPreset(preset).allowDelete === false) return;
       if (this.selectedPreset === name) {
         this.setSelectedPreset("");
@@ -1902,8 +2055,9 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.userPresetsValue = [];
     list.forEach((entry: IFilterUserPresetState): void => {
       if (!entry || typeof entry !== "object" || typeof entry.name !== "string" || !entry.name || typeof entry.expression !== "string") return;
+      // "" is a preset that filters by nothing (addPreset makes one); a text that does not parse is none.
       const expression = this.restorePresetExpression(entry.expression);
-      if (!expression) return;
+      if (expression === undefined) return;
       const name = this.isPresetNameUsed(entry.name) ? this.getNewPresetName() : entry.name;
       if (name !== entry.name) {
         renamed[entry.name] = name;
@@ -1913,7 +2067,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     return renamed;
   }
   private canRestoreSavedPreset(name: string): boolean {
-    const preset = this.getPresetByName(name);
+    const preset = this.getPreset(name);
     return !!preset;
   }
   // Pending saved presets are held for later: the caller's state object must not be able to change
@@ -2083,7 +2237,7 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.dropUnresolvedSelection();
     }
     if (name === "showPresets" || name === "presets" || name === "fields" ||
-      name === "searchString" || name === "searchFields" || name === "showSearchBar") {
+      name === "searchString" || name === "searchFields") {
       this.updateFilterExpression();
     }
     this.updateToolbars();
@@ -2136,7 +2290,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     if (!!this.selectedPreset) return;
     // A defaultPreset that names nothing leaves the control unfiltered, which is what "no selected preset"
     // means anyway: an author typo must not throw and must not filter records away.
-    if (!!this.defaultPreset && !!this.getPresetByName(this.defaultPreset)) {
+    if (!!this.defaultPreset && !!this.getPreset(this.defaultPreset)) {
       // Written through setPropertyValue and not through the setter: applying the authored default
       // is not an end-user change and must not raise onUIStateChanged. The isLoadingFromJson guard
       // in raiseUIStateChanged() is no help here - SurveyElement reads that flag off the survey
@@ -2188,8 +2342,9 @@ export class QuestionFilterModel extends QuestionNonValue {
     preset.onPropertyChanged.remove(this.onPresetPropertyChanged);
     if (preset.presetOwner === this) preset.presetOwner = undefined;
   }
+  // The search applies whether the search bar shows or not: showSearchBar is the bar's visibility only,
+  // and an application may search with the bar hidden.
   private calcSearchExpression(searchString: string = this.searchString): string {
-    if (!this.showSearchBar) return "";
     const text = (searchString || "").trim();
     if (!text) return "";
     const fields = this.getSearchFields();
@@ -2197,7 +2352,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     // record.
     if (fields.length === 0) return "";
     const fragments: Array<string> = [];
-    fields.forEach((f: IDynamicDataFilterField): void => {
+    fields.forEach((f: IDataSourceFilterField): void => {
       const fragment = buildSearchFragment(f, text);
       if (!!fragment) fragments.push(fragment);
     });
@@ -2251,17 +2406,17 @@ export class QuestionFilterModel extends QuestionNonValue {
 // that keeps only listed values does not drop it.
 function getSearchFieldChoices(obj: any): Array<any> {
   if (!obj || typeof obj.getFilterFields !== "function") return [];
-  const fields: Array<IDynamicDataFilterField> = obj.getFilterFields();
+  const fields: Array<IDataSourceFilterField> = obj.getFilterFields();
   const counts: { [name: string]: number } = {};
-  fields.forEach((field: IDynamicDataFilterField): void => { counts[field.name] = (counts[field.name] || 0) + 1; });
-  const res: Array<any> = fields.map((field: IDynamicDataFilterField): any => counts[field.name] > 1
+  fields.forEach((field: IDataSourceFilterField): void => { counts[field.name] = (counts[field.name] || 0) + 1; });
+  const res: Array<any> = fields.map((field: IDataSourceFilterField): any => counts[field.name] > 1
     ? { value: field.valueName, text: getFilterFieldTitle(field) + " (" + field.valueName + ")" }
     : { value: field.name, text: getFilterFieldTitle(field) });
   const current = obj.searchFields;
   if (Array.isArray(current)) {
     current.forEach((val: string): void => {
       if (res.some((item: any): boolean => item.value === val)) return;
-      const field: IDynamicDataFilterField = obj.getFieldByName(val);
+      const field: IDataSourceFilterField = obj.getFieldByName(val);
       if (!!field) res.push({ value: val, text: getFilterFieldTitle(field) + " (" + val + ")" });
     });
   }

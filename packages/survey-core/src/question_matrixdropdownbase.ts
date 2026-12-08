@@ -380,16 +380,11 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       super.rebindToRecord(record);
     });
   }
-  /* A question takes its record the way a new row fills it: a cell as buildCells does, by the column
-     name - not by a column's valueName, which an update reads - and a detail panel question as
-     ensureDetailPanel does, without the comment. */
+  /* A question takes its record the way a new row fills it: a cell as buildCells does, by its value
+     name with the comment, and a detail panel question as ensureDetailPanel does, without the comment. */
   protected fillQuestionFromRecord(question: Question, record: any): void {
     const cell = this.getCellByColumnName(question.name);
-    if (!!cell && cell.question === question) {
-      this.assignQuestionFromRecord(question, cell.column.name, record, true);
-    } else {
-      this.assignQuestionFromRecord(question, question.getValueName(), record, false);
-    }
+    this.assignQuestionFromRecord(question, record, !!cell && cell.question === question);
   }
   /* The row notifies each question right after updating it, and it keeps a comment the question
      typed while the record has none, unless the question's comment was the record's. A cell gets a copy
@@ -513,7 +508,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       var value = this.getDataRowValue();
       if (!Helpers.isValueEmpty(value)) {
         for (var i = 0; i < questions.length; i++) {
-          this.assignQuestionFromRecord(questions[i], questions[i].getValueName(), value, false);
+          this.assignQuestionFromRecord(questions[i], value, false);
         }
       }
       this.detailPanelValue.setSurveyImpl(this);
@@ -912,7 +907,8 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       for (var i = 0; i < columns.length; i++) {
         var cell = this.createCell(columns[i]);
         this.cells.push(cell);
-        this.assignQuestionFromRecord(cell.question, cell.column.name, value, true);
+        // A cell reads its answer where it writes it: under the column's valueName, else the column name.
+        this.assignQuestionFromRecord(cell.question, value, true);
       }
     });
   }
@@ -2005,13 +2001,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       rows[i].clearIncorrectValues(this.getRowRecordValue(i));
     }
   }
-  protected getRecordTemplateQuestion(key: string): Question {
-    for (let i = 0; i < this.columns.length; i++) {
-      const question = this.columns[i].templateQuestion;
-      if (!!question && question.getValueName() === key) return question;
-    }
-    return <Question>this.getRecordSortTemplate()?.getQuestionByValueName(key) || undefined;
-  }
   // QuestionRecordsModel hook of updateRecordsExpressionFields: the cell questions of the expression columns.
   protected getRecordExpressionQuestions(): Array<QuestionExpressionModel> {
     return this.columns.map((column: MatrixDropdownColumn): Question => column.templateQuestion)
@@ -2771,10 +2760,10 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       this.updateProgressInfoByRow(res, this.getListRecordAt(i, {}) || {});
     }
   }
-  // A record is counted by its columns: the value is under the column name.
+  // A record is counted by its columns: the value is under the column's valueName, else the column name.
   protected updateProgressInfoByRow(res: IProgressInfo, rowValue: any): void {
     this.addRecordProgress(res, rowValue, this.columns, (col: MatrixDropdownColumn): Question => col.templateQuestion,
-      (col: MatrixDropdownColumn): string => col.name, (col: MatrixDropdownColumn): boolean => col.isRequired);
+      (col: MatrixDropdownColumn): string => col.sortField, (col: MatrixDropdownColumn): boolean => col.isRequired);
   }
   private getCellQuestions(): Array<Question> {
     const res: Array<Question> = [];
@@ -2793,16 +2782,16 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.updateIsAnswered();
   }
   // The QuestionRecordsModel hooks in matrix terms.
-  protected getFields(): Array<IDynamicDataField> {
-    const questions = new Array<Question>();
+  // The columns first: a key they share with the detail panel is the column's field.
+  protected getRecordTemplateQuestions(): Array<Question> {
+    const res = new Array<Question>();
     this.columns.forEach(column => {
       if (!!column.templateQuestion) {
-        questions.push(column.templateQuestion);
+        res.push(column.templateQuestion);
       }
     });
-    // The columns first: a key they share with the detail panel keeps the column's type.
     const template = this.getRecordSortTemplate();
-    return this.getFieldsOfQuestions(!!template ? questions.concat(template.questions) : questions);
+    return !!template ? res.concat(template.questions) : res;
   }
   // A filterable column is one field, described by the column itself: its title and its opt-out are
   // the column's, not the cell question's. A cell whose value is a record of its own - a composite

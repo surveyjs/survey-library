@@ -160,40 +160,137 @@ export interface IDynamicDataSourceCapabilities {
   filtering?: boolean;
   sorting?: boolean;
 }
+/**
+ * Defines how SurveyJS reads records from a data source and writes changes back when supported. Dynamic Matrix and Dynamic Panel accept this interface through their [`dataSource`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#dataSource) property.
+ *
+ * Every source must implement the [`read`](#read) method. In addition, implement the [`insert`](#insert), [`update`](#update), and [`remove`](#remove) methods to support the corresponding write operations.
+ */
 export interface IDynamicDataSource {
-  // Taken by the list when the source is assigned to it. Absent -> the source does not page, and
-  // the list pages, filters and sorts the complete answer.
+  /**
+   * An object that specifies which operations the source performs when reading records.
+   *
+   * This object contains the Boolean flags listed below. All the flags default to `false`. For each enabled flag, the source must do the following:
+   *
+   * - `paging`\
+   * Skip the first `skip` records, then return up to `take` records. If `take` is 0, return all remaining records.
+   *
+   * - `filtering`\
+   * Keep only records that match `filter` before paging. Requires `paging`.
+   *
+   * - `sorting`\
+   * Order records by `sort` before paging. Requires `paging`.
+   *
+   * SurveyJS reads these flags when you assign the source. If the source lacks paging or can't handle the active filter or sort, SurveyJS loads all records and processes them locally. If the filter can't run locally, SurveyJS keeps the current records and reports a read error through the [`onDynamicDataError`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onDynamicDataError) event.
+   * @see read
+   */
   capabilities?: IDynamicDataSourceCapabilities;
-  // Always required. A source that does not page answers with every record, in source order; a
-  // paging one with the range and the view the request asks for. A bare array is taken as
-  // { records: array }. Synchronous for in-memory sources, a Promise for a remote one.
+
+  /**
+   * Reads records using the requested offset, limit, filter, and sort order.
+   *
+   * The request contains the following fields:
+   *
+   * - `skip`\
+   * Zero-based offset after filtering and sorting.
+   *
+   * - `take`\
+   * Maximum number of records to return. `0` requests all remaining records.
+   *
+   * - `filter`\
+   * A SurveyJS expression that combines [`filterExpression`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#filterExpression) with [active Filter control conditions](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#combinedExpression) using `and`. `""` matches all records.
+   *
+   * - `sort`\
+   * An array of `{ field, direction }` objects in priority order. `direction` is `"asc"` or `"desc"`. `[]` keeps source order.
+   *
+   * Return a record array or an object with the following fields:
+   *
+   * - `records`\
+   * The requested records in order.
+   *
+   * - `total`\
+   * Optional count of all matching records across all pages.
+   *
+   * - `hasMore`\
+   * Optional flag that tells SurveyJS whether more records follow when `total` is omitted. If both fields are omitted, a page with fewer than `take` records tells SurveyJS it has reached the end of the results.
+   *
+   * SurveyJS requests all records in source order with `{ skip: 0, take: 0, filter: "", sort: [] }`.
+   * @param request The criteria for selecting and ordering records.
+   * @returns A record array or result object, directly or through a `Promise`.
+   * @see insert
+   * @see update
+   * @see remove
+   * @see count
+   * @see capabilities
+   */
   read(request: IDynamicDataReadRequest):
     Array<any> | IDynamicDataReadResult | Promise<Array<any> | IDynamicDataReadResult>;
-  /* Optional: how many records the filter matches - the filter is expression text, as in
-     IDynamicDataReadRequest.filter -, or undefined when that is not known. The list asks it only for
-     a source that pages and filters, for the "Show N items" count of a Filter Control's dialog: the
-     other sources are counted from the records the list holds. Absent -> the list reads
-     { skip: 0, take: 1, filter, sort: [] } and takes the answer's total. A throw or a rejection gives
-     no count, and no error is reported. */
+
+  /**
+   * Returns the number of records that match a filter.
+   *
+   * SurveyJS calls this method to show a preview count in the [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) control when the source supports paging and filtering.
+   *
+   * If this method is omitted, SurveyJS calls `read({ skip: 0, take: 1, filter, sort: [] })` and uses the returned `total`. If the count request fails, the preview count is unavailable.
+   * @param filter A SurveyJS filter expression over record fields.
+   * @returns The number of matching records or `undefined` if the count is unknown, directly or through a `Promise`.
+   * @see read
+   * @see insert
+   * @see update
+   * @see remove
+   * @see capabilities
+   */
   count?(filter: string): number | undefined | Promise<number | undefined>;
-  // Present -> the record field that identifies a record in the source, and every write below
-  // receives record[keyField] as its key. Absent -> the source is read-only (see the header), except
-  // for the in-memory sources, which are written by storage index.
+
+  /**
+   * The name of the field that contains each record's stable, unique identifier, such as `"id"`.
+   *
+   * Specify `keyField` to enable writes on a custom source. In-memory sources can use storage indexes for synchronous writes.
+   */
   keyField?: string;
-  // Present, with keyField -> edits are pushed to the source (write-through); absent -> the source is
-  // read-only for that operation.
-  // sourceIndex is where the respondent added the record; the source assigns the key and decides where
-  // the record is kept. Return the stored record (or a promise of it) so that the list learns the key: the writes made to the new record meanwhile
-  // wait for it, and without it they cannot be delivered. The record never carries the key field -
-  // the list takes out a key copied from another record or put on a default value - and the key of
-  // the answer is the one the list keeps. A source that wants client-generated keys generates them
-  // here, where it sees the record.
-  insert?(record: any, sourceIndex: number): any | Promise<any>;
-  // record is the question's own copy of the record with the change applied; changedFields names the
-  // fields that changed. A source shared by several questions applies changedFields only: another
-  // question's copy of the same record may be older in the other fields.
+
+  /**
+   * Adds a record to the source.
+   *
+   * The source determines where to store the record and assigns its key if [`keyField`](#keyField) is set. SurveyJS uses the returned key for subsequent edits and deletions.
+   * @param record The values of the new record, with the key field omitted.
+   * @param insertIndex The requested zero-based insertion index, including the page offset.
+   * @returns For a source with `keyField`, the stored record with its assigned key, directly or through a `Promise`. A source that writes by storage index can return `void`.
+   * @see read
+   * @see update
+   * @see remove
+   * @see count
+   * @see capabilities
+   */
+  insert?(record: any, insertIndex: number): any | Promise<any>;
+
+  /**
+   * Updates the record identified by `key`.
+   *
+   * Apply only the fields listed in `changedFields` so that other changes to the stored record are preserved.
+   * @param key The key of the record to update.
+   * @param record The question's copy of the record with the changes applied.
+   * @param changedFields The names of the fields that changed.
+   * @returns `void` or a `Promise<void>` that resolves when the update completes.
+   * @see read
+   * @see insert
+   * @see remove
+   * @see count
+   * @see capabilities
+   */
   update?(key: any, record: any, changedFields: Array<string>): void | Promise<void>;
+
+  /**
+   * Deletes the record identified by `key`.
+   * @param key The key of the record to delete.
+   * @returns `void` or a `Promise<void>` that resolves when the deletion completes.
+   * @see read
+   * @see insert
+   * @see update
+   * @see count
+   * @see capabilities
+   */
   remove?(key: any): void | Promise<void>;
+
   // Present -> the source collects the writes of func and applies them as one; absent -> the list
   // just runs func. See DynamicDataList.batch.
   // The order contract with a source whose writes answer asynchronously: the push chain sends one write

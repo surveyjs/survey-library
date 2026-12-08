@@ -434,11 +434,39 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const panels = this.panels;
     return position < panels.length ? <QuestionRecordItem>panels[position].data : null;
   }
-  /* A data source that supplies the panel records (IDynamicDataSource): the question reads them from
-     it, a page at a time when it pages, and pushes every edit, insertion and deletion to it. Not
-     serialized - a data source is code, not survey JSON. undefined goes back to question.value.
-     Declared here and in the Dynamic Matrix, not in QuestionRecordsModel: the Multi-Select Matrix shares
-     the base and has no data source. The body is the shared one (getDataSource / setDataSource). */
+  /**
+   * Specifies the data source that supplies records for this Dynamic Panel.
+   *
+   * Each record provides the values for one panel created from the template. The question sends edits, panel additions, and panel deletions to the source when it supports those operations. The records stay in your database and are not included in [`survey.data`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#data).
+   *
+   * Assign `dataSource` in JavaScript code using dot notation. The following code connects a Dynamic Panel named `orders` to an API that returns `{ items, total }`. The API accepts a zero-based `offset` and an optional `limit`. When `limit` is omitted, it returns all remaining orders.
+   *
+   * ```js
+   * const orders = survey.getQuestionByName("orders");
+   *
+   * orders.pageSize = 25;
+   * orders.dataSource = {
+   *   capabilities: { paging: true },
+   *
+   *   async read({ skip, take }) {
+   *     const params = new URLSearchParams({ offset: String(skip) });
+   *     if (take > 0) {
+   *       params.set("limit", String(take));
+   *     }
+   *
+   *     const response = await fetch(`/api/orders?${params}`);
+   *     if (!response.ok) {
+   *       throw new Error(`Could not load orders (${response.status}).`);
+   *     }
+   *
+   *     const { items, total } = await response.json();
+   *     return { records: items, total };
+   *   }
+   * };
+   * ```
+   *
+   * [`IDynamicDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idynamicdatasource)
+   */
   public get dataSource(): IDynamicDataSource {
     return this.getDataSource();
   }
@@ -459,8 +487,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   protected getNestedStateQuestions(item: QuestionRecordItem): Array<Question> {
     return item instanceof QuestionPanelDynamicItem ? item.panel.questions : undefined;
   }
-  protected getFields(): Array<IDynamicDataField> {
-    return this.getFieldsOfQuestions(this.template.questions);
+  protected getRecordTemplateQuestions(): Array<Question> {
+    return this.template.questions;
   }
   public getFilterFields(): Array<IDynamicDataFilterField> {
     const template = this.template;
@@ -531,8 +559,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (this.isLoadingFromJson || this.useTemplatePanel || !this.hasPanelBuildFirstTime) return;
     // A page size that changed resets the list, and the reset has rebuilt the panels already.
     if (this.syncListPageSize()) return;
-    // Every panel that is created asks for a render and a paging sync: they are collapsed into one.
-    this.runWithOneRender((): void => this.rebuildPanelsFromDataListCore(isPageMove, isSort));
+    this.runWithoutAnimations(() => {
+      // Every panel that is created asks for a render and a paging sync: they are collapsed into one.
+      this.runWithOneRender((): void => this.rebuildPanelsFromDataListCore(isPageMove, isSort));
+    });
   }
   private rebuildPanelsFromDataListCore(isPageMove: boolean, isSort: boolean): void {
     this.rebuildingViewScope.run((): void => {
@@ -2755,9 +2785,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     for (var i = 0; i < this.panelsCore.length; i++) {
       this.clearIncorrectValuesInPanel(i);
     }
-  }
-  protected getRecordTemplateQuestion(key: string): Question {
-    return <Question>this.template.getQuestionByValueName(key) || undefined;
   }
   /* QuestionRecordsModel hook: a temporary panel for a record without one, built from the template as
      a page builds a panel (onQuestionCreated is raised), without the questions the clean-up does not

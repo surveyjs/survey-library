@@ -44,6 +44,7 @@ const noSortValue = "none";
 const noSortVisibleIf = "{rowIndex} = 1";
 // The inner matrix's rows get this class too: the drag shortcut is a copy of a row placed outside the dialog.
 const dialogRowClass = "sd-sort-dialog__row";
+const dialogIdPrefix = "sv-sort-dialog-";
 
 interface ISortDialogLevel {
   field: string;
@@ -166,6 +167,11 @@ export class RecordsSortDialogModel extends Base {
       popupViewModel.model.focusFirstInputSelector = "#" + first.inputId;
     }
     const toolbar = popupViewModel.footerToolbar;
+    // The footer's actions take their ids from the dialog's survey, with its prefix: from the shared fallback generator,
+    // Add New could get the id of a button in the outer survey, and addRow() would read the focus from that button.
+    if (!!this.surveyValue) {
+      toolbar.locOwner = this.surveyValue;
+    }
     const cancel = toolbar.getActionById("cancel");
     if (!!cancel) cancel.visible = false;
     this.applyAction = toolbar.getActionById("apply");
@@ -202,6 +208,9 @@ export class RecordsSortDialogModel extends Base {
      It follows the outer survey's isMobile (DG03): updateSurvey() sets it, with the locale. */
   private createSurvey(levels: Array<ISortDialogLevel>): void {
     const survey = createDialogSurvey();
+    // The modal is rendered under the outer survey's root, and the bar finds its own buttons there by id: the dialog's
+    // survey numbers its ids from 0 as the outer one does, so its prefix keeps them apart. Set before any id is drawn.
+    survey.elementIdPrefix = dialogIdPrefix;
     setUpDialogSurvey(survey, { css: { matrixdynamic: { row: survey.css.matrixdynamic.row + " " + dialogRowClass } } });
     survey.fromJSON({
       elements: [{

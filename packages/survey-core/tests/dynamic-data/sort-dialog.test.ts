@@ -352,6 +352,20 @@ describe("Sort dialog: the rows", () => {
       .toEqual(["Apply", true]);
     expect(popup.model.focusFirstInputSelector, "#3: the first row's field takes the focus, not the handle before it").toBe("#" + fieldOf(open, 0).inputId);
   });
+  test("the dialog's ids do not repeat the outer survey's: the modal is rendered under its root", () => {
+    const matrix = createMatrix();
+    const actionIds = (actions: Array<Action>): Array<string> => actions.map((item: Action): string => item.renderedId);
+    const rowActionIds = (m: QuestionMatrixDynamicModel): Array<string> => m.visibleRows.reduce((res: Array<string>, row: MatrixDropdownRowModelBase): Array<string> =>
+      res.concat(actionIds(["drag-drop", "remove-row"].map((id: string): Action => m.renderedTable.getRowAction(row, id)).filter((item: Action): boolean => !!item))), []);
+    const inputIds = (m: QuestionMatrixDynamicModel): Array<string> => m.visibleRows.reduce((res: Array<string>, row: MatrixDropdownRowModelBase): Array<string> =>
+      res.concat(row.cells.map((cell: any): string => cell.question.inputId)), []);
+    const outerIds = actionIds(barOf(matrix).actions).concat(rowActionIds(matrix), inputIds(matrix));
+    const open = openDialog(matrix);
+    addNew(open.popup).action();
+    const dialogIds = actionIds(open.popup.footerToolbar.actions).concat(rowActionIds(open.levels), inputIds(open.levels));
+    expect(dialogIds.length > 0, "#1").toBe(true);
+    expect(dialogIds.filter((id: string): boolean => outerIds.indexOf(id) > -1), "#2").toEqual([]);
+  });
 });
 
 describe("Sort dialog: Apply", () => {

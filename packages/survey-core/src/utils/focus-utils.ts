@@ -23,12 +23,18 @@ export function findFocusElement(target: FocusElementTarget, containerEl?: HTMLE
   return target();
 }
 
-// The element that has the keyboard focus. A shadow root keeps its own activeElement.
+/* The element that has the keyboard focus. A shadow root keeps its own activeElement, and its host is the
+   document's: the open shadow roots are followed down, so a survey rendered into one without
+   settings.environment is found too. */
 export function getActiveElement(): Element {
   const doc = DomDocumentHelper.getDocument();
   if (!doc) return null;
   const root: any = settings.environment.root || doc;
-  return (!!root && root.activeElement) || doc.activeElement;
+  let active: Element = (!!root && root.activeElement) || doc.activeElement;
+  while(!!active && !!active.shadowRoot && !!active.shadowRoot.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active;
 }
 // The keyboard focus is on nothing (<body>).
 export function isFocusIdle(): boolean {

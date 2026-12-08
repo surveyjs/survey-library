@@ -258,6 +258,24 @@ describe("Records loading: the keyboard focus comes back after the read", () => 
     vi.advanceTimersByTime(10);
     expect(document.activeElement === button, "#3").toBe(true);
   });
+  // The survey rendered into a shadow root with no settings.environment: document.activeElement is the host.
+  test("inside a shadow root the element is found and focused again", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const shadowRoot = host.attachShadow({ mode: "open" });
+    shadowRoot.appendChild(wrapper);
+    try {
+      const { question, source } = await startReadFromButton();
+      expect(document.activeElement === document.body, "#1: the focus is gone").toBe(true);
+      source.settleAll();
+      await flush();
+      vi.advanceTimersByTime(10);
+      expect(shadowRoot.activeElement === button, "#2").toBe(true);
+      expect(question.isDataLoading, "#3").toBe(false);
+    } finally {
+      host.remove();
+    }
+  });
   test("nothing is focused after the question is disposed", async () => {
     const { question, source } = await startReadFromButton();
     source.settleAll();

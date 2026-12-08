@@ -160,7 +160,7 @@
   --sjs2-border-effect-component-action-brand-secondary-disabled: 0 0 0 0 transparent;
 
   /* secondary buttons */
-  --sjs2-color-component-action-neutral-secondary-default-bg: --secondary;
+  --sjs2-color-component-action-neutral-secondary-default-bg: var(--secondary);
   --sjs2-color-component-action-neutral-secondary-default-icon: var(--secondary-foreground);
   --sjs2-color-component-action-neutral-secondary-default-label: var(--secondary-foreground);
 

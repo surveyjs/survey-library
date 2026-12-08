@@ -168,6 +168,21 @@ describe("Filter Control over a remote source: the respondent's changes are debo
     control.applyFilter("{col2} < 2");
     expect(matrix.visibleRows.length, "#3: applyFilter").toBe(2);
   });
+  test("a target over a remote source it reads whole (no paging) is filtered at once: the filter asks no request", async () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "matrixdynamic", name: "m", rowCount: 0, columns: columns },
+      { type: "filter", name: "f", targetQuestion: "m", showSearchBar: true, searchFields: ["col1"] }] });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    const source = new FakeServerSource(serverRecords(12), ["insert", "update", "remove"]);
+    matrix.dataSource = source;
+    await flush();
+    const control = <QuestionFilterModel>survey.getQuestionByName("f");
+    const callCount = source.calls.length;
+    expect(matrix.visibleRows.length, "#1").toBe(12);
+    control.onSearchInput("v1");
+    expect(matrix.visibleRows.length, "#2: typing, v1, v10, v11").toBe(3);
+    expect(source.calls.length, "#3: the list filtered what it holds").toBe(callCount);
+  });
   test("settings.filterApplyDelay = 0 writes at once", async () => {
     settings.filterApplyDelay = 0;
     const { control, writes } = await setUp();

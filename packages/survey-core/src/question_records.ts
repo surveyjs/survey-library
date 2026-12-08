@@ -2544,11 +2544,13 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   // questions. A records question with no fields of its own offers none.
   public getFilterFields(): Array<IDynamicDataFilterField> { return []; }
   public hasRecordField(name: string): boolean { return false; }
-  // An in-memory source is read whole and synchronously: a filter write costs no request, so a Filter
-  // Control writes it at once. Any other assigned source is asked again on every write.
+  /* A filter write costs a request only when the list answers a change of the view with a read of the source
+     (readsSourceOnViewChange): a source that pages and has not been read whole. An in-memory source, and a remote
+     one the list reads whole and filters itself, cost none: a Filter Control writes them at once. */
   public shouldDebounceFilter(): boolean {
     const source = this.getDataSource();
-    return !!source && !isLocalSource(source);
+    const list = this._dataList;
+    return !!source && !isLocalSource(source) && !!list && list.readsSourceOnViewChange;
   }
   public refreshView(): void { this.paging.refreshView(); }
   /* The bar the renderers show: the pager under the records and the sort bar in the header. Created on

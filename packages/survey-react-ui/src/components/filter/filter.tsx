@@ -374,7 +374,7 @@ export class SurveyQuestionFilter extends SurveyQuestionElementBase {
         <SvgIcon className={css.searchIcon} iconName="icon-search-24x24" size={"auto"}></SvgIcon>
         <input type="text" autoComplete="off" className={searchCss.control} value={q.searchString} placeholder={q.searchPlaceholder}
           aria-label={q.searchLabel} disabled={q.isSearchDisabled}
-          onChange={(e) => { q.searchString = e.target.value; }} />
+          onChange={(e) => { q.onSearchInput(e.target.value); }} />
         {q.showSearchClear ? <SurveyActionBarItem item={q.searchClearAction} /> : null}
       </div>
       <SurveyActionBar model={q.searchToolbar} />

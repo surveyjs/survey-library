@@ -9,7 +9,7 @@ import { getLocaleString } from "../surveyStrings";
 import { ElementHelper } from "../element-helper";
 import { classesToSelector, getFirstVisibleChild } from "../utils/dom-utils";
 import { toCssClasses } from "../utils/cssClassBuilder";
-import { IDynamicDataFilterField, getFilterFieldTitle } from "../dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField, getFilterFieldTitle } from "../data-source/data-source-filter-fields";
 import { IFilterCondition } from "../interfaces/ui-interfaces";
 import { FilterConditionsEditor } from "./filter-conditions-editor";
 import { setupApplyOnEnter } from "./filter-enter-key";
@@ -21,11 +21,13 @@ import { getFilterValueText } from "./filter-expression";
 
 // What a field's popup reads from the control and calls on it: the control's public API only.
 export interface IFilterFieldPopupOwner extends ILocalizableOwner {
-  getFieldByName(name: string): IDynamicDataFilterField;
+  getFieldByName(name: string): IDataSourceFilterField;
   getFieldCondition(name: string): IFilterCondition;
   getFieldEditorKind(name: string): FilterFieldEditorKind;
   setFieldCondition(name: string, operator: string, value?: any): void;
   clearFieldCondition(name: string): void;
+  // An edit the respondent makes: its write into a remote source may wait (QuestionFilterModel.runRespondentChange).
+  runRespondentChange(fn: () => void): void;
   createQuickFilterEditor(name: string): FilterConditionsEditor;
   canEditConditionsInUI: boolean;
   cssClasses: any;
@@ -49,7 +51,7 @@ export const filterListItemComponentName = "sv-filter-list-item";
 export class FilterFieldPopup extends Base {
   public readonly kind: FilterFieldEditorKind;
   public readonly title: string;
-  private field: IDynamicDataFilterField;
+  private field: IDataSourceFilterField;
   private showSearchValue: boolean = false;
   private listValue: ListModel<Action>;
   private editorValue: FilterConditionsEditor;
@@ -109,7 +111,7 @@ export class FilterFieldPopup extends Base {
   public apply(): void {
     if (this.isReadOnly || this.isDisposed) return;
     if (!!this.editorValue) {
-      this.editorValue.apply();
+      this.owner.runRespondentChange((): void => { this.editorValue.apply(); });
     } else {
       this.write(getFilterSelectionCondition(this.field, this.kind, this.getCheckedValues(), this.owner.getFieldCondition(this.key)));
     }
@@ -318,13 +320,14 @@ export class FilterFieldPopup extends Base {
     if (isNeeded === this.listValue.actions.indexOf(add) > -1) return;
     this.listValue.setItems(isNeeded ? this.getValueActions().concat([add]) : this.getValueActions(), false);
   }
+  // What the popup writes is the respondent's change (runRespondentChange): its write into a remote source may wait.
   private write(condition: IFilterCondition): void {
-    writeFilterFieldCondition(this.owner, this.key, condition);
+    this.owner.runRespondentChange((): void => { writeFilterFieldCondition(this.owner, this.key, condition); });
   }
 }
-// One field's condition as an editor gives it: set, or cleared when there is none. A field that had
-// no condition and gets none is not written: clearing it would still be an edit, which turns an
-// active preset off.
+// One field's condition as an editor gives it: set, or cleared when there is none. A field that had no
+// condition and gets none is not written: clearing it would still be an edit, which turns an active preset
+// off. A call of the control's API (createQuickFilterEditor's apply): written at once.
 export function writeFilterFieldCondition(owner: IFilterFieldPopupOwner, name: string, condition: IFilterCondition): void {
   if (!!condition) {
     owner.setFieldCondition(name, condition.operator, condition.value);

@@ -1,8 +1,8 @@
 import { ILintRule, LintContext } from "../rule";
 import {
-  buildTriggerSetStep, classifyTargetName, equalsCI, isSuggestionAsWritten, nameCandidates, RefSuggestion, respellRef,
-  suggestForRef,
+  buildTriggerSetStep, classifyTargetName, equalsCI, isSuggestionAsWritten, nameCandidates, suggestForRef,
 } from "../expression-utils";
+import { RefSuggestion, respellRef } from "../name-fixer";
 import { ParsedRef, SegmentLevel, TriggerRecord } from "../symbols";
 import { ILintHint } from "../types";
 import { ILintReproduction } from "../types";
@@ -23,7 +23,7 @@ type TargetKind = "questionvalue" | "question" | "page";
 // another scope holds, as classifyRef found it (questionVariableName).
 function rootSuggestion(ctx: LintContext, ref: ParsedRef, kind: TargetKind, isVariable: boolean): RefSuggestion | undefined {
   if (kind !== "page" && !isVariable && !!getScopedHint(ref) && !!ref.suggestion) {
-    return { name: ref.suggestion, end: ref.suggestionEnd !== undefined ? ref.suggestionEnd : 0 };
+    return { names: [ref.suggestion], end: ref.suggestionEnd !== undefined ? ref.suggestionEnd : 0 };
   }
   const wantPage = kind === "page";
   const res = suggestForRef(ref, nameCandidates(ctx.index, ctx.options, {
@@ -38,7 +38,7 @@ function rootSuggestion(ctx: LintContext, ref: ParsedRef, kind: TargetKind, isVa
 // The property holds the name as the author wrote it, so a dotted one keeps every segment the
 // suggestion does not spell.
 function respellRoot(ref: ParsedRef, suggestion: RefSuggestion | undefined): string | undefined {
-  return suggestion ? respellRef(ref, 0, suggestion.end, suggestion.name) : undefined;
+  return suggestion ? respellRef(ref, 0, suggestion.end, suggestion.names[0]) : undefined;
 }
 
 function buildReproduction(trigger: TriggerRecord, targetName: string): ILintReproduction | undefined {
@@ -107,7 +107,7 @@ export const triggerUnknownTargetRule: ILintRule = {
             path: target.path,
             reason: reasons.pageNotFound,
             messageData: messageData,
-            suggestion: pageSuggestion ? pageSuggestion.name : undefined,
+            suggestion: pageSuggestion ? pageSuggestion.names[0] : undefined,
             fix: setFix(fixReasons.setName, target.path, respellRoot(ref, pageSuggestion)),
             reproduction: buildReproduction(trigger, target.name),
           });
@@ -154,7 +154,7 @@ export const triggerUnknownTargetRule: ILintRule = {
           reason: reasons.rootNotFound,
           messageData: messageData,
           hint: hint,
-          suggestion: rootSuggestionValue ? rootSuggestionValue.name : undefined,
+          suggestion: rootSuggestionValue ? rootSuggestionValue.names[0] : undefined,
           fix: setFix(fixReasons.setName, target.path, respellRoot(ref, rootSuggestionValue)),
           reproduction: buildReproduction(trigger, target.name),
         });

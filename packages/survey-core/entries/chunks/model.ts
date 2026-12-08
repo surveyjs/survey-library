@@ -280,14 +280,14 @@ export {
   QuestionPanelDynamicModel,
   QuestionPanelDynamicItem
 } from "../../src/question_paneldynamic";
-export { LocalDynamicDataSource, ArrayDynamicDataSource, SurveyDataDynamicDataSource } from "../../src/dynamic-data/dynamic-data-sources";
-export type { IArrayDynamicDataSourceOptions } from "../../src/dynamic-data/dynamic-data-sources";
+export { LocalDataSource, ArrayDataSource, SurveyValueDataSource } from "../../src/data-source/data-sources";
+export type { IArrayDataSourceOptions } from "../../src/data-source/data-sources";
 export type {
-  IDynamicDataSource, IDynamicDataSourceCapabilities, IDynamicDataReadRequest, IDynamicDataReadResult, ISortCriterion, IDynamicDataField,
+  IDataSource, IDataSourceCapabilities, IDataSourceReadRequest, IDataSourceReadResult, ISortCriterion, IDataSourceField,
   SortDirection,
-  DynamicDataFieldType, DynamicDataSourceMethod, DynamicDataErrorOperation, DynamicDataOperation, IDynamicDataFilterTarget
-} from "../../src/dynamic-data/dynamic-data-interfaces";
-export type { IDynamicDataFilterField } from "../../src/dynamic-data/dynamic-data-filter-fields";
+  DataSourceFieldType, DataSourceMethod, DataSourceErrorOperation, IDataSourceFilterTarget
+} from "../../src/data-source/data-source-interfaces";
+export type { IDataSourceFilterField } from "../../src/data-source/data-source-filter-fields";
 export { SurveyTimer } from "../../src/surveytimer";
 export { SurveyTimerModel } from "../../src/surveyTimerModel";
 export { SurveyProgressTextModel } from "../../src/surveyProgressTextModel";
@@ -379,6 +379,7 @@ export * from "../../src/utils/file-utils";
 export * from "../../src/utils/icons";
 export * from "../../src/utils/key2click";
 export * from "../../src/utils/animation-dom";
+export * from "../../src/utils/scope";
 export { InputMaskBase } from "../../src/mask/mask_base";
 export { IMaskLocaleChange } from "../../src/mask/mask_utils";
 export { IDateTimeInputFragments } from "../../src/mask/mask_datetime";

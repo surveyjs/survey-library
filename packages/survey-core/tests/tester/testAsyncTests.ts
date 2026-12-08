@@ -389,7 +389,7 @@ describe("Dynamic data source", () => {
     expect(result.tests[0].status).toBe("error");
     const issue = issueByCode(result.tests[0], SurveyTestIssueCodes.asyncOperationTimeout);
     expect(!!issue).toBe(true);
-    expect(issue.data.reason).toBe("dynamicData");
+    expect(issue.data.reason).toBe("dataSource");
     expect(issue.data.names).toEqual(["m"]);
     expect(issue.message.indexOf("the records of m are still loading from or saving to their data source") > -1).toBe(true);
   });

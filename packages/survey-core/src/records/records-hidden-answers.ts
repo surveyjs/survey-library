@@ -5,8 +5,8 @@ import type { HashTable } from "../helpers";
 import type { ISurvey } from "../base-interfaces";
 import type { Question } from "../question";
 import type { PanelModelBase } from "../panel";
-import type { LocalDynamicDataSource } from "../dynamic-data/dynamic-data-sources";
-import type { IDynamicDataRecordScope } from "../dynamic-data/dynamic-data-record-visibility";
+import type { LocalDataSource } from "../data-source/data-sources";
+import type { IDataSourceRecordScope } from "../data-source/data-source-record-visibility";
 import type { IRecordElementVisibility, QuestionRecordItem } from "../question_records";
 import { RecordKeyLevel } from "../nested-data/record-key-level";
 import { getInnerLevels, getLevelsQuestion } from "../nested-data/data-key-index";
@@ -17,7 +17,7 @@ export interface IHiddenAnswerTrackerOwner {
   readonly areInvisibleElementsShowing: boolean;
   readonly isRemoteData: boolean;
   // The source the record state keys are read from (getRecordStateKey).
-  readonly recordsSource: LocalDynamicDataSource;
+  readonly recordsSource: LocalDataSource;
   getStoredRecords(): any;
   // A records value as an array of records: [] for any other value.
   asRecords(value: any): Array<any>;
@@ -25,7 +25,7 @@ export interface IHiddenAnswerTrackerOwner {
   getRecordConditionalInputs(): Array<Question>;
   canRecordQuestionBeCleared(q: Question, reason: string): boolean;
   canCleanRecordsWithoutObjects(): boolean;
-  createRecordVisibilityScope(properties: HashTable<any>): IDynamicDataRecordScope;
+  createRecordVisibilityScope(properties: HashTable<any>): IDataSourceRecordScope;
   collectRecordChangesWithoutObjects(properties: HashTable<any>, clean: (index: number, record: any, visibility: IRecordElementVisibility) => any,
     onItem?: (index: number, record: any, item: QuestionRecordItem) => void): Array<{ index: number, record: any }>;
   isRecordInputContainerVisible(visibility: IRecordElementVisibility, q: Question): boolean;

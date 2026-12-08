@@ -491,7 +491,7 @@ export class QuestionTextModel extends QuestionTextBase {
     return this.maskSettings.unmaskedValue;
   }
   // Converts a value that is not this question's own: a record's value through a column's template.
-  getExpressionValue(val: any): any {
+  getExpressionValue(val: any, isOriginalValue?: boolean): any {
     if (!this.maskTypeIsEmpty && this.maskSettings.saveMaskedValue)
       return this.maskInstance.getUnmaskedValue(val);
     return val;
@@ -716,6 +716,10 @@ export class QuestionTextModel extends QuestionTextBase {
     if (this.isValueEmpty(minMax)) return minMax;
     return this.isDateInputType ? this.createDate(minMax) : minMax;
   }
+  // An expression that passes a text answer through returns its text ("10"): a limit compares as a number.
+  private getNumberResult(res: any): any {
+    return typeof res === "string" && Helpers.isNumber(res) ? Helpers.getNumber(res) : res;
+  }
   private setRenderedMinMax(properties: HashTable<any> = null) {
     const setProp = (name: string, val: any) => {
       this.setPropertyValue(name, this.convertFuncValuetoQuestionValue(val));
@@ -733,12 +737,12 @@ export class QuestionTextModel extends QuestionTextBase {
       setProp("renderedMax", val);
     };
     if (!this.runExpressionByProperty("minValueExpression", properties, (val: any) => {
-      setMin(val);
+      setMin(this.getNumberResult(val));
     })) {
       setMin(this.min);
     }
     if (!this.runExpressionByProperty("maxValueExpression", properties, (val: any) => {
-      setMax(val);
+      setMax(this.getNumberResult(val));
     })) {
       setMax(this.max);
     }

@@ -2614,6 +2614,7 @@ export class Question extends SurveyElement<Question>
    * The button appears in the question title and stays hidden when the [title is hidden](#titleLocation). A question renders the button only when it supports a title action. Dropdown, Multi-Select Dropdown, and Signature Pad use this property for their own clear button. File Upload, HTML, Image, Expression, Dynamic Matrix, and Dynamic Panel do not show it.
    *
    * Default value: `false`
+   * @since 3.2.3
    */
   @property() allowClear: boolean;
   public get canShowClearButton(): boolean {
@@ -2693,7 +2694,7 @@ export class Question extends SurveyElement<Question>
      it judges the answer itself (getAnswerCleanupAtCompleteCore).
      The records question calls it by element access: a protected member of Question cannot be called
      on another Question from a subclass. The compiler checks the signature;
-     tests/dynamic-data/internal-access.test.ts checks that the member exists. */
+     tests/data-source/internal-access.test.ts checks that the member exists. */
   protected getAnswerCleanupAtComplete(value: any): string {
     if (this.getClearIfInvisible() === "none" || this.isValueEmpty(value)) return "keep";
     if (this.clearValueIfInvisibleCore === Question.prototype.clearValueIfInvisibleCore) return "keep";
@@ -3668,7 +3669,8 @@ export class Question extends SurveyElement<Question>
     return !!this.survey ? this.survey.isUpdateValueTextOnTyping : false;
   }
   get requireStrictCompare(): boolean { return false; }
-  getExpressionValue(val: any): any { return val; }
+  // A value that is not this question's own (a record's field) as an expression reads this question's value.
+  getExpressionValue(val: any, isOriginalValue?: boolean): any { return val; }
   private getDataLocNotification(): any {
     return this.isInputTextUpdate ? "text" : false;
   }

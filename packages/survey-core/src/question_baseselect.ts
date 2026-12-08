@@ -1324,6 +1324,9 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   public getFilteredValue(isUnwrapped?: boolean): any {
     return this.getValueFromValueWithComment(this.value);
   }
+  getExpressionValue(val: any, isOriginalValue?: boolean): any {
+    return this.getValueFromValueWithComment(val);
+  }
   protected rendredValueToData(val: any): any {
     if (this.getStoreOthersAsComment()) return val;
     return this.renderedValueToDataCore(val);

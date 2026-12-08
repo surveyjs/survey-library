@@ -80,13 +80,13 @@ export class MultipleTextEditorModel extends QuestionTextModel {
   }
 }
 
+const allEditors: INestedWalkOptions = { build: "none", visibleOnly: false };
+
 /**
  * A class that describes an [item](https://surveyjs.io/form-library/documentation/api-reference/multiple-text-entry-question-model#items) in a Multiple Textboxes question.
  *
  * [View Demo](https://surveyjs.io/form-library/examples/multiple-text-box-question/ (linkStyle))
  */
-const allEditors: INestedWalkOptions = { build: "none", visibleOnly: false };
-
 export class MultipleTextItemModel extends Base
   implements IValidatorOwner, ISurveyData, ISurveyImpl {
   private editorValue: MultipleTextEditorModel;

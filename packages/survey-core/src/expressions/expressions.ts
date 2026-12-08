@@ -1,14 +1,23 @@
 import { HashTable, Helpers, createDate } from "../helpers";
-import { FunctionFactory } from "../functionsfactory";
+import { FunctionFactory, getFunctionTextParams, isFunctionTextParam } from "../functionsfactory";
 import { ProcessValue } from "../conditions/conditionProcessValue";
 import { settings } from "../settings";
 import { ISurveyRuntimeSettings, getRuntimeSetting } from "../survey-settings";
 import { ExpressionErrorType, IExpressionError } from "./expressionError";
 
-// Set by static blocks in Const and Variable: BinaryOperand reads their private state through these,
-// so the state stays out of the public API.
-let isQuotedTextLiteral: (op: Const) => boolean;
-let getTextBeforeConversion: (op: Variable) => string | undefined;
+// Bug#12502: a variable that is the result of the expression - its root, or a branch of an iif that is itself
+// the result - keeps a text that would convert to a number ("123456789" stays a text). Called once per parsed
+// expression. Operators and function parameters are not result positions: "iif({c}, {x}, 0) + 1" adds numbers.
+export function markResultVariables(op: Operand): void {
+  if (op instanceof Variable) {
+    op.setKeepsNumberText(true);
+  } else if (op instanceof FunctionOperand && op.functionName === "iif") {
+    const params = op.paramValues;
+    for (let i = 1; i < params.length && i < 3; i++) {
+      markResultVariables(params[i]);
+    }
+  }
+}
 
 export interface AsyncFunctionItem {
   operand?: FunctionOperand;
@@ -163,7 +172,7 @@ export class BinaryOperand extends Operand {
     return this.isQuotedLiteral(other) ? op : undefined;
   }
   private isQuotedLiteral(op: Operand): boolean {
-    return op instanceof Const && op.getType() === "const" && isQuotedTextLiteral(op);
+    return op instanceof Const && op.getType() === "const" && op.isQuotedTextLiteral();
   }
   private get requireStrictCompare(): boolean {
     return this.getIsOperandRequireStrict(this.left) ||
@@ -206,13 +215,13 @@ export class BinaryOperand extends Operand {
   // The text a variable operand read as a number in its last evaluate; undefined otherwise
   private getNumericText(op: Operand, value: any): string | undefined {
     if (!this.isTextCompare || typeof value !== "number" || !(op instanceof Variable)) return undefined;
-    return getTextBeforeConversion(op);
+    return op.getTextBeforeConversion();
   }
   // A text, a variable's text read as a number or a boolean ("true"), or an array with a text item:
   // not an actual number (comparator.numericStringsAsText)
   private static isTextSide(op: Operand, value: any, numericText: string | undefined): boolean {
     if (numericText !== undefined || typeof value === "string") return true;
-    if (op instanceof Variable && getTextBeforeConversion(op) !== undefined) return true;
+    if (op instanceof Variable && op.getTextBeforeConversion() !== undefined) return true;
     return Array.isArray(value) && value.some((item: any) => typeof item === "string");
   }
   // In an array compared with a restored text, a number item equal to the text's number is an actual number:
@@ -224,10 +233,10 @@ export class BinaryOperand extends Operand {
 
   public evaluate(processValue?: ProcessValue): any {
     let left = this.evaluateParam(this.left, processValue);
-    let leftText = this.textVariable === this.left ? getTextBeforeConversion(this.textVariable) : undefined;
+    let leftText = this.textVariable === this.left ? this.textVariable.getTextBeforeConversion() : undefined;
     const leftNumericText = this.getNumericText(this.left, left);
     let right = this.evaluateParam(this.right, processValue);
-    let rightText = this.textVariable === this.right ? getTextBeforeConversion(this.textVariable) : undefined;
+    let rightText = this.textVariable === this.right ? this.textVariable.getTextBeforeConversion() : undefined;
     const rightNumericText = this.getNumericText(this.right, right);
     const strictCompare = this.requireStrictCompare;
     const runtimeSettings = processValue?.settings;
@@ -280,7 +289,7 @@ export class BinaryOperand extends Operand {
   // Read right after the operand's evaluate: the variable's value was a text before it became false or 0
   private static getFalsyText(op: Operand, value: any): string | undefined {
     if (!(op instanceof Variable)) return undefined;
-    if (typeof value === "boolean" && !value || typeof value === "number" && value === 0) return getTextBeforeConversion(op);
+    if (typeof value === "boolean" && !value || typeof value === "number" && value === 0) return op.getTextBeforeConversion();
     return undefined;
   }
 
@@ -514,7 +523,7 @@ export class Const extends Operand {
       if (!!res) return res;
     }
     if (this.value === "") return "''";
-    if (this.isStringLiteral()) {
+    if (this.isQuotedTextLiteral()) {
       // The parser stores a string literal in single quotes with its escapes removed: put them back, so the text parses again.
       // Backslashes stay as is: the grammar has no "\\" escape, a backslash escapes only a following quote and is literal otherwise.
       // Escaping backslashes too would change the value parsed back ("a\b" -> "a\\b").
@@ -531,7 +540,7 @@ export class Const extends Operand {
   }
 
   public setVariables(variables: Array<string>): void {}
-  protected getCorrectValue(value: any): any {
+  protected getCorrectValue(value: any, keepNumberText?: boolean): any {
     if (!value || typeof value != "string") return value;
     if (OperandMaker.isBooleanValue(value)) return value.toLowerCase() === "true";
     if (
@@ -541,6 +550,7 @@ export class Const extends Operand {
     )
       return value.substring(1, value.length - 1);
     if (Helpers.isNumber(value)) {
+      if (keepNumberText) return value;
       if (value[0] === "0" && value.indexOf("0x") != 0) {
         const len = value.length;
         const hasPoint = len > 1 && (value[1] === "." || value[1] === ",");
@@ -567,12 +577,10 @@ export class Const extends Operand {
   private isQuote(ch: string): boolean {
     return ch == "'" || ch == '"';
   }
-  private isStringLiteral(): boolean {
+  // A text literal in single quotes, as the parser stores it
+  public isQuotedTextLiteral(): boolean {
     const val = this.value;
     return typeof val === "string" && val.length > 1 && val[0] === "'" && val[val.length - 1] === "'";
-  }
-  static {
-    isQuotedTextLiteral = (op: Const): boolean => op.isStringLiteral();
   }
 }
 
@@ -585,9 +593,11 @@ export class Variable extends Const {
   // The text the last evaluate converted to another value (a number, a boolean, a text without its quotes);
   // undefined when the value was not a text or was returned as is.
   private textBeforeConversion: string | undefined;
-  static {
-    getTextBeforeConversion = (op: Variable): string | undefined => op.textBeforeConversion;
-  }
+  // Bug#12502. Set by the function on each run: the parameter is declared as a text, so the value is read as is.
+  private readAsText: boolean = false;
+  // Bug#12502. Set once per parsed expression: the variable is the result, so a number text stays a text.
+  // A separate field: the iif that holds it clears readAsText on its branches on each run.
+  private keepsNumberText: boolean = false;
   constructor(private variableName: string) {
     super(variableName);
     if (
@@ -621,6 +631,18 @@ export class Variable extends Const {
   public setReturnOriginalValue(val: boolean): void {
     this.returnOriginalValue = val;
   }
+  // The text the last evaluate converted to another value; read it right after the evaluate.
+  public getTextBeforeConversion(): string | undefined {
+    return this.textBeforeConversion;
+  }
+  // Reads the value as is, as {#x} does. A function sets it on each run for a parameter declared as a text.
+  public setReadAsText(val: boolean): void {
+    this.readAsText = val;
+  }
+  // Keeps a text that would convert to a number. Set once per parsed expression for a variable that is the result.
+  public setKeepsNumberText(val: boolean): void {
+    this.keepsNumberText = val;
+  }
   public evaluate(processValue?: ProcessValue): any {
     this.textBeforeConversion = undefined;
     this.valueInfo.name = this.variableName;
@@ -649,8 +671,8 @@ export class Variable extends Const {
     return false;
   }
   protected getCorrectValue(value: any): any {
-    if (this.useValueAsItIs) return value;
-    return super.getCorrectValue(value);
+    if (this.useValueAsItIs || this.readAsText) return value;
+    return super.getCorrectValue(value, this.keepsNumberText);
   }
   protected isContentEqual(op: Operand): boolean {
     const vOp = <Variable>op;
@@ -687,6 +709,22 @@ export class FunctionOperand extends Operand {
     if (!!asyncVal) return asyncVal.value;
     return this.evaluateCore(processValue);
   }
+  // The text parameters the variables were last set for; null before the first run.
+  private textParamsKey: any = null;
+  // Bug#12502: a variable in a parameter declared as a text reads its value as is. Looked up on each run, so a
+  // function registered again with other parameters takes effect; the variables change only when it did.
+  private markTextParams(): void {
+    const textParams = getFunctionTextParams(this.functionName);
+    if (textParams === this.textParamsKey) return;
+    this.textParamsKey = textParams;
+    const values = this.parameters.values;
+    for (let i = 0; i < values.length; i++) {
+      const op = values[i];
+      if (op instanceof Variable) {
+        op.setReadAsText(isFunctionTextParam(textParams, i));
+      }
+    }
+  }
   private markOriginalValueParams(): void {
     const indexes = FunctionFactory.Instance.getOriginalValueParams(this.functionName);
     if (!Array.isArray(indexes) || indexes.length === 0) return;
@@ -701,6 +739,7 @@ export class FunctionOperand extends Operand {
   private evaluateCore(processValue?: ProcessValue): any {
     let properties = processValue.properties;
     this.markOriginalValueParams();
+    this.markTextParams();
     const parameters = this.parameters.evaluate(processValue);
     if (this.isAsyncFunction()) {
       const id = this.id;

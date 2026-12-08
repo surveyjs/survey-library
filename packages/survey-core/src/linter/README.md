@@ -594,7 +594,8 @@ WARN  expression/unknown-choice
 | `satisfiability.ts` | Conjuncts of one `and` chain that demand contradictory things of the same reference. |
 | `constant-env.ts` | The values known at authoring time: calculated values and expression questions nothing else writes to. |
 | `condition-eval.ts` | Three-valued evaluation of a condition over the modules above. |
-| `graph.ts`, `levenshtein.ts` | Cycle detection and typo suggestions. |
+| `graph.ts` | Cycle detection. |
+| `name-fixer.ts` | `ExpressionNameFixer` — typo suggestions ("Did you mean") and the rewrites that apply them; shared with Creator's expression editor. |
 | `cycle-report.ts`, `message-utils.ts` | The shared halves of the cycle rules, and of the sentences and related lists rules build. |
 | `fix-apply.ts` | `applyFix` — one fix onto a copy of the JSON. |
 | `fix-utils.ts` | The four edit shapes a rule's repair takes. |

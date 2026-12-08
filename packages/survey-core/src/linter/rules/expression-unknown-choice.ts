@@ -1,5 +1,5 @@
 import { runBinaryOperator } from "survey-core";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { ILintRule, LintContext } from "../rule";
 import {
   collectOperands, getConstValues, getSiteRefByRaw, isSimpleValueRef, matchVariableComparison,
@@ -98,7 +98,7 @@ export const expressionUnknownChoiceRule: ILintRule = {
           },
           suggestion: missing.length === 1 && typeof missing[0] === "string" &&
             domain.listed.length > 0
-            ? closestMatch(missing[0], domain.listed.map(choice => String(choice)))
+            ? ExpressionNameFixer.getClosestNames(missing[0], domain.listed.map(choice => String(choice)), 1)[0]
             : undefined,
           reproduction: reproduction,
         });

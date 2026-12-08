@@ -1,5 +1,5 @@
 import { SurveyVariablePresets } from "survey-core";
-import { closestMatch } from "./levenshtein";
+import { ExpressionNameFixer } from "./name-fixer";
 import { ParsedRefSegment, SurveyIndex } from "./symbols";
 
 // The host's variable definition ("Host Variables" in docs/design-survey-nested-data.md). Its root variables are in
@@ -18,7 +18,7 @@ export function getDefinitionFieldPaths(index: SurveyIndex): Array<string> {
 export function suggestDefinitionVariable(name: string, index: SurveyIndex): string | undefined {
   const field = findDefinitionFieldByKey(name, index);
   if (!!field) return field;
-  return closestMatch(name, index.definitionVariables.names().concat(getDefinitionFieldPaths(index)));
+  return ExpressionNameFixer.getClosestNames(name, index.definitionVariables.names().concat(getDefinitionFieldPaths(index)), 1)[0];
 }
 
 export function findDefinitionFieldByKey(name: string, index: SurveyIndex): string | undefined {

@@ -2,7 +2,7 @@ import { ILintRule, LintContext } from "../rule";
 import { classifyTargetName } from "../expression-utils";
 import { CompositeValueIssue, findCompositeValueIssues } from "../composite-values";
 import { isCheckableValue, runtimeEquals, ValueDomain, ValueSetDomain } from "../value-domain";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { CIMultiMap, ElementRecord, TriggerRecord } from "../symbols";
 import { getItemFields } from "../record-fields";
 import { quoteValues } from "../message-utils";
@@ -107,7 +107,7 @@ function reportCompositeIssues(ctx: LintContext, record: ElementRecord, prop: st
       },
       elementName: record.name,
       elementType: record.type,
-      suggestion: closestMatch(issue.key, issue.candidates),
+      suggestion: ExpressionNameFixer.getClosestNames(issue.key, issue.candidates, 1)[0],
     });
   });
 }

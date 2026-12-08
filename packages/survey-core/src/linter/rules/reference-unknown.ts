@@ -1,8 +1,8 @@
 import { ILintRule, LintContext } from "../rule";
 import {
-  classifyFunctionArgRefs, classifyNameRef, classifySiteRefs, FunctionArgRef, respellRef,
+  classifyFunctionArgRefs, classifyNameRef, classifySiteRefs, FunctionArgRef,
 } from "../expression-utils";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer, respellRef } from "../name-fixer";
 import { getItemFields, getSubElementNames } from "../record-fields";
 import {
   ElementRecord, ExpressionSite, getEffectiveType, isCarvedOutSite, NameRef, ParsedRef,
@@ -11,7 +11,6 @@ import { didYouMean } from "../message-utils";
 import { SurveyLintFixReasons, SurveyLintHintReasons, SurveyLintReasons } from "../reasons";
 import { ILintFix, ILintHint } from "../types";
 import { setFix } from "../fix-utils";
-import { ILintResolvedSettings } from "../lint-settings";
 
 const reasons = SurveyLintReasons["reference/unknown"];
 const fixReasons = SurveyLintFixReasons["reference/unknown"];
@@ -24,23 +23,8 @@ function respellRaw(ref: ParsedRef): string | undefined {
   return respellRef(ref, start, end, ref.suggestion);
 }
 
-// A reference stands between the delimiters the settings configure, so the whole token is
-// replaced rather than the name inside it - {q1} then never matches inside {q10}. Every
-// occurrence goes: they are one and the same defect. The core drops the conversion char from
-// the name it hands over ({#q1}), so the token is looked for with that char as well, and keeps it.
-function rewriteReference(text: string, ref: ParsedRef,
-  settings: ILintResolvedSettings): string | undefined {
-  const raw = respellRaw(ref);
-  if (!raw || !text) return undefined;
-  const start = settings.expressionVariableStartDelimiter;
-  const end = settings.expressionVariableEndDelimiter;
-  const prefixes = [""];
-  if (!!settings.expressionDisableConversionChar) prefixes.push(settings.expressionDisableConversionChar);
-  let res = text;
-  prefixes.forEach(prefix => {
-    res = res.split(start + prefix + ref.raw + end).join(start + prefix + raw + end);
-  });
-  return res === text ? undefined : res;
+function rewriteReference(fixer: ExpressionNameFixer, text: string, ref: ParsedRef): string | undefined {
+  return fixer.renameReference(text, ref.raw, respellRaw(ref));
 }
 
 function segmentName(ref: ParsedRef): string {
@@ -176,7 +160,7 @@ function checkKeyName(ctx: LintContext, record: ElementRecord): void {
   const map = !!label ? getItemFields(record) : undefined;
   if (!map || map.has(keyName)) return;
   if (type === "matrixdynamic" && getSubElementNames(record).has(keyName)) return;
-  const suggestion = closestMatch(keyName, map.names());
+  const suggestion = ExpressionNameFixer.getClosestNames(keyName, map.names(), 1)[0];
   ctx.report({
     message: "The keyName of \"" + record.name + "\" names \"" + keyName + "\" - no such " +
       label + ", so duplicate-key validation never runs." + didYouMean(suggestion),
@@ -200,6 +184,7 @@ export const referenceUnknownRule: ILintRule = {
   id: "reference/unknown",
   defaultSeverity: "error",
   run(ctx: LintContext): void {
+    const fixer = new ExpressionNameFixer(ctx.index.settings);
     ctx.forEachSite("parsed", site => {
       classifySiteRefs(site, ctx.index, ctx.options).forEach(ref => {
         if (!isUnknown(ref)) return;
@@ -208,7 +193,7 @@ export const referenceUnknownRule: ILintRule = {
           expression: site.text, context: site.text ? "(in \"" + site.text + "\")" : "",
           fix: isCarvedOutSite(site) ? undefined
             : setFix(fixReasons.renameReference, site.path,
-              rewriteReference(site.text, ref, ctx.index.settings)),
+              rewriteReference(fixer, site.text, ref)),
         });
       });
       classifyFunctionArgRefs(site, ctx.index, ctx.options).forEach((argRef: FunctionArgRef) => {
@@ -223,7 +208,7 @@ export const referenceUnknownRule: ILintRule = {
         context: getNameRefContext(nameRef),
         fix: setFix(fixReasons.renameReference, nameRef.path, nameRef.kind === "binding"
           ? respellRaw(ref)
-          : rewriteReference(nameRef.text, ref, ctx.index.settings)),
+          : fixer.renameTextReference(nameRef.text, ref.raw, respellRaw(ref))),
       });
     });
     ctx.index.allElements.forEach(record => checkKeyName(ctx, record));

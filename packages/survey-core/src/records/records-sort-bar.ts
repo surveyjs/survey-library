@@ -4,14 +4,14 @@ import { AdaptiveActionContainer, UpdateResponsivenessMode } from "../actions/ad
 import type { ActionContainer } from "../actions/container";
 import type { ILocalizableOwner } from "../localizablestring";
 import { settings } from "../settings";
-import { DynamicDataFieldType, ISortCriterion, SortDirection } from "../dynamic-data/dynamic-data-interfaces";
+import { DataSourceFieldType, ISortCriterion, SortDirection } from "../data-source/data-source-interfaces";
 import { getFirstSortDirection, getSortDirectionLocStringName } from "./records-sort-directions";
-import { copySort, createSortDropdownAction, findSortField, focusSortAction, isFocusInsideOrIdle, getShownSortField, getSortDirection, getSortDirectionListItems,
+import { copySort, createSortDropdownAction, findSortField, focusSortAction, isFocusInsideOrIdle, isPopupFocused, getShownSortField, getSortDirection, getSortDirectionListItems,
   getSortFieldItems, IShownSortField, ISortListKeys, setSortListItems } from "./records-sort-items";
 import { RecordsSortDialogModel, showRecordsSortDialog } from "./records-sort-dialog";
 
 // A field the sort bar offers: the record key the list sorts by, the text the bar shows and the data type the list registered.
-export interface IRecordsSortField { field: string, title: string, dataType: DynamicDataFieldType }
+export interface IRecordsSortField { field: string, title: string, dataType: DataSourceFieldType }
 // The class names the sort bar gives its dropdowns, its "Sort by" text and the container of a sort level.
 export interface IRecordsSortBarCssClasses { sortDropdown: string, sortLabel: string, sortLevel: string }
 
@@ -35,7 +35,7 @@ export interface IRecordsSortBarOwner {
      true = sorted, or waiting for asynchronous validators. */
   sortByUser(criteria: Array<ISortCriterion>): boolean;
   // The data type the list registered for a field the bar does not offer; "any" when it knows none.
-  getSortFieldDataType(field: string): DynamicDataFieldType;
+  getSortFieldDataType(field: string): DataSourceFieldType;
   getLocalizationString(strName: string): string;
   getLocalizationFormatString(strName: string, ...args: any[]): string;
   // The owner of the lists' texts: locale, Markdown, renderers and text processing.
@@ -57,6 +57,8 @@ export interface IRecordsSortActions {
   container: ActionContainer;
   update(): void;
   dispose(): void;
+  // The action whose button takes the focus back after a read started from the bar's popup (QuestionRecordsBar.getFocusedPopupOpener).
+  getFocusedPopupOpener(): () => Action;
 }
 
 /* The sort bar shows while the API opts in, outside design mode (the designer selects the question
@@ -248,6 +250,8 @@ class RecordsSortBar implements IRecordsSortActions {
         const isMobile = owner.isMobile;
         return showSort && !isMobile;
       }),
+      // The dialog it opens applies a sort: it opens while one can be made, as the rest of the bar.
+      enabled: <any>new ComputedUpdater(() => getSortBarState(owner, view).canSort),
       action: (): void => { this.showDialog(); }
     });
     // Its visibility and state are set in update(): they depend on the sort's levels and the offered fields.
@@ -294,6 +298,17 @@ class RecordsSortBar implements IRecordsSortActions {
     if (!!this.dialog) {
       this.dialog.update();
     }
+  }
+  /* The open dialog: the button the focus goes to as it closes (getDialogOpener). Otherwise the level's dropdown
+     whose list has the focus. */
+  public getFocusedPopupOpener(): () => Action {
+    if (!!this.dialog) return (): Action => this.getDialogOpener();
+    for (let i = 0; i < this.groups.length; i++) {
+      const group = this.groups[i];
+      if (isPopupFocused(group.field)) return (): Action => group.field;
+      if (isPopupFocused(group.direction)) return (): Action => group.direction;
+    }
+    return undefined;
   }
   public dispose(): void {
     this.closeDialog();
@@ -563,12 +578,17 @@ class RecordsSortBar implements IRecordsSortActions {
     dialog.dispose();
     if (this.container.isDisposed) return;
     this.container.runAfterFit((): void => {
-      if (this.moreAction.isVisible) {
-        focusSortAction(this.owner, this.moreAction, true);
-      } else {
-        this.focusField(0, true);
+      const opener = this.getDialogOpener();
+      if (!!opener) {
+        focusSortAction(this.owner, opener, true);
       }
     });
+  }
+  // "..." while the bar, fitted again, still shows it; otherwise the first level's field.
+  private getDialogOpener(): Action {
+    if (this.moreAction.isVisible) return this.moreAction;
+    const group = this.groups[0];
+    return !!group ? group.field : undefined;
   }
   private closeDialog(): void {
     const dialog = this.dialog;

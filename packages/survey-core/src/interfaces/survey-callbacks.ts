@@ -1,7 +1,7 @@
 import type { Base } from "../base";
 import type { SurveyError } from "../survey-error";
 import type { CreateCustomChoiceItemEvent } from "../survey-events-api";
-import type { DynamicDataErrorOperation } from "../dynamic-data/dynamic-data-interfaces";
+import type { DataSourceErrorOperation } from "../data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./ai-interfaces";
 import type {
   IElement,
@@ -124,18 +124,18 @@ export interface ISurveyDynamicPanelCallbacks {
 }
 // A dynamic question whose records come from a caller-provided data source reports every failure of
 // that source here - a page that could not be read, an edit the server rejected. The operation names
-// are the source method names, and "count" for the record count (DynamicDataErrorOperation).
-export interface ISurveyDynamicDataCallbacks {
-  dynamicDataError(question: IQuestion, operation: DynamicDataErrorOperation, error: any): void;
+// are the source method names, and "count" for the record count (DataSourceErrorOperation).
+export interface ISurveyDataSourceCallbacks {
+  dataSourceError(question: IQuestion, operation: DataSourceErrorOperation, error: any): void;
 }
 /* What a records question tells the survey about the writes its data source has not answered, so
    that a completion waits for them. Not part of ISurvey and not exported by the entries: a survey
-   that does not implement it is never asked to wait (see getSurveyDynamicDataWrites in
+   that does not implement it is never asked to wait (see getSurveyDataSourceWrites in
    question_records.ts). hasPendingWrites is true when the question's first unanswered write starts,
    and false when its writes have settled, when it is disposed and when it leaves the survey. isFailed:
    the source rejected one of the writes that settled. */
-export interface ISurveyDynamicDataWrites {
-  dynamicDataWritesChanged(question: IQuestion, hasPendingWrites: boolean, isFailed?: boolean): void;
+export interface ISurveyDataSourceWrites {
+  dataSourceWritesChanged(question: IQuestion, hasPendingWrites: boolean, isFailed?: boolean): void;
 }
 /* Whether questionValueChanged passes the old value of a question on to a handler, so that the question
    needs a copy of it. Not part of ISurvey and not exported by the entries: SurveyModel keeps it private,

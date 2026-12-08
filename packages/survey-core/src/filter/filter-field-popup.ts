@@ -9,7 +9,7 @@ import { getLocaleString } from "../surveyStrings";
 import { ElementHelper } from "../element-helper";
 import { classesToSelector, getFirstVisibleChild } from "../utils/dom-utils";
 import { toCssClasses } from "../utils/cssClassBuilder";
-import { IDynamicDataFilterField, getFilterFieldTitle } from "../dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField, getFilterFieldTitle } from "../data-source/data-source-filter-fields";
 import { IFilterCondition } from "../interfaces/ui-interfaces";
 import { FilterConditionsEditor } from "./filter-conditions-editor";
 import { setupApplyOnEnter } from "./filter-enter-key";
@@ -21,7 +21,7 @@ import { getFilterValueText } from "./filter-expression";
 
 // What a field's popup reads from the control and calls on it: the control's public API only.
 export interface IFilterFieldPopupOwner extends ILocalizableOwner {
-  getFieldByName(name: string): IDynamicDataFilterField;
+  getFieldByName(name: string): IDataSourceFilterField;
   getFieldCondition(name: string): IFilterCondition;
   getFieldEditorKind(name: string): FilterFieldEditorKind;
   setFieldCondition(name: string, operator: string, value?: any): void;
@@ -49,7 +49,7 @@ export const filterListItemComponentName = "sv-filter-list-item";
 export class FilterFieldPopup extends Base {
   public readonly kind: FilterFieldEditorKind;
   public readonly title: string;
-  private field: IDynamicDataFilterField;
+  private field: IDataSourceFilterField;
   private showSearchValue: boolean = false;
   private listValue: ListModel<Action>;
   private editorValue: FilterConditionsEditor;

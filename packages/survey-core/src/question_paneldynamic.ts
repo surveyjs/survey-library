@@ -35,8 +35,8 @@ import { QuestionSingleInputSummary } from "./questionSingleInputSummary";
 import { getLocaleString } from "./surveyStrings";
 import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo } from "./conditions/conditionProcessValue";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
-import { IDynamicDataField, IDynamicDataSource } from "./dynamic-data/dynamic-data-interfaces";
-import { addFilterRecordKey, collectFilterRecordKeys, getFilterFieldsForQuestions, IDynamicDataFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceField, IDataSource } from "./data-source/data-source-interfaces";
+import { addFilterRecordKey, collectFilterRecordKeys, getFilterFieldsForQuestions, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
 import { IRecordIndexFollower, RecordIndexEvent, RecordRemap, isRecordListChange, toKnownRemap } from "./records/records-index-followers";
 import {
   QuestionRecordItemGetterContext, QuestionRecordItem, QuestionRecordsValueGetterContext, QuestionRecordsModel, NestedWalkItem, NestedWalkItemVisit,
@@ -465,12 +465,12 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
    * };
    * ```
    *
-   * [`IDynamicDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idynamicdatasource)
+   * [`IDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idatasource)
    */
-  public get dataSource(): IDynamicDataSource {
+  public get dataSource(): IDataSource {
     return this.getDataSource();
   }
-  public set dataSource(val: IDynamicDataSource) {
+  public set dataSource(val: IDataSource) {
     this.setDataSource(val);
   }
   // The panels' read-only state, the empty text and the footer buttons follow the source.
@@ -490,7 +490,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   protected getRecordTemplateQuestions(): Array<Question> {
     return this.template.questions;
   }
-  public getFilterFields(): Array<IDynamicDataFilterField> {
+  public getFilterFields(): Array<IDataSourceFilterField> {
     const template = this.template;
     return getFilterFieldsForQuestions(template.questions, (q: Question): boolean => isVisibleInTemplate(q, template));
   }

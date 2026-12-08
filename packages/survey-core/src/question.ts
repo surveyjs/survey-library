@@ -2646,7 +2646,7 @@ export class Question extends SurveyElement<Question>
      it judges the answer itself (getAnswerCleanupAtCompleteCore).
      The records question calls it by element access: a protected member of Question cannot be called
      on another Question from a subclass. The compiler checks the signature;
-     tests/dynamic-data/internal-access.test.ts checks that the member exists. */
+     tests/data-source/internal-access.test.ts checks that the member exists. */
   protected getAnswerCleanupAtComplete(value: any): string {
     if (this.getClearIfInvisible() === "none" || this.isValueEmpty(value)) return "keep";
     if (this.clearValueIfInvisibleCore === Question.prototype.clearValueIfInvisibleCore) return "keep";

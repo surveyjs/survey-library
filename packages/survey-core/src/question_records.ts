@@ -8,29 +8,29 @@ import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
 import { getRuntimeSettingsOfSurvey } from "./survey-settings";
 import { isFocusInsideOrIdle } from "./utils/focus-utils";
-import { DynamicDataList } from "./dynamic-data/dynamic-data-list";
-import { normalizeSort } from "./dynamic-data/dynamic-data-view";
-import { ArrayDynamicDataSource, hasFixedMembership, IArrayDynamicDataSourceOptions, isLocalSource, LocalDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
+import { DataSourceRecordList } from "./data-source/data-source-record-list";
+import { normalizeSort } from "./data-source/data-source-view";
+import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { TextContextProcessor } from "./textPreProcessor";
 import { SurveyError } from "./survey-error";
 import { KeyDuplicationError } from "./error";
 import {
-  DynamicDataErrorOperation, DynamicDataFieldType, DynamicDataSourceMethod, IDynamicDataField, IDynamicDataListChange, IDynamicDataOwner,
-  ISortCriterion, IDynamicDataSource, SortDirection, IDynamicDataFilterTarget
-} from "./dynamic-data/dynamic-data-interfaces";
+  DataSourceErrorOperation, DataSourceFieldType, DataSourceMethod, IDataSourceField, IDataSourceRecordListChange, IDataSourceRecordListOwner,
+  ISortCriterion, IDataSource, SortDirection, IDataSourceFilterTarget
+} from "./data-source/data-source-interfaces";
 // For its side effect: the "sortcriterion" serializer class, which sortCriteria loads its items with.
 import "./records/records-sort-criterion";
 import { findDuplicatePages, groupByDuplicateKey } from "./records/records-duplicates";
 import { RecordsPageValidation, IRecordsPageValidationOwner, RecordsPageValidationFollower } from "./question_records_page_validation";
-import { createIndexes } from "./dynamic-data/dynamic-data-records";
+import { createIndexes } from "./data-source/data-source-records";
 import { RecordsPagingController, IRecordsPageState, IRecordsPagingOwner, pagingStateKeys } from "./records/records-paging";
-import { getReplacedRecordsRemap } from "./dynamic-data/dynamic-data-record-remap";
-import { IDynamicDataFilterField } from "./dynamic-data/dynamic-data-filter-fields";
+import { getReplacedRecordsRemap } from "./data-source/data-source-record-remap";
+import { IDataSourceFilterField } from "./data-source/data-source-filter-fields";
 import {
   IRecordIndexFollower, RecordIndexEvent, RecordRemap, createLazyRemap, getRecordListChangeEvent, isRecordListChange, toKnownRemap
 } from "./records/records-index-followers";
-import { IDynamicDataRecordCondition, IDynamicDataRecordScope, createRecordVisibilityPredicate } from "./dynamic-data/dynamic-data-record-visibility";
+import { IDataSourceRecordCondition, IDataSourceRecordScope, createRecordVisibilityPredicate } from "./data-source/data-source-record-visibility";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import { QuestionSingleInputSummary, QuestionSingleInputSummaryItem } from "./questionSingleInputSummary";
 import { Action } from "./actions/action";
@@ -60,7 +60,7 @@ export type NestedWalkItemVisit = (item: NestedWalkItem, position: number, visib
 import type { ISurveyOldValueReads, ISurveyVisibilityChanges } from "./interfaces/survey-callbacks";
 import { isExpressionReadingElements } from "./functionsfactory";
 
-export interface IDynamicDataRecordUniqueness {
+export interface IDataSourceRecordUniqueness {
   // The record keys whose values have to be unique; empty when none has to be.
   fields: Array<string>;
   // false: strings compare with toLocaleLowerCase.
@@ -81,7 +81,7 @@ interface IUniquenessEntry {
    view, null when they could not be read - inside a write of the list, whose views are its own until
    it ends. oldRecords: kept by an assignment owed to the end of an open write only (see
    runOwnRecordsChange); the pair hands them over itself. */
-interface IDynamicDataValueAssignment {
+interface IDataSourceValueAssignment {
   created: Array<number>;
   oldRecords?: any;
   // An owed assignment only: one of the assignments it stands for drops the touched records.
@@ -105,7 +105,7 @@ interface IRecordExpressionFields {
   question: QuestionRecordsModel;
   questions: Array<QuestionExpressionModel>;
   built: Set<number>;
-  scope?: IDynamicDataRecordScope;
+  scope?: IDataSourceRecordScope;
 }
 // One expression of a walk over the stored records, with the question whose keys rule decides its skip.
 interface IRecordsWalkRun {
@@ -118,12 +118,12 @@ export type { IRecordTarget, IRecordRemoval } from "./records/records-target-res
    that does not say how to compare is "any": the local sort then compares the raw values. "string" is
    also what a question that does not know its value type reports (an expression, a select question
    whose choices are not loaded yet), so it is not trusted: the values decide. */
-function getFieldType(question: Question): DynamicDataFieldType {
+function getFieldType(question: Question): DataSourceFieldType {
   const type = question.getValueType();
   return type === "number" || type === "date" || type === "boolean" ? type : "any";
 }
 // What the list, the page validation, the paging helper and the records helpers call: one object, see helperOwner.
-type RecordsHelperOwner = IDynamicDataOwner & IRecordsPageValidationOwner & IRecordsPagingOwner & IHiddenAnswerTrackerOwner &
+type RecordsHelperOwner = IDataSourceRecordListOwner & IRecordsPageValidationOwner & IRecordsPagingOwner & IHiddenAnswerTrackerOwner &
   IRecordCleanupRunnerOwner & IRecordTargetResolverOwner;
 /* The 0-based number the respondent sees for the record of an object or a record item: its index in
    the whole list - the window offset of a source that pages itself added to the window-local
@@ -138,13 +138,13 @@ const rebindableQuestionTypes = ["text", "comment", "dropdown", "checkbox", "rad
  * A base class for questions whose answers contain collections of records. Manages shared data, paging, and validation behavior.
  * @since 3.2.2
  */
-export abstract class QuestionRecordsModel extends Question implements IDynamicDataFilterTarget {
-  private _dataList: DynamicDataList;
+export abstract class QuestionRecordsModel extends Question implements IDataSourceFilterTarget {
+  private _dataList: DataSourceRecordList;
   private _paging: RecordsPagingController;
   private _pageValidation: RecordsPageValidation;
   private helperOwnerValue: RecordsHelperOwner;
   private builtRecordIndexes: WeakMap<QuestionRecordItem, number>;
-  /* The owner the list (IDynamicDataOwner), the page validation (IRecordsPageValidationOwner) and
+  /* The owner the list (IDataSourceRecordListOwner), the page validation (IRecordsPageValidationOwner) and
      the paging helper (IRecordsPagingOwner) talk to. It is built with the first helper, and its
      functions call the question's members when they are called, so an override or a spy on the
      question is honoured. */
@@ -157,17 +157,17 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   private createHelperOwner(): RecordsHelperOwner {
     const question = this;
     return {
-      // IDynamicDataOwner: the question chooses the questions its records are made of (getFieldsOfQuestions).
-      getFields: (): Array<IDynamicDataField> => question.getFields(),
-      onDataListChanged: (change: IDynamicDataListChange): void => { question.onDataListChanged(change); },
+      // IDataSourceRecordListOwner: the question chooses the questions its records are made of (getFieldsOfQuestions).
+      getFields: (): Array<IDataSourceField> => question.getFields(),
+      onDataListChanged: (change: IDataSourceRecordListChange): void => { question.onDataListChanged(change); },
       onWriteEnded: (): void => { question.onListWriteEnded(); },
       onDataSettled: (): void => { question.onDataSettled(); },
       onWritesStarted: (): void => { question.dataWaits.onWritesStarted(); },
       onSourceWriterChanged: (): void => { question.onSourceCapabilitiesChanged(); },
-      onDataError: (error: any, operation: DynamicDataErrorOperation): void => { question.onSourceError(error, operation); },
+      onDataError: (error: any, operation: DataSourceErrorOperation): void => { question.onSourceError(error, operation); },
       getSurvey: (): ISurvey => question.survey,
       // IRecordsPageValidationOwner: the rules every records question shares; the rest is the question's.
-      getDataList: (): DynamicDataList => question.dataList,
+      getDataList: (): DataSourceRecordList => question.dataList,
       isPageLeaveValidated: (): boolean => question.isPageLeaveValidated(),
       canTrackEditedRecords: (): boolean => question.isPagedByList,
       goToPageFromCode: (pageIndex: number): void => { question.paging.pageIndex = pageIndex; },
@@ -186,7 +186,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       get pageSize(): number { return question.pageSize; },
       get listPageSize(): number { return question.listPageSize; },
       get maxSortLevel(): number { return question.maxSortLevel; },
-      getFieldDataType: (field: string): DynamicDataFieldType => question.getSortFieldDataType(field),
+      getFieldDataType: (field: string): DataSourceFieldType => question.getSortFieldDataType(field),
       getDesignSortFields: (): Array<IRecordsSortField> => question.getDesignSortFields(),
       get pageIndex(): number { return question.reportedPageIndex; },
       get pageCount(): number { return question.reportedPageCount; },
@@ -200,7 +200,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       get isPagedByList(): boolean { return question.isPagedByList; },
       get isPagingActive(): boolean { return question.isPagingActive; },
       get hasDataListView(): boolean { return question.hasDataListView; },
-      get recordsSource(): LocalDynamicDataSource { return question.recordsSource; },
+      get recordsSource(): LocalDataSource { return question.recordsSource; },
       getStoredRecords: (): any => question.getStoredRecords(),
       asRecords: (value: any): Array<any> => asRecords(value),
       isEmpty: (): boolean => question.isEmpty(),
@@ -208,7 +208,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       getRecordConditionalInputs: (): Array<Question> => question.getRecordConditionalInputs(),
       canRecordQuestionBeCleared: (q: Question, reason: string): boolean => question.canRecordQuestionBeCleared(q, reason),
       canCleanRecordsWithoutObjects: (): boolean => question.canCleanRecordsWithoutObjects(),
-      createRecordVisibilityScope: (properties: HashTable<any>): IDynamicDataRecordScope => question.createRecordVisibilityScope(properties),
+      createRecordVisibilityScope: (properties: HashTable<any>): IDataSourceRecordScope => question.createRecordVisibilityScope(properties),
       collectRecordChangesWithoutObjects: (properties: HashTable<any>, clean: (index: number, record: any, visibility: IRecordElementVisibility) => any,
         onItem?: (index: number, record: any, item: QuestionRecordItem) => void): Array<{ index: number, record: any }> =>
         question.collectRecordChangesWithoutObjects(properties, clean, onItem),
@@ -235,8 +235,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       getRecordIndexAtVisibleIndex: (visibleIndex: number): number => question.getRecordIndexAtVisibleIndex(visibleIndex),
       isRecordNotLoaded: (recordIndex: number): boolean => question.isRecordNotLoaded(recordIndex),
       getVisibleNumberEnd: (unpagedCount: number): number => question.getVisibleNumberEnd(unpagedCount),
-      refuseOperationOfSource: (operation: DynamicDataSourceMethod): boolean => question.refuseOperationOfSource(operation),
-      reportRecordNotLoaded: (operation: DynamicDataSourceMethod): void => { question.reportRecordNotLoaded(operation); },
+      refuseOperationOfSource: (operation: DataSourceMethod): boolean => question.refuseOperationOfSource(operation),
+      reportRecordNotLoaded: (operation: DataSourceMethod): void => { question.reportRecordNotLoaded(operation); },
       removeResolvedRecord: (removal: IRecordRemoval): void => { question.removeResolvedRecord(removal); },
       keepFocusIndexForRead: (index: number): void => { question.keepFocusIndexForRead(index); },
       getLocale: (): string => question.getLocale(),
@@ -276,7 +276,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     return key !== undefined ? "k" + JSON.stringify(key) : "i" + (list.windowOffset + recordIndex);
   }
   // A peek: it never creates the list.
-  protected get dataListValue(): DynamicDataList {
+  protected get dataListValue(): DataSourceRecordList {
     return this._dataList;
   }
   /* Every record-level read and write of the question goes through this list. Its source is the
@@ -290,12 +290,12 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      is assigned. question.value always holds every record in record order: a filter never removes
      from it and a sort never reorders it. The record count (rowCount, panelCount) stops being the
      object count while a filter is active. */
-  protected get dataList(): DynamicDataList {
+  protected get dataList(): DataSourceRecordList {
     if (!this._dataList) {
       // createReadThrough loads the list, which raises a reset before _dataList is assigned:
       // onDataListChanged drops it.
-      this._dataList = DynamicDataList.createReadThrough(this.helperOwner,
-        (): LocalDynamicDataSource => this.recordsSourceValue = this.createRecordsSource());
+      this._dataList = DataSourceRecordList.createReadThrough(this.helperOwner,
+        (): LocalDataSource => this.recordsSourceValue = this.createRecordsSource());
       // The list is created on demand, so a page size that came from JSON has to be pushed here and
       // not only from its setter.
       this.paging.updatePageSize();
@@ -317,7 +317,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      helper is first used while the list is being created. */
   protected get paging(): RecordsPagingController {
     if (!this._paging) {
-      this._paging = new RecordsPagingController(this.helperOwner, (): DynamicDataList => this.dataList);
+      this._paging = new RecordsPagingController(this.helperOwner, (): DataSourceRecordList => this.dataList);
     }
     return this._paging;
   }
@@ -384,8 +384,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      which is stored under an ordinary key of the same record. A question with an "other" item and no
      comment stores the other text under the same comment key (storeOthersAsComment): a string field,
      declared after the others. */
-  protected getFieldsOfQuestions(questions: Array<Question>): Array<IDynamicDataField> {
-    const res = new Array<IDynamicDataField>();
+  protected getFieldsOfQuestions(questions: Array<Question>): Array<IDataSourceField> {
+    const res = new Array<IDataSourceField>();
     (questions || []).forEach((question: Question): void => {
       res.push({ name: question.getValueName(), dataType: getFieldType(question) });
       if (question.hasComment) {
@@ -408,7 +408,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   private hasMaterializedView: boolean = false;
   // Every change the list raises; a walk over the stored records that kept another count runs (RecordsWalkInputs).
   private dataListChangeCount: number = 0;
-  private onDataListChanged(change: IDynamicDataListChange): void {
+  private onDataListChanged(change: IDataSourceRecordListChange): void {
     this.dataListChangeCount++;
     const list = this._dataList;
     // The reset the list raises while it is being created.
@@ -667,11 +667,11 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       if (question === this || !(question instanceof QuestionRecordsModel)) return false;
       const write = question.inPlaceWrite;
       return !!write && write.after.length === newValue.length &&
-        !DynamicDataList.isValueChanged(newValue, write.after) && !DynamicDataList.isValueChanged(oldRecords, write.before);
+        !DataSourceRecordList.isValueChanged(newValue, write.after) && !DataSourceRecordList.isValueChanged(oldRecords, write.before);
     });
   }
   // Once per question until its source changes.
-  private warnedSource: IDynamicDataSource;
+  private warnedSource: IDataSource;
   private warnOutsideAssignment(): void {
     const source = this.getDataSource();
     if (this.warnedSource === source) return;
@@ -1737,7 +1737,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      A record the visibility expression hides does not take part, as a hidden object does not on the page;
      a filtered-out one does unless the type says otherwise. Strings compare as the on-page check compares
      them; every object of a group gets the error on its page (checkRecordsUniqueness). */
-  protected getRecordUniqueness(): IDynamicDataRecordUniqueness {
+  protected getRecordUniqueness(): IDataSourceRecordUniqueness {
     return { fields: this.getUniqueColumnsNames(), caseSensitive: this.isRecordUniquenessCaseSensitive(), includeHidden: false, includeFilteredOut: true };
   }
   /* The fields whose values must be unique among the records, in the order the check walks them: the key
@@ -1994,7 +1994,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   private recordVisibilityKeysRunner: ConditionRunner;
   /* rowsVisibleIf / templateVisibleIf under paging (Andrew's decision 2026-09-25): a page is a slice
      of the VISIBLE records, so the condition is evaluated over every record without an object and
-     the list's hidden flags are written from it (DynamicDataRecordVisibility), without building a
+     the list's hidden flags are written from it (DataSourceRecordVisibility), without building a
      row or a panel: O(records) expression runs per condition run. The context is value-only -
      {row.x} / {panel.x} is the record's field, {rowIndex} / {panelIndex} its index, survey values
      as usual - and the record item is the {row} / {panel} variable of a copy of the run's
@@ -2023,7 +2023,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     if (canSkip && !!expression && !readCondition && this.canSkipRecordsWalk(this.recordVisibilityInputs,
       [{ question: this, runner: this.getRecordVisibilityKeysRunner(expression) }], getInputs)) return false;
     const isChanged = this._dataList.updateRecordsVisibility(isShowingAll ? "" : expression,
-      (index: number): any => this.getListRecordAt(index), (): IDynamicDataRecordScope => this.createRecordVisibilityScope(properties),
+      (index: number): any => this.getListRecordAt(index), (): IDataSourceRecordScope => this.createRecordVisibilityScope(properties),
       readCondition);
     if (isChanged) {
       this.syncPagingState();
@@ -2172,7 +2172,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     }
   }
   // Called only when the expression runs, once per run: one item is reset to every record.
-  protected createRecordVisibilityScope(properties: HashTable<any>): IDynamicDataRecordScope {
+  protected createRecordVisibilityScope(properties: HashTable<any>): IDataSourceRecordScope {
     const item = this.createRecordItem(-1);
     const newProps = Helpers.createCopy(properties);
     newProps[this.getRecordItemVariableName()] = item;
@@ -2237,15 +2237,15 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     return isRecordCleanupSkipped(question);
   }
   /* The write capabilities of a data source are declared by the presence of its optional methods (its
-     read capabilities by flags, see dynamic-data-interfaces.ts), and need a keyField for any source
-     that is not an in-memory array (DynamicDataList.hasCapability): a source without insert gets no
+     read capabilities by flags, see data-source-interfaces.ts), and need a keyField for any source
+     that is not an in-memory array (DataSourceRecordList.hasCapability): a source without insert gets no
      add button, one without remove no delete button, and one without update makes every object
      read-only - a silently unsaved edit is worse than a disabled field. A source without keyField is
      read-only as a whole. No data source takes a move, so a question with one has no drag handles. A
      question without a data source has every capability, except the membership operations of a
      question that defines its records itself (isRecordMembershipFixed). The list is not created for
      the answer. */
-  protected canWriteRecords(operation: DynamicDataSourceMethod): boolean {
+  protected canWriteRecords(operation: DataSourceMethod): boolean {
     if (this.isRecordMembershipFixed() && (operation === "insert" || operation === "remove" || operation === "move")) return false;
     const list = this._dataList;
     if (!list || !list.isRemote) return true;
@@ -2256,7 +2256,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      asked - code or UI - and the refusal is reported once, under the operation. The membership rule of
      a question that defines its records itself is not a refusal of the source and stays silent, as
      does every other reason not to make an operation. Returns true when the operation is refused. */
-  protected refuseOperationOfSource(operation: DynamicDataSourceMethod): boolean {
+  protected refuseOperationOfSource(operation: DataSourceMethod): boolean {
     if (this.isRecordMembershipFixed() && operation !== "update") return false;
     const list = this._dataList;
     if (!list || !list.isRemote) return false;
@@ -2501,7 +2501,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   /* The data source is read again with the request in force - the page, the filter and the sort. A
      source is read, not watched: a change made to it elsewhere (another user, an array changed in
-     place, a survey value behind a SurveyDataDynamicDataSource) shows after this read. It is not
+     place, a survey value behind a SurveyValueDataSource) shows after this read. It is not
      refreshView(), which re-decides the view of the records in memory. Without a data source there is
      nothing to read: question.value is read through on every access. */
   protected refreshSource(): void | Promise<void> {
@@ -2623,8 +2623,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   public toggleSort(field: string, append?: boolean): boolean { return this.paging.toggleSort(field, append); }
   /* The data type the list knows a record field by (getFields): it decides the direction a field is
      sorted in first and how a direction is labelled. A field the list does not know is "any". */
-  public getSortFieldDataType(field: string): DynamicDataFieldType {
-    const found = this.getFields().filter((item: IDynamicDataField): boolean => item.name === field)[0];
+  public getSortFieldDataType(field: string): DataSourceFieldType {
+    const found = this.getFields().filter((item: IDataSourceField): boolean => item.name === field)[0];
     return !!found && !!found.dataType ? found.dataType : "any";
   }
   /**
@@ -2706,7 +2706,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   private createRecordShownPredicate(): (index: number) => boolean {
     const isShowingAll = this.areInvisibleElementsShowing;
     const byCondition = createRecordVisibilityPredicate(isShowingAll ? "" : this.getExpressionFromSurvey(this.getRecordVisibleIfPropertyName()),
-      (index: number): any => this.getListRecordAt(index), (): IDynamicDataRecordScope => this.createRecordVisibilityScope(this.getDataFilteredProperties()),
+      (index: number): any => this.getListRecordAt(index), (): IDataSourceRecordScope => this.createRecordVisibilityScope(this.getDataFilteredProperties()),
       isShowingAll ? undefined : this.getRecordConditionReader());
     return (index: number): boolean => {
       const item = this.getItemByRecordIndex(index);
@@ -2715,7 +2715,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   // The fields a Filter Control offers for the records: the matrix columns, the panel template's
   // questions. A records question with no fields of its own offers none.
-  public getFilterFields(): Array<IDynamicDataFilterField> { return []; }
+  public getFilterFields(): Array<IDataSourceFilterField> { return []; }
   public hasRecordField(name: string): boolean { return false; }
   public refreshView(): void { this.paging.refreshView(); }
   /* The bar the renderers show: the pager under the records and the sort bar in the header. Created on
@@ -2913,7 +2913,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
       get isCollapsed(): boolean { return question.isCollapsed; },
       get maxSortLevel(): number { return question.maxSortLevel; },
       sortByUser: (criteria: Array<ISortCriterion>): boolean => question.paging.sortByUser(criteria),
-      getSortFieldDataType: (field: string): DynamicDataFieldType => question.getSortFieldDataType(field),
+      getSortFieldDataType: (field: string): DataSourceFieldType => question.getSortFieldDataType(field),
       getLocalizationString: (strName: string): string => question.getLocalizationString(strName),
       getLocalizationFormatString: (strName: string, ...args: any[]): string => question.getLocalizationFormatString(strName, ...args),
       getLocOwner: (): ILocalizableOwner => question,
@@ -3009,10 +3009,10 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   protected getVisibleNumberEnd(unpagedCount: number): number {
     return this.isPagingActive ? this.dataList.globalVisibleExtent : unpagedCount;
   }
-  protected getRecordIndexForOperation(createdIndex: number, operation: DynamicDataSourceMethod): number {
+  protected getRecordIndexForOperation(createdIndex: number, operation: DataSourceMethod): number {
     return this.recordTargets.getRecordIndexForOperation(createdIndex, operation);
   }
-  protected getRecordTargetForOperation(createdIndex: number, operation: DynamicDataSourceMethod): IRecordTarget {
+  protected getRecordTargetForOperation(createdIndex: number, operation: DataSourceMethod): IRecordTarget {
     return this.recordTargets.getRecordTargetForOperation(createdIndex, operation);
   }
   protected getInsertIndexForOperation(createdIndex: number): number {
@@ -3067,7 +3067,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const oldRecord = list.getRecord(index);
     const record = Helpers.isValueObject(oldRecord, true) ? Object.assign({}, oldRecord) : {};
     merge(record);
-    if (!DynamicDataList.isValueChanged(record, oldRecord)) return undefined;
+    if (!DataSourceRecordList.isValueChanged(record, oldRecord)) return undefined;
     if (!!markEdited) {
       markEdited();
     } else if (this.isPagedByList) {
@@ -3226,17 +3226,17 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   /* An operation a number asked for is refused: the record is on a page a source that pages itself
      has not loaded, and acting on any record the window does hold would act on the wrong one. It is
-     reported the way a source error is (onDynamicDataError), under the operation it refused. */
-  protected reportRecordNotLoaded(operation: DynamicDataSourceMethod): void {
+     reported the way a source error is (onDataSourceError), under the operation it refused. */
+  protected reportRecordNotLoaded(operation: DataSourceMethod): void {
     this.reportOperationRefused(operation, "The record is not in the loaded page of the data source");
   }
   /* An operation the question refused before it changed anything, reported under that operation. No
      write was made, so none was rejected: a completion that waits for the pending writes keeps waiting. */
-  protected reportOperationRefused(operation: DynamicDataErrorOperation, reason: string): void {
+  protected reportOperationRefused(operation: DataSourceErrorOperation, reason: string): void {
     this.reportDataError(new Error(reason + "; the " + operation + " was not made."), operation);
   }
   // The assigned data source, read back from the list (assignedSource); nothing is created for it.
-  protected getDataSource(): IDynamicDataSource {
+  protected getDataSource(): IDataSource {
     return !!this.dataListValue ? this.dataListValue.assignedSource : undefined;
   }
   /* While a source is assigned the list may read it synchronously and settle inside the swap: what
@@ -3245,13 +3245,13 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   private dataSourceAssignmentScope: Scope = new Scope();
   // The survey-data side of the swap. The question follows the call with its own refresh, also for
   // the same source.
-  protected setDataSource(val: IDynamicDataSource): void {
+  protected setDataSource(val: IDataSource): void {
     // A source assigned while another one is being assigned (an error handler of its first read) ends
     // inside the outer assignment: the outer one settles the data.
     this.dataSourceAssignmentScope.run((): void => this.setDataSourceCore(val));
     this.onDataSettled();
   }
-  private setDataSourceCore(val: IDynamicDataSource): void {
+  private setDataSourceCore(val: IDataSource): void {
     const newValue = val || undefined;
     /* Another storage: the records layer 2 tracks and the states kept for them name records of the
        old one, and so do the current record, the position a move is going to and the held remove
@@ -3261,7 +3261,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     }
     const list = this.dataList;
     if (list.assignedSource === newValue) {
-      // Assigned again: the question claims an in-memory source written by position (DynamicDataList.assignSource).
+      // Assigned again: the question claims an in-memory source written by position (DataSourceRecordList.assignSource).
       list.assignSource(newValue);
       this.onSourceCapabilitiesChanged();
       return;
@@ -3330,7 +3330,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     }
   }
   // An error of the source: a write it rejected releases a completion that waits for the writes.
-  private onSourceError(error: any, operation: DynamicDataErrorOperation): void {
+  private onSourceError(error: any, operation: DataSourceErrorOperation): void {
     if (!!this._dataWaits) {
       this._dataWaits.onSourceError(operation);
     }
@@ -3339,12 +3339,12 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   /* A rejected read leaves the short window and its focused item in place: the kept position goes,
      and so does the position a move went to - the current object stays the one of the window in
      force. */
-  private reportDataError(error: any, operation: DynamicDataErrorOperation): void {
+  private reportDataError(error: any, operation: DataSourceErrorOperation): void {
     if (operation === "read") {
       this.followRecordIndexEvent({ kind: "readFailed" });
     }
     if (!!this.survey) {
-      this.survey.dynamicDataError(this, operation, error);
+      this.survey.dataSourceError(this, operation, error);
     }
   }
   // True while the data source is reading a page. The UI shows a loading state from it, and
@@ -3354,7 +3354,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      page that has not arrived, a page that is about to be read again once the pending edits are
      acknowledged, and an edit that has not been acknowledged are all asynchronous operations the
      survey has started. */
-  public get isDynamicDataRunning(): boolean {
+  public get isDataSourceRunning(): boolean {
     const list = this._dataList;
     return !!list && list.isRemote && (list.isLoading || list.hasPendingRead || list.hasPendingWrites);
   }
@@ -3433,7 +3433,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      The state is handed back in by setQuestionValue, never kept in a field: an assignment made from
      inside another one - a valueChangedCallback that writes through the list - runs both halves of
      its own in between. */
-  private beginValueAssignment(newValue: any, oldRecords: any): IDynamicDataValueAssignment {
+  private beginValueAssignment(newValue: any, oldRecords: any): IDataSourceValueAssignment {
     if (this.isAssigningOwnValue) return undefined;
     if (this.isOwnWriteOpen) {
       this.oweOutsideAssignment(newValue, oldRecords, this.isInPlaceWriteOfSibling(newValue, oldRecords));
@@ -3445,7 +3445,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   /* oldRecords: the question's copy of the value it replaced. The new records are read here and not
      passed in: the rebuild of a changed membership can write the value. */
-  private endValueAssignment(assignment: IDynamicDataValueAssignment, oldRecords: any): void {
+  private endValueAssignment(assignment: IDataSourceValueAssignment, oldRecords: any): void {
     const list = this._dataList;
     if (!list) return;
     if (!assignment) {
@@ -3461,7 +3461,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   /* The view is decided again over the records as they are now, and the objects follow: created and
      oldRecords are what the view and the value were before the assignment (see
-     IDynamicDataValueAssignment). The records the respondent touched keep their places: the list
+     IDataSourceValueAssignment). The records the respondent touched keep their places: the list
      gets the remap of the assignment, built once and only when there are touched records, and the
      edited set follows the same remap. areRecordsReplaced: false for a change that replaced no record
      (the row titles of the fixed matrix) - the edited set stays and a pending page move is kept.
@@ -3653,7 +3653,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   private recordAddScope: Scope = new Scope();
   /* Writes that only show the records a data source holds: the values the objects compute while they are
-     built go with a record's next update (DynamicDataList.runShowingRecords). Nothing is created for it:
+     built go with a record's next update (DataSourceRecordList.runShowingRecords). Nothing is created for it:
      without a list there is nothing to send. */
   protected runShowingRecords<T>(func: () => T): T {
     const list = this.dataListValue;
@@ -3710,7 +3710,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      objects of the assigned value; one that would write its own record into it checks
      outsideAssignmentCount. */
   private ownRecordsChangeScope: Scope = new Scope();
-  private owedAssignment: IDynamicDataValueAssignment = undefined;
+  private owedAssignment: IDataSourceValueAssignment = undefined;
   private outsideAssignmentCountValue: number = 0;
   protected get outsideAssignmentCount(): number {
     return this.outsideAssignmentCountValue;
@@ -3746,7 +3746,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     this.owedAssignment = { created: !canReadView ? null : list.hasView ? list.getCreatedIndexes() : undefined, oldRecords: oldRecords,
       isTouchedSetDropped: isTouchedSetDropped, isUpdatedInPlace: isUpdatedInPlace };
   }
-  // The outermost write of the list has ended (IDynamicDataOwner.onWriteEnded).
+  // The outermost write of the list has ended (IDataSourceRecordListOwner.onWriteEnded).
   private onListWriteEnded(): void {
     if (!this.ownRecordsChangeScope.isActive && !!this.owedAssignment)this.followOwedAssignment();
     this.runHeldItemsCondition();
@@ -3764,8 +3764,8 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   private structuralStoreScope: Scope = new Scope();
   private followingWriteScope: Scope = new Scope();
   private heldItemsCondition: { properties: HashTable<any> };
-  private storeListRecords(records: Array<any>, operations: Array<DynamicDataSourceMethod>): void {
-    const isStructural = this.hasDataListView && (operations || []).some((operation: DynamicDataSourceMethod): boolean => operation !== "update");
+  private storeListRecords(records: Array<any>, operations: Array<DataSourceMethod>): void {
+    const isStructural = this.hasDataListView && (operations || []).some((operation: DataSourceMethod): boolean => operation !== "update");
     const store = (): void => this.setListRecords(records, operations);
     if (isStructural) {
       this.runRecordsOperation(this.structuralStoreScope, store);
@@ -3889,7 +3889,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   private static isRecordChanged(oldRecord: any, newRecord: any): boolean {
     if (oldRecord === newRecord && oldRecord !== undefined) return true;
-    return DynamicDataList.isValueChanged(newRecord, oldRecord);
+    return DataSourceRecordList.isValueChanged(newRecord, oldRecord);
   }
   /* The record an object shows after an assignment: the record the value holds there, read in the
      answer's shape by the own source. The dynamic matrix pads a row past the value with its default
@@ -4086,7 +4086,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
         get id(): string { return question.id; },
         get isDisposed(): boolean { return question.isDisposed; },
         get survey(): ISurvey { return question.survey; },
-        isDataRunning: (): boolean => question.isDynamicDataRunning,
+        isDataRunning: (): boolean => question.isDataSourceRunning,
         isWriting: (): boolean => {
           const list = question._dataList;
           return !!list && list.isRemote && list.hasPendingWrites;
@@ -4102,7 +4102,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   protected validateElementCore(context: ValidationContext): boolean {
     const isObjectsValid = this.validateRecordObjectsOfPage(context);
     const res = super.validateElementCore(context) && isObjectsValid && this.validateOffPage(context);
-    if (this.isDynamicDataRunning) {
+    if (this.isDataSourceRunning) {
       this.dataWaits.wait(context);
     }
     return res;
@@ -4110,7 +4110,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   protected validateRecordObjectsOfPage(context: ValidationContext): boolean {
     return true;
   }
-  /* IDynamicDataOwner.onDataSettled, and the end of setDataSource. The survey is told too: a
+  /* IDataSourceRecordListOwner.onDataSettled, and the end of setDataSource. The survey is told too: a
      completion it holds for this question's writes goes on. */
   private onDataSettled(): void {
     if (this.dataSourceAssignmentScope.isActive) return;
@@ -4132,7 +4132,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   // The conditions of the objects, and of what the type derives from them (the matrix's columns and totals).
   protected abstract runItemsCondition(properties: HashTable<any>): void;
   // The record fields the list knows (see getFieldsOfQuestions).
-  protected getFields(): Array<IDynamicDataField> {
+  protected getFields(): Array<IDataSourceField> {
     return this.getFieldsOfQuestions(this.getRecordTemplateQuestions());
   }
   /* The questions a record's object holds, in the order a field is looked up in: the matrix's column
@@ -4398,33 +4398,33 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      It owns how the storage reads - the padding included, see getRecordsSourceOptions -; the question
      owns how a write is stored (setListRecords). By default an array source over question.value; a type
      whose storage rules are a source class of their own returns its instance. */
-  protected createRecordsSource(): LocalDynamicDataSource {
+  protected createRecordsSource(): LocalDataSource {
     return this.createArrayRecordsSource();
   }
   // An array source over question.value: every record can be inserted, removed and moved.
-  protected createArrayRecordsSource(): ArrayDynamicDataSource {
-    return new ArrayDynamicDataSource((): Array<any> => this.value,
-      (records: Array<any>, operations?: Array<DynamicDataSourceMethod>): void => { this.storeListRecords(records, operations); },
+  protected createArrayRecordsSource(): ArrayDataSource {
+    return new ArrayDataSource((): Array<any> => this.value,
+      (records: Array<any>, operations?: Array<DataSourceMethod>): void => { this.storeListRecords(records, operations); },
       this.getRecordsSourceOptions());
   }
   // What the array records source adds to the array: a type's padding.
-  protected getRecordsSourceOptions(): IArrayDynamicDataSourceOptions {
+  protected getRecordsSourceOptions(): IArrayDataSourceOptions {
     return {};
   }
   /* The question's own records source: the one the list uses while no source is assigned, created on
      first use - before the list too, for a read without it. The list's factory replaces it, so after a
      detach the question reads the instance the list reads. No initializer: the base constructors reach
      the records code before the fields of this class are initialized. */
-  private recordsSourceValue: LocalDynamicDataSource;
-  protected get recordsSource(): LocalDynamicDataSource {
+  private recordsSourceValue: LocalDataSource;
+  protected get recordsSource(): LocalDataSource {
     if (!this.recordsSourceValue) {
       this.recordsSourceValue = this.createRecordsSource();
     }
     return this.recordsSourceValue;
   }
   /* The write of the default records source, as a type stores it. operations: the writes the source
-     made (DynamicDataSourceMethod names), in order. */
-  protected setListRecords(records: Array<any>, operations: Array<DynamicDataSourceMethod>): void {
+     made (DataSourceMethod names), in order. */
+  protected setListRecords(records: Array<any>, operations: Array<DataSourceMethod>): void {
     this.storeOwnListRecords(records);
   }
   /* The store of a list write. The write of the expression-field pass only updates records in place:
@@ -4445,7 +4445,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   /* The visibility a record has of its own under paging, beside the record visibility expression (the
      fixed matrix: a row's visibleIf and visible flag). undefined: no record has one, which is the
      default; the reader is asked for one record at a time. */
-  protected getRecordConditionReader(): (index: number) => IDynamicDataRecordCondition {
+  protected getRecordConditionReader(): (index: number) => IDataSourceRecordCondition {
     return undefined;
   }
   /* Runs after every assignment of the page size, whatever the value - also one that does not change
@@ -5003,7 +5003,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   protected isValueChanged(name: string, newValue: any): boolean {
     const oldItemData = this.data.getItemData(this);
     const oldValue = !!oldItemData ? oldItemData[name] : undefined;
-    return DynamicDataList.isValueChanged(newValue, oldValue);
+    return DataSourceRecordList.isValueChanged(newValue, oldValue);
   }
 
   // The 0-based number the respondent sees for this object's record (getRecordNumberOf).

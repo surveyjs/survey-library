@@ -1,12 +1,12 @@
 import { Helpers } from "../helpers";
-import { SortDirection, ISortCriterion, DynamicDataFieldType } from "../dynamic-data/dynamic-data-interfaces";
-import { DynamicDataList } from "../dynamic-data/dynamic-data-list";
-import { normalizeSort } from "../dynamic-data/dynamic-data-view";
+import { SortDirection, ISortCriterion, DataSourceFieldType } from "../data-source/data-source-interfaces";
+import { DataSourceRecordList } from "../data-source/data-source-record-list";
+import { normalizeSort } from "../data-source/data-source-view";
 import { ISortCriterionOwner, SortCriterion } from "./records-sort-criterion";
 import { getFirstSortDirection } from "./records-sort-directions";
 import { Scope } from "../utils/scope";
 import { ISurvey } from "../base-interfaces";
-import { combineFilterExpressions } from "../dynamic-data/dynamic-data-filter";
+import { combineFilterExpressions } from "../data-source/data-source-filter";
 
 /* The question side of the list's paging, sorting and filtering. The behaviour lives here and the
    questions keep the thin public accessors. Its owner is a private object of the question
@@ -55,7 +55,7 @@ export interface IRecordsPagingOwner {
   maxSortLevel?: number;
   /* The data type the list registered for a record field: the direction toggleSort starts with
      follows it (getFirstSortDirection). Absent, or "any" -> ascending first. */
-  getFieldDataType?(field: string): DynamicDataFieldType;
+  getFieldDataType?(field: string): DataSourceFieldType;
   /* What an item of sortCriteria serves to Creator's property grid (ISortCriterionOwner): the question's
      survey, and the fields its designer can sort by. Absent -> no survey, no fields. */
   getSurvey?(): ISurvey;
@@ -103,8 +103,8 @@ function isInArrayOnce(items: any, item: any): boolean {
 
 export class RecordsPagingController implements ISortCriterionOwner {
   // getList: whoever holds the list hands it over; it may create the list when it is asked.
-  constructor(private owner: IRecordsPagingOwner, private getList: () => DynamicDataList) { }
-  private get list(): DynamicDataList {
+  constructor(private owner: IRecordsPagingOwner, private getList: () => DataSourceRecordList) { }
+  private get list(): DataSourceRecordList {
     return this.getList();
   }
   // ISortCriterionOwner: what an item of the sort reads for Creator's property grid.
@@ -471,7 +471,7 @@ export class RecordsPagingController implements ISortCriterionOwner {
      plain click on a field that is not sorted still makes a sort by that field alone. */
   /* A header click is a move the respondent makes: it replaces the page, so the page it replaces is
      validated first (layer 1). Returns false only for an error found synchronously. Every list can
-     sort: a paging source that cannot sort is read whole while a sort is set (DynamicDataList). */
+     sort: a paging source that cannot sort is read whole while a sort is set (DataSourceRecordList). */
   public toggleSort(field: string, append?: boolean): boolean {
     if (!field) return false;
     return this.sortByUser(this.getToggledSort(field, append));
@@ -548,7 +548,7 @@ export class RecordsPagingController implements ISortCriterionOwner {
   private controlFilters: { [index: string]: string } = {};
   private controlFilterKeys: Array<string> = [];
   /* The last value handed to the list. A slot the list refuses - one it cannot run and no read
-     carries, see DynamicDataView - resets itself to "", so comparing with list.controlFilter would
+     carries, see DataSourceView - resets itself to "", so comparing with list.controlFilter would
      hand the same broken text over - and report it - on every sync.
      The authored slot does not need this: its mirror writes the "" back into the hash, so there is
      nothing left to re-push. It starts - and goes back to - "", which is what an untouched control
@@ -562,7 +562,7 @@ export class RecordsPagingController implements ISortCriterionOwner {
   // filter the control has not applied yet. The other controls' filters stay, combined in their
   // order as in getCombinedControlFilter; a control with no filter yet comes last. Unknown while the
   // controller, not the list, holds the view (the question loads or is in design mode). isRecordShown:
-  // see DynamicDataList.countControlFilter.
+  // see DataSourceRecordList.countControlFilter.
   public countControlFilter(key: string, expression: string, isRecordShown?: (index: number) => boolean): Promise<number | undefined> {
     if (!this.canPushToList) return Promise.resolve(undefined);
     const keys = this.controlFilterKeys.indexOf(key) > -1 ? this.controlFilterKeys : this.controlFilterKeys.concat([key]);

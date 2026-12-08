@@ -3629,10 +3629,10 @@ describe("Fixed matrix sorts and filters its rows", () => {
     expect((<any>matrix).getDataSource(), "#1").toBeUndefined();
     expect((<any>matrix).dataSource, "#2").toBeUndefined();
   });
-  test("an invalid filter raises onDynamicDataError with read, and the rows stay unfiltered", () => {
+  test("an invalid filter raises onDataSourceError with read, and the rows stay unfiltered", () => {
     const { survey, matrix } = createFixed();
     const errors: Array<string> = [];
-    survey.onDynamicDataError.add((_, options) => { errors.push(options.operation); });
+    survey.onDataSourceError.add((_, options) => { errors.push(options.operation); });
     matrix.filterExpression = "{a} >";
     expect(errors, "#1").toEqual(["read"]);
     expect(names(matrix).length, "#2: every row").toBe(6);

@@ -22,7 +22,7 @@ import { SurveyModel } from "./survey";
 import { SurveyError } from "./survey-error";
 import { RegexValidator } from "./validator";
 import { Trigger } from "./trigger";
-import type { DynamicDataErrorOperation } from "./dynamic-data/dynamic-data-interfaces";
+import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 
 export interface QuestionEventMixin {
   /**
@@ -1014,7 +1014,7 @@ export interface DynamicPanelRemovingEvent extends DynamicPanelModifiedEvent {
    */
   allow: boolean;
 }
-export interface DynamicDataErrorEvent extends QuestionEventMixin {
+export interface DataSourceErrorEvent extends QuestionEventMixin {
   /**
    * The operation that failed:
    *
@@ -1023,7 +1023,7 @@ export interface DynamicDataErrorEvent extends QuestionEventMixin {
    *   - `"reorder"` &mdash; An attempt to reorder Dynamic Matrix rows was refused.
    *   - `"count"` &mdash; An attempt to change `rowCount` or `panelCount` from code was refused.
    */
-  operation: DynamicDataErrorOperation;
+  operation: DataSourceErrorOperation;
   /**
    * The error thrown by the data source or the reason its promise was rejected.
    */

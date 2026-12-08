@@ -4,14 +4,14 @@ import { AdaptiveActionContainer, UpdateResponsivenessMode } from "../actions/ad
 import type { ActionContainer } from "../actions/container";
 import type { ILocalizableOwner } from "../localizablestring";
 import { settings } from "../settings";
-import { DynamicDataFieldType, ISortCriterion, SortDirection } from "../dynamic-data/dynamic-data-interfaces";
+import { DataSourceFieldType, ISortCriterion, SortDirection } from "../data-source/data-source-interfaces";
 import { getFirstSortDirection, getSortDirectionLocStringName } from "./records-sort-directions";
 import { copySort, createSortDropdownAction, findSortField, focusSortAction, isFocusInsideOrIdle, getShownSortField, getSortDirection, getSortDirectionListItems,
   getSortFieldItems, IShownSortField, ISortListKeys, setSortListItems } from "./records-sort-items";
 import { RecordsSortDialogModel, showRecordsSortDialog } from "./records-sort-dialog";
 
 // A field the sort bar offers: the record key the list sorts by, the text the bar shows and the data type the list registered.
-export interface IRecordsSortField { field: string, title: string, dataType: DynamicDataFieldType }
+export interface IRecordsSortField { field: string, title: string, dataType: DataSourceFieldType }
 // The class names the sort bar gives its dropdowns, its "Sort by" text and the container of a sort level.
 export interface IRecordsSortBarCssClasses { sortDropdown: string, sortLabel: string, sortLevel: string }
 
@@ -35,7 +35,7 @@ export interface IRecordsSortBarOwner {
      true = sorted, or waiting for asynchronous validators. */
   sortByUser(criteria: Array<ISortCriterion>): boolean;
   // The data type the list registered for a field the bar does not offer; "any" when it knows none.
-  getSortFieldDataType(field: string): DynamicDataFieldType;
+  getSortFieldDataType(field: string): DataSourceFieldType;
   getLocalizationString(strName: string): string;
   getLocalizationFormatString(strName: string, ...args: any[]): string;
   // The owner of the lists' texts: locale, Markdown, renderers and text processing.

@@ -1,5 +1,5 @@
 import { settings } from "../settings";
-import { IDynamicDataFilterField } from "../dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField } from "../data-source/data-source-filter-fields";
 import { getFilterFieldOperators } from "./filter-conditions";
 
 // The operators the property grid offers for a fields entry's operators: those the control's editor would
@@ -14,7 +14,7 @@ export function getFilterOperatorChoices(obj: any): Array<string> {
 }
 // The field an entry stands for: through its control (an entry in fields, or a row of the designer's table
 // that is not in fields yet), else its own.
-function getChoicesField(obj: any): IDynamicDataFilterField {
+function getChoicesField(obj: any): IDataSourceFilterField {
   if (!obj) return undefined;
   const control: any = obj.fieldOwner || obj.designOwner;
   if (!!control && typeof control.getFieldOfEntry === "function") return control.getFieldOfEntry(obj);

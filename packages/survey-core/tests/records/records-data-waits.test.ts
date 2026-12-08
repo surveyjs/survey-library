@@ -12,7 +12,7 @@ class FakeContext {
 // The survey side that waits for the writes.
 class FakeSurvey {
   public calls: Array<string> = [];
-  public dynamicDataWritesChanged(question: any, hasPendingWrites: boolean, isFailed?: boolean): void {
+  public dataSourceWritesChanged(question: any, hasPendingWrites: boolean, isFailed?: boolean): void {
     this.calls.push(question.name + ":" + hasPendingWrites + (isFailed ? ":failed" : ""));
   }
 }

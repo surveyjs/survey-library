@@ -1,5 +1,5 @@
 <template>
-  <div :class="question.cssClasses.recordsLoadingOverlay" role="status" :aria-label="question.loadingIndicatorAriaLabel">
+  <div :class="question.cssClasses.recordsLoadingOverlay" aria-hidden="true">
     <SvComponent :is="'sv-loading-indicator'" />
   </div>
 </template>

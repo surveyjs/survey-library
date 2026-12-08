@@ -2118,13 +2118,17 @@ frameworks.forEach((framework) => {
       const content = page.locator(".sd-records__content");
       const body = content.locator(".sd-records__body");
       const overlay = content.locator(".sd-records__loading-overlay");
+      const status = content.locator(".sd-records__loading-status");
       await expect(overlay, "#1: the first read").toBeVisible();
-      await expect(overlay).toHaveAttribute("role", "status");
+      await expect(overlay).toHaveAttribute("aria-hidden", "true");
+      await expect(status, "the live region says it").toHaveText("Loading...");
+      await expect(status).toHaveAttribute("role", "status");
       await expect(body).toHaveAttribute("inert", "");
       // Reduced motion is on in the e2e survey: the overlay is opaque at once.
       await expect.poll(() => overlay.evaluate(el => getComputedStyle(el).opacity), { message: "#2" }).toBe("1");
       await answerReads(page);
       await expect(overlay).toHaveCount(0);
+      await expect(status, "the live region stays, empty").toHaveText("");
       const firstInput = body.locator("td[title='col1'] input").first();
       await expect(firstInput).toHaveValue("v0");
       const pager = page.locator(".sd-pager");

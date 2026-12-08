@@ -12,7 +12,7 @@ export class RecordsLoadingOverlay extends React.Component<IRecordsLoadingOverla
   render(): React.JSX.Element {
     const question = this.props.question;
     return (
-      <div className={question.cssClasses.recordsLoadingOverlay} role="status" aria-label={question.loadingIndicatorAriaLabel}>
+      <div className={question.cssClasses.recordsLoadingOverlay} aria-hidden="true">
         <LoadingIndicatorComponent />
       </div>
     );
@@ -24,8 +24,9 @@ ReactElementFactory.Instance.registerElement("sv-records-loading-overlay", (prop
 });
 
 /* The records of a question with a data source go into the loading container: a body that is busy and inert
-   while a page is read, and the overlay next to it - outside the inert body, so assistive technologies still
-   read its status. Without a source the content is returned as it is. */
+   while a page is read, the status region (role="status", loadingStatusText) and, while a page is read, the
+   overlay - both outside the inert body. The status region is always there, so a screen reader announces the
+   text that appears in it. Without a source the content is returned as it is. */
 export function renderRecordsContent(question: QuestionRecordsModel, content: React.ReactNode): React.ReactNode {
   if (!question.isDataSourceAssigned) return content;
   const isLoading = question.isDataLoading;
@@ -40,6 +41,7 @@ export function renderRecordsContent(question: QuestionRecordsModel, content: Re
   return (
     <div className={question.getRecordsContentCss()}>
       <div className={question.cssClasses.recordsBody} aria-busy={isLoading ? "true" : undefined} ref={setInert}>{content}</div>
+      <div className={question.cssClasses.recordsLoadingStatus} role="status">{question.loadingStatusText}</div>
       {isLoading ? ReactElementFactory.Instance.createElement("sv-records-loading-overlay", { question: question }) : null}
     </div>
   );

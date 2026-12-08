@@ -4,6 +4,7 @@
       :inert="(question.isDataLoading ? '' : undefined) as any">
       <slot></slot>
     </div>
+    <div :class="question.cssClasses.recordsLoadingStatus" role="status">{{ question.loadingStatusText }}</div>
     <SvComponent v-if="question.isDataLoading" :is="'sv-records-loading-overlay'" :question="question" />
   </div>
   <slot v-else></slot>

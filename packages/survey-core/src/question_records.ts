@@ -3245,9 +3245,11 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     const list = this._dataList;
     return isAssigned && isLoading && !!list && !list.isWindowCommitted;
   }
-  // What the loading overlay (role="status") announces.
-  public get loadingIndicatorAriaLabel(): string {
-    return this.getLocalizationString("loadingData");
+  /* The text of the status region (role="status") the renderers keep next to the records while a source is
+     assigned: "Loading..." while a page is read, empty otherwise. The region is there before the text, so a screen
+     reader announces the change; the overlay itself is only a picture. */
+  public get loadingStatusText(): string {
+    return this.isDataLoading ? this.getLocalizationString("loadingData") : "";
   }
   /* Read by SurveyModel.getRunningAsyncOperations(). Is the model still waiting for this source? A
      page that has not arrived, a page that is about to be read again once the pending edits are

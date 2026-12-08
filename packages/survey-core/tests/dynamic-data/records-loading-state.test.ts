@@ -46,18 +46,25 @@ describe("Records loading: what the renderers read", () => {
     question.dataSource = undefined;
     expect([question.isDataSourceAssigned, question.isDataLoading], "#2").toEqual([false, false]);
   });
-  test("matrix: the container css, its parts and the label follow the read", async () => {
+  test("matrix: the container css, its parts and the status text follow the read", async () => {
     const source = deferred(serverRecords(10));
     const question = createMatrixWith(source);
     expect(question.getRecordsContentCss(), "#1: the first read").toBe("sd-records__content sd-records__content--loading sd-records__content--first-loading");
     expect(question.cssClasses.recordsBody, "#2").toBe("sd-records__body");
     expect(question.cssClasses.recordsLoadingOverlay, "#3").toBe("sd-records__loading-overlay");
-    expect(question.loadingIndicatorAriaLabel, "#4").toBe("Loading...");
+    expect(question.cssClasses.recordsLoadingStatus, "#4").toBe("sd-records__loading-status sd-visuallyhidden");
+    expect(question.loadingStatusText, "#5: the live region says it while the page is read").toBe("Loading...");
     source.settleAll();
     await flush();
-    expect(question.getRecordsContentCss(), "#5").toBe("sd-records__content");
+    expect(question.getRecordsContentCss(), "#6").toBe("sd-records__content");
+    expect(question.loadingStatusText, "#7: and nothing after").toBe("");
     question.refreshDataSource();
-    expect(question.getRecordsContentCss(), "#6: a reload keeps the height of what it shows").toBe("sd-records__content sd-records__content--loading");
+    expect(question.getRecordsContentCss(), "#8: a reload keeps the height of what it shows").toBe("sd-records__content sd-records__content--loading");
+    expect(question.loadingStatusText, "#9").toBe("Loading...");
+  });
+  test("panel: the status region's class", () => {
+    const question = createPanelWith(deferred(serverRecords(10)));
+    expect(question.cssClasses.recordsLoadingStatus, "#1").toBe("sd-records__loading-status sd-visuallyhidden");
   });
   test("panel: the container css follows the read", async () => {
     const source = deferred(serverRecords(10));

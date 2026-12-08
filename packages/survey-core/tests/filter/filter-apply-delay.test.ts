@@ -183,6 +183,15 @@ describe("Filter Control over a remote source: the respondent's changes are debo
     expect(matrix.visibleRows.length, "#2: typing, v1, v10, v11").toBe(3);
     expect(source.calls.length, "#3: the list filtered what it holds").toBe(callCount);
   });
+  test("a quick filter editor applied in code writes at once: only the field's popup is the respondent's change", async () => {
+    const { control, writes } = await setUp();
+    const editor = control.createQuickFilterEditor("col2");
+    editor.survey.getQuestionByName("f0_operator").value = "greater";
+    editor.survey.getQuestionByName("f0_value").value = 5;
+    editor.apply();
+    expect(writes.m, "#1").toEqual(["{col2} > 5"]);
+    editor.dispose();
+  });
   test("settings.filterApplyDelay = 0 writes at once", async () => {
     settings.filterApplyDelay = 0;
     const { control, writes } = await setUp();

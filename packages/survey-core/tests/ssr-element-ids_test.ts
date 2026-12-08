@@ -284,6 +284,28 @@ describe("SSR-safe element ids", () => {
       expect(action.renderedId).toBe("nav-sv-action_0");
     });
 
+    test("Toolbars that elements build themselves resolve the survey generator, not the fallback", () => {
+      const createSurvey = (): SurveyModel => {
+        const survey = new SurveyModel({ elements: [
+          { type: "matrixdynamic", name: "items", columns: [{ name: "col1" }] },
+          { type: "paneldynamic", name: "panels", templateElements: [{ type: "text", name: "t1" }] }
+        ] });
+        survey.elementIdPrefix = "tb-";
+        return survey;
+      };
+      // Advance the shared fallback generator, as earlier requests do on a long-running SSR server.
+      Base.defaultIdGenerator.next("sv-action");
+      const ids = (survey: SurveyModel): Array<string> => {
+        const matrix = survey.getQuestionByName("items") as QuestionMatrixDynamicModel;
+        const panel = survey.getQuestionByName("panels") as any;
+        return [matrix.toolbar.getActionById("sv-md-add-btn").renderedId,
+          panel.footerToolbar.getActionById("sv-pd-add-btn").renderedId];
+      };
+      const first = ids(createSurvey());
+      first.forEach(id => expect(id.startsWith("tb-sv-action_")).toBe(true));
+      expect(ids(createSurvey())).toEqual(first);
+    });
+
     test("AdaptiveActionContainer dots item resolves the survey generator", () => {
       const survey = new SurveyModel(json);
       survey.elementIdPrefix = "dots-";

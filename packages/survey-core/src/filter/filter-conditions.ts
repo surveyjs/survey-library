@@ -2,7 +2,7 @@ import { getLocaleString } from "../surveyStrings";
 import { ItemValue } from "../itemvalue";
 import { Helpers } from "../helpers";
 import { QuestionValueType } from "../question";
-import { IDynamicDataFilterField, getFilterFieldTitle } from "../dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField, getFilterFieldTitle } from "../data-source/data-source-filter-fields";
 import { IFilterCondition } from "../interfaces/ui-interfaces";
 import {
   getConditionDefaultOperator, getConditionOperatorNames, isConditionOperatorEnabled, isQuestionClassContains
@@ -51,7 +51,7 @@ export function getConditionOperatorTitle(operator: string, locale?: string): st
 // search matches on), the template question's display value otherwise - a boolean shows its label,
 // not true/false. A value that is no choice (a preset written by hand) shows as it is: an empty
 // badge would hide that the filter holds something.
-export function getFilterConditionValueText(field: IDynamicDataFilterField, value: any): string {
+export function getFilterConditionValueText(field: IDataSourceFilterField, value: any): string {
   const items = getFieldChoiceItems(field);
   const q: any = field.templateQuestion;
   const toText = (v: any): string => {
@@ -67,7 +67,7 @@ export function getFilterConditionValueText(field: IDynamicDataFilterField, valu
   return (Array.isArray(value) ? value : [value]).map(toText).join(", ");
 }
 // "Title: Operator value" - the one-line summary a renderer shows for a field's condition.
-export function getFilterConditionText(field: IDynamicDataFilterField, condition: IFilterCondition, locale?: string): string {
+export function getFilterConditionText(field: IDataSourceFilterField, condition: IFilterCondition, locale?: string): string {
   const title = getFilterFieldTitle(field);
   let res = title + ": " + getConditionOperatorTitle(condition.operator, locale);
   if (isFilterConditionValueRequired(condition.operator)) {
@@ -81,7 +81,7 @@ export function getFilterConditionText(field: IDynamicDataFilterField, condition
 // back to settings.logic.defaultOperators.default. A typeless field runs on a text question, so it
 // starts the same way any other text field does. Where the author does not allow that operator, the
 // first one they do allow.
-export function getFilterFieldDefaultOperator(field: IDynamicDataFilterField): string {
+export function getFilterFieldDefaultOperator(field: IDataSourceFilterField): string {
   const res = getConditionDefaultOperator(field.fieldType);
   const operators = getFilterFieldOperators(field);
   return operators.indexOf(res) > -1 ? res : operators[0];
@@ -111,7 +111,7 @@ function narrowTypelessOperators(names: Array<string>, valueType: string): Array
 // for the length of the synchronous call and dropped at its end, never longer: a bound field list can
 // change with no notification (see filterExpressionParseCache), and a change of the target, its
 // columns or the locale comes as a pass of its own. A call inside a running pass shares its cache.
-let filterFieldPassCache: { [name: string]: Map<IDynamicDataFilterField, any> };
+let filterFieldPassCache: { [name: string]: Map<IDataSourceFilterField, any> };
 export function runWithFilterFieldCache(fn: () => void): void {
   if (!!filterFieldPassCache) {
     fn();
@@ -125,9 +125,9 @@ export function runWithFilterFieldCache(fn: () => void): void {
   }
 }
 // What calc() gives for the field, remembered under name while a pass runs.
-export function getFilterFieldPassValue<T>(name: string, field: IDynamicDataFilterField, calc: () => T): T {
+export function getFilterFieldPassValue<T>(name: string, field: IDataSourceFilterField, calc: () => T): T {
   if (!filterFieldPassCache) return calc();
-  const values = filterFieldPassCache[name] || (filterFieldPassCache[name] = new Map<IDynamicDataFilterField, any>());
+  const values = filterFieldPassCache[name] || (filterFieldPassCache[name] = new Map<IDataSourceFilterField, any>());
   if (values.has(field)) return values.get(field);
   const res = calc();
   values.set(field, res);
@@ -146,10 +146,10 @@ export function getFilterFieldPassValue<T>(name: string, field: IDynamicDataFilt
 // from the author's first one: anyof alone would read a dropdown field's editor as a checkbox.
 // The editor json is a whole toJsonObject of the template question, so within a pass the list is
 // read once per field (getFilterFieldPassValue), and handed out as a copy.
-export function getFilterFieldOperators(field: IDynamicDataFilterField): Array<string> {
+export function getFilterFieldOperators(field: IDataSourceFilterField): Array<string> {
   return getFilterFieldPassValue("operators", field, (): Array<string> => calcFilterFieldOperators(field)).slice();
 }
-function calcFilterFieldOperators(field: IDynamicDataFilterField): Array<string> {
+function calcFilterFieldOperators(field: IDataSourceFilterField): Array<string> {
   const qType = getFilterValueEditorJson(field, getConditionDefaultOperator(field.fieldType)).type;
   let names = getConditionOperatorNames().filter((op: string): boolean => isConditionOperatorEnabled(qType, op));
   names = narrowTextOperators(names, field.valueType);
@@ -210,7 +210,7 @@ function cleanConditionJson(json: any): void {
 // adjusts it (condition-survey.ts:779-814): an expression question edits as text, and anyof/noneof
 // switch a non-checkbox select (a dropdown, a ranking) to a checkbox editor - a tagbox is already a
 // checkbox by class and keeps its own type, and a checkbox itself just keeps checkbox.
-export function getFilterValueEditorJson(field: IDynamicDataFilterField, operator: string): any {
+export function getFilterValueEditorJson(field: IDataSourceFilterField, operator: string): any {
   if (field.isTypeless) return { type: "text" };
   const question = field.templateQuestion;
   const json = question.getConditionJson(operator) || {};
@@ -240,9 +240,9 @@ export function getFilterValueEditorJson(field: IDynamicDataFilterField, operato
 // owns it: later duplicates are unreachable, the same rule getFieldByName's dotted-path lookup
 // already applies one level up. Exported so the condition editor (a later task) can hide the
 // duplicates instead of showing an unreachable one.
-export function getFieldsByValueName(fields: Array<IDynamicDataFilterField>): { [valueName: string]: IDynamicDataFilterField } {
-  const res: { [valueName: string]: IDynamicDataFilterField } = {};
-  (fields || []).forEach((field: IDynamicDataFilterField): void => {
+export function getFieldsByValueName(fields: Array<IDataSourceFilterField>): { [valueName: string]: IDataSourceFilterField } {
+  const res: { [valueName: string]: IDataSourceFilterField } = {};
+  (fields || []).forEach((field: IDataSourceFilterField): void => {
     if (!Object.prototype.hasOwnProperty.call(res, field.valueName)) res[field.valueName] = field;
   });
   return res;
@@ -287,7 +287,7 @@ function coerceConditionValue(valueType: QuestionValueType, value: any): any {
 // mishandle those (e.g. it would quote an array's own bracket text). toExpressionConst is exact
 // for any already-typed value instead.
 export class FilterConditionItem extends ConditionEditorItem {
-  constructor(field: IDynamicDataFilterField, condition: IFilterCondition) {
+  constructor(field: IDataSourceFilterField, condition: IFilterCondition) {
     super();
     this.questionName = condition.field;
     this.operator = condition.operator;
@@ -307,7 +307,7 @@ export class FilterConditionItem extends ConditionEditorItem {
 // left for ConditionEditorItemsBuilder.itemsToExpression's own rule of stopping at the first one
 // that is not ready, which would otherwise hide every ready condition that happens to follow an
 // unready one.
-export function conditionsToExpression(conditions: Array<IFilterCondition>, fields: Array<IDynamicDataFilterField>): string {
+export function conditionsToExpression(conditions: Array<IFilterCondition>, fields: Array<IDataSourceFilterField>): string {
   const fieldsByValueName = getFieldsByValueName(fields);
   const items: Array<ConditionEditorItem> = [];
   (conditions || []).forEach((condition: IFilterCondition): void => {
@@ -328,7 +328,7 @@ export function conditionsToExpression(conditions: Array<IFilterCondition>, fiel
 // restored uiState - goes through here, so what the control holds at runtime is exactly what a
 // restore of its saved state holds: a typed "18" and a parsed 18 never compare as two different
 // edits. The condition names the field by its valueName; an array value comes out as a new array.
-export function normalizeFilterCondition(field: IDynamicDataFilterField, condition: IFilterCondition): IFilterCondition {
+export function normalizeFilterCondition(field: IDataSourceFilterField, condition: IFilterCondition): IFilterCondition {
   if (!field || !condition || typeof condition !== "object") return undefined;
   const operator = condition.operator;
   if (getFilterFieldOperators(field).indexOf(operator) === -1) return undefined;
@@ -342,7 +342,7 @@ export function normalizeFilterCondition(field: IDynamicDataFilterField, conditi
 // Whether a condition has the value its operator needs, once coerced to the field's type: the value
 // half of normalizeFilterCondition's check, for a condition whose operator is already the field's
 // (parseFilterExpression checked it) - it reads no field's operators again.
-export function hasFilterConditionValue(field: IDynamicDataFilterField, condition: IFilterCondition): boolean {
+export function hasFilterConditionValue(field: IDataSourceFilterField, condition: IFilterCondition): boolean {
   if (!field || !condition) return false;
   return !isFilterConditionValueRequired(condition.operator) || !Helpers.isValueEmpty(coerceConditionValue(field.valueType, condition.value));
 }
@@ -352,7 +352,7 @@ export function hasFilterConditionValue(field: IDynamicDataFilterField, conditio
 // that is no longer there, a second condition on a field that already has one, or a condition
 // normalizeFilterCondition refuses is dropped (not the whole list: the rest is still what the
 // respondent asked for).
-export function normalizeFilterConditions(conditions: Array<IFilterCondition>, fields: Array<IDynamicDataFilterField>): Array<IFilterCondition> {
+export function normalizeFilterConditions(conditions: Array<IFilterCondition>, fields: Array<IDataSourceFilterField>): Array<IFilterCondition> {
   const fieldsByValueName = getFieldsByValueName(fields);
   const seenValueNames: { [valueName: string]: boolean } = {};
   const res: Array<IFilterCondition> = [];
@@ -419,7 +419,7 @@ export type FilterExpressionProblem =
 // text, checked in this order per row: the conjunction, a field named twice, a field the control
 // does not have, an operator that field does not offer. A "" text is the one case that
 // legitimately means "no conditions", so it is answered before the parser ever runs.
-export function analyzeFilterExpression(text: string, fields: Array<IDynamicDataFilterField>):
+export function analyzeFilterExpression(text: string, fields: Array<IDataSourceFilterField>):
   { conditions: Array<IFilterCondition> } | { problem: FilterExpressionProblem } {
   if (!text) return { conditions: [] };
   const items = buildFilterExpressionItems(text);
@@ -457,7 +457,7 @@ export function canParseFilterExpression(text: string): boolean {
 }
 // A preset's expression as the conditions it edits with, or null when it is not that kind of text
 // (see analyzeFilterExpression). null (not []) tells the caller the text is raw and has to stay raw.
-export function parseFilterExpression(text: string, fields: Array<IDynamicDataFilterField>): Array<IFilterCondition> | null {
+export function parseFilterExpression(text: string, fields: Array<IDataSourceFilterField>): Array<IFilterCondition> | null {
   const res = analyzeFilterExpression(text, fields);
   return "conditions" in res ? res.conditions : null;
 }

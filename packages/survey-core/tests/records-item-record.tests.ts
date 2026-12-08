@@ -7,8 +7,8 @@ import { QuestionRecordItem, QuestionRecordsModel, addRecordGetter } from "../sr
 import { QuestionMatrixDropdownModelBase } from "../src/question_matrixdropdownbase";
 import { PanelModel } from "../src/panel";
 import {
-  IDynamicDataReadRequest, IDynamicDataReadResult, IDynamicDataSource
-} from "../src/dynamic-data/dynamic-data-interfaces";
+  IDataSourceReadRequest, IDataSourceReadResult, IDataSource
+} from "../src/data-source/data-source-interfaces";
 import { ConsoleWarnings } from "../src/console-warnings";
 
 /* A row (or a dynamic panel) gives its whole record through getRecord(), on any page: row.value holds
@@ -22,11 +22,11 @@ async function flush(times: number = 30): Promise<void> {
 }
 /* A source that pages itself and applies the view on its side, as a server does. It knows the two
    filters and the one sort these tests send. */
-class ServerSource implements IDynamicDataSource {
+class ServerSource implements IDataSource {
   public capabilities = { paging: true, filtering: true, sorting: true };
   public keyField = "id";
   constructor(public data: Array<any>) { }
-  public read(request: IDynamicDataReadRequest): Promise<IDynamicDataReadResult> {
+  public read(request: IDataSourceReadRequest): Promise<IDataSourceReadResult> {
     let res = this.data.slice();
     if (request.filter === "{id} > 101") res = res.filter(r => r.id > 101);
     else if (request.filter !== "") throw new Error("unexpected filter: " + request.filter);
@@ -45,7 +45,7 @@ class ServerSource implements IDynamicDataSource {
   }
 }
 // A source that does not page: it answers with every record, and the question pages, filters and sorts.
-const plainSource = (data: Array<any>): IDynamicDataSource => ({ read: (): Array<any> => data.map(r => Object.assign({}, r)) });
+const plainSource = (data: Array<any>): IDataSource => ({ read: (): Array<any> => data.map(r => Object.assign({}, r)) });
 
 type Storage = "value" | "source" | "server";
 const storages: Array<Storage> = ["value", "source", "server"];

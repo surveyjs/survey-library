@@ -78,7 +78,7 @@ export function getSurveyAsyncReasonText(busy: ISurveyBusyState): string {
     case "webChoices":
       return "the choices of " + names + " are still loading from " +
         (!!busy.urls ? busy.urls.join(", ") : "a web service");
-    case "dynamicData":
+    case "dataSource":
       return "the records of " + names + " are still loading from or saving to their data source";
   }
   return busy.reason;

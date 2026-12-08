@@ -17,11 +17,11 @@ import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValuePa
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { ArrayChanges, Base } from "./base";
 import { QuestionMatrixDropdownRenderedTable } from "./question_matrixdropdownrendered";
-import { QuestionRecordItem, IDynamicDataRecordUniqueness, getRecordFieldValueConverter } from "./question_records";
-import { IRowsChange, RowsDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
-import { IDynamicDataRecordCondition } from "./dynamic-data/dynamic-data-record-visibility";
-import { IDynamicDataField } from "./dynamic-data/dynamic-data-interfaces";
-import { IDynamicDataFilterField } from "./dynamic-data/dynamic-data-filter-fields";
+import { QuestionRecordItem, IDataSourceRecordUniqueness, getRecordFieldValueConverter } from "./question_records";
+import { IRowsChange, RowsDataSource } from "./data-source/data-sources";
+import { IDataSourceRecordCondition } from "./data-source/data-source-record-visibility";
+import { IDataSourceField } from "./data-source/data-source-interfaces";
+import { IDataSourceFilterField } from "./data-source/data-source-filter-fields";
 import { settings } from "./settings";
 import { ItemsByNameIndex } from "./utils/items-by-name-index";
 import { MatrixRowOrder } from "./matrix-row-order";
@@ -181,11 +181,11 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
      rows are records, composing them from the keyed answer, the write back by key and where the
      records go when the rows change. It is the list's default source. Created on first use: the base
      constructor assigns the rows before the fields of this class are initialized. */
-  private rowsSourceValue: RowsDynamicDataSource<ItemValue>;
-  private get rowsSource(): RowsDynamicDataSource<ItemValue> {
+  private rowsSourceValue: RowsDataSource<ItemValue>;
+  private get rowsSource(): RowsDataSource<ItemValue> {
     if (!this.rowsSourceValue) {
       // The records are the rows in rowOrder; rows keep the order they were written in (toJSON).
-      this.rowsSourceValue = new RowsDynamicDataSource<ItemValue>((): Array<ItemValue> => this.sortVisibleRows(this.rows.slice()),
+      this.rowsSourceValue = new RowsDataSource<ItemValue>((): Array<ItemValue> => this.sortVisibleRows(this.rows.slice()),
         (): any => this.getStoredRecords(), (newValue: any, changedIndexes: Array<number>): void => { this.storeRowsValue(newValue, changedIndexes); });
       /* A touched row follows its row name; a removed row leaves the touched set. Without a list the
          states kept for nested paged questions follow as well (followRemappedRecords creates nothing). */
@@ -195,7 +195,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     }
     return this.rowsSourceValue;
   }
-  protected createRecordsSource(): RowsDynamicDataSource<ItemValue> {
+  protected createRecordsSource(): RowsDataSource<ItemValue> {
     return this.rowsSource;
   }
   /* The lookups by row name: is a name a rows item (any order), and which visible row answers it (the
@@ -241,17 +241,17 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
      stores - item, rowName and rowValue are the row value, rowTitle its text, under the names the row
      context answers in rowsVisibleIf. A virtual field wins over a column or a detail question of the same
      value name, as the row context does: its name sorts and filters by the row, not by its own value. */
-  protected getFields(): Array<IDynamicDataField> {
+  protected getFields(): Array<IDataSourceField> {
     const vars = settings.expressionVariables;
     const readItem = (index: number): ItemValue => this.getRecordItems()[index];
-    const virtualFields: Array<IDynamicDataField> = [vars.item, vars.rowName, vars.rowValue].map((name: string): IDynamicDataField => ({
+    const virtualFields: Array<IDataSourceField> = [vars.item, vars.rowName, vars.rowValue].map((name: string): IDataSourceField => ({
       name: name, dataType: "any", getValue: (record: any, index: number): any => { const item = readItem(index); return !!item ? item.value : undefined; }
     }));
     virtualFields.push({
       name: vars.rowTitle, dataType: "string", getValue: (record: any, index: number): any => { const item = readItem(index); return !!item ? item.text : undefined; }
     });
-    const names = virtualFields.map((field: IDynamicDataField): string => field.name);
-    return super.getFields().filter((field: IDynamicDataField): boolean => names.indexOf(field.name) < 0).concat(virtualFields);
+    const names = virtualFields.map((field: IDataSourceField): string => field.name);
+    return super.getFields().filter((field: IDataSourceField): boolean => names.indexOf(field.name) < 0).concat(virtualFields);
   }
   // The rows the records are, every rows item: the AI of a Filter Control lists them.
   public getFilterRows(): Array<{ value: any, text: string }> {
@@ -259,10 +259,10 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
   }
   // A column getFields leaves out for a row field of the same name is not a filter field either: a
   // filter by it would read the row, not the cell. The row fields themselves are not offered.
-  public getFilterFields(): Array<IDynamicDataFilterField> {
-    const rowFields = this.getFields().filter((field: IDynamicDataField): boolean => !!field.getValue)
-      .map((field: IDynamicDataField): string => field.name);
-    return super.getFilterFields().filter((field: IDynamicDataFilterField): boolean => rowFields.indexOf(field.valueName.split(".")[0]) < 0);
+  public getFilterFields(): Array<IDataSourceFilterField> {
+    const rowFields = this.getFields().filter((field: IDataSourceField): boolean => !!field.getValue)
+      .map((field: IDataSourceField): string => field.name);
+    return super.getFilterFields().filter((field: IDataSourceFilterField): boolean => rowFields.indexOf(field.valueName.split(".")[0]) < 0);
   }
   // The rows items of the records, in record order.
   protected getRecordItems(): Array<ItemValue> {
@@ -272,10 +272,10 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     return new MatrixDropdownRecordGetterContext((): Array<ItemValue> => this.getRecordItems(), item);
   }
   // Under paging a record is visible when its row's visibleIf passes and the row is visible, besides rowsVisibleIf.
-  protected getRecordConditionReader(): (index: number) => IDynamicDataRecordCondition {
+  protected getRecordConditionReader(): (index: number) => IDataSourceRecordCondition {
     const items = this.getRecordItems();
     if (!items.some((item: ItemValue): boolean => !!item.visibleIf || !item.isVisible)) return undefined;
-    return (index: number): IDynamicDataRecordCondition => {
+    return (index: number): IDataSourceRecordCondition => {
       const item = items[index];
       return !item ? undefined : { visible: item.isVisible, expression: item.visibleIf };
     };
@@ -559,7 +559,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     return true;
   }
   // Only rows in the view take part, as only they are checked without paging.
-  protected getRecordUniqueness(): IDynamicDataRecordUniqueness {
+  protected getRecordUniqueness(): IDataSourceRecordUniqueness {
     const res = super.getRecordUniqueness();
     res.includeFilteredOut = false;
     return res;

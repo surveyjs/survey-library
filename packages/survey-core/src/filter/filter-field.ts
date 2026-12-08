@@ -6,7 +6,7 @@ import { JsonObject, JsonObjectProperty, Serializer } from "../jsonobject";
 import { ILocalizableOwner, LocalizableString } from "../localizablestring";
 import { Question, QuestionValueType } from "../question";
 import { QuestionFactory } from "../questionfactory";
-import { IDynamicDataFilterField } from "../dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField } from "../data-source/data-source-filter-fields";
 import { getFilterOperatorChoices } from "./filter-field-properties";
 
 // What a Filter Control gives its fields: the locale chain for the template question's strings and
@@ -173,7 +173,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
   // A field of the target as this entry overrides it: the entry's title when it has one, its operators
   // when it names any, and whether the field shows in the quick filters. The type, the choices and the
   // variable stay the target's.
-  public applyTo(field: IDynamicDataFilterField): IDynamicDataFilterField {
+  public applyTo(field: IDataSourceFilterField): IDataSourceFilterField {
     const operators = this.operators;
     return Object.assign({}, field, {
       locTitle: this.locTitle.isEmpty ? field.locTitle : this.locTitle,
@@ -184,10 +184,10 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
 
   // fieldType is the RESOLVED type and not the authored one: a field with no fieldType runs on a
   // text question, so "text" is what supplies its editor. The bound path reports the resolved type
-  // too (dynamic-data/dynamic-data-filter-fields.ts, collectFilterFields), and a renderer that switches on fieldType
+  // too (data-source/data-source-filter-fields.ts, collectFilterFields), and a renderer that switches on fieldType
   // must see one contract from both of them. getDynamicType() keeps answering "" - that one decides
   // which properties the field borrows, which is a different question.
-  public getFilterField(): IDynamicDataFilterField {
+  public getFilterField(): IDataSourceFilterField {
     const q = this.templateQuestion;
     return {
       name: this.name, valueName: this.getValueName(), locTitle: this.locTitle,

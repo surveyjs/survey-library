@@ -126,3 +126,9 @@ export function focusSortAction(owner: IRecordsSortBarOwner, action: Action, isT
     return !!el ? el.querySelector("button") : null;
   }, isTimeOut);
 }
+/* Is the action's popup open with the focus in it? Such a popup gives the focus back to the action's button as it
+   hides (PopupBaseViewModel.updateOnHiding). */
+export function isPopupFocused(action: Action): boolean {
+  const popup = !!action ? action.popupModel : undefined;
+  return !!popup && popup.isVisible && popup.isFocusedContent;
+}

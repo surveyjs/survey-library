@@ -3,6 +3,12 @@ import { SurveyModel } from "../../src/survey";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
 import { FakeServerSource, serverRecords, flush } from "./remote-source-integration-helpers";
+import { Action } from "../../src/actions/action";
+import { ActionContainer } from "../../src/actions/container";
+import { ListModel } from "../../src/list";
+import { settings } from "../../src/settings";
+import { PopupModalManager } from "../../src/popup-modal-manager";
+import { IDialogOptions } from "../../src/popup";
 
 function createMatrixWith(source: FakeServerSource, json?: any): QuestionMatrixDynamicModel {
   const survey = new SurveyModel({ elements: [Object.assign({
@@ -283,5 +289,132 @@ describe("Records loading: the keyboard focus comes back after the read", () => 
     question.dispose();
     vi.advanceTimersByTime(10);
     expect(document.activeElement === document.body, "#1").toBe(true);
+  });
+  /* A move from a popup of the records bar: the popup has the focus as the read starts, and gives it back to the
+     button that opened it as it hides - a button the read has disabled. The action's element is drawn here as a
+     renderer draws it: its renderedId on the root, a button inside. */
+  function drawAction(action: Action): HTMLButtonElement {
+    const root = document.createElement("div");
+    root.id = action.renderedId;
+    const actionButton = document.createElement("button");
+    root.appendChild(actionButton);
+    wrapper.appendChild(root);
+    return actionButton;
+  }
+  /* The popup's list item or dialog, which has the focus: a dropdown's list is rendered inside the question, next
+     to its button; a dialog is placed under the survey's root element, outside the question. */
+  function focusPopup(container: HTMLElement): HTMLButtonElement {
+    const popupItem = document.createElement("button");
+    container.appendChild(popupItem);
+    popupItem.focus();
+    return popupItem;
+  }
+  // The browser: the popup leaves, and the disabled opener takes no focus until the read ends.
+  function hidePopup(popupItem: HTMLElement, opener: HTMLButtonElement): void {
+    popupItem.remove();
+    opener.disabled = true;
+  }
+  async function answerRead(source: FakeServerSource, opener: HTMLButtonElement): Promise<void> {
+    source.settleAll();
+    await flush();
+    opener.disabled = false;
+    vi.advanceTimersByTime(10);
+  }
+  test("a page picked from the pager's list: the focus goes back to the page dropdown after the read", async () => {
+    const source = new FakeServerSource(serverRecords(12));
+    const question = createMatrixWith(source);
+    await flush();
+    question.setWrapperElement(wrapper);
+    const pageAction = question.recordsBar.pagerActions.getActionById("sv-pager-page");
+    const pageButton = drawAction(pageAction);
+    pageButton.focus();
+    pageAction.action();
+    expect(pageAction.popupModel.isVisible, "#1").toBe(true);
+    const popupItem = focusPopup(wrapper);
+    source.auto = false;
+    (<ListModel>pageAction.data).onSelectionChanged(<any>{ data: 1 });
+    expect(question.isDataLoading, "#2: the picked page is read").toBe(true);
+    expect(pageAction.popupModel.isVisible, "#3").toBe(false);
+    hidePopup(popupItem, pageButton);
+    await answerRead(source, pageButton);
+    expect(question.pageIndex, "#4").toBe(1);
+    expect(document.activeElement === pageButton, "#5").toBe(true);
+  });
+  test("a field picked from the sort bar's list: the focus goes back to the field dropdown after the read", async () => {
+    const source = new FakeServerSource(serverRecords(12));
+    const question = createMatrixWith(source, { allowSort: true, showSortBar: "always", columns: [{ name: "col1" }, { name: "col2" }] });
+    await flush();
+    question.setWrapperElement(wrapper);
+    const fieldAction = (<ActionContainer>question.recordsBar.sortActions.getActionById("sv-sort-level").data).getActionById("sv-sort-field");
+    const fieldButton = drawAction(fieldAction);
+    fieldButton.focus();
+    fieldAction.action();
+    const popupItem = focusPopup(wrapper);
+    source.auto = false;
+    (<ListModel>fieldAction.data).onSelectionChanged(<any>{ data: "col2" });
+    expect(question.isDataLoading, "#1: the sorted page is read").toBe(true);
+    hidePopup(popupItem, fieldButton);
+    await answerRead(source, fieldButton);
+    expect(question.sortCriteria.map((item: any): string => item.field), "#2").toEqual(["col2"]);
+    expect(document.activeElement === fieldButton, "#3").toBe(true);
+  });
+  test("Apply in the sort dialog: the focus goes back to the bar after the read", async () => {
+    const savedShowDialog = settings.showDialog;
+    const manager = new PopupModalManager();
+    settings.showDialog = (options: IDialogOptions, rootElement?: HTMLElement): any => manager.addDialog(options, rootElement);
+    try {
+      const source = new FakeServerSource(serverRecords(12));
+      const question = createMatrixWith(source, { allowSort: true, showSortBar: "always", columns: [{ name: "col1" }, { name: "col2" }] });
+      question.sort(<any>[{ field: "col1", direction: "asc" }]);
+      await flush();
+      question.setWrapperElement(wrapper);
+      const bar = question.recordsBar.sortActions;
+      const more = bar.getActionById("sv-sort-more");
+      // No fit runs here: "..." is out of the bar, and the bar focuses the first level's field as the dialog closes.
+      expect(more.isVisible, "#1").toBe(false);
+      const fieldButton = drawAction((<ActionContainer>bar.getActionById("sv-sort-level").data).getActionById("sv-sort-field"));
+      more.action();
+      const popup = manager.getModals()[0];
+      const popupItem = focusPopup(document.body);
+      const levels = <QuestionMatrixDynamicModel>(<SurveyModel>popup.model.contentComponentData.model).getQuestionByName("levels");
+      levels.visibleRows[0].getQuestionByName("direction").value = "desc";
+      source.auto = false;
+      popup.footerToolbar.getActionById("apply").action();
+      expect(question.isDataLoading, "#2: the sorted page is read").toBe(true);
+      expect(popup.isVisible, "#3").toBe(false);
+      hidePopup(popupItem, fieldButton);
+      await answerRead(source, fieldButton);
+      expect(question.sortCriteria.map((item: any): string => item.direction), "#4").toEqual(["desc"]);
+      expect(document.activeElement === fieldButton, "#5").toBe(true);
+    } finally {
+      manager.clear();
+      settings.showDialog = savedShowDialog;
+    }
+  });
+  test("a popup that hands no focus back gets none after the read", async () => {
+    const source = new FakeServerSource(serverRecords(12));
+    const question = createMatrixWith(source);
+    await flush();
+    question.setWrapperElement(wrapper);
+    const pageAction = question.recordsBar.pagerActions.getActionById("sv-pager-page");
+    const pageButton = drawAction(pageAction);
+    pageAction.action();
+    pageAction.popupModel.isFocusedContent = false;
+    const popupItem = focusPopup(wrapper);
+    source.auto = false;
+    (<ListModel>pageAction.data).onSelectionChanged(<any>{ data: 1 });
+    hidePopup(popupItem, pageButton);
+    await answerRead(source, pageButton);
+    expect(document.activeElement === document.body, "#1").toBe(true);
+  });
+  test("another element focused inside the question before the focus comes back keeps it", async () => {
+    const { source } = await startReadFromButton();
+    const other = document.createElement("input");
+    wrapper.appendChild(other);
+    source.settleAll();
+    await flush();
+    other.focus();
+    vi.advanceTimersByTime(10);
+    expect(document.activeElement === other, "#1").toBe(true);
   });
 });

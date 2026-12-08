@@ -8,7 +8,7 @@ import { INestedElementInfo, IVerifyDataContext, NestedElementVisit, NestedWalkB
 import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
 import { getRuntimeSettingsOfSurvey } from "./survey-settings";
-import { getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
+import { findInsideRenderedElement, getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
 import { DynamicDataList } from "./dynamic-data/dynamic-data-list";
 import { normalizeSort } from "./dynamic-data/dynamic-data-view";
 import { ArrayDynamicDataSource, hasFixedMembership, IArrayDynamicDataSourceOptions, isLocalSource, LocalDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
@@ -3197,32 +3197,46 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     }
   }
   /* While a page is read the renderers make the records' body inert and disable the buttons that move between
-     records (Prev/Next, the tabs): the browser takes the keyboard focus off the element the respondent works
-     with - a column's sort button, Next, a cell left by a debounced filter write - and leaves it on <body>. The
-     element focused inside the question when the read starts is kept and focused again after it. */
-  private focusBeforeLoading: HTMLElement;
+     records (Prev/Next, the tabs, the page dropdown, the sort bar): the browser takes the keyboard focus off the
+     element the respondent works with - a column's sort button, Next - and leaves it on <body>. The element focused
+     inside the question when the read starts is focused again after it. A read started from a popup of the records
+     bar - the page list, a sort list, the sort dialog - starts with the focus in the popup, which gives it back to
+     its button as it hides, while the read has disabled that button: the button is focused after the read. A
+     dropdown's list is rendered inside the question, so the popup is asked first. */
+  private focusAfterLoading: () => HTMLElement;
   private keepFocusForLoading(): void {
+    const getOpener = !!this.recordsBarValue ? this.recordsBarValue.getFocusedPopupOpener() : undefined;
+    if (!!getOpener) {
+      this.focusAfterLoading = (): HTMLElement => this.getActionButton(getOpener());
+      return;
+    }
     const el = getFocusedElementInside(this.renderedId, this.getWrapperElement());
     if (!!el) {
-      this.focusBeforeLoading = el;
+      this.focusAfterLoading = (): HTMLElement => el;
     }
+  }
+  // Every renderer gives an action's root element its renderedId.
+  private getActionButton(action: Action): HTMLElement {
+    if (!action) return null;
+    return findInsideRenderedElement("#" + CSS.escape(action.renderedId) + " button", this.renderedId, this.getWrapperElement());
   }
   /* Through the same timeout as focusItemAfterRead: the body has to be rendered without inert first. Only while
      the focus is on nothing: a remove's refill may have focused a row (focusItemAfterRead), or the respondent
      has moved on. A read that starts in between keeps the element for its own end. */
   private restoreFocusAfterLoading(): void {
-    const el = this.focusBeforeLoading;
-    this.focusBeforeLoading = undefined;
-    if (!el) return;
+    const getElement = this.focusAfterLoading;
+    this.focusAfterLoading = undefined;
+    if (!getElement) return;
     setTimeout(() => {
       if (this.isDisposed) return;
       if (this.isDataLoading) {
-        if (!this.focusBeforeLoading) {
-          this.focusBeforeLoading = el;
+        if (!this.focusAfterLoading) {
+          this.focusAfterLoading = getElement;
         }
         return;
       }
-      if (!el.isConnected || !isFocusIdle() || !isInsideRenderedElement(el, this.renderedId, this.getWrapperElement())) return;
+      const el = getElement();
+      if (!el || !el.isConnected || !isFocusIdle() || !isInsideRenderedElement(el, this.renderedId, this.getWrapperElement())) return;
       el.focus(getFocusOptions(true));
     }, 10);
   }
@@ -3877,7 +3891,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     this.cancelPendingPageMove();
     this.followRecordIndexEvent({ kind: "dispose" });
     this.owedAssignment = undefined;
-    this.focusBeforeLoading = undefined;
+    this.focusAfterLoading = undefined;
     super.dispose();
     this.disposeObjectsAwaitingRerender();
     this.disposeItemsLeftByWrites();

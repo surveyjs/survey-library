@@ -62,6 +62,11 @@ export function isInsideRenderedElement(target: Element, elementId: string, elem
   const el = getRenderedElement(elementId, element);
   return !!target && !!el && el.contains(target);
 }
+// The first element that matches the selector inside the given element (looked up by id when it is not given).
+export function findInsideRenderedElement(selector: string, elementId: string, element?: HTMLElement): HTMLElement {
+  const el = getRenderedElement(elementId, element);
+  return !!el ? el.querySelector(selector) : null;
+}
 /* Is the keyboard focus where a late answer may still move it from: on nothing (<body>) or inside
    the given element (looked up by id when the renderer has not handed it over)? Anywhere else the
    respondent has gone on, and pulling the focus back would be wrong. */

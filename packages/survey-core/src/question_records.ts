@@ -3195,11 +3195,14 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
   }
   /* The first read of a source: no window is committed yet, so there is nothing to show under the overlay - the
      "no records" placeholders give way to it and the container keeps a height (recordsContentFirstLoading). A later
-     read keeps what is shown: the overlay dims it, and on a fast answer nothing disappears or changes size. */
+     read keeps what is shown: the overlay dims it, and on a fast answer nothing disappears or changes size.
+     Only with a source assigned: without one there is no container and no overlay - the read of the question's
+     own records may still wait for a write of the source just removed - and the placeholders stay. */
   protected get isFirstDataLoading(): boolean {
+    const isAssigned = this.isDataSourceAssigned;
     const isLoading = this.isDataLoading;
     const list = this._dataList;
-    return isLoading && !!list && !list.isWindowCommitted;
+    return isAssigned && isLoading && !!list && !list.isWindowCommitted;
   }
   // What the loading overlay (role="status") announces.
   public get loadingIndicatorAriaLabel(): string {

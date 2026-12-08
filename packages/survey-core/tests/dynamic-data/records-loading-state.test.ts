@@ -120,6 +120,38 @@ describe("Records loading: what the renderers read", () => {
     expect(question.showNoRowsPlaceholder, "#2").toBe(true);
     expect(question.getRootCss().indexOf("sd-question--empty") > -1, "#3").toBe(true);
   });
+  /* The read of the question's own records waits for the old source's pending write (remote-source-integration,
+     "removing the source while a write is pending"): it is loading, but there is no container and no overlay to
+     show it, so the placeholder has to stay. */
+  test("matrix: the source removed while a write is pending keeps the 'No rows' placeholder", async () => {
+    const source = new FakeServerSource(serverRecords(12));
+    const question = createMatrixWith(source, { hideColumnsIfEmpty: true });
+    await flush();
+    source.auto = false;
+    question.visibleRows[0].getQuestionByName("col1").value = "edited";
+    question.pageIndex = 1;
+    question.dataSource = undefined;
+    expect([question.isDataSourceAssigned, question.isDataLoading], "#1").toEqual([false, true]);
+    expect(question.showNoRowsPlaceholder, "#2").toBe(true);
+    expect(question.getRootCss().indexOf("sd-question--empty") > -1, "#3").toBe(true);
+    source.settleAll();
+    await flush();
+    expect([question.isDataLoading, question.showNoRowsPlaceholder], "#4").toEqual([false, true]);
+  });
+  test("panel: the source removed while a write is pending keeps the 'No entries' placeholder", async () => {
+    const source = new FakeServerSource(serverRecords(12));
+    const question = createPanelWith(source);
+    await flush();
+    source.auto = false;
+    question.panels[0].getQuestionByName("col1").value = "edited";
+    question.pageIndex = 1;
+    question.dataSource = undefined;
+    expect([question.isDataSourceAssigned, question.isDataLoading], "#1").toEqual([false, true]);
+    expect(question.getShowNoEntriesPlaceholder(), "#2").toBe(true);
+    source.settleAll();
+    await flush();
+    expect([question.isDataLoading, question.getShowNoEntriesPlaceholder()], "#3").toEqual([false, true]);
+  });
   test("matrix without a source: showNoRowsPlaceholder is the table's absence", () => {
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "matrix", rowCount: 0,
       hideColumnsIfEmpty: true, columns: [{ name: "col1" }] }] });

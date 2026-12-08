@@ -2,7 +2,7 @@
   <label
     :key="item.value"
     @mousedown="question.onMouseDown()"
-    :class="question.getItemClassByText(item.itemValue, item.text)"
+    :class="item.className"
   >
     <input
       type="radio"
@@ -12,11 +12,9 @@
       :value="item.value"
       :disabled="question.isDisabledAttr"
       :readonly="question.isReadOnlyAttr"
+      :checked="question.value == item.value"
       @click="(e) => question.setValueFromClick((e.target as any).value)"
-      :aria-required="question.ariaRequired"
       :aria-label="question.ariaLabel"
-      :aria-invalid="question.ariaInvalid"
-      :aria-errormessage="question.ariaErrormessage"
     />
     <span :class="question.cssClasses.itemText" :data-text="item.text">
       <SvComponent :is="'survey-string'" :locString="item.locText" />

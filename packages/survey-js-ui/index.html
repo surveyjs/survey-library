@@ -5,12 +5,16 @@
     <title>Welcome to UI</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="stylesheet" href="../node_modules/survey-core/default.css" />
     <script src="./node_modules/survey-core/survey.core.js"></script>
+    <script src="./build/survey-js-ui.js"></script>
+    <link rel="stylesheet" href="./index.css" />
+    <!-- survey-core embeds no @font-face rule; the page supplies Open Sans itself.
+         Pinned to the files the reference screenshots were taken with - see fonts.css. -->
+    <link rel="stylesheet" href="./fonts.css" />
 </head>
 
 <body spellcheck="false">
-    <div id="surveyElement" style="position: fixed; left: 0; right: 0; top: 0; bottom: 0;"></div>
+    <div id="surveyElement"></div>
     <div id="surveyResultElement"></div>
     <script src="./index.js"></script>
 </body>

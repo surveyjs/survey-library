@@ -1,10 +1,12 @@
 import { registerMarkupTest } from "./helper";
+import { settings } from "survey-core";
+
 registerMarkupTest(
   {
     name: "Test question title with html markup",
     json: {
-      showQuestionNumbers: "on",
-      questions: [
+      showQuestionNumbers: true,
+      elements: [
         {
           name: "name",
           type: "text",
@@ -25,8 +27,8 @@ registerMarkupTest(
   {
     name: "Test question with errors above v2",
     json: {
-      showQuestionNumbers: "on",
-      questions: [
+      showQuestionNumbers: true,
+      elements: [
         {
           isRequired: true,
           name: "name",
@@ -37,7 +39,7 @@ registerMarkupTest(
     },
     snapshot: "question-errors-v2-top",
 
-    initSurvey: survey => survey.hasErrors(),
+    initSurvey: survey => survey.validate(),
     event: "onAfterRenderPage"
   },
 );
@@ -45,8 +47,8 @@ registerMarkupTest(
   {
     name: "Test question with errors below v2 markup",
     json: {
-      showQuestionNumbers: "on",
-      questions: [
+      showQuestionNumbers: true,
+      elements: [
         {
           isRequired: true,
           name: "name",
@@ -58,7 +60,7 @@ registerMarkupTest(
     },
     snapshot: "question-errors-v2-bottom",
 
-    initSurvey: survey => survey.hasErrors(),
+    initSurvey: survey => survey.validate(),
     event: "onAfterRenderPage"
   },
 );
@@ -66,7 +68,7 @@ registerMarkupTest(
   {
     name: "Test question with description under input",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "text",
@@ -85,8 +87,8 @@ registerMarkupTest(
   {
     name: "Test question with indent",
     json: {
-      showQuestionNumbers: "on",
-      questions: [
+      showQuestionNumbers: true,
+      elements: [
         {
           name: "name",
           type: "text",
@@ -100,5 +102,28 @@ registerMarkupTest(
       survey.getAllQuestions()[0].rightIndent = 1;
     },
 
+  },
+);
+registerMarkupTest(
+  {
+    name: "Test question with label title tag",
+    json: {
+      showQuestionNumbers: false,
+      elements: [
+        {
+          name: "name",
+          type: "text",
+          title: "Question title",
+        }
+      ]
+    },
+    snapshot: "question-title-label",
+    before() {
+      settings.titleTags.question = "label";
+    },
+    after() {
+      settings.titleTags.question = "div";
+    },
+    event: "onAfterRenderPage"
   },
 );

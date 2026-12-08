@@ -1,23 +1,20 @@
 {
   "compilerOptions": {
-    "target": "es5",
-    "module": "es2015",
+    "target": "ES2019",
+    "module": "ES2020",
     "lib": [
       "DOM",
-      "ES5",
-      "ES6",
-      "ES2015.Promise"
+      "ES2019"
     ],
     "sourceMap": true,
     "noImplicitAny": false,
-    "allowSyntheticDefaultImports": true,
     "experimentalDecorators": true,
-    "importHelpers": true,
+    "importHelpers": false,
     "moduleResolution": "node",
     "jsx": "react",
     "baseUrl": ".",
     "declaration": true,
-    "declarationDir": "build/typings/"
+    "declarationDir": "build/typings/",
   },
   "exclude": [],
   "include": [

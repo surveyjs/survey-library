@@ -1,5 +1,5 @@
 import { SurveyQuestionElementBase } from "./reactquestion_element";
-import React from "react";
+import * as React from "react";
 import { ReactElementFactory } from "./element-factory";
 import { SurveyElementBase } from "./reactquestion_element";
 import { SvgIcon } from "./components/svg-icon/svg-icon";
@@ -22,7 +22,7 @@ export class SurveyQuestionButtonGroup extends SurveyQuestionElementBase {
   }
   renderElement() {
     const items = this.renderItems();
-    return <div className={this.question.cssClasses.root}>{items}</div>;
+    return <div className={this.question.getControlClass()}>{items}</div>;
   }
   renderItems() {
     return this.question.visibleChoices.map(
@@ -39,6 +39,10 @@ export class SurveyQuestionButtonGroup extends SurveyQuestionElementBase {
     );
   }
 }
+
+ReactQuestionFactory.Instance.registerQuestion("buttongroup", (props) => {
+  return React.createElement(SurveyQuestionButtonGroup, props);
+});
 
 export class SurveyButtonGroupItem extends SurveyElementBase<any, any> {
   public model: ButtonGroupItemModel;
@@ -64,7 +68,6 @@ export class SurveyButtonGroupItem extends SurveyElementBase<any, any> {
     const caption = this.renderCaption();
     return (
       <label
-        role="radio"
         className={this.model.css.label}
         title={this.model.caption.renderedHtml}
       >
@@ -97,7 +100,8 @@ export class SurveyButtonGroupItem extends SurveyElementBase<any, any> {
         name={this.model.name}
         checked={this.model.selected}
         value={this.model.value}
-        disabled={this.model.readOnly}
+        disabled={this.model.disabled}
+        readOnly={this.question.isReadOnlyAttr}
         onChange={() => {
           this.model.onChange();
         }}
@@ -105,7 +109,6 @@ export class SurveyButtonGroupItem extends SurveyElementBase<any, any> {
         aria-label={this.model.caption.renderedHtml}
         aria-invalid={this.model.hasErrors}
         aria-errormessage={this.model.describedBy}
-        role="radio"
       />
     );
   }

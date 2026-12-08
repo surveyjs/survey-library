@@ -17,15 +17,8 @@ This help topic describes how to integrate a third-party Vue 3 component into a 
 As an example, we will integrate the [Vue 3 Color](https://lk77.github.io/vue3-color/) component. To install it, run the following command:
 
 ```sh
-npm install @lk77/vue3-color --save
+npm install @lk77/vue3-color
 ```
-
-<iframe src="https://codesandbox.io/embed/6qdsk5?view=preview&module=%2Fsrc%2Fcomponents%2Fcolorpicker.vue&hidenavigation=1&theme=light"
-  style="width:100%; height: 500px; border:0; border-radius: 4px; overflow:hidden;"
-  title="reverent-ramanujan-6qdsk5"
-  allow="accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking"
-  sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"
-></iframe>
 
 [View Full Code on GitHub](https://github.com/surveyjs/code-examples/tree/main/integrate-third-party-vue-components (linkStyle))
 
@@ -38,6 +31,7 @@ To integrate a third-party component, you need to configure a custom question ty
 <script lang="ts">
 import { Question } from "survey-core";
 
+// Must use lowercase
 const CUSTOM_TYPE = "color-picker";
 
 export class QuestionColorPickerModel extends Question {
@@ -199,12 +193,12 @@ Survey Creator generates captions for your custom question type and its properti
 <!-- src/components/ColorPicker.vue -->
 <script lang="ts">
 // ...
-import { editorLocalization } from "survey-creator-core";
+import { getLocaleStrings } from "survey-creator-core";
 
 const CUSTOM_TYPE = "color-picker";
 // ...
 
-const locale = editorLocalization.getLocale("");
+const locale = getLocaleStrings("en");
 locale.qt[CUSTOM_TYPE] = "Color Picker";
 locale.pe.colorPickerType = "Color picker type";
 locale.pe.disableAlpha = "Disable alpha channel";
@@ -223,14 +217,14 @@ import { ..., SvgRegistry } from "survey-core"
 const CUSTOM_TYPE = "color-picker";
 // ...
 
-SvgRegistry.registerIconFromSvg(
+SvgRegistry.registerIcon(
   CUSTOM_TYPE,
   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="..." /></svg>'
 );
 </script>
 ```
 
-Alternatively, you can use one of [built-in SurveyJS icons](https://surveyjs.io/form-library/documentation/icons#built-in-icons). The code below shows how to use the Text icon:
+Alternatively, you can use one of [built-in SurveyJS icons](/documentation/icons#built-in-svg-icons). The code below shows how to use the Text icon:
 
 ```html
 <!-- src/components/ColorPicker.vue -->
@@ -275,8 +269,8 @@ To try the functionality, you can add a custom property of the `"color"` type to
 ```html
 <!-- src/components/SurveyCreator.vue -->
 <script setup lang="ts">
-import 'survey-core/defaultV2.min.css';
-import "survey-creator-core/survey-creator-core.min.css";
+import "survey-core/survey-core.css";
+import "survey-creator-core/survey-creator-core.css";
 
 import { Serializer } from "survey-core";
 import { SurveyCreatorModel } from "survey-creator-core";
@@ -314,12 +308,12 @@ function applyBackground(color: string) {
 }
 
 function handleActiveTabChange(sender: CreatorBase, { tabName }: { tabName: string }) {
-  if (tabName === "test" || tabName === "designer") {
+  if (tabName === "preview" || tabName === "designer") {
     applyBackground(sender.survey.backgroundColor);
   }
 }
 
-const creator = new SurveyCreatorModel({});
+const creator = new SurveyCreatorModel();
 creator.onActiveTabChanged.add(handleActiveTabChange);
 creator.JSON = surveyJson;
 </script>
@@ -329,7 +323,7 @@ creator.JSON = surveyJson;
 </template>
 ```
 
-You might want to use a third-party component only as a property editor, without allowing survey editors to use it in questions. In this case, you need to hide the component from the Toolbox and the Add Question menu. To do this, pass `false` as a third argument to the `ElementFactory.Instance.registerElement` method when you register a [freshly created model](#create-a-model):
+You might want to use a third-party component only as a property editor, without allowing survey authors to use it in questions. In this case, you need to hide the component from the Toolbox and the Add Question menu. To do this, pass `false` as a third argument to the `ElementFactory.Instance.registerElement` method when you register a [freshly created model](#create-a-model):
 
 ```html
 <!-- src/components/ColorPicker.vue -->

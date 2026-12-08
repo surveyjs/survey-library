@@ -1,17 +1,33 @@
 import { Helpers } from "./helpers";
 import { surveyLocalization, getLocaleString } from "./surveyStrings";
 import { settings } from "./settings";
-import { Base, EventBase } from "./base";
-import { Serializer } from "./jsonobject";
-import { SurveyElementCore } from "./survey-element";
+import { EventBase } from "./event";
+import { ItemValue } from "./itemvalue";
+import { ISaveToJSONOptions } from "./base-interfaces";
+import { TextPreProcessor } from "./textPreProcessor";
+import type { ChangedKeys, IValueGetterNameInfo } from "./conditions/conditionProcessValue";
+import type { HashTable } from "./helpers";
 
 export interface ILocalizableOwner {
   getLocale(): string;
-  getMarkdownHtml(text: string, name: string): string;
-  getProcessedText(text: string): string;
-  getRenderer(name: string): string;
-  getRendererContext(locStr: LocalizableString): any;
+  getMarkdownHtml(text: string, name: string, item?: any): string;
+  getProcessedText(text: string, context?: any): string;
+  getRenderer(name: string, item?: ItemValue): string;
+  getRendererContext(locStr: LocalizableString, item?: ItemValue): any;
+  getAllowLineBreaks?(name: string): boolean;
+  // The names the owner's context adds to its texts ({row}, {panel}, {composite}), checked next to the changed
+  // names, as SurveyElement.canSkipExpressionByKeys does for expressions. undefined: the context adds none.
+  // A string whose owner has no such method refreshes whenever its text has names.
+  getTextContextKeys?(changes: ChangedKeys): HashTable<any>;
 }
+interface ITextNamesInfo {
+  text: string;
+  start: string;
+  end: string;
+  names: Array<string>;
+  namesInfo: Array<IValueGetterNameInfo>;
+}
+const emptyTextNamesInfo: ITextNamesInfo = { text: "", start: "", end: "", names: [], namesInfo: [] };
 export interface ILocalizableString {
   getLocaleText(loc: string): string;
   setLocaleText(loc: string, newValue: string): any;
@@ -19,10 +35,6 @@ export interface ILocalizableString {
   getLocales(): Array<string>;
   getIsMultiple(): boolean;
 }
-/**
- * The class represents the string that supports multi-languages and markdown.
- * It uses in all objects where support for multi-languages and markdown is required.
- */
 export class LocalizableString implements ILocalizableString {
   public static SerializeAsObject: boolean = false;
   public static get defaultLocale(): string {
@@ -51,18 +63,33 @@ export class LocalizableString implements ILocalizableString {
   private _allowLineBreaks: boolean;
   public get allowLineBreaks(): boolean {
     if (this._allowLineBreaks === undefined) {
-      this._allowLineBreaks = false;
-      if (!!this.name && this.owner instanceof SurveyElementCore) {
-        this._allowLineBreaks = Serializer.findProperty((this.owner as SurveyElementCore).getType(), this.name)?.type == "text";
-      }
+      this._allowLineBreaks = this.owner?.getAllowLineBreaks?.(this.name) ?? false;
     }
     return this._allowLineBreaks;
   }
-  public onGetTextCallback: (str: string) => string;
+  private onGetTextCallbackValue: (str: string, nonProcessedText?: string) => string;
+  public get onGetTextCallback(): (str: string, nonProcessedText?: string) => string {
+    return this.onGetTextCallbackValue;
+  }
+  public set onGetTextCallback(val: (str: string, nonProcessedText?: string) => string) {
+    this.onGetTextCallbackValue = val;
+    // A new callback reads whatever it reads: the code that sets a pure one marks it again
+    this.isTextCallbackPure = false;
+  }
+  // The callback's result depends on the text and on its owner's own properties only, never on
+  // other values: a value change refreshes the string only when a name of its text changed.
+  // Set it after the callback; assigning a callback resets it.
+  public isTextCallbackPure: boolean;
+  // Called when the text changed, and by strChanged() when the text it renders has changed, or when it keeps
+  // no rendered text: the owner read the raw text and processes it itself (SurveyModel.processedCompletedHtml)
+  public onRenderedTextChanged: () => void;
+  // The owner shows the raw text processed in its own way and checks more than the text's names
+  // (SurveyModel's completedHtml): every refresh calls onRenderedTextChanged, whatever the string renders
+  public isProcessedByOwner: boolean;
   public storeDefaultText: boolean;
   public serializeCallBackText: boolean;
-  public onGetLocalizationTextCallback: (str: string) => string;
   public onStrChanged: (oldValue: string, newValue: string) => void;
+  public lastChangedLoc: string;
   public onSearchChanged: () => void;
   public sharedData: LocalizableString;
   public searchText: string;
@@ -72,9 +99,12 @@ export class LocalizableString implements ILocalizableString {
   constructor(public owner: ILocalizableOwner, public useMarkdown: boolean = false,
     public name?: string, locName?: string) {
     this._localizationName = locName;
-    this.onCreating();
   }
   public getIsMultiple(): boolean { return false; }
+  public getStringViewerClassName(textClass?: string): string {
+    if (textClass !== undefined) return textClass;
+    return "sv-string-viewer" + (this.allowLineBreaks ? " sv-string-viewer--multiline" : "");
+  }
   public get locale(): string {
     if (this.owner && this.owner.getLocale) {
       const res = this.owner.getLocale();
@@ -83,17 +113,82 @@ export class LocalizableString implements ILocalizableString {
     if (!!this.sharedData) return this.sharedData.locale;
     return "";
   }
-  public strChanged(): void {
+  public get isDefautlLocale(): boolean {
+    const loc = this.locale;
+    return !loc || loc === settings.defaultLocaleName;
+  }
+  // changes: the names changed by a value change; the string refreshes only when they can change its
+  // text. Without them (a locale or page change, a new text handler) it always refreshes.
+  public strChanged(changes?: ChangedKeys): void {
+    this.strChangedCore(changes, true);
+  }
+  // Returns whether onRenderedTextChanged was called
+  private strChangedCore(changes: ChangedKeys, canNotify: boolean): boolean {
+    if (!this.isTextRequested) return false;
+    if (!!changes && !this.isRefreshRequired(changes)) return false;
     this.searchableText = undefined;
-    if (this.renderedText === undefined && this.isEmpty && !this.onGetTextCallback && !this.localizationName) return;
+    const renderedText = this.renderedText;
+    if (renderedText === undefined && this.isEmpty && !this.onGetTextCallback && !this.localizationName) return false;
     this.calculatedTextValue = this.calcText();
-    if (this.renderedText !== this.calculatedTextValue) {
+    const isRenderedTextChanged = renderedText !== this.calculatedTextValue;
+    if (isRenderedTextChanged) {
       this.renderedText = undefined;
       this.calculatedTextValue = undefined;
     }
     this.htmlValues = {};
     this.onChanged();
     this.onStringChanged.fire(this, {});
+    if (canNotify && (isRenderedTextChanged || this.isProcessedByOwner)) {
+      return this.notifyRenderedTextChanged();
+    }
+    return false;
+  }
+  private notifyRenderedTextChanged(): boolean {
+    if (!this.onRenderedTextChanged) return false;
+    this.onRenderedTextChanged();
+    return true;
+  }
+  // Whether the changed names can change the text: the same check as an expression's (ChangedKeys),
+  // over the names of the text and the names the owner's context adds
+  private isRefreshRequired(changes: ChangedKeys): boolean {
+    // The callback can read any value
+    if (!!this.onGetTextCallback && !this.isTextCallbackPure) return true;
+    const info = this.getTextNamesInfo();
+    if (info.names.length === 0) return false;
+    if (changes.isUnknown) return true;
+    const owner = this.owner;
+    // The owner cannot tell which names its context adds
+    if (!owner || typeof owner.getTextContextKeys !== "function") return true;
+    // A path under a cleared value ({m.row1} after m is cleared) shows another text
+    return changes.isAnyChanged(info.names, true, info.namesInfo, owner.getTextContextKeys(changes));
+  }
+  // The names the text interpolates ({q1}, {row.q2}). They are kept with the text they were read from,
+  // and read again when the text (its locale, a shared string) or the delimiters change.
+  public getTextNames(): Array<string> {
+    return this.getTextNamesInfo().names;
+  }
+  private textNamesInfo: ITextNamesInfo;
+  private getTextNamesInfo(): ITextNamesInfo {
+    const text = this.pureText;
+    const delimiters = settings.expressionVariableDelimiters;
+    if (!text || text.indexOf(delimiters.start) < 0) {
+      this.textNamesInfo = undefined;
+      return emptyTextNamesInfo;
+    }
+    let res = this.textNamesInfo;
+    if (!res || res.text !== text || res.start !== delimiters.start || res.end !== delimiters.end) {
+      res = { text: text, start: delimiters.start, end: delimiters.end, names: TextPreProcessor.getTextNames(text), namesInfo: [] };
+      this.textNamesInfo = res;
+    }
+    return res;
+  }
+  // Notifies only when a value the text interpolates ({name}) has changed since it was rendered.
+  // A string nobody has rendered yet or one without placeholders is skipped.
+  public renderedTextChanged(): void {
+    if (this.renderedText === undefined) return;
+    const text = this.pureText;
+    if (!text || text.indexOf("{") < 0 || this.renderedText === this.calcText()) return;
+    this.strChanged();
   }
   public get text(): string {
     return this.pureText;
@@ -109,20 +204,29 @@ export class LocalizableString implements ILocalizableString {
     this.calculatedTextValue = undefined;
     return this.renderedText;
   }
-  private calcText(): string {
-    var res = this.pureText;
-    if (
-      res &&
-      this.owner &&
-      this.owner.getProcessedText &&
-      res.indexOf("{") > -1
-    ) {
-      res = this.owner.getProcessedText(res);
+  public getPlaceholder(): string {
+    let res = "";
+    if (!this.isDefautlLocale) {
+      const dialectLocale = this.getRootDialect(this.locale);
+      res = this.getLocaleText(dialectLocale || settings.defaultLocaleName);
     }
-    if (this.onGetTextCallback) res = this.onGetTextCallback(res);
+    if (!res && this.onGetTextCallback) {
+      res = this.onGetTextCallback("", "");
+    }
     return res;
   }
+  private calcText(): string {
+    const pureText = this.pureText;
+    let res = pureText;
+    if (res && this.owner && this.owner.getProcessedText && res.indexOf("{") > -1) {
+      res = this.owner.getProcessedText(res);
+    }
+    if (this.onGetTextCallback) res = this.onGetTextCallback(res, pureText);
+    return res;
+  }
+  private isTextRequested: boolean;
   public get pureText(): string {
+    this.isTextRequested = true;
     var loc = this.locale;
     if (!loc) loc = this.defaultLoc;
     var res = this.getValue(loc);
@@ -140,9 +244,6 @@ export class LocalizableString implements ILocalizableString {
     }
     if (this.isValueEmpty(res) && !!this.getLocalizationName()) {
       res = this.getLocalizationStr();
-      if (!!this.onGetLocalizationTextCallback) {
-        res = this.onGetLocalizationTextCallback(res);
-      }
     }
     if (!res) res = this.defaultValue || "";
     return res;
@@ -196,6 +297,7 @@ export class LocalizableString implements ILocalizableString {
   }
   public setLocaleText(loc: string, value: string): void {
     loc = this.getValueLoc(loc);
+    this.lastChangedLoc = loc;
     if (!!loc && value === undefined) {
       const oldValue = this.getValue(loc);
       if (oldValue !== undefined) {
@@ -216,7 +318,7 @@ export class LocalizableString implements ILocalizableString {
     }
     if (!settings.localization.storeDuplicatedTranslations &&
       !this.isValueEmpty(value) && loc && loc != this.defaultLoc &&
-      !this.getValue(loc) &&
+      this.getValue(loc) === undefined &&
       value == this.getLocaleText(this.defaultLoc)
     )
       return;
@@ -229,7 +331,7 @@ export class LocalizableString implements ILocalizableString {
     } else {
       if (typeof value === "string") {
         if (this.canRemoveLocValue(loc, value)) {
-          this.setLocaleText(loc, null);
+          this.deleteValue(loc);
         } else {
           this.setValue(loc, value);
           if (loc == this.defaultLoc) {
@@ -261,11 +363,16 @@ export class LocalizableString implements ILocalizableString {
     }
   }
   private fireStrChanged(loc: string, oldValue: string) {
-    this.strChanged();
+    const isNotified = this.strChangedCore(undefined, true);
     if (!this.onStrChanged) return;
     const value = this.pureText;
     if (loc !== this.curLocale || oldValue !== value) {
       this.onStrChanged(oldValue, value);
+      // The text changed: a component that read it renders it again, also when nobody has read it yet
+      // (strChanged skipped it) or when it renders as before (a component may show the raw text)
+      if (!isNotified) {
+        this.notifyRenderedTextChanged();
+      }
     }
   }
   public hasNonDefaultText(): boolean {
@@ -278,24 +385,41 @@ export class LocalizableString implements ILocalizableString {
     if (keys.length == 0) return [];
     return keys;
   }
-  public getJson(): any {
-    if (!!this.sharedData) return this.sharedData.getJson();
+  public getJson(options?: ISaveToJSONOptions): any {
+    if (!!this.sharedData) return this.sharedData.getJson(options);
     const keys = this.getValuesKeys();
+    const selectedLocales = options?.locales || [];
+    const hasSelected = selectedLocales.length > 0;
+    if (hasSelected) {
+      const defLocaleName = settings.localization.defaultLocaleName;
+      const actualDefLocale = surveyLocalization.defaultLocale;
+      const matchDefaultToActual = actualDefLocale !== defLocaleName &&
+        selectedLocales.indexOf(actualDefLocale) >= 0 && keys.indexOf(actualDefLocale) < 0;
+      for (let i = keys.length - 1; i >= 0; i--) {
+        if (selectedLocales.indexOf(keys[i]) < 0) {
+          if (matchDefaultToActual && keys[i] === defLocaleName) {
+            continue;
+          }
+          keys.splice(i, 1);
+        }
+      }
+    }
     if (keys.length == 0) {
-      if(this.serializeCallBackText) {
+      if (!hasSelected && this.serializeCallBackText) {
         const text = this.calcText();
-        if(!!text) return text;
+        if (!!text) return text;
       }
       return null;
     }
     if (
       keys.length == 1 &&
-      keys[0] == settings.localization.defaultLocaleName &&
+      (hasSelected || keys[0] == settings.localization.defaultLocaleName) &&
       !settings.serialization.localizableStringSerializeAsObject
     )
       return (<any>this).values[keys[0]];
     const res: any = {};
-    for (let key in this.values) {
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
       res[key] = this.values[key];
     }
     return res;
@@ -305,6 +429,7 @@ export class LocalizableString implements ILocalizableString {
       this.sharedData.setJson(value, isLoading);
       return;
     }
+    this.lastChangedLoc = undefined;
     this.values = {};
     this.htmlValues = {};
     if (value === null || value === undefined) return;
@@ -323,7 +448,25 @@ export class LocalizableString implements ILocalizableString {
           this.setLocaleText(key, value[key]);
         }
       }
-      this.strChanged();
+      // Each text set above has notified the UI (fireStrChanged)
+      this.strChangedCore(undefined, false);
+    }
+  }
+  public mergeWith(locStr: LocalizableString, locales?: string[]): void {
+    if (!!this.sharedData) {
+      this.sharedData.mergeWith(locStr);
+      return;
+    }
+    const str_locs = locStr.getLocales();
+    if (Array.isArray(locales) && locales.length === 1 && str_locs.length === 1 && str_locs[0] === this.defaultLoc) {
+      this.setLocaleText(locales[0], locStr.getLocaleText(this.defaultLoc));
+    } else {
+      locales = locales || str_locs;
+      for (let i = 0; i < locales.length; i++) {
+        const loc = locales[i];
+        const val = locStr.getLocaleText(loc);
+        this.setLocaleText(loc, val);
+      }
     }
   }
   public get renderAs(): string {
@@ -341,7 +484,7 @@ export class LocalizableString implements ILocalizableString {
   public equals(obj: any): boolean {
     if (!!this.sharedData) return this.sharedData.equals(obj);
     if (!obj || !obj.values) return false;
-    return Helpers.isTwoValueEquals(this.values, obj.values, false, true, false);
+    return Helpers.checkIfValuesEqual(this.values, obj.values, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
   }
   private searchableText: string;
   public setFindText(text: string): boolean {
@@ -364,7 +507,6 @@ export class LocalizableString implements ILocalizableString {
   }
   public onChanged(): void { }
   public onStringChanged: EventBase<LocalizableString> = new EventBase<LocalizableString>();
-  protected onCreating(): void { }
   private hasHtmlValue(): boolean {
     if (!this.owner || !this.useMarkdown) return false;
     let loc = this.locale;
@@ -406,11 +548,11 @@ export class LocalizableString implements ILocalizableString {
     return (<any>this).values[this.getValueLoc(loc)];
   }
   private setValue(loc: string, value: string) {
-    if (!!this.sharedData) this.sharedData.setValue(loc, value);
+    if (!!this.sharedData)this.sharedData.setValue(loc, value);
     else (<any>this).values[this.getValueLoc(loc)] = value;
   }
   private deleteValue(loc: string) {
-    if (!!this.sharedData) this.sharedData.deleteValue(loc);
+    if (!!this.sharedData)this.sharedData.deleteValue(loc);
     else delete (<any>this).values[this.getValueLoc(loc)];
   }
   private getValueLoc(loc: string): string {
@@ -425,9 +567,6 @@ export class LocalizableString implements ILocalizableString {
     return settings.localization.defaultLocaleName;
   }
 }
-/**
- * The class represents the list of strings that supports multi-languages.
- */
 export class LocalizableStrings implements ILocalizableString {
   private values: any = {};
   public onValueChanged: (oldValue: any, newValue: any) => void;

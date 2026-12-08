@@ -1,4 +1,5 @@
-import { Question, IConditionObject } from "./question";
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
+import { Question, IConditionObject, QuestionValueGetterContext, QuestionArrayGetterContext, QuestionValueType, NestedElementVisit, NestedWalkBuild } from "./question";
 import { Serializer, CustomPropertiesCollection, JsonObjectProperty } from "./jsonobject";
 import { Base, ArrayChanges } from "./base";
 import {
@@ -16,12 +17,17 @@ import { PanelModel } from "./panel";
 import { PanelLayoutColumnModel } from "./panel-layout-column";
 import { Helpers, HashTable } from "./helpers";
 import { ItemValue } from "./itemvalue";
-import { QuestionTextProcessor } from "./textPreProcessor";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import type { ISelectQuestion } from "./question_baseselect";
+import { TextContextProcessor } from "./textPreProcessor";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { LocalizableString } from "./localizablestring";
 import { SurveyError } from "./survey-error";
 import { CustomError } from "./error";
 import { ConsoleWarnings } from "./console-warnings";
+import { settings } from "./settings";
+import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
+import { ValidationContext } from "./question";
+import { Scope } from "./utils/scope";
 
 /**
  * An interface used to create custom question types.
@@ -63,6 +69,7 @@ export interface ICustomQuestionTypeConfiguration {
    * Set this property to `false` if your custom question type is used only to customize Property Grid content and is not meant for a survey.
    */
   showInToolbox?: boolean;
+  /* eslint-disable */
   /**
    * A default title for questions created with this question type. Survey authors can change the default title in the JSON object or in Survey Creator's Property Grid.
    *
@@ -86,6 +93,7 @@ export interface ICustomQuestionTypeConfiguration {
    * });
    * ```
    */
+  /* eslint-enable */
   defaultQuestionTitle?: any;
   /**
    * An array of property names to inherit from a base question or a Boolean value that specifies whether or not to inherit all properties.
@@ -93,6 +101,8 @@ export interface ICustomQuestionTypeConfiguration {
    * Default value: `false`
    *
    * When you create a [custom specialized question type](https://surveyjs.io/form-library/documentation/customize-question-types/create-specialized-question-types), you base it on another question type configured within the [`questionJSON`](#questionJSON) object. If the custom question type should inherit all properties from the base type, set the `inheritBaseProps` property to `true`. If you want to inherit only certain properties, set the `inheritBaseProps` property to an array of their names.
+   *
+   * > If `inheritBaseProps` is set to `true`, properties declared in the `questionJSON` object are hidden in Survey Creator. To make them editable, include their names explicitly in the `inheritBaseProps` array.
    *
    * [Create Specialized Question Types](https://surveyjs.io/form-library/documentation/customize-question-types/create-specialized-question-types (linkStyle))
    */
@@ -254,7 +264,7 @@ export interface ICustomQuestionTypeConfiguration {
    * @param question A custom question. Use the `question.value` property to access the question's value.
    * @returns An error text.
    */
-  getErrorText?: (question: Question) => string;
+  getErrorText?(question: Question): string;
   /**
    * A function that is called after the question value is set.
    *
@@ -269,12 +279,13 @@ export interface ICustomQuestionTypeConfiguration {
    *
    * [View Demo](https://surveyjs.io/survey-creator/examples/smart-search-input/ (linkStyle))
    */
-  onValueSet?: (question: Question, newValue: any) => void;
-  onSetQuestionValue?: (question: Question, newValue: any) => void;
-  valueToQuestion?: (val: any) => any;
-  valueFromQuestion?: (val: any) => any;
-  getValue?: (val: any) => any;
-  setValue?: (val: any) => any;
+  onValueSet?(question: Question, newValue: any): void;
+  onSetQuestionValue?(question: Question, newValue: any): void;
+  valueToQuestion?(val: any): any;
+  valueFromQuestion?(val: any): any;
+  getValue?(val: any): any;
+  setValue?(val: any): any;
+  numberQuestionsWithHiddenTitle?: boolean;
 }
 
 export class ComponentQuestionJSON {
@@ -292,6 +303,10 @@ export class ComponentQuestionJSON {
       },
       "question"
     );
+    const metaClass = Serializer.findClass(name);
+    if (!!metaClass) {
+      metaClass.getInheritedPropertiesCallback = (): Array<JsonObjectProperty> => self.getDynamicProperties();
+    }
     this.onInit();
   }
   public onInit() {
@@ -374,38 +389,42 @@ export class ComponentQuestionJSON {
   }
   public setValueToQuestion(val: any): any {
     const converter = this.json.valueToQuestion || this.json.setValue;
-    return !!converter ? converter(val): val;
+    return !!converter ? converter(val) : val;
   }
   public getValueFromQuestion(val: any): any {
     const converter = this.json.valueFromQuestion || this.json.getValue;
-    return !!converter ? converter(val): val;
+    return !!converter ? converter(val) : val;
   }
   public get isComposite(): boolean {
     return !!this.json.elementsJSON || !!this.json.createElements;
   }
   public getDynamicProperties(): Array<JsonObjectProperty> {
-    if(!Array.isArray(this.dynamicProperties)) {
+    if (!Array.isArray(this.dynamicProperties)) {
       this.dynamicProperties = this.calcDynamicProperties();
     }
     return this.dynamicProperties;
   }
+  public getNumberQuestionsWithHiddenTitle(res: boolean): boolean {
+    const jsonRes = this.json.numberQuestionsWithHiddenTitle;
+    return jsonRes === undefined ? res : jsonRes;
+  }
   private calcDynamicProperties(): Array<JsonObjectProperty> {
     const baseProps = this.json.inheritBaseProps;
-    if(!baseProps || !this.json.questionJSON) return [];
+    if (!baseProps || !this.json.questionJSON) return [];
     const type = this.json.questionJSON.type;
-    if(!type) return [];
-    if(Array.isArray(baseProps)) {
+    if (!type) return [];
+    if (Array.isArray(baseProps)) {
       const props: Array<JsonObjectProperty> = [];
       baseProps.forEach(name => {
         const prop = Serializer.findProperty(type, name);
-        if(prop) {
+        if (prop) {
           props.push(prop);
         }
       });
       return props;
     }
     const invalidNames = [];
-    for(let key in this.json.questionJSON) {
+    for (let key in this.json.questionJSON) {
       invalidNames.push(key);
     }
     return Serializer.getDynamicPropertiesByTypes(this.name, type, invalidNames);
@@ -445,9 +464,9 @@ export class ComponentCollection {
     this.customQuestionValues.push(customQuestion);
   }
   public remove(componentName: string): boolean {
-    if(!componentName) return false;
+    if (!componentName) return false;
     const index = this.getCustomQuestionIndex(componentName.toLowerCase());
-    if(index < 0) return false;
+    if (index < 0) return false;
     this.removeByIndex(index);
     return true;
   }
@@ -470,7 +489,7 @@ export class ComponentCollection {
   }
   public clear(includeInternal?: boolean): void {
     for (let i = this.customQuestionValues.length - 1; i >= 0; i--) {
-      if(includeInternal || !this.customQuestionValues[i].json.internal) {
+      if (includeInternal || !this.customQuestionValues[i].json.internal) {
         this.removeByIndex(i);
       }
     }
@@ -506,11 +525,9 @@ export abstract class QuestionCustomModelBase extends Question
   constructor(name: string, public customQuestion: ComponentQuestionJSON) {
     super(name);
     CustomPropertiesCollection.createProperties(this);
-    SurveyElement.CreateDisabledDesignElements = true;
-    this.locQuestionTitle = this.createLocalizableString("questionTitle", this);
+    this.locQuestionTitle = this.createLocalizableString("questionTitle");
     this.locQuestionTitle.setJson(this.customQuestion.defaultQuestionTitle);
     this.createWrapper();
-    SurveyElement.CreateDisabledDesignElements = false;
     if (!!this.customQuestion) {
       this.customQuestion.onCreated(this);
     }
@@ -518,27 +535,35 @@ export abstract class QuestionCustomModelBase extends Question
   public getType(): string {
     return !!this.customQuestion ? this.customQuestion.name : "custom";
   }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
+  protected get supportsQuestionView(): boolean {
+    return false;
+  }
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
     if (!!this.getElement()) {
-      this.getElement().locStrsChanged();
+      this.getElement().locStrsChanged(changes);
+    }
+  }
+  public randomSeedChanged(): void {
+    if (!!this.getElement()) {
+      this.getElement().randomSeedChanged();
     }
   }
   public localeChanged(): void {
-    super.locStrsChanged();
-    if(!!this.getElement()) {
+    super.localeChanged();
+    if (!!this.getElement()) {
       this.getElement().localeChanged();
     }
   }
   protected getDefaultTitle(): string {
-    if(!this.locQuestionTitle.isEmpty) {
+    if (!this.locQuestionTitle.isEmpty) {
       return this.getProcessedText(this.locQuestionTitle.textOrHtml);
     }
     return super.getDefaultTitle();
   }
   public addUsedLocales(locales: Array<string>): void {
     super.addUsedLocales(locales);
-    if(!!this.getElement()) {
+    if (!!this.getElement()) {
       this.getElement().addUsedLocales(locales);
     }
   }
@@ -547,6 +572,11 @@ export abstract class QuestionCustomModelBase extends Question
     return !!el ? el.needResponsiveWidth() : false;
   }
   protected createWrapper(): void { }
+  // The content question or the content panel goes with the question.
+  public dispose(): void {
+    super.dispose();
+    this.getElement()?.dispose();
+  }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     super.onPropertyValueChanged(name, oldValue, newValue);
     if (!!this.customQuestion && !this.isLoadingFromJson) {
@@ -589,9 +619,9 @@ export abstract class QuestionCustomModelBase extends Question
     if (!!this.getElement()) {
       res = this.getElement().getProgressInfo();
     }
-    if(this.isRequired && res.requiredQuestionCount == 0) {
+    if (this.isRequired && res.requiredQuestionCount == 0) {
       res.requiredQuestionCount = 1;
-      if(!this.isEmpty()) {
+      if (!this.isEmpty()) {
         res.answeredQuestionCount = 1;
       }
     }
@@ -601,20 +631,30 @@ export abstract class QuestionCustomModelBase extends Question
   protected initElement(el: SurveyElement) {
     if (!el) return;
     el.setSurveyImpl(this);
-    el.disableDesignActions = true;
   }
-  protected isSettingValOnLoading: boolean;
   public setSurveyImpl(value: ISurveyImpl, isLight?: boolean) {
-    this.isSettingValOnLoading = true;
     super.setSurveyImpl(value, isLight);
     this.initElement(this.getElement());
-    this.isSettingValOnLoading = false;
   }
-  public onSurveyLoad() {
+  private isLoadedCalled: boolean;
+  private onCustomQuestionLoaded(): void {
+    if (!this.isLoadedCalled && !!this.customQuestion && !!this.survey) {
+      this.customQuestion.onLoaded(this);
+      this.isLoadedCalled = true;
+    }
+  }
+  public onSurveyLoad(): void {
     super.onSurveyLoad();
+    this.isLoadedCalled = false;
     if (!!this.getElement()) {
       this.getElement().onSurveyLoad();
-      this.customQuestion.onLoaded(this);
+    }
+    this.onCustomQuestionLoaded();
+  }
+  public setSurveyCore(value: ISurvey): void {
+    super.setSurveyCore(value);
+    if (this.isLoadedCalled === false && value) {
+      this.onCustomQuestionLoaded();
     }
   }
   public afterRenderQuestionElement(el: HTMLElement) {
@@ -631,22 +671,26 @@ export abstract class QuestionCustomModelBase extends Question
       this.customQuestion.onUpdateQuestionCssClasses(this, element, css);
     }
   }
-  protected setQuestionValue(newValue: any, updateIsAnswered: boolean = true) {
+  protected setQuestionValue(newValue: any, updateIsAnswered = true) {
     super.setQuestionValue(newValue, updateIsAnswered);
     this.updateElementCss();
     if (!!this.customQuestion) {
       this.customQuestion.onSetQuestionValue(this, newValue);
     }
   }
+  private newValueScope = new Scope();
+  private get isSettingNewValue(): boolean {
+    return this.newValueScope.isActive;
+  }
   protected setNewValue(newValue: any) {
-    super.setNewValue(newValue);
+    this.newValueScope.run(() => super.setNewValue(newValue));
     this.updateElementCss();
   }
   protected onCheckForErrors(errors: Array<SurveyError>, isOnValueChanged: boolean, fireCallback: boolean): void {
     super.onCheckForErrors(errors, isOnValueChanged, fireCallback);
     if (!!this.customQuestion) {
       const text = this.customQuestion.onGetErrorText(this);
-      if(!!text) {
+      if (!!text) {
         errors.push(new CustomError(text, this));
       }
     }
@@ -662,14 +706,14 @@ export abstract class QuestionCustomModelBase extends Question
   getValue(name: string): any {
     return this.value;
   }
-  setValue(name: string, newValue: any, locNotification: any, allowNotifyValueChanged?: boolean): any {
+  setValue(name: string, newValue: any, locNotification: boolean | "text", allowNotifyValueChanged?: boolean): any {
     if (!this.data) return;
     if (!!this.customQuestion) {
       this.customQuestion.onValueChanged(this, name, newValue);
     }
     var newName = this.convertDataName(name);
     let valueForSurvey = this.convertDataValue(name, newValue);
-    if(this.valueToDataCallback) {
+    if (this.valueToDataCallback) {
       valueForSurvey = this.valueToDataCallback(valueForSurvey);
     }
     this.data.setValue(
@@ -681,6 +725,17 @@ export abstract class QuestionCustomModelBase extends Question
     this.updateIsAnswered();
     this.updateElementCss();
   }
+  // A value set through an inner question bypasses Question.setNewValue, so the survey is not notified
+  // about the custom question's own value change (e.g. onDynamicPanelValueChanged is not raised).
+  // The old value is taken from data: the question value may already be updated by the inner question.
+  protected getValueFromData(): any {
+    return !!this.data ? this.getUnbindValue(this.data.getValue(this.getValueName())) : undefined;
+  }
+  protected notifySurveyOnValueChanged(oldValue: any): void {
+    if (!this.isSettingNewValue && !!this.survey && !this.isEqualToValue(oldValue)) {
+      this.survey.questionValueChanged(this, oldValue);
+    }
+  }
   protected getQuestionByName(name: string): IQuestion {
     return undefined;
   }
@@ -688,9 +743,9 @@ export abstract class QuestionCustomModelBase extends Question
     if (!!this.customQuestion) {
       const qValue = newValue;
       newValue = this.customQuestion.onValueChanging(this, name, newValue);
-      if(!Helpers.isTwoValueEquals(newValue, qValue)) {
+      if (!this.isTwoValueEqualsInSurvey(newValue, qValue)) {
         const q = this.getQuestionByName(name);
-        if(!!q) {
+        if (!!q) {
           q.value = newValue;
           return true;
         }
@@ -704,34 +759,20 @@ export abstract class QuestionCustomModelBase extends Question
   protected convertDataValue(name: string, newValue: any): any {
     return newValue;
   }
-  getVariable(name: string): any {
-    return !!this.data ? this.data.getVariable(name) : null;
-  }
-  setVariable(name: string, newValue: any): void {
-    if (!this.data) return;
-    this.data.setVariable(name, newValue);
-  }
   getComment(name: string): string {
     return !!this.data ? this.data.getComment(this.getValueName()) : "";
   }
-  setComment(name: string, newValue: string, locNotification: any): any {
+  setComment(name: string, newValue: string, locNotification: boolean | "text"): any {
     if (!this.data) return;
     this.data.setComment(this.getValueName(), newValue, locNotification);
-  }
-  getAllValues(): any {
-    return !!this.data ? this.data.getAllValues() : {};
-  }
-  getFilteredValues(): any {
-    return !!this.data ? this.data.getFilteredValues() : {};
   }
   getFilteredProperties(): any {
     return !!this.data ? this.data.getFilteredProperties() : {};
   }
   findQuestionByName(name: string): IQuestion {
-    return !!this.data ? this.data.findQuestionByName(name): null;
-  }
-  getEditingSurveyElement(): Base {
-    return undefined;
+    // The template question of a matrix column has no data, its matrix (parentQuestion) has
+    const data = this.data || this.parentQuestion?.data;
+    return !!data ? data.findQuestionByName(name) : null;
   }
   //IPanel
   addElement(element: IElement, index: number) { }
@@ -761,17 +802,14 @@ export abstract class QuestionCustomModelBase extends Question
   indexOf(el: IElement): number {
     return -1;
   }
-  ensureRowsVisibility(): void {
-    // do nothing
-  }
   validateContainerOnly(): void {
-    // do nothing
-  }
-  onQuestionValueChanged(el: IElement): void {
     // do nothing
   }
   getQuestionErrorLocation(): string {
     return this.getErrorLocation();
+  }
+  protected getContentAriaHidden(): boolean {
+    return this.isDesignMode || super.getContentAriaHidden();
   }
   protected getContentDisplayValueCore(keyAsText: boolean, value: any, question: Question): any {
     if (!question) return super.getDisplayValueCore(keyAsText, value);
@@ -780,6 +818,7 @@ export abstract class QuestionCustomModelBase extends Question
 }
 
 export class QuestionCustomModel extends QuestionCustomModelBase {
+  public hasDisplayTexts(): boolean { return !!this.contentQuestion && this.contentQuestion.hasDisplayTexts(); }
   private questionWrapper: Question;
   private hasJSONTitle: boolean;
   public getTemplate(): string {
@@ -791,16 +830,58 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
   public getDynamicType(): string {
     return this.questionWrapper ? this.questionWrapper.getType() : "question";
   }
+  // A single component is answered exactly as the question it wraps is.
+  public getValueType(): QuestionValueType {
+    return !!this.contentQuestion ? this.contentQuestion.getValueType() : super.getValueType();
+  }
+  public get hasPlainInput(): boolean {
+    return !!this.contentQuestion ? this.contentQuestion.hasPlainInput : super.hasPlainInput;
+  }
+  public get isFilterable(): boolean {
+    return !!this.contentQuestion ? this.contentQuestion.isFilterable : super.isFilterable;
+  }
+  public get hasNestedFilterFields(): boolean {
+    return !!this.contentQuestion ? this.contentQuestion.hasNestedFilterFields : super.hasNestedFilterFields;
+  }
+  /* The wrapped question decides: a wrapped signaturepad, html or image reports a string value type
+     while it excludes itself. */
+  public get isValueSortable(): boolean {
+    return !!this.contentQuestion ? this.contentQuestion.isValueSortable : super.isValueSortable;
+  }
+  public isSelectQuestion(): boolean {
+    return !!this.contentQuestion && this.contentQuestion.isSelectQuestion();
+  }
+  private get contentSelectQuestion(): ISelectQuestion {
+    return this.isSelectQuestion() ? <ISelectQuestion><any>this.contentQuestion : undefined;
+  }
+  public getValueChoices(): Array<ItemValue> {
+    return this.contentSelectQuestion?.getValueChoices();
+  }
+  public get hasUnknownChoices(): boolean {
+    return this.contentSelectQuestion?.hasUnknownChoices === true;
+  }
+  public isOtherItem(item: ItemValue): boolean {
+    return this.contentSelectQuestion?.isOtherItem(item) === true;
+  }
+  public isNoneItem(item: ItemValue): boolean {
+    return this.contentSelectQuestion?.isNoneItem(item) === true;
+  }
   public getOriginalObj(): Base {
     return this.questionWrapper;
+  }
+  public getOriginalByProperty(propName: string): Base {
+    const inProps = this.customQuestion?.json?.inheritBaseProps;
+    let isInheritedProp = inProps === true || (Array.isArray(inProps) && inProps.indexOf(propName) > -1);
+    if (!isInheritedProp && !!Serializer.findProperty("question", propName)) return this;
+    return super.getOriginalByProperty(propName);
   }
   protected createWrapper(): void {
     this.questionWrapper = this.createQuestion();
     this.createDynamicProperties(this.questionWrapper);
-    if(this.getDynamicProperties().length > 0) {
+    if (this.getDynamicProperties().length > 0) {
       this.questionWrapper.onPropertyValueChangedCallback = (name: string, oldValue: any, newValue: any, sender: Base, arrayChanges: ArrayChanges): void => {
         const prop = this.getDynamicProperty(name);
-        if(prop) {
+        if (prop) {
           this.propertyValueChanged(name, oldValue, newValue, arrayChanges);
         }
       };
@@ -808,13 +889,16 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
   }
   private getDynamicProperty(name: string): JsonObjectProperty {
     const props = this.getDynamicProperties();
-    for(let i = 0; i < props.length; i ++) {
-      if(props[i].name === name) return props[i];
+    for (let i = 0; i < props.length; i ++) {
+      if (props[i].name === name) return props[i];
     }
     return null;
   }
   protected getElement(): SurveyElement {
     return this.contentQuestion;
+  }
+  supportAutoAdvance(): boolean {
+    return !!this.contentQuestion && this.contentQuestion.supportAutoAdvance();
   }
   onAnyValueChanged(name: string, questionName: string): void {
     super.onAnyValueChanged(name, questionName);
@@ -825,36 +909,56 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
   protected getQuestionByName(name: string): IQuestion {
     return this.contentQuestion;
   }
+  // The content question stores the value of the custom question, so it reports at the same
+  // location: its getDataSegment() is undefined and verifyDataCore() adds no key for it.
+  // The content question holds the wrapper's value.
+  protected forEachNestedElementCore(visit: NestedElementVisit, build: NestedWalkBuild): boolean | void {
+    const question = this.contentQuestion;
+    return !!question && visit({ element: question, role: "content", segment: undefined, location: "same", visible: true });
+  }
   protected getDefaultTitle(): string {
-    if(this.hasJSONTitle && this.contentQuestion) {
+    if (this.hasJSONTitle && this.contentQuestion) {
       return this.getProcessedText(this.contentQuestion.title);
     }
     return super.getDefaultTitle();
   }
-  setValue(name: string, newValue: any, locNotification: any, allowNotifyValueChanged?: boolean): any {
-    if(this.isValueChanging(name, newValue)) return;
+  setValue(name: string, newValue: any, locNotification: boolean | "text", allowNotifyValueChanged?: boolean): any {
+    if (this.isValueChanging(name, newValue)) return;
+    const oldValue = this.getValueFromData();
     super.setValue(name, newValue, locNotification, allowNotifyValueChanged);
+    this.notifySurveyOnValueChanged(oldValue);
   }
+  updateCommentFromSurvey(newValue: any): any {
+    super.updateCommentFromSurvey(newValue);
+    const q = this.contentQuestion;
+    if (!!q) {
+      q.updateCommentFromSurvey(newValue);
+    }
+  }
+  public get requireUpdateCommentValue(): boolean { return this.contentQuestion?.requireUpdateCommentValue; }
   protected onSetData(): void {
     super.onSetData();
     if (!!this.survey && !this.isEmpty()) {
       this.setValue(this.name, this.value, false, this.allowNotifyValueChanged);
     }
   }
-  public hasErrors(fireCallback: boolean = true, rec: any = null): boolean {
-    if (!this.contentQuestion) return false;
-    var res = this.contentQuestion.hasErrors(fireCallback, rec);
+  protected validateElementCore(context: ValidationContext): boolean {
+    if (!this.contentQuestion) return true;
+    var res = this.contentQuestion.validateElement(context);
     this.errors = [];
     for (var i = 0; i < this.contentQuestion.errors.length; i++) {
       this.errors.push(this.contentQuestion.errors[i]);
     }
-    if (!res) {
-      res = super.hasErrors(fireCallback, rec);
-    }
+    res = res && super.validateElementCore(context);
     this.updateElementCss();
     return res;
   }
-  public focus(onError: boolean = false): void {
+  // getAllErrors() is not extended: validateElementCore copies the content question's errors into the wrapper's own.
+  public clearErrors(): void {
+    super.clearErrors();
+    this.contentQuestion?.clearErrors();
+  }
+  public focus(onError = false): void {
     if (!!this.contentQuestion) {
       this.contentQuestion.focus(onError);
     } else {
@@ -869,6 +973,24 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
   }
   public get contentQuestion(): Question {
     return this.questionWrapper;
+  }
+  public get ariaTitleId(): string {
+    if (this.contentQuestion) {
+      return this.contentQuestion.ariaTitleId;
+    }
+    return this.renderedId + "_ariaTitle11";
+  }
+  public get ariaDescriptionId(): string {
+    if (this.contentQuestion) {
+      return this.contentQuestion.ariaDescriptionId;
+    }
+    return this.renderedId + "_ariaDescription";
+  }
+  public get commentId(): string {
+    if (this.contentQuestion) {
+      return this.contentQuestion.commentId;
+    }
+    return this.renderedId + "_comment";
   }
   protected createQuestion(): Question {
     var json = this.customQuestion.json;
@@ -902,9 +1024,9 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
     return res;
   }
   private checkCreatedQuestion(res: Question): Question {
-    if(!res) return res;
-    if(!res.isQuestion) {
-      if(Array.isArray(res.questions) && res.questions.length > 0) {
+    if (!res) return res;
+    if (!res.isQuestion) {
+      if (Array.isArray(res.questions) && res.questions.length > 0) {
         res = res.questions[0];
       } else {
         res = Serializer.createClass("text");
@@ -920,11 +1042,49 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
       this.value = this.getContentQuestionValue();
     }
   }
-  protected runConditionCore(values: HashTable<any>, properties: HashTable<any>): void {
-    super.runConditionCore(values, properties);
+  protected runConditionCore(properties: HashTable<any>): void {
+    super.runConditionCore(properties);
     if (!!this.contentQuestion) {
-      this.contentQuestion.runCondition(values, properties);
+      this.contentQuestion.runCondition(properties);
     }
+  }
+  public getConditionJson(operator: string = null, path: string = null): any {
+    if (!!this.contentQuestion && this.isContentConditionPath(path)) {
+      return this.contentQuestion.getConditionJson(operator, path);
+    }
+    return super.getConditionJson(operator, path);
+  }
+  private isContentConditionPath(path: string): boolean {
+    if (!path) return false;
+    return path !== this.name && path !== this.getValueName();
+  }
+  public addConditionObjectsByContext(objects: Array<IConditionObject>, context: any): void {
+    if (!!this.contentQuestion) {
+      const nestedObjs: Array<IConditionObject> = [];
+      this.contentQuestion.addConditionObjectsByContext(nestedObjs, context);
+      const contentNames = [this.contentQuestion.getValueName()];
+      for (let i = 0; i < nestedObjs.length; i++) {
+        const obj = nestedObjs[i];
+        obj.name = this.replaceContentPrefix(obj.name, contentNames, this.getValueName());
+        obj.text = this.replaceContentPrefix(obj.text, [this.contentQuestion.processedTitle], this.processedTitle);
+        obj.question = this;
+        objects.push(obj);
+      }
+      return;
+    }
+    super.addConditionObjectsByContext(objects, context);
+  }
+  private replaceContentPrefix(name: string, contentNames: Array<string>, newName: string): string {
+    if (!name) return name;
+    for (let i = 0; i < contentNames.length; i++) {
+      const contentName = contentNames[i];
+      if (!contentName) continue;
+      if (name === contentName) return newName;
+      if (name.indexOf(contentName + ".") === 0) {
+        return newName + name.substring(contentName.length);
+      }
+    }
+    return name;
   }
   protected convertDataName(name: string): string {
     const q = this.contentQuestion;
@@ -940,20 +1100,20 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
       : newValue;
   }
   protected getContentQuestionValue(): any {
-    if(!this.contentQuestion) return undefined;
+    if (!this.contentQuestion) return undefined;
     let val = this.contentQuestion.value;
-    if(!!this.customQuestion) val = this.customQuestion.getValueFromQuestion(val);
+    if (!!this.customQuestion) val = this.customQuestion.getValueFromQuestion(val);
     return val;
   }
   protected setContentQuestionValue(val: any): void {
-    if(!this.contentQuestion) return;
-    if(!!this.customQuestion) val = this.customQuestion.setValueToQuestion(val);
+    if (!this.contentQuestion) return;
+    if (!!this.customQuestion) val = this.customQuestion.setValueToQuestion(val);
     this.contentQuestion.value = val;
   }
   protected canSetValueToSurvey(): boolean {
     return false;
   }
-  protected setQuestionValue(newValue: any, updateIsAnswered: boolean = true) {
+  protected setQuestionValue(newValue: any, updateIsAnswered = true) {
     super.setQuestionValue(newValue, updateIsAnswered);
     if (!this.isLoadingFromJson && !!this.contentQuestion &&
       !this.isTwoValueEquals(this.getContentQuestionValue(), newValue)
@@ -971,20 +1131,27 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
     if (!!this.contentQuestion) return this.getContentQuestionValue();
     return super.getValueCore();
   }
-  private isSettingValueChanged: boolean;
-  protected setValueChangedDirectly(val: boolean): void {
-    if(this.isSettingValueChanged) return;
-    this.isSettingValueChanged = true;
-    super.setValueChangedDirectly(val);
-    if(!!this.contentQuestion) {
-      (<any>this.contentQuestion).setValueChangedDirectly(val);
+  // Created on first use: the base constructor calls onCreated, which can get here before this class's field initializers run.
+  private valueChangedDirectlySettingScopeValue: Scope;
+  private get valueChangedDirectlySettingScope(): Scope {
+    if (!this.valueChangedDirectlySettingScopeValue) {
+      this.valueChangedDirectlySettingScopeValue = new Scope();
     }
-    this.isSettingValueChanged = false;
+    return this.valueChangedDirectlySettingScopeValue;
+  }
+  protected setValueChangedDirectly(val: boolean): void {
+    if (this.valueChangedDirectlySettingScope.isActive) return;
+    this.valueChangedDirectlySettingScope.run(() => {
+      super.setValueChangedDirectly(val);
+      if (!!this.contentQuestion) {
+        (<any>this.contentQuestion).setValueChangedDirectly(val);
+      }
+    });
   }
   private createDynamicProperties(el: SurveyElement): void {
-    if(!el) return;
+    if (!el) return;
     const props = this.getDynamicProperties();
-    if(Array.isArray(props)) {
+    if (Array.isArray(props)) {
       Serializer.addDynamicPropertiesIntoObj(this, el, props);
     }
   }
@@ -1004,6 +1171,7 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
           );
         }
       };
+      (<Question>el).onGetNoCallback = (no: string): string => { return this.no; };
     }
   }
   public updateElementCss(reNew?: boolean): void {
@@ -1013,43 +1181,48 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
     super.updateElementCss(reNew);
   }
   protected updateElementCssCore(cssClasses: any) {
-    if (!!this.contentQuestion) {
-      cssClasses = this.contentQuestion.cssClasses;
-    }
-    super.updateElementCssCore(cssClasses);
+    super.updateElementCssCore(this.getCssClasses());
+  }
+  protected getCssClasses(): any {
+    return !!this.contentQuestion ? this.contentQuestion.cssClasses : super.getCssClasses();
   }
   protected getDisplayValueCore(keyAsText: boolean, value: any): any {
     return super.getContentDisplayValueCore(keyAsText, value, this.contentQuestion);
   }
 }
 
-class QuestionCompositeTextProcessor extends QuestionTextProcessor {
-  constructor(
-    protected composite: QuestionCompositeModel,
-    protected variableName: string
-  ) {
-    super(variableName);
+export class CompositeValueGetterContext extends QuestionValueGetterContext {
+  constructor (protected question: Question) {
+    super(question);
   }
-  protected get survey(): ISurvey {
-    return this.composite.survey;
+  public getObj(): Base { return this.question; }
+  public getContextKeys(): { [key: string]: any } {
+    return { [settings.expressionVariables.composite]: this.question };
   }
-  protected get panel(): PanelModel {
-    return this.composite.contentPanel;
+  public getValue(params: IValueGetterContextGetValueParams): IValueGetterInfo {
+    const cq = <QuestionCompositeModel>this.question;
+    const path = params.path;
+    if (path.length > 0 && (path.length > 1 || !params.isRoot)) {
+      const isCompPrefix = path[0].name === settings.expressionVariables.composite;
+      if (isCompPrefix) {
+        path.shift();
+      }
+      params.isRoot = false;
+      return params.isProperty ? new PropertyGetterContext(cq.contentPanel).getValue(params) :
+        new QuestionArrayGetterContext(cq.contentPanel.questions).getValue(params);
+    }
+    return { isFound: false };
   }
 }
 
 export class QuestionCompositeModel extends QuestionCustomModelBase {
-  public static ItemVariableName = "composite";
   private panelWrapper: PanelModel;
-  private textProcessing: QuestionCompositeTextProcessor;
+  private textProcessing: TextContextProcessor;
   constructor(name: string, public customQuestion: ComponentQuestionJSON) {
     super(name, customQuestion);
-    this.textProcessing = new QuestionCompositeTextProcessor(
-      this,
-      QuestionCompositeModel.ItemVariableName
-    );
+    this.textProcessing = new TextContextProcessor(this);
   }
-  protected createWrapper() {
+  protected createWrapper(): void {
     this.panelWrapper = this.createPanel();
   }
   public getTemplate(): string {
@@ -1059,15 +1232,42 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     return this.contentPanel;
   }
   protected getCssRoot(cssClasses: any): string {
-    return new CssClassBuilder().append(super.getCssRoot(cssClasses)).append(cssClasses.composite).toString();
+    return toCssClasses(
+      super.getCssRoot(cssClasses),
+      cssClasses.composite
+    );
   }
+  protected getCssHeader(cssClasses: any): string {
+    return toCssClasses(super.getCssHeader(cssClasses), cssClasses.compositeHeader);
+  }
+
   public get contentPanel(): PanelModel {
     return this.panelWrapper;
   }
-  public hasErrors(fireCallback: boolean = true, rec: any = null): boolean {
-    var res = super.hasErrors(fireCallback, rec);
-    if (!this.contentPanel) return res;
-    return this.contentPanel.hasErrors(fireCallback, false, rec) || res;
+  public getValueType(): QuestionValueType {
+    return "object";
+  }
+  protected validateElementCore(context: ValidationContext): boolean {
+    const res = super.validateElementCore(context);
+    const pnl = this.contentPanel;
+    return !!pnl ? pnl.validateElement(context) && res : res;
+  }
+  public getAllErrors(): Array<SurveyError> {
+    return super.getAllErrors().concat(this.getNestedErrors());
+  }
+  public clearErrors(): void {
+    super.clearErrors();
+    this.forEachNestedElement(info => info.element.clearErrors(), { build: "none", visibleOnly: false });
+  }
+  // The questions of the content panel keep their values one segment deeper, under the key of the
+  // composite question. A key of the composite value that none of them owns is not reported: the
+  // composite question does not check its keys today and clearing one would drop the whole value.
+  protected forEachNestedElementCore(visit: NestedElementVisit, build: NestedWalkBuild): boolean | void {
+    const panel = this.contentPanel;
+    return !!panel && visit({ element: panel, role: "content", segment: undefined, location: "nested", visible: true });
+  }
+  public getFirstQuestionToFocus(withError: boolean): Question {
+    return this.getFirstNestedQuestionToFocus(withError) || super.getFirstQuestionToFocus(withError);
   }
   public updateElementCss(reNew?: boolean) {
     super.updateElementCss(reNew);
@@ -1082,16 +1282,20 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   private editingObjValue: Base;
   private onEditingObjPropertyChanged: (sender: Base, options: any) => void;
   private updateEditingObj(): Base {
-    const obj = this.data?.getEditingSurveyElement();
-    if(!obj) return undefined;
+    let survey = <any>this.survey;
+    if (survey && typeof survey.getEditingSurveyElement !== "function") {
+      survey = null;
+    }
+    const obj = survey?.getEditingSurveyElement();
+    if (!obj) return undefined;
     let newObj: Base = (<any>obj)[this.getValueName()];
-    if(!!newObj && !newObj.onPropertyChanged) {
+    if (!!newObj && !newObj.onPropertyChanged) {
       newObj = undefined;
     }
-    if(newObj !== this.editingObjValue) {
+    if (newObj !== this.editingObjValue) {
       this.unConnectEditingObj();
       this.editingObjValue = newObj;
-      if(!!newObj) {
+      if (!!newObj) {
         this.onEditingObjPropertyChanged = (sender: Base, options: any): void => {
           this.setNewValueIntoQuestion(options.name, (<any>this.editingObjValue)[options.name]);
         };
@@ -1102,7 +1306,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     return this.editingObjValue;
   }
   private unConnectEditingObj(): void {
-    if(!!this.editingObjValue && !this.editingObjValue.isDisposed) {
+    if (!!this.editingObjValue && !this.editingObjValue.isDisposed) {
       this.editingObjValue.onPropertyChanged.remove(this.onEditingObjPropertyChanged);
     }
   }
@@ -1114,7 +1318,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   }
   findQuestionByName(name: string): IQuestion {
     const res = this.getQuestionByName(name);
-    if(!!res) return res;
+    if (!!res) return res;
     return super.findQuestionByName(name);
   }
   protected clearValueIfInvisibleCore(reason: string): void {
@@ -1131,7 +1335,6 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
       questions[i].onAnyValueChanged(name, questionName);
     }
   }
-  public get hasSingleInput(): boolean { return false; }
   public get isContainer(): boolean { return true; }
   protected createPanel(): PanelModel {
     var res = <PanelModel>Serializer.createClass("panel");
@@ -1145,12 +1348,19 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
       json.createElements(res, this);
     }
     this.initElement(res);
+    this.setIsContentElement(res);
     res.readOnly = this.isReadOnly;
-    res.questions.forEach(q => q.onUpdateCssClassesCallback = (css: any): void => {
-      this.onUpdateQuestionCssClasses(q, css);
+    res.onGetNoCallback = (no: string): string => { return this.no; };
+    res.questions.forEach(q => {
+      q.setParentQuestion(this);
+      q.onUpdateCssClassesCallback = (css: any): void => { this.onUpdateQuestionCssClasses(q, css); };
     });
     this.setAfterRenderCallbacks(res);
     return res;
+  }
+  protected getHasTitleOnCalcNo(): boolean {
+    const res = super.getHasTitleOnCalcNo();
+    return (!!this.customQuestion) ? this.customQuestion.getNumberQuestionsWithHiddenTitle(res) : res;
   }
   protected onReadOnlyChanged() {
     if (!!this.contentPanel) {
@@ -1158,12 +1368,11 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     }
     super.onReadOnlyChanged();
   }
-  updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
+  updateValueFromSurvey(newValue: any, clearData = false): void {
     this.updateEditingObj();
     super.updateValueFromSurvey(newValue, clearData);
   }
   public onSurveyLoad(): void {
-    this.isSettingValOnLoading = true;
     if (!!this.contentPanel) {
       this.contentPanel.readOnly = this.isReadOnly;
       this.setIsContentElement(this.contentPanel);
@@ -1175,7 +1384,6 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
         this.value = val;
       }
     }
-    this.isSettingValOnLoading = false;
   }
   private setIsContentElement(panel: PanelModel) {
     panel.isContentElement = true;
@@ -1190,24 +1398,17 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     }
   }
   public setVisibleIndex(val: number): number {
-    var res = super.setVisibleIndex(val);
+    if (this.isVisibleIndexNegative(val)) return super.setVisibleIndex(-1);
+    let res = super.setVisibleIndex(val);
     if (this.isVisible && !!this.contentPanel) {
-      res += this.contentPanel.setVisibleIndex(val);
+      res += this.contentPanel.setVisibleIndex(val + 1);
     }
     return res;
   }
-  protected runConditionCore(values: HashTable<any>, properties: HashTable<any>): void {
-    super.runConditionCore(values, properties);
+  protected runConditionCore(properties: HashTable<any>): void {
+    super.runConditionCore(properties);
     if (!!this.contentPanel) {
-      var oldComposite = values[QuestionCompositeModel.ItemVariableName];
-      values[
-        QuestionCompositeModel.ItemVariableName
-      ] = this.contentPanel.getValue();
-      this.contentPanel.runCondition(values, properties);
-      delete values[QuestionCompositeModel.ItemVariableName];
-      if (!!oldComposite) {
-        values[QuestionCompositeModel.ItemVariableName] = oldComposite;
-      }
+      this.contentPanel.runCondition(properties);
     }
   }
   onSurveyValueChanged(newValue: any): void {
@@ -1226,48 +1427,75 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   protected getQuestionByName(name: string): IQuestion {
     return !!this.contentPanel ? this.contentPanel.getQuestionByName(name) : undefined;
   }
-  private settingNewValue: boolean = false;
+  // Created on first use: the base constructor calls onCreated, which can get here before this class's field initializers run.
+  private newValueSettingScopeValue: Scope;
+  private get newValueSettingScope(): Scope {
+    if (!this.newValueSettingScopeValue) {
+      this.newValueSettingScopeValue = new Scope();
+    }
+    return this.newValueSettingScopeValue;
+  }
   setValue(name: string, newValue: any, locNotification: any, allowNotifyValueChanged?: boolean): any {
-    if (this.settingNewValue) {
+    if (this.newValueSettingScope.isActive) {
       this.setNewValueIntoQuestion(name, newValue);
       return;
     }
-    if(this.isValueChanging(name, newValue)) return;
-    this.settingNewValue = true;
-    if (!this.isEditingSurveyElement && !!this.contentPanel) {
-      let index = 0;
-      const maxTimes = this.contentPanel.questions.length + 1;
-      while(index < maxTimes && this.updateValueCoreWithPanelValue()) index ++;
+    if (this.isValueChanging(name, newValue)) return;
+    const oldValue = this.getValueFromData();
+    this.newValueSettingScope.run(() => {
+      if (!this.isEditingSurveyElement && !!this.contentPanel) {
+        let index = 0;
+        const maxTimes = this.contentPanel.questions.length + 1;
+        while(index < maxTimes && this.updateValueCoreWithPanelValue()) index ++;
+      }
+      this.setNewValueIntoQuestion(name, newValue);
+      super.setValue(name, newValue, locNotification, allowNotifyValueChanged);
+    });
+    this.notifySurveyOnValueChanged(oldValue);
+    this.runPanelTriggers(settings.expressionVariables.composite + "." + name, newValue);
+    if (this.isEditingSurveyElement) {
+      this.runCondition(this.getFilteredProperties());
     }
-    this.setNewValueIntoQuestion(name, newValue);
-    super.setValue(name, newValue, locNotification, allowNotifyValueChanged);
-    this.settingNewValue = false;
-    this.runPanelTriggers(QuestionCompositeModel.ItemVariableName + "." + name, newValue);
+  }
+  setComment(name: string, newValue: string): any {
+    let val = this.getUnbindValue(this.value);
+    const commentName = Helpers.getCommentKey(name);
+    if (!val && !newValue || !!newValue && !!val && val[commentName] === newValue) return;
+    if (!!newValue) {
+      if (!val) { val = {}; }
+      val[commentName] = newValue;
+    } else {
+      delete val[commentName];
+    }
+    const q = <Question>this.getQuestionByName(name);
+    if (!!q && q.comment !== newValue) {
+      q.comment = newValue;
+    }
+    if (!this.newValueSettingScope.isActive) {
+      this.value = val;
+    }
+  }
+  getComment(name: string): string {
+    const q = <Question>this.getQuestionByName(name);
+    if (!!q) return q.comment;
+    const val = this.value;
+    return !!val && val[Helpers.getCommentKey(name)] || "";
   }
   private runPanelTriggers(name: string, value: any): void {
-    if(!!this.contentPanel) {
+    if (!!this.contentPanel) {
       this.contentPanel.questions.forEach(q => {
         q.runTriggers(name, value);
       });
     }
   }
-  getFilteredValues(): any {
-    const values = !!this.data ? this.data.getFilteredValues() : {};
-    if (!!this.contentPanel) {
-      values[
-        QuestionCompositeModel.ItemVariableName
-      ] = this.contentPanel.getValue();
-    }
-    return values;
-  }
   private updateValueCoreWithPanelValue(): boolean {
     const panelValue = this.getContentPanelValue();
-    if(this.isTwoValueEquals(this.getValueCore(), panelValue)) return false;
+    if (this.isTwoValueEquals(this.getValueCore(), panelValue)) return false;
     this.setValueCore(panelValue);
     return true;
   }
   private getContentPanelValue(val?: any): any {
-    if(!val) val = this.contentPanel.getValue();
+    if (!val) val = this.contentPanel.getValue();
     return this.customQuestion.setValueToQuestion(val);
   }
   private getValueForContentPanel(val: any): any {
@@ -1295,15 +1523,15 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
       });
     }
   }
-  protected collectNestedQuestionsCore(questions: Question[], visibleOnly: boolean): void {
-    if (!this.contentPanel) return;
-    this.contentPanel.questions.forEach(q => q.collectNestedQuestions(questions, visibleOnly));
+  // Without a content panel a composite question lists nothing, itself included.
+  protected isListedAsNestedQuestion(includeItSelf: boolean): boolean {
+    return includeItSelf && !!this.contentPanel;
   }
   protected convertDataValue(name: string, newValue: any): any {
     var val = !!this.contentPanel && !this.isEditingSurveyElement ?
       this.contentPanel.getValue() : this.getValueForContentPanel(this.value);
     if (!val) val = {};
-    if(!val.getType) {
+    if (!val.getType) {
       val = Helpers.getUnbindValue(val);
     }
     if (this.isValueEmpty(newValue) && !this.isEditingSurveyElement) {
@@ -1313,7 +1541,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     }
     return this.getContentPanelValue(val);
   }
-  protected setQuestionValue(newValue: any, updateIsAnswered: boolean = true): void {
+  protected setQuestionValue(newValue: any, updateIsAnswered = true): void {
     this.setValuesIntoQuestions(newValue);
     if (!this.isEditingSurveyElement && !!this.contentPanel) {
       newValue = this.getContentPanelValue();
@@ -1321,20 +1549,27 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     super.setQuestionValue(newValue, updateIsAnswered);
   }
   private setValuesIntoQuestions(newValue: any): void {
-    if(!this.contentPanel) return;
+    if (!this.contentPanel || this.newValueSettingScope.isActive) return;
     newValue = this.getValueForContentPanel(newValue);
-    const oldSettingNewValue = this.settingNewValue;
-    this.settingNewValue = true;
-    const questions = this.contentPanel.questions;
-    for (var i = 0; i < questions.length; i++) {
-      const key = questions[i].getValueName();
-      const val = !!newValue ? newValue[key] : undefined;
-      const q = questions[i];
-      if(!this.isTwoValueEquals(q.value, val) && (val !== undefined || !q.isEmpty())) {
-        q.value = val;
+    this.newValueSettingScope.run(() => {
+      const questions = this.contentPanel.questions;
+      for (var i = 0; i < questions.length; i++) {
+        const q = questions[i];
+        const key = q.getValueName();
+        const commentKey = Helpers.getCommentKey(key);
+        const val = !!newValue ? newValue[key] : undefined;
+        const commentVal = !!newValue && newValue[commentKey] || "";
+        if (!this.isTwoValueEquals(q.value, val) && (val !== undefined || !q.isEmpty())) {
+          q.value = val;
+        }
+        if (q.comment !== commentVal) {
+          q.comment = commentVal;
+        }
       }
-    }
-    this.settingNewValue = oldSettingNewValue;
+    });
+  }
+  public getValueGetterContext(): IValueGetterContext {
+    return new CompositeValueGetterContext(this);
   }
   protected getDisplayValueCore(keyAsText: boolean, value: any): any {
     return super.getContentDisplayValueCore(keyAsText, value, <any>this.contentPanel);

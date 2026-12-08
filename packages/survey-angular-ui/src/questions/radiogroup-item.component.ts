@@ -7,6 +7,13 @@ import { Component, Input } from "@angular/core";
 export class RadiogroupItemComponent {
   @Input() question: any;
   @Input() model: any;
+  @Input() ariaLabel?: string;
   constructor() {
+  }
+  public get renderedValue(): any {
+    return this.question.renderedValue;
+  }
+  public set renderedValue(val: any) {
+    this.question.clickItemHandler(this.model);
   }
 }

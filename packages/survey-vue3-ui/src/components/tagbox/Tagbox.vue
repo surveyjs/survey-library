@@ -3,119 +3,93 @@
     <div
       v-if="!question.isReadOnly"
       :id="question.inputId"
-      :tabindex="model.noTabIndex ? undefined : 0"
+      :tabindex="renderState.noTabIndex ? undefined : 0"
       v-bind:disabled="question.isDisabledAttr ? true : null"
       @keydown="keyhandler"
       @blur="blur"
       :class="question.getControlClass()"
-      :role="question.ariaRole"
-      :aria-required="question.ariaRequired"
-      :aria-label="question.ariaLabel"
-      :aria-invalid="question.ariaInvalid"
-      :aria-errormessage="question.ariaErrormessage"
-      :aria-expanded="question.ariaExpanded"
-      :aria-controls="model.listElementId"
-      :aria-activedescendant="model.ariaActivedescendant"
+      :role="renderState.ariaQuestionRole"
+      :aria-required="renderState.ariaQuestionRequired"
+      :aria-label="renderState.ariaQuestionLabel" 
+      :aria-labelledby="renderState.ariaQuestionLabelledby" 
+      :aria-describedby="renderState.ariaQuestionDescribedby" 
+      :aria-invalid="renderState.ariaQuestionInvalid"
+      :aria-errormessage="renderState.ariaQuestionErrorMessage" 
+      :aria-controls="renderState.ariaQuestionControls"
+      :aria-expanded="renderState.ariaQuestionExpanded"
+      :aria-activedescendant="renderState.ariaQuestionActivedescendant"
       :required="question.isRequired ? true : null"
     >
       <div :class="question.cssClasses.controlValue">
         <SvComponent
           :is="'sv-tagbox-item'"
-          v-for="(item, index) in selectedChoices"
+          v-for="(item, index) in question.selectedChoices"
           :item="item"
           :question="question"
           :key="'item' + index"
         ></SvComponent>
         <SvComponent
           :is="'sv-tagbox-filter'"
-          :model="model"
+          v-if="renderState.needRenderInput"
+          :model="stateModel"
           :question="question"
         ></SvComponent>
       </div>
-      <div
-        :class="question.cssClasses.cleanButton"
-        v-if="question.allowClear && question.cssClasses.cleanButtonIconId"
-        v-show="question.showClearButton"
-        @click="clear"
-        aria-hidden="true"
-      >
-        <SvComponent
-          :is="'sv-svg-icon'"
-          :class="question.cssClasses.cleanButtonSvg"
-          :iconName="question.cssClasses.cleanButtonIconId"
-          :title="question.clearCaption"
-          size="auto"
-        >
-        </SvComponent>
-      </div>
+      <SvComponent :is="'sv-action-bar'" :model="renderState.editorButtons" />
     </div>
     <SvComponent
       :is="'sv-popup'"
-      v-if="!question.isReadOnly"
-      :model="model.popupModel"
+      v-if="!question.isInputReadOnly"
+      :model="question.dropdownListModel.popupModel"
     ></SvComponent>
     <div
-      v-else
+      v-if="question.isReadOnly"
       :id="question.inputId"
-      :aria-label="question.a11y_input_ariaLabel"
-      :aria-labelledby="question.a11y_input_ariaLabelledBy"
-      :aria-describedby="question.a11y_input_ariaDescribedBy"
+      :role="renderState.ariaQuestionRole"
+      :aria-label="renderState.ariaQuestionLabel"
+      :aria-labelledby="renderState.ariaQuestionLabelledby"
+      :aria-describedby="renderState.ariaQuestionDescribedby"
+      :aria-expanded="false"
+      :aria-readonly="true"
+      :aria-disabled="true"
       :tabindex="question.isDisabledAttr ? undefined : 0"
       :class="question.getControlClass()"
     >
-      <SvComponent
-        :is="'survey-string'"
-        v-if="question.locReadOnlyText"
-        :locString="question.locReadOnlyText"
-      />
-    </div>
-    <div
-      :class="question.cssClasses.chevronButton"
-      v-on:pointerdown="chevronPointerDown"
-      v-if="question.cssClasses.chevronButtonIconId"
-      aria-hidden="true"
-    >
-      <SvComponent
-        :is="'sv-svg-icon'"
-        :class="question.cssClasses.chevronButtonSvg"
-        :iconName="question.cssClasses.chevronButtonIconId"
-        size="auto"
-      >
-      </SvComponent>
+      <div v-if="question.readOnlyText" :class="question.cssClasses.controlValue">
+        <SvComponent :is="'survey-string'" :locString="question.locReadOnlyText" />
+      </div>
+      <SvComponent :is="'sv-action-bar'" :model="renderState.editorButtons" />
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import SvComponent from "@/SvComponent.vue";
-import { useBase, useComputedArray } from "@/base";
-import { DropdownMultiSelectListModel, QuestionTagboxModel } from "survey-core";
-import { computed } from "vue";
+import { useBase } from "@/base";
+import type { DropdownMultiSelectListModel, QuestionTagboxModel } from "survey-core";
+import { computed, ref } from "vue";
 
 const props = defineProps<{ question: QuestionTagboxModel }>();
-const model = computed(() => {
-  const question = props.question;
-  if (!question.dropdownListModel) {
-    question.dropdownListModel = new DropdownMultiSelectListModel(question);
-  }
-  return props.question.dropdownListModel;
+// The closed control is rendered from the render state, which does not create DropdownListModel.
+const renderState = computed(() => {
+  return props.question.dropdownRenderState;
+});
+// The model is created when the popup is rendered (an editable control) or on an interaction.
+// modelVersion is bumped after an interaction, so useBase subscribes to a model created by it.
+const modelVersion = ref(0);
+const stateModel = computed<DropdownMultiSelectListModel>(() => {
+  return modelVersion.value >= 0 && props.question.isInputReadOnly ? props.question.dropdownListModelValue as DropdownMultiSelectListModel : props.question.dropdownListModel;
 });
 const click = (event: any) => {
-  model.value?.onClick(event);
-};
-const chevronPointerDown = (event: any) => {
-  model.value?.chevronPointerDown(event);
-};
-const clear = (event: any) => {
-  model.value?.onClear(event);
+  props.question.dropdownListModel?.onClick(event);
+  modelVersion.value++;
 };
 const keyhandler = (event: any) => {
-  model.value?.keyHandler(event);
+  props.question.dropdownListModel?.keyHandler(event);
+  modelVersion.value++;
 };
 const blur = (event: any) => {
-  model.value?.onBlur(event);
+  props.question.dropdownListModelValue?.onBlur(event);
 };
-const selectedChoices = useComputedArray(() => props.question.selectedChoices);
-
-useBase(() => model.value);
+useBase(() => stateModel.value);
 </script>

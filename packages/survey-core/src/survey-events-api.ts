@@ -1,20 +1,28 @@
 import { IAction } from "./actions/action";
 import { Base } from "./base";
-import { IDropdownMenuOptions, IElement, IPanel, ISurveyElement, IValueItemCustomPropValues } from "./base-interfaces";
+import {
+  IElement,
+  IPanel,
+  ISurveyElement,
+  IValueItemCustomPropValues
+} from "./base-interfaces";
 import { ItemValue } from "./itemvalue";
 import { PageModel } from "./page";
 import { PanelModel, PanelModelBase } from "./panel";
 import { PopupModel } from "./popup";
 import { Question } from "./question";
-import { QuestionFileModel, QuestionFileModelBase } from "./question_file";
+import { QuestionSelectBase } from "./question_baseselect";
+import { QuestionFileModel } from "./question_file";
 import { MatrixDropdownCell, MatrixDropdownRowModelBase, QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
 import { MatrixDropdownColumn } from "./question_matrixdropdowncolumn";
-import { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
+import { MatrixDynamicRowModel, QuestionMatrixDynamicModel } from "./question_matrixdynamic";
 import { QuestionPanelDynamicModel } from "./question_paneldynamic";
 import { QuestionSignaturePadModel } from "./question_signaturepad";
 import { SurveyModel } from "./survey";
 import { SurveyError } from "./survey-error";
+import { RegexValidator } from "./validator";
 import { Trigger } from "./trigger";
+import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 
 export interface QuestionEventMixin {
   /**
@@ -36,7 +44,7 @@ export interface PanelDynamicQuestionEventMixin {
 }
 export interface MatrixDropdownQuestionEventMixin {
   /**
-   * A Multi-Select Matrix question instance for which the event is raised.
+   * The [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) or [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) question for which the event is raised.
    */
   question: QuestionMatrixDropdownModelBase;
 }
@@ -52,6 +60,20 @@ export interface PanelEventMixin {
    */
   panel: PanelModel;
 }
+/* The events about one row of a Dynamic Matrix or a Multi-Select Matrix, or one panel of a Dynamic
+   Panel. getRecord returns that row's or panel's record as it is stored - the fields that have no
+   column or question included - as a copy, on any page, with a filter, a sort and rowsVisibleIf
+   (row.getRecord() outside an event). It reads when it is called. null for a row without a record (a
+   Multi-Select Matrix row without a value, the total row) and for a panel that is not a Dynamic
+   Panel's; {} for a Dynamic Panel's panel without one. In onMatrixRowRemoved and onDynamicPanelRemoved
+   the row or panel has left the question: options.getRecord() gives the removed record. */
+export interface RecordEventMixin {
+  getRecord: () => any;
+}
+export interface MatrixRowEventMixin extends RecordEventMixin {
+  row: MatrixDropdownRowModelBase;
+}
+export interface DynamicPanelEventMixin extends PanelEventMixin, RecordEventMixin { }
 export interface PageEventMixin {
   /**
    * A Page instance for which the event is raised.
@@ -64,7 +86,7 @@ export interface GetTitleActionsEventMixin {
    */
   actions: Array<IAction>;
   /**
-   * Obsolete. Use `options.actions` instead.
+   * @deprecated Use `options.actions` instead.
    */
   titleActions?: Array<IAction>;
 }
@@ -116,7 +138,11 @@ export interface CompletingEvent extends CompleteBaseEvent {
    */
   allow: boolean;
   /**
-   * Obsolete. Use `options.allow` instead.
+   * A notification message to display when survey results cannot be saved or after they have been saved successfully.
+   */
+  message?: string;
+  /**
+   * @deprecated Use `options.allow` instead.
    */
   allowComplete: boolean;
 }
@@ -138,19 +164,19 @@ export interface CompleteEvent extends CompleteBaseEvent {
    */
   showSaveInProgress: (text?: string) => void;
   /**
-   * Obsolete. Use `options.showSaveInProgress` instead.
+   * @deprecated Use `options.showSaveInProgress` instead.
    */
   showDataSaving: (text?: string) => void;
   /**
-   * Obsolete. Use `options.showSaveError` instead.
+   * @deprecated Use `options.showSaveError` instead.
    */
   showDataSavingError: (text?: string) => void;
   /**
-   * Obsolete. Use `options.showSaveSuccess` instead.
+   * @deprecated Use `options.showSaveSuccess` instead.
    */
   showDataSavingSuccess: (text?: string) => void;
   /**
-   * Obsolete. Use `options.clearSaveMessages` instead.
+   * @deprecated Use `options.clearSaveMessages` instead.
    */
   showDataSavingClear: (text?: string) => void;
 }
@@ -160,7 +186,7 @@ export interface ShowingPreviewEvent {
    */
   allow: boolean;
   /**
-   * Obsolete. Use `options.allow` instead.
+   * @deprecated Use `options.allow` instead.
    */
   allowShowPreview: boolean;
 }
@@ -184,7 +210,7 @@ export interface CurrentPageChangedEvent {
    */
   isNextPage: boolean;
   /**
-   * Returns `true` if the respondent is going backward, that is, `newCurrentPage` is earlier in the survey than `oldCurrentPage`.
+   * Returns `true` if the respondent is going backward, that is, `newCurrentPage` or `newCurrentQuestion` is earlier in the survey than `oldCurrentPage`  or `oldCurrentQuestion`.
    */
   isGoingBackward: boolean;
   /**
@@ -200,9 +226,22 @@ export interface CurrentPageChangedEvent {
    */
   newCurrentPage: PageModel;
   /**
-   * A page that used to be current.
+   * A page that used to be current.\
+   * In [question-per-page mode](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#questionsOnPageMode), the `oldCurrentPage` and `newCurrentPage` parameters may contain the same `PageModel` instance. This is because the survey doesn't create artificial pages to display only one question per page. If both the previous and current questions belong to the same page in the survey JSON schema, they have the same parent `PageModel` instance.
    */
   oldCurrentPage: PageModel;
+  /**
+   * The current question.\
+   * This parameter has a value only in [question-per-page mode](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#questionsOnPageMode).
+   * @since 2.0.0
+   */
+  oldCurrentQuestion?: Question;
+  /**
+   * A question that used to be current.\
+   * This parameter has a value only in [question-per-page mode](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#questionsOnPageMode).
+   * @since 2.0.0
+   */
+  newCurrentQuestion?: Question;
 }
 export interface CurrentPageChangingEvent extends CurrentPageChangedEvent {
   /**
@@ -210,11 +249,14 @@ export interface CurrentPageChangingEvent extends CurrentPageChangedEvent {
    */
   allow: boolean;
   /**
-   * Obsolete. Use `options.allow` instead.
+   * A notification message to display when the page cannot be switched.
+   */
+  message?: string;
+  /**
+   * @deprecated Use `options.allow` instead.
    */
   allowChanging: boolean;
 }
-
 export interface ValueChangeBaseEvent extends QuestionEventMixin {
   /**
    * The `name` of the question whose value is being changed. If you use the [`valueName`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#valueName) property, this parameter contains its value.
@@ -271,11 +313,11 @@ export interface ElementAddedEvent {
    */
   parent: PanelModelBase;
   /**
-   * Obsolete. Use `options.page` instead.
+   * @deprecated Use `options.page` instead.
    */
   rootPanel: any;
   /**
-   * Obsolete. Use `options.parent` instead.
+   * @deprecated Use `options.parent` instead.
    */
   parentPanel: any;
   /**
@@ -298,6 +340,20 @@ export interface QuestionRemovedEvent extends QuestionEventMixin, ElementRemoved
 export interface PanelAddedEvent extends PanelEventMixin, ElementAddedEvent { }
 export interface PanelRemovedEvent extends PanelEventMixin, ElementRemovedEvent { }
 export interface PageAddedEvent extends PageEventMixin { }
+export interface CreateRegexValidatorEvent extends QuestionEventMixin {
+  /**
+   * A validator instance for which the event is raised.
+   */
+  validator: RegexValidator;
+  /**
+   * A regular expression pattern used by the validator. You can modify this value to change the validation logic.
+   */
+  pattern: string;
+  /**
+   * Optional regular expression flags that control additional matching behavior, such as case-insensitive searching. You can modify this value. For more information about supported flags, refer to the MDN article: [Advanced searching with flags](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions#advanced_searching_with_flags).
+   */
+  flags: string;
+}
 export interface ValidateQuestionEvent extends QuestionEventMixin {
   /**
    * A question value being validated.
@@ -352,7 +408,7 @@ export interface ValidatePanelEvent extends PanelEventMixin {
 }
 export interface ErrorCustomTextEvent {
   /**
-   * A validation error type: `"required"`, `"requireoneanswer"`, `"requirenumeric"`, `"exceedsize"`, `"webrequest"`, `"webrequestempty"`, `"otherempty"`, `"uploadingfile"`, `"requiredinallrowserror"`, `"minrowcounterror"`, `"keyduplicationerror"`, or `"custom"`
+   * A validation error type: `"required"`, `"requireoneanswer"`, `"requirenumeric"`, `"exceedsize"`, `"webrequest"`, `"webrequestempty"`, `"otherempty"`, `"uploadingfile"`, `"requiredinallrowserror"`, `"minrowcounterror"`, `"keyduplicationerror"`, or `"custom"`.
    */
   name: string;
   /**
@@ -402,13 +458,13 @@ export interface GetTitleTagNameEvent {
    */
   element: Base;
   /**
-   * A heading used to render the title (`"h1"`-`"h6"`). You can change this parameter's value.
+   * An HTML tag used to render the title (`"div"`). You can change this parameter's value.
    */
   tagName: string;
 }
 export interface GetQuestionNoEvent extends QuestionEventMixin {
   /**
-   * Obsolete. Use `options.number` instead.
+   * @deprecated Use `options.number` instead.
    */
   no: string;
 }
@@ -432,11 +488,11 @@ export interface GetPanelNumberEvent extends PanelEventMixin {
 }
 export interface GetProgressTextEvent {
   /**
-   * The number of questions with input fields. [Image](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/), [HTML](https://surveyjs.io/form-library/examples/questiontype-html/), and [Expression](https://surveyjs.io/form-library/examples/questiontype-expression/) questions are not counted.
+   * The total number of questions with input fields. [Image](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/), [HTML](https://surveyjs.io/form-library/examples/questiontype-html/), and [Expression](https://surveyjs.io/form-library/examples/questiontype-expression/) questions are excluded.
    */
   questionCount: number;
   /**
-   * The number of answered questions.
+   * The number of questions that have been answered.
    */
   answeredQuestionCount: number;
   /**
@@ -444,7 +500,7 @@ export interface GetProgressTextEvent {
    */
   requiredQuestionCount: number;
   /**
-   * The number of answered questions marked as required.
+   * The number of required questions that have been answered.
    */
   requiredAnsweredQuestionCount: number;
   /**
@@ -456,15 +512,19 @@ export interface ProgressTextEvent extends GetProgressTextEvent { }
 
 export interface TextProcessingEvent {
   /**
+   * A survey element (question, panel, page, or survey) for which the event is raised.
+   */
+  element: Question | PanelModel | PageModel | SurveyModel;
+  /**
    * The name of the property that contains the text to process.
    */
   name: string;
-  /**
-   * A survey element (question, panel, page, or survey) in which the text will be rendered.
-   */
-  element: Question | PanelModel | PageModel | SurveyModel;
 }
 export interface TextMarkdownEvent extends TextProcessingEvent {
+  /**
+   * A choice item for which the event is raised. This parameter has a value only when `options.element` is a choice-based question, such as [Dropdown](https://surveyjs.io/form-library/documentation/api-reference/dropdown-menu-model) or [Checkboxes](https://surveyjs.io/form-library/documentation/api-reference/checkbox-question-model).
+   */
+  item?: ItemValue;
   /**
    * A string with Markdown content. Convert this content to HTML and assign the result to the `options.html` parameter.
    */
@@ -506,8 +566,8 @@ export interface GetResultEvent {
    *
    *     ```js
    *     {
-   *       AnswersCount: Number, // A total number of posted answers to the question
-   *       QuestionResult: Object // All unique answers to the question and their number
+   *       AnswersCount: number, // A total number of posted answers to the question
+   *       QuestionResult: object // All unique answers to the question and their number
    *     }
    *     ```
    */
@@ -517,8 +577,8 @@ export interface GetResultEvent {
    *
    *     ```js
    *     {
-   *       name: String, // A unique answer to the question
-   *       value: Number // The number of user responses with this answer
+   *       name: string, // A unique answer to the question
+   *       value: number // The number of user responses with this answer
    *     }
    *     ```
    */
@@ -540,6 +600,11 @@ export interface UploadFilesEvent extends LoadFilesEvent {
    * An array of JavaScript <a href="https://developer.mozilla.org/en-US/docs/Web/API/File" target="_blank">File</a> objects that represent files to upload.
    */
   files: Array<File>;
+  /**
+   * Indicates the origin of the uploaded files.\
+   * Possible values: `"file"`, `"camera"`, or `"signature"`.
+   */
+  sourceType?: string;
 }
 export interface OpenFileChooserEvent {
   /**
@@ -554,11 +619,11 @@ export interface OpenFileChooserEvent {
    * The type of the element passed as the `options.element` parameter.\
    * Possible values: any value returned from the [`getType()`](https://surveyjs.io/form-library/documentation/api-reference/question#getType) method.
    */
-  elementType: String;
+  elementType: string;
   /**
    * The name of the survey element property for which files are being selected.
    */
-  propertyName: String;
+  propertyName: string;
   /**
    * A choice item for which the event is raised. This parameter has a value only when the dialog window is opened to select images for an [Image Picker](https://surveyjs.io/form-library/documentation/api-reference/image-picker-question-model) question.
    */
@@ -610,6 +675,10 @@ export interface ChoicesLoadedEvent extends QuestionEventMixin {
 export interface LoadChoicesFromServerEvent extends ChoicesLoadedEvent { }
 export interface ProcessDynamicTextEvent {
   /**
+   * A survey element (question, panel, page, choice option, matrix row, column, trigger, validator, survey, etc.) for which the event is raised.
+   */
+  element: Base;
+  /**
    * The name of the value being processed (the text in curly brackets).
    */
   name: string;
@@ -618,7 +687,6 @@ export interface ProcessDynamicTextEvent {
    */
   value: any;
   isExists: boolean;
-  canProcess: boolean;
   returnDisplayValue: boolean;
 }
 export interface ProcessTextValueEvent extends ProcessDynamicTextEvent { }
@@ -635,9 +703,72 @@ export interface UpdateChoiceItemCssEvent extends QuestionEventMixin {
    */
   css: string;
 }
+/* The options of SurveyModel.onUpdateMatrixCellCss and SurveyModel.onUpdateMatrixRowCss.
+
+   What the events do: onUpdateMatrixCellCss is raised for each data cell (<td>), onUpdateMatrixRowCss
+   for each data row (<tr>) of a Dynamic Matrix or a Multi-Select Matrix (matrixdynamic, matrixdropdown).
+   A handler applies CSS classes based on the row's data, for example a red "failed" status cell or a
+   greyed-out draft row. They replace the onAfterRenderMatrixCell + DOM bookkeeping pattern: the classes
+   are part of the model and every renderer (React, Angular, Vue, vanilla JS) shows them.
+
+   When they are raised:
+   - when the matrix builds a cell or a row for display (first render, a new page, a sort, an added row);
+   - again for every cell of a row and for the row itself when that row's value changes: a new
+     matrix.value or survey.data, an edit by the respondent, or a value an expression column writes.
+   So a class computed from the row's data stays up to date. To react to state outside the survey data,
+   store that state in the row records (a field needs no column) and assign matrix.value.
+
+   Where they are not raised: header cells, the footer (totals) row, error cells, action cells (drag
+   handle, remove button, detail toggle), row-title cells of a Multi-Select Matrix, and the detail panel
+   row (use onUpdatePanelCssClasses for the detail panel). In the vertical layout (transposeData: true)
+   onUpdateMatrixCellCss is raised for the data cells, but onUpdateMatrixRowCss is not raised: a vertical
+   row shows a column, not a record.
+
+   The classes the handler receives are the cell's or row's default classes. Classes that reflect the
+   current state are added afterwards and must not be handled here: a cell's error and "answered"
+   classes, a row's expanded-detail and drag classes.
+
+   Performance note: while a handler of either event is attached, a Dynamic Matrix with local paging or
+   sorting builds new rows on a page change or a sort instead of reusing them.
+
+   The row's data: options.getRecord() (RecordEventMixin) - the row's stored record, the fields without
+   a column included, on any page and with a sort or a filter. It is null for a Multi-Select Matrix row
+   without a value. It reads when it is called, so a handler that does not need it costs nothing.
+
+   Example:
+     survey.onUpdateMatrixCellCss.add((_, options) => {
+       const record = options.getRecord() || {};
+       if (options.column.name === "status" && record.status === "failed") options.css += " status--failed";
+     });
+     survey.onUpdateMatrixRowCss.add((_, options) => {
+       const record = options.getRecord() || {};
+       if (record.isDraft) options.css += " row--draft";
+     });
+
+   `question` (from MatrixDropdownQuestionEventMixin) is the matrix the cell or row belongs to. */
+export interface UpdateMatrixRowCssEvent extends MatrixDropdownQuestionEventMixin, MatrixRowEventMixin {
+  /**
+   * The matrix row being styled or the row that contains the cell.
+   */
+  row: MatrixDropdownRowModelBase;
+  /**
+   * A space-separated string of default CSS classes for the cell or row. You can modify this string to apply custom CSS classes.
+   */
+  css: string;
+}
+export interface UpdateMatrixCellCssEvent extends UpdateMatrixRowCssEvent {
+  /**
+   * The matrix column that contains the cell.
+   */
+  column: MatrixDropdownColumn;
+  /**
+   * The question instance for the cell. Use `options.cellQuestion.value` to read the cell's value.
+   */
+  cellQuestion: Question;
+}
 export interface AfterRenderSurveyEvent extends AfterRenderElementEventMixin {
   /**
-   * Obsolete. Use the `sender` parameter instead.
+   * @deprecated Use the `sender` parameter instead.
    */
   survey: SurveyModel;
 }
@@ -663,7 +794,7 @@ export interface ChoicesLazyLoadEvent extends QuestionEventMixin {
   /**
    * A method that you should call to assign loaded items to the question. Item objects should be structured as specified in the [`choices`](https://surveyjs.io/form-library/documentation/api-reference/dropdown-menu-model#choices) property description. If their structure is different, [map their properties](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map) to bring them to the required structure.
    */
-  setItems: (items: Array<{ "value": any, "text"?: String, "imageLink"?: string, "customProperty"?: any } | string>, totalCount: number) => void;
+  setItems: (items: Array<{ "value": any, "text"?: string, "imageLink"?: string, "customProperty"?: any } | string>, totalCount: number) => void;
   /**
    * A search string used to filter choices.
    */
@@ -703,7 +834,7 @@ export interface GetChoiceDisplayValueEvent extends QuestionEventMixin {
    */
   values: Array<any>;
 }
-export interface MatrixRowAddedEvent extends MatrixDynamicQuestionEventMixin {
+export interface MatrixRowAddedEvent extends MatrixDynamicQuestionEventMixin, MatrixRowEventMixin {
   /**
    * An added matrix row.
    */
@@ -715,11 +846,11 @@ export interface MatrixBeforeRowAddedEvent extends MatrixDynamicQuestionEventMix
    */
   allow: boolean;
   /**
-   * Obsolete. Use `options.allow` instead.
+   * @deprecated Use `options.allow` instead.
    */
   canAddRow: boolean;
 }
-export interface MatrixRowRemovingEvent extends MatrixDynamicQuestionEventMixin {
+export interface MatrixRowRemovingEvent extends MatrixDynamicQuestionEventMixin, MatrixRowEventMixin {
   /**
    * A matrix row to be deleted. If you want to clear row data, set the `options.row.value` property to `undefined`.
    */
@@ -733,7 +864,7 @@ export interface MatrixRowRemovingEvent extends MatrixDynamicQuestionEventMixin 
    */
   allow: boolean;
 }
-export interface MatrixRowRemovedEvent extends MatrixDynamicQuestionEventMixin {
+export interface MatrixRowRemovedEvent extends MatrixDynamicQuestionEventMixin, MatrixRowEventMixin {
   /**
    * A deleted matrix row.
    */
@@ -743,7 +874,7 @@ export interface MatrixRowRemovedEvent extends MatrixDynamicQuestionEventMixin {
    */
   rowIndex: number;
 }
-export interface MatrixAllowRemoveRowEvent extends MatrixDynamicQuestionEventMixin {
+export interface MatrixAllowRemoveRowEvent extends MatrixDynamicQuestionEventMixin, MatrixRowEventMixin {
   /**
    * A matrix row for which the event is raised.
    */
@@ -757,7 +888,7 @@ export interface MatrixAllowRemoveRowEvent extends MatrixDynamicQuestionEventMix
    */
   allow: boolean;
 }
-export interface MatrixDetailPanelVisibleChangedEvent extends MatrixDropdownQuestionEventMixin {
+export interface MatrixDetailPanelVisibleChangedEvent extends MatrixDropdownQuestionEventMixin, MatrixRowEventMixin {
   /**
    * A matrix row to which the detail section belongs.
    */
@@ -776,7 +907,7 @@ export interface MatrixDetailPanelVisibleChangedEvent extends MatrixDropdownQues
   visible: boolean;
 }
 
-export interface MatrixCellCreatingBaseEvent extends MatrixDropdownQuestionEventMixin {
+export interface MatrixCellCreatingBaseEvent extends MatrixDropdownQuestionEventMixin, MatrixRowEventMixin {
   /**
    * A [matrix column](https://surveyjs.io/form-library/documentation/api-reference/multi-select-matrix-column-values) to which the cell belongs.
    */
@@ -811,7 +942,7 @@ export interface MatrixCellCreatedEvent extends MatrixCellCreatingBaseEvent {
    */
   cellQuestion: Question;
 }
-export interface MatrixAfterCellRenderEvent extends QuestionEventMixin, AfterRenderElementEventMixin {
+export interface MatrixAfterCellRenderEvent extends QuestionEventMixin, AfterRenderElementEventMixin, MatrixRowEventMixin {
   /**
    * A matrix cell for which the event is raised.
    */
@@ -830,7 +961,7 @@ export interface MatrixAfterCellRenderEvent extends QuestionEventMixin, AfterRen
   column: MatrixDropdownColumn | MatrixDropdownCell;
 }
 
-export interface MatrixCellValueBaseEvent extends MatrixDropdownQuestionEventMixin {
+export interface MatrixCellValueBaseEvent extends MatrixDropdownQuestionEventMixin, MatrixRowEventMixin {
   /**
    * A matrix row to which the cell belongs.
    */
@@ -858,7 +989,7 @@ export interface MatrixCellValueBaseEvent extends MatrixDropdownQuestionEventMix
 
 }
 
-export interface MatrixCellValueChangedEvent extends MatrixCellValueBaseEvent { }
+export interface MatrixCellValueChangedEvent extends MatrixCellValueChangingEvent { }
 export interface MatrixCellValueChangingEvent extends MatrixCellValueBaseEvent {
   /**
    * A previous cell value.
@@ -871,7 +1002,7 @@ export interface MatrixCellValidateEvent extends MatrixCellValueBaseEvent {
    */
   error?: string;
 }
-export interface DynamicPanelModifiedEvent extends PanelDynamicQuestionEventMixin, PanelEventMixin {
+export interface DynamicPanelModifiedEvent extends PanelDynamicQuestionEventMixin, DynamicPanelEventMixin {
   /**
    * The panel's index within Dynamic Panel.
    */
@@ -883,13 +1014,30 @@ export interface DynamicPanelRemovingEvent extends DynamicPanelModifiedEvent {
    */
   allow: boolean;
 }
+export interface DataSourceErrorEvent extends QuestionEventMixin {
+  /**
+   * The operation that failed:
+   *
+   *   - `"read"` &mdash; A read failed, or SurveyJS could not apply a record filter.
+   *   - `"insert"`, `"update"`, or `"remove"` &mdash; A record write failed or was refused.
+   *   - `"reorder"` &mdash; An attempt to reorder Dynamic Matrix rows was refused.
+   *   - `"count"` &mdash; An attempt to change `rowCount` or `panelCount` from code was refused.
+   * @since 3.3.1
+   */
+  operation: DataSourceErrorOperation;
+  /**
+   * The error thrown by the data source or the reason its promise was rejected.
+   * @since 3.3.1
+   */
+  error: any;
+}
 export interface TimerPanelInfoTextEvent {
   /**
    * the timer panel info text
    */
   text: string;
 }
-export interface DynamicPanelItemValueChangedEvent extends PanelDynamicQuestionEventMixin {
+export interface DynamicPanelValueChangedEvent extends PanelDynamicQuestionEventMixin, DynamicPanelEventMixin {
   /**
    * The panel's data object that includes all item values.
    */
@@ -899,10 +1047,6 @@ export interface DynamicPanelItemValueChangedEvent extends PanelDynamicQuestionE
    */
   panelIndex: number;
   /**
-   * The item's new value.
-   */
-  value: any;
-  /**
    * The item's name.
    */
   name: string;
@@ -910,8 +1054,21 @@ export interface DynamicPanelItemValueChangedEvent extends PanelDynamicQuestionE
    * A panel that nests the item with a changed value.
    */
   panel: PanelModel;
+  /**
+   * The item's new value.
+   */
+  value: any;
 }
-export interface DynamicPanelCurrentIndexChangedEvent extends PanelDynamicQuestionEventMixin {
+export interface DynamicPanelValueChangingEvent extends DynamicPanelValueChangedEvent {
+  /**
+   * The item's old value.
+   */
+  oldValue: any;
+}
+
+export interface DynamicPanelItemValueChangedEvent extends DynamicPanelValueChangedEvent {
+}
+export interface DynamicPanelCurrentIndexChangedEvent extends PanelDynamicQuestionEventMixin, DynamicPanelEventMixin {
   /**
    * A panel for which the event is raised.
    */
@@ -933,11 +1090,11 @@ export interface IsAnswerCorrectEvent extends QuestionEventMixin {
    */
   result: boolean;
   /**
-   * Obsolete. Use `options.correctAnswerCount` instead.
+   * @deprecated Use `options.correctAnswerCount` instead.
    */
   correctAnswers?: number;
   /**
-   * Obsolete. Use `options.incorrectAnswerCount` instead.
+   * @deprecated Use `options.incorrectAnswerCount` instead.
    */
   incorrectAnswers?: number;
 }
@@ -982,13 +1139,38 @@ export interface DragDropAllowEvent {
   allow: boolean;
   allowDropNextToAnother?: boolean;
   /**
-   * Obsolete. Use `options.draggedElement` instead.
+   * @deprecated Use `options.toElement` instead.
    */
   target: IElement;
   /**
-   * Obsolete. Use `options.toElement` instead.
+   * @deprecated Use `options.draggedElement` instead.
    */
   source: IElement;
+}
+export interface MatrixRowDragOverEvent extends MatrixRowEventMixin {
+  row: MatrixDynamicRowModel;
+  fromMatrix: QuestionMatrixDynamicModel;
+  toMatrix: QuestionMatrixDynamicModel;
+  allow: boolean;
+}
+export interface ExpressionRunningEvent {
+  /**
+   * A survey element (question, panel, page, choice option, matrix row, column, trigger, validator, survey, etc.) for which the event is raised.
+   */
+  element: Base;
+  /**
+   * The name of the survey element property that contains the expression (for example, `visibleIf`).
+   */
+  propertyName: string;
+  /**
+   * The expression being evaluated.\
+   * You can modify this value to substitute a different expression for evaluation. The original expression property remains unchanged.
+   */
+  expression: string;
+  /**
+   * A Boolean property that you can set to `false` if you want to cancel the expression eveluation.
+   */
+  allow: boolean;
 }
 export interface ScrollingElementToTopEvent {
   /**
@@ -1000,15 +1182,15 @@ export interface ScrollingElementToTopEvent {
    */
   elementId: string;
   /**
-   * Obsolete. Use `options.allow` instead.
+   * @deprecated Use `options.allow` instead.
    */
   cancel?: boolean;
   /**
-   * Obsolete. Use `options.element` instead.
+   * @deprecated Use `options.element` instead.
    */
   question?: Question;
   /**
-   * Obsolete. Use `options.element` instead.
+   * @deprecated Use `options.element` instead.
    */
   page?: PageModel;
 }
@@ -1027,7 +1209,7 @@ export interface GetPanelFooterActionsEvent extends GetActionsEventMixin, PanelE
    */
   question?: QuestionPanelDynamicModel;
 }
-export interface GetMatrixRowActionsEvent extends QuestionEventMixin, GetActionsEventMixin {
+export interface GetMatrixRowActionsEvent extends QuestionEventMixin, GetActionsEventMixin, MatrixRowEventMixin {
   /**
    * A matrix row for which the event is raised.
    */
@@ -1038,6 +1220,19 @@ export interface ElementContentVisibilityChangedEvent {
    * A survey element that was expanded or collapsed.
    */
   element: ISurveyElement;
+}
+export interface UIStateChangedEvent {
+  /**
+   * A survey element whose state change triggered the event.
+   */
+  element?: ISurveyElement;
+  /**
+   * The name of the UI state property that changed.
+   * @since 2.4.0
+   */
+  // MERGE(V3): keep the `"shown"` member; master (V2) ends this union with `"passed"`. Keep V3 on merge.
+  // Keep the `"filter"` member on merge too.
+  changedProperty: "collapsed" | "activeElementName" | "activePanelIndex" | "shown" | "filter";
 }
 export interface GetQuestionDisplayValueEvent extends QuestionEventMixin {
   /**
@@ -1050,6 +1245,12 @@ export interface GetExpressionDisplayValueEvent extends GetQuestionDisplayValueE
    * An expression value.
    */
   value: any;
+}
+export interface CheckSingleInputPerPageModeEvent extends QuestionEventMixin {
+  enabled: boolean;
+}
+export interface GetLoopQuestionsEvent extends QuestionEventMixin {
+  nestedQuestions: Array<Question>;
 }
 
 export interface MultipleTextItemAddedEvent extends QuestionEventMixin {
@@ -1124,4 +1325,18 @@ export interface ResizeEvent {
    * The current survey height in pixels.
    */
   height: number;
+}
+export interface CreateCustomChoiceItemEvent {
+  /**
+   * A question for which the event is raised.
+   */
+  question: QuestionSelectBase;
+  /**
+   * A custom choice item. To access its value and display text, use the `options.item.value` and `options.item.text` properties.
+   */
+  item: ItemValue;
+  /**
+   * A Boolean property that you can set to `false` if you want to prevent the item from being added.
+   */
+  allow: boolean;
 }

@@ -3,14 +3,30 @@ import { registerMarkupTests } from "./helper";
 
 registerMarkupTests(
   [{
-    name: "Test paneldynamic with old navigation (progressTop) markup",
+    name: "Test paneldynamic without panels markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "progressTop",
+          panelCount: 0,
+          noEntriesText: "No entries yet.",
+          templateElements: [{ type: "text", name: "q1" }]
+        },
+      ]
+    },
+    snapshot: "paneldynamic-no-panels",
+  },
+  {
+    name: "Test paneldynamic with old navigation (progressTop) markup",
+    json: {
+      elements: [
+        {
+          type: "paneldynamic",
+          name: "pd",
+          titleLocation: "hidden",
+          displayMode: "carousel",
           panelCount: 2,
         },
       ]
@@ -21,12 +37,12 @@ registerMarkupTests(
   {
     name: "Test paneldynamic (progressTop) markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "progressTop",
+          displayMode: "carousel",
           panelCount: 2,
         },
       ]
@@ -37,7 +53,7 @@ registerMarkupTests(
   {
     name: "Test paneldynamic with old navigation (progressBottom) markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
@@ -53,13 +69,32 @@ registerMarkupTests(
   {
     name: "Test paneldynamic (progressBottom) markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "progressBottom",
+          displayMode: "carousel",
+          progressBarLocation: "bottom",
           panelCount: 2,
+        },
+      ]
+    },
+    snapshot: "paneldynamic-progress-bottom",
+
+  },
+  {
+    name: "Test paneldynamic (progressBottom) markup with pageSize and one page",
+    json: {
+      elements: [
+        {
+          type: "paneldynamic",
+          name: "pd",
+          titleLocation: "hidden",
+          displayMode: "carousel",
+          progressBarLocation: "bottom",
+          panelCount: 2,
+          pageSize: 10,
         },
       ]
     },
@@ -69,12 +104,12 @@ registerMarkupTests(
   {
     name: "Test paneldynamic with old navigation (list) markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "list",
+          displayMode: "list",
           panelCount: 2,
         },
       ]
@@ -85,12 +120,12 @@ registerMarkupTests(
   {
     name: "Test paneldynamic (list) #1 markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "list",
+          displayMode: "list",
           panelCount: 2,
         },
       ]
@@ -101,12 +136,12 @@ registerMarkupTests(
   {
     name: "Test paneldynamic (list) #2 markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "list",
+          displayMode: "list",
           templateElements: [
             {
               "type": "text",
@@ -128,13 +163,13 @@ registerMarkupTests(
   {
     name: "Test paneldynamic (list) #3 markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "list",
-          panelRemoveButtonLocation: "right",
+          displayMode: "list",
+          removePanelButtonLocation: "right",
           templateElements: [
             {
               "type": "text",
@@ -153,7 +188,7 @@ registerMarkupTests(
   {
     name: "Test paneldynamic do not render empty footer (do not allow add) markup",
     json: {
-      questions: [
+      elements: [
         {
           "type": "paneldynamic",
           "name": "question1",
@@ -177,9 +212,36 @@ registerMarkupTests(
     before: () => { },
   },
   {
+    name: "Test paneldynamic do not render empty footer (do not allow add) markup with pageSize and one page",
+    json: {
+      elements: [
+        {
+          "type": "paneldynamic",
+          "name": "question1",
+          "titleLocation": "hidden",
+          "templateElements": [
+            {
+              "type": "text",
+              "titleLocation": "hidden",
+              "name": "question2"
+            }
+          ],
+          "allowAddPanel": false,
+          "panelCount": 1,
+          "pageSize": 10
+        },
+      ]
+    },
+    event: "onAfterRenderPage",
+    snapshot: "paneldynamic-no-footer-1",
+    removeIds: true,
+    excludePlatform: "Vue",
+    before: () => { },
+  },
+  {
     name: "Test paneldynamic do not render empty footer (max panels reached) markup",
     json: {
-      questions: [
+      elements: [
         {
           "type": "paneldynamic",
           "name": "question1",
@@ -205,12 +267,12 @@ registerMarkupTests(
   }, {
     name: "Test paneldynamic (tab) markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "tab",
+          displayMode: "tab",
           panelCount: 2,
         },
       ]
@@ -225,12 +287,12 @@ registerMarkupTests(
   }, {
     name: "Test paneldynamic (tab) tabAlign right markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "tab",
+          displayMode: "tab",
           tabAlign: "right",
           panelCount: 2,
         },
@@ -246,12 +308,12 @@ registerMarkupTests(
   }, {
     name: "Test paneldynamic (tab) tabAlign left markup",
     json: {
-      questions: [
+      elements: [
         {
           type: "paneldynamic",
           name: "pd",
           titleLocation: "hidden",
-          renderMode: "tab",
+          displayMode: "tab",
           tabAlign: "left",
           panelCount: 2,
         },
@@ -264,6 +326,53 @@ registerMarkupTests(
       AdaptiveActionContainer["ContainerID"] = 1;
 
     },
+  }, {
+    name: "paneldynamic with visible pager",
+    json: {
+      elements: [
+        {
+          type: "paneldynamic",
+          name: "pd",
+          titleLocation: "hidden",
+          templateElements: [
+            {
+              type: "text",
+              titleLocation: "hidden",
+              name: "q1"
+            }
+          ],
+          panelCount: 5,
+          pageSize: 2,
+        },
+      ]
+    },
+    snapshot: "paneldynamic-pager",
+    removeIds: true,
+    isCorrectEvent: (options) => {
+      return options.question.name == "pd";
+    }
+  },
+  {
+    name: "Test paneldynamic markup while its data source reads the first page",
+    json: { elements: [{ type: "paneldynamic", name: "pd", titleLocation: "hidden", panelCount: 0, templateElements: [{ type: "text", name: "q1" }] }] },
+    initSurvey: survey => {
+      (<any>survey.getQuestionByName("pd")).dataSource = { read: () => new Promise(() => { }) };
+    },
+    snapshot: "paneldynamic-data-loading",
+    isCorrectEvent: (options) => {
+      return options.question.name == "pd";
+    }
+  },
+  {
+    name: "Test paneldynamic markup with a data source that has answered",
+    json: { elements: [{ type: "paneldynamic", name: "pd", titleLocation: "hidden", panelCount: 0, templateElements: [{ type: "text", name: "q1" }] }] },
+    initSurvey: survey => {
+      (<any>survey.getQuestionByName("pd")).dataSource = { read: () => [{ q1: "a" }] };
+    },
+    snapshot: "paneldynamic-data-loaded",
+    isCorrectEvent: (options) => {
+      return options.question.name == "pd";
+    }
   }
   ]
 );

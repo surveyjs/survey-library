@@ -1,7 +1,7 @@
 import { Base, ComputedUpdater } from "./base";
 import { SurveyModel } from "./survey";
 import { LocalizableString } from "./localizablestring";
-import { property } from "./jsonobject";
+import { property } from "./decorators";
 import { DomDocumentHelper } from "./global_variables_utils";
 
 /**
@@ -13,7 +13,6 @@ export class PopupSurveyModel extends Base {
   surveyValue: SurveyModel;
   windowElement: HTMLDivElement;
 
-  templateValue: string;
   expandedChangedCallback: () => void;
   showingChangedCallback: () => void;
 
@@ -29,18 +28,29 @@ export class PopupSurveyModel extends Base {
     this.survey.onComplete.add((survey, options) => {
       this.onSurveyComplete();
     });
-    this.registerPropertyChangedHandlers(["isShowing"], () => {
-      if (!!this.showingChangedCallback) this.showingChangedCallback();
-    });
-    this.registerPropertyChangedHandlers(["isExpanded"], () => {
-      this.onExpandedChanged();
-    });
     this.width = <any>new ComputedUpdater<string>(() => this.survey.width);
     this.width = this.survey.width;
     this.updateCss();
-    this.onCreating();
   }
-  protected onCreating(): void { }
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "isShowing") {
+      const callback = this.showingChangedCallback;
+      callback && callback();
+    }
+    if (name === "isExpanded") {
+      if (!!this.isFullScreen && !newValue) {
+        this.isFullScreen = false;
+      }
+      this.onExpandedChanged();
+    }
+    if (name === "isFullScreen") {
+      if (newValue && !this.isExpanded) {
+        this.isExpanded = true;
+      }
+      this.setCssRoot();
+    }
+  }
   public getType(): string {
     return "popupsurvey";
   }
@@ -56,6 +66,8 @@ export class PopupSurveyModel extends Base {
    * Default value: 0 (the window is closed immediately)
    *
    * Set this property to a negative value (for instance, -1) to keep the pop-up window open without a time limit.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/popup-survey/ (linkStyle))
    */
   public closeOnCompleteTimeout: number = 0;
   /**
@@ -63,23 +75,9 @@ export class PopupSurveyModel extends Base {
    *
    * You can set this property to `true` or `false` to control visibility of the pop-up survey. Alternatively, you can use the [`show()`](#show) and [`hide()`](#hide) methods.
    */
-  public get isShowing(): boolean {
-    return this.getPropertyValue("isShowing", false);
-  }
-  public set isShowing(val: boolean) {
-    this.setPropertyValue("isShowing", val);
-  }
+  @property({ defaultValue: false }) isShowing: boolean;
 
-  public get isFullScreen(): boolean {
-    return this.getPropertyValue("isFullScreen", false);
-  }
-  public set isFullScreen(val: boolean) {
-    if (!this.isExpanded && !!val) {
-      this.isExpanded = true;
-    }
-    this.setPropertyValue("isFullScreen", val);
-    this.setCssRoot();
-  }
+  @property({ defaultValue: false }) isFullScreen: boolean;
   /**
    * Shows the pop-up survey. The survey may appear [expanded or collapsed](#isExpanded).
    *
@@ -106,17 +104,11 @@ export class PopupSurveyModel extends Base {
   /**
    * Indicates whether the pop-up window is expanded or collapsed.
    *
+   * [View Demo](https://surveyjs.io/form-library/examples/popup-survey/ (linkStyle))
+   *
    * You can set this property to `true` or `false` to control the expand state of the pop-up survey. Alternatively, you can use the [`expand()`](#expand) and [`collapse()`](#collapse) methods.
    */
-  public get isExpanded(): boolean {
-    return this.getPropertyValue("isExpanded", false);
-  }
-  public set isExpanded(val: boolean) {
-    if (!!this.isFullScreen && !val) {
-      this.isFullScreen = false;
-    }
-    this.setPropertyValue("isExpanded", val);
-  }
+  @property({ defaultValue: false }) isExpanded: boolean;
   public get isCollapsed(): boolean {
     return !this.isExpanded;
   }
@@ -169,28 +161,20 @@ export class PopupSurveyModel extends Base {
    *
    * Default value: `false`
    *
+   * [View Demo](https://surveyjs.io/form-library/examples/popup-survey/ (linkStyle))
+   *
    * If you allow users to close the pop-up window, make sure to implement a UI element that opens it. This element should call the [`show()`](#show) method or enable the [`isShowing`](#isShowing) property.
    * @see expand
    * @see collapse
    * @see hide
    */
-  public get allowClose(): boolean {
-    return this.getPropertyValue("allowClose", false);
-  }
-  public set allowClose(val: boolean) {
-    this.setPropertyValue("allowClose", val);
-  }
+  @property({ defaultValue: false }) allowClose: boolean;
   /**
    * Specifies whether to display a button that allows respondents to show the pop-up survey in full screen mode.
    *
    * Default value: `false`
    */
-  public get allowFullScreen(): boolean {
-    return this.getPropertyValue("allowFullScreen", false);
-  }
-  public set allowFullScreen(val: boolean) {
-    this.setPropertyValue("allowFullScreen", val);
-  }
+  @property({ defaultValue: false }) allowFullScreen: boolean;
   public get css(): any {
     return this.survey.css;
   }
@@ -234,6 +218,14 @@ export class PopupSurveyModel extends Base {
     if (width && !isNaN(width)) width = width + "px";
     return width;
   }
+  public get renderedStyle(): { [index: string]: string } {
+    const style: { [index: string]: string } = this.survey.themeVariables;
+    if (!!this.renderedWidth) {
+      style.width = this.renderedWidth;
+      style.maxWidth = this.renderedWidth;
+    }
+    return style;
+  }
   @property() width: string;
 
   private updateCss() {
@@ -256,9 +248,9 @@ export class PopupSurveyModel extends Base {
   private setCssRoot() {
     const cssWindow = this.css.window;
     if (this.isFullScreen) {
-      this.setPropertyValue("cssRoot", cssWindow.root + " " + cssWindow.rootFullScreenMode);
+      this.setPropertyValue("cssRoot", cssWindow.root + " " + this.css.rootTheme + " " + cssWindow.rootFullScreenMode);
     } else {
-      this.setPropertyValue("cssRoot", cssWindow.root);
+      this.setPropertyValue("cssRoot", cssWindow.root + " " + this.css.rootTheme);
     }
   }
   private updateCssButton() {
@@ -292,6 +284,6 @@ export class PopupSurveyModel extends Base {
   }
 }
 /**
- * Obsolete. Please use PopupSurvey
+ * @deprecated Use `PopupSurveyModel` instead.
  */
 export class SurveyWindowModel extends PopupSurveyModel { }

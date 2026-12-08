@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Base, Question, PageModel, SurveyError, Helpers, doKey2ClickUp, SurveyModel, doKey2ClickBlur, doKey2ClickDown, IAttachKey2clickOptions, SvgRegistry, addIconsToThemeSet } from "survey-core";
+import { Base, Question, PageModel, SurveyError, Helpers, SurveyModel, SvgRegistry, addIconsToThemeSet } from "survey-core";
 import { SurveyPage } from "./page";
 import { ISurveyCreator } from "./reactquestion";
 import { SurveyElementBase } from "./reactquestion_element";
@@ -12,11 +12,11 @@ import { ComponentsContainer } from "./components/components-container";
 import { SvgBundleComponent } from "./svgbundle";
 import { PopupModal } from "./components/popup/popup-modal";
 
-import { icons as iconsV1 } from "survey-core/icons/iconsV1";
 import { icons as iconsV2 } from "survey-core/icons/iconsV2";
-addIconsToThemeSet("v1", iconsV1);
+import { Scroll } from "./components/scroll";
 addIconsToThemeSet("v2", iconsV2);
-SvgRegistry.registerIcons(iconsV1);
+SvgRegistry.registerIcons(iconsV2);
+
 export class Survey extends SurveyElementBase<any, any>
   implements ISurveyCreator {
   private previousJSON = {};
@@ -41,7 +41,7 @@ export class Survey extends SurveyElementBase<any, any>
   private onSurveyUpdated() {
     if (!!this.survey) {
       const el = this.rootRef.current;
-      if (!!el) this.survey.afterRenderSurvey(el);
+      if (!!el)this.survey.afterRenderSurvey(el);
       this.survey.startTimerFromUI();
       this.setSurveyEvents();
     }
@@ -73,7 +73,7 @@ export class Survey extends SurveyElementBase<any, any>
       this.survey.renderCallback = undefined as any;
       this.survey.onPartialSend.clear();
       this.survey.stopTimer();
-      this.survey.destroyResizeObserver();
+      this.survey.beforeDestroySurveyElement();
     }
   }
   componentWillUnmount() {
@@ -107,22 +107,26 @@ export class Survey extends SurveyElementBase<any, any>
     const cssClasses = this.rootNodeClassName ? this.rootNodeClassName + " " + rootCss : rootCss;
 
     return (
-      <div id={this.rootNodeId} ref={this.rootRef} className={cssClasses} style={this.survey.themeVariables} lang={this.survey.locale || "en"} dir={this.survey.localeDir}>
-        {this.survey.needRenderIcons ? <SvgBundleComponent></SvgBundleComponent> : null}
-        {<PopupModal></PopupModal>}
-        <div className={this.survey.wrapperFormCss}>
-          {backgroundImage}
-          <form onSubmit={onSubmit}>
-            {customHeader}
-            <div className={this.css.container}>
-              {header}
-              <ComponentsContainer survey={this.survey} container={"header"} needRenderWrapper={false}></ComponentsContainer>
-              {renderResult}
-              <ComponentsContainer survey={this.survey} container={"footer"} needRenderWrapper={false}></ComponentsContainer>
-            </div>
-          </form>
-          <NotifierComponent notifier={this.survey.notifier} ></NotifierComponent>
-        </div>
+      <div id={this.rootNodeId} ref={this.rootRef} className={cssClasses} style={this.survey.themeVariables} lang={this.survey.rootLang} dir={this.survey.localeDir}>
+        <Scroll disabled={this.survey.rootScrollDisabled}>
+          {this.survey.needRenderIcons ? <SvgBundleComponent></SvgBundleComponent> : null}
+          {<PopupModal></PopupModal>}
+          <div className={this.survey.wrapperFormCss}>
+            {backgroundImage}
+            <form onSubmit={onSubmit}>
+              <Scroll disabled={this.survey.formScrollDisabled}>
+                {customHeader}
+                <div className={this.css.container}>
+                  {header}
+                  <ComponentsContainer survey={this.survey} container={"header"} needRenderWrapper={false}></ComponentsContainer>
+                  {renderResult}
+                  <ComponentsContainer survey={this.survey} container={"footer"} needRenderWrapper={false}></ComponentsContainer>
+                </div>
+              </Scroll>
+            </form>
+            <NotifierComponent notifier={this.survey.notifier} ></NotifierComponent>
+          </div>
+        </Scroll>
       </div>
     );
   }
@@ -174,7 +178,7 @@ export class Survey extends SurveyElementBase<any, any>
       style.maxWidth = this.survey.renderedWidth;
     }
     return (
-      <div className={this.survey.bodyContainerCss}>
+      <div key={this.key} className={this.survey.bodyContainerCss}>
         <ComponentsContainer survey={this.survey} container={"left"}></ComponentsContainer>
         <div className="sv-components-column sv-components-column--expandable">
           <ComponentsContainer survey={this.survey} container={"center"}></ComponentsContainer>
@@ -194,13 +198,14 @@ export class Survey extends SurveyElementBase<any, any>
     );
   }
   protected renderPage(page: PageModel): React.JSX.Element {
-    return (
-      <SurveyPage
-        survey={this.survey}
-        page={page}
-        css={this.css}
-        creator={this}
-      />
+    return ReactElementFactory.Instance.createElement(
+      this.survey.pageComponent || "sv-page",
+      {
+        survey: this.survey,
+        page: page,
+        css: this.css,
+        creator: this,
+      }
     );
   }
   protected renderEmptySurvey(): React.JSX.Element {
@@ -258,18 +263,15 @@ export class Survey extends SurveyElementBase<any, any>
       }
     }
   }
-
+  private key = 0;
   protected setSurveyEvents() {
-    var self = this;
-
-    this.survey.renderCallback = function () {
-      var counter =
-        !!self.state && !!self.state.modelChanged ? self.state.modelChanged : 0;
-      self.setState({ modelChanged: counter + 1 });
+    this.survey.renderCallback = () => {
+      this.key++;
+      this.forceUpdate();
     };
     this.survey.onPartialSend.add((sender) => {
-      if (!!self.state) {
-        self.setState(self.state);
+      if (!!this.state) {
+        this.setState(this.state);
       }
     });
   }
@@ -303,24 +305,3 @@ export class Survey extends SurveyElementBase<any, any>
 ReactElementFactory.Instance.registerElement("survey", (props) => {
   return React.createElement(Survey, props);
 });
-
-export function attachKey2click(element: React.JSX.Element, viewModel?: any, options: IAttachKey2clickOptions = { processEsc: true, disableTabStop: false }): React.JSX.Element {
-  if ((!!viewModel && viewModel.disableTabStop) || (!!options && options.disableTabStop)) {
-    return React.cloneElement(element, { tabIndex: -1 });
-  }
-  options = { ...options };
-  return React.cloneElement(
-    element,
-    {
-      tabIndex: 0,
-      onKeyUp: (evt: KeyboardEvent) => {
-        evt.preventDefault();
-        evt.stopPropagation();
-        doKey2ClickUp(evt, options);
-        return false;
-      },
-      onKeyDown: (evt: any) => doKey2ClickDown(evt, options),
-      onBlur: (evt: any) => doKey2ClickBlur(evt),
-    }
-  );
-}

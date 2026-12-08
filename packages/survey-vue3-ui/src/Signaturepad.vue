@@ -1,5 +1,20 @@
 <template>
   <div
+    v-if="question.isViewMode && !question.value"
+    :id="question.inputId"
+    :class="question.viewModeCssClass"
+    ref="root"
+  >{{ question.viewDisplayText }}</div>
+  <img
+    v-else-if="question.isViewMode"
+    :id="question.inputId"
+    :class="question.viewModeCssClass"
+    :src="question.value"
+    alt=""
+    ref="root"
+  />
+  <div
+    v-else
     :class="question.cssClasses.root"
     ref="root"
     v-bind:style="{
@@ -18,6 +33,7 @@
     <div>
       <img
         v-if="question.backgroundImage"
+        role="presentation"
         :class="question.cssClasses.backgroundImage"
         :src="question.backgroundImage"
         v-bind:style="{
@@ -30,29 +46,7 @@
         @blur="question.onBlur"
       ></canvas>
     </div>
-    <div
-      :class="question.cssClasses.controls"
-      v-if="question.canShowClearButton"
-    >
-      <button
-        type="button"
-        :class="question.cssClasses.clearButton"
-        :title="question.clearButtonCaption"
-        v-on:click="
-          () => {
-            question.clearValue(true);
-          }
-        "
-      >
-        <span v-if="!question.cssClasses.clearButtonIconId">✖</span>
-        <SvComponent
-          :is="'sv-svg-icon'"
-          v-if="question.cssClasses.clearButtonIconId"
-          :iconName="question.cssClasses.clearButtonIconId"
-          :size="'auto'"
-        ></SvComponent>
-      </button>
-    </div>
+    <SvComponent :is="'sv-action-bar'" :model="question.toolbar"></SvComponent>
     <div
       :class="question.cssClasses.loadingIndicator"
       v-if="question.showLoadingIndicator"

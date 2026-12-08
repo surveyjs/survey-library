@@ -1,48 +1,41 @@
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, Input, NgZone, ViewChild, ViewContainerRef } from "@angular/core";
+import { ChangeDetectorRef, Component, ElementRef, Inject, Input, Optional, ViewChild, ViewContainerRef } from "@angular/core";
 import { IElement, QuestionRowModel } from "survey-core";
 import { BaseAngular } from "./base-angular";
+import { COMPONENT_DEPTH, SurveyBaseProviders } from "./component-depth";
 @Component({
+  providers: SurveyBaseProviders,
   selector: "sv-ng-row",
   templateUrl: "./row.component.html",
   styleUrls: ["./hide-host.scss"]
 })
-export class RowComponent extends BaseAngular<QuestionRowModel> implements AfterViewInit {
+export class RowComponent extends BaseAngular<QuestionRowModel> {
   @Input() row!: QuestionRowModel;
   @ViewChild("container", { read: ElementRef }) container?: ElementRef<HTMLDivElement>;
-  constructor(cdr: ChangeDetectorRef, vcr: ViewContainerRef, private ngZone: NgZone) {
-    super(cdr, vcr);
+  constructor(cdr: ChangeDetectorRef, vcr: ViewContainerRef, @Optional() @Inject(COMPONENT_DEPTH) depth?: number | null) {
+    super(cdr, vcr, depth);
   }
-
   protected getModel(): QuestionRowModel {
     return this.row;
   }
   trackElementBy (index: number, element: IElement): string {
     return element.name + index;
   }
-  public ngAfterViewInit(): void {
+  protected override afterViewInit(): void {
     const el = this.container?.nativeElement;
     if (!!el) {
       this.row.setRootElement(el);
-      if(!this.row.isNeedRender) {
-        this.ngZone.runOutsideAngular(() => {
-          setTimeout(() => {
-            this.row.startLazyRendering(el);
-          }, 10);
-        });
-      }
     }
   }
   protected override onModelChanged(): void {
     super.onModelChanged();
-    if(!this.previousModel) {
+    if (!this.previousModel) {
       return;
     } else {
       this.previousModel.setRootElement(undefined);
-      if(this.container?.nativeElement) {
+      this.row.isNeedRender = this.previousModel.isNeedRender;
+      if (this.container?.nativeElement) {
         this.row.setRootElement(this.container.nativeElement);
       }
-      this.row.isNeedRender = this.previousModel.isNeedRender;
-      this.stopLazyRendering();
     }
   }
   private stopLazyRendering() {
@@ -51,7 +44,9 @@ export class RowComponent extends BaseAngular<QuestionRowModel> implements After
   }
   public override ngOnDestroy(): void {
     super.ngOnDestroy();
-    this.row.setRootElement(undefined);
-    this.stopLazyRendering();
+    if (!this.isBaseElementSubsribed(this.row)) {
+      this.row.setRootElement(undefined);
+      this.stopLazyRendering();
+    }
   }
 }

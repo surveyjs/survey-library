@@ -1,9 +1,10 @@
-import React from "react";
+import * as React from "react";
 import { SurveyElement, SurveyElementCore, doKey2ClickUp } from "survey-core";
 import { TitleActions } from "./title-actions";
 import { SvgIcon } from "../svg-icon/svg-icon";
+import { SurveyElementBase } from "../../reactquestion_element";
 
-export class TitleElement extends React.Component<any, any> {
+export class TitleElement extends SurveyElementBase<any, any> {
   constructor(props: any) {
     super(props);
   }
@@ -11,16 +12,15 @@ export class TitleElement extends React.Component<any, any> {
     return this.props.element;
   }
   renderTitleExpandableSvg() {
-    if (!this.element.getCssTitleExpandableSvg()) return null;
-    let iconName = this.element.isExpanded ? "icon-collapse-16x16" : "icon-expand-16x16";
+    if (!this.element.showTitleExpandableSvg) return null;
 
-    return <SvgIcon
+    return <span className={this.element.getCssTitleExpandableSvgContainer()}><SvgIcon
       className={this.element.getCssTitleExpandableSvg()}
-      iconName={iconName}
+      iconName={this.element.titleExpandableSvgIconName}
       size={"auto"}
-    ></SvgIcon>;
+    ></SvgIcon></span>;
   }
-  render(): React.JSX.Element | any {
+  renderElement(): React.JSX.Element | any {
     const element = this.element;
     if (!element || !element.hasTitle) return null;
     const ariaLabel = element.titleAriaLabel || undefined;
@@ -31,6 +31,7 @@ export class TitleElement extends React.Component<any, any> {
       <TitleActions
         element={element}
         cssClasses={element.cssClasses}
+        renderActions={this.props.renderActions}
       ></TitleActions>
     );
 

@@ -34,11 +34,10 @@ export class SurveyQuestionMatrix extends SurveyQuestionElementBase {
 
   protected renderElement(): React.JSX.Element {
     var cssClasses = this.question.cssClasses;
-    var rowsTH = this.question.hasRows ? <td /> : null;
+    var rowsTH = this.question.hasRows ? <td className={this.question.emptyCellCss}/> : null;
     var headers: Array<React.JSX.Element> = [];
     for (var i = 0; i < this.question.visibleColumns.length; i++) {
       var column = this.question.visibleColumns[i];
-      var key = "column" + i;
       var columText = this.renderLocString(column.locText);
       const style: any = {};
       if (!!this.question.columnMinWidth) {
@@ -46,7 +45,7 @@ export class SurveyQuestionMatrix extends SurveyQuestionElementBase {
         style.width = this.question.columnMinWidth;
       }
       headers.push(
-        <th className={this.question.cssClasses.headerCell} style={style} key={key}>
+        <th className={this.question.cssClasses.headerCell} style={style} key={column.uniqueId}>
           {this.wrapCell({ column: column }, columText, "column-header")}
         </th>
       );
@@ -55,10 +54,9 @@ export class SurveyQuestionMatrix extends SurveyQuestionElementBase {
     var visibleRows = this.question.visibleRows;
     for (var i = 0; i < visibleRows.length; i++) {
       var row = visibleRows[i];
-      var key = "row-" + row.name + "-" + i;
       rows.push(
         <SurveyQuestionMatrixRow
-          key={key}
+          key={row.uniqueId}
           question={this.question}
           cssClasses={cssClasses}
           row={row}
@@ -67,7 +65,7 @@ export class SurveyQuestionMatrix extends SurveyQuestionElementBase {
       );
     }
     var header = !this.question.showHeader ? null : (
-      <thead>
+      <thead role="presentation">
         <tr>
           {rowsTH}
           {headers}
@@ -76,14 +74,14 @@ export class SurveyQuestionMatrix extends SurveyQuestionElementBase {
     );
     return (
       <div
-        className={cssClasses.tableWrapper}
+        className={this.question.getTableWrapperCss()}
         ref={root => (this.setControl(root))}
       >
-        <fieldset>
-          <legend className="sv-hidden">{this.question.locTitle.renderedHtml}</legend>
-          <table className={this.question.getTableCss()}>
+        <fieldset role="radiogroup">
+          <legend className="sv-visuallyhidden">{this.question.locTitle.renderedHtml}</legend>
+          <table className={this.question.getTableCss()} role="presentation">
             {header}
-            <tbody>{rows}</tbody>
+            <tbody className={this.question.getTableBodyCss()}>{rows}</tbody>
           </table>
         </fieldset>
       </div>
@@ -150,7 +148,7 @@ export class SurveyQuestionMatrixRow extends ReactSurveyElement {
     for (var i = 0; i < this.question.visibleColumns.length; i++) {
       let td: React.JSX.Element | null = null;
       const column = this.question.visibleColumns[i];
-      const key = "value" + i;
+      const key = column.uniqueId;
 
       let itemClass = this.question.getItemClass(row, column);
       if (this.question.hasCellText) {
@@ -183,8 +181,8 @@ export class SurveyQuestionMatrixRow extends ReactSurveyElement {
     return tds;
   }
   cellClick(row: any, column: any): void {
-    row.value = column.value;
-    this.setState({ value: this.row.value });
+    row.cellClick(column);
+    this.setState({ value: row.value });
   }
 }
 
@@ -198,6 +196,7 @@ export class SurveyQuestionMatrixCell extends ReactSurveyElement {
     if (!!this.props.cellChanged) {
       this.props.cellChanged();
     }
+    this.setState({ value: this.row.isChecked(this.column) });
   }
   handleOnMouseDown(event: any): void {
     this.question.onMouseDown();
@@ -218,22 +217,27 @@ export class SurveyQuestionMatrixCell extends ReactSurveyElement {
     return !!this.question && !!this.row;
   }
   protected renderElement(): React.JSX.Element {
-    const isChecked = this.row.value == this.column.value;
-    const inputId = this.question.inputId + "_" + this.row.name + "_" + this.columnIndex;
-    const itemClass = this.question.getItemClass(this.row, this.column);
+    const viewText = this.question.getCellViewText(this.row, this.column);
     const mobileSpan = this.question.isMobile ?
       (<span className={this.question.cssClasses.cellResponsiveTitle}>{this.renderLocString(this.column.locText)}</span>)
       : undefined;
+    if (viewText) {
+      return (<>
+        <div className={this.question.viewModeCssClass}>{viewText}</div>
+        {mobileSpan}
+      </>);
+    }
+    const isChecked = this.row.isChecked(this.column);
+    const inputId = this.question.inputId + "_" + this.row.name + "_" + this.columnIndex;
+    const itemClass = this.question.getItemClass(this.row, this.column);
+    const itemSvgIcon = this.question.getItemSvgIcon(this.row, this.column);
     return (<label onMouseDown={this.handleOnMouseDown} className={itemClass}>
       {this.renderInput(inputId, isChecked)}
-      <span className={this.question.cssClasses.materialDecorator}>
-        {this.question.itemSvgIcon ?
-          <svg
-            className={this.cssClasses.itemDecorator}
-          >
-            <use xlinkHref={this.question.itemSvgIcon}></use>
-          </svg> :
-          null
+      <span className={this.question.cssMaterialDecorator} aria-hidden="true">
+        {itemSvgIcon ?
+          <svg className={this.question.cssItemDecorator}>
+            <use xlinkHref={itemSvgIcon}></use>
+          </svg> : null
         }
       </span>
       {mobileSpan}
@@ -242,8 +246,8 @@ export class SurveyQuestionMatrixCell extends ReactSurveyElement {
   protected renderInput(inputId: string, isChecked: boolean): React.JSX.Element {
     return (<input
       id={inputId}
-      type="radio"
-      className={this.cssClasses.itemValue}
+      type={this.question.checkType}
+      className={this.question.cssItemValue}
       name={this.row.fullName}
       value={this.column.value}
       disabled={this.row.isDisabledAttr}
@@ -251,7 +255,7 @@ export class SurveyQuestionMatrixCell extends ReactSurveyElement {
       checked={isChecked}
       onChange={this.handleOnChange}
       aria-required={this.question.a11y_input_ariaRequired}
-      aria-label={this.question.getCellAriaLabel(this.row.locText.renderedHtml, this.column.locText.renderedHtml)}
+      aria-label={this.question.getCellAriaLabel(this.row, this.column)}
       aria-invalid={this.question.a11y_input_ariaInvalid}
       aria-errormessage={this.question.a11y_input_ariaErrormessage}
     />);

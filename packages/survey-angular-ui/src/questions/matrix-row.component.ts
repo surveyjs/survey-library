@@ -5,8 +5,10 @@ import {
   QuestionMatrixDropdownModelBase,
   QuestionMatrixDropdownRenderedRow
 } from "survey-core";
+import { SurveyBaseProviders } from "../component-depth";
 
 @Component({
+  providers: SurveyBaseProviders,
   selector: "sv-ng-matrix-row",
   templateUrl: "./matrix-row.component.html",
   styles: [":host { display: none; }"]
@@ -26,16 +28,16 @@ export class MatrixRowComponent extends BaseAngular<QuestionMatrixDropdownRender
   }
   protected override onModelChanged(): void {
     super.onModelChanged();
-    if(this.previousModel) {
-      this.previousModel.setRootElement(undefined as any)
+    if (this.previousModel) {
+      this.previousModel.setRootElement(undefined as any);
     }
-    if(this.model && this.container?.nativeElement) {
+    if (this.model && this.container?.nativeElement) {
       this.model.setRootElement(this.container.nativeElement);
     }
   }
-  public ngAfterViewInit(): void {
-    if(this.model && this.container?.nativeElement) {
-      this.model.setRootElement(this.container.nativeElement)
+  protected override afterViewInit(): void {
+    if (this.model && this.container?.nativeElement) {
+      this.model.setRootElement(this.container.nativeElement);
     }
   }
   public override ngOnDestroy(): void {

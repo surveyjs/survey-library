@@ -45,7 +45,7 @@ describe("event tests", () => {
   it("Check that that survey after render header is called correctly", (done: any) => {
     const fixture = TestBed.createComponent(SurveyComponent);
     const component = fixture.componentInstance;
-    const survey = new SurveyModel({ title: "Some title", elements: [{ type: "text", name: "q1" }] });
+    const survey = new SurveyModel({ headerView: "basic", title: "Some title", elements: [{ type: "text", name: "q1" }] });
     survey.css = { header: "sv_header" };
     component.model = survey;
     component.model.onAfterRenderHeader.add((sender: SurveyModel, opt: any) => {
@@ -58,8 +58,8 @@ describe("event tests", () => {
     const fixture = TestBed.createComponent(SurveyComponent);
     const component = fixture.componentInstance;
     const survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }] });
-    survey.css = { text: { root: "sv_q_text_root" } };
-    component.model =survey;
+    survey.css = { text: { control: "sv_q_text_root" } };
+    component.model = survey;
     component.model.onAfterRenderQuestionInput.add((sender: SurveyModel, opt: any) => {
       expect(opt.htmlElement.className.search(/sv_q_text_root/) > -1).toBe(true);
       done();

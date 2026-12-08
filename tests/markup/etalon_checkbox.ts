@@ -6,7 +6,7 @@ registerMarkupTests(
     {
       name: "Test checkbox question markup",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
@@ -25,7 +25,7 @@ registerMarkupTests(
     {
       name: "Test checkbox question markup Other option",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
@@ -35,7 +35,7 @@ registerMarkupTests(
               "item2",
               "item3"
             ],
-            "hasOther": true,
+            "showOtherItem": true,
             "defaultValue": "other",
             "otherText": "Other (describe)",
             titleLocation: "hidden"
@@ -43,16 +43,17 @@ registerMarkupTests(
         ]
       },
       snapshot: "checkbox-other",
+      removeIds: true
     },
     {
       name: "Test checkbox question markup Other option with maxCommentLength",
       json: {
-        "maxOthersLength": 15,
-        questions: [
+        "maxCommentLength": 15,
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
-            "hasOther": true,
+            "showOtherItem": true,
             "defaultValue": "other",
             "otherText": "Other (describe)",
             titleLocation: "hidden"
@@ -60,43 +61,39 @@ registerMarkupTests(
         ]
       },
       snapshot: "checkbox-other-maxlength",
+      removeIds: true
     },
     {
       name: "Test checkbox question markup Other option (defaultV2)",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
             "choices": [
               "item1",
             ],
-            "hasOther": true,
+            "showOtherItem": true,
             "defaultValue": "other",
             "otherText": "Other (describe)",
             titleLocation: "hidden"
           }
         ]
       },
-      before() {
-
-      },
-      after() {
-
-      },
       snapshot: "checkbox-other-V2",
+      removeIds: true
     },
     {
       name: "Test checkbox question markup with comment (defaultV2)",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
             "choices": [
               "item1",
             ],
-            "hasComment": true,
+            "showCommentArea": true,
             "commentText": "Other (describe)",
             titleLocation: "hidden"
           }
@@ -114,7 +111,7 @@ registerMarkupTests(
       name: "Test checkbox question markup Read only",
       json: {
         mode: "display",
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
@@ -133,7 +130,7 @@ registerMarkupTests(
     {
       name: "Test radiogroup question markup Disabled",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
@@ -148,15 +145,13 @@ registerMarkupTests(
         ]
       },
       initSurvey: (survey) => survey.setDesignMode(true),
-      before: () => { settings.supportCreatorV2 = true; },
-      after: () => { settings.supportCreatorV2 = false; },
       snapshot: "checkbox-disabled",
     },
     {
       name: "Test checkbox question Readonly selected",
       json: {
         mode: "display",
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
@@ -176,7 +171,7 @@ registerMarkupTests(
     {
       name: "Test checkbox V2 theme",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
@@ -195,7 +190,7 @@ registerMarkupTests(
     {
       name: "Test checkbox modern theme",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
@@ -213,12 +208,11 @@ registerMarkupTests(
     {
       name: "Test checkbox columns",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
             "title": "Question title",
-            "showClearButton": true,
             "colCount": 2,
             "choices": [
               "item1",
@@ -233,12 +227,11 @@ registerMarkupTests(
     {
       name: "Test checkbox columns in mobile mode",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
             "title": "Question title",
-            "showClearButton": true,
             "colCount": 2,
             "isMobile": true,
             "choices": [
@@ -256,20 +249,19 @@ registerMarkupTests(
     {
       name: "Test checkbox columns with header and footer",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
             "title": "Question title",
-            "showClearButton": true,
             "colCount": 2,
             "choices": [
               "item1",
               "item2"
             ],
-            hasSelectAll: true,
-            hasNone: true,
-            hasOther: true,
+            showSelectAllItem: true,
+            showNoneItem: true,
+            showOtherItem: true,
             titleLocation: "hidden",
             separateSpecialChoices: true
           }
@@ -280,20 +272,19 @@ registerMarkupTests(
     {
       name: "Test checkbox columns with no header and footer",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
             "title": "Question title",
-            "showClearButton": true,
             "colCount": 2,
             "choices": [
               "item1",
               "item2"
             ],
-            hasSelectAll: true,
-            hasNone: true,
-            hasOther: true,
+            showSelectAllItem: true,
+            showNoneItem: true,
+            showOtherItem: true,
             separateSpecialChoices: false,
             titleLocation: "hidden"
           }
@@ -306,20 +297,19 @@ registerMarkupTests(
     {
       name: "Test checkbox row layout with no header and footer",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
             "title": "Question title",
-            "showClearButton": true,
             "colCount": 0,
             "choices": [
               "item1",
               "item2"
             ],
-            hasSelectAll: true,
-            hasNone: true,
-            hasOther: true,
+            showSelectAllItem: true,
+            showNoneItem: true,
+            showOtherItem: true,
             separateSpecialChoices: false,
             titleLocation: "hidden"
           }
@@ -330,26 +320,42 @@ registerMarkupTests(
     {
       name: "Test checkbox row layout with header and footer",
       json: {
-        questions: [
+        elements: [
           {
             "type": "checkbox",
             "name": "name",
             "title": "Question title",
-            "showClearButton": true,
             "colCount": 0,
             "choices": [
               "item1",
               "item2"
             ],
-            hasSelectAll: true,
-            hasNone: true,
-            hasOther: true,
+            showSelectAllItem: true,
+            showNoneItem: true,
+            showOtherItem: true,
             separateSpecialChoices: true,
             titleLocation: "hidden"
           }
         ]
       },
       snapshot: "checkbox-row-head-foot",
+    },
+    {
+      name: "Test checkbox vs mutliple comments",
+      json: {
+        elements: [
+          {
+            "type": "checkbox",
+            "name": "name",
+            "choices": [{ value: "item1", showCommentArea: true }, { value: "item2", showCommentArea: true }],
+            showOtherItem: true,
+            defaultValue: ["item1", "item2"],
+            titleLocation: "hidden"
+          }
+        ]
+      },
+      snapshot: "checkbox-multiple-comments",
+      removeIds: true
     },
   ]
 );

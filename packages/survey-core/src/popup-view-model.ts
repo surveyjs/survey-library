@@ -1,16 +1,22 @@
-import { Base, EventBase } from "./base";
-import { property } from "./jsonobject";
+import { Base } from "./base";
+import { EventBase } from "./event";
+import { property } from "./decorators";
 import { PopupModel } from "./popup";
 import { CssClassBuilder } from "./utils/cssClassBuilder";
 import { ActionContainer } from "./actions/container";
-import { IAction } from "./actions/action";
 import { settings } from "./settings";
-import { getElement } from "./utils/utils";
+import { isAnimationEnabled } from "./utils/reduced-motion";
+import { getActiveElement, getElement } from "./utils/dom-utils";
 
 import { AnimationBoolean, AnimationOptions, IAnimationConsumer } from "./utils/animation";
 import { DomDocumentHelper } from "./global_variables_utils";
 
-export const FOCUS_INPUT_SELECTOR = "input:not(:disabled):not([readonly]):not([type=hidden]),select:not(:disabled):not([readonly]),textarea:not(:disabled):not([readonly]), button:not(:disabled):not([readonly]), [tabindex]:not([tabindex^=\"-\"])";
+export const FOCUS_INPUT_SELECTOR = [
+  "input:not(:disabled):not([readonly]):not([type=hidden])",
+  "select:not(:disabled)",
+  "textarea:not(:disabled):not([readonly])",
+  "button:not(:disabled):not([tabindex=\"-1\"])",
+  "[tabindex]:not([tabindex^=\"-\"])"].join(",");
 
 export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   protected popupSelector = ".sv-popup";
@@ -26,6 +32,8 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   @property({ defaultValue: "auto" }) width: string;
   @property({ defaultValue: "auto" }) minWidth: string;
   @property({ defaultValue: false }) _isVisible: boolean;
+  // Renderers mount the popup content only after the first show and keep it afterwards.
+  @property({ defaultValue: false }) hasBeenShown: boolean;
   @property() locale: string;
 
   private updateIsVisible(val: boolean) {
@@ -40,14 +48,13 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
     this.model.onHiding();
   }
   private visibilityAnimation: AnimationBoolean = new AnimationBoolean(this, (val) => {
-    if(this._isVisible !== val) {
-      if(!val) {
+    if (this._isVisible !== val) {
+      if (!val) {
         this.updateOnHiding();
         this.updateIsVisible(val);
         this.updateAfterHiding();
         this._isPositionSetValue = false;
-      }
-      else {
+      } else {
         this.updateBeforeShowing();
         this.updateIsVisible(val);
       }
@@ -69,7 +76,7 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
     return this.getAnimationContainer();
   }
   isAnimationEnabled(): boolean {
-    return this.model.displayMode !== "overlay" && settings.animationEnabled;
+    return this.model.displayMode !== "overlay" && isAnimationEnabled();
   }
   getRerenderEvent (): EventBase<Base> { return this.onElementRerendered; }
 
@@ -81,6 +88,11 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
     return this._isVisible;
   }
   public set isVisible(val: boolean) {
+    // Set before _isVisible (and before the animation registers for the next render), so the content is
+    // in the DOM by the render that shows the popup, where it is positioned, focused and animated.
+    if (val) {
+      this.hasBeenShown = true;
+    }
     this.visibilityAnimation.sync(val);
   }
 
@@ -101,38 +113,26 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   }
   protected getStyleClass(): CssClassBuilder {
     return new CssClassBuilder()
-      .append(this.model.cssClass)
-      .append(`sv-popup--${this.model.displayMode}`, this.isOverlay);
+      .append(this.model.cssClass);
+    // .append(`sv-popup--${this.model.displayMode}`, this.isOverlay);
   }
   protected getShowFooter(): boolean {
     return this.isOverlay;
   }
   protected getShowHeader(): boolean {
-    return false;
+    return this.getShowCloseButton();
+  }
+  protected getShowCloseButton(): boolean {
+    return !!this.model.showCloseButton;
   }
   protected getPopupHeaderTemplate(): string {
-    return undefined;
+    return this.model.showCloseButton ? "popup-close-button" : undefined;
   }
   protected createFooterActionBar(): void {
     this.footerToolbarValue = new ActionContainer();
-    this.footerToolbar.updateCallback = (isResetInitialized: boolean) => {
-      this.footerToolbarValue.actions.forEach(action => action.cssClasses = {
-        item: "sv-popup__body-footer-item sv-popup__button sd-btn"
-      });
-    };
-    let footerActions = [<IAction>{
-      id: "cancel",
-      visibleIndex: 10,
-      title: this.cancelButtonText,
-      innerCss: "sv-popup__button--cancel sd-btn",
-      action: () => { this.cancel(); }
-    }];
-
-    footerActions = this.model.updateFooterActions(footerActions);
-    this.footerToolbarValue.setItems(footerActions);
   }
   protected resetDimensionsAndPositionStyleProperties(): void {
-    const nullableValue = "inherit";
+    const nullableValue = "";
     this.top = nullableValue;
     this.left = nullableValue;
     this.height = nullableValue;
@@ -145,7 +145,7 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
 
   private onModelIsVisibleChangedCallback = () => {
     this.isVisible = this.model.isVisible;
-  }
+  };
 
   private setupModel(model: PopupModel) {
     if (!!this.model) {
@@ -194,6 +194,9 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   public get showHeader(): boolean {
     return this.getShowHeader();
   }
+  public get showCloseButton(): boolean {
+    return this.getShowCloseButton();
+  }
   public get popupHeaderTemplate(): string {
     return this.getPopupHeaderTemplate();
   }
@@ -207,9 +210,13 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   public get cancelButtonText(): string {
     return this.getLocalizationString("modalCancelButtonText");
   }
+  // The accessible name (aria-label and title) of the icon-only close button.
+  public get closeButtonText(): string {
+    return this.getLocalizationString("popupCloseButtonText");
+  }
   public get footerToolbar(): ActionContainer {
     if (!this.footerToolbarValue) {
-      this.createFooterActionBar();
+      Base.runUntracked(() => this.createFooterActionBar());
     }
     return this.footerToolbarValue;
   }
@@ -225,13 +232,16 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
     const focusableElements = this.container.querySelectorAll(FOCUS_INPUT_SELECTOR);
     const firstFocusableElement = focusableElements[0];
     const lastFocusableElement = focusableElements[focusableElements.length - 1];
+
+    let activeElement = getActiveElement();
+
     if (event.shiftKey) {
-      if (settings.environment.root.activeElement === firstFocusableElement) {
+      if (activeElement === firstFocusableElement) {
         (<HTMLElement>lastFocusableElement).focus();
         event.preventDefault();
       }
     } else {
-      if (settings.environment.root.activeElement === lastFocusableElement) {
+      if (activeElement === lastFocusableElement) {
         (<HTMLElement>firstFocusableElement).focus();
         event.preventDefault();
       }
@@ -251,7 +261,8 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   }
 
   public updateOnShowing(): void {
-    this.prevActiveElement = <HTMLElement>settings.environment.root.activeElement;
+    let activeElement = getActiveElement();
+    this.prevActiveElement = <HTMLElement>activeElement;
 
     if (this.isOverlay) {
       this.resetDimensionsAndPositionStyleProperties();
@@ -262,6 +273,7 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   }
 
   public updateOnHiding(): void {
+    this.clearFocusFirstInputTimer();
     if (this.isFocusedContent && this.prevActiveElement) {
       this.prevActiveElement.focus({ preventScroll: true });
     }
@@ -271,17 +283,39 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
     const popup = (<HTMLElement>this.container.querySelector(this.popupSelector));
     popup?.focus();
   }
+  // The renderers may call updateOnShowing() more than once for one show (React StrictMode, Vue onUpdated).
+  // A single pending timer gives one focus, 100 ms after the last call.
+  private focusFirstInputTimer: ReturnType<typeof setTimeout>;
+  private clearFocusFirstInputTimer(): void {
+    if (this.focusFirstInputTimer !== undefined) {
+      clearTimeout(this.focusFirstInputTimer);
+      this.focusFirstInputTimer = undefined;
+    }
+  }
   private focusFirstInput() {
-    setTimeout(() => {
-      if (!this.container) return;
+    this.clearFocusFirstInputTimer();
+    this.focusFirstInputTimer = setTimeout(() => {
+      this.focusFirstInputTimer = undefined;
+      if (!this.container || !this.canFocusFirstInput()) return;
       var el = this.container.querySelector(this.model.focusFirstInputSelector || FOCUS_INPUT_SELECTOR);
       if (!!el) (<HTMLElement>el).focus();
       else this.focusContainer();
     }, 100);
   }
+  // Asked when the popup is about to take the focus, 100 ms after it shows.
+  protected canFocusFirstInput(): boolean {
+    return true;
+  }
+  public clickClose(event?: Event): void {
+    this.hidePopup();
+    event?.stopPropagation();
+  }
   public clickOutside(event?: Event): void {
     this.hidePopup();
     event?.stopPropagation();
+  }
+  public blur(event?: Event): void {
+    this.model.onBlur();
   }
   public cancel(): void {
     this.model.onCancel();
@@ -289,6 +323,7 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   }
   public dispose(): void {
     super.dispose();
+    this.clearFocusFirstInputTimer();
     if (this.model) {
       this.model.onVisibilityChanged.remove(this.onModelIsVisibleChangedCallback);
     }
@@ -319,8 +354,8 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   }
   protected preventScrollOuside(event: any, deltaY: number): void {
     let currentElement = event.target;
-    while (currentElement !== this.container) {
-      if (DomDocumentHelper.getComputedStyle(currentElement).overflowY === "auto" && currentElement.scrollHeight !== currentElement.offsetHeight) {
+    while(currentElement !== this.container) {
+      if (DomDocumentHelper.getComputedStyle(currentElement)?.overflowY === "auto" && currentElement.scrollHeight !== currentElement.offsetHeight) {
         const { scrollHeight, scrollTop, clientHeight } = currentElement;
         if (!(deltaY > 0 && Math.abs(scrollHeight - clientHeight - scrollTop) < 1) && !(deltaY < 0 && scrollTop <= 0)) {
           return;

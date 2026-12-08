@@ -1,13 +1,14 @@
 import * as React from "react";
-import { SurveyQuestionElementBase } from "./reactquestion_element";
-import { SurveyModel, QuestionPanelDynamicModel } from "survey-core";
+import { SurveyElementBase, SurveyQuestionElementBase } from "./reactquestion_element";
+import { SurveyModel, Question, QuestionPanelDynamicModel, Base, PanelModel } from "survey-core";
 import { SurveyPanel } from "./panel";
 import { ReactQuestionFactory } from "./reactquestion_factory";
 import { SurveyActionBar } from "./components/action-bar/action-bar";
-import { SurveyQuestionPanelDynamicNextButton } from "./components/paneldynamic-actions/paneldynamic-next-btn";
-import { SurveyQuestionPanelDynamicPrevButton } from "./components/paneldynamic-actions/paneldynamic-prev-btn";
-import { SurveyQuestionPanelDynamicProgressText } from "./components/paneldynamic-actions/paneldynamic-progress-text";
 import { ReactElementFactory } from "./element-factory";
+import { ReactSurveyElement } from "./reactquestion_element";
+import { SurveyAction } from "./components/action-bar/action-bar-item";
+import { ISurveyCreator } from "./reactquestion";
+import { renderRecordsContent } from "./components/records-loading-overlay";
 
 export class SurveyQuestionPanelDynamic extends SurveyQuestionElementBase {
   constructor(props: any) {
@@ -15,6 +16,9 @@ export class SurveyQuestionPanelDynamic extends SurveyQuestionElementBase {
   }
   protected get question(): QuestionPanelDynamicModel {
     return this.questionBase as QuestionPanelDynamicModel;
+  }
+  protected getStateElement(): Base | null {
+    return this.question;
   }
   componentDidMount() {
     super.componentDidMount();
@@ -43,86 +47,49 @@ export class SurveyQuestionPanelDynamic extends SurveyQuestionElementBase {
   }
   protected renderElement(): React.JSX.Element {
     const panels: Array<React.JSX.Element> = [];
+    const cssClasses = this.question.cssClasses;
     this.question.renderedPanels.forEach((panel, index) => {
       panels.push(<SurveyQuestionPanelDynamicItem
         key={panel.id}
-        element={panel}
+        panel={panel}
         question={this.question}
         index={index}
-        cssClasses={this.question.cssClasses}
+        cssClasses={cssClasses}
         isDisplayMode={this.isDisplayMode}
         creator={this.creator}
       />);
     });
-    const btnAdd: React.JSX.Element | null = this.question.isRenderModeList && this.question["showLegacyNavigation"]
-      ? this.renderAddRowButton()
+    const rangeTop: React.JSX.Element | null = this.question.isRangeShowing && this.question.isProgressTopShowing
+      ? this.renderRange()
       : null;
-    const navTop: React.JSX.Element | null = this.question.isProgressTopShowing
-      ? this.renderNavigator()
-      : null;
-    const navBottom: React.JSX.Element | null = this.question.isProgressBottomShowing
-      ? this.renderNavigator()
-      : null;
-
-    const navV2 = this.renderNavigatorV2();
-    const noEntriesPlaceholder = this.renderPlaceholder();
+    const navigation = this.renderNavigator();
+    const noEntriesPlaceholder = this.renderPlaceholder(cssClasses);
     return (
-      <div className={this.question.cssClasses.root}>
-        {noEntriesPlaceholder}
-        {navTop}
-        <div className={this.question.cssClasses.panelsContainer}>
-          {panels}
-        </div>
-        {navBottom}
-        {btnAdd}
-        {navV2}
-      </div>
-    );
-  }
-  protected renderNavigator(): React.JSX.Element | null {
-    if (!this.question["showLegacyNavigation"]) {
-      if (this.question.isRangeShowing && this.question.isProgressTopShowing) {
-        return this.renderRange();
-      } else {
-        return null;
-      }
-    }
-    const range: React.JSX.Element | null = this.question.isRangeShowing ? this.renderRange() : null;
-    const btnPrev: React.JSX.Element = this.rendrerPrevButton();
-    const btnNext: React.JSX.Element = this.rendrerNextButton();
-    const btnAdd: React.JSX.Element | null = this.renderAddRowButton();
-    const progressClass: string = this.question.isProgressTopShowing
-      ? this.question.cssClasses.progressTop
-      : this.question.cssClasses.progressBottom;
-    return (
-      <div className={progressClass}>
-        <div style={{ clear: "both" }}>
-          <div className={this.question.cssClasses.progressContainer}>
-            {btnPrev}
-            {range}
-            {btnNext}
+      <div className={cssClasses.root}>
+        {this.question.hasTabbedMenu ? <div className={this.question.getTabsContainerCss()}><SurveyActionBar model={this.question.tabbedMenu}></SurveyActionBar></div> : null }
+        {this.renderSortBar()}
+        {renderRecordsContent(this.question, <>
+          {noEntriesPlaceholder}
+          {rangeTop}
+          <div className={this.question.cssClasses.panelsContainer}>
+            {panels}
           </div>
-          {btnAdd}
-          {this.renderProgressText()}
-        </div>
+        </>)}
+        {navigation}
       </div>
     );
   }
-  private renderProgressText(): React.JSX.Element {
-    return (
-      <SurveyQuestionPanelDynamicProgressText data={{ question: this.question }}></SurveyQuestionPanelDynamicProgressText>
-    );
-  }
 
-  protected rendrerPrevButton() {
-    return (
-      <SurveyQuestionPanelDynamicPrevButton data={{ question: this.question }}></SurveyQuestionPanelDynamicPrevButton>
-    );
+  // The sort bar above the panels, while the question header is not on top or on the left.
+  protected renderSortBar(): React.JSX.Element | null {
+    if (this.question.sortBarLocation !== "top") return null;
+    return <div className={this.question.cssClasses.sortBarTop}>
+      <SurveyActionBar model={this.question.recordsBar.sortActions}></SurveyActionBar>
+    </div>;
   }
-  protected rendrerNextButton() {
-    return (
-      <SurveyQuestionPanelDynamicNextButton data={{ question: this.question }}></SurveyQuestionPanelDynamicNextButton>
-    );
+  // The records bar in the footer: the pager.
+  protected renderRecordsBar(): React.JSX.Element | null {
+    return ReactElementFactory.Instance.createElement("sv-action-bar", { model: this.question.recordsBar.pagerActions });
   }
 
   protected renderRange(): React.JSX.Element {
@@ -132,45 +99,36 @@ export class SurveyQuestionPanelDynamic extends SurveyQuestionElementBase {
           className={this.question.cssClasses.progressBar}
           style={{ width: this.question.progress }}
           role="progressbar"
+          aria-label={this.question.progressBarAriaLabel}
         />
       </div>
     );
   }
-  protected renderAddRowButton(): React.JSX.Element | null {
-    return ReactElementFactory.Instance.createElement("sv-paneldynamic-add-btn", {
-      data: { question: this.question }
-    });
-  }
-  protected renderNavigatorV2(): React.JSX.Element | null {
-    if (!this.question.showNavigation) return null;
-    const range: React.JSX.Element | null = this.question.isRangeShowing && this.question.isProgressBottomShowing ? this.renderRange() : null;
-    return (<div className={this.question.cssClasses.footer}>
-      <hr className={this.question.cssClasses.separator} />
+  protected renderNavigator(): React.JSX.Element | null {
+    if (!this.question.showFooter) return null;
+    const range: React.JSX.Element | null = this.question.showFooterProgress ? this.renderRange() : null;
+    return (<div className={this.question.cssClasses.footerBar}>
       {range}
-      {this.question.footerToolbar.visibleActions.length ? (<div className={this.question.cssClasses.footerButtonsContainer}>
-        <SurveyActionBar model={this.question.footerToolbar}></SurveyActionBar>
-      </div>) : null}
+      {this.question.showFooterButtons ? (<SurveyActionBar model={this.question.footerToolbar}></SurveyActionBar>) : null}
+      {this.question.showPager ? this.renderRecordsBar() : null}
     </div>);
   }
-  protected renderPlaceholder(): React.JSX.Element | null {
-    if (this.question.getShowNoEntriesPlaceholder()) {
-      return (
-        <div className={this.question.cssClasses.noEntriesPlaceholder}>
-          <span>{this.renderLocString(this.question.locNoEntriesText)}</span>
-          {this.renderAddRowButton()}
-        </div>
-      );
-    }
+  protected renderPlaceholder(cssClasses: any): React.JSX.Element | null {
+    if (this.question.getShowNoEntriesPlaceholder())
+      return ReactElementFactory.Instance.createElement("sv-placeholder-paneldynamic", { cssClasses: cssClasses, question: this.question });
     return null;
   }
 }
 
-export class SurveyQuestionPanelDynamicItem extends SurveyPanel {
+export class SurveyQuestionPanelDynamicItem extends SurveyElementBase<{ question: QuestionPanelDynamicModel, index: number, panel: PanelModel, cssClasses: any, isDisplayMode: boolean, creator: ISurveyCreator }, any> {
   private get question(): QuestionPanelDynamicModel {
     return this.props.question;
   }
   private get index(): number {
     return this.props.index;
+  }
+  private get panel() {
+    return this.props.panel;
   }
   protected getSurvey(): SurveyModel | null {
     return !!this.question ? (this.question.survey as SurveyModel) : null;
@@ -179,15 +137,19 @@ export class SurveyQuestionPanelDynamicItem extends SurveyPanel {
     const survey = this.getSurvey();
     return !!survey ? survey.getCss() : {};
   }
-  public render() {
-    const panel = super.render();
+  protected renderElement(): React.JSX.Element {
     const removeButton = this.renderButton();
     const separator: React.JSX.Element | null = this.question.showSeparator(this.index) ?
       (<hr className={this.question.cssClasses.separator} />) : null;
     return (
       <>
         <div className={this.question.getPanelWrapperCss(this.panel)}>
-          {panel}
+          <SurveyPanel
+            element={this.panel}
+            cssClasses={this.props.cssClasses}
+            isDisplayMode={this.isDisplayMode}
+            creator={this.props.creator}>
+          </SurveyPanel>
           {removeButton}
         </div>
         {separator}
@@ -195,19 +157,30 @@ export class SurveyQuestionPanelDynamicItem extends SurveyPanel {
     );
   }
   protected renderButton(): React.JSX.Element | null {
-    if (
-      this.question.panelRemoveButtonLocation !== "right" ||
-      !this.question.canRemovePanel ||
-      (this.question.isRenderModeList && this.panel.isCollapsed)
-    ) {
-      return null;
-    }
-    return ReactElementFactory.Instance.createElement("sv-paneldynamic-remove-btn", {
-      data: { question: this.question, panel: this.panel }
-    });
+    if (!this.question.canRenderRemovePanelOnRight(this.panel)) return null;
+    return <SurveyAction item={this.question.getRemovePanelAction(this.panel)}></SurveyAction>;
   }
 }
 
 ReactQuestionFactory.Instance.registerQuestion("paneldynamic", props => {
   return React.createElement(SurveyQuestionPanelDynamic, props);
 });
+
+export class SurveyQuestionPanelDynamicPlaceholder extends ReactSurveyElement {
+  constructor(props: any) {
+    super(props);
+  }
+  protected renderElement(): React.JSX.Element {
+    const cssClasses = this.props.cssClasses;
+    const question = this.props.question;
+    return (
+      <div className={cssClasses.noEntriesPlaceholder}>
+        <span id={question.noEntriesTextId}>{this.renderLocString(question.locNoEntriesText)}</span>
+        {question.getShowPlaceholderToolbar() ? <SurveyActionBar model={question.footerToolbar}></SurveyActionBar> : null}
+      </div>
+    );
+  }
+}
+
+ReactElementFactory.Instance.registerElement("sv-placeholder-paneldynamic",
+  (props) => { return React.createElement(SurveyQuestionPanelDynamicPlaceholder, props); });

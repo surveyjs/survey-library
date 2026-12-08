@@ -1,34 +1,43 @@
 import { IsTouch } from "./devices";
-import { DomDocumentHelper } from "../global_variables_utils";
+import { getRootNode } from "./dom-utils";
 
-export class DragOrClickHelper {
+export interface ITargets {
+  target: HTMLElement; currentTarget: HTMLElement;
+}
+
+export class DragOrClickHelper<T = any> {
   private pointerDownEvent:any;
-  private currentTarget: any;
+  private targets: ITargets;
   private startX: any;
   private startY: any;
   private currentX: any;
   private currentY: any;
   private itemModel: any;
 
-  constructor(private dragHandler: any) { }
+  private rootNode: Document | ShadowRoot | null = null;
 
-  public onPointerDown(pointerDownEvent: any, itemModel?: any) {
-    if (IsTouch) {
-      this.dragHandler(pointerDownEvent, pointerDownEvent.currentTarget, itemModel); //TODO handle inside in the library's drag drop core, need refactoring
+  constructor(public dragHandler: (event: PointerEvent, targets: ITargets, item?: T) => void, public preventOnTouch = true) { }
+
+  public onPointerDown(pointerDownEvent: PointerEvent, itemModel?: T) {
+    this.targets = { currentTarget: pointerDownEvent.currentTarget as HTMLElement, target: pointerDownEvent.target as HTMLElement };
+    if (IsTouch && this.preventOnTouch) {
+      this.dragHandler(pointerDownEvent, this.targets, itemModel); //TODO handle inside in the library's drag drop core, need refactoring
       return;
     }
     this.pointerDownEvent = pointerDownEvent;
-    this.currentTarget = pointerDownEvent.currentTarget;
     this.startX = pointerDownEvent.pageX;
     this.startY = pointerDownEvent.pageY;
-    DomDocumentHelper.addEventListener("pointermove", this.tryToStartDrag);
-    this.currentTarget.addEventListener("pointerup", this.onPointerUp);
+    const root = getRootNode(this.targets.currentTarget);
+    if (!root) return;
+    root.addEventListener("pointermove", this.tryToStartDrag);
+    this.rootNode = root;
+    this.targets.currentTarget.addEventListener("pointerup", this.onPointerUp);
     this.itemModel = itemModel;
   }
 
   private onPointerUp = (pointerUpEvent: any) => {
     this.clearListeners();
-  }
+  };
 
   private tryToStartDrag = (pointerMoveEvent: any) => {
     this.currentX = pointerMoveEvent.pageX;
@@ -37,7 +46,7 @@ export class DragOrClickHelper {
 
     this.clearListeners();
 
-    this.dragHandler(this.pointerDownEvent, this.currentTarget, this.itemModel);
+    this.dragHandler(this.pointerDownEvent, this.targets, this.itemModel);
     return true;
   };
 
@@ -50,7 +59,8 @@ export class DragOrClickHelper {
   }
   private clearListeners() {
     if (!this.pointerDownEvent) return;
-    DomDocumentHelper.removeEventListener("pointermove", this.tryToStartDrag);
-    this.currentTarget.removeEventListener("pointerup", this.onPointerUp);
+    this.rootNode?.removeEventListener("pointermove", this.tryToStartDrag);
+    this.targets.currentTarget.getRootNode().removeEventListener("pointermove", this.tryToStartDrag);
+    this.targets.currentTarget.removeEventListener("pointerup", this.onPointerUp);
   }
 }

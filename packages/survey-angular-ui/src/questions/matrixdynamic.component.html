@@ -1,23 +1,26 @@
 <ng-template #template>
   <div #contentElement>
-    <div *ngIf="model.renderedTable.showAddRowOnTop" [class]="model.cssClasses.footer">
-      <ng-container *ngTemplateOutlet="addRowButton"></ng-container>
+    <div *ngIf="model.getShowToolbar('top')" [class]="model.cssClasses.headerBar">
+      <sv-ng-action-bar [model]="model.toolbar"></sv-ng-action-bar>
     </div>
-    <sv-ng-matrix-table *ngIf="model.renderedTable?.showTable" [question]="model" [table]="model.renderedTable"></sv-ng-matrix-table>
-    <div *ngIf="!model.renderedTable.showTable" [class]="model.cssClasses.noRowsSection">
-      <div [class]="model.cssClasses.noRowsText" [model]="model.locNoRowsText" sv-ng-string></div>
-      <ng-container *ngIf="model.renderedTable.showAddRow">
-        <ng-container  *ngTemplateOutlet="addRowButton"></ng-container>
-      </ng-container>
+    <div *ngIf="model.sortBarLocation === 'top'" [class]="model.cssClasses.sortBarTop">
+      <sv-ng-action-bar [model]="model.recordsBar.sortActions"></sv-ng-action-bar>
     </div>
-    <div *ngIf="model.renderedTable.showAddRowOnBottom" [class]="model.cssClasses.footer">
-      <ng-container *ngTemplateOutlet="addRowButton"></ng-container>
+    <ng-template #recordsContent>
+      <sv-ng-matrix-table *ngIf="model.showRowsTable" [question]="model" [table]="model.renderedTable"></sv-ng-matrix-table>
+      <sv-ng-placeholder-matrixdynamic *ngIf="model.showNoRowsPlaceholder" [question]="model"></sv-ng-placeholder-matrixdynamic>
+    </ng-template>
+    <div *ngIf="model.isDataSourceAssigned" [class]="model.getRecordsContentCss()">
+      <div [class]="model.cssClasses.recordsBody" [attr.aria-busy]="model.isDataLoading ? 'true' : null" [attr.inert]="model.isDataLoading ? '' : null">
+        <ng-container [ngTemplateOutlet]="recordsContent"></ng-container>
+      </div>
+      <div [class]="model.cssClasses.recordsLoadingStatus" role="status">{{ model.loadingStatusText }}</div>
+      <ng-container *ngIf="model.isDataLoading"><ng-template [component]="{ name: 'sv-records-loading-overlay', data: { question: model } }"></ng-template></ng-container>
+    </div>
+    <ng-container *ngIf="!model.isDataSourceAssigned" [ngTemplateOutlet]="recordsContent"></ng-container>
+    <div *ngIf="model.showPager || model.getShowToolbar('bottom')" [class]="model.cssClasses.footerBar">
+      <sv-ng-action-bar *ngIf="model.getShowToolbar('bottom')" [model]="model.toolbar"></sv-ng-action-bar>
+      <sv-ng-action-bar *ngIf="model.showPager" [model]="model.recordsBar.pagerActions"></sv-ng-action-bar>
     </div>
   </div>
-  <ng-template #addRowButton>
-    <button type="button" [class]="model.getAddRowButtonCss(true)" (click)="model.addRowUI()">
-        <sv-ng-string [model]="model.locAddRowText" ></sv-ng-string>
-        <span [class]="model.cssClasses.iconAdd"></span>
-    </button>
-  </ng-template>
 </ng-template>

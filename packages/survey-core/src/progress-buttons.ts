@@ -1,13 +1,27 @@
-import { Base, EventBase } from "./base";
+
+import { Base } from "./base";
+import { EventBase } from "./event";
 import { surveyCss } from "./defaultCss/defaultCss";
+import { property, propertyArray } from "./decorators";
 import { PageModel } from "./page";
 import { SurveyModel } from "./survey";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { getLocaleString } from "./surveyStrings";
+import { toCssClasses } from "./utils/cssClassBuilder";
 
 export class ProgressButtons extends Base {
   constructor(public survey: SurveyModel) {
     super();
+    survey.onPagesVisibleChangedCallback = () => {
+      this.visiblePages = survey.visiblePages;
+    };
+    survey.onCurrentPageChanged.add(this.onCurrentPageChanged);
+    survey.onValueChanged.add(this.onSurveyValueChanged);
+    this.visiblePages = survey.visiblePages;
   }
+
+  @propertyArray() visiblePages: PageModel[];
+  @property({ defaultValue: 0 }) private valueChangedCounter: number;
+
   public isListElementClickable(index: number | any): boolean {
     if (!this.survey.onServerValidateQuestions ||
       (<EventBase<SurveyModel>>this.survey.onServerValidateQuestions).isEmpty ||
@@ -16,11 +30,25 @@ export class ProgressButtons extends Base {
     }
     return index <= this.survey.currentPageNo + 1;
   }
+  public isListElementPassed(index: number): boolean {
+    const page = this.survey.visiblePages[index];
+    return page.wasShown && page.hasValueAnyQuestion(false, false) && this.isAllRequiredAnswered(page);
+  }
+  private isAllRequiredAnswered(page: PageModel): boolean {
+    const info = page.getProgressInfo();
+    return info.requiredAnsweredQuestionCount >= info.requiredQuestionCount;
+  }
   public getRootCss(container: string = "center"): string {
     let result = this.survey.css.progressButtonsContainerCenter;
     if (this.survey.css.progressButtonsRoot) {
       result += " " + this.survey.css.progressButtonsRoot + " " + this.survey.css.progressButtonsRoot + "--" + (["footer", "contentBottom"].indexOf(container) !== -1 ? "bottom" : "top");
       result += " " + this.survey.css.progressButtonsRoot + "--" + (this.showItemTitles ? "with-titles" : "no-titles");
+      if (this.pageTitleLocation === "bottom" && this.survey.css.progressButtonsTitlesBottom) {
+        result += " " + this.survey.css.progressButtonsTitlesBottom;
+      }
+      if (this.pageTitleLocation === "inline" && this.survey.css.progressButtonsTitlesInline) {
+        result += " " + this.survey.css.progressButtonsTitlesInline;
+      }
     }
     if (this.showItemNumbers && this.survey.css.progressButtonsNumbered) {
       result += " " + this.survey.css.progressButtonsNumbered;
@@ -28,22 +56,18 @@ export class ProgressButtons extends Base {
     if (this.isFitToSurveyWidth) {
       result += " " + this.survey.css.progressButtonsFitSurveyWidth;
     }
+    if (this.showItemDescriptions) {
+      result += " " + this.survey.css.progressButtonsWithDescriptions;
+    }
     return result;
   }
   public getListElementCss(index: number | any): string {
     if (index >= this.survey.visiblePages.length) return;
-    return new CssClassBuilder()
-      .append(this.survey.css.progressButtonsListElementPassed, this.survey.visiblePages[index].passed)
-      .append(this.survey.css.progressButtonsListElementCurrent, this.survey.currentPageNo === index)
-      .append(this.survey.css.progressButtonsListElementNonClickable, !this.isListElementClickable(index))
-      .toString();
-  }
-  public getScrollButtonCss(hasScroller: boolean, isLeftScroll: boolean): string {
-    return new CssClassBuilder()
-      .append(this.survey.css.progressButtonsImageButtonLeft, isLeftScroll)
-      .append(this.survey.css.progressButtonsImageButtonRight, !isLeftScroll)
-      .append(this.survey.css.progressButtonsImageButtonHidden, !hasScroller)
-      .toString();
+    return toCssClasses(
+      this.isListElementPassed(index) && this.survey.css.progressButtonsListElementPassed,
+      this.survey.currentPageNo === index && this.survey.css.progressButtonsListElementCurrent,
+      !this.isListElementClickable(index) && this.survey.css.progressButtonsListElementNonClickable
+    );
   }
   public clickListElement(element: number | PageModel): void {
     if (!(element instanceof PageModel)) {
@@ -51,45 +75,7 @@ export class ProgressButtons extends Base {
     }
     this.survey.tryNavigateToPage(element);
   }
-  public isListContainerHasScroller(element: HTMLElement): boolean {
-    const listContainerElement: HTMLElement = element.querySelector("." + this.survey.css.progressButtonsListContainer);
-    if (!!listContainerElement) {
-      return listContainerElement.scrollWidth > listContainerElement.offsetWidth;
-    }
-    return false;
-  }
-  public isCanShowItemTitles(element: HTMLElement): boolean {
-    const listContainerElement = element.querySelector("ul");
-    if (!listContainerElement || listContainerElement.children.length < 2) return true;
-    if (listContainerElement.clientWidth > listContainerElement.parentElement.clientWidth) {
-      return false;
-    }
-    const expectedElementWidth = listContainerElement.children[0].clientWidth;
-    for (let i = 0; i < listContainerElement.children.length; i++) {
-      if (Math.abs(listContainerElement.children[i].clientWidth - expectedElementWidth) > 5) {
-        return false;
-      }
-    }
-    return true;
-  }
-  public clearConnectorsWidth(element: HTMLElement): void {
-    const listContainerElements = element.querySelectorAll(".sd-progress-buttons__connector");
-    for (let i = 0; i < listContainerElements.length; i++) {
-      (listContainerElements[i] as HTMLDivElement).style.width = "";
-    }
-  }
-  public adjustConnectors(element: HTMLElement): void {
-    const listContainerElement = element.querySelector("ul");
-    if (!listContainerElement) return;
-    const listContainerElements = element.querySelectorAll(".sd-progress-buttons__connector");
-    const circleWidth = this.showItemNumbers ? 36 : 20;
-    // const sideCorrection = this.survey.isMobile ? circleWidth : listContainerElement.children[0].clientWidth;
-    // const connectorWidth = (listContainerElement.clientWidth - sideCorrection) / (listContainerElement.children.length - 1) - circleWidth;
-    const connectorWidth = (listContainerElement.clientWidth - circleWidth) / (listContainerElement.children.length - 1) - circleWidth;
-    for (let i = 0; i < listContainerElements.length; i++) {
-      (listContainerElements[i] as HTMLDivElement).style.width = connectorWidth + "px";
-    }
-  }
+
   public get isFitToSurveyWidth(): boolean {
     if (surveyCss.currentType !== "default") {
       return false;
@@ -112,7 +98,13 @@ export class ProgressButtons extends Base {
     if (surveyCss.currentType !== "default") {
       return true;
     }
-    return this.survey.progressBarShowPageTitles;
+    return this.survey.progressBarShowNavigationText;
+  }
+  public get showItemDescriptions(): boolean {
+    return this.showItemTitles;
+  }
+  public get pageTitleLocation(): "top" | "bottom" | "inline" {
+    return this.survey.progressBarNavigationTextLocation || "top";
   }
   public getItemNumber(page: PageModel): string {
     let result = "";
@@ -121,70 +113,66 @@ export class ProgressButtons extends Base {
     }
     return result;
   }
-  public get headerText(): string {
-    return this.survey.currentPage ? this.survey.currentPage.renderedNavigationTitle : "";
+  public get progressText(): string {
+    return this.getPropertyValue("progressText", undefined, () => this.survey.getProgressText());
   }
-  public get footerText(): string {
-    return this.survey.progressText;
+  public get progressBarAriaLabel(): string {
+    return getLocaleString("progressbar", this.survey.getLocale());
   }
-  public onResize: EventBase<ProgressButtons, any> = this.addEvent<ProgressButtons, any>();
-  public processResponsiveness(width: number): void {
-    this.onResize.fire(this, { width });
+  public resetProgressText(): void {
+    this.resetPropertyValue("progressText");
   }
-}
+  public getTabIndex(index: number): number {
+    return this.isPageSelected(index) ? 0 : -1;
+  }
+  public isPageSelected(index: number): boolean {
+    return index === this.survey.currentPageNo;
+  }
 
-export interface IProgressButtonsViewModel {
-  container: string;
-  onResize(canShowItemTitles: boolean): void;
-  onUpdateScroller(hasScroller: boolean): void;
-  onUpdateSettings(): void;
-}
+  public dispose(): void {
+    this.survey.onCurrentPageChanged.remove(this.onCurrentPageChanged);
+    this.survey.onValueChanged.remove(this.onSurveyValueChanged);
+    super.dispose();
+  }
 
-export class ProgressButtonsResponsivityManager {
-  private criticalProperties = ["progressBarType", "progressBarShowPageTitles"];
-  private timer: any;
-  private prevWidth: number;
-  private canShowItemTitles = true;
-  constructor(private model: ProgressButtons, private element: HTMLElement, private viewModel: IProgressButtonsViewModel) {
-    this.model.survey.registerFunctionOnPropertiesValueChanged(this.criticalProperties, () => this.forceUpdate(), "ProgressButtonsResponsivityManager" + this.viewModel.container);
-    this.model.onResize.add(this.processResponsiveness);
-    this.forceUpdate();
+  private readonly onCurrentPageChanged = (): void => {
+    this.resetProgressText();
+  };
+  private readonly onSurveyValueChanged = (): void => {
+    this.valueChangedCounter++;
+  };
+
+  public getButtonAriaLabel(page: PageModel): string {
+    const index = this.survey.visiblePages.indexOf(page) + 1;
+    return page.renderedNavigationTitle || this.survey.getLocalizationFormatString("progressbarPage", index);
   }
-  private forceUpdate() {
-    this.viewModel.onUpdateSettings();
-    this.processResponsiveness(this.model, {} as any);
-  }
-  private processResponsiveness = (model: ProgressButtons, options: { width: number }) => {
-    this.viewModel.onUpdateScroller(model.isListContainerHasScroller(this.element));
-    this.model.clearConnectorsWidth(this.element);
-    if (!model.showItemTitles) {
-      this.model.adjustConnectors(this.element);
+  public onKeyDown(event: KeyboardEvent): void {
+    const tabs = this.visiblePages;
+    if (!tabs.length) return;
+
+    const target = event.target as HTMLElement;
+    const currentIndex = Number(target.dataset.pageIndex);
+    if (currentIndex < 0) return;
+
+    let nextIndex: number;
+
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      nextIndex = (currentIndex + 1) % tabs.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = tabs.length - 1;
+    } else {
       return;
     }
-    if (model.survey.isMobile) {
-      this.prevWidth = options.width;
-      this.canShowItemTitles = false;
-      this.model.adjustConnectors(this.element);
-      this.viewModel.onResize(this.canShowItemTitles);
-      return;
+
+    event.preventDefault();
+    const container = target.closest("[role='tablist']");
+    const nextButton = container?.querySelector<HTMLElement>(`[data-page-index="${nextIndex}"]`);
+    if (nextButton) {
+      nextButton.focus();
     }
-    if (this.timer !== undefined) {
-      clearTimeout(this.timer);
-    }
-    this.timer = setTimeout(() => {
-      if (this.prevWidth === undefined || this.prevWidth < options.width && !this.canShowItemTitles || this.prevWidth > options.width && this.canShowItemTitles) {
-        this.prevWidth = options.width;
-        this.canShowItemTitles = model.isCanShowItemTitles(this.element);
-        this.viewModel.onResize(this.canShowItemTitles);
-        this.timer = undefined;
-      }
-    }, 10);
-  }
-  dispose(): void {
-    clearTimeout(this.timer);
-    this.model.onResize.remove(this.processResponsiveness);
-    this.model.survey.unRegisterFunctionOnPropertiesValueChanged(this.criticalProperties, "ProgressButtonsResponsivityManager" + this.viewModel.container);
-    this.element = undefined;
-    this.model = undefined;
   }
 }

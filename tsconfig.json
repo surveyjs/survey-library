@@ -1,12 +1,10 @@
 {
   "compilerOptions": {
-    "target": "es5",
-    "module": "es2015",
+    "target": "ES2019",
+    "module": "ES2020",
     "lib": [
       "DOM",
-      "ES5",
-      "ES6",
-      "ES2015.Promise"
+      "ES2019"
     ],
     "sourceMap": true,
     "noImplicitAny": true,
@@ -20,9 +18,6 @@
       "survey-core": [
         "./src/entries/core.ts"
       ],
-      "@coreIconsV1": [
-        "packages/survey-core/src/iconsV1"
-      ],
       "@coreIconsV2": [
         "packages/survey-core/src/iconsV2"
       ]
@@ -33,9 +28,6 @@
   ],
   "include": [
     "src/**/*.ts",
-    "packages/survey-core/src/drag-drop-panel-helper-v1.ts",
-    "packages/survey-core/src/drag-drop-page-helper-v1.ts",
-    "packages/survey-core/src/drag-drop-helper-v1.ts",
     "packages/survey-core/entries/chunks/core-wo-model.ts"
   ]
 }

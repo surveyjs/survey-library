@@ -1,23 +1,24 @@
-import { Base, Question, LocalizableString } from "survey-core";
 import {
-  shallowReactive,
+  Base,
+  Question,
+  LocalizableString,
+  type IPropertyArrayValueChangedEvent,
+} from "survey-core";
+import {
   ref,
   isRef,
   watch,
-  shallowRef,
-  triggerRef,
   unref,
   onMounted,
   type Ref,
   onBeforeUnmount,
-  watchEffect,
   nextTick,
-  onUnmounted,
+  customRef,
+  onBeforeUpdate,
+  onUpdated,
+  onBeforeMount,
+  triggerRef,
 } from "vue";
-Base.createPropertiesHash = () => {
-  const res = shallowReactive({});
-  return res;
-};
 
 class NextRenderManager {
   constructor(private element: Base) {}
@@ -34,47 +35,101 @@ class NextRenderManager {
   }
 }
 
+function useCoreRef<T = any>(options: {
+  initialValue: any;
+  surveyElement: Base;
+  isUpdateAllowed: () => boolean;
+  nextRenderManager: NextRenderManager;
+}): Ref<T> {
+  let value = options.initialValue;
+  return customRef<T>((tracker, trigger) => {
+    const update = () => {
+      if (options.isUpdateAllowed()) {
+        trigger();
+        options.nextRenderManager.add();
+      }
+    };
+    return {
+      get() {
+        tracker();
+        return value;
+      },
+      set(val) {
+        const isChanged = value !== val;
+        value = val;
+        if (isChanged) {
+          update();
+        }
+      },
+    };
+  });
+}
 export function makeReactive(surveyElement: Base) {
   if (!surveyElement) return;
+  (surveyElement as any).__vueUpdatesLock =
+    (surveyElement as any).__vueUpdatesLock ?? 0;
   (surveyElement as any).__vueImplemented =
     (surveyElement as any).__vueImplemented ?? 0;
   if ((surveyElement as any).__vueImplemented <= 0) {
+    const isUpdateAllowed = () => (surveyElement as any).__vueUpdatesLock <= 0;
     const nextRenderManager = new NextRenderManager(surveyElement);
-    surveyElement.createArrayCoreHandler = (hash, key: string): Array<any> => {
-      const arr: any = [];
-      const arrayRef = shallowRef(arr);
-
-      arr.onArrayChanged = () => {
-        triggerRef(arrayRef);
+    const onArrayChanged = (_: Base, options: IPropertyArrayValueChangedEvent) => {
+      const arrRef = options.valueFromHash;
+      if (isUpdateAllowed() && isRef(arrRef)) {
+        triggerRef(arrRef);
         nextRenderManager.add();
-      };
-      hash[key] = arrayRef;
+      }
+    };
+    const setRef = (hash: any, key: string, initVal?: any): void => {
+      hash[key] = useCoreRef({
+        initialValue: initVal === undefined ? hash[key] : initVal,
+        surveyElement,
+        isUpdateAllowed,
+        nextRenderManager
+      });
+    };
+    surveyElement.addOnArrayChangedCallback(onArrayChanged);
+    surveyElement.createArrayCoreHandler = (hash, key: string): Array<any> => {
+      setRef(hash, key, []);
       return unref(hash[key]);
     };
     surveyElement.iteratePropertiesHash((hash, key) => {
-      if (Array.isArray(hash[key])) {
-        const arrayRef = shallowRef(hash[key]);
-        hash[key]["onArrayChanged"] = () => {
-          triggerRef(arrayRef);
-          nextRenderManager.add();
-        };
-        hash[key] = arrayRef;
-      }
+      setRef(hash, key);
     });
     surveyElement.getPropertyValueCoreHandler = (hash, key) => {
+      if (!isRef(hash[key])) {
+        setRef(hash, key);
+      }
       return unref(hash[key]);
     };
-    surveyElement.setPropertyValueCoreHandler = (hash, key, val) => {
+     surveyElement.setPropertyValueCoreHandler = (hash, key, val) => {
       if (isRef(hash[key])) {
         hash[key].value = val;
       } else {
-        hash[key] = val;
+        setRef(hash, key, val);
       }
       nextRenderManager.add();
     };
+    (surveyElement as any).__vueClear = () => {
+      surveyElement.iteratePropertiesHash((hash, key) => {
+        hash[key] = unref(hash[key]);
+      });
+      delete (surveyElement as any).__vueClear;
+      delete (surveyElement as any).__vueUpdatesLock;
+      delete (surveyElement as any).__vueImplemented;
+      surveyElement.removeOnArrayChangedCallback(onArrayChanged);
+      surveyElement.createArrayCoreHandler = undefined as any;
+      surveyElement.getPropertyValueCoreHandler = undefined as any;
+      surveyElement.setPropertyValueCoreHandler = undefined as any;
+      surveyElement.disableOnElementRerenderedEvent();
+    };
+    surveyElement.enableOnElementRerenderedEvent();
   }
-  surveyElement.enableOnElementRerenderedEvent();
   (surveyElement as any).__vueImplemented++;
+}
+
+export function isBaseElementSubsribed(surveyElement: Base) {
+  return !!(surveyElement as any).__vueImplemented;
 }
 
 export function unMakeReactive(surveyElement?: Base) {
@@ -83,17 +138,20 @@ export function unMakeReactive(surveyElement?: Base) {
     (surveyElement as any).__vueImplemented ?? 0;
   (surveyElement as any).__vueImplemented--;
   if ((surveyElement as any).__vueImplemented <= 0) {
-    surveyElement.iteratePropertiesHash((hash, key) => {
-      hash[key] = unref(hash[key]);
-      if (Array.isArray(hash[key])) {
-        hash[key]["onArrayChanged"] = undefined;
-      }
-    });
-    delete (surveyElement as any).__vueImplemented;
-    surveyElement.disableOnElementRerenderedEvent();
-    surveyElement.createArrayCoreHandler = undefined as any;
-    surveyElement.getPropertyValueCoreHandler = undefined as any;
-    surveyElement.setPropertyValueCoreHandler = undefined as any;
+    if (typeof (surveyElement as any).__vueClear == "function") {
+      (surveyElement as any).__vueClear();
+    }
+  }
+}
+
+function blockUpdates(model: any) {
+  if (model && model.__vueUpdatesLock !== undefined) {
+    model.__vueUpdatesLock++;
+  }
+}
+function releaseUpdates(model: any) {
+  if (model && model.__vueUpdatesLock !== undefined) {
+    model.__vueUpdatesLock--;
   }
 }
 
@@ -103,6 +161,7 @@ export function useBase<T extends Base>(
   onModelChanged?: (newValue: T, oldValue?: T) => void,
   clean?: (model: T) => void
 ) {
+  let currentModel: T;
   const stopWatch = watch(
     getModel,
     (value, oldValue) => {
@@ -111,7 +170,7 @@ export function useBase<T extends Base>(
         unMakeReactive(oldValue);
         if (clean) clean(oldValue);
       }
-
+      currentModel = value;
       makeReactive(value);
     },
     {
@@ -119,6 +178,15 @@ export function useBase<T extends Base>(
     }
   );
   let isOnBeforeUnmountCalled = false;
+
+  onBeforeUpdate(() => {
+    blockUpdates(currentModel);
+  });
+  onUpdated(() => {
+    releaseUpdates(currentModel);
+  });
+  onBeforeMount(() => blockUpdates(currentModel));
+  onMounted(() => releaseUpdates(currentModel));
   onBeforeUnmount(() => {
     if (!isOnBeforeUnmountCalled) {
       const model = getModel();
@@ -185,19 +253,4 @@ export function getComponentName(question: Question): string {
   )
     return "survey-" + question.getTemplate();
   return question.getComponentName();
-}
-
-export function useComputedArray<T>(func: () => Array<T>) {
-  const ref = shallowRef();
-
-  const stopWatch = watchEffect(() => {
-    ref.value = func();
-    triggerRef(ref);
-  });
-
-  onBeforeUnmount(() => {
-    stopWatch();
-  });
-
-  return ref;
 }

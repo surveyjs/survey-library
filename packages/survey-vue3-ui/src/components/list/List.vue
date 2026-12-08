@@ -1,40 +1,43 @@
 <template>
   <div v-bind:class="model.cssClasses.root" ref="listContainerElement">
     <div v-bind:class="model.cssClasses.filter" v-if="model.showFilter">
-      <div v-bind:class="model.cssClasses.filterIcon">
-        <SvComponent
-          :is="'sv-svg-icon'"
-          :iconName="'icon-search'"
-          :size="'auto'"
+      <div v-bind:class="model.cssClasses.filterBox">
+        <div v-bind:class="model.cssClasses.filterIcon">
+          <SvComponent
+            :is="'sv-svg-icon'"
+            :iconName="'icon-search'"
+            :size="'auto'"
+          >
+          </SvComponent>
+        </div>
+        <input
+          type="text"
+          v-bind:class="model.cssClasses.filterInput"
+          :aria-label="model.filterStringPlaceholder"
+          :placeholder="model.filterStringPlaceholder"
+          :value="model.filterString"
+          @change="change"
+          @keyup="keyup"
+        />
+        <button
+          v-if="model.showSearchClearButton && !!model.filterString"
+          v-on:click="
+            (event) => {
+              model.onClickSearchClearButton(event);
+            }
+          "
+          v-bind:class="model.cssClasses.searchClearButtonIcon"
         >
-        </SvComponent>
+          <SvComponent
+            :is="'sv-svg-icon'"
+            :iconName="'icon-searchclear'"
+            :size="'auto'"
+          ></SvComponent>
+        </button>
       </div>
-      <input
-        type="text"
-        v-bind:class="model.cssClasses.filterInput"
-        :aria-label="model.filterStringPlaceholder"
-        :placeholder="model.filterStringPlaceholder"
-        :value="model.filterString"
-        @change="change"
-        @keyup="keyup"
-      />
-      <button
-        v-if="model.showSearchClearButton && !!model.filterString"
-        v-on:click="
-          (event) => {
-            model.onClickSearchClearButton(event);
-          }
-        "
-        v-bind:class="model.cssClasses.searchClearButtonIcon"
-      >
-        <SvComponent
-          :is="'sv-svg-icon'"
-          :iconName="'icon-searchclear'"
-          :size="'auto'"
-        ></SvComponent>
-      </button>
     </div>
-    <div v-bind:class="model.cssClasses.emptyContainer" v-show="model.isEmpty">
+    <SvComponent v-if="model.loadingState === 'loading'" :is="model.loadingComponent" :model="model" />
+    <div v-else v-bind:class="model.cssClasses.emptyContainer" v-show="model.isEmpty">
       <div
         v-bind:class="model.cssClasses.emptyText"
         :aria-label="model.emptyMessage"
@@ -46,7 +49,8 @@
       v-if="model.renderElements"
       v-bind:class="model.getListClass()"
       v-show="!model.isEmpty"
-      role="listbox"
+      :role="model.listRole"
+      :aria-label="model.a11ya11y_input_ariaLabel"
       :id="model.elementId"
       @mousedown="
         (event) => {
@@ -62,7 +66,7 @@
     >
       <SvComponent
         :is="'sv-list-item'"
-        v-for="item in renderedActions"
+        v-for="item in model.renderedActions"
         :item="item"
         :model="model"
         :key="item.id"
@@ -74,7 +78,7 @@
 
 <script lang="ts" setup>
 import SvComponent from "@/SvComponent.vue";
-import { useBase, useComputedArray } from "@/base";
+import { useBase } from "@/base";
 import type { ListModel } from "survey-core";
 import { onMounted, ref, onUnmounted } from "vue";
 
@@ -93,7 +97,6 @@ const keyup = (event: any) => {
 const mouseMove = (event: any) => {
   props.model.onMouseMove(event);
 };
-const renderedActions = useComputedArray(() => props.model.renderedActions);
 
 useBase(() => props.model);
 

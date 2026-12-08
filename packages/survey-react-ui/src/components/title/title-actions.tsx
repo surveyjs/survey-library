@@ -1,24 +1,27 @@
-import React from "react";
+import * as React from "react";
 import { SurveyElement, RendererFactory } from "survey-core";
 import { ReactElementFactory } from "../../element-factory";
 import { SurveyActionBar } from "../action-bar/action-bar";
 import { TitleContent } from "./title-content";
+import { SurveyElementBase } from "../../reactquestion_element";
 
-export class TitleActions extends React.Component<any, any> {
+export class TitleActions extends SurveyElementBase<any, any> {
   protected get cssClasses() {
     return this.props.cssClasses;
   }
   protected get element(): SurveyElement {
     return this.props.element;
   }
-
-  render(): React.JSX.Element {
+  private get renderActions(): boolean {
+    return this.props.renderActions === undefined ? true : this.props.renderActions;
+  }
+  renderElement(): React.JSX.Element {
     const titleContent: React.JSX.Element = <TitleContent element={this.element} cssClasses={this.cssClasses}></TitleContent>;
-    if (!this.element.hasTitleActions) return titleContent;
+    if (!this.element.hasVisibleTitleActions) return titleContent;
     return (
       <div className="sv-title-actions">
         <span className="sv-title-actions__title">{titleContent}</span>
-        <SurveyActionBar model={this.element.getTitleToolbar()}></SurveyActionBar>
+        {(this.renderActions ? <SurveyActionBar model={this.element.getTitleToolbar()}></SurveyActionBar> : null)}
       </div>
     );
   }

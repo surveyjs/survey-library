@@ -13,9 +13,14 @@
 </template>
 
 <script lang="ts" setup>
+import { onMounted } from "vue";
 import { key2ClickDirective as vKey2click } from "@/directives/key2click";
 import SvComponent from "@/SvComponent.vue";
 import { type SurveyModel, TOCModel } from "survey-core";
 
-defineProps<{ survey: SurveyModel; model: TOCModel }>();
+const props = defineProps<{ survey: SurveyModel; model: TOCModel }>();
+
+onMounted(() => {
+  props.model.updateStickyTOCSize(props.survey.rootElement);
+});
 </script>

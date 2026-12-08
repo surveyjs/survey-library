@@ -1,25 +1,20 @@
 import { Serializer } from "./jsonobject";
-import { IElement, IQuestion } from "./base-interfaces";
+import { property } from "./decorators";
+import { IElement } from "./base-interfaces";
 import { PanelModel } from "./panel";
-import { LocalizableString } from "./localizablestring";
 import { Question } from "./question";
 import { DomWindowHelper } from "./global_variables_utils";
 
-/**
- * The flow panel object. It is a container with flow layout where you can mix questions with markdown text.
- *
- */
 export class FlowPanelModel extends PanelModel {
   static contentElementNamePrefix = "element:";
   public contentChangedCallback: () => void;
   public onGetHtmlForQuestion: (question: Question) => string;
   public onCustomHtmlProducing: () => string;
-  constructor(name: string = "") {
-    super(name);
-    this.createLocalizableString("content", this, true);
-    this.registerPropertyChangedHandlers(["content"], () => {
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "content") {
       this.onContentChanged();
-    });
+    }
   }
   public getType(): string {
     return "flowpanel";
@@ -31,21 +26,8 @@ export class FlowPanelModel extends PanelModel {
     super.onSurveyLoad();
     this.onContentChanged();
   }
-  public get content(): string {
-    return this.getLocalizableStringText("content");
-  }
-  public set content(val: string) {
-    this.setLocalizableStringText("content", val);
-  }
-  public get locContent(): LocalizableString {
-    return this.getLocalizableString("content");
-  }
-  public get html(): string {
-    return this.getPropertyValue("html", "");
-  }
-  public set html(val: string) {
-    this.setPropertyValue("html", val);
-  }
+  @property({ localizable: true }) content: string;
+  @property ({ returnValue: "" }) html: string;
   protected onContentChanged(): any {
     var html = "";
     if (!!this.onCustomHtmlProducing) {
@@ -54,7 +36,7 @@ export class FlowPanelModel extends PanelModel {
       html = this.produceHtml();
     }
     this.html = html;
-    if (!!this.contentChangedCallback) this.contentChangedCallback();
+    if (!!this.contentChangedCallback)this.contentChangedCallback();
   }
   public produceHtml(): string {
     var html = [];
@@ -63,7 +45,7 @@ export class FlowPanelModel extends PanelModel {
     var str = this.content;
     var startIndex = 0;
     var res = null;
-    while ((res = regEx.exec(str)) !== null) {
+    while((res = regEx.exec(str)) !== null) {
       if (res.index > startIndex) {
         html.push(str.substring(startIndex, res.index));
         startIndex = res.index;
@@ -92,9 +74,6 @@ export class FlowPanelModel extends PanelModel {
     if (!!this.onGetHtmlForQuestion) return this.onGetHtmlForQuestion(question);
     return "";
   }
-  protected getQuestionHtmlId(question: Question): string {
-    return this.name + "_" + question.id;
-  }
   protected onAddElement(element: IElement, index: number) {
     super.onAddElement(element, index);
     this.addElementToContent(element);
@@ -105,7 +84,6 @@ export class FlowPanelModel extends PanelModel {
     this.content = this.content.replace(searchStr, "");
     super.onRemoveElement(element);
   }
-  dragDropMoveElement(src: IElement, target: IElement, targetIndex: number) {}
   private addElementToContent(element: IElement) {
     if (this.isLoadingFromJson) return;
     var text = this.getElementContentText(element);
@@ -117,7 +95,7 @@ export class FlowPanelModel extends PanelModel {
     if (!this.isDesignMode || !DomWindowHelper.isAvailable()) return false;
 
     let sel = DomWindowHelper.getSelection();
-    if (sel.getRangeAt && sel.rangeCount) {
+    if (!!sel && sel.getRangeAt && sel.rangeCount) {
       let range = sel.getRangeAt(0);
       range.deleteContents();
       const textElement = new Text(text);

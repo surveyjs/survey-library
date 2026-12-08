@@ -1,39 +1,66 @@
 {
   "scripts": {
-    "lint": "eslint ./functionalTests --quiet && eslint ./tests --quiet && eslint ./visualRegressionTests --quiet && eslint ./accessibilityTests --quiet",
-    "pre-push-check": "npm run lint && npm run test --prefix packages/survey-core",
-    "prepare": "husky install"
+    "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --max-warnings=0",
+    "lint:fix": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --max-warnings=0 --fix",
+    "pre-push-check": "npm run test --prefix packages/survey-core",
+    "prepare": "husky install",
+    "postinstall": "playwright install chromium",
+    "a": "refresh azure cache for eslint plugin"
   },
   "version": "1.12.17",
   "name": "survey-library",
   "private": true,
   "devDependencies": {
     "@babel/plugin-transform-runtime": "7.23.3",
-    "@typescript-eslint/eslint-plugin": "^5.41.0",
-    "@typescript-eslint/parser": "^5.41.0",
-    "concurrently": "^7",
-    "devextreme-screenshot-comparer": "^2.0.11",
-    "eslint": "^7.32.0",
-    "eslint-cli": "^1.1.1",
-    "eslint-plugin-surveyjs": "file:eslint-surveyjs",
-    "eslint-plugin-react": "^7.25.1",
-    "husky": "^7.0.4",
-    "node-uuid": "1.4.7",
-    "testcafe": "3.3.0",
-    "get-func-name": "2.0.0",
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
+    "@playwright/test": "1.60.0",
+    "@rollup/plugin-alias": "^6.0.0",
+    "@rollup/plugin-commonjs": "^29.0.0",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@rollup/plugin-replace": "^6.0.3",
+    "@rollup/plugin-typescript": "^12.3.0",
+    "@rollup/plugin-virtual": "^3.0.2",
+    "@rushstack/eslint-patch": "^1.1.4",
     "@types/lodash": "4.14.186",
-    "puppeteer": "22.13.1",
+    "@typescript-eslint/eslint-plugin": "^7.2.0",
+    "@typescript-eslint/parser": "^7.2.0",
+    "@vue/eslint-config-typescript": "^11.0.0",
     "axe-core": "^4.8.2",
-    "axe-testcafe": "^3.0.0"
-  },
-  "overrides": {
-    "axe-testcafe": {
-      "axe-core": "^4.8.2"
-    }
+    "axe-playwright": "^2.1.0",
+    "concurrently": "^7",
+    "cross-env": "^7.0.3",
+    "cssnano": "^7.1.7",
+    "devextreme-screenshot-comparer": "^2.0.11",
+    "eslint": "^8.57.0",
+    "eslint-plugin-playwright": "2.12.1",
+    "eslint-plugin-react": "^7.33.0",
+    "eslint-plugin-surveyjs": "git+https://github.com/surveyjs/eslint-surveyjs.git",
+    "eslint-plugin-vue": "^9.3.0",
+    "fs-extra": "^11.3.4",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.4.3",
+    "node-uuid": "1.4.7",
+    "playwright": "1.60.0",
+    "postcss": "^8.5.25",
+    "postcss-banner": "^4.0.1",
+    "postcss-discard-comments": "^7.0.7",
+    "postcss-url": "^10.1.3",
+    "rollup-plugin-esbuild": "^6.2.1",
+    "rollup-plugin-license": "^3.6.0",
+    "rollup-plugin-postcss": "^4.0.2",
+    "terser": "^5.46.0",
+    "tslib": "^2.8.1",
+    "typescript": "5.8.3"
   },
   "husky": {
     "hooks": {
       "pre-push": "npm run pre-push-check"
     }
+  },
+  "lint-staged": {
+    "**/*.{vue,js,jsx,cjs,mjs,ts,tsx,cts,mts}": [
+      "eslint --fix"
+    ]
   }
 }

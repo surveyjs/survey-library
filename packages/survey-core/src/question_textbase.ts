@@ -1,11 +1,19 @@
-import { Question } from "./question";
-import { property, Serializer } from "./jsonobject";
+import { Question, IVerifyDataContext } from "./question";
+import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import { Helpers } from "./helpers";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { LocalizableString } from "./localizablestring";
-import { Base } from "./base";
-import { ISurveyImpl } from "./base-interfaces";
+import { Base, ComputedUpdater } from "./base";
+import { ActionContainer } from "./actions/container";
+import { Action } from "./actions/action";
 
+export interface ICharacterCounterAction extends Action {
+  data: {
+      counter: CharacterCounter,
+      remainingCharacterCounter: string,
+   };
+}
 export class CharacterCounter extends Base {
   @property() remainingCharacterCounter: string;
   public updateRemainingCharacterCounter(newValue: string, maxLength: number): void {
@@ -17,24 +25,34 @@ export class CharacterCounter extends Base {
  * A base class for the [Single-Line Input](https://surveyjs.io/form-library/documentation/questiontextmodel) and [Long Text](https://surveyjs.io/form-library/documentation/questioncommentmodel) question types.
  */
 export class QuestionTextBase extends Question {
-  constructor(name: string) {
-    super(name);
+  // The display value is the value (a mask depends on its settings, not on names)
+  public hasDisplayTexts(): boolean { return false; }
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "maxLength") {
+      this.updateRemainingCharacterCounter(this.value);
+    }
   }
   protected isTextValue(): boolean {
     return true;
+  }
+  protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {
+    if (!super.verifyValueCore(val, context)) return false;
+    // A custom widget and a question derived from this one, a JSON editor built on a comment question
+    // for example, may keep a value of any shape, so only a numeric input reports the value shape.
+    if (!context.checks.reportInvalidValueTypes || !!this.customWidget) return true;
+    if (this.getValueType() !== "number" || this.isValueOfValueType(val)) return true;
+    context.addIssue("invalidValueType", undefined, val, this);
+    return false;
   }
   /**
    * The maximum text length measured in characters. Assign 0 if the length should be unlimited.
    *
    * Default value: -1 (inherits the actual value from the `SurveyModel`'s [`maxTextLength`](https://surveyjs.io/form-library/documentation/surveymodel#maxTextLength) property).
+   *
+   * [Long Text Demo](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/ (linkStyle))
    */
-  public get maxLength(): number {
-    return this.getPropertyValue("maxLength");
-  }
-  public set maxLength(val: number) {
-    this.setPropertyValue("maxLength", val);
-    this.updateRemainingCharacterCounter(this.value);
-  }
+  @property() maxLength: number;
   public getMaxLength(): any {
     return Helpers.getMaxLength(this.maxLength, this.survey ? this.survey.maxTextLength : -1);
   }
@@ -45,6 +63,8 @@ export class QuestionTextBase extends Question {
 
   /**
    * A placeholder for the input field.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/text-entry-question/ (linkStyle))
    */
   @property({ localizable: true, onSet: (val, target) => target.resetRenderedPlaceholder() })
   public placeholder: string;
@@ -67,14 +87,9 @@ export class QuestionTextBase extends Question {
    * - `"onTyping"` - Updates the value on every key press.
    * - `"default"` (default) - Inherits the value from the `SurveyModel`'s [`textUpdateMode`](https://surveyjs.io/form-library/documentation/surveymodel#textUpdateMode) property.
    *
-   * > Do not use the `"onTyping"` mode if your survey contains many expressions. Expressions are reevaluated each time a question value is changed. In `"onTyping"` mode, the question value changes frequently. This may cause performance degradation.
+   * > Do not use the `"onTyping"` mode if your survey contains many expressions. Expressions are re-evaluated each time a question value is changed. In `"onTyping"` mode, the question value changes frequently. This may cause performance degradation.
    */
-  public get textUpdateMode(): string {
-    return this.getPropertyValue("textUpdateMode");
-  }
-  public set textUpdateMode(val: string) {
-    this.setPropertyValue("textUpdateMode", val);
-  }
+  @property() textUpdateMode: string;
   protected getIsInputTextUpdate(): boolean {
     if (this.textUpdateMode == "default") return super.getIsInputTextUpdate();
     return this.textUpdateMode == "onTyping";
@@ -109,20 +124,21 @@ export class QuestionTextBase extends Question {
     this.updateRemainingCharacterCounter(newValue);
   }
   protected convertToCorrectValue(val: any): any {
-    if(Array.isArray(val)) return val.join(this.getValueSeparator());
+    if (Array.isArray(val)) return val.join(this.getValueSeparator());
     return val;
   }
   protected getValueSeparator(): string { return ", "; }
-  protected getControlCssClassBuilder(): CssClassBuilder {
-    return new CssClassBuilder()
-      .append(this.cssClasses.root)
-      .append(this.cssClasses.onError, this.hasCssError())
-      .append(this.cssClasses.controlDisabled, this.isDisabledStyle)
-      .append(this.cssClasses.controlReadOnly, this.isReadOnlyStyle)
-      .append(this.cssClasses.controlPreview, this.isPreviewStyle);
+  public getRootClass(): string {
+    return toCssClasses(
+      this.cssClasses.root,
+      this.hasCssError() && this.cssClasses.onError,
+      this.isDisabledStyle && this.cssClasses.rootDisabled,
+      this.isReadOnlyStyle && this.cssClasses.rootReadOnly,
+      this.isPreviewStyle && this.cssClasses.rootPreview
+    );
   }
   public getControlClass(): string {
-    return this.getControlCssClassBuilder().toString();
+    return this.cssClasses.control;
   }
 
   //a11y
@@ -130,8 +146,55 @@ export class QuestionTextBase extends Question {
     return true;
   }
   // EO a11y
-
   public onKeyDownPreprocess: (event: any) => void;
+  private _inputActionsContainer: ActionContainer;
+  protected createInputActions(): Array<Action> {
+    const characterCounterAction: ICharacterCounterAction = new Action({
+      component: "sv-character-counter",
+      visible: new ComputedUpdater(() => !!this.getMaxLength()),
+      data: {
+        counter: this.characterCounter,
+        remainingCharacterCounter: this.cssClasses.characterCounter
+      }
+    });
+    return [characterCounterAction];
+  }
+  @property() _hasVisibleInputActions: boolean;
+  public get hasVisibleInputActions(): boolean {
+    return this.inputActionsContainer && this._hasVisibleInputActions;
+  }
+  protected createInputActionsContainer(): ActionContainer {
+    const actionBar = new ActionContainer();
+    actionBar.containerCss = this.cssClasses.group;
+    actionBar.setActionsAppearance({ mode: "tertiary", style: "neutral", size: "small" });
+    actionBar.actions = this.createInputActions();
+    actionBar.registerFunctionOnPropertyValueChanged("isEmpty", () => {
+      this._hasVisibleInputActions = actionBar.hasVisibleActions;
+    });
+    actionBar.flushUpdates();
+    this._hasVisibleInputActions = actionBar.hasVisibleActions;
+    return actionBar;
+  }
+  public get inputActionsContainer(): ActionContainer {
+    if (!this._inputActionsContainer) {
+      this._inputActionsContainer = Base.runUntracked(() => this.createInputActionsContainer());
+    }
+    return this._inputActionsContainer;
+  }
+  // The character counter watches the survey's maxTextLength. The disposed container stays in the field:
+  // a renderer that reads it late gets no new container, which would subscribe again.
+  public dispose(): void {
+    super.dispose();
+    if (!!this._inputActionsContainer) {
+      this._inputActionsContainer.dispose();
+    }
+  }
+  public updateElementCss(reNew?: boolean): void {
+    super.updateElementCss(reNew);
+    if (!!this._inputActionsContainer) {
+      this._inputActionsContainer.containerCss = this.cssClasses.group;
+    }
+  }
 }
 Serializer.addClass(
   "textbase", [],

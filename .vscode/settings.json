@@ -4,25 +4,31 @@
         "node_modules": true
     },
     "[typescript]": {
+        "editor.defaultFormatter": "dbaeumer.vscode-eslint",
         "editor.codeActionsOnSave": {
             "source.fixAll": "explicit"
         }
     },
+    "[typescriptreact]": {
+        "editor.defaultFormatter": "dbaeumer.vscode-eslint"
+    },
+    "[vue]": {
+        "editor.defaultFormatter": "dbaeumer.vscode-eslint"
+    },
+    "[javascript]": {
+        "editor.defaultFormatter": "dbaeumer.vscode-eslint"
+    },
     "[html]": {
         "editor.formatOnSave": false
     },
-    // "typescript.format.insertSpaceAfterFunctionKeywordForAnonymousFunctions": false,
-    // "typescript.format.insertSpaceAfterKeywordsInControlFlowStatements": false,
-    // "typescript.format.insertSpaceBeforeFunctionParenthesis": false,
-    // "javascript.format.insertSpaceAfterFunctionKeywordForAnonymousFunctions": false,
-    // "javascript.format.insertSpaceAfterKeywordsInControlFlowStatements": false,
-    "editor.tabSize": 2,
+    "[css]": {
+        "editor.defaultFormatter": "sibiraj-s.vscode-scss-formatter"
+    },
+    "[scss]": {
+        "editor.defaultFormatter": "sibiraj-s.vscode-scss-formatter"
+    },
     "editor.formatOnSave": true,
     "eslint.format.enable": true,
-    "jest.outputConfig": {
-        "revealOn": "run",
-        "revealWithFocus": "test-results",
-        "clearOnRun": "none"
-    },
-    "testing.openTesting": "neverOpen",
+    "endOfLine": "crlf",
+    "testing.automaticallyOpenTestResults": "neverOpen",
 }

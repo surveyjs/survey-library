@@ -2,8 +2,10 @@ import { Component, ElementRef, Input, ViewChild } from "@angular/core";
 import { AngularComponentFactory } from "../../component-factory";
 import { BaseAngular } from "../../base-angular";
 import { Action, ActionContainer } from "survey-core";
+import { SurveyBaseProviders } from "../../component-depth";
 
 @Component({
+  providers: SurveyBaseProviders,
   selector: "sv-action-bar, sv-ng-action-bar",
   templateUrl: "./action-bar.component.html",
   styles: [":host { display: none }"]
@@ -15,9 +17,9 @@ export class ActionBarComponent extends BaseAngular<ActionContainer> {
   getModel(): ActionContainer {
     return this.model;
   }
-  trackActionBy(_: number, action: Action)  {
-    return action.renderedId;
-  }  
+  trackActionBy(_: number, action: Action) {
+    return action.uniqueId;
+  }
   get allowOnClick(): boolean {
     return this.handleClick !== undefined ? this.handleClick : true;
   }
@@ -25,9 +27,15 @@ export class ActionBarComponent extends BaseAngular<ActionContainer> {
   protected override onModelChanged() {
     super.onModelChanged();
     this.previousModel?.resetResponsivityManager();
-    if (!!this.model.hasActions && !!this.container && !!this.container.nativeElement) {
+  }
+  private initResponsivityManager() {
+    if (!!this.model.hasVisibleActions && this.container?.nativeElement) {
       this.model.initResponsivityManager(this.container.nativeElement);
     }
+  }
+  public override afterUpdate(): void {
+    super.afterUpdate();
+    this.initResponsivityManager();
   }
 
   onClick(event: Event): void {
@@ -35,10 +43,8 @@ export class ActionBarComponent extends BaseAngular<ActionContainer> {
       event.stopPropagation();
     }
   }
-  ngAfterViewInit() {
-    if (!!this.model.hasActions) {
-      this.model.initResponsivityManager(this.container.nativeElement);
-    }
+  protected override afterViewInit(): void {
+    this.initResponsivityManager();
   }
   override ngOnDestroy(): void {
     super.ngOnDestroy();

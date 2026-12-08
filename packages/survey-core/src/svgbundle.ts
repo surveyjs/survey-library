@@ -1,6 +1,6 @@
-import { renamedIcons } from "./utils/utils";
+import { renamedIcons } from "./utils/icons";
 import { DomDocumentHelper } from "./global_variables_utils";
-import { EventBase } from "./base";
+import { EventBase } from "./event";
 
 interface SvgIconData {
   [key: string]: string;
@@ -50,23 +50,21 @@ export class SvgIconRegistry {
         iconSvg.substring(startStr.length, str.length - endStr.length) +
         "</symbol>");
       return true;
-    }
-    else {
+    } else {
       return false;
     }
 
   }
-  // TODO: remove in V2
-  public registerIconsFromFolder(r: any): void {
-    r.keys().forEach((key: string) => {
-      this.registerIconFromSvg(key.substring(2, key.length - 4).toLowerCase(), r(key));
-    });
-  }
+
   public registerIcons(icons: SvgIconData): void {
     for (const iconId in icons) {
       this.registerIconFromSvg(iconId, icons[iconId]);
     }
     this.updateMarkup();
+  }
+  public registerIcon(id: string, svg: string, iconSetVersion: string = "v2"): void {
+    this.registerIconFromSvg(id, svg);
+    addIconsToThemeSet(iconSetVersion, { [id]: svg });
   }
   public iconsRenderedHtml(): string {
     return Object.keys(this.icons).map(icon => this.icons[icon]).join("");
@@ -74,14 +72,14 @@ export class SvgIconRegistry {
   public updateMarkup(): void {
     this.onIconsChanged.fire(this, {});
   }
-  public onIconsChanged = new EventBase<SvgIconRegistry, {}>()
+  public onIconsChanged = new EventBase<SvgIconRegistry, {}>();
 }
 
 export const SvgRegistry: SvgIconRegistry = new SvgIconRegistry();
 export const SvgThemeSets: { [index: string]: SvgIconData } = {};
 
 export function addIconsToThemeSet(name: string, iconsData: SvgIconData): void {
-  if(!SvgThemeSets[name]) {
+  if (!SvgThemeSets[name]) {
     SvgThemeSets[name] = {};
   }
   const set = SvgThemeSets[name];

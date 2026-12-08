@@ -1,5 +1,6 @@
 import { settings } from "../settings";
-import { Serializer, property } from "../jsonobject";
+import { Serializer } from "../jsonobject";
+import { property } from "../decorators";
 import { InputMaskBase } from "./mask_base";
 import { IMaskedInputResult, ITextInputParams } from "./mask_utils";
 import { ILoadFromJSONOptions } from "../base-interfaces";
@@ -9,20 +10,42 @@ export interface IMaskLiteral {
   value: any;
 }
 
+function matchesAnyDefinition(char: string): boolean {
+  const definitions = settings.maskSettings.patternDefinitions;
+  for (const key in definitions) {
+    if (char.match(definitions[key])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function getNonDefinitionType(char: string): "const" | "fixed" {
+  return matchesAnyDefinition(char) ? "fixed" : "const";
+}
+
 export function getLiterals(pattern: string): Array<IMaskLiteral> {
   const result: Array<IMaskLiteral> = [];
   let prevCharIsEscaped = false;
   const definitionsKeys = Object.keys(settings.maskSettings.patternDefinitions);
 
-  for(let index = 0; index < pattern.length; index++) {
+  const escapeChar = settings.maskSettings.patternEscapeChar;
+
+  for (let index = 0; index < pattern.length; index++) {
     const currentChar = pattern[index];
-    if(currentChar === settings.maskSettings.patternEscapeChar) {
+    if (currentChar === escapeChar && !prevCharIsEscaped) {
       prevCharIsEscaped = true;
-    } else if(prevCharIsEscaped) {
+    } else if (currentChar === escapeChar) {
+      // An escaped escape character is shown as is. It is typed like an unescaped non-definition
+      // character, so the default "\" is "const" and is not stored in the value.
+      prevCharIsEscaped = false;
+      result.push({ type: getNonDefinitionType(currentChar), value: currentChar });
+    } else if (prevCharIsEscaped) {
       prevCharIsEscaped = false;
       result.push({ type: "fixed", value: currentChar });
     } else {
-      result.push({ type: definitionsKeys.indexOf(currentChar) !== -1 ? "regex" : "const", value: currentChar });
+      const type = definitionsKeys.indexOf(currentChar) !== -1 ? "regex" : getNonDefinitionType(currentChar);
+      result.push({ type, value: currentChar });
     }
   }
 
@@ -32,7 +55,7 @@ export function getLiterals(pattern: string): Array<IMaskLiteral> {
 function getFirstMatch(str: string, strIndex: number, literal: IMaskLiteral): number {
   const currentDefinition = settings.maskSettings.patternDefinitions[literal.value];
   while(strIndex < str.length) {
-    if(str[strIndex].match(currentDefinition)) {
+    if (str[strIndex].match(currentDefinition)) {
       return strIndex;
     }
     strIndex++;
@@ -46,15 +69,15 @@ export function getMaskedValueByPattern(src: string, pattern: string | Array<IMa
   let strIndex = 0;
   const literals: Array<IMaskLiteral> = (typeof pattern === "string") ? getLiterals(pattern) : pattern;
 
-  for(let maskIndex = 0; maskIndex < literals.length; maskIndex++) {
+  for (let maskIndex = 0; maskIndex < literals.length; maskIndex++) {
     switch(literals[maskIndex].type) {
       case "regex" :
-        if(strIndex < input.length) {
+        if (strIndex < input.length) {
           strIndex = getFirstMatch(input, strIndex, literals[maskIndex]);
         }
-        if(strIndex < input.length) {
+        if (strIndex < input.length) {
           result += input[strIndex];
-        } else if(matchWholeMask) {
+        } else if (matchWholeMask) {
           result += settings.maskSettings.patternPlaceholderChar;
         } else {
           return result;
@@ -66,7 +89,7 @@ export function getMaskedValueByPattern(src: string, pattern: string | Array<IMa
       case "const":
       case "fixed":
         result += literals[maskIndex].value;
-        if(literals[maskIndex].value === input[strIndex]) {
+        if (literals[maskIndex].value === input[strIndex]) {
           strIndex++;
         }
         break;
@@ -77,17 +100,17 @@ export function getMaskedValueByPattern(src: string, pattern: string | Array<IMa
 
 export function getUnmaskedValueByPattern(str: string, pattern: string | Array<IMaskLiteral>, matchWholeMask: boolean, skipFixedChar = false): string {
   let result = "";
-  if(!str) return result;
+  if (!str) return result;
 
   let literals: Array<IMaskLiteral> = (typeof pattern === "string") ? getLiterals(pattern) : pattern;
-  for(let index = 0; index < literals.length; index++) {
-    if(literals[index].type === "fixed" && !skipFixedChar) {
+  for (let index = 0; index < literals.length; index++) {
+    if (literals[index].type === "fixed" && !skipFixedChar) {
       result += literals[index].value;
-    } if(literals[index].type === "regex") {
+    } if (literals[index].type === "regex") {
       const currentDefinition = settings.maskSettings.patternDefinitions[literals[index].value];
-      if(!!str[index] && str[index].match(currentDefinition)) {
+      if (!!str[index] && str[index].match(currentDefinition)) {
         result += str[index];
-      } else if(matchWholeMask) {
+      } else if (matchWholeMask) {
         result = "";
         break;
       } else {
@@ -106,7 +129,7 @@ export function getUnmaskedValueByPattern(str: string, pattern: string | Array<I
  * ```js
  * const surveyJson = {
  *   "elements": [{
- *     "name": "textquestion1"
+ *     "name": "textquestion1",
  *     "type": "text",
  *     "maskType": "pattern",
  *     "maskSettings": {
@@ -116,7 +139,7 @@ export function getUnmaskedValueByPattern(str: string, pattern: string | Array<I
  * }
  * ```
  *
- * [View Demo](https://surveyjs.io/form-library/examples/masked-input-fields/ (linkStyle))
+ * [Demo: Masked Input Fields](https://surveyjs.io/form-library/examples/masked-input-fields/ (linkStyle))
  */
 export class InputMaskPattern extends InputMaskBase {
   private literals: Array<IMaskLiteral> = [];
@@ -130,7 +153,7 @@ export class InputMaskPattern extends InputMaskBase {
    * - `a` - An upper- or lower-case letter.
    * - `#` - A digit or an upper- or lower-case letter.
    *
-   * Use backslash `\` to escape a character.
+   * Characters not listed above are treated as literals automatically. Use backslash `\` to escape a definition character and insert it as a literal (e.g., `\9` inserts a literal `9`).
    *
    * Example: `+1(999)-999-99-99`
    *
@@ -148,12 +171,16 @@ export class InputMaskPattern extends InputMaskBase {
    * - `hh` - Hours in 12-hour format, with leading zero for single-digit values.
    * - `MM` - Minutes.
    * - `ss` - Seconds.
-   * - `TT` - 12-hour clock period in upper case (AM/PM).
-   * - `tt` - 12-hour clock period in lower case (am/pm).
+   * - `TT` - 12-hour clock period in uppercase (AM/PM).
+   * - `tt` - 12-hour clock period in lowercase (am/pm).
    *
    * Example: `mm/dd/yyyy HH:MM:ss`
    *
-   * [View Demo](https://surveyjs.io/form-library/examples/masked-input-fields/ (linkStyle))
+   * The pattern syntax is locale-independent&mdash;the placeholders above keep their meaning in every locale. However, the characters displayed for unfilled placeholders may be localized.
+   *
+   * A `"datetime"` mask inherits its default format from the survey's [`regionalFormat`](/form-library/documentation/api-reference/survey-data-model#regionalFormat) settings and format locale. Setting an explicit `pattern` overrides those default formats.
+   *
+   * [Demo: Masked Input Fields](https://surveyjs.io/form-library/examples/masked-input-fields/ (linkStyle))
    * @see [settings.maskSettings](https://surveyjs.io/form-library/documentation/api-reference/settings#maskSettings)
    */
   @property() pattern: string;
@@ -162,13 +189,21 @@ export class InputMaskPattern extends InputMaskBase {
     this.literals = getLiterals(this.pattern || "");
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
-    if(name === "pattern") {
+    if (name === "pattern") {
       this.updateLiterals();
     }
+    // the base re-reads the saved text, so it comes after the literals
+    super.onPropertyValueChanged(name, oldValue, newValue);
   }
 
   public getType(): string {
     return "patternmask";
+  }
+  public getInputDirection(): "ltr" | "auto" {
+    return this.getInputDirectionByLiterals();
+  }
+  protected getLiteralText(): string {
+    return (this.literals || []).filter(l => l.type !== "regex").map(l => l.value).join("");
   }
 
   public fromJSON(json: any, options?: ILoadFromJSONOptions): void {
@@ -186,7 +221,7 @@ export class InputMaskPattern extends InputMaskBase {
   }
   public processInput(args: ITextInputParams): IMaskedInputResult {
     const result = { value: args.prevValue, caretPosition: args.selectionEnd, cancelPreventDefault: false };
-    if(!args.insertedChars && args.selectionStart === args.selectionEnd) {
+    if (!args.insertedChars && args.selectionStart === args.selectionEnd) {
       return result;
     }
 
@@ -195,7 +230,7 @@ export class InputMaskPattern extends InputMaskBase {
     const rightPartUnmasked = getUnmaskedValueByPattern(args.prevValue.slice(args.selectionEnd), this.literals.slice(args.selectionEnd), false, true);
     result.value = this._getMaskedValue(leftPartUnmasked + (args.insertedChars || "") + rightPartUnmasked, true);
 
-    if(!args.insertedChars && args.inputDirection === "backward") {
+    if (!args.insertedChars && args.inputDirection === "backward") {
       result.caretPosition = args.selectionStart;
     } else {
       result.caretPosition = this._getMaskedValue(leftPart).length;

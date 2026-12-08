@@ -9,22 +9,27 @@ export class SurveyQuestionBooleanRadio extends SurveyQuestionBoolean {
   }
   private renderRadioItem(value: any, locText: any): React.JSX.Element {
     const cssClasses = this.question.cssClasses;
+    const handleOnChange = () => {
+      if (!this.question.isInputReadOnly) {
+        this.question.value = value;
+      }
+    };
     return (
       <div role="presentation" className={this.question.getRadioItemClass(cssClasses, value)}>
         <label className={cssClasses.radioLabel}>
           <input
             type="radio"
-            name={this.question.name}
+            name={this.question.questionName}
             value={value}
             aria-errormessage={this.question.ariaErrormessage}
-            checked={value === this.question.booleanValueRendered}
+            checked={value === this.question.value}
             disabled={this.question.isDisabledAttr}
             readOnly={this.question.isReadOnlyAttr}
             className={cssClasses.itemRadioControl}
-            onChange={this.handleOnChange}
+            onChange={handleOnChange}
           />
           {this.question.cssClasses.materialRadioDecorator ?
-            (<span className={cssClasses.materialRadioDecorator}>
+            (<span className={cssClasses.materialRadioDecorator} aria-hidden="true">
               {this.question.itemSvgIcon ?
                 (<svg className={cssClasses.itemRadioDecorator}>
                   <use xlinkHref={this.question.itemSvgIcon}></use>
@@ -37,20 +42,26 @@ export class SurveyQuestionBooleanRadio extends SurveyQuestionBoolean {
       </div>
     );
   }
-  handleOnChange = (event: any) => {
-    this.question.booleanValue = event.nativeEvent.target.value == "true";
-  }
   protected renderElement(): React.JSX.Element {
     const cssClasses = this.question.cssClasses;
     return (
-      <div className={cssClasses.rootRadio}>
-        <fieldset role="presentation" className={cssClasses.radioFieldset}>
+      <div className={cssClasses.rootRadio} onKeyDown={this.handleOnKeyDown}>
+        <fieldset
+          className={cssClasses.radioFieldset}
+          role="radiogroup"
+          aria-required={this.question.a11y_input_ariaRequired}
+          aria-label={this.question.a11y_input_ariaLabel}
+          aria-labelledby={this.question.a11y_input_ariaLabelledBy}
+          aria-describedby={this.question.a11y_input_ariaDescribedBy}
+          aria-invalid={this.question.a11y_input_ariaInvalid}
+          aria-errormessage={this.question.a11y_input_ariaErrormessage}
+        >
           {!this.question.swapOrder ?
-            (<>{this.renderRadioItem(false, this.question.locLabelFalse)}
-              {this.renderRadioItem(true, this.question.locLabelTrue)}</>)
+            (<>{this.renderRadioItem(this.question.getValueFalse(), this.question.locLabelFalse)}
+              {this.renderRadioItem(this.question.getValueTrue(), this.question.locLabelTrue)}</>)
             :
-            (<>{this.renderRadioItem(true, this.question.locLabelTrue)}
-              {this.renderRadioItem(false, this.question.locLabelFalse)}</>)
+            (<>{this.renderRadioItem(this.question.getValueTrue(), this.question.locLabelTrue)}
+              {this.renderRadioItem(this.question.getValueFalse(), this.question.locLabelFalse)}</>)
           }
         </fieldset>
       </div>

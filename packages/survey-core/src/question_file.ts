@@ -1,14 +1,19 @@
-import { IPlainDataOptions, ISurveyImpl } from "./base-interfaces";
-import { IQuestionPlainData, Question } from "./question";
-import { property, propertyArray, Serializer } from "./jsonobject";
+import { IPlainDataOptions, ISurvey, ISurveyFileCallbacks } from "./base-interfaces";
+import { IQuestionPlainData, Question, QuestionValueType, IVerifyDataContext } from "./question";
+import { Serializer } from "./jsonobject";
+import { property, propertyArray } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
-import { EventBase, ComputedUpdater, Base } from "./base";
-import { UploadingFileError, ExceedSizeError } from "./error";
+import { ComputedUpdater, Base } from "./base";
+import { EventBase } from "./event";
+import { UploadingFileError, ExceedSizeError, ExceedFilesCountError } from "./error";
 import { SurveyError } from "./survey-error";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
-import { classesToSelector, confirmActionAsync, detectIEOrEdge, isElementVisible, loadFileFromBase64 } from "./utils/utils";
+import { toCssClasses } from "./utils/cssClassBuilder";
+import { classesToSelector, getIdSelector } from "./utils/dom-utils";
+import { confirmActionAsync } from "./utils/confirm-dialog";
+import { detectIEOrEdge } from "./utils/browser";
+import { loadFileFromBase64 } from "./utils/file-utils";
 import { ActionContainer } from "./actions/container";
-import { Action } from "./actions/action";
+import { Action, IActionAppearance } from "./actions/action";
 import { Helpers } from "./helpers";
 import { Camera } from "./utils/camera";
 import { LocalizableString } from "./localizablestring";
@@ -22,10 +27,27 @@ export function dataUrl2File(dataUrl: string, fileName: string, type: string) {
   const buffer = new Uint8Array(str.split("").map(c => c.charCodeAt(0))).buffer;
   return new File([buffer], fileName, { type: type });
 }
+const customCategory = settings.customFileCategoryName;
 /**
  * A base class for question types that support file upload: `QuestionFileModel` and `QuestionSignaturePadModel`.
  */
 export class QuestionFileModelBase extends Question {
+  public hasDisplayTexts(): boolean { return false; }
+  // File Upload and Signature Pad already draw their own clear control.
+  public get supportClearTitleAction(): boolean {
+    return false;
+  }
+  // The value is a file a respondent picks from a device or draws on a canvas: a consumer that
+  // renders nothing has no way to produce it.
+  public get hasPlainInput(): boolean {
+    return false;
+  }
+  // The value is a list of uploaded files (a file question) or a drawing's data URL (a signature pad):
+  // only the question's own UI can produce a value a filter could compare against. The signature pad
+  // inherits it.
+  public get isFilterable(): boolean {
+    return false;
+  }
   @property() public isUploading: boolean = false;
   @property({ defaultValue: "empty" }) currentState: string;
   /**
@@ -62,38 +84,39 @@ export class QuestionFileModelBase extends Question {
     this.onUploadStateChanged.fire(this, { state: state });
   }
   public get showLoadingIndicator(): boolean {
-    return this.isUploading && this.isDefaultV2Theme;
+    return this.isUploading;
   }
   /**
    * Specifies whether to store file or signature content as text in `SurveyModel`'s [`data`](https://surveyjs.io/form-library/documentation/surveymodel#data) property.
    *
    * If you disable this property, implement `SurveyModel`'s [`onUploadFiles`](https://surveyjs.io/form-library/documentation/surveymodel#onUploadFiles) event handler to specify how to store file content.
+   *
+   * [File Upload Demo](https://surveyjs.io/form-library/examples/file-upload/ (linkStyle))
+   *
+   * [Signature Pad Demo](https://surveyjs.io/form-library/examples/upload-signature-pad-data-to-server/ (linkStyle))
    */
-  public get storeDataAsText(): boolean {
-    return this.getPropertyValue("storeDataAsText");
-  }
-  public set storeDataAsText(val: boolean) {
-    this.setPropertyValue("storeDataAsText", val);
-  }
+  @property() storeDataAsText: boolean;
   /**
-     * Enable this property if you want to wait until files are uploaded to complete the survey.
-     *
-     * Default value: `false`
-     */
-  public get waitForUpload(): boolean {
-    return this.getPropertyValue("waitForUpload");
-  }
-  public set waitForUpload(val: boolean) {
-    this.setPropertyValue("waitForUpload", val);
+   * Enable this property if you want to wait until files are uploaded to complete the survey.
+   *
+   * Default value: `false`
+   *
+   * [File Upload Demo](https://surveyjs.io/form-library/examples/file-upload/ (linkStyle))
+   *
+   * [Signature Pad Demo](https://surveyjs.io/form-library/examples/upload-signature-pad-data-to-server/ (linkStyle))
+   */
+  @property() waitForUpload: boolean;
+  public get fileCallbacks(): ISurveyFileCallbacks {
+    return this.survey as ISurveyFileCallbacks;
   }
 
-  public clearValue(keepComment?: boolean): void {
+  public clearValue(keepComment?: boolean, fromUI?: boolean): void {
     this.clearOnDeletingContainer();
-    super.clearValue(keepComment);
+    super.clearValue(keepComment, fromUI);
   }
   public clearOnDeletingContainer() {
-    if (!this.survey) return;
-    this.survey.clearFiles(this, this.name, this.value, null, () => { });
+    if (!this.fileCallbacks) return;
+    this.fileCallbacks.clearFiles(this, this.name, this.value, null, () => { });
   }
   protected onCheckForErrors(errors: Array<SurveyError>, isOnValueChanged: boolean, fireCallback: boolean): void {
     super.onCheckForErrors(errors, isOnValueChanged, fireCallback);
@@ -106,10 +129,11 @@ export class QuestionFileModelBase extends Question {
       );
     }
   }
-  protected uploadFiles(files: File[]) {
-    if (this.survey) {
+  protected uploadFiles(files: File[], sourceType?: string) {
+    if (this.fileCallbacks) {
+      this.errors = [];
       this.stateChanged("loading");
-      this.survey.uploadFiles(this, this.name, files, (arg1: any, arg2: any) => {
+      this.fileCallbacks.uploadFiles(this, this.name, files, (arg1: any, arg2: any) => {
         if (Array.isArray(arg1)) {
           this.setValueFromResult(arg1);
           if (Array.isArray(arg2)) {
@@ -130,7 +154,7 @@ export class QuestionFileModelBase extends Question {
           this.stateChanged("error");
         }
         this.stateChanged("loaded");
-      });
+      }, sourceType);
     }
   }
   protected loadPreview(newValue: any): void { }
@@ -151,15 +175,13 @@ export class QuestionFileModelBase extends Question {
 }
 
 export class QuestionFilePage extends Base {
-  private static pageCounter = 0;
-  private static getId() {
-    return "sv_sfp_" + QuestionFilePage.pageCounter++;
-  }
-  @propertyArray({}) public items: Array<any>
-  public id: string;
-  constructor(private question: QuestionFileModel, private index: number) {
+  @propertyArray({}) public items: Array<any>;
+  constructor(private question: QuestionFileModel, index: number) {
     super();
-    this.id = QuestionFilePage.getId();
+  }
+  protected getIdPrefix(): string { return "sv_sfp"; }
+  public getSurvey(isLive: boolean = false): ISurvey {
+    return this.question ? this.question.getSurvey(isLive) : null;
   }
   get css(): string {
     return this.question.cssClasses.page;
@@ -188,13 +210,29 @@ export class QuestionFileModel extends QuestionFileModelBase {
   @property({ defaultValue: false }) containsMultiplyFiles: boolean;
   @property() allowCameraAccess: boolean;
   /**
-   * Specifies the source of uploaded files.
+   * Specifies the preferred camera to open for the File Upload question. Applies only if [`sourceType`](#sourceType) is `"camera"` or `"file-camera"`.
    *
    * Possible values:
    *
-   * - `"file"` (default) - Allows respondents to select a local file.
-   * - `"camera"` - Allows respondents to capture and upload a photo.
-   * - `"file-camera"` - Allows respondents to select a local file or capture a photo.
+   * - `"user"` (default) &ndash; Prefer the front-facing camera
+   * - `"environment"` &ndash; Prefer the rear-facing camera
+   *
+   * The question retains the camera selected by the respondent when the camera is closed and reopened. Actual camera selection depends on browser and device support. A respondent can switch cameras using the Flip button in the UI.
+   * @since 3.0.4
+   */
+  @property({ defaultValue: "user" }) cameraFacingMode: string;
+  /**
+   * Specifies which sources respondents can use to upload files.
+   *
+   * Possible values:
+   *
+   * - `"file"` (default) &ndash; Allows respondents to select local files.
+   * - `"camera"` &ndash; Uses the device camera to capture and upload a photo. If no camera is available, the question falls back to file selection.
+   * - `"file-camera"` &ndash; Allows respondents to select local files or capture and upload a photo with the device camera. If no camera is available, file selection remains available.
+   *
+   * Use [`cameraFacingMode`](#cameraFacingMode) to specify the preferred camera for photo capture.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/photo-capture/ (linkStyle))
    * @see filePlaceholder
    * @see photoPlaceholder
    * @see fileOrPhotoPlaceholder
@@ -207,48 +245,130 @@ export class QuestionFileModel extends QuestionFileModelBase {
     }
   }) sourceType: string;
 
-  public fileNavigator: ActionContainer = new ActionContainer();
   protected prevFileAction: Action;
   protected nextFileAction: Action;
   protected fileIndexAction: Action;
-  public closeCameraAction: Action;
-  public takePictureAction: Action;
-  public changeCameraAction: Action;
-  public chooseFileAction: Action;
-  public startCameraAction: Action;
-  public cleanAction: Action;
-  public actionsContainer: ActionContainer;
-
-  get supportFileNavigator(): boolean {
-    return this.isDefaultV2Theme;
-  }
 
   get fileNavigatorVisible(): boolean {
-    const isUploading = this.isUploading;
+    const showLoadingIndicator = this.showLoadingIndicator;
     const isPlayingVideo = this.isPlayingVideo;
     const containsMultipleFiles = this.containsMultiplyFiles;
     const needToShowFileNavigator = this.pageSize < this.previewValue.length;
-    return !isUploading && !isPlayingVideo && containsMultipleFiles && needToShowFileNavigator && this.isDefaultV2Theme;
+    return !showLoadingIndicator && !isPlayingVideo && containsMultipleFiles && needToShowFileNavigator;
   }
   private get pagesCount() {
     return Math.ceil(this.previewValue.length / this.pageSize);
   }
-
   get actionsContainerVisible(): boolean {
-    const isUploading = this.isUploading;
+    const showLoadingIndicator = this.showLoadingIndicator;
     const isPlayingVideo = this.isPlayingVideo;
-    const isDefaultV2Theme = this.isDefaultV2Theme;
-    return !isUploading && !isPlayingVideo && isDefaultV2Theme;
+    return !showLoadingIndicator && !isPlayingVideo;
   }
 
   constructor(name: string) {
     super(name);
-    this.createLocalizableString("takePhotoCaption", this, false, true);
-    this.createLocalizableString("clearCaption", this, false, true);
-    this.actionsContainer = new ActionContainer();
-    this.actionsContainer.locOwner = this;
+    this.createNewArray("acceptedCategories", undefined, (val) => {
+      if (val === customCategory) {
+        this.acceptedTypes = undefined;
+      }
+    });
+  }
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "acceptedTypes") {
+      this.updateAcceptedCategories();
+    }
+    if (name === "acceptedCategories") {
+      if (!Array.isArray(newValue) || newValue.indexOf(customCategory) < 0) {
+        this.acceptedTypes = undefined;
+      }
+    }
+  }
+  private actionsContainerValue: ActionContainer;
+  public get actionsContainer(): ActionContainer {
+    if (!this.actionsContainerValue) {
+      Base.runUntracked(() => {
+        this.actionsContainerValue = this.createFileActionsContainer();
+        this.actionsContainerValue.containerCss = new ComputedUpdater<string>(() => this.cssClasses.actionsContainer) as unknown as string;
+        this.actionsContainerValue.actions = this.createContainerActions();
+      });
+    }
+    return this.actionsContainerValue;
+  }
+
+  private fileNavigatorValue: ActionContainer;
+  public get fileNavigator(): ActionContainer {
+    if (!this.fileNavigatorValue) {
+      Base.runUntracked(() => {
+        this.fileNavigatorValue = this.createFileActionsContainer();
+        this.fileNavigatorValue.actions = this.createFileNavigatorActions();
+      });
+    }
+    return this.fileNavigatorValue;
+  }
+
+  private createFileActionsContainer(): ActionContainer {
+    const container = this.createActionContainer();
+    container.setActionsAppearance({ style: "neutral", mode: "quaternary-surface", size: "small" });
+    container.locOwner = this;
+    return container;
+  }
+
+  protected createContainerActions(): Array<Action> {
+    const chooseFileAction = new Action({
+      iconName: "icon-choosefile",
+      id: "sv-file-choose-file",
+      iconSize: "auto",
+      innerCss: <string>(new ComputedUpdater<string>(() => toCssClasses(this.cssClasses.chooseFile, this.isInputReadOnly && this.cssClasses.chooseFileDisabled)) as any),
+      data: { question: this },
+      locTitle: this.locChooseButtonText,
+      appearance: new ComputedUpdater<Partial<IActionAppearance>>(() => { return this.isAnswered ? { style: "brand" } : { style: "brand", mode: "secondary", size: "small" }; }) as any,
+      showTitle: <boolean>(new ComputedUpdater<boolean>(() => { return !this.isAnswered; }) as any),
+      enabledIf: () => !this.isInputReadOnly,
+      visible: <boolean>(new ComputedUpdater<boolean>(() => {
+        const isDesignMode = this.isDesignMode;
+        const isCamera = this.sourceType === "camera";
+        return !isDesignMode && this.hasFileUI || isDesignMode && !isCamera;
+      }) as any),
+      component: "sv-file-choose-btn"
+    });
+    const startCameraAction = new Action({
+      iconName: "icon-takepicture_24x24",
+      id: "sv-file-start-camera",
+      iconSize: "auto",
+      locTitle: this.locTakePhotoCaption,
+      appearance: new ComputedUpdater<Partial<IActionAppearance>>(() => { return this.isAnswered ? { style: "brand" } : { style: "brand", mode: "secondary", size: "small" }; }) as any,
+      visible: <boolean>(new ComputedUpdater<boolean>(() => {
+        const isDesignMode = this.isDesignMode;
+        const isFile = this.sourceType === "file";
+        return !isDesignMode && this.hasVideoUI || isDesignMode && !isFile;
+      }) as any),
+      showTitle: <boolean>(new ComputedUpdater<boolean>(() => !this.isAnswered) as any),
+      enabledIf: () => !this.isInputReadOnly,
+      action: () => {
+        this.startVideo();
+      }
+    });
+    const cleanAction = new Action({
+      iconName: "icon-clear",
+      id: "sv-file-clean",
+      iconSize: "auto",
+      locTitle: this.locClearButtonCaption,
+      showTitle: false,
+      appearance: { style: "alert" },
+      enabledIf: () => !this.isInputReadOnly,
+      visible: <boolean>(new ComputedUpdater<boolean>(() => this.isAnswered) as any),
+      innerCss: <string>(new ComputedUpdater<string>(() => this.cssClasses.removeButton) as any),
+      action: () => {
+        this.doClean();
+      }
+    });
+    return [chooseFileAction, startCameraAction, cleanAction];
+  }
+  protected createFileNavigatorActions(): Array<Action> {
     this.fileIndexAction = new Action({
       id: "fileIndex",
+      css: "sv-action--file-index",
       title: this.getFileIndexCaption(),
       enabled: false
     });
@@ -258,7 +378,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
       action: () => {
         this.navigationDirection = "left";
         this.indexToShow = this.previewValue.length && ((this.indexToShow - 1 + this.pagesCount) % this.pagesCount) || 0;
-        this.fileIndexAction.title = this.getFileIndexCaption();
+        this.updateFileIndexActionTitle();
       }
     });
     this.nextFileAction = new Action({
@@ -267,92 +387,84 @@ export class QuestionFileModel extends QuestionFileModelBase {
       action: () => {
         this.navigationDirection = "right";
         this.indexToShow = this.previewValue.length && ((this.indexToShow + 1) % this.pagesCount) || 0;
-        this.fileIndexAction.title = this.getFileIndexCaption();
+        this.updateFileIndexActionTitle();
       }
     });
-    this.takePictureAction = new Action({
-      iconName: "icon-takepicture",
-      id: "sv-file-take-picture",
-      iconSize: "auto",
-      innerCss: <string>(new ComputedUpdater<string>(() => new CssClassBuilder().append(this.cssClasses.contextButton).append(this.cssClasses.takePictureButton).toString()) as any),
-      locTitle: this.locTakePhotoCaption,
-      showTitle: false,
-      action: () => {
-        this.snapPicture();
-      }
-    });
-    this.closeCameraAction = new Action({
-      iconName: "icon-closecamera",
-      id: "sv-file-close-camera",
-      iconSize: "auto",
-      innerCss: <string>(new ComputedUpdater<string>(() => new CssClassBuilder().append(this.cssClasses.contextButton).append(this.cssClasses.closeCameraButton).toString()) as any),
-      action: () => {
-        this.stopVideo();
-      }
-    });
-    this.changeCameraAction = new Action({
-      iconName: "icon-changecamera",
-      id: "sv-file-change-camera",
-      iconSize: "auto",
-      innerCss: <string>(new ComputedUpdater<string>(() => new CssClassBuilder().append(this.cssClasses.contextButton).append(this.cssClasses.changeCameraButton).toString()) as any),
-      visible: <boolean>(new ComputedUpdater<boolean>(() => this.canFlipCamera()) as any),
-      action: () => {
-        this.flipCamera();
-      }
-    });
-    this.chooseFileAction = new Action({
-      iconName: "icon-choosefile",
-      id: "sv-file-choose-file",
-      iconSize: "auto",
-      data: { question: this },
-      enabledIf: () => !this.isInputReadOnly,
-      component: "sv-file-choose-btn"
-    });
-    this.startCameraAction = new Action({
-      iconName: "icon-takepicture_24x24",
-      id: "sv-file-start-camera",
-      iconSize: "auto",
-      locTitle: this.locTakePhotoCaption,
-      showTitle: <boolean>(new ComputedUpdater<boolean>(() => !this.isAnswered) as any),
-      enabledIf: () => !this.isInputReadOnly,
-      action: () => {
-        this.startVideo();
-      }
-    });
-    this.cleanAction = new Action({
-      iconName: "icon-clear",
-      id: "sv-file-clean",
-      iconSize: "auto",
-      locTitle: this.locClearButtonCaption,
-      showTitle: false,
-      enabledIf: () => !this.isInputReadOnly,
-      innerCss: <string>(new ComputedUpdater<string>(() => this.cssClasses.removeButton) as any),
-      action: () => {
-        this.doClean();
-      }
-    });
-    [this.closeCameraAction, this.changeCameraAction, this.takePictureAction].forEach((action) => {
-      action.cssClasses = {};
-    });
-    this.registerFunctionOnPropertiesValueChanged(["sourceType", "currentMode", "isAnswered"], () => {
-      this.updateActionsVisibility();
-    });
-    this.actionsContainer.actions = [this.chooseFileAction, this.startCameraAction, this.cleanAction];
-    this.fileNavigator.actions = [this.prevFileAction, this.fileIndexAction, this.nextFileAction];
+    this.updateFileNavigatorActionsCss(this.cssClasses);
+    return [this.prevFileAction, this.fileIndexAction, this.nextFileAction];
   }
-  public get videoId(): string { return this.id + "_video"; }
+  private updateFileIndexActionTitle(): void {
+    if (this.fileIndexAction) {
+      this.fileIndexAction.title = this.getFileIndexCaption();
+    }
+  }
+  private closeCameraActionValue: Action;
+  public get closeCameraAction(): Action {
+    if (!this.closeCameraActionValue) {
+      this.closeCameraActionValue = new Action({
+        iconName: "icon-closecamera",
+        id: "sv-file-close-camera",
+        iconSize: "auto",
+        innerCss: <string>(new ComputedUpdater<string>(() => toCssClasses(this.cssClasses.closeCameraButton)) as any),
+        appearance: { style: "brand", mode: "quaternary-surface", size: "medium" },
+        action: () => {
+          this.stopVideo();
+        }
+      });
+    }
+    return this.closeCameraActionValue;
+  }
+  private takePictureActionValue: Action;
+  public get takePictureAction(): Action {
+    if (!this.takePictureActionValue) {
+      this.takePictureActionValue = new Action({
+        iconName: "icon-takepicture",
+        id: "sv-file-take-picture",
+        iconSize: "auto",
+        innerCss: <string>(new ComputedUpdater<string>(() => toCssClasses(this.cssClasses.takePictureButton)) as any),
+        locTitle: this.locTakePhotoCaption,
+        showTitle: false,
+        appearance: { style: "alert", size: "large", mode: "primary" },
+        action: () => {
+          this.snapPicture();
+        }
+      });
+    }
+    return this.takePictureActionValue;
+
+  }
+  private changeCameraActionValue: Action;
+  public get changeCameraAction(): Action {
+    if (!this.changeCameraActionValue) {
+      this.changeCameraActionValue = new Action({
+        iconName: "icon-changecamera",
+        id: "sv-file-change-camera",
+        iconSize: "auto",
+        innerCss: <string>(new ComputedUpdater<string>(() => toCssClasses(this.cssClasses.changeCameraButton)) as any),
+        visible: <boolean>(new ComputedUpdater<boolean>(() => this.canFlipCamera()) as any),
+        appearance: { style: "brand", mode: "quaternary-surface", size: "medium" },
+        action: () => {
+          this.flipCamera();
+        }
+      });
+    }
+    return this.changeCameraActionValue;
+  }
+
+  public get videoId(): string { return this.renderedId + "_video"; }
   public get hasVideoUI(): boolean { return this.currentMode !== "file"; }
   public get hasFileUI(): boolean { return this.currentMode !== "camera"; }
   private videoStream: MediaStream;
   public startVideo(): void {
     if (this.currentMode === "file" || this.isDesignMode || this.isPlayingVideo) return;
+    this.camera.setFacingMode(this.cameraFacingMode);
     this.setIsPlayingVideo(true);
     setTimeout(() => {
       this.startVideoInCamera();
     }, 0);
   }
   private get videoHtmlElement() {
-    return this.rootElement?.querySelector(`#${this.videoId}`) as HTMLVideoElement;
+    return this.contentElement?.querySelector(`#${this.videoId}`) as HTMLVideoElement;
   }
   private startVideoInCamera(): void {
     this.camera.startVideo(this.videoHtmlElement, (stream: MediaStream) => {
@@ -371,7 +483,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
     const blobCallback = (blob: Blob | null): void => {
       if (blob) {
         const file = new File([blob], "snap_picture.png", { type: "image/png" });
-        this.loadFiles([file]);
+        this.loadFiles([file], "camera");
       }
     };
     this.camera.snap(this.videoHtmlElement, blobCallback);
@@ -404,10 +516,17 @@ export class QuestionFileModel extends QuestionFileModelBase {
     super.onHidingContent();
     this.stopVideo();
   }
+  private updateFileNavigatorActionsCss(cssClasses: any): void {
+    if (this.prevFileAction) {
+      this.prevFileAction.iconName = cssClasses.leftIconId;
+    }
+    if (this.nextFileAction) {
+      this.nextFileAction.iconName = cssClasses.rightIconId;
+    }
+  }
   protected updateElementCssCore(cssClasses: any): void {
     super.updateElementCssCore(cssClasses);
-    this.prevFileAction.iconName = this.cssClasses.leftIconId;
-    this.nextFileAction.iconName = this.cssClasses.rightIconId;
+    this.updateFileNavigatorActionsCss(cssClasses);
     this.updateCurrentMode();
   }
   private getFileIndexCaption(): string {
@@ -417,35 +536,35 @@ export class QuestionFileModel extends QuestionFileModelBase {
     this.updatePages();
     this.navigationDirection = undefined;
     this.indexToShow = this.previewValue.length && ((this.indexToShow + this.pagesCount) % this.pagesCount) || 0;
-    this.fileIndexAction.title = this.getFileIndexCaption();
+    this.updateFileIndexActionTitle();
   }
   private updateRenderedPages() {
-    if(this.pages && this.pages[this.indexToShow]) {
+    if (this.pages && this.pages[this.indexToShow]) {
       this.renderedPages = [this.pages[this.indexToShow]];
     }
   }
   private updatePages() {
-    this.blockAnimations();
-    let currentPage: QuestionFilePage;
-    this.pages = [];
-    this.renderedPages = [];
-    this.previewValue.forEach((val, index) => {
-      if(index % this.pageSize == 0) {
-        currentPage = new QuestionFilePage(this, this.pages.length);
-        this.pages.push(currentPage);
-      }
-      currentPage.items.push(val);
+    this.runWithoutAnimations(() => {
+      let currentPage: QuestionFilePage;
+      this.pages = [];
+      this.renderedPages = [];
+      this.previewValue.forEach((val, index) => {
+        if (index % this.pageSize == 0) {
+          currentPage = new QuestionFilePage(this, this.pages.length);
+          this.pages.push(currentPage);
+        }
+        currentPage.items.push(val);
+      });
     });
-    this.releaseAnimations();
     this.updateRenderedPages();
   }
   private prevPreviewLength = 0;
   private previewValueChanged() {
     this.navigationDirection = undefined;
-    if(this.previewValue.length !== this.prevPreviewLength) {
-      if(this.previewValue.length > 0) {
-        if(this.prevPreviewLength > this.previewValue.length) {
-          if(this.indexToShow >= this.pagesCount && this.indexToShow > 0) {
+    if (this.previewValue.length !== this.prevPreviewLength) {
+      if (this.previewValue.length > 0) {
+        if (this.prevPreviewLength > this.previewValue.length) {
+          if (this.indexToShow >= this.pagesCount && this.indexToShow > 0) {
             this.indexToShow = this.pagesCount - 1;
             this.navigationDirection = "left-delete";
           }
@@ -457,7 +576,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
       }
     }
     this.updatePages();
-    this.fileIndexAction.title = this.getFileIndexCaption();
+    this.updateFileIndexActionTitle();
     this.containsMultiplyFiles = this.previewValue.length > 1;
     if (this.previewValue.length > 0 && !this.calculatedGapBetweenItems && !this.calculatedItemWidth) {
       setTimeout(() => {
@@ -469,6 +588,22 @@ export class QuestionFileModel extends QuestionFileModelBase {
 
   public getType(): string {
     return "file";
+  }
+  protected get supportsQuestionView(): boolean {
+    return false;
+  }
+  public getValueType(): QuestionValueType {
+    return "array";
+  }
+  protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {
+    if (!super.verifyValueCore(val, context)) return false;
+    if (!context.checks.reportInvalidValueTypes) return true;
+    // A value is a file entry or an array of them. An entry is either a file object or a string:
+    // a file url or the file content, the shape loadPreview() and the file editors in Survey Creator use.
+    const files = Array.isArray(val) ? val : [val];
+    if (files.every(file => Helpers.isValueObject(file, true) || typeof file === "string")) return true;
+    context.addIssue("invalidValueType", undefined, val, this);
+    return false;
   }
 
   protected onChangeQuestionValue(newValue: any): void {
@@ -484,81 +619,126 @@ export class QuestionFileModel extends QuestionFileModelBase {
    * [View Demo](https://surveyjs.io/form-library/examples/file-custom-preview/ (linkStyle))
    * @see allowImagesPreview
    */
-  public get showPreview() {
-    return this.getPropertyValue("showPreview");
-  }
-  public set showPreview(val: boolean) {
-    this.setPropertyValue("showPreview", val);
-  }
+  @property() showPreview: boolean;
   /**
    * Specifies whether users can upload multiple files.
    *
    * Default value: `false`
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/file-upload/ (linkStyle))
+   * @see maxFiles
    */
-  public get allowMultiple(): boolean {
-    return this.getPropertyValue("allowMultiple");
-  }
-  public set allowMultiple(val: boolean) {
-    this.setPropertyValue("allowMultiple", val);
+  @property() allowMultiple: boolean;
+  /**
+   * The height of the following images:
+   *
+   * - [Images in the preview](#allowImagesPreview)
+   * - [Photos taken using the camera](#sourceType)
+   * - Uploaded images in a [generated PDF form](https://surveyjs.io/pdf-generator/documentation/overview)
+   *
+   * > The sizes of previewed images are limited by the height and width of the preview area in single file upload mode or that of a thumbnail area in [multiple file upload mode](#allowMultiple).
+   * @see imageWidth
+   */
+  @property() imageHeight: string;
+  /**
+   * The width of the following images:
+   *
+   * - [Images in the preview](#allowImagesPreview)
+   * - [Photos taken using the camera](#sourceType)
+   * - Uploaded images in a [generated PDF form](https://surveyjs.io/pdf-generator/documentation/overview)
+   *
+   * > The sizes of previewed images are limited by the height and width of the preview area in single file upload mode or that of a thumbnail area in [multiple file upload mode](#allowMultiple).
+   * @see imageHeight
+   */
+  @property() imageWidth: string;
+  /**
+   * An array of predefined file category names used to control which files users can upload.
+   *
+   * Supported categories:
+   *
+   * | Category name | File types |
+   * | ------------- | ---------- |
+   * | `"image"` | .png, .jpg, .jpeg, .gif, .bmp, .tiff, .svg |
+   * | `"video"` | .mp4, .avi, .mov, .wmv, .flv, .mkv, .webm |
+   * | `"audio"` | .mp3, .wav, .aac, .ogg, .wma, .flac |
+   * | `"document"` | .pdf, .doc, .docx, .xls, .xlsx, .ppt, .pptx, .txt, .rtf, .odt |
+   * | `"archive"` | .zip, .rar, .7z, .tar, .gz |
+   *
+   * To allow specific file extensions, use the [`acceptedTypes`](https://surveyjs.io/form-library/documentation/api-reference/file-model#acceptedTypes) property. This property can be used together with `acceptedCategories` to define a combined set of allowed files.
+   *
+   * To add or remove file extensions within a category, modify the [`acceptedFileCategories`](https://surveyjs.io/form-library/documentation/api-reference/settings#acceptedFileCategories) object in the global settings.
+   * @since 2.3.16
+   */
+  @property() acceptedCategories: Array<string>;
+
+  private updateAcceptedCategories(): void {
+    if (this.acceptedTypes && this.acceptedCategories.indexOf(customCategory) < 0) {
+      this.acceptedCategories.push(customCategory);
+    }
   }
   /**
-   * The image height.
+   * An [`accept`](https://www.w3schools.com/tags/att_input_accept.asp) attribute value for the underlying `<input>` element.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/store-file-names-in-survey-results/ (linkStyle))
+   * @see acceptedCategories
    */
-  public get imageHeight(): string {
-    return this.getPropertyValue("imageHeight");
-  }
-  public set imageHeight(val: string) {
-    this.setPropertyValue("imageHeight", val);
-  }
-  /**
-   * The image width.
-   */
-  public get imageWidth(): string {
-    return this.getPropertyValue("imageWidth");
-  }
-  public set imageWidth(val: string) {
-    this.setPropertyValue("imageWidth", val);
-  }
-  /**
-   * An [accept](https://www.w3schools.com/tags/att_input_accept.asp) attribute value for the underlying `<input>` element.
-   */
-  public get acceptedTypes(): string {
-    return this.getPropertyValue("acceptedTypes");
-  }
-  public set acceptedTypes(val: string) {
-    this.setPropertyValue("acceptedTypes", val);
+  @property() acceptedTypes: string;
+
+  public get renderedAcceptedTypes(): string {
+    const res = [];
+    this.acceptedCategories.forEach(category => {
+      const categoryTypes = settings.acceptedFileCategories[category];
+      if (!!categoryTypes) {
+        res.push(...categoryTypes);
+      }
+    });
+    const addTypes = (types: Array<string>) => {
+      types.forEach(type => {
+        if (type && res.indexOf(type) < 0) {
+          res.push(type);
+        }
+      });
+    };
+    if (Array.isArray(this.acceptedTypes)) {
+      addTypes(this.acceptedTypes);
+    } else {
+      addTypes((this.acceptedTypes || "").split(","));
+    }
+    return res.length > 0 ? res.join(",") : undefined;
   }
   /**
    * Specifies whether to show a preview of image files.
    */
-  public get allowImagesPreview(): boolean {
-    return this.getPropertyValue("allowImagesPreview");
-  }
-  public set allowImagesPreview(val: boolean) {
-    this.setPropertyValue("allowImagesPreview", val);
-  }
+  @property() allowImagesPreview: boolean;
   /**
    * Maximum allowed file size, measured in bytes.
    *
    * Default value: 0 (unlimited)
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/file-upload/ (linkStyle))
+   * @see maxFiles
    */
-  public get maxSize(): number {
-    return this.getPropertyValue("maxSize");
-  }
-  public set maxSize(val: number) {
-    this.setPropertyValue("maxSize", val);
-  }
-  public chooseFile(event: MouseEvent): void {
-    if (!this.rootElement) return;
+  @property() maxSize: number;
+  /**
+   * Maximum number of files a user can upload. Applies only if [`allowMultiple`](https://surveyjs.io/form-library/documentation/api-reference/file-model#allowMultiple) is `true`.
+   *
+   * Default value: 1000
+   * @see maxSize
+   * @since 2.3.14
+   */
+  @property() maxFiles: number;
 
-    const inputElement = this.rootElement.querySelector(`#${this.inputId}`) as HTMLInputElement;
-    if(!inputElement) return;
+  public chooseFile(event: MouseEvent): void {
+    if (!this.contentElement) return;
+
+    const inputElement = this.contentElement.querySelector(`#${this.inputId}`) as HTMLInputElement;
+    if (!inputElement) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();
     if (inputElement) {
-      if (this.survey) {
-        this.survey.chooseFiles(inputElement, files => this.loadFiles(files), { element: this, elementType: this.getType(), propertyName: this.name });
+      if (this.fileCallbacks) {
+        this.fileCallbacks.chooseFiles(inputElement, files => this.loadFiles(files, "file"), { element: this, elementType: this.getType(), propertyName: this.name });
       } else {
         inputElement.click();
       }
@@ -567,14 +747,21 @@ export class QuestionFileModel extends QuestionFileModelBase {
   /**
    * Specifies whether users should confirm file deletion.
    *
-   * Default value: `false`
+   * Default value: `true`
+   * @since 3.0.0
+   */
+  @property() confirmDelete: boolean = true;
+
+  /**
+   * @deprecated Use the [`confirmDelete`](#confirmDelete) property instead.
    */
   public get needConfirmRemoveFile(): boolean {
-    return this.getPropertyValue("needConfirmRemoveFile");
+    return this.confirmDelete;
   }
-  public set needConfirmRemoveFile(val: boolean) {
-    this.setPropertyValue("needConfirmRemoveFile", val);
+  public set needConfirmRemoveFile(val) {
+    this.confirmDelete = val;
   }
+
   public getConfirmRemoveMessage(fileName: string): string {
     return (<any>this.confirmRemoveMessage).format(fileName);
   }
@@ -582,42 +769,30 @@ export class QuestionFileModel extends QuestionFileModelBase {
   @property({ localizable: { defaultStr: "confirmRemoveAllFiles" } }) confirmRemoveAllMessage: string;
   @property({ localizable: { defaultStr: "noFileChosen" } }) noFileChosenCaption: string;
   @property({ localizable: { defaultStr: "chooseFileCaption" } }) chooseButtonCaption: string;
-  public get takePhotoCaption(): string { return this.getLocalizableStringText("takePhotoCaption"); }
-  public set takePhotoCaption(val: string) { this.setLocalizableStringText("takePhotoCaption", val); }
-  public get locTakePhotoCaption(): LocalizableString { return this.getLocalizableString("takePhotoCaption"); }
+  @property({ localizable: { defaultStr: true } }) takePhotoCaption: string;
   @property({ localizable: { defaultStr: "replaceFileCaption" } }) replaceButtonCaption: string;
-  @property({ localizable: { defaultStr: "removeFileCaption" } }) removeFileCaption: string;
+  @property({ localizable: { defaultStr: true } }) removeFileCaption: string;
   @property({ localizable: { defaultStr: "loadingFile" } }) loadingFileTitle: string;
   @property({ localizable: { defaultStr: "chooseFile" } }) chooseFileTitle: string;
-
-  public get clearButtonCaption(): string {
-    return this.getLocalizableStringText("clearCaption");
-  }
-  public set clearButtonCaption(value: string) {
-    this.setLocalizableStringText("clearCaption", value);
-  }
-  get locClearButtonCaption(): LocalizableString {
-    return this.getLocalizableString("clearCaption");
-  }
-
+  @property({ localizable: { defaultStr: "clearCaption" } }) clearButtonCaption: string;
   /**
    * A placeholder text displayed when the File Upload question doesn't contain any files or photos to upload. Applies only when [`sourceType`](#sourceType) value is `"file-camera"`.
    * @see filePlaceholder
    * @see photoPlaceholder
    */
-  @property({ localizable: { defaultStr: "fileOrPhotoPlaceholder" } }) fileOrPhotoPlaceholder: string;
+  @property({ localizable: { defaultStr: true } }) fileOrPhotoPlaceholder: string;
   /**
    * A placeholder text displayed when the File Upload question doesn't contain any photos to upload. Applies only when the [`sourceType`](#sourceType) value is `"camera"`.
    * @see filePlaceholder
    * @see fileOrPhotoPlaceholder
    */
-  @property({ localizable: { defaultStr: "photoPlaceholder" } }) photoPlaceholder: string;
+  @property({ localizable: { defaultStr: true } }) photoPlaceholder: string;
   /**
    * A placeholder text displayed when the File Upload question doesn't contain any files to upload. Applies only when the [`sourceType`](#sourceType) value is `"file"`.
    * @see photoPlaceholder
    * @see fileOrPhotoPlaceholder
    */
-  @property({ localizable: { defaultStr: "filePlaceholder" } }) filePlaceholder: string;
+  @property({ localizable: { defaultStr: true } }) filePlaceholder: string;
 
   @property() locRenderedPlaceholderValue: LocalizableString;
   public get locRenderedPlaceholder(): LocalizableString {
@@ -629,14 +804,11 @@ export class QuestionFileModel extends QuestionFileModelBase {
         let renderedPlaceholder: LocalizableString;
         if (isReadOnly) {
           renderedPlaceholder = this.locNoFileChosenCaption;
-        }
-        else if (hasFileUI && hasVideoUI) {
+        } else if (hasFileUI && hasVideoUI) {
           renderedPlaceholder = this.locFileOrPhotoPlaceholder;
-        }
-        else if (hasFileUI) {
+        } else if (hasFileUI) {
           renderedPlaceholder = this.locFilePlaceholder;
-        }
-        else {
+        } else {
           renderedPlaceholder = this.locPhotoPlaceholder;
         }
         return renderedPlaceholder;
@@ -657,18 +829,12 @@ export class QuestionFileModel extends QuestionFileModelBase {
     if (!this.isDesignMode && this.survey) {
       if (this.sourceType !== "file") {
         this.camera.hasCamera((res: boolean) => {
-          this.setPropertyValue("currentMode", res && this.isDefaultV2Theme ? this.sourceType : "file");
+          this.setPropertyValue("currentMode", res ? this.sourceType : "file");
         });
       } else {
         this.setPropertyValue("currentMode", this.sourceType);
       }
     }
-  }
-  private updateActionsVisibility() {
-    const isDesignMode = this.isDesignMode;
-    this.chooseFileAction.visible = (!isDesignMode && this.hasFileUI) || (isDesignMode && this.sourceType !== "camera");
-    this.startCameraAction.visible = (!isDesignMode && this.hasVideoUI) || (isDesignMode && this.sourceType !== "file");
-    this.cleanAction.visible = !!this.isAnswered;
   }
   get inputTitle(): string {
     if (this.isUploading) return this.loadingFileTitle;
@@ -676,45 +842,65 @@ export class QuestionFileModel extends QuestionFileModelBase {
     return " ";
   }
 
+  public get locChooseButtonText(): LocalizableString {
+    return this.isEmpty() || this.allowMultiple ? this.locChooseButtonCaption : this.locReplaceButtonCaption;
+  }
+
   public get chooseButtonText() {
     return this.isEmpty() || this.allowMultiple ? this.chooseButtonCaption : this.replaceButtonCaption;
   }
 
+  @property() isClearingFiles: boolean = false;
+
   public clear(doneCallback?: () => void) {
-    if (!this.survey) return;
+    this.clearCore(doneCallback, false);
+  }
+  // isByRespondent: the Clear button. With keepEmptyValues on it keeps [] in the data; clear() in code
+  // removes the key.
+  private clearCore(doneCallback: () => void, isByRespondent: boolean) {
+    if (!this.fileCallbacks) return;
     this.containsMultiplyFiles = false;
-    this.survey.clearFiles(
+    this.isClearingFiles = true;
+    this.fileCallbacks.clearFiles(
       this,
       this.name,
       this.value,
       null,
       (status, data) => {
         if (status === "success") {
-          this.value = undefined;
+          if (isByRespondent) {
+            this.value = undefined;
+          } else {
+            this.runDeletingEmptyValues((): void => { this.value = undefined; });
+          }
           this.errors = [];
           !!doneCallback && doneCallback();
           this.indexToShow = 0;
-          this.fileIndexAction.title = this.getFileIndexCaption();
+          this.updateFileIndexActionTitle();
+          this.isClearingFiles = false;
         }
       }
     );
   }
   public get renderCapture(): string {
-    return this.allowCameraAccess ? "user" : undefined;
+    if (!this.allowCameraAccess) return undefined;
+    return this.cameraFacingMode === "environment" ? "environment" : "user";
   }
 
   get multipleRendered() {
     return this.allowMultiple ? "multiple" : undefined;
   }
-  //todo: remove it in V2
-  public get showChooseButton(): boolean {
-    return !this.isReadOnly && !this.isDefaultV2Theme;
-  }
-  //
   public get showFileDecorator(): boolean {
+    if (this.isViewMode) return false;
     const isPlayingVideo = this.isPlayingVideo;
     const showLoadingIndicator = this.showLoadingIndicator;
     return !isPlayingVideo && !showLoadingIndicator;
+  }
+  public get showDragAreaPlaceholder() {
+    return !this.isAnswered;
+  }
+  public get showLoadingIndicator(): boolean {
+    return this.isUploading || this.isClearingFiles;
   }
   public get allowShowPreview(): boolean {
     const isShowLoadingIndicator = this.showLoadingIndicator;
@@ -724,21 +910,6 @@ export class QuestionFileModel extends QuestionFileModelBase {
   public get showPreviewContainer(): boolean {
     return this.previewValue && this.previewValue.length > 0;
   }
-  //todo: remove in V2
-  get showRemoveButtonCore(): boolean {
-    const showLoadingIndicator = this.showLoadingIndicator;
-    const isReadOnly = this.isReadOnly;
-    const isEmpty = this.isEmpty();
-    return !isReadOnly && !isEmpty && !showLoadingIndicator && !this.isDefaultV2Theme;
-  }
-  get showRemoveButton(): boolean {
-    return this.showRemoveButtonCore && this.cssClasses.removeButton;
-  }
-  get showRemoveButtonBottom(): boolean {
-    const cssClasses = new CssClassBuilder().append(this.cssClasses.removeButtonBottom).append(this.cssClasses.contextButton).toString();
-    return this.showRemoveButtonCore && cssClasses as any;
-  }
-  //
   defaultImage(data: any) {
     return !this.canPreviewImage(data) && !!this.cssClasses.defaultImage;
   }
@@ -749,9 +920,12 @@ export class QuestionFileModel extends QuestionFileModelBase {
   public removeFile(name: string) {
     this.removeFileByContent(this.value.filter((f: any) => f.name === name)[0]);
   }
-  protected removeFileByContent(content: any) {
-    if (!this.survey) return;
-    this.survey.clearFiles(
+  // isByRespondent: the remove button. With keepEmptyValues on, removing the last file keeps [] in the data;
+  // removeFile() in code removes the key, as without the setting.
+  protected removeFileByContent(content: any, isByRespondent: boolean = false) {
+    if (!this.fileCallbacks) return;
+    this.isClearingFiles = true;
+    this.fileCallbacks.clearFiles(
       this,
       this.name,
       this.value,
@@ -760,10 +934,16 @@ export class QuestionFileModel extends QuestionFileModelBase {
         if (status === "success") {
           var oldValue = this.value;
           if (Array.isArray(oldValue)) {
-            this.value = oldValue.filter((f) => !Helpers.isTwoValueEquals(f, content, true, false, false));
+            const newValue = oldValue.filter((f) => !Helpers.checkIfValuesEqual(f, content, { ignoreOrder: true, caseSensitive: false, trimStrings: false }));
+            if (isByRespondent) {
+              this.value = newValue;
+            } else {
+              this.runDeletingEmptyValues((): void => { this.value = newValue; });
+            }
           } else {
             this.value = undefined;
           }
+          this.isClearingFiles = false;
         }
       }
     );
@@ -784,7 +964,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
    * Loads multiple files into the question.
    * @param files An array of [File](https://developer.mozilla.org/en-US/docs/Web/API/File) objects.
    */
-  public loadFiles(files: File[]) {
+  public loadFiles(files: File[], sourceType?: string) {
     if (!this.survey) {
       return;
     }
@@ -795,22 +975,24 @@ export class QuestionFileModel extends QuestionFileModelBase {
 
     var loadFilesProc = () => {
       this.stateChanged("loading");
-      var content = <Array<any>>[];
       if (this.storeDataAsText) {
-        files.forEach((file) => {
+        // Each result goes to its file's index: the reads can finish in any order, and the value keeps the
+        // order the files were chosen in.
+        const content = <Array<any>>new Array(files.length);
+        let loadedCount = 0;
+        files.forEach((file, index) => {
           let fileReader = new FileReader();
           fileReader.onload = (e) => {
-            content = content.concat([
-              { name: file.name, type: file.type, content: fileReader.result },
-            ]);
-            if (content.length === files.length) {
+            content[index] = { name: file.name, type: file.type, content: fileReader.result };
+            loadedCount++;
+            if (loadedCount === files.length) {
               this.value = (this.value || []).concat(content);
             }
           };
           fileReader.readAsDataURL(file);
         });
       } else {
-        this.uploadFiles(files);
+        this.uploadFiles(files, sourceType);
       }
     };
     if (this.allowMultiple) {
@@ -836,11 +1018,8 @@ export class QuestionFileModel extends QuestionFileModelBase {
     this.previewValue.splice(0, this.previewValue.length);
     if (!this.showPreview || !newValue) return;
     this.prevLoadedPreviewValue = newValue;
-    var newValues = Array.isArray(newValue)
-      ? newValue
-      : !!newValue
-        ? [newValue]
-        : [];
+    // A null item in the value (survey.data, a default value) has no file to preview.
+    var newValues = (Array.isArray(newValue) ? newValue : [newValue]).filter(val => !!val);
 
     if (this.storeDataAsText) {
       newValues.forEach((value) => {
@@ -875,7 +1054,12 @@ export class QuestionFileModel extends QuestionFileModelBase {
   }
   private allFilesOk(files: File[]): boolean {
     var errorLength = this.errors ? this.errors.length : 0;
-    (files || []).forEach((file) => {
+    files = files || [];
+    const curFiles = Array.isArray(this.value) ? this.value.length : 0;
+    if (this.maxFiles > 0 && this.maxFiles < files.length + curFiles) {
+      this.errors.push(new ExceedFilesCountError(this.maxFiles, this));
+    }
+    files.forEach((file) => {
       if (this.maxSize > 0 && file.size > this.maxSize) {
         this.errors.push(new ExceedSizeError(this.maxSize, this));
       }
@@ -904,15 +1088,14 @@ export class QuestionFileModel extends QuestionFileModelBase {
     var questionPlainData = super.getPlainData(options);
     if (!!questionPlainData && !this.isEmpty()) {
       questionPlainData.isNode = false;
-      var values = Array.isArray(this.value) ? this.value : [this.value];
+      var values = (Array.isArray(this.value) ? this.value : [this.value]).filter(val => !!val);
       questionPlainData.data = values.map((dataValue, index) => {
         return {
           name: index,
           title: "File",
           value: (dataValue.content && dataValue.content) || dataValue,
           displayValue: (dataValue.name && dataValue.name) || dataValue,
-          getString: (val: any) =>
-            typeof val === "object" ? JSON.stringify(val) : val,
+          getString: (val: any) => this.getValueAsString(val),
           isNode: false,
         };
       });
@@ -920,56 +1103,46 @@ export class QuestionFileModel extends QuestionFileModelBase {
     return questionPlainData;
   }
   public getImageWrapperCss(data: any): string {
-    return new CssClassBuilder().append(this.cssClasses.imageWrapper).append(this.cssClasses.imageWrapperDefaultImage, this.defaultImage(data)).toString();
+    return toCssClasses(this.cssClasses.imageWrapper, this.defaultImage(data) && this.cssClasses.imageWrapperDefaultImage);
   }
-  protected getActionsContainerCss(css: any): string {
-    return new CssClassBuilder()
-      .append(css.actionsContainer)
-      .append(css.actionsContainerAnswered, this.isAnswered)
-      .toString();
-  }
-  public getRemoveButtonCss(): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.removeFileButton)
-      .append(this.cssClasses.contextButton)
-      .toString();
-  }
-  public getChooseFileCss(): string {
-    const isAnswered = this.isAnswered;
-    return new CssClassBuilder()
-      .append(this.cssClasses.chooseFile)
-      .append(this.cssClasses.controlDisabled, this.isReadOnly)
-      .append(this.cssClasses.chooseFileAsText, !isAnswered)
-      .append(this.cssClasses.chooseFileAsTextDisabled, !isAnswered && this.isInputReadOnly)
-      .append(this.cssClasses.contextButton, isAnswered)
-      .append(this.cssClasses.chooseFileAsIcon, isAnswered)
-      .toString();
+  private removeFileButtonMap: Map<Object, Action> = new Map<Object, Action>();
+  public getRemoveFileButton(item: any): Action {
+    if (!item) return null;
+    if (!this.removeFileButtonMap.has(item)) {
+      this.removeFileButtonMap.set(item, new Action({
+        iconName: new ComputedUpdater<string>(() => this.cssClasses.removeFileSvgIconId) as any,
+        locTitle: this.locRemoveFileCaption,
+        innerCss: <string>(new ComputedUpdater<string>(() => toCssClasses(this.cssClasses.removeFileButton)) as any),
+        showTitle: false,
+        action: () => { this.doRemoveFile(item); },
+        iconSize: "auto",
+        appearance: { style: "neutral", mode: "quaternary-surface", size: "x-small", showBorder: true },
+      }));
+    }
+    return this.removeFileButtonMap.get(item);
   }
   public getReadOnlyFileCss(): string {
-    return new CssClassBuilder()
-      .append("form-control")
-      .append(this.cssClasses.placeholderInput)
-      .toString();
+    return toCssClasses("form-control", this.cssClasses.placeholderInput);
   }
   public get fileRootCss(): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.root)
-      .append(this.cssClasses.rootDisabled, this.isDisabledStyle)
-      .append(this.cssClasses.rootReadOnly, this.isReadOnlyStyle)
-      .append(this.cssClasses.rootPreview, this.isPreviewStyle)
-      .append(this.cssClasses.rootDragging, this.isDragging)
-      .append(this.cssClasses.rootAnswered, this.isAnswered)
-      .append(this.cssClasses.single, !this.allowMultiple)
-      .append(this.cssClasses.singleImage, !this.allowMultiple && this.isAnswered && this.canPreviewImage(this.value[0]))
-      .append(this.cssClasses.mobile, this.isMobile)
-      .toString();
+    return toCssClasses(
+      this.cssClasses.root,
+      this.isDisabledStyle && this.cssClasses.rootDisabled,
+      this.isReadOnlyStyle && this.cssClasses.rootReadOnly,
+      this.isPreviewStyle && this.cssClasses.rootPreview,
+      this.isDragging && this.cssClasses.rootDragging,
+      this.isAnswered && this.cssClasses.rootAnswered,
+      !this.allowMultiple && this.cssClasses.single,
+      !this.allowMultiple && this.isAnswered && this.canPreviewImage(this.value[0]) && this.cssClasses.singleImage,
+      this.isMobile && this.cssClasses.mobile
+    );
   }
   public getFileDecoratorCss(): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.fileDecorator)
-      .append(this.cssClasses.onError, this.hasCssError())
-      .append(this.cssClasses.fileDecoratorDrag, this.isDragging)
-      .toString();
+    return toCssClasses(
+      this.cssClasses.fileDecorator,
+      this.hasCssError() && this.cssClasses.onError,
+      this.isDragging && this.cssClasses.fileDecoratorDrag
+    );
   }
 
   private onChange(src: any) {
@@ -983,24 +1156,14 @@ export class QuestionFileModel extends QuestionFileModelBase {
     src.value = "";
     this.loadFiles(files);
   }
-
-  protected calcCssClasses(css: any): any {
-    const classes = super.calcCssClasses(css);
-    this.actionsContainer.cssClasses = css.actionBar;
-    this.actionsContainer.cssClasses.itemWithTitle = this.actionsContainer.cssClasses.item;
-    this.actionsContainer.cssClasses.item = "";
-    this.actionsContainer.cssClasses.itemAsIcon = classes.contextButton;
-    this.actionsContainer.containerCss = classes.actionsContainer;
-    return classes;
-  }
   public onSurveyLoad(): void {
     super.onSurveyLoad();
+    this.updateAcceptedCategories();
     this.updateCurrentMode();
-    this.updateActionsVisibility();
     this.loadPreview(this.value);
   }
   protected needResponsiveness(): boolean {
-    return this.supportResponsiveness() && this.isDefaultV2Theme;
+    return this.supportResponsiveness();
   }
   protected supportResponsiveness(): boolean {
     return true;
@@ -1025,24 +1188,24 @@ export class QuestionFileModel extends QuestionFileModelBase {
     return {
       getEnterOptions: (page: QuestionFilePage) => {
         const pageClass = this.cssClasses.page;
-        return { cssClass: pageClass ? new CssClassBuilder()
-          .append(`${pageClass}--enter-from-left`, this.navigationDirection == "left" || this.navigationDirection == "left-delete")
-          .append(`${pageClass}--enter-from-right`, this.navigationDirection == "right").toString(): ""
+        return { cssClass: pageClass ? toCssClasses(
+          (this.navigationDirection == "left" || this.navigationDirection == "left-delete") && `${pageClass}--enter-from-left`,
+          this.navigationDirection == "right" && `${pageClass}--enter-from-right`) : ""
         };
       },
       getLeaveOptions: (page: QuestionFilePage) => {
         const pageClass = this.cssClasses.page;
         return {
-          cssClass: pageClass ? new CssClassBuilder()
-            .append(`${pageClass}--leave-to-left`, this.navigationDirection == "right")
-            .append(`${pageClass}--leave-to-right`, this.navigationDirection == "left").toString() : ""
+          cssClass: pageClass ? toCssClasses(
+            this.navigationDirection == "right" && `${pageClass}--leave-to-left`,
+            this.navigationDirection == "left" && `${pageClass}--leave-to-right`) : ""
         };
       },
       getAnimatedElement: (page: QuestionFilePage) => {
-        return this.rootElement?.querySelector(`#${page.id}`);
+        return this.contentElement?.querySelector(getIdSelector(page.renderedId));
       },
       isAnimationEnabled: () => {
-        return this.animationAllowed && !!this.rootElement;
+        return this.animationAllowed && !!this.contentElement;
       },
       getRerenderEvent: () => {
         return this.onElementRerendered;
@@ -1070,24 +1233,24 @@ export class QuestionFileModel extends QuestionFileModelBase {
   }
   protected processResponsiveness(_: number, availableWidth: number): boolean {
     this._width = availableWidth;
-    if (this.rootElement) {
+    if (this.contentElement) {
       if ((!this.calculatedGapBetweenItems || !this.calculatedItemWidth) && this.allowMultiple) {
         const fileListSelector = this.getFileListSelector();
-        const fileListElement = fileListSelector ? this.rootElement.querySelector(this.getFileListSelector()) : undefined;
-        if(fileListElement) {
+        const fileListElement = fileListSelector ? this.contentElement.querySelector(this.getFileListSelector()) : undefined;
+        if (fileListElement) {
           const visiblePage = fileListElement.querySelector(classesToSelector(this.cssClasses.page));
-          if(visiblePage) {
+          if (visiblePage) {
             const firstVisibleItem = visiblePage.querySelector(classesToSelector(this.cssClasses.previewItem));
-            this.calculatedGapBetweenItems = Math.ceil(Number.parseFloat(DomDocumentHelper.getComputedStyle(visiblePage).gap));
-            if(firstVisibleItem) {
-              this.calculatedItemWidth = Math.ceil(Number.parseFloat(DomDocumentHelper.getComputedStyle(firstVisibleItem).width));
+            this.calculatedGapBetweenItems = Math.ceil(Number.parseFloat(DomDocumentHelper.getComputedStyle(visiblePage)?.gap));
+            if (firstVisibleItem) {
+              this.calculatedItemWidth = Math.ceil(Number.parseFloat(DomDocumentHelper.getComputedStyle(firstVisibleItem)?.width));
             }
           }
         }
       }
     }
     if (this.calculatedGapBetweenItems && this.calculatedItemWidth) {
-      this.pageSize = this.calcAvailableItemsCount(availableWidth, this.calculatedItemWidth, this.calculatedGapBetweenItems);
+      this.pageSize = Math.max(this.calcAvailableItemsCount(availableWidth, this.calculatedItemWidth, this.calculatedGapBetweenItems), 1);
       return true;
     }
     return false;
@@ -1095,13 +1258,10 @@ export class QuestionFileModel extends QuestionFileModelBase {
 
   //#region
   // web-based methods
-  private rootElement: HTMLElement;
   private canDragDrop(): boolean { return !this.isInputReadOnly && this.currentMode !== "camera" && !this.isPlayingVideo; }
-  public afterRenderQuestionElement(el: HTMLElement): void {
-    this.rootElement = el;
-  }
   public beforeDestroyQuestionElement(el: HTMLElement): void {
-    this.rootElement = undefined;
+    super.beforeDestroyQuestionElement(el);
+    this.stopVideo();
   }
   private dragCounter: number = 0;
   onDragEnter = (event: any) => {
@@ -1110,7 +1270,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
       this.isDragging = true;
       this.dragCounter++;
     }
-  }
+  };
   onDragOver = (event: any) => {
     if (!this.canDragDrop()) {
       event.returnValue = false;
@@ -1118,7 +1278,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
     }
     event.dataTransfer.dropEffect = "copy";
     event.preventDefault();
-  }
+  };
   onDrop = (event: any) => {
     if (this.canDragDrop()) {
       this.isDragging = false;
@@ -1127,7 +1287,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
       let src = event.dataTransfer;
       this.onChange(src);
     }
-  }
+  };
   onDragLeave = (event: any) => {
     if (this.canDragDrop()) {
       this.dragCounter--;
@@ -1135,13 +1295,13 @@ export class QuestionFileModel extends QuestionFileModelBase {
         this.isDragging = false;
       }
     }
-  }
+  };
   doChange = (event: any) => {
     var src = event.target || event.srcElement;
     this.onChange(src);
-  }
+  };
   doClean = () => {
-    if (this.needConfirmRemoveFile) {
+    if (this.confirmDelete) {
       confirmActionAsync({
         message: this.confirmRemoveAllMessage,
         funcOnYes: () => { this.clearFilesCore(); },
@@ -1152,22 +1312,21 @@ export class QuestionFileModel extends QuestionFileModelBase {
       return;
     }
     this.clearFilesCore();
-  }
+  };
   private clearFilesCore(): void {
-    if (this.rootElement) {
-      const input = this.rootElement.querySelectorAll("input")[0];
+    if (this.contentElement) {
+      const input = this.contentElement.querySelectorAll("input")[0];
       if (input) {
         input.value = "";
       }
     }
-    this.clear();
+    this.clearCore(undefined, true);
   }
-  doRemoveFile(data: any, event: any) {
-    event.stopPropagation();
-    if (this.needConfirmRemoveFile) {
+  doRemoveFile(data: any) {
+    if (this.confirmDelete) {
       confirmActionAsync({
         message: this.getConfirmRemoveMessage(data.name),
-        funcOnYes: () => { this.clearFilesCore(); },
+        funcOnYes: () => { this.removeFileCore(data); },
         locale: this.getLocale(),
         rootElement: this.survey.rootElement,
         cssClass: this.cssClasses.confirmDialog
@@ -1178,23 +1337,24 @@ export class QuestionFileModel extends QuestionFileModelBase {
   }
   private removeFileCore(data: any): void {
     const previewIndex = this.previewValue.indexOf(data);
-    this.removeFileByContent(previewIndex === -1 ? data : this.value[previewIndex]);
+    this.removeFileByContent(previewIndex === -1 ? data : this.value[previewIndex], true);
+    this.removeFileButtonMap.delete(data);
   }
   doDownloadFileFromContainer = (event: MouseEvent) => {
     event.stopPropagation();
     const currentTarget = event.currentTarget as HTMLElement;
-    if(currentTarget && currentTarget.getElementsByTagName) {
+    if (currentTarget && currentTarget.getElementsByTagName) {
       const link = currentTarget.getElementsByTagName("a")[0];
       link?.click();
     }
-  }
+  };
   doDownloadFile = (event: any, data: any) => {
     event.stopPropagation();
     if (detectIEOrEdge()) {
       event.preventDefault();
       loadFileFromBase64(data.content, data.name);
     }
-  }
+  };
   //#endregion
   public dispose(): void {
     this.cameraValue = undefined;
@@ -1205,7 +1365,8 @@ export class QuestionFileModel extends QuestionFileModelBase {
 Serializer.addClass(
   "file",
   [
-    { name: "showCommentArea:switch", layout: "row", visible: true, category: "general" },
+    { name: "allowClear:boolean", visible: false, isSerializable: false },
+    { name: "showCommentArea:switch", visible: true },
     { name: "showPreview:boolean", default: true, visible: false },
     "allowMultiple:boolean",
     {
@@ -1218,19 +1379,42 @@ Serializer.addClass(
     },
     "imageHeight",
     "imageWidth",
-    "acceptedTypes",
+    { name: "acceptedCategories:set", choices: () => {
+      const res = [];
+      for (let key in settings.acceptedFileCategories) res.push(key);
+      res.push(customCategory);
+      return res;
+    },
+    onSerializeValue: (obj) => {
+      const res = [];
+      obj.acceptedCategories.forEach((category: string) => {
+        if (!!settings.acceptedFileCategories[category]) {
+          res.push(category);
+        }
+      });
+      return res;
+    } },
+    { name: "acceptedTypes", dependsOn: "acceptedCategories", visibleIf: (obj: any) => {
+      return obj.acceptedCategories.indexOf(customCategory) > -1;
+    } },
     { name: "storeDataAsText:boolean", default: true },
     { name: "waitForUpload:boolean", default: false },
     { name: "maxSize:number", default: 0 },
+    { name: "maxFiles:number", default: 1000, visibleIf: (obj): boolean => obj.allowMultiple },
     { name: "defaultValue", visible: false },
     { name: "correctAnswer", visible: false },
     { name: "validators", visible: false },
-    { name: "needConfirmRemoveFile:boolean" },
-    { name: "sourceType", choices: ["file", "camera", "file-camera"], default: "file", category: "general", visible: true, visibleIf: () => settings.supportCreatorV2 },
-    { name: "fileOrPhotoPlaceholder:text", serializationProperty: "locFileOrPhotoPlaceholder", category: "general", visibleIf: () => settings.supportCreatorV2 },
-    { name: "photoPlaceholder:text", serializationProperty: "locPhotoPlaceholder", category: "general", visibleIf: () => settings.supportCreatorV2 },
-    { name: "filePlaceholder:text", serializationProperty: "locFilePlaceholder", category: "general", visibleIf: () => settings.supportCreatorV2 },
-    { name: "allowCameraAccess:switch", category: "general", visible: false },
+    { name: "confirmDelete:boolean", default: true },
+    { name: "sourceType", choices: ["file", "camera", "file-camera"], default: "file" },
+    { name: "fileOrPhotoPlaceholder:text", serializationProperty: "locFileOrPhotoPlaceholder" },
+    { name: "photoPlaceholder:text", serializationProperty: "locPhotoPlaceholder" },
+    { name: "filePlaceholder:text", serializationProperty: "locFilePlaceholder" },
+    { name: "allowCameraAccess:switch", visible: false },
+    {
+      name: "cameraFacingMode", default: "user", choices: ["user", "environment"],
+      dependsOn: "sourceType",
+      visibleIf: (obj: any): boolean => obj.sourceType !== "file"
+    },
   ],
   function () {
     return new QuestionFileModel("");
@@ -1249,8 +1433,8 @@ export class FileLoader {
     let downloadedCount = 0;
     this.loaded = new Array(files.length);
     files.forEach((value, index) => {
-      if (this.fileQuestion.survey) {
-        this.fileQuestion.survey.downloadFile(this.fileQuestion, this.fileQuestion.name, value, (status, data) => {
+      if (this.fileQuestion.fileCallbacks) {
+        this.fileQuestion.fileCallbacks.downloadFile(this.fileQuestion, this.fileQuestion.name, value, (status, data) => {
           if (!this.fileQuestion || !this.callback) {
             return;
           }

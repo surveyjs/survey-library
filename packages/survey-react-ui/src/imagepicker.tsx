@@ -13,23 +13,72 @@ export class SurveyQuestionImagePicker extends SurveyQuestionElementBase {
     return this.questionBase as QuestionImagePickerModel;
   }
   protected renderElement(): React.JSX.Element {
+    if (this.question.isViewMode) {
+      return this.renderViewMode();
+    }
     var cssClasses = this.question.cssClasses;
     return (
-      <fieldset className={this.question.getSelectBaseRootCss()}>
+      <fieldset
+        className={this.question.getSelectBaseRootCss()}
+        style={this.question.getContainerStyle()}
+        onKeyDown={(event) => this.question.onKeyDown?.(event)}
+      >
         <legend className="sv-hidden">{this.question.locTitle.renderedHtml}</legend>
         {this.question.hasColumns ? this.getColumns(cssClasses) : this.getItems(cssClasses)}
       </fieldset>
     );
   }
 
+  protected renderViewMode(): React.JSX.Element {
+    const items = this.question.getViewModeItems();
+    if (items.length === 0) {
+      return (
+        <div className={this.question.viewModeCssClass} id={this.question.inputId} ref={(root) => (this.setControl(root))}>
+          {this.question.viewDisplayText}
+        </div>
+      );
+    }
+    const isVideo = this.question.contentMode === "video";
+    const style: any = { objectFit: this.question.imageFit };
+    return (
+      <div className={this.question.getSelectBaseRootCss()} id={this.question.inputId} ref={(root) => (this.setControl(root))}>
+        {items.map((item) => {
+          const src = item.renderedImageURL;
+          const width = this.question.renderedImageWidth;
+          const height = this.question.renderedImageHeight;
+          if (isVideo) {
+            return (
+              <video
+                key={item.uniqueId}
+                className={this.question.cssClasses.image}
+                src={src}
+                width={width}
+                height={height}
+                style={style}
+                onLoadedMetadata={(event: any) => { this.question.onContentLoaded(item, event.nativeEvent); }}
+              />
+            );
+          }
+          return (
+            <img
+              key={item.uniqueId}
+              className={this.question.cssClasses.image}
+              src={src}
+              alt={item.locText.renderedHtml}
+              width={width}
+              height={height}
+              style={style}
+              onLoad={(event: any) => { this.question.onContentLoaded(item, event.nativeEvent); }}
+            />
+          );
+        })}
+      </div>
+    );
+  }
   protected getColumns(cssClasses: any) {
     return this.question.columns.map((column: Array<ItemValue>, ci: number) => {
       var items = column.map((item: any, ii: number) =>
-        this.renderItem(
-          "item" + ii,
-          item,
-          cssClasses
-        )
+        this.renderItem(item, cssClasses)
       );
       return (
         <div key={"column" + ci + this.question.getItemsColumnKey(column)} className={this.question.getColumnClass()} role="presentation">
@@ -43,8 +92,7 @@ export class SurveyQuestionImagePicker extends SurveyQuestionElementBase {
     var items: Array<React.JSX.Element> = [];
     for (var i = 0; i < this.question.visibleChoices.length; i++) {
       var item = this.question.visibleChoices[i];
-      var key = "item" + i;
-      items.push(this.renderItem(key, item as ImageItemValue, cssClasses));
+      items.push(this.renderItem(item as ImageItemValue, cssClasses));
     }
     return items;
   }
@@ -52,11 +100,10 @@ export class SurveyQuestionImagePicker extends SurveyQuestionElementBase {
     return { marginLeft: "3px", display: "inline", position: "static" };
   }
   protected renderItem(
-    key: string,
     item: ImageItemValue,
     cssClasses: any
   ): React.JSX.Element {
-    const renderedItem = <SurveyQuestionImagePickerItem key={key} question={this.question} item={item} cssClasses={cssClasses}></SurveyQuestionImagePickerItem>;
+    const renderedItem = <SurveyQuestionImagePickerItem key={item.uniqueId} question={this.question} item={item} cssClasses={cssClasses}></SurveyQuestionImagePickerItem>;
     const survey = this.question.survey as SurveyModel;
     let wrappedItem: React.JSX.Element | null = null;
     if (!!survey) {
@@ -69,26 +116,11 @@ export class SurveyQuestionImagePickerItem extends ReactSurveyElement {
   constructor(props: any) {
     super(props);
     this.handleOnChange = this.handleOnChange.bind(this);
+    this.handleOnKeyDown = this.handleOnKeyDown.bind(this);
+    this.handleOnBlur = this.handleOnBlur.bind(this);
   }
   protected getStateElement() {
     return this.item;
-  }
-  componentDidMount() {
-    super.componentDidMount();
-    this.reactOnStrChanged();
-  }
-  componentWillUnmount() {
-    super.componentWillUnmount();
-    this.item.locImageLink.onChanged = function () { };
-  }
-  componentDidUpdate(prevProps: any, prevState: any) {
-    super.componentDidUpdate(prevProps, prevState);
-    this.reactOnStrChanged();
-  }
-  private reactOnStrChanged() {
-    this.item.locImageLink.onChanged = () => {
-      this.setState({ locImageLinkchanged: !!this.state && this.state.locImageLink ? this.state.locImageLink + 1 : 1 });
-    };
   }
   protected get cssClasses() {
     return this.props.cssClasses;
@@ -102,6 +134,12 @@ export class SurveyQuestionImagePickerItem extends ReactSurveyElement {
     return this.props.question;
   }
 
+  handleOnKeyDown(event: any) {
+    this.question.onChoiceKeyDown(event.nativeEvent);
+  }
+  handleOnBlur(event: any) {
+    this.question.onChoiceFocusOut(event.nativeEvent);
+  }
   handleOnChange(event: any) {
     if (this.question.isReadOnlyAttr) return;
     if (this.question.multiSelect) {
@@ -138,11 +176,11 @@ export class SurveyQuestionImagePickerItem extends ReactSurveyElement {
     var style: any = { objectFit: this.question.imageFit };
 
     var control: React.JSX.Element | null = null;
-    if (item.locImageLink.renderedHtml && this.question.contentMode === "image") {
+    if (item.renderedImageURL && this.question.contentMode === "image") {
       control = (
         <img
           className={cssClasses.image}
-          src={item.locImageLink.renderedHtml}
+          src={item.renderedImageURL}
           width={this.question.renderedImageWidth}
           height={this.question.renderedImageHeight}
           alt={item.locText.renderedHtml}
@@ -152,11 +190,11 @@ export class SurveyQuestionImagePickerItem extends ReactSurveyElement {
         />
       );
     }
-    if (item.locImageLink.renderedHtml && this.question.contentMode === "video") {
+    if (item.renderedImageURL && this.question.contentMode === "video") {
       control = (
         <video controls
           className={cssClasses.image}
-          src={item.locImageLink.renderedHtml}
+          src={item.renderedImageURL}
           width={this.question.renderedImageWidth}
           height={this.question.renderedImageHeight}
           style={style}
@@ -165,7 +203,7 @@ export class SurveyQuestionImagePickerItem extends ReactSurveyElement {
         ></video>
       );
     }
-    if (!item.locImageLink.renderedHtml || item.contentNotLoaded) {
+    if (!item.renderedImageURL || item.contentNotLoaded) {
       let style: any = {
         width: this.question.renderedImageWidth,
         height: this.question.renderedImageHeight,
@@ -191,7 +229,7 @@ export class SurveyQuestionImagePickerItem extends ReactSurveyElement {
 
     const renderedItem = (
       <div className={itemClass}>
-        <label className={cssClasses.label}>
+        <label className={cssClasses.label} onMouseDown={() => this.question.onMouseDown()}>
           <input
             className={cssClasses.itemControl}
             id={this.question.getItemId(item)}
@@ -202,13 +240,17 @@ export class SurveyQuestionImagePickerItem extends ReactSurveyElement {
             disabled={!this.question.getItemEnabled(item)}
             readOnly={this.question.isReadOnlyAttr}
             onChange={this.handleOnChange}
-            aria-required={this.question.ariaRequired}
-            aria-label={this.question.ariaLabel}
+            onKeyDown={this.handleOnKeyDown}
+            onBlur={this.handleOnBlur}
+            required={this.question.inputRequiredAttribute}
+            aria-label={item.locText.renderedHtml}
             aria-invalid={this.question.ariaInvalid}
             aria-errormessage={this.question.ariaErrormessage}
+            aria-keyshortcuts={this.question.getItemAriaKeyShortcuts(item)}
           />
           <div className={this.question.cssClasses.itemDecorator}>
             <div className={this.question.cssClasses.imageContainer}>
+              {this.question.getChoiceKeyBadge(item) ? <span className={this.question.getItemShortcutKeyClass(item)} aria-hidden="true">{this.question.getChoiceKeyBadge(item)}</span> : null}
               {!!this.question.cssClasses.checkedItemDecorator ?
                 <span className={this.question.cssClasses.checkedItemDecorator} aria-hidden="true">
                   {!!this.question.cssClasses.checkedItemSvgIconId ? <SvgIcon size={"auto"} className={this.question.cssClasses.checkedItemSvgIcon} iconName={this.question.cssClasses.checkedItemSvgIconId}></SvgIcon> : null}

@@ -5,7 +5,7 @@ registerMarkupTests(
   [{
     name: "Test Comment question markup",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "comment",
@@ -21,7 +21,7 @@ registerMarkupTests(
     name: "Test Comment question Read-only markup",
     json: {
       mode: "display",
-      questions: [
+      elements: [
         {
           name: "name",
           type: "comment",
@@ -36,7 +36,7 @@ registerMarkupTests(
   {
     name: "Test Comment question disabled markup",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "comment",
@@ -47,15 +47,13 @@ registerMarkupTests(
       ]
     },
     initSurvey: (survey) => { survey.setDesignMode(true); },
-    before: () => { settings.supportCreatorV2 = true; },
-    after: () => { settings.supportCreatorV2 = false; },
     snapshot: "comment-disabled"
   },
   {
     name: "Test Comment question Read-only DIV markup",
     json: {
       mode: "display",
-      questions: [
+      elements: [
         {
           name: "name",
           type: "comment",
@@ -73,7 +71,7 @@ registerMarkupTests(
   {
     name: "Test Comment question allowResize is false",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "comment",
@@ -109,6 +107,7 @@ registerMarkupTests(
       ],
     },
     snapshot: "comment-into-question-allowResize",
+    removeIds: true
   },
   {
     name: "Test Survey commentAreaRows is 3",
@@ -134,6 +133,7 @@ registerMarkupTests(
       ],
     },
     snapshot: "comment-into-question-commentAreaRows",
+    removeIds: true
   },
   ]
 );

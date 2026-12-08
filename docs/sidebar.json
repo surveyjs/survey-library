@@ -87,21 +87,25 @@
       "Title": "Data Validation"
     },
     {
+      "Name": "survey-json-validation",
+      "Title": "Survey JSON Validation"
+    },
+    {
       "Name": "survey-localization",
       "Title": "Localization & Globalization"
     },
     {
-      "Name": "manage-default-themes-and-styles",
-      "Title": "Themes & Styles"
-    },
-    {
-      "Name": "icons",
-      "Title": "UI Icons"
+      "Name": "multi-user-form-filling",
+      "Title": "Collaborative Form Filling"
     },
     {
       "Name": "customize-question-types",
       "Title": "Customize Questions",
       "Items": [
+        {
+          "Name": "customize-question-types-question-customization-options",
+          "Title": "Question Customization Options"
+        },
         {
           "Name": "customize-question-types-add-custom-properties-to-a-form",
           "Title": "Add Custom Properties"
@@ -129,12 +133,17 @@
       ]
     },
     {
+      "Name": "shadow-dom-support",
+      "Title": "Shadow DOM Support"
+    },
+    {
       "Name": "Troubleshooting",
       "Title": "Troubleshooting"
     },
     {
-      "Name": "api",
+      "Name": "api-reference",
       "Title": "Form Library API",
+      "UseInPath": true,
       "Items": [
         {
           "Name": "classes",
@@ -175,6 +184,10 @@
             {
               "Name": "questionradiogroupmodel",
               "Title": "QuestionRadiogroupModel"
+            },
+            {
+              "Name": "questionslidermodel",
+              "Title": "QuestionSliderModel"
             },
             {
               "Name": "questiondropdownmodel",
@@ -249,6 +262,18 @@
               "Title": "QuestionPanelDynamicModel"
             },
             {
+              "Name": "questionfiltermodel",
+              "Title": "QuestionFilterModel"
+            },
+            {
+              "Name": "filterfield",
+              "Title": "FilterField"
+            },
+            {
+              "Name": "filterpreset",
+              "Title": "FilterPreset"
+            },
+            {
               "Name": "choicesrestful",
               "Title": "ChoicesRestful"
             },
@@ -291,6 +316,10 @@
             {
               "Name": "inputmaskpattern",
               "Title": "InputMaskPattern"
+            },
+            {
+              "Name": "regionalformat",
+              "Title": "RegionalFormat"
             }
           ]
         },
@@ -309,6 +338,30 @@
             {
               "Name": "IHeader",
               "Title": "IHeader"
+            },
+            {
+              "Name": "IDialogOptions",
+              "Title": "IDialogOptions"
+            },
+            {
+              "Name": "ISaveToJSONOptions",
+              "Title": "ISaveToJSONOptions"
+            },
+            {
+              "Name": "ISurveyOptions",
+              "Title": "ISurveyOptions"
+            },
+            {
+              "Name": "IFilterPreset",
+              "Title": "IFilterPreset"
+            },
+            {
+              "Name": "IDataIssue",
+              "Title": "IDataIssue"
+            },
+            {
+              "Name": "IExpressionValidationResult",
+              "Title": "IExpressionValidationResult"
             },
             {
               "Name": "ICustomQuestionTypeConfiguration",

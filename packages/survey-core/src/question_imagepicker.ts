@@ -1,51 +1,35 @@
-import { property, Serializer } from "./jsonobject";
+import { Serializer } from "./jsonobject";
+import { singleChoiceKeyboardHints, multiChoiceKeyboardHints, IKeyboardHintData } from "./keyboard-hints";
+import { property } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
-import { QuestionCheckboxBase, QuestionSelectBase } from "./question_baseselect";
+import { QuestionCheckboxBase, ChoiceItem } from "./question_baseselect";
+import { QuestionValueType } from "./question";
 import { ItemValue } from "./itemvalue";
 import { Helpers } from "./helpers";
 import { ILocalizableOwner, LocalizableString } from "./localizablestring";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
-import { settings } from "./settings";
-import { classesToSelector } from "./utils/utils";
+import { toCssClasses } from "./utils/cssClassBuilder";
+import { classesToSelector } from "./utils/dom-utils";
 import { DomDocumentHelper } from "./global_variables_utils";
-
-export class ImageItemValue extends ItemValue implements ILocalizableOwner {
+export class ImageItemValue extends ChoiceItem implements ILocalizableOwner {
 
   @property({ defaultValue: false }) private videoNotLoaded: boolean;
   @property({ defaultValue: false }) private imageNotLoaded: boolean;
 
-  constructor(
-    value: any,
-    text: string = null,
-    protected typeName = "imageitemvalue"
-  ) {
-    super(value, text, typeName);
-    this.createLocalizableString("imageLink", this, false);
-  }
-  public getType(): string {
-    return !!this.typeName ? this.typeName : "itemvalue";
-  }
+  protected getBaseType(): string { return "imageitemvalue"; }
   /**
    * The image or video link property.
    */
-  public get imageLink(): string {
-    return this.getLocalizableStringText("imageLink");
-  }
-  public set imageLink(val: string) {
-    this.setLocalizableStringText("imageLink", val);
-    this.imageNotLoaded = false;
-    this.videoNotLoaded = false;
-  }
-  private aspectRatio: number;
+  @property({ localizable: true }) imageLink: string;
 
-  get locImageLink(): LocalizableString {
-    return this.getLocalizableString("imageLink");
+  private aspectRatio: number;
+  protected isPropertyStoredInHash(name: string): boolean {
+    return name !== "imageLink" && super.isPropertyStoredInHash(name);
   }
   getLocale(): string {
     return !!this.locOwner ? this.locOwner.getLocale() : "";
   }
-  getMarkdownHtml(text: string, name: string): string {
-    return !!this.locOwner ? this.locOwner.getMarkdownHtml(text, name) : undefined;
+  getMarkdownHtml(text: string, name: string, item?: any): string {
+    return !!this.locOwner ? this.locOwner.getMarkdownHtml(text, name, item) : undefined;
   }
   getRenderer(name: string): string {
     return !!this.locOwner ? this.locOwner.getRenderer(name) : null;
@@ -53,8 +37,8 @@ export class ImageItemValue extends ItemValue implements ILocalizableOwner {
   getRendererContext(locStr: LocalizableString): any {
     return !!this.locOwner ? this.locOwner.getRendererContext(locStr) : locStr;
   }
-  getProcessedText(text: string): string {
-    return !!this.locOwner ? this.locOwner.getProcessedText(text) : text;
+  getProcessedText(text: string, context?: any): string {
+    return !!this.locOwner ? this.locOwner.getProcessedText(text, context) : text;
   }
 
   public onErrorHandler(): void {
@@ -72,6 +56,17 @@ export class ImageItemValue extends ItemValue implements ILocalizableOwner {
     return this.locOwner instanceof QuestionImagePickerModel && this.locOwner.contentMode == "video" ? this.videoNotLoaded : this.imageNotLoaded;
   }
 
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "imageLink") {
+      this.imageNotLoaded = false;
+      this.videoNotLoaded = false;
+    }
+  }
+  public get renderedImageURL(): string {
+    return this.getLocStringHtml(this.locImageLink);
+  }
+
 }
 
 /**
@@ -83,30 +78,69 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
   constructor(name: string) {
     super(name);
     this.colCount = 0;
-    this.registerPropertyChangedHandlers(["minImageWidth", "maxImageWidth", "minImageHeight", "maxImageHeight", "visibleChoices", "colCount", "isResponsiveValue"], () => {
-      if (!!this._width) {
-        this.processResponsiveness(0, this._width);
-      }
-    });
-    this.registerPropertyChangedHandlers(["imageWidth", "imageHeight"], () => {
-      this.calcIsResponsive();
-    });
     this.calcIsResponsive();
+  }
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    const processResponsivenessProps = ["minImageWidth", "maxImageWidth", "minImageHeight", "maxImageHeight", "visibleChoices", "colCount", "isResponsiveValue"];
+    if (processResponsivenessProps.indexOf(name) > -1 && !!this._width) {
+      this.processResponsiveness(0, this._width);
+    }
+    if (name === "imageWidth" || name === "imageHeight") {
+      this.calcIsResponsive();
+    }
   }
   public getType(): string {
     return "imagepicker";
   }
+  protected get supportsQuestionView(): boolean {
+    return false;
+  }
+  public getViewModeItems(): Array<ImageItemValue> {
+    const items = this.visibleChoices;
+    const res: Array<ImageItemValue> = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = <ImageItemValue>items[i];
+      if (this.isViewValueSelected(item.value)) res.push(item);
+    }
+    return res;
+  }
+  private isViewValueSelected(itemValue: any): boolean {
+    const val = this.value;
+    if (this.isValueEmpty(val)) return false;
+    if (!this.multiSelect) return this.isTwoValueEquals(val, itemValue);
+    if (!Array.isArray(val)) return false;
+    for (let i = 0; i < val.length; i++) {
+      if (this.isTwoValueEquals(val[i], itemValue)) return true;
+    }
+    return false;
+  }
+  public supportsChoiceKeyboardSelection(): boolean {
+    return true;
+  }
   supportAutoAdvance(): boolean {
-    return !this.multiSelect;
+    if (this.multiSelect) return this.isAutoAdvanceRequested === true;
+    return this.isMouseDown === true || this.isAutoAdvanceRequested === true;
+  }
+  // Single-select follows radiogroup: a click advances, a keyboard selection waits for Enter.
+  public onKeyDown(event: any): void {
+    if (this.canCommitAutoAdvanceOnEnter(event)) {
+      this.commitAutoAdvance(event);
+    }
   }
   public get hasSingleInput(): boolean {
     return false;
   }
+  // The choices are images: a respondent picks one by looking at it, so there is nothing a
+  // consumer that renders nothing can send back.
+  public get hasPlainInput(): boolean {
+    return false;
+  }
+  public getValueType(): QuestionValueType {
+    return this.multiSelect ? "array" : super.getValueType();
+  }
   protected getItemValueType() {
     return "imageitemvalue";
-  }
-  public get isCompositeQuestion(): boolean {
-    return true;
   }
   protected get itemFlowDirection() {
     return "row";
@@ -117,19 +151,16 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
   public supportDontKnow(): boolean { return false; }
   public isAnswerCorrect(): boolean {
     if (!this.multiSelect) return super.isAnswerCorrect();
-    return Helpers.isArrayContainsEqual(this.value, this.correctAnswer);
+    return Helpers.isArrayContainsEqual(this.value, this.getCorrectAnswerValue(), this.getSurveyRuntimeSettings());
   }
   /**
    * Specifies whether users can select multiple images or videos.
    *
    * Default value: `false`
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/image-picker-question/ (linkStyle))
    */
-  public get multiSelect(): boolean {
-    return this.getPropertyValue("multiSelect");
-  }
-  public set multiSelect(newValue: boolean) {
-    this.setPropertyValue("multiSelect", newValue);
-  }
+  @property() multiSelect: boolean;
   public isItemSelected(item: ItemValue): boolean {
     var val = this.value;
     const imageItemValue = item as ImageItemValue;
@@ -147,7 +178,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
     if (!imageItemValue.imageLink || imageItemValue.contentNotLoaded) return false;
     return super.getItemEnabled(item);
   }
-  public clearIncorrectValues() {
+  protected clearIncorrectOwnValue(): void {
     if (this.multiSelect) {
       var val = this.value;
       if (!val) return;
@@ -168,7 +199,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
         this.value = newValue;
       }
     } else {
-      super.clearIncorrectValues();
+      super.clearIncorrectOwnValue();
     }
   }
   protected getDisplayValueCore(keysAsText: boolean, value: any): any {
@@ -177,15 +208,12 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
   }
 
   /**
-   * Specifies whether to display labels under images or videos. Labels text are taken from the `text` property of each object in the `choices` array.
-   * @see choices
+   * Specifies whether to display labels under images or videos. Labels text are taken from the `text` property of each object in the [`choices`](#choices) array.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/image-picker-question/ (linkStyle))
    */
-  public get showLabel(): boolean {
-    return this.getPropertyValue("showLabel");
-  }
-  public set showLabel(newValue: boolean) {
-    this.setPropertyValue("showLabel", newValue);
-  }
+  @property() showLabel: boolean;
+
   endLoadingFromJson() {
     super.endLoadingFromJson();
     if (!this.isDesignMode && this.multiSelect) {
@@ -212,7 +240,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
   protected renderedValueFromDataCore(val: any): any {
     return this.convertValToArrayForMultSelect(val);
   }
-  protected rendredValueToDataCore(val: any): any {
+  protected renderedValueToDataCore(val: any): any {
     return this.convertValToArrayForMultSelect(val);
   }
   /**
@@ -225,12 +253,8 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
    * Use the [`imageFit`](#imageFit) property to specify how to fit the images or videos into their containers.
    * @see imageWidth
    */
-  public get imageHeight() {
-    return this.getPropertyValue("imageHeight");
-  }
-  public set imageHeight(val: number) {
-    this.setPropertyValue("imageHeight", val);
-  }
+  @property() imageHeight: number;
+
   public get imageScale() {
     return this.survey ? (this.survey as any)["widthScale"] / 100 : 1;
   }
@@ -249,12 +273,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
    * Use the [`imageFit`](#imageFit) property to specify how to fit the images or videos into their containers.
    * @see imageHeight
    */
-  public get imageWidth() {
-    return this.getPropertyValue("imageWidth");
-  }
-  public set imageWidth(val: number) {
-    this.setPropertyValue("imageWidth", val);
-  }
+  @property() imageWidth: number;
 
   @property({}) private responsiveImageWidth: number;
   public get renderedImageWidth(): number {
@@ -268,12 +287,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
    * @see imageHeight
    * @see imageWidth
    */
-  public get imageFit(): string {
-    return this.getPropertyValue("imageFit");
-  }
-  public set imageFit(val: string) {
-    this.setPropertyValue("imageFit", val);
-  }
+  @property() imageFit: string;
   /**
    * Specifies the type of content that choice items display.
    *
@@ -282,30 +296,60 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
    * - `"image"` (default) - Images in one of the following formats: JPEG, GIF, PNG, APNG, SVG, BMP, ICO.
    * - `"video"` - Videos in one of the following formats: MP4, MOV, WMV, FLV, AVI, MKV.
    */
-  public get contentMode(): string {
-    return this.getPropertyValue("contentMode");
-  }
-  public set contentMode(val: string) {
-    this.setPropertyValue("contentMode", val);
+  @property({ onSet: (val, obj) => {
     if (val === "video") {
-      this.showLabel = true;
+      obj.showLabel = true;
     }
-  }
-  protected convertDefaultValue(val: any): any {
+  } }) contentMode: string;
+  protected valueToData(val: any): any {
     return val;
   }
   public get inputType() {
     return this.multiSelect ? "checkbox" : "radio";
   }
+  public supportsKeyboardHints(): boolean {
+    return true;
+  }
+  protected getKeyboardHintsCore(): IKeyboardHintData[] {
+    if (this.multiSelect) return multiChoiceKeyboardHints(this);
+    return singleChoiceKeyboardHints(this);
+  }
+  protected applyChoiceKeyboardSelection(item: ItemValue): void {
+    if (!this.multiSelect) {
+      super.applyChoiceKeyboardSelection(item);
+      return;
+    }
+    if (this.isReadOnlyAttr || !item) return;
+    const current: Array<any> = [].concat(this.value || []);
+    let index = -1;
+    for (let i = 0; i < current.length; i++) {
+      if (this.isTwoValueEquals(current[i], item.value)) {
+        index = i;
+        break;
+      }
+    }
+    if (index > -1) {
+      current.splice(index, 1);
+    } else {
+      current.push(item.value);
+    }
+    this.value = current;
+  }
 
-  protected isBuiltInChoice(item: ItemValue): boolean {
+  public isBuiltInChoice(item: ItemValue): boolean {
     return false;
   }
   protected addToVisibleChoices(items: Array<ItemValue>, isAddAll: boolean): void {
     this.addNewItemToVisibleChoices(items, isAddAll);
   }
   public getSelectBaseRootCss(): string {
-    return new CssClassBuilder().append(super.getSelectBaseRootCss()).append(this.cssClasses.rootColumn, this.getCurrentColCount() == 1).toString();
+    const isResponsive = this.isResponsive;
+    return toCssClasses(
+      super.getSelectBaseRootCss(),
+      isResponsive && this.cssClasses.rootResponsive,
+      !isResponsive && this.cssClasses.rootStatic,
+      this.getCurrentColCount() == 1 && this.cssClasses.rootColumn
+    );
   }
 
   //responsive mode
@@ -314,6 +358,8 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
    * Specifies a maximum width for image or video containers. Accepts positive numbers and CSS values.
    *
    * Default value: 3000
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/how-to-create-calculator-form/ (linkStyle))
    *
    * The `minImageWidth`, `maxImageWidth`, `minImageHeight`, and `maxImageHeight` properties specify boundary values for container sizes. The resulting sizes are selected depending on the available screen space. If you want to specify the exact width and height, use the [`imageWidth`](#imageWidth) and [`imageHeight`](#imageHeight) properties.
    */
@@ -331,6 +377,8 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
    *
    * Default value: 3000
    *
+   * [View Demo](https://surveyjs.io/form-library/examples/how-to-create-calculator-form/ (linkStyle))
+   *
    * The `minImageWidth`, `maxImageWidth`, `minImageHeight`, and `maxImageHeight` properties specify boundary values for container sizes. The resulting sizes are selected depending on the available screen space. If you want to specify the exact width and height, use the [`imageWidth`](#imageWidth) and [`imageHeight`](#imageHeight) properties.
    */
   @property({}) public maxImageHeight: number;
@@ -339,12 +387,14 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
    *
    * Default value: 133
    *
+   * [View Demo](https://surveyjs.io/form-library/examples/how-to-create-calculator-form/ (linkStyle))
+   *
    * The `minImageWidth`, `maxImageWidth`, `minImageHeight`, and `maxImageHeight` properties specify boundary values for container sizes. The resulting sizes are selected depending on the available screen space. If you want to specify the exact width and height, use the [`imageWidth`](#imageWidth) and [`imageHeight`](#imageHeight) properties.
    */
   @property({}) public minImageHeight: number;
 
   private get isResponsive() {
-    return this.isResponsiveValue && this.isDefaultV2Theme;
+    return this.isResponsiveValue;
   }
   private get exactSizesAreEmpty(): boolean {
     return !(["imageHeight", "imageWidth"].some(propName => this[propName] !== undefined && this[propName] !== null));
@@ -360,7 +410,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
     return true;
   }
   protected needResponsiveness() {
-    return this.supportResponsiveness() && this.isDefaultV2Theme;
+    return this.supportResponsiveness();
   }
   public needResponsiveWidth() {
     return this.colCount > 2;
@@ -377,7 +427,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
       item["aspectRatio"] = content.naturalWidth / content.naturalHeight;
     }
     this._width && this.processResponsiveness(0, this._width);
-  }
+  };
 
   @property({}) private responsiveColCount: number;
 
@@ -386,6 +436,14 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
       return this.colCount;
     }
     return this.responsiveColCount;
+  }
+  @property() gridColCount: number = undefined;
+  getContainerStyle() {
+    if (!this.isResponsive) return {};
+    return {
+      gridAutoFlow: !this.gridColCount ? "column" : null,
+      gridTemplateColumns: this.gridColCount ? `repeat(${this.gridColCount}, 1fr)` : null
+    };
   }
 
   protected processResponsiveness(_: number, availableWidth: number): boolean {
@@ -404,21 +462,23 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
       const minHeight = this.minImageHeight * this.imageScale;
       let colCount = this.colCount;
       let width: number;
+      const availableColumnsCount: number = calcAvailableColumnsCount(availableWidth, minWidth, gap);
       if (colCount === 0) {
         if ((gap + minWidth) * itemsCount - gap > availableWidth) {
-          let itemsInRow = calcAvailableColumnsCount(availableWidth, minWidth, gap);
-          width = Math.floor((availableWidth - gap * (itemsInRow - 1)) / itemsInRow);
+          width = Math.floor((availableWidth - gap * (availableColumnsCount - 1)) / availableColumnsCount);
         } else {
           width = Math.floor(((availableWidth - gap * (itemsCount - 1)) / itemsCount));
         }
+        this.gridColCount = Math.max(Math.min(itemsCount, availableColumnsCount), 1);
+
       } else {
-        const availableColumnsCount = calcAvailableColumnsCount(availableWidth, minWidth, gap);
         if (availableColumnsCount < colCount) {
-          this.responsiveColCount = availableColumnsCount >= 1 ? availableColumnsCount : 1;
+          this.responsiveColCount = Math.max(availableColumnsCount, 1);
           colCount = this.responsiveColCount;
         } else {
           this.responsiveColCount = colCount;
         }
+        this.gridColCount = this.responsiveColCount;
         width = Math.floor((availableWidth - gap * (colCount - 1)) / colCount);
       }
       width = Math.max(minWidth, Math.min(width, maxWidth));
@@ -441,7 +501,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
     return false;
   }
 
-  public triggerResponsiveness(hard: boolean = true): void {
+  public triggerResponsiveness(hard = true): void {
     if (hard && this.reCalcGapBetweenItemsCallback) {
       this.reCalcGapBetweenItemsCallback();
     }
@@ -456,11 +516,57 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
     const observedElement = el && selector ? el.querySelector(selector) : undefined;
     if (!!observedElement) {
       this.reCalcGapBetweenItemsCallback = () => {
-        this.gapBetweenItems = Math.ceil(Number.parseFloat(DomDocumentHelper.getComputedStyle(observedElement).gap)) || 16;
+        this.gapBetweenItems = Math.ceil(Number.parseFloat(DomDocumentHelper.getComputedStyle(observedElement)?.gap)) || 16;
       };
       this.reCalcGapBetweenItemsCallback();
+      this.loadRenderedContentSizes(observedElement);
     }
   }
+  // Reads the sizes of content that finished loading before the UI layer attached its
+  // `load` handler. Server-side rendering ships the `img`/`video` element with its
+  // `src` already in the markup, so a cached file can be ready before hydration, and no
+  // framework replays `load` for an element that has already loaded. Without this the
+  // aspect ratio stays undefined and `processResponsiveness` falls back to `minImageHeight`.
+  private loadRenderedContentSizes(observedElement: Element): void {
+    if (!this.isResponsive) return;
+    const isVideo = this.contentMode === "video";
+    const elements = observedElement.querySelectorAll(isVideo ? "video" : "img");
+    if (elements.length === 0) return;
+    const elementBySrc: { [index: string]: any } = {};
+    for (let i = 0; i < elements.length; i++) {
+      // The attribute, not the property: the property resolves to an absolute URL.
+      const src = elements[i].getAttribute("src");
+      if (!!src && elementBySrc[src] === undefined) {
+        elementBySrc[src] = elements[i];
+      }
+    }
+    this.choices.forEach((choice: ItemValue) => {
+      const item = choice as ImageItemValue;
+      if (item["aspectRatio"] !== undefined) return;
+      const element = elementBySrc[item.locImageLink.renderedHtml];
+      if (!!element && this.isContentReady(element, isVideo)) {
+        this.onContentLoaded(item, { target: element });
+      }
+    });
+  }
+  private isContentReady(element: any, isVideo: boolean): boolean {
+    // Content that failed to load also reports `complete`, hence the size check. Those
+    // items are the `error` handler's business.
+    return isVideo
+      ? element.readyState >= 1 /* HAVE_METADATA */ && element.videoWidth > 0
+      : element.complete && element.naturalWidth > 0;
+  }
+  //a11y
+  public get ariaRole(): string {
+    return this.multiSelect ? "group" : "radiogroup";
+  }
+  public get ariaRequired(): "true" | "false" {
+    return null;
+  }
+  public get inputRequiredAttribute(): boolean | null {
+    return this.multiSelect ? this.hasRequiredError() : null;
+  }
+  // EO a11y
 }
 Serializer.addClass(
   "imageitemvalue",
@@ -483,7 +589,7 @@ Serializer.addClass(
     { name: "showRefuseItem", visible: false },
     { name: "showDontKnowItem", visible: false },
     { name: "noneText", visible: false },
-    { name: "optionsCaption", visible: false },
+    { name: "placeholder", visible: false },
     { name: "otherErrorText", visible: false },
     { name: "storeOthersAsComment", visible: false },
     {
@@ -498,33 +604,21 @@ Serializer.addClass(
     },
     { name: "imageHeight:number", minValue: 0 },
     { name: "imageWidth:number", minValue: 0 },
-    { name: "minImageWidth:responsiveImageSize", default: 200, minValue: 0, visibleIf: () => settings.supportCreatorV2 },
-    { name: "minImageHeight:responsiveImageSize", default: 133, minValue: 0, visibleIf: () => settings.supportCreatorV2 },
-    { name: "maxImageWidth:responsiveImageSize", default: 3000, minValue: 0, visibleIf: () => settings.supportCreatorV2 },
-    { name: "maxImageHeight:responsiveImageSize", default: 3000, minValue: 0, visibleIf: () => settings.supportCreatorV2 },
-
+    { name: "minImageWidth:responsiveImageSize", default: 200, minValue: 0 },
+    { name: "minImageHeight:responsiveImageSize", default: 133, minValue: 0 },
+    { name: "maxImageWidth:responsiveImageSize", default: 3000, minValue: 0 },
+    { name: "maxImageHeight:responsiveImageSize", default: 3000, minValue: 0 },
+    "showLabel:boolean",
+    { name: "colCount:number", default: 0, choices: [0, 1, 2, 3, 4, 5] },
+    "multiSelect:boolean"
   ],
   function () {
     return new QuestionImagePickerModel("");
   },
   "checkboxbase"
 );
-Serializer.addProperty("imagepicker", {
-  name: "showLabel:boolean",
-  default: false,
-});
-Serializer.addProperty("imagepicker", {
-  name: "colCount:number",
-  default: 0,
-  choices: [0, 1, 2, 3, 4, 5],
-});
-Serializer.addProperty("imagepicker", {
-  name: "multiSelect:boolean",
-  default: false,
-});
-Serializer.addProperty("imagepicker", {
-  name: "choices:imageitemvalue[]",
-});
+
+Serializer.getProperty("imagepicker", "choices").type = "imageitemvalue[]";
 
 QuestionFactory.Instance.registerQuestion("imagepicker", (name) => {
   var q = new QuestionImagePickerModel(name);

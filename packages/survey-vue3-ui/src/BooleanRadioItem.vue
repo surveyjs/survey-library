@@ -6,9 +6,9 @@
     <label :class="question.cssClasses.radioLabel">
       <input
         type="radio"
-        :name="question.name"
+        :name="question.questionName"
         :value="value"
-        :checked="value === question.booleanValueRendered"
+        :checked="value === question.value"
         :aria-errormessage="question.ariaErrormessage"
         :disabled="question.isDisabledAttr"
         :readonly="question.isReadOnlyAttr"
@@ -18,6 +18,7 @@
       <span
         v-if="question.cssClasses.materialRadioDecorator"
         :class="question.cssClasses.materialRadioDecorator"
+        aria-hidden="true"
       >
         <svg
           v-if="question.itemSvgIcon"
@@ -40,10 +41,12 @@ import type { LocalizableString, QuestionBooleanModel } from "survey-core";
 const props = defineProps<{
   question: QuestionBooleanModel;
   locText: LocalizableString;
-  value: boolean;
+  value: string | boolean;
 }>();
-const handleChange = (event: any) => {
+const handleChange = () => {
   const question = props.question;
-  question.booleanValue = event.target.value == "true";
+  if (!question.isInputReadOnly) {
+    question.value = props.value;
+  }
 };
 </script>

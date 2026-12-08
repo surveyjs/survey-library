@@ -4,6 +4,7 @@ import { SurveyQuestionMatrixDropdownBase } from "./reactquestion_matrixdropdown
 import { QuestionMatrixDynamicModel } from "survey-core";
 import { ReactElementFactory } from "./element-factory";
 import { ReactSurveyElement } from "./reactquestion_element";
+import { renderRecordsContent } from "./components/records-loading-overlay";
 
 export class SurveyQuestionMatrixDynamic extends SurveyQuestionMatrixDropdownBase {
   constructor(props: any) {
@@ -17,45 +18,39 @@ export class SurveyQuestionMatrixDynamic extends SurveyQuestionMatrixDropdownBas
     this.matrix.addRowUI();
   }
   protected renderElement(): React.JSX.Element {
-    var cssClasses = this.question.cssClasses;
-    var showTable = this.question.renderedTable.showTable;
-    var mainDiv = showTable
+    const cssClasses = this.question.cssClasses;
+    const mainDiv = this.matrix.showRowsTable
       ? this.renderTableDiv()
-      : this.renderNoRowsContent(cssClasses);
+      : (this.matrix.showNoRowsPlaceholder ? this.renderNoRowsContent(cssClasses) : null);
     return (
       <div>
-        {this.renderAddRowButtonOnTop(cssClasses)}
-        {mainDiv}
-        {this.renderAddRowButtonOnBottom(cssClasses)}
+        {this.renderHeaderBar()}
+        {this.renderSortBar()}
+        {renderRecordsContent(this.matrix, mainDiv)}
+        {this.renderFooterBar()}
       </div>
     );
   }
-  protected renderAddRowButtonOnTop(cssClasses: any): React.JSX.Element | null {
-    if (!this.matrix.renderedTable.showAddRowOnTop) return null;
-    return this.renderAddRowButton(cssClasses);
+  // The footer exists only with the pager: the bottom toolbar and the pager in one row.
+  // Without the pager the bottom toolbar is the next sibling of the table, as without paging.
+  protected renderFooterBar(): React.JSX.Element | null {
+    if (this.matrix.getShowToolbar("bottom") || this.matrix.showPager) {
+      return <div className={this.matrix.cssClasses.footerBar}>
+        {this.matrix.getShowToolbar("bottom") ? this.renderToolbar() : null}
+        {this.matrix.showPager ? this.renderRecordsBar() : null}
+      </div>;
+    }
+    return null;
   }
-  protected renderAddRowButtonOnBottom(cssClasses: any): React.JSX.Element | null {
-    if (!this.matrix.renderedTable.showAddRowOnBottom) return null;
-    return this.renderAddRowButton(cssClasses);
+  protected renderToolbar(): React.JSX.Element | null {
+    return ReactElementFactory.Instance.createElement("sv-action-bar", { model: this.matrix.toolbar });
   }
+  protected renderHeaderBar(): React.JSX.Element | null {
+    return this.matrix.getShowToolbar("top") ? <div className={this.matrix.cssClasses.headerBar}>{this.renderToolbar()}</div> : null;
+  }
+
   protected renderNoRowsContent(cssClasses: any): React.JSX.Element {
-    const text: React.JSX.Element = this.renderLocString(this.matrix.locNoRowsText);
-    const textDiv: React.JSX.Element = <div className={cssClasses.noRowsText}>{text}</div>;
-    const btn: React.JSX.Element | undefined = this.matrix.renderedTable.showAddRow ? this.renderAddRowButton(cssClasses, true) : undefined;
-    return (
-      <div className={cssClasses.noRowsSection}>
-        {textDiv}
-        {btn}
-      </div>
-    );
-  }
-  protected renderAddRowButton(
-    cssClasses: any,
-    isEmptySection: boolean = false
-  ): React.JSX.Element {
-    return ReactElementFactory.Instance.createElement("sv-matrixdynamic-add-btn", {
-      question: this.question, cssClasses, isEmptySection
-    });
+    return ReactElementFactory.Instance.createElement("sv-placeholder-matrixdynamic", { cssClasses: cssClasses, question: this.matrix });
   }
 }
 
@@ -63,39 +58,24 @@ ReactQuestionFactory.Instance.registerQuestion("matrixdynamic", (props) => {
   return React.createElement(SurveyQuestionMatrixDynamic, props);
 });
 
-export class SurveyQuestionMatrixDynamicAddButton extends ReactSurveyElement {
+export class SurveyQuestionMatrixDynamicPlaceholder extends ReactSurveyElement {
   constructor(props: any) {
     super(props);
-    this.handleOnRowAddClick = this.handleOnRowAddClick.bind(this);
-  }
-  protected get matrix(): QuestionMatrixDynamicModel {
-    return this.props.question as QuestionMatrixDynamicModel;
-  }
-  handleOnRowAddClick(event: any) {
-    this.matrix.addRowUI();
   }
   protected renderElement(): React.JSX.Element {
-    const addRowText: React.JSX.Element = this.renderLocString(this.matrix.locAddRowText);
-    const addButton = (<button
-      className={this.matrix.getAddRowButtonCss(this.props.isEmptySection)}
-      type="button"
-      disabled={this.matrix.isInputReadOnly}
-      onClick={
-        this.matrix.isDesignMode ? undefined : this.handleOnRowAddClick
-      }
-    >
-      {addRowText}
-      <span className={this.props.cssClasses.iconAdd} />
-    </button>);
+    const cssClasses = this.props.cssClasses;
+    const matrix = this.props.question as QuestionMatrixDynamicModel;
+    const text: React.JSX.Element = this.renderLocString(matrix.locNoRowsText);
+    const textDiv: React.JSX.Element = <div id={matrix.noRowsTextId} className={cssClasses.noRowsText}>{text}</div>;
+    const toolbar: React.JSX.Element | undefined = matrix.getShowPlaceholderToolbar() ? ReactElementFactory.Instance.createElement("sv-action-bar", { model: matrix.toolbar }) : null;
     return (
-      this.props.isEmptySection ? addButton : <div className={this.props.cssClasses.footer}>{addButton}</div>
+      <div className={cssClasses.noRowsSection}>
+        {textDiv}
+        {toolbar}
+      </div>
     );
   }
 }
 
-ReactElementFactory.Instance.registerElement(
-  "sv-matrixdynamic-add-btn",
-  (props) => {
-    return React.createElement(SurveyQuestionMatrixDynamicAddButton, props);
-  }
-);
+ReactElementFactory.Instance.registerElement("sv-placeholder-matrixdynamic",
+  (props) => { return React.createElement(SurveyQuestionMatrixDynamicPlaceholder, props); });

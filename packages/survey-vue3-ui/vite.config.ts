@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import copy from "rollup-plugin-copy";
 import generatePackageJson from "rollup-plugin-generate-package-json";
+import { failOnCircularImport } from "../../rollup.circular-imports.mjs";
 const json = require("./publish/package.json");
 const packageJson = require("./package.json");
 json.version = packageJson.version;
@@ -16,6 +17,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [vue()],
     build: {
+      emptyOutDir: false,
+      target: "ES2019",
       sourcemap: mode == "development",
       // Output compiled files to /dist.
       outDir: "./build",
@@ -31,7 +34,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         // Vue is provided by the parent project, don't compile Vue source-code inside our library.
         external: ["vue", "survey-core"],
-
+        onwarn: failOnCircularImport,
         plugins: [
           copy({
             targets: [{ src: "./README.md", dest: "./build" }],
@@ -46,7 +49,6 @@ export default defineConfig(({ mode }) => {
       },
     },
     resolve: {
-      preserveSymlinks: true,
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
       },

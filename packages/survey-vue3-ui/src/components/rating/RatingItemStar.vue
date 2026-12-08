@@ -2,9 +2,10 @@
   <label
     :key="item.value"
     @mousedown="question.onMouseDown()"
-    :class="question.getItemClass(item.itemValue)"
+    :class="item.className"
     @mouseover="(e) => question.onItemMouseIn(item)"
     @mouseleave="(e) => question.onItemMouseOut(item)"
+    :title="item.text"
   >
     <input
       type="radio"
@@ -14,24 +15,21 @@
       :value="item.value"
       :disabled="question.isDisabledAttr"
       :readonly="question.isReadOnlyAttr"
+      :checked="question.value == item.value"
+      :tabindex="question.itemTabIndex"
       @click="(e) => question.setValueFromClick((e?.target as any).value)"
-      :aria-required="question.ariaRequired"
       :aria-label="question.ariaLabel"
-      :aria-invalid="question.ariaInvalid"
-      :aria-errormessage="question.ariaErrormessage"
     />
     <SvComponent
       :is="'sv-svg-icon'"
       :class="'sv-star'"
       :iconName="question.itemStarIcon"
       :size="'auto'"
-      :title="item.text"
     /><SvComponent
       :is="'sv-svg-icon'"
       :class="'sv-star-2'"
       :iconName="question.itemStarIconAlt"
       :size="'auto'"
-      :title="item.text"
     ></SvComponent>
   </label>
 </template>

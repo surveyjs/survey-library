@@ -1,6 +1,15 @@
 <template>
   <div :class="question.ratingRootCss" ref="root">
-    <fieldset role="radiogroup">
+    <fieldset
+      @keydown="question.onKeyDown($event)"
+      :role="question.a11y_input_ariaRole"
+      :aria-required="question.a11y_input_ariaRequired"
+      :aria-label="question.a11y_input_ariaLabel"
+      :aria-labelledby="question.a11y_input_ariaLabelledBy"
+      :aria-describedby="question.a11y_input_ariaDescribedBy"
+      :aria-invalid="question.a11y_input_ariaInvalid"
+      :aria-errormessage="question.a11y_input_ariaErrormessage"
+    >
       <legend role="presentation" class="sv-hidden"></legend>
       <span v-if="question.hasMinLabel" :class="question.cssClasses.minText">
         <SvComponent
@@ -29,7 +38,7 @@
 import SvComponent from "@/SvComponent.vue";
 import type { QuestionRatingModel } from "survey-core";
 import { useQuestion } from "./base";
-import { ref } from "vue";
+import { ref, onMounted, getCurrentInstance } from "vue";
 defineOptions({
   inheritAttrs: false,
 });
@@ -39,4 +48,9 @@ useQuestion<QuestionRatingModel>(props, root);
 const getInputId = (index: any): string => {
   return props.question.getInputId(index);
 };
+
+const instance = getCurrentInstance();
+onMounted(() => {
+  instance.proxy.$forceUpdate();
+});
 </script>

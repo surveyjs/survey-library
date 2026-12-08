@@ -1,8 +1,11 @@
-import { MultipleTextCell, MultipleTextItemModel, QuestionMultipleTextModel, QuestionTextModel } from "survey-core";
+import { MultipleTextCell, MultipleTextItemModel, Question, QuestionMultipleTextModel, QuestionTextModel } from "survey-core";
 import { Component, DoCheck, Input, OnDestroy } from "@angular/core";
 import { BaseAngular } from "../base-angular";
+import { getComponentName } from "../question";
+import { SurveyBaseProviders } from "../component-depth";
 
 @Component({
+  providers: SurveyBaseProviders,
   selector: "'[sv-ng-multipletext-item]'",
   templateUrl: "./mutlipletextitem.component.html"
 })
@@ -10,7 +13,7 @@ export class MultipleTextItemComponent extends BaseAngular<QuestionTextModel> im
   @Input() question!: QuestionMultipleTextModel;
   @Input() model!: MultipleTextCell;
   protected getModel(): QuestionTextModel {
-    if(!this.model.isErrorsCell) {
+    if (!this.model.isErrorsCell) {
       return this.model.item.editor;
     }
     return null as any;
@@ -21,18 +24,5 @@ export class MultipleTextItemComponent extends BaseAngular<QuestionTextModel> im
   public get editor(): QuestionTextModel {
     return this.model.item.editor;
   }
-  override ngDoCheck(): void {
-    super.ngDoCheck();
-    if(this.model.isErrorsCell) {
-      this.editor.registerFunctionOnPropertyValueChanged("errors", () => {
-        this.update();
-      }, "__ngSubscription")
-    }
-  }
-  override ngOnDestroy(): void {
-    super.ngOnDestroy();
-    if(this.model.isErrorsCell) {
-      this.editor.unRegisterFunctionOnPropertyValueChanged("errors", "__ngSubscription")    
-    }
-  }
+  public getComponentName(element: Question): string { return getComponentName(element); }
 }

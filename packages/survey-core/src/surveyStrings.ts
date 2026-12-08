@@ -9,7 +9,9 @@ export var surveyLocalization = {
   localeDirections: <{ [index: string]: any }>{},
   supportedLocales: <Array<any>>[],
   useEnglishNames: false,
-  //TODO remove on next week
+  /**
+   * @deprecated Use the `useEnglishNames` property instead.
+   */
   get showNamesInEnglish(): boolean { return this.useEnglishNames; },
   set showNamesInEnglish(val: boolean) { this.useEnglishNames = val; },
   setupLocale(localeConfig: { localeCode: string, strings: any, nativeName: string, englishName: string, rtl?: boolean }): void {
@@ -18,22 +20,27 @@ export var surveyLocalization = {
     this.localeNames[loc] = localeConfig.nativeName;
     this.localeNamesInEnglish[loc] = localeConfig.englishName;
     if (localeConfig.rtl !== undefined) {
-      this.localeDirections[loc] = localeConfig.rtl;
+      this.localeDirections[loc] = localeConfig.rtl ? "rtl" : "ltr";
     }
   },
   get currentLocale(): string {
     return this.currentLocaleValue === this.defaultLocaleValue ? "" : this.currentLocaleValue;
   },
   set currentLocale(val: string) {
-    if (val === "cz") val = "cs";
-    this.currentLocaleValue = val;
+    this.currentLocaleValue = this.getCorrectLocaleName(val);
   },
   get defaultLocale() {
     return this.defaultLocaleValue;
   },
   set defaultLocale(val: string) {
-    if (val === "cz") val = "cs";
-    this.defaultLocaleValue = val;
+    this.defaultLocaleValue = this.getCorrectLocaleName(val);
+  },
+  getCorrectLocaleName(loc: string): string {
+    if (loc === "cz") loc = "cs";
+    if (loc === "gr") loc = "el";
+    if (loc === "rs") loc = "sr";
+    if (loc === "ua") loc = "uk";
+    return loc;
   },
   getLocaleStrings(loc: string): any {
     return this.locales[loc];

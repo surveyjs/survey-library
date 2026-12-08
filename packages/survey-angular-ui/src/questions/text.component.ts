@@ -2,11 +2,13 @@ import { Component, ElementRef, ViewChild } from "@angular/core";
 import { QuestionAngular } from "../question";
 import { Helpers, QuestionTextModel } from "survey-core";
 import { AngularComponentFactory } from "../component-factory";
+import { SurveyBaseProviders } from "../component-depth";
 
 @Component({
+  providers: SurveyBaseProviders,
   selector: "sv-ng-text-question",
   templateUrl: "./text.component.html",
-  styleUrls: ["./text.component.scss"]
+  styles: [":host { display: contents; }"]
 })
 export class TextQuestionComponent extends QuestionAngular<QuestionTextModel> {
   @ViewChild("inputElement") inputElementRef!: ElementRef<HTMLDivElement>;
@@ -23,7 +25,7 @@ export class TextQuestionComponent extends QuestionAngular<QuestionTextModel> {
   updateInputDomElement(): void {
     if (!!this.inputElementRef?.nativeElement) {
       const control: any = this.inputElementRef.nativeElement;
-      if (!Helpers.isTwoValueEquals(this.value, control.value, false, true, false)) {
+      if (!Helpers.checkIfValuesEqual(this.value, control.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) {
         control.value = this.value;
       }
     }

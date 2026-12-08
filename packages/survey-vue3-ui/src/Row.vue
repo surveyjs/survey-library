@@ -15,7 +15,7 @@
 import SvComponent from "@/SvComponent.vue";
 import type { QuestionRowModel, SurveyModel } from "survey-core";
 import { onMounted, ref } from "vue";
-import { useBase } from "./base";
+import { isBaseElementSubsribed, useBase } from "./base";
 
 const props = defineProps<{
   row: QuestionRowModel;
@@ -32,21 +32,16 @@ useBase(
     }
   },
   (value) => {
-    value.setRootElement(undefined);
-    value.stopLazyRendering();
-    value.isNeedRender = !value.isLazyRendering();
+    if (!isBaseElementSubsribed(value)) {
+      value.setRootElement(undefined);
+      value.stopLazyRendering();
+      value.isNeedRender = !value.isLazyRendering();
+    }
   }
 );
-
 onMounted(() => {
   if (props.row) {
     props.row.setRootElement(root.value);
-    if (!props.row.isNeedRender) {
-      const rowContainerDiv = root.value;
-      setTimeout(() => {
-        props.row.startLazyRendering(rowContainerDiv as HTMLElement);
-      }, 10);
-    }
   }
 });
 </script>

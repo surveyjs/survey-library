@@ -13,6 +13,10 @@ import { SurveyElementBase, ReactSurveyElement } from "./reactquestion_element";
 import { SurveyQuestionCommentItem } from "./reactquestion_comment";
 import { SurveyCustomWidget } from "./custom-widget";
 import { SurveyElementHeader } from "./element-header";
+import { SurveyQuestionSigleInputSummary } from "./reactquestion_singleinputsummary";
+import { SurveyBreadcrumbs } from "./components/breadcrumbs/breadcrumbs";
+import { QuestionHint } from "./components/question-hint";
+import { SurveyAction } from "./components/action-bar/action-bar-item";
 
 export interface ISurveyCreator {
   createQuestionElement(question: Question): React.JSX.Element | null;
@@ -80,7 +84,6 @@ export class SurveyQuestion extends SurveyElementBase<any, any> {
       var el = this.rootRef.current;
       if (el && el.getAttribute("data-rendered") !== "r") {
         el.setAttribute("data-rendered", "r");
-        el.setAttribute("data-name", this.question.name);
         if (this.question.afterRender) {
           this.question.afterRender(el);
         }
@@ -102,12 +105,6 @@ export class SurveyQuestion extends SurveyElementBase<any, any> {
     };
     var cssClasses = question.cssClasses;
     var questionRender = this.renderQuestion();
-    var errorsTop = this.question.showErrorOnTop
-      ? this.renderErrors(cssClasses, "top")
-      : null;
-    var errorsBottom = this.question.showErrorOnBottom
-      ? this.renderErrors(cssClasses, "bottom")
-      : null;
     var comment =
       question && question.hasComment ? this.renderComment(cssClasses) : null;
     var descriptionUnderInput = question.hasDescriptionUnderInput
@@ -117,12 +114,13 @@ export class SurveyQuestion extends SurveyElementBase<any, any> {
       <div
         className={question.cssContent || undefined}
         style={contentStyle}
+        aria-hidden={question.contentAriaHidden}
         role="presentation"
+        data-sv-drop-target-matrix={this.question.dragDropMatrixAttribute}
+        data-sv-drop-target-matrix-row={this.question.dragDropMatrixAttribute}
       >
-        {errorsTop}
         {questionRender}
         {comment}
-        {errorsBottom}
         {descriptionUnderInput}
       </div>
     );
@@ -142,31 +140,55 @@ export class SurveyQuestion extends SurveyElementBase<any, any> {
       ? this.renderErrors(cssClasses, "")
       : null;
 
-    let rootStyle = question.getRootStyle();
-    let questionContent = this.wrapQuestionContent(this.renderQuestionContent());
+    const rootStyle = question.getRootStyle();
+    const singleBreadcrumbs = question.singleInputHasActions ? this.renderSingleInputBreadcrumbs(question, cssClasses) : undefined;
+    const singleSummary = question.singleInputSummary ? this.renderSingleInputSummary(question, cssClasses) : undefined;
+    const singleInput = singleSummary || (question.singleInputQuestion ? this.renderSingleInputQuestion(question, cssClasses) : undefined);
+    const questionContent = singleInput || this.wrapQuestionContent(this.renderQuestionContent());
 
     return (
       <>
         <div
           ref={this.rootRef}
-          id={question.id}
+          id={question.renderedId}
           className={question.getRootCss()}
           style={rootStyle}
+          data-name={question.name}
           role={question.ariaRole}
           aria-required={this.question.ariaRequired}
           aria-invalid={this.question.ariaInvalid}
+          aria-label={this.question.ariaLabel}
           aria-labelledby={question.ariaLabelledBy}
           aria-describedby={question.ariaDescribedBy}
           aria-expanded={question.ariaExpanded}
+          onClick={(event) => question.clickRootFunction && question.clickRootFunction(event.nativeEvent)}
         >
-          {errorsAboveQuestion}
-          {headerTop}
-          {questionContent}
-          {headerBottom}
-          {errorsBelowQuestion}
+          {singleBreadcrumbs}
+          <div className={question.getQuestionContainerCss()}>
+            {errorsAboveQuestion}
+            <div className={question.getHeaderAndContentContainerCss()}>
+              {headerTop}
+              {questionContent}
+              {headerBottom}
+            </div>
+            {errorsBelowQuestion}
+          </div>
         </div>
+        {question.canShowKeyboardHints() ? <QuestionHint question={question} /> : null}
       </>
     );
+  }
+  private renderSingleInputQuestion(question: Question, cssClasses: any): React.JSX.Element {
+    const singleQuestion = question.singleInputQuestion;
+    const key = singleQuestion.id;
+    return <SurveyQuestion key={key} element={singleQuestion} creator={this.creator} css={cssClasses} />;
+
+  }
+  protected renderSingleInputBreadcrumbs(question: Question, cssClasses: any): React.JSX.Element {
+    return <SurveyBreadcrumbs model={question.singleInputActions} css={cssClasses} />;
+  }
+  protected renderSingleInputSummary(question: Question, cssClasses: any): React.JSX.Element {
+    return <SurveyQuestionSigleInputSummary summary={question.singleInputSummary} creator={this.creator} css={cssClasses} />;
   }
   protected wrapElement(element: React.JSX.Element): React.JSX.Element {
     const survey: SurveyModel = this.question.survey as SurveyModel;
@@ -200,7 +222,6 @@ export class SurveyQuestion extends SurveyElementBase<any, any> {
         <SurveyQuestionCommentItem
           question={this.question}
           cssClasses={cssClasses}
-          otherCss={cssClasses.other}
           isDisplayMode={this.question.isInputReadOnly}
         />
       </div>
@@ -216,7 +237,7 @@ export class SurveyQuestion extends SurveyElementBase<any, any> {
         cssClasses={cssClasses}
         creator={this.creator}
         location={location}
-        id={this.question.id + "_errors"}
+        id={this.question.renderedId + "_errors"}
       />
     );
   }
@@ -229,10 +250,9 @@ ReactElementFactory.Instance.registerElement("question", (props) => {
 export class SurveyElementErrors extends ReactSurveyElement {
   constructor(props: any) {
     super(props);
-    this.state = this.getState();
   }
   protected get id(): string {
-    return this.props.element.id + "_errors";
+    return this.props.element.renderedId + "_errors";
   }
   protected get element(): SurveyElement {
     return this.props.element;
@@ -240,32 +260,25 @@ export class SurveyElementErrors extends ReactSurveyElement {
   private get creator(): ISurveyCreator {
     return this.props.creator;
   }
-  protected get location(): string {
-    return this.props.location;
-  }
-  private getState(prevState: any = null) {
-    return !prevState ? { error: 0 } : { error: prevState.error + 1 };
-  }
   protected canRender(): boolean {
     return !!this.element && this.element.hasVisibleErrors;
   }
-  componentWillUnmount() {
-  }
   protected renderElement(): React.JSX.Element {
     const errors: Array<React.JSX.Element> = [];
-    for (let i = 0; i < this.element.errors.length; i++) {
+    for (let i = 0; i < this.element.renderedErrors.length; i++) {
       const key: string = "error" + i;
       errors.push(
-        this.creator.renderError(key, this.element.errors[i], this.cssClasses, this.element)
+        this.creator.renderError(key, this.element.renderedErrors[i], this.cssClasses, this.element)
       );
     }
 
     return (
       <div
-        role="alert"
-        aria-live="polite"
         className={this.element.cssError}
         id={this.id}
+        role="alert"
+        aria-live="polite"
+        aria-atomic="true"
       >
         {errors}
       </div>

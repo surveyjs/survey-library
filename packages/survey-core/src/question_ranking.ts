@@ -2,16 +2,18 @@ import { ISurveyImpl } from "./base-interfaces";
 import { DragDropRankingChoices } from "./dragdrop/ranking-choices";
 import { DragDropRankingSelectToRank } from "./dragdrop/ranking-select-to-rank";
 import { ItemValue } from "./itemvalue";
-import { property, propertyArray, Serializer } from "./jsonobject";
+import { Serializer } from "./jsonobject";
+import { property, propertyArray } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
 import { QuestionCheckboxModel } from "./question_checkbox";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { keyboardHint, advanceKeyboardHints, IKeyboardHintData } from "./keyboard-hints";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { IsMobile } from "./utils/devices";
 import { Helpers } from "./helpers";
 import { settings } from "../src/settings";
 import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
 import { DragOrClickHelper } from "./utils/dragOrClickHelper";
-import { classesToSelector } from "./utils/utils";
+import { classesToSelector } from "./utils/dom-utils";
 
 /**
  * A class that describes the Ranking question type.
@@ -24,18 +26,42 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
 
   constructor(name: string) {
     super(name);
-    this.registerFunctionOnPropertyValueChanged("selectToRankEnabled", () => {
+    this.dragOrClickHelper = new DragOrClickHelper(this.startDrag);
+  }
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "selectToRankEnabled") {
       this.clearValue(true);
       this.setDragDropRankingChoices();
       this.updateRankingChoicesSync();
-    });
-    this.dragOrClickHelper = new DragOrClickHelper(this.startDrag);
+    }
   }
-
   public getType(): string {
     return "ranking";
   }
-
+  protected getKeyboardHintsCore(): IKeyboardHintData[] {
+    const hints = [
+      keyboardHint(this, "keyboardHintNextItemText", ["tab"]),
+      keyboardHint(this, "keyboardHintMoveText", ["arrowsVertical"])
+    ];
+    if (this.selectToRankEnabled) {
+      hints.push(keyboardHint(this, "keyboardHintToggleText", ["space"]));
+    }
+    return hints.concat(advanceKeyboardHints(this));
+  }
+  protected getViewDisplayText(): string {
+    const value = this.value;
+    if (!Array.isArray(value) || value.length === 0) return "";
+    return value.map((val: any, index: number) => {
+      const item = this.getItemByValue(val);
+      const text = item ? item.text : "" + val;
+      return (index + 1) + ". " + text;
+    }).join("\n");
+  }
+  public supportsChoiceKeyboardSelection(): boolean {
+    return false;
+  }
+  supportElementsInChoice(): boolean { return false; }
   public getItemTabIndex(item: ItemValue) {
     if (this.isDesignMode || item.disabled) return undefined;
     return 0;
@@ -44,33 +70,30 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     return this.selectToRankEnabled;
   }
   public get rootClass(): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.root)
-      .append(this.cssClasses.rootMobileMod, this.isMobileMode())
-      .append(this.cssClasses.rootDisabled, this.isDisabledStyle)
-      .append(this.cssClasses.rootReadOnly, this.isReadOnlyStyle)
-      .append(this.cssClasses.rootPreview, this.isPreviewStyle)
-      .append(this.cssClasses.rootDesignMode, !!this.isDesignMode)
-      .append(this.cssClasses.itemOnError, this.hasCssError())
-      .append(this.cssClasses.rootDragHandleAreaIcon, settings.rankingDragHandleArea === "icon")
-      .append(this.cssClasses.rootSelectToRankMod, this.selectToRankEnabled)
-      .append(this.cssClasses.rootSelectToRankEmptyValueMod, this.isEmpty())
-      .append(this.cssClasses.rootSelectToRankAlignHorizontal, this.selectToRankEnabled && this.renderedSelectToRankAreasLayout === "horizontal")
-      .append(this.cssClasses.rootSelectToRankAlignVertical, this.selectToRankEnabled && this.renderedSelectToRankAreasLayout === "vertical")
-      .append(this.cssClasses.rootSelectToRankSwapAreas, this.selectToRankEnabled && this.renderedSelectToRankAreasLayout === "horizontal" && this.selectToRankSwapAreas)
-      .toString();
+    return toCssClasses(
+      this.cssClasses.root,
+      this.isMobileMode() && this.cssClasses.rootMobileMod,
+      this.isDisabledStyle && this.cssClasses.rootDisabled,
+      this.isReadOnlyStyle && this.cssClasses.rootReadOnly,
+      this.isPreviewStyle && this.cssClasses.rootPreview,
+      !!this.isDesignMode && this.cssClasses.rootDesignMode,
+      this.hasCssError() && this.cssClasses.itemOnError,
+      settings.rankingDragHandleArea === "icon" && this.cssClasses.rootDragHandleAreaIcon,
+      this.selectToRankEnabled && this.cssClasses.rootSelectToRankMod,
+      this.isEmpty() && this.cssClasses.rootSelectToRankEmptyValueMod,
+      this.selectToRankEnabled && this.renderedSelectToRankAreasLayout === "horizontal" && this.cssClasses.rootSelectToRankAlignHorizontal,
+      this.selectToRankEnabled && this.renderedSelectToRankAreasLayout === "vertical" && this.cssClasses.rootSelectToRankAlignVertical,
+      this.selectToRankEnabled && this.renderedSelectToRankAreasLayout === "horizontal" && this.selectToRankSwapAreas && this.cssClasses.rootSelectToRankSwapAreas
+    );
   }
   protected isItemSelectedCore(item: ItemValue): boolean {
-    if(this.selectToRankEnabled) {
+    if (this.selectToRankEnabled) {
       return super.isItemSelectedCore(item);
     }
     return true;
   }
   protected getItemClassCore(item: ItemValue, options: any): string {
-    return new CssClassBuilder()
-      .append(super.getItemClassCore(item, options))
-      .append(this.cssClasses.itemGhostMod, this.currentDropTarget === item)
-      .toString();
+    return toCssClasses(super.getItemClassCore(item, options), this.currentDropTarget === item && this.cssClasses.itemGhostMod);
   }
 
   public getContainerClasses(containerType?: string) {
@@ -84,24 +107,12 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       isEmpty = this.renderedUnRankingChoices.length === 0;
     }
 
-    return new CssClassBuilder()
-      .append(this.cssClasses.container)
-      .append(this.cssClasses.containerToMode, isToContainer)
-      .append(this.cssClasses.containerFromMode, isFromContainer)
-      .append(this.cssClasses.containerEmptyMode, isEmpty)
-      .toString();
-  }
-
-  protected isItemCurrentDropTarget(item: ItemValue): boolean {
-    return this.dragDropRankingChoices.dropTarget === item;
-  }
-
-  public get ghostPositionCssClass(): string {
-    if (this.ghostPosition === "top")
-      return this.cssClasses.dragDropGhostPositionTop;
-    if (this.ghostPosition === "bottom")
-      return this.cssClasses.dragDropGhostPositionBottom;
-    return "";
+    return toCssClasses(
+      this.cssClasses.container,
+      isToContainer && this.cssClasses.containerToMode,
+      isFromContainer && this.cssClasses.containerFromMode,
+      isEmpty && this.cssClasses.containerEmptyMode
+    );
   }
 
   public getItemIndexClasses(item: ItemValue) {
@@ -113,10 +124,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       noNumber = this.isEmpty();
     }
 
-    return new CssClassBuilder()
-      .append(this.cssClasses.itemIndex)
-      .append(this.cssClasses.itemIndexEmptyMode, noNumber)
-      .toString();
+    return toCssClasses(this.cssClasses.itemIndex, noNumber && this.cssClasses.itemIndexEmptyMode);
   }
 
   public getNumberByIndex(index: number): string {
@@ -124,9 +132,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   }
 
   private updateRankingChoicesSync() {
-    this.blockAnimations();
-    this.updateRankingChoices();
-    this.releaseAnimations();
+    this.runWithoutAnimations(() => this.updateRankingChoices());
   }
 
   public setSurveyImpl(value: ISurveyImpl, isLight?: boolean) {
@@ -135,26 +141,33 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     this.updateRankingChoicesSync();
   }
   public isAnswerCorrect(): boolean {
-    return Helpers.isArraysEqual(this.value, this.correctAnswer, false);
+    return Helpers.isArraysEqual(this.value, this.correctAnswer, false, undefined, undefined, this.getSurveyRuntimeSettings());
   }
   get requireStrictCompare(): boolean { return true; }
   onSurveyValueChanged(newValue: any) {
     super.onSurveyValueChanged(newValue);
     if (this.isLoadingFromJson) return;
+    this.syncValueWithVisibleChoices();
     this.updateRankingChoices();
   }
   onSurveyLoad(): void {
-    this.blockAnimations();
-    super.onSurveyLoad();
-    this.updateRankingChoices();
-    this.releaseAnimations();
+    this.runWithoutAnimations(() => {
+      super.onSurveyLoad();
+      this.syncDefaultValueWithVisibleChoices();
+      this.syncValueWithVisibleChoices();
+      this.updateRankingChoices();
+    });
+  }
+  // onSurveyLoad syncs the value and defaultValue with the visible choices (Bug#7919), so they are built at load
+  protected get canDeferVisibleChoicesOnLoad(): boolean {
+    return false;
   }
 
   protected onVisibleChoicesChanged = (): void => {
     super.onVisibleChoicesChanged();
 
     if (this.carryForwardStartUnranked && !this.isValueSetByUser && !this.selectToRankEnabled && !this.defaultValue) {
-      this.value = [];
+      this.runDeletingEmptyValues((): void => { this.value = []; });
     }
 
     // ranking question with only one choice doesn't make sense
@@ -175,16 +188,21 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       return;
     }
 
-    if (this.visibleChoices.length > this.value.length)
-      this.addToValueByVisibleChoices();
-    if (this.visibleChoices.length < this.value.length)
-      this.removeFromValueByVisibleChoices();
+    this.syncDefaultValueWithVisibleChoices();
+    this.syncValueWithVisibleChoices();
     this.updateRankingChoices();
   };
 
+  public randomSeedChanged(): void {
+    super.randomSeedChanged();
+    if (this.choicesOrder.toLowerCase() === "random") {
+      this.updateRankingChoices();
+    }
+  }
+
   updateValueFromSurvey(newValue: any, clearData: boolean): void {
     super.updateValueFromSurvey(newValue, clearData);
-    if (newValue) this.isValueSetByUser = true;
+    if (newValue)this.isValueSetByUser = true;
   }
 
   public localeChanged = (): void => {
@@ -192,26 +210,39 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     this.updateRankingChoicesSync();
   };
 
-  private addToValueByVisibleChoices() {
-    const newValue = this.value.slice();
-
-    this.visibleChoices.forEach((choice) => {
-      if (newValue.indexOf(choice.value) === -1) {
-        newValue.push(choice.value);
+  private getRankedValueByVisibleChoices(value: Array<any>): Array<any> {
+    const res: Array<any> = [];
+    const filteredVisibleChoices = this.visibleChoices.filter((choice) => this.isItemInList(choice));
+    (Array.isArray(value) ? value : []).forEach((valueItem) => {
+      if (!!ItemValue.getItemByValue(filteredVisibleChoices, valueItem) && res.indexOf(valueItem) < 0) {
+        res.push(valueItem);
       }
     });
-    this.value = newValue;
+    filteredVisibleChoices.forEach((choice) => {
+      if (res.indexOf(choice.value) < 0) {
+        res.push(choice.value);
+      }
+    });
+    return res;
   }
 
-  private removeFromValueByVisibleChoices() {
-    const newValue = this.value.slice();
-    const choices = this.visibleChoices;
-    for(let i = this.value.length - 1; i >= 0; i --) {
-      if(!ItemValue.getItemByValue(choices, this.value[i])) {
-        newValue.splice(i, 1);
-      }
+  private syncValueWithVisibleChoices(): void {
+    if (this.selectToRankEnabled || this.isEmpty()) return;
+    const newValue = this.getRankedValueByVisibleChoices(this.value);
+    if (!this.isEqualToValue(newValue)) {
+      this.value = newValue;
     }
-    this.value = newValue;
+  }
+
+  // the defaultValue should contain all choices as the question value does, otherwise a user sees a part of choices in the designer
+  private syncDefaultValueWithVisibleChoices(): void {
+    if (!this.isDesignMode || this.isLoadingFromJson || this.selectToRankEnabled) return;
+    const defaultValue = this.defaultValue;
+    if (!Array.isArray(defaultValue) || defaultValue.length === 0) return;
+    const newValue = this.getRankedValueByVisibleChoices(defaultValue);
+    if (!this.isTwoValueEquals(defaultValue, newValue)) {
+      this.defaultValue = newValue;
+    }
   }
 
   private getChoicesAnimationOptions(isRankingChoices: boolean): IAnimationGroupConsumer<ItemValue> {
@@ -225,14 +256,14 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       isAnimationEnabled: () => this.animationAllowed && !this.isDesignMode && this.isVisible && !!this.domNode,
       getReorderOptions: (item: ItemValue, movedForward: boolean) => {
         let cssClass = "";
-        if(item !== this.currentDropTarget) {
+        if (item !== this.currentDropTarget) {
           cssClass = movedForward ? "sv-dragdrop-movedown" : "sv-dragdrop-moveup";
         }
         return { cssClass };
       },
       getLeaveOptions: (item: ItemValue) => {
         const choices = isRankingChoices ? this.renderedRankingChoices : this.renderedUnRankingChoices;
-        if(this.renderedSelectToRankAreasLayout == "vertical" && choices.length == 1 && choices.indexOf(item) >= 0) {
+        if (this.renderedSelectToRankAreasLayout == "vertical" && choices.length == 1 && choices.indexOf(item) >= 0) {
           return { cssClass: "sv-ranking-item--animate-item-removing-empty" };
         }
         return { cssClass: "sv-ranking-item--animate-item-removing", onBeforeRunAnimation: (el) => {
@@ -241,7 +272,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       },
       getEnterOptions: (item: ItemValue) => {
         const choices = isRankingChoices ? this.renderedRankingChoices : this.renderedUnRankingChoices;
-        if(this.renderedSelectToRankAreasLayout == "vertical" && choices.length == 1 && choices.indexOf(item) >= 0) {
+        if (this.renderedSelectToRankAreasLayout == "vertical" && choices.length == 1 && choices.indexOf(item) >= 0) {
           return { cssClass: "sv-ranking-item--animate-item-adding-empty" };
         }
         return { cssClass: "sv-ranking-item--animate-item-adding", onBeforeRunAnimation: (el) => {
@@ -251,10 +282,10 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       getAnimatedElement: (item: ItemValue) => {
         const cssClasses = this.cssClasses;
         let containerSelector = "";
-        if(this.selectToRankEnabled) {
-          if(!isRankingChoices && cssClasses.containerFromMode) {
+        if (this.selectToRankEnabled) {
+          if (!isRankingChoices && cssClasses.containerFromMode) {
             containerSelector = classesToSelector(cssClasses.containerFromMode);
-          } else if(isRankingChoices && cssClasses.containerToMode) {
+          } else if (isRankingChoices && cssClasses.containerToMode) {
             containerSelector = classesToSelector(cssClasses.containerToMode);
           }
         }
@@ -267,13 +298,13 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
 
   private _rankingChoicesAnimation = new AnimationGroup(this.getChoicesAnimationOptions(true), (val) => {
     this._renderedRankingChoices = val;
-  }, () => this.renderedRankingChoices)
+  }, () => this.renderedRankingChoices);
   public get rankingChoicesAnimation(): AnimationGroup<ItemValue> {
     return this._rankingChoicesAnimation;
   }
   private _unRankingChoicesAnimation = new AnimationGroup(this.getChoicesAnimationOptions(false), (val) => {
     this._renderedUnRankingChoices = val;
-  }, () => this.renderedUnRankingChoices)
+  }, () => this.renderedUnRankingChoices);
   public get unRankingChoicesAnimation(): AnimationGroup<ItemValue> {
     return this._unRankingChoicesAnimation;
   }
@@ -330,7 +361,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     //   return;
     // }
 
-    if (forceUpdate) this.rankingChoices = [];
+    if (forceUpdate)this.rankingChoices = [];
 
     if (this.isEmpty()) {
       this.rankingChoices = this.visibleChoices;
@@ -341,6 +372,11 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       this.visibleChoices.forEach((choice) => {
         if (choice.value === valueItem) newRankingChoices.push(choice);
       });
+    });
+    this.visibleChoices.forEach((choice) => {
+      if (newRankingChoices.indexOf(choice) < 0) {
+        newRankingChoices.push(choice);
+      }
     });
     this.rankingChoices = newRankingChoices;
   }
@@ -358,7 +394,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   }
   private updateRankingChoicesSelectToRankMode(forceUpdate:boolean) {
     const newRankingChoices: ItemValue[] = [];
-    if(!this.isEmpty()) {
+    if (!this.isEmpty()) {
       this.value.forEach((valueItem: string) => {
         this.visibleChoices.forEach((choice) => {
           if (choice.value === valueItem) newRankingChoices.push(choice);
@@ -400,8 +436,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
 
     if (
       this.isAllowStartDrag(target, choice)
-    )
-    {
+    ) {
       this.draggedChoiceValue = choice.value;
       this.draggedTargetNode = node;
       this.dragOrClickHelper.onPointerDown(event);
@@ -409,9 +444,9 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   };
 
   public startDrag = (event: PointerEvent): void => {
-    const choice = ItemValue.getItemByValue(this.activeChoices, this.draggedChoiceValue);
+    const choice = ItemValue.getItemByValue(this.visibleChoices, this.draggedChoiceValue);
     this.dragDropRankingChoices.startDrag(event, choice, this, this.draggedTargetNode);
-  }
+  };
 
   public handlePointerUp = (
     event: PointerEvent,
@@ -478,6 +513,12 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
 
   public handleKeydown = (event: KeyboardEvent, choice: ItemValue): void => {
     if (this.isReadOnlyAttr) return;
+    if (event.key === "Enter" || event.keyCode === 13) {
+      if (this.canCommitAutoAdvanceOnEnter(event)) {
+        this.commitAutoAdvance(event);
+      }
+      return;
+    }
     if (!this.isDesignMode) {
       const key: any = event.key;
       const index = this.rankingChoices.indexOf(choice);
@@ -486,7 +527,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
         this.handleKeydownSelectToRank(event, choice);
         return;
       }
-      if((key === "ArrowUp" && index) || (key === "ArrowDown" && index !== this.rankingChoices.length - 1)) {
+      if ((key === "ArrowUp" && index) || (key === "ArrowDown" && index !== this.rankingChoices.length - 1)) {
         const toIndex = key == "ArrowUp" ? index - 1 : index + 1;
         this.dragDropRankingChoices.reorderRankedItem(this, index, toIndex);
         this.setValueAfterKeydown(toIndex, "", true, event);
@@ -505,14 +546,14 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
 
     let key: any = event.key;
     if (hardKey) key = hardKey;
-    if(key !== " " && key !== "ArrowUp" && key !== "ArrowDown") return;
+    if (key !== " " && key !== "ArrowUp" && key !== "ArrowDown") return;
 
     const dnd:any = this.dragDropRankingChoices; //????
     const rankingChoices = this.rankingChoices;
     const isMovedElementRanked = rankingChoices.indexOf(movedElement) !== -1;
     const choices = isMovedElementRanked ? rankingChoices : this.unRankingChoices;
     const fromIndex = choices.indexOf(movedElement);
-    if(fromIndex < 0) return;
+    if (fromIndex < 0) return;
     let toIndex;
 
     if (key === " " && !isMovedElementRanked) {
@@ -522,7 +563,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       this.setValueAfterKeydown(toIndex, "to-container", isNeedFocus, event);
       return;
     }
-    if(!isMovedElementRanked) return;
+    if (!isMovedElementRanked) return;
     if (key === " ") {
       dnd.unselectFromRank(this, fromIndex);
       toIndex = this.unRankingChoices.indexOf(movedElement); //'this.' leads to actual array after the 'unselectFromRank' method
@@ -530,9 +571,9 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       return;
     }
     const delta = key === "ArrowUp" ? -1 : (key === "ArrowDown" ? 1 : 0);
-    if(delta === 0) return;
+    if (delta === 0) return;
     toIndex = fromIndex + delta;
-    if(toIndex < 0 || toIndex >= rankingChoices.length) return;
+    if (toIndex < 0 || toIndex >= rankingChoices.length) return;
     dnd.reorderRankedItem(this, fromIndex, toIndex);
     this.setValueAfterKeydown(toIndex, "to-container", isNeedFocus, event);
   }
@@ -549,7 +590,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   }
 
   private focusItem = (index: number, container?: string) => {
-    if(!this.domNode) return;
+    if (!this.domNode) return;
     if (this.selectToRankEnabled && container) {
       const containerSelector = "[data-ranking='" + container + "']";
       const itemsNodes: any = this.domNode.querySelectorAll(
@@ -574,17 +615,11 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     this.isValueSetByUser = true;
   };
   public getIconHoverCss(): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.itemIcon)
-      .append(this.cssClasses.itemIconHoverMod)
-      .toString();
+    return toCssClasses(this.cssClasses.itemIcon, this.cssClasses.itemIconHoverMod);
   }
 
   public getIconFocusCss(): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.itemIcon)
-      .append(this.cssClasses.itemIconFocusMod)
-      .toString();
+    return toCssClasses(this.cssClasses.itemIcon, this.cssClasses.itemIconFocusMod);
   }
 
   /**
@@ -594,12 +629,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
    *
    * Disable this property if you want to start dragging when users perform a scroll gesture.
   */
-  public get longTap(): boolean {
-    return this.getPropertyValue("longTap");
-  }
-  public set longTap(val: boolean) {
-    this.setPropertyValue("longTap", val);
-  }
+  @property() longTap: boolean;
 
   protected getDefaultItemComponent(): string {
     return "sv-ranking-item";
@@ -611,21 +641,13 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
    * When you enable this property, the Ranking question displays two areas for ranked and unranked choices. To order choices, users should first drag them from the unranked to the ranked area. Use this mode if you want to let users order only the choices they select.
    *
    * Default value: `false`
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/select-items-to-rank/ (linkStyle))
    * @see selectToRankAreasLayout
   */
-  public get selectToRankEnabled(): boolean {
-    return this.getPropertyValue("selectToRankEnabled", false);
-  }
-  public set selectToRankEnabled(val: boolean) {
-    this.setPropertyValue("selectToRankEnabled", val);
-  }
+  @property({ defaultValue: false }) selectToRankEnabled: boolean;
 
-  public get selectToRankSwapAreas(): boolean {
-    return this.getPropertyValue("selectToRankSwapAreas", false);
-  }
-  public set selectToRankSwapAreas(val: boolean) {
-    this.setPropertyValue("selectToRankSwapAreas", val);
-  }
+  @property({ defaultValue: false }) selectToRankSwapAreas: boolean;
 
   @property({ defaultValue: true }) carryForwardStartUnranked: boolean;
 
@@ -636,14 +658,11 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
    *
    * - `"horizontal"` (default) - The ranked and unranked areas are positioned next to each other. Users drag and drop choices between them in the horizontal direction.
    * - `"vertical"`- The ranked area is positioned above the unranked area. Users drag and drop choices between them in the vertical direction.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/select-items-to-rank/ (linkStyle))
    * @see selectToRankAreasLayout
   */
-  public get selectToRankAreasLayout(): string {
-    return this.getPropertyValue("selectToRankAreasLayout");
-  }
-  public set selectToRankAreasLayout(val: string) {
-    this.setPropertyValue("selectToRankAreasLayout", val);
-  }
+  @property() selectToRankAreasLayout: string;
 
   public get renderedSelectToRankAreasLayout(): string {
     if (this.isMobileMode()) return "vertical";
@@ -657,12 +676,11 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   /**
    * A placeholder displayed in the area for ranked choices. Applies when [`selectToRankEnabled`](https://surveyjs.io/form-library/documentation/api-reference/ranking-question-model#selectToRankEnabled) is `true`.
    */
-  @property({ localizable: { defaultStr: "selectToRankEmptyRankedAreaText" } }) selectToRankEmptyRankedAreaText: string;
+  @property({ localizable: { defaultStr: true, markdown: true } }) selectToRankEmptyRankedAreaText: string;
   /**
    * A placeholder displayed in the area for unranked choices. Applies when [`selectToRankEnabled`](https://surveyjs.io/form-library/documentation/api-reference/ranking-question-model#selectToRankEnabled) is `true`.
    */
-  @property({ localizable: { defaultStr: "selectToRankEmptyUnrankedAreaText" } }) selectToRankEmptyUnrankedAreaText: string;
-
+  @property({ localizable: { defaultStr: true, markdown: true } }) selectToRankEmptyUnrankedAreaText: string;
   public get useFullItemSizeForShortcut(): boolean {
     return this.getPropertyValue("useFullItemSizeForShortcut");
   }
@@ -676,13 +694,22 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   public get arrowsSvgIcon(): string {
     return this.cssClasses.arrowsSvgIconId || "#icon-reorder-24x24";
   }
-  public get dashSvgIcon(): string {
-    return this.cssClasses.dashSvgIconId || "#icon-rankingundefined-16x16";
+  public get dotSvgIcon(): string {
+    return this.cssClasses.dotSvgIconId || "#icon-rankingdot-16x16";
+  }
+  public get plusSvgIcon(): string {
+    return this.cssClasses.plusSvgIconId || "#icon-rankingplus-16x16";
+  }
+  public get emptyIndexSvgIcon(): string {
+    return this.selectToRankEnabled ? this.plusSvgIcon : this.dotSvgIcon;
   }
 
   //a11y
   public get isNewA11yStructure(): boolean {
     return false;
+  }
+  public get ariaRole(): string {
+    return "group";
   }
   // EO a11y
 }
@@ -735,7 +762,6 @@ Serializer.addClass(
     {
       name: "selectToRankEmptyRankedAreaText:text",
       serializationProperty: "locSelectToRankEmptyRankedAreaText",
-      category: "general",
       dependsOn: "selectToRankEnabled",
       visibleIf: (obj: any) => {
         return !!obj.selectToRankEnabled;
@@ -744,7 +770,6 @@ Serializer.addClass(
     {
       name: "selectToRankEmptyUnrankedAreaText:text",
       serializationProperty: "locSelectToRankEmptyUnrankedAreaText",
-      category: "general",
       dependsOn: "selectToRankEnabled",
       visibleIf: (obj: any) => {
         return !!obj.selectToRankEnabled;

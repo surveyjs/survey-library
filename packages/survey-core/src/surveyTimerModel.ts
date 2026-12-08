@@ -1,28 +1,31 @@
-import { ISurvey } from "./base-interfaces";
-import { Base, EventBase } from "./base";
+import { ILayoutElementModel, ISurvey, LayoutElementContainer, ISurveyLayoutElement } from "./base-interfaces";
+import { Base } from "./base";
+import { EventBase } from "./event";
 import { SurveyTimer, SurveyTimerEvent } from "./surveytimer";
-import { property } from "./jsonobject";
+import { property } from "./decorators";
 import { PageModel } from "./page";
 import { SurveyModel } from "./survey";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { toCssClasses } from "./utils/cssClassBuilder";
 
 export interface ISurveyTimerText {
   timerInfoText: string;
   timerInfo: { spent: number, limit?: number };
   timerClock: { majorText: string, minorText?: string };
   getCss(): any;
+  mode: string;
+  isStartPageActive: boolean;
   isTimerPanelShowingOnBottom: boolean;
   isTimerPanelShowingOnTop: boolean;
+  progressTextModel: { getProgressLocation(edge: "top" | "bottom"): { container: LayoutElementContainer, index: number } | undefined };
   onCurrentPageChanged: EventBase<SurveyModel>;
 }
 
-export class SurveyTimerModel extends Base {
+export class SurveyTimerModel extends Base implements ILayoutElementModel {
   public onTimerTick: (page: PageModel) => void;
   private surveyValue: ISurvey;
   constructor(survey: ISurvey) {
     super();
     this.surveyValue = survey;
-    this.onCreating();
   }
   @property() text: string;
   @property() progress: number;
@@ -30,7 +33,6 @@ export class SurveyTimerModel extends Base {
   @property() clockMinorText: string;
   @property({ defaultValue: 0 }) spent: number;
   public get survey(): ISurveyTimerText { return <any>this.surveyValue; }
-  public onCreating(): void { }
   private timerFunc: any = null;
   public start(): void {
     if (!this.survey) return;
@@ -62,7 +64,7 @@ export class SurveyTimerModel extends Base {
     var page = <PageModel>(<ISurvey><any>this.survey).currentPage;
     if (page) {
       const pageMaxTime = page.getMaxTimeToFinish();
-      if(pageMaxTime > 0 && pageMaxTime < page.timeSpent + seconds) {
+      if (pageMaxTime > 0 && pageMaxTime < page.timeSpent + seconds) {
         seconds = pageMaxTime - page.timeSpent;
       }
       page.timeSpent = page.timeSpent + seconds;
@@ -83,8 +85,7 @@ export class SurveyTimerModel extends Base {
         setTimeout(() => {
           this.progress = Math.floor((spent + 1) / limit * 100) / 100;
         }, 0);
-      }
-      else if (spent <= limit) {
+      } else if (spent <= limit) {
         this.progress = Math.floor((spent + 1) / limit * 100) / 100;
       }
       if (this.progress > 1) {
@@ -106,17 +107,14 @@ export class SurveyTimerModel extends Base {
   }
 
   public get rootCss(): string {
-    return new CssClassBuilder()
-      .append(this.survey.getCss().clockTimerRoot)
-      .append(this.survey.getCss().clockTimerRootTop, this.survey.isTimerPanelShowingOnTop)
-      .append(this.survey.getCss().clockTimerRootBottom, this.survey.isTimerPanelShowingOnBottom)
-      .toString();
+    return toCssClasses(
+      this.survey.getCss().clockTimerRoot,
+      this.survey.isTimerPanelShowingOnTop && this.survey.getCss().clockTimerRootTop,
+      this.survey.isTimerPanelShowingOnBottom && this.survey.getCss().clockTimerRootBottom
+    );
   }
   public getProgressCss(): string {
-    return new CssClassBuilder()
-      .append(this.survey.getCss().clockTimerProgress)
-      .append(this.survey.getCss().clockTimerProgressAnimation, this.progress > 0)
-      .toString();
+    return toCssClasses(this.survey.getCss().clockTimerProgress, this.progress > 0 && this.survey.getCss().clockTimerProgressAnimation);
   }
   public get textContainerCss(): string {
     return this.survey.getCss().clockTimerTextContainer;
@@ -127,5 +125,32 @@ export class SurveyTimerModel extends Base {
 
   public get majorTextCss(): string {
     return this.survey.getCss().clockTimerMajorText;
+  }
+
+  public createLayoutElements(): Array<ISurveyLayoutElement> {
+    const layoutElement: ISurveyLayoutElement = {
+      id: "timerpanel",
+      component: "sv-timerpanel",
+      getData: () => this,
+      isInContainer: (container: LayoutElementContainer) => this.isTimerPanelInContainer(layoutElement, container)
+    };
+    return [layoutElement];
+  }
+
+  private isTimerPanelInContainer(layoutElement: ISurveyLayoutElement, container: LayoutElementContainer): boolean {
+    if (this.survey.mode === "display" || this.survey.isStartPageActive) return false;
+    const edge = this.survey.isTimerPanelShowingOnTop ? "top" : (this.survey.isTimerPanelShowingOnBottom ? "bottom" : undefined);
+    if (!edge) return false;
+    // contentBottom is not sticky, so a bottom bar there does not take the timer along.
+    const location = this.survey.progressTextModel.getProgressLocation(edge);
+    const progress = !!location && location.container !== "contentBottom" ? location : undefined;
+    const target = progress ? progress.container : (edge === "top" ? "header" : "footer");
+    if (container !== target) return false;
+    if (progress) {
+      layoutElement.index = progress.index + 1;
+    } else {
+      delete layoutElement.index;
+    }
+    return true;
   }
 }

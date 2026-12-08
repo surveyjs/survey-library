@@ -1,4 +1,5 @@
-<fieldset [class]="model.getSelectBaseRootCss()" #contentElement 
+<fieldset [class]="model.getSelectBaseRootCss()" #contentElement
+  (keydown)="onRootKeyDown($event)"
   [attr.role]="model.a11y_input_ariaRole"
   [attr.aria-required]="model.a11y_input_ariaRequired"
   [attr.aria-label]="model.a11y_input_ariaLabel"
@@ -37,11 +38,10 @@
       <ng-template [component]="{ name: getItemValueComponentName(item), data: getItemValueComponentData(item) }"></ng-template>
     </ng-container>
   </ng-container>
-  <div *ngIf="model.isOtherSelected" [class]="model.getCommentAreaCss(true)" [question]="model" sv-ng-comment-other></div>
   <div *ngIf="model.showClearButtonInContent">
     <input
       type="button"
-      (click)="model.clearValue(true)"
+      (click)="model.clearValueFromUI()"
       [value]="model.clearButtonCaption"
       [class]="model.cssClasses.clearButton"
     />

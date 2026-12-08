@@ -1,17 +1,23 @@
-import { Component, EmbeddedViewRef, OnInit, TemplateRef, ViewChild, ViewContainerRef } from "@angular/core";
+import { AfterViewChecked, Component, DoCheck, EmbeddedViewRef, OnInit, TemplateRef, ViewChild, ViewContainerRef } from "@angular/core";
 
 @Component({
   template: "",
 })
 
-export class EmbeddedViewContentComponent implements OnInit {
-  @ViewChild("template", { read: TemplateRef, static: true }) templateRef!: TemplateRef<HTMLElement>
+export class EmbeddedViewContentComponent implements OnInit, DoCheck, AfterViewChecked {
+  @ViewChild("template", { read: TemplateRef, static: true }) templateRef!: TemplateRef<HTMLElement>;
   protected embeddedView?: EmbeddedViewRef<HTMLElement>;
   constructor(protected viewContainerRef?: ViewContainerRef) {}
 
   ngOnInit(): void {
-    if(!!this.templateRef) {
+    if (!!this.templateRef) {
       this.embeddedView = this.viewContainerRef?.createEmbeddedView(this.templateRef);
     }
+  }
+  ngDoCheck(): void {
+    this.embeddedView?.reattach();
+  }
+  ngAfterViewChecked(): void {
+    this.embeddedView?.detach();
   }
 }

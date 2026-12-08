@@ -1,6 +1,6 @@
 <template>
-  <div v-bind:class="item.getActionRootCss()" :id="item.id" ref="root">
-    <div class="sv-action__content">
+  <div v-bind:class="item.getActionRootCss()" :id="item.renderedId" ref="root">
+    <div :class="item.getActionRootContentCss()">
       <SvComponent
         :is="'sv-action-bar-separator'"
         v-if="item.needSeparator"
@@ -28,6 +28,7 @@ onMounted(() => {
       callback(mode, root.value);
     });
   };
+  item.afterRender();
 });
 onUnmounted(() => {
   const item = props.item;

@@ -13,6 +13,8 @@
         :href="item.content"
         :title="item.name"
         :download="item.name"
+        target="_blank"
+        rel="noreferrer"
         :style="{ width: question.imageWidth }"
         >{{ item.name }}</a
       >
@@ -34,23 +36,7 @@
         :class="question.cssClasses.defaultImage"
         :size="'auto'"
       ></SvComponent>
-      <div
-        v-if="item.name && !question.isReadOnly"
-        :class="question.getRemoveButtonCss()"
-        @click="question.doRemoveFile(item, $event)"
-      >
-        <span :class="question.cssClasses.removeFile">{{
-          question.removeFileCaption
-        }}</span>
-        <SvComponent
-          :is="'sv-svg-icon'"
-          v-if="question.cssClasses.removeFileSvgIconId"
-          :title="question.removeFileCaption"
-          :class="question.cssClasses.removeFileSvg"
-          :iconName="question.cssClasses.removeFileSvgIconId"
-          :size="'auto'"
-        />
-      </div>
+      <SvComponent v-if="item.name && !question.isReadOnly" :is="'sv-action'" :item="question.getRemoveFileButton(item)"></SvComponent>
     </div>
     <div
       v-if="item.name && question.cssClasses.fileSignBottom"
@@ -61,6 +47,8 @@
         :href="item.content"
         :title="item.name"
         :download="item.name"
+        target="_blank"
+        rel="noreferrer"
         :style="{ width: question.imageWidth }"
         >{{ item.name }}</a
       >

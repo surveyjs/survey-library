@@ -1,5 +1,5 @@
 import * as React from "react";
-import { QuestionTagboxModel, DropdownListModel, DropdownMultiSelectListModel } from "survey-core";
+import { QuestionTagboxModel, DropdownMultiSelectRenderState } from "survey-core";
 import { ReactQuestionFactory } from "./reactquestion_factory";
 import { SurveyQuestionDropdownBase } from "./dropdown-base";
 import { SurveyQuestionTagboxItem } from "./tagbox-item";
@@ -21,41 +21,44 @@ export class SurveyQuestionTagbox extends SurveyQuestionDropdownBase<QuestionTag
     return renderedItem;
   }
 
-  protected renderInput(dropdownListModel: DropdownListModel): React.JSX.Element {
-    const dropdownMultiSelectListModel = dropdownListModel as DropdownMultiSelectListModel;
+  protected renderInput(): React.JSX.Element {
+    const renderState = this.renderState as DropdownMultiSelectRenderState;
     const items = this.question.selectedChoices.map((choice, index) => { return this.renderItem("item" + index, choice); });
+
     return (
       <div
         id={this.question.inputId}
         className={this.question.getControlClass()}
-        tabIndex={dropdownListModel.noTabIndex ? undefined : 0}
+        tabIndex={renderState.noTabIndex ? undefined : 0}
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
         disabled={this.question.isInputReadOnly}
         required={this.question.isRequired}
         onKeyDown={this.keyhandler}
         onBlur={this.blur}
-        role={this.question.ariaRole}
-        aria-required={this.question.ariaRequired}
-        aria-label={this.question.ariaLabel}
-        aria-invalid={this.question.ariaInvalid}
-        aria-errormessage={this.question.ariaErrormessage}
-        aria-expanded={this.question.ariaExpanded}
-        aria-controls={dropdownListModel.listElementId}
-        aria-activedescendant={dropdownListModel.ariaActivedescendant}
+        role={renderState.ariaQuestionRole}
+        aria-required={renderState.ariaQuestionRequired}
+        aria-invalid={renderState.ariaQuestionInvalid}
+        aria-errormessage={renderState.ariaQuestionErrorMessage}
+        aria-label={renderState.ariaQuestionLabel}
+        aria-labelledby={renderState.ariaQuestionLabelledby}
+        aria-describedby={renderState.ariaQuestionDescribedby}
+        aria-expanded={renderState.ariaQuestionExpanded}
+        aria-controls={renderState.ariaQuestionControls}
+        aria-activedescendant={renderState.ariaQuestionActivedescendant}
         ref={(div) => (this.setControl(div))}
       >
         <div className={this.question.cssClasses.controlValue}>
           {items}
-          <TagboxFilterString model={dropdownMultiSelectListModel} question={this.question}></TagboxFilterString>
+          {renderState.needRenderInput ? <TagboxFilterString question={this.question}></TagboxFilterString> : null}
         </div>
-        {this.createClearButton()}
+        {this.renderEditorButtons()}
       </div>);
   }
 
   protected renderElement(): React.JSX.Element {
     const cssClasses = this.question.cssClasses;
-    const comment = this.question.isOtherSelected ? this.renderOther(cssClasses) : null;
+    const comment = this.renderOther(this.question.otherItem, cssClasses);
     const select = this.renderSelect(cssClasses);
     return (
       <div className={this.question.renderCssRoot}>
@@ -63,14 +66,6 @@ export class SurveyQuestionTagbox extends SurveyQuestionDropdownBase<QuestionTag
         {comment}
       </div>
     );
-  }
-
-  protected renderReadOnlyElement(): React.JSX.Element | null {
-    if (this.question.locReadOnlyText) {
-      return this.renderLocString(this.question.locReadOnlyText);
-    } else {
-      return null;
-    }
   }
 }
 

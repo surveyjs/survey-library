@@ -1,11 +1,15 @@
+import type { ChangedKeys } from "../conditions/conditionProcessValue";
 import { ILocalizableOwner, LocalizableString } from "../localizablestring";
 import { Base, ComputedUpdater } from "../base";
+import { ISurvey } from "../base-interfaces";
 import { getLocaleString } from "../surveyStrings";
-import { property } from "../jsonobject";
-import { IListModel, ListModel } from "../list";
+import { property } from "../decorators";
 import { IPopupOptionsBase, PopupModel } from "../popup";
-import { CssClassBuilder } from "../utils/cssClassBuilder";
-import { defaultActionBarCss } from "./container";
+import { toCssClasses } from "../utils/cssClassBuilder";
+import { ActionBarCssClasses, defaultActionBarCss } from "./actionBarCss";
+import { IListModel } from "./list-model";
+import { ListModel } from "../list";
+import { initTooltips } from "../utils/tooltip";
 
 export type actionModeType = "large" | "small" | "popup" | "removed";
 
@@ -37,6 +41,7 @@ export interface IAction {
    * @see disableShrink
    */
   title?: string;
+  titles?: { [locale: string]: string };
   locTitle?: LocalizableString;
   locTitleName?: string;
   /**
@@ -63,11 +68,12 @@ export interface IAction {
    * [View Demo](https://surveyjs.io/form-library/examples/add-custom-navigation-button/ (linkStyle))
    */
   action?: (context?: any) => void;
+  onMouseDown?:(event: any) => void;
   onFocus?: (isMouse: boolean, event: any) => void;
   /**
    * One or several CSS classes that you want to apply to the outer `<div>` element.
    *
-   * In the markup, an action item is rendered as an `<input>` wrapped in a `<div>`. The `css` property applies classes to the `<div>`.
+   * In the rendered markup, an action item consists of a `<button>` wrapped in a `<div>`. The `css` property applies classes to the `<div>` element.
    *
    * To apply several classes, separate them with a space character: `"myclass1 myclass2"`.
    *
@@ -76,9 +82,9 @@ export interface IAction {
    */
   css?: string;
   /**
-   * One or several CSS classes that you want to apply to the inner `<input>` element.
+   * One or several CSS classes that you want to apply to the inner `<button>` element.
    *
-   * In the markup, an action item is rendered as an `<input>` wrapped in a `<div>`. The `innerCss` property applies classes to the `<input>`.
+   * In the rendered markup, an action item consists of a `<button>` wrapped in a `<div>`. The `innerCss` property applies classes to the `<button>` element. The button contains a nested `<span>` element that displays the label text. Use the `span` selector to style it.
    *
    * To apply several classes, separate them with a space character: `"myclass1 myclass2"`.
    *
@@ -100,7 +106,7 @@ export interface IAction {
    * @see visible
    */
   active?: boolean;
-  pressed?: boolean;
+  popupActive?: boolean;
   /**
    * Specifies the name of a template used to render the action item.
    * @see component
@@ -149,86 +155,50 @@ export interface IAction {
    * [View Demo](https://surveyjs.io/form-library/examples/add-custom-navigation-button/ (linkStyle))
    */
   visibleIndex?: number;
+  isLabel?: boolean;
   needSpace?: boolean;
   ariaChecked?: boolean;
   ariaExpanded?: boolean;
+  ariaControls?: string;
+  ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
+  // The accessible name when the visible text does not say everything (the pager's page dropdown).
+  ariaLabel?: string;
   ariaRole?: string;
   elementId?: string;
   items?: Array<IAction>;
   markerIconName?: string;
   showPopup?: () => void;
   hidePopup?: () => void;
+  appearance?: Partial<IActionAppearance>;
+  activeAppearance?: Partial<IActionAppearance>;
 }
 
-export interface IActionDropdownPopupOptions extends IListModel, IPopupOptionsBase {
-}
-export function createDropdownActionModel(actionOptions: IAction, dropdownOptions: IActionDropdownPopupOptions, locOwner?: ILocalizableOwner): Action {
-  dropdownOptions.locOwner = locOwner;
-  return createDropdownActionModelAdvanced(actionOptions, dropdownOptions, dropdownOptions);
-}
-export function createDropdownActionModelAdvanced(actionOptions: IAction, listOptions: IListModel, popupOptions?: IPopupOptionsBase): Action {
-  const originalSelectionChanged = listOptions.onSelectionChanged;
-  listOptions.onSelectionChanged = (item: Action, ...params: any[]) => {
-    if (newAction.hasTitle) { newAction.title = item.title; }
-    if (originalSelectionChanged) {
-      originalSelectionChanged(item, params);
-    }
-  };
-  const popupModel: PopupModel = createPopupModelWithListModel(listOptions, popupOptions);
-  popupModel.getTargetCallback = getActionDropdownButtonTarget;
-  const newActionOptions = Object.assign({}, actionOptions, {
-    component: "sv-action-bar-item-dropdown",
-    popupModel: popupModel,
-    action: (action: IAction, isUserAction: boolean) => {
-      !!(actionOptions.action) && actionOptions.action();
-      popupModel.isFocusedContent = popupModel.isFocusedContent || !isUserAction;
-      popupModel.show();
-    },
-  });
-  const newAction: Action = new Action(newActionOptions);
-  newAction.data = popupModel.contentComponentData?.model;
-
-  return newAction;
-}
-
-export function createPopupModelWithListModel(listOptions: IListModel, popupOptions: IPopupOptionsBase): PopupModel {
-  const listModel: ListModel = new ListModel(listOptions as any);
-  listModel.onSelectionChanged = (item: Action) => {
-    if (listOptions.onSelectionChanged) {
-      listOptions.onSelectionChanged(item);
-    }
-    popupModel.hide();
-  };
-
-  const _popupOptions = popupOptions || {};
-  _popupOptions.onDispose = () => { listModel.dispose(); };
-  const popupModel: PopupModel = new PopupModel("sv-list", { model: listModel }, _popupOptions);
-  popupModel.isFocusedContent = listModel.showFilter;
-  popupModel.onShow = () => {
-    if (!!_popupOptions.onShow) _popupOptions.onShow();
-    listModel.scrollToSelectedItem();
-  };
-
-  return popupModel;
-}
-
-export function getActionDropdownButtonTarget(container: HTMLElement): HTMLElement {
-  return container?.previousElementSibling as HTMLElement;
+let _createPopupModelWithListModel: (listOptions: IListModel, popupOptions?: IPopupOptionsBase) => PopupModel;
+export function setCreatePopupModelWithListModel(fn: (listOptions: IListModel, popupOptions?: IPopupOptionsBase) => PopupModel): void {
+  _createPopupModelWithListModel = fn;
 }
 
 export abstract class BaseAction extends Base implements IAction {
   items?: IAction[];
-  private static renderedId = 1;
-  private static getNextRendredId(): number { return BaseAction.renderedId++; }
   private cssClassesValue: any;
-  private rendredIdValue = BaseAction.getNextRendredId();
   private ownerValue: ILocalizableOwner;
+  public getSurvey(isLive: boolean = false): ISurvey {
+    const owner: any = this.owner;
+    return owner && owner.getSurvey ? owner.getSurvey(isLive) : null;
+  }
   @property() tooltip: string;
   @property() showTitle: boolean;
   @property() innerCss: string;
   @property() active: boolean;
-  @property() pressed: boolean;
-  @property() data: any;
+  @property() popupActive: boolean;
+  private _data: any;
+  public get data() {
+    return this._data;
+  }
+  public set data(val: any) {
+    this._data = val;
+  }
   @property() popupModel: any;
   @property() needSeparator: boolean;
   @property() template: string;
@@ -238,18 +208,29 @@ export abstract class BaseAction extends Base implements IAction {
   @property() disableShrink: boolean;
   @property() disableHide: boolean;
   @property({ defaultValue: false }) needSpace: boolean;
+  @property({ defaultValue: false }) isLabel: boolean;
   @property() ariaChecked: boolean;
   @property() ariaExpanded: boolean;
+  @property() ariaLabelledBy: string;
+  @property() ariaDescribedBy: string;
+  @property() ariaLabel: string;
+  @property() ariaControls: string;
   @property({ defaultValue: "button" }) ariaRole: string;
-  public id: string;
+  private idValue: string;
+  public get id(): string { return this.getId(); }
+  public set id(val: string) { this.setId(val); }
+  protected getId(): string { return this.idValue; }
+  protected setId(val: string): void { this.idValue = val; }
   @property() iconName: string;
   @property({ defaultValue: 24 }) iconSize: number | string;
   @property() markerIconName: string;
-  @property() css?: string
+  @property() css?: string;
   minDimension: number;
   maxDimension: number;
-
-  public get renderedId(): number { return this.rendredIdValue; }
+  public get renderedId(): string {
+    const raw = this.getPropertyValue("renderedIdRaw", undefined, () => this.getIdGenerator().next("sv-action"));
+    return this.composeElementId(raw);
+  }
   public get owner(): ILocalizableOwner { return this.ownerValue; }
   public set owner(val: ILocalizableOwner) {
     if (val !== this.owner) {
@@ -287,10 +268,16 @@ export abstract class BaseAction extends Base implements IAction {
   public set title(val: string) {
     this.setTitle(val);
   }
-  public set cssClasses(val: any) {
+  public get titles(): { [locale: string]: string } {
+    return this.locTitle.getJson();
+  }
+  public set titles(val: { [locale: string]: string }) {
+    this.locTitle.setJson(val);
+  }
+  public set cssClasses(val: ActionBarCssClasses) {
     this.cssClassesValue = val;
   }
-  public get cssClasses() {
+  public get cssClasses(): Readonly<ActionBarCssClasses> {
     return this.cssClassesValue || defaultActionBarCss;
   }
   public get isVisible() {
@@ -313,33 +300,39 @@ export abstract class BaseAction extends Base implements IAction {
   public get hasSubItems(): boolean {
     return !!this.items && this.items.length > 0;
   }
+  public get innerListModel(): ListModel | undefined {
+    if (!this.popupModel || !this.popupModel.contentComponentData || !this.popupModel.contentComponentData.model) return;
+    return this.popupModel.contentComponentData.model;
+  }
   public getActionBarItemTitleCss(): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.itemTitle)
-      .append(this.cssClasses.itemTitleWithIcon, !!this.iconName)
-      .toString();
+    return toCssClasses(this.cssClasses.itemTitle, !!this.iconName && this.cssClasses.itemTitleWithIcon);
   }
   public getActionBarItemCss(): string {
     const hasTitle = this.hasTitle;
-    return new CssClassBuilder()
-      .append(this.cssClasses.item)
-      .append(this.cssClasses.itemWithTitle, hasTitle)
-      .append(this.cssClasses.itemAsIcon, !hasTitle)
-      .append(this.cssClasses.itemActive, !!this.active)
-      .append(this.cssClasses.itemPressed, !!this.pressed)
-      .append(this.innerCss)
-      .toString();
+    return toCssClasses(
+      this.cssClasses.item,
+      //TODO: remove itemWithTitle and itemAsIcon, itemIcon classes and replace with modifiers to item class in css
+      hasTitle && this.cssClasses.itemWithTitle,
+      !hasTitle && this.cssClasses.itemAsIcon,
+      //end of TODO
+      !!this.active && this.cssClasses.itemActive,
+      !!this.popupActive && this.cssClasses.itemPopupActive,
+      this.innerCss
+    );
   }
   public getActionRootCss(): string {
-    return new CssClassBuilder()
-      .append("sv-action")
-      .append(this.css)
-      .append("sv-action--space", this.needSpace)
-      .append("sv-action--hidden", !this.isVisible)
-      .toString();
+    return toCssClasses(
+      this.cssClasses.containerItem,
+      this.css,
+      this.needSpace && this.cssClasses.containerItemSpace,
+      !this.isVisible && this.cssClasses.containerItemHidden
+    );
+  }
+  public getActionRootContentCss(): string {
+    return toCssClasses(this.cssClasses.containerItemContent);
   }
   public getTooltip(): string {
-    return this.tooltip || this.title;
+    return this.tooltip || (!this.hasTitle ? this.title : null);
   }
   public getIsTrusted(args: any): boolean {
     if (!!args.originalEvent) {
@@ -394,7 +387,7 @@ export abstract class BaseAction extends Base implements IAction {
       this.isHovered = false;
     }
   }
-
+  public setPredefinedAppearance(_: IActionAppearance) { }
   protected abstract getEnabled(): boolean;
   protected abstract setEnabled(val: boolean): void;
   protected abstract getVisible(): boolean;
@@ -407,44 +400,53 @@ export abstract class BaseAction extends Base implements IAction {
   protected abstract setComponent(val: string): void;
 }
 
+export interface IActionAppearance {
+  style: "neutral" | "alert" | "brand";
+  mode: "primary" | "secondary" | "tertiary" | "tertiary-surface" | "tertiary-muted" | "tertiary-muted-surface" | "quaternary" | "quaternary-surface";
+  size: "large" | "medium" | "small" | "x-small" | "xx-small";
+  showBorder?: boolean;
+ }
+
 export class Action extends BaseAction implements IAction, ILocalizableOwner {
   private locTitleValue: LocalizableString;
-  public updateCallback: (isResetInitialized: boolean) => void;
+  public intersectionVisibilityObserver: IntersectionObserver;
+
   public innerItem: IAction;
-  private raiseUpdate(isResetInitialized: boolean = false) {
-    this.updateCallback && this.updateCallback(isResetInitialized);
-  }
   constructor(innerItemData: IAction) {
     super();
     const innerItem: IAction = (innerItemData instanceof Action) ? innerItemData.innerItem : innerItemData;
     this.innerItem = innerItem;
     this.locTitle = !!innerItem ? innerItem["locTitle"] : null;
-    //Object.assign(this, item) to support IE11
     if (!!innerItem) {
       for (var key in innerItem) {
-        if (key === "locTitle" || key === "title" && !!this.locTitle && !!this.title) continue;
+        if (key === "locTitle" || key === "title" && !!this.title) continue;
         (<any>this)[key] = (<any>innerItem)[key];
       }
     }
     if (!!this.locTitleName) {
       this.locTitleChanged();
     }
-    this.registerFunctionOnPropertyValueChanged("_title", () => {
-      this.needUpdateMaxDimension = true;
-      this.raiseUpdate();
-    });
     this.locStrChangedInPopupModel();
   }
+  elementId?: string;
   private createLocTitle(): LocalizableString {
     return this.createLocalizableString("title", this, true);
   }
   public setSubItems(options: IListModel): void {
-    this.markerIconName = "icon-next_16x16";
-    this.component = "sv-list-item-group";
+    this.markerIconName = "icon-chevronright-24x24";
     this.items = [...options.items];
+    if (!this.popupModel) {
+      this.createPopupForSubitems(options);
+    } else {
+      const list: any = this.innerListModel;
+      list.setItems(this.items);
+    }
+    this.component = this.getGroupComponentName();
+  }
+  private createPopupForSubitems(options: IListModel): void {
     const listOptions = Object.assign({}, options);
     listOptions.searchEnabled = false;
-    const popupModel = createPopupModelWithListModel(
+    const popupModel = _createPopupModelWithListModel(
       listOptions,
       { horizontalPosition: "right", showPointer: false, canShrink: false }
     );
@@ -453,12 +455,9 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
   }
 
   location?: string;
-  @property() id: string;
-  @property({
-    defaultValue: true, onSet: (_, target: Action) => {
-      target.raiseUpdate();
-    }
-  }) private _visible: boolean;
+  protected getId(): string { return this.getPropertyValue("id"); }
+  protected setId(val: string): void { this.setPropertyValue("id", val); }
+  @property({ defaultValue: true }) private _visible: boolean;
   @property({
     onSet: (_, target: Action) => {
       target.locTooltipChanged();
@@ -467,7 +466,11 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
   @property() private _enabled: boolean;
   @property() action: (context?: any, isUserAction?: boolean) => void;
   @property() onFocus: (isMouse: boolean, event: any) => void;
+  @property() onMouseDown?: (event: any) => void;
   @property() _component: string;
+  @property({ defaultValue: {} }) appearance: Partial<IActionAppearance>;
+  @property({ defaultValue: { style: "brand", mode: "secondary" } }) activeAppearance: Partial<IActionAppearance>;
+  @property({ defaultValue: { style: "neutral", mode: "tertiary", size: "small" } }) predefinedAppearance: IActionAppearance;
   @property() items: any;
   @property({
     onSet: (val, target) => {
@@ -501,8 +504,8 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
   public set locTitleName(val: string) {
     this.locTitle.localizationName = val;
   }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
     this.locTooltipChanged();
     this.locStrChangedInPopupModel();
   }
@@ -514,8 +517,9 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
     return true;
   }
   private isMouseDown: boolean;
-  public doMouseDown(args: any): void {
+  public doMouseDown(event: any): void {
     this.isMouseDown = true;
+    this.onMouseDown && this.onMouseDown(event);
   }
   public doFocus(args: any): void {
     if (!!this.onFocus) {
@@ -525,8 +529,8 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
     this.isMouseDown = false;
   }
   private locStrChangedInPopupModel(): void {
-    if (!this.popupModel || !this.popupModel.contentComponentData || !this.popupModel.contentComponentData.model) return;
-    const model = this.popupModel.contentComponentData.model;
+    if (!this.innerListModel) return;
+    const model = this.innerListModel;
     if (Array.isArray(model.actions)) {
       const actions: Array<any> = model.actions;
       actions.forEach(item => {
@@ -539,7 +543,7 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
   private locTitleChanged = () => {
     const val = this.locTitle.renderedHtml;
     this.setPropertyValue("_title", !!val ? val : undefined);
-  }
+  };
   private locTooltipChanged(): void {
     if (!this.locTooltipName) return;
     this.tooltip = getLocaleString(this.locTooltipName, this.locTitle.locale);
@@ -547,7 +551,7 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
 
   //ILocalizableOwner
   getLocale(): string { return this.owner ? this.owner.getLocale() : ""; }
-  getMarkdownHtml(text: string, name: string): string { return this.owner ? this.owner.getMarkdownHtml(text, name) : undefined; }
+  getMarkdownHtml(text: string, name: string, item?: any): string { return this.owner ? this.owner.getMarkdownHtml(text, name, item) : undefined; }
   getProcessedText(text: string): string { return this.owner ? this.owner.getProcessedText(text) : text; }
   getRenderer(name: string): string { return this.owner ? this.owner.getRenderer(name) : null; }
   getRendererContext(locStr: LocalizableString): any { return this.owner ? this.owner.getRendererContext(locStr) : locStr; }
@@ -575,8 +579,22 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
   public getComponent(): string {
     return this._component;
   }
+  protected getGroupComponentName() {
+    return "sv-list-item-group";
+  }
+
+  public initLoadingIndicatorVisibilityObserver(handler: (isVisible: boolean) => void) {
+    if (typeof IntersectionObserver !== "undefined") {
+      this.intersectionVisibilityObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          const isIntersecting = entry.isIntersecting;
+          handler(isIntersecting);
+        });
+      }, ({ trackVisibility: true, delay: 100 }) as any);
+    }
+  }
+
   public dispose(): void {
-    this.updateCallback = undefined;
     if (!!this.locTitleValue) {
       this.locTitleValue.onStringChanged.remove(this.locTitleChanged);
     }
@@ -586,15 +604,20 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
     if (this.popupModel) {
       this.popupModel.dispose();
     }
+    if (this.intersectionVisibilityObserver) {
+      this.intersectionVisibilityObserver.disconnect();
+      this.intersectionVisibilityObserver = undefined;
+    }
   }
   public updateDimension(mode: actionModeType, htmlElement: HTMLElement, calcDimension: (el: HTMLElement) => number): void {
     const property = mode == "small" ? "minDimension" : "maxDimension";
-    if(htmlElement) {
+    const hiddenClass = this.cssClasses.containerItemHidden;
+    if (htmlElement) {
       const actionContainer = htmlElement;
-      if(actionContainer.classList.contains("sv-action--hidden")) {
-        actionContainer.classList.remove("sv-action--hidden");
+      if (hiddenClass && actionContainer.classList.contains(hiddenClass)) {
+        actionContainer.classList.remove(hiddenClass);
         this[property] = calcDimension(htmlElement);
-        actionContainer.classList.add("sv-action--hidden");
+        actionContainer.classList.add(hiddenClass);
       } else {
         this[property] = calcDimension(htmlElement);
       }
@@ -609,7 +632,7 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
     this.afterRenderCallback && this.afterRenderCallback();
   }
   public updateMode(mode: actionModeType, callback: (mode: actionModeType, el: HTMLElement) => void): void {
-    if(this.updateModeCallback) {
+    if (this.updateModeCallback) {
       this.updateModeCallback(mode, callback);
     } else {
       this.afterRenderCallback = () => {
@@ -622,7 +645,7 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
     const mode = !modeToCalculate || (modeToCalculate == "large" && this.mode !== "small") ? this.mode : modeToCalculate;
     this.updateMode(mode, (mode, htmlElement) => {
       this.updateDimension(mode, htmlElement, calcDimension);
-      if(!modeToCalculate) {
+      if (!modeToCalculate) {
         this.updateMode(mode !== "small" ? "small" : "large", (mode, htmlElement) => {
           this.updateDimension(mode, htmlElement, calcDimension);
           callback();
@@ -631,6 +654,32 @@ export class Action extends BaseAction implements IAction, ILocalizableOwner {
         callback();
       }
     });
+  }
+  private inputElementValue: HTMLElement;
+  public setInputElement(val: HTMLElement) {
+    this.inputElementValue = val;
+    if (val) initTooltips(val);
+  }
+  public getInputElement() {
+    return this.inputElementValue;
+  }
+  public setPredefinedAppearance(val: IActionAppearance) {
+    this.predefinedAppearance = val;
+  }
+  public getActionBarItemCss(): string {
+    const appearance = Object.assign({}, this.predefinedAppearance || {}, this.appearance || {}, this.active ? this.activeAppearance || {} : {});
+    const css = super.getActionBarItemCss();
+    const prefix = this.cssClasses.itemAppearancePrefix;
+    if (!prefix) {
+      return css;
+    }
+    return toCssClasses(
+      css,
+      !!appearance.style && `${prefix}--${appearance.style}`,
+      !!appearance.mode && `${prefix}--${appearance.mode}`,
+      !!appearance.size && `${prefix}--${appearance.size}`,
+      !!appearance.showBorder && `${prefix}--border`
+    );
   }
 }
 
@@ -645,9 +694,9 @@ export class ActionDropdownViewModel {
     if (!popupModel) return;
     popupModel.registerPropertyChangedHandlers(["isVisible"], () => {
       if (!popupModel.isVisible) {
-        this.item.pressed = false;
+        this.item.popupActive = false;
       } else {
-        this.item.pressed = true;
+        this.item.popupActive = true;
       }
     }, this.funcKey);
   }

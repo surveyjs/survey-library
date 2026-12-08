@@ -1,17 +1,15 @@
-import { property, Serializer } from "./jsonobject";
-import { Helpers } from "./helpers";
+import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import {
   IPage,
   IPanel,
   IElement,
-  ISurveyElement,
-  ISurveyImpl,
   ISurvey,
+  IElementUIState,
 } from "./base-interfaces";
 import { PanelModelBase, PanelModel } from "./panel";
-import { LocalizableString } from "./localizablestring";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
-import { DragDropPageHelperV1 } from "./drag-drop-page-helper-v1";
+import { toCssClasses } from "./utils/cssClassBuilder";
+import { settings } from "./settings";
 
 /**
  * The `PageModel` object describes a survey page and contains properties and methods that allow you to control the page and access its elements (panels and questions).
@@ -19,15 +17,8 @@ import { DragDropPageHelperV1 } from "./drag-drop-page-helper-v1";
  * [View Demo](https://surveyjs.io/form-library/examples/nps-question/ (linkStyle))
  */
 export class PageModel extends PanelModel implements IPage {
-  private hasShownValue: boolean = false;
-  private dragDropPageHelper: DragDropPageHelperV1;
   public isPageContainer: boolean;
 
-  constructor(name: string = "") {
-    super(name);
-    this.createLocalizableString("navigationDescription", this, true);
-    this.dragDropPageHelper = new DragDropPageHelperV1(this);
-  }
   public getType(): string {
     return "page";
   }
@@ -40,28 +31,36 @@ export class PageModel extends PanelModel implements IPage {
   public get isPanel(): boolean {
     return !!this.parent;
   }
+  public getOwner(): any {
+    return this.survey;
+  }
   public get showPanelAsPage(): boolean {
     return true;
   }
   public get hasEditButton(): boolean {
     return this.isPanel && this.survey && this.survey.state === "preview"
-     && !!this.parent && !this.parent.isPanel;
+     && !!this.parent && !this.parent.isPanel && this.hasQuestionToEdit;
+  }
+  private get hasQuestionToEdit(): boolean {
+    return this.visibleQuestions.some(q => q.hasInput);
   }
   protected getElementsForRows(): Array<IElement> {
-    const q = this.survey?.currentSingleQuestion;
-    if(!!q) {
-      if((<any>q).page === this) return [q];
-      return [];
+    if (!this.isStartPage) {
+      const q = this.singleInput?.currentSingleElement;
+      if (!!q) {
+        if ((<any>q).page === this) return [q];
+        return [];
+      }
     }
     return super.getElementsForRows();
   }
   protected disposeElements(): void {
-    if(!this.isPageContainer) {
+    if (!this.isPageContainer) {
       super.disposeElements();
     }
   }
   protected onRemoveElement(element: IElement): void {
-    if(this.isPageContainer) {
+    if (this.isPageContainer) {
       element.parent = null;
       this.unregisterElementPropertiesChanged(element);
     } else {
@@ -71,13 +70,15 @@ export class PageModel extends PanelModel implements IPage {
   public getTemplate(): string {
     return this.isPanel ? "panel" : super.getTemplate();
   }
+  public getPanelInDesignMode(): PanelModel { return null; }
   public get no(): string {
-    if(!this.canShowPageNumber() || !this.survey) return "";
+    if (!this.canShowPageNumber() || !this.survey) return "";
     let no = this.isStartPage ? "" : this.num + ". ";
-    return this.survey.getUpdatedPageNo(this, no);
+    return this.titleSettings.getUpdatedPageNo(this, no);
   }
+  public addNoFromChild(no: string): string { return no; }
   public get cssTitleNumber(): string {
-    return this.cssClasses.page.number;
+    return this.isPanel ? this.cssClasses.panel.number : this.cssClasses.page.number;
   }
   public getCssTitleExpandableSvg(): string {
     return null;
@@ -95,49 +96,45 @@ export class PageModel extends PanelModel implements IPage {
     super.setTitleValue(val);
     this.navigationLocStrChanged();
   }
+  protected getDefaultTitleTagName(): string {
+    return settings.titleTags.page;
+  }
   /**
-   * A caption displayed on a navigation button in the TOC or progress bar. Applies when [`showTOC`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#showTOC) is `true` or when the [progress bar is visible](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#showProgressBar), [`progressBarType`](https://surveyjs.io/form-library/documentation/surveymodel#progressBarType) is set to `"pages"`, and [`progressBarShowPageTitles`](https://surveyjs.io/form-library/documentation/surveymodel#progressBarShowPageTitles) is `true`.
+   * Specifies the title text displayed on a navigation button in the TOC or progress bar. Applies when [`showTOC`](#showTOC) is `true` or when [`showProgressBar`](#showProgressBar) is `true`, [`progressBarType`](#progressBarType) is set to `"pages"`, and [`progressBarShowNavigationText`](#progressBarShowNavigationText) is `true`.
    *
-   * If navigation titles are unspecified, the navigation buttons display page [titles](https://surveyjs.io/form-library/documentation/api-reference/page-model#title) or [names](https://surveyjs.io/form-library/documentation/pagemodel#name).
+   * If `navigationTitle` is not specified, the navigation button displays the page [`title`](https://surveyjs.io/form-library/documentation/api-reference/page-model#title) or [`name`](https://surveyjs.io/form-library/documentation/pagemodel#name).
+   *
+   * [Table of Contents Demo](https://surveyjs.io/form-library/examples/table-of-contents/ (linkStyle))
+   *
+   * [Progress Bar Demo](https://surveyjs.io/form-library/examples/configure-form-navigation-with-progress-indicators/ (linkStyle))
+   * @see navigationDescription
    */
   public get navigationTitle(): string {
-    return this.getLocalizableStringText("navigationTitle");
+    return this.getLocStringText(this.locNavigationTitle);
   }
   public set navigationTitle(val: string) {
-    this.setLocalizableStringText("navigationTitle", val);
+    this.setLocStringText(this.locNavigationTitle, val);
   }
   /**
-   * Explanatory text displayed under a navigation button in the progress bar. Applies when the [progress bar is visible](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#showProgressBar), `SurveyModel`'s [`progressBarType`](https://surveyjs.io/form-library/documentation/surveymodel#progressBarType) is set to `"pages"`, and [`progressBarShowPageTitles`](https://surveyjs.io/form-library/documentation/surveymodel#progressBarShowPageTitles) is `true`.
+   * Specifies the description text displayed on a navigation button in the progress bar. Applies when [`showProgressBar`](#showProgressBar) is `true`, [`progressBarType`](#progressBarType) is set to `"pages"`, and [`progressBarShowNavigationText`](#progressBarShowNavigationText) is `true`.
+   * @see navigationTitle
    */
-  public get navigationDescription(): string {
-    return this.getLocalizableStringText("navigationDescription");
-  }
-  public set navigationDescription(val: string) {
-    this.setLocalizableStringText("navigationDescription", val);
-  }
-  public get locNavigationDescription(): LocalizableString {
-    return this.getLocalizableString("navigationDescription");
-  }
+  @property({ localizable: true }) navigationDescription: string;
   public navigationLocStrChanged(): void {
-    if(this.locNavigationTitle.isEmpty) {
+    if (this.isLocStrEmpty("navigationTitle")) {
       this.locTitle.strChanged();
     }
-    this.locNavigationTitle.strChanged();
-    this.locNavigationDescription.strChanged();
+    this.locStrChanged("navigationTitle");
+    this.locStrChanged("navigationDescription");
   }
-  getMarkdownHtml(text: string, name: string): string {
-    const result = super.getMarkdownHtml(text, name);
+  getMarkdownHtml(text: string, name: string, item?: any): string {
+    const result = super.getMarkdownHtml(text, name, item);
     if (name === "navigationTitle" && this.canShowPageNumber() && result) {
       return this.num + ". " + result;
     }
     return result;
   }
-  public get passed(): boolean {
-    return this.getPropertyValue("passed", false);
-  }
-  public set passed(val: boolean) {
-    this.setPropertyValue("passed", val);
-  }
+  @property({ defaultValue: false }) passed: boolean;
   protected removeFromParent(): void {
     if (!!this.survey) {
       this.removeSelfFromList(this.survey.pages);
@@ -157,6 +154,22 @@ export class PageModel extends PanelModel implements IPage {
   protected canRenderFirstRows(): boolean {
     return !this.isDesignMode || this.visibleIndex == 0;
   }
+  protected isQuestionIndexRecursive(): boolean {
+    const res = super.isQuestionIndexRecursive();
+    return res && this.isComplexIndex(this.getStartIndex());
+  }
+  protected getPanelStartIndex(index: number): number {
+    if (this.isQuestionIndexRecursive()) return 0;
+    return index;
+  }
+  protected getPageVisibleIndex(): number { return this.visibleIndex; }
+  getQuestionStartIndex(): string {
+    const res = this.getStartIndex();
+    if (this.isQuestionIndexRecursive()) {
+      return this.getQuestionStartIndexVsVisibleIndex(res, this.num - 1);
+    }
+    return res;
+  }
   /**
    * Returns `true` if this page is a start page.
    *
@@ -167,8 +180,8 @@ export class PageModel extends PanelModel implements IPage {
   }
   public get isStarted(): boolean { return this.isStartPage; }
   protected calcCssClasses(css: any): any {
-    if(this.isPanel) return super.calcCssClasses(css);
-    const classes = { page: {}, error: {}, pageTitle: "", pageDescription: "", row: "", rowMultiple: "", pageRow: "", rowCompact: "", rowEnter: "", rowLeave: "", rowDelayedEnter: "", rowReplace: "" };
+    if (this.isPanel) return super.calcCssClasses(css);
+    const classes = { page: {}, error: {}, pageTitle: "", pageDescription: "", row: "", rowMultiple: "", pageRow: "", rowEnter: "", rowLeave: "", rowDelayedEnter: "", rowReplace: "" };
     this.copyCssClasses(classes.page, css.page);
     this.copyCssClasses(classes.error, css.error);
     if (!!css.pageTitle) {
@@ -186,9 +199,6 @@ export class PageModel extends PanelModel implements IPage {
     if (!!css.rowMultiple) {
       classes.rowMultiple = css.rowMultiple;
     }
-    if (!!css.rowCompact) {
-      classes.rowCompact = css.rowCompact;
-    }
     if (!!css.rowEnter) {
       classes.rowEnter = css.rowEnter;
     }
@@ -202,35 +212,38 @@ export class PageModel extends PanelModel implements IPage {
       classes.rowReplace = css.rowReplace;
     }
     if (this.survey) {
-      this.survey.updatePageCssClasses(this, classes);
+      this.cssCallbacks.updatePageCssClasses(this, classes);
     }
     return classes;
   }
   protected getCssPanelTitle(): string {
-    if(this.isPanel) return super.getCssPanelTitle();
-    if(!this.cssClasses.page) return "";
-    return new CssClassBuilder()
-      .append(this.cssClasses.page.title)
-      .toString();
+    if (this.isPanel) return super.getCssPanelTitle();
+    if (!this.cssClasses.page) return "";
+    return toCssClasses(this.cssClasses.page.title);
   }
   public get cssRoot(): string {
-    if(this.isPanel || !this.cssClasses.page || !this.survey) return "";
-    return new CssClassBuilder()
-      .append(this.cssClasses.page.root)
-      .append(this.cssClasses.page.emptyHeaderRoot, !(<any>this.survey).renderedHasHeader &&
-        !((<any>this.survey).isShowProgressBarOnTop && !(<any>this.survey).isStaring))
-      .toString();
+    if (this.isPanel || !this.cssClasses.page || !this.survey) return "";
+    return toCssClasses(
+      this.cssClasses.page.root,
+      !(<any>this.survey).renderedHasHeader &&
+        !((<any>this.survey).isShowProgressBarOnTop && !(<any>this.survey).isStaring) &&
+        this.cssClasses.page.emptyHeaderRoot
+    );
+  }
+  public get cssHeader(): string {
+    return this.cssClasses.page?.header || this.cssClasses.panel?.header;
+  }
+  public get cssContent(): string {
+    return this.cssClasses.page?.content || this.cssClasses.panel?.content;
   }
   protected getCssError(cssClasses: any): string {
-    if(this.isPanel) return super.getCssError(cssClasses);
-    return new CssClassBuilder()
-      .append(super.getCssError(cssClasses))
-      .append(cssClasses.page.errorsContainer).toString();
+    if (this.isPanel) return super.getCssError(cssClasses);
+    return toCssClasses(super.getCssError(cssClasses), cssClasses.page.errorsContainer);
   }
   @property({ defaultValue: -1, onSet: (val: number, target: PageModel) => target.onNumChanged(val) }) num: number;
   /**
-   * Obsolete. Use the [`showNavigationButtons`](https://surveyjs.io/form-library/documentation/api-reference/page-model#showNavigationButtons) property instead.
-   * @deprecated
+   * @deprecated Use the [`showNavigationButtons`](https://surveyjs.io/form-library/documentation/api-reference/page-model#showNavigationButtons) property instead.
+   * @hidden
    */
   public get navigationButtonsVisibility(): string {
     const result = this.showNavigationButtons;
@@ -240,9 +253,6 @@ export class PageModel extends PanelModel implements IPage {
     return result ? "show" : "hide";
   }
   public set navigationButtonsVisibility(val: string) {
-    if (typeof val == "string") {
-      val = val.toLowerCase();
-    }
     this.showNavigationButtons = val;
   }
   /**
@@ -257,6 +267,9 @@ export class PageModel extends PanelModel implements IPage {
     this.setShowNavigationButtonsProperty(val);
   }
   public setShowNavigationButtonsProperty(val: boolean | string) {
+    if (typeof val == "string") {
+      val = val.toLowerCase();
+    }
     if (val === true || val === false) {
       this.setPropertyValue("showNavigationButtons", val);
     } else if (val === "show") {
@@ -274,33 +287,66 @@ export class PageModel extends PanelModel implements IPage {
   public get isActive(): boolean {
     return !!this.survey && <PageModel>this.survey.currentPage === this;
   }
+  private wasShownValue: boolean = false;
   /**
-   * Returns `true` if the respondent has already seen this page during the current session.
+   * Returns `true` if the respondent has already seen this page (it was rendered during the current session or its visited state was restored via [`uiState`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#uiState)).
    */
   public get wasShown(): boolean {
-    return this.hasShownValue;
+    return this.wasRendered || this.wasShownValue;
   }
   get hasShown(): boolean {
     return this.wasShown;
   }
-  public setWasShown(val: boolean) {
-    if (val == this.hasShownValue) return;
-    this.hasShownValue = val;
-    if (this.isDesignMode || val !== true) return;
+  public setWasShown(val: boolean): void {
+    this.wasShownValue = val;
+    if (!val) {
+      this.resetWasRendered();
+    }
+  }
+  // MERGE(V3): recurring conflict vs master (V2). V3 tracks the page's progress state as
+  // `shown`/`wasShown`; V2 uses `passed`/`this.passed` + a `pagePassed` lifecycle callback.
+  // On merge, KEEP THIS V3 VERSION (drop master's `passed`/`pagePassed` block).
+  protected getUIState(): IElementUIState {
+    let result = super.getUIState();
+    if (this.wasShown) {
+      result = result || {};
+      result.shown = true;
+    }
+    return result;
+  }
+  // MERGE(V3): keep `shown`/`setWasShown` here; discard master's `state.passed`/`this.passed`
+  // and its `onPropertyValueChanged("passed", ...) => pagePassed(this)` override.
+  protected setUIState(state: IElementUIState): void {
+    super.setUIState(state);
+    if (state.shown) {
+      this.setWasShown(true);
+    }
+  }
+  protected onFirstRenderingCore(): void {
+    super.onFirstRenderingCore();
+    if (this.isDesignMode) return;
+    if (this.survey) {
+      this.lifecycleCallbacks.pageShown(this);
+    }
     var els = this.elements;
     for (var i = 0; i < els.length; i++) {
       if (els[i].isPanel) {
         (<PanelModelBase><any>els[i]).randomizeElements(this.areQuestionsRandomized);
       }
     }
-    this.randomizeElements(this.areQuestionsRandomized);
+    if (this.randomizeElements(this.areQuestionsRandomized)) {
+      const singleQuestion: any = this.singleInput?.currentSingleElement;
+      if (singleQuestion?.page === this) {
+        this.singleInput.currentSingleElement = this.getFirstVisibleElement();
+      }
+    }
   }
   /**
    * Scrolls this page to the top.
    */
   public scrollToTop() {
     if (!!this.survey) {
-      this.survey.scrollElementToTop(this, null, this, this.id);
+      this.survey.scrollElementToTop({ element: this, question: null, page: this, id: this.renderedId, scrollIfVisible: false, scrollIntoViewOptions: { block: "start" } });
     }
   }
   /**
@@ -332,15 +378,10 @@ export class PageModel extends PanelModel implements IPage {
    * Alternatively, you can use the `SurveyModel`'s [`timeLimitPerPage`](https://surveyjs.io/form-library/documentation/surveymodel#timeLimitPerPage) property to specify identical time periods for all survey pages.
    * @see timeSpent
    */
-  public get timeLimit(): number {
-    return this.getPropertyValue("timeLimit", 0);
-  }
-  public set timeLimit(val: number) {
-    this.setPropertyValue("timeLimit", val);
-  }
+  @property({ defaultValue: 0 }) timeLimit: number;
   /**
-   * Obsolete. Use the [`timeLimit`](https://surveyjs.io/form-library/documentation/api-reference/page-model#timeLimit) property instead.
-   * @deprecated
+   * @deprecated Use the [`timeLimit`](https://surveyjs.io/form-library/documentation/api-reference/page-model#timeLimit) property instead.
+   * @hidden
    */
   public get maxTimeToFinish(): number {
     return this.timeLimit;
@@ -349,7 +390,7 @@ export class PageModel extends PanelModel implements IPage {
     this.timeLimit = val;
   }
   public getMaxTimeToFinish(): number {
-    if(this.timeLimit !== 0) return this.timeLimit;
+    if (this.timeLimit !== 0) return this.timeLimit;
     const res = !!this.survey ? this.survey.timeLimitPerPage : 0;
     return res > 0 ? res : 0;
   }
@@ -358,31 +399,8 @@ export class PageModel extends PanelModel implements IPage {
     if (this.isRandomizing) return;
     super.onVisibleChanged();
     if (this.survey != null) {
-      this.survey.pageVisibilityChanged(this, this.isVisible);
+      this.lifecycleCallbacks.pageVisibilityChanged(this, this.isVisible);
     }
-  }
-  public getDragDropInfo(): any { return this.dragDropPageHelper.getDragDropInfo(); }
-  public dragDropStart(
-    src: IElement,
-    target: IElement,
-    nestedPanelDepth: number = -1
-  ): void {
-    this.dragDropPageHelper.dragDropStart(src, target, nestedPanelDepth);
-  }
-  public dragDropMoveTo(
-    destination: ISurveyElement,
-    isBottom: boolean = false,
-    isEdge: boolean = false
-  ): boolean {
-    return this.dragDropPageHelper.dragDropMoveTo(destination, isBottom, isEdge);
-  }
-  public dragDropFinish(isCancel: boolean = false): IElement {
-    return this.dragDropPageHelper.dragDropFinish(isCancel);
-  }
-
-  public ensureRowsVisibility() {
-    super.ensureRowsVisibility();
-    this.getPanels().forEach((panel) => panel.ensureRowsVisibility());
   }
 
   private _isReadyForClean: boolean = true;
@@ -392,7 +410,7 @@ export class PageModel extends PanelModel implements IPage {
   public set isReadyForClean(val: boolean) {
     const oldValue = this._isReadyForClean;
     this._isReadyForClean = val;
-    if(this._isReadyForClean !== oldValue) {
+    if (this._isReadyForClean !== oldValue) {
       this.isReadyForCleanChangedCallback && this.isReadyForCleanChangedCallback();
     }
   }
@@ -404,6 +422,9 @@ export class PageModel extends PanelModel implements IPage {
   public disableOnElementRerenderedEvent(): void {
     super.disableOnElementRerenderedEvent();
     this.isReadyForClean = true;
+  }
+  protected doAfterRender(el: HTMLElement): void {
+    this.survey?.afterRenderPage(el);
   }
 }
 
@@ -418,19 +439,21 @@ Serializer.addClass(
       },
       alternativeName: "navigationButtonsVisibility"
     },
-    { name: "timeLimit:number", alternativeName: "maxTimeToFinish", default: 0, minValue: 0 },
+    {
+      name: "timeLimit:number",
+      alternativeName: "maxTimeToFinish",
+      default: 0,
+      minValue: 0,
+      visibleIf: (obj: any) => {
+        return !!obj.survey && obj.survey.showTimer;
+      }
+    },
     {
       name: "navigationTitle",
-      visibleIf: function (obj: any) {
-        return !!obj.survey && (obj.survey.progressBarType === "buttons" || obj.survey.showTOC);
-      },
       serializationProperty: "locNavigationTitle",
     },
     {
       name: "navigationDescription",
-      visibleIf: function (obj: any) {
-        return !!obj.survey && obj.survey.progressBarType === "buttons";
-      },
       serializationProperty: "locNavigationDescription",
     },
     { name: "title:text", serializationProperty: "locTitle" },
@@ -448,7 +471,6 @@ Serializer.addClass(
     { name: "page", visible: false, isSerializable: false },
     { name: "showNumber", visible: false },
     { name: "showQuestionNumbers", visible: false },
-    { name: "questionStartIndex", visible: false },
     { name: "allowAdaptiveActions", visible: false },
     { name: "requiredErrorText:text", serializationProperty: "locRequiredErrorText", visible: false },
   ],

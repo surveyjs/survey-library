@@ -100,7 +100,7 @@ export class SurveyQuestionRanking extends SurveyQuestionElementBase {
     question: QuestionRankingModel,
     unrankedItem?: boolean
   ): React.JSX.Element {
-    const key: string = "id-" + item.renderedId;
+    const key: string = "id-" + item.uniqueId;
     const text: React.JSX.Element = this.renderLocString(item.locText);
     const index = i;
     const indexText: string = this.question.getNumberByIndex(index);
@@ -108,7 +108,7 @@ export class SurveyQuestionRanking extends SurveyQuestionElementBase {
 
     const renderedItem = (
       <SurveyQuestionRankingItem
-        key={item.value}
+        key={item.uniqueId}
         text={text}
         index={index}
         indexText={indexText}
@@ -173,7 +173,7 @@ export class SurveyQuestionRankingItem extends ReactSurveyElement {
   protected renderEmptyIcon(): React.JSX.Element {
     return (
       <svg>
-        <use xlinkHref={this.question.dashSvgIcon}></use>
+        <use xlinkHref={this.question.emptyIndexSvgIcon}></use>
       </svg>
     );
   }
@@ -182,6 +182,7 @@ export class SurveyQuestionRankingItem extends ReactSurveyElement {
     let itemContent = ReactElementFactory.Instance.createElement(this.question.itemComponent, { item: this.item, cssClasses: this.cssClasses });
     return (
       <div
+        id={this.question.getItemId(this.item)}
         tabIndex={this.itemTabIndex}
         className={this.itemClass}
         onKeyDown={this.handleKeydown}

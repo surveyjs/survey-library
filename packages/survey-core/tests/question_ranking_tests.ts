@@ -6,840 +6,1183 @@ import { Serializer } from "../src/jsonobject";
 import { ItemValue } from "../src/itemvalue";
 import { sassFalse } from "sass";
 
-export default QUnit.module("question ranking");
+import { describe, test, expect } from "vitest";
+describe("question ranking", () => {
+  test("Ranking: Base ", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          choices: ["a", "b", "c"],
+        },
+      ],
+    });
+    var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
 
-QUnit.test("Ranking: Base ", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        choices: ["a", "b", "c"],
-      },
-    ],
-  });
-  var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect(rankingQuestion.rankingChoices.map((c)=>c.value), "rankingChoices returns visibleChoices if empty value").toEqual(["a", "b", "c"]);
 
-  assert.deepEqual(
-    rankingQuestion.rankingChoices.map((c)=>c.value),
-    ["a", "b", "c"],
-    "rankingChoices returns visibleChoices if empty value"
-  );
-
-  rankingQuestion.value = ["c", "b", "a"];
-  assert.deepEqual(
-    rankingQuestion.rankingChoices.map((c)=>c.value),
-    ["c", "b", "a"],
-    "rankingChoices returns visibleChoices if empty value"
-  );
-});
-
-QUnit.test("Ranking: predefined Survey data", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        choices: ["a", "b", "c"],
-      },
-    ],
-  });
-  survey.data = { q1: ["b", "a", "c"] };
-  var q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
-  assert.deepEqual(q1.value, ["b", "a", "c"]);
-  assert.deepEqual(q1.isEmpty(), false);
-  assert.deepEqual(
-    q1.rankingChoices.map(item => item.value),
-    ["b", "a", "c"]
-  );
-
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        choices: [
-          {
-            value: "1",
-            text: "a",
-          },
-          {
-            value: "2",
-            text: "b",
-          },
-          {
-            value: "3",
-            text: "c",
-          },
-        ],
-      },
-    ],
-  });
-  survey.data = { q1: ["3", "2", "1"] };
-  var q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
-  assert.deepEqual(q1.value, ["3", "2", "1"]);
-  assert.deepEqual(q1.isEmpty(), false);
-  assert.deepEqual(
-    q1.rankingChoices.map(item => item.text),
-    ["c", "b", "a"]
-  );
-  assert.deepEqual(
-    q1.rankingChoices.map(item => item.value),
-    ["3", "2", "1"]
-  );
-});
-
-QUnit.test("Ranking: check removing other from visibleChoices", function(
-  assert
-) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        choices: ["a", "b", "c"],
-        hasOther: true,
-      },
-    ],
-  });
-  var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
-  assert.deepEqual(rankingQuestion.rankingChoices.length, 3);
-});
-
-QUnit.test("Ranking: Carry Forward", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      { type: "checkbox", name: "q1", choices: [1, 2, 3, 4, 5] },
-      {
-        type: "ranking",
-        name: "q2",
-        choicesFromQuestion: "q1",
-        choicesFromQuestionMode: "selected",
-      },
-    ],
-  });
-  var q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
-  var q2 = <QuestionRankingModel>survey.getQuestionByName("q2");
-
-  assert.deepEqual(q2.rankingChoices, []);
-  assert.deepEqual(q2.isEmpty(), true);
-
-  q1.value = [2, 3];
-  q2.value = q2.rankingChoices.map(choice => choice.text); //imitate user's drag drop from the ui
-  assert.deepEqual(q2.isEmpty(), false);
-  assert.deepEqual(survey.data, {
-    q1: [2, 3],
-    q2: [2, 3],
+    rankingQuestion.value = ["c", "b", "a"];
+    expect(rankingQuestion.rankingChoices.map((c)=>c.value), "rankingChoices returns visibleChoices if empty value").toEqual(["c", "b", "a"]);
   });
 
-  // ranking question with only one choice doesn't make sense
-  q1.value = ["2"];
-  assert.deepEqual(q2.isEmpty(), false);
-  assert.deepEqual(survey.data, {
-    q1: [2],
+  test("Ranking: predefined Survey data", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          choices: ["a", "b", "c"],
+        },
+      ],
+    });
+    survey.data = { q1: ["b", "a", "c"] };
+    var q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect([...(q1.value)]).toEqual(["b", "a", "c"]);
+    expect(q1.isEmpty()).toEqual(false);
+    expect(q1.rankingChoices.map(item => item.value)).toEqual(["b", "a", "c"]);
+
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          choices: [
+            {
+              value: "1",
+              text: "a",
+            },
+            {
+              value: "2",
+              text: "b",
+            },
+            {
+              value: "3",
+              text: "c",
+            },
+          ],
+        },
+      ],
+    });
+    survey.data = { q1: ["3", "2", "1"] };
+    var q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect([...(q1.value)]).toEqual(["3", "2", "1"]);
+    expect(q1.isEmpty()).toEqual(false);
+    expect(q1.rankingChoices.map(item => item.text)).toEqual(["c", "b", "a"]);
+    expect(q1.rankingChoices.map(item => item.value)).toEqual(["3", "2", "1"]);
   });
 
-  q1.value = [];
-  assert.deepEqual(q2.isEmpty(), true);
-  assert.deepEqual(
-    q2.rankingChoices.map(item => item.text),
-    []
-  );
-
-  q1.value = [2, 3];
-  q2.value = q2.rankingChoices.map(choice => choice.text); //imitate user's drag drop from the ui
-  assert.deepEqual(q2.isEmpty(), false);
-  assert.deepEqual(survey.data, {
-    q1: [2, 3],
-    q2: [2, 3],
+  test("Ranking: check removing other from visibleChoices", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          choices: ["a", "b", "c"],
+          showOtherItem: true,
+        },
+      ],
+    });
+    var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect(rankingQuestion.rankingChoices.length).toEqual(3);
   });
-});
-QUnit.test("Ranking: Carry Forward and hasOther", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      { type: "checkbox", name: "q1", choices: [1, 2, 3, 4, 5], hasOther: true },
-      {
-        type: "ranking",
-        name: "q2",
-        choicesFromQuestion: "q1",
-        choicesFromQuestionMode: "selected",
-      },
-    ],
+
+  test("Ranking: Carry Forward", () => {
+    var survey = new SurveyModel({
+      elements: [
+        { type: "checkbox", name: "q1", choices: [1, 2, 3, 4, 5] },
+        {
+          type: "ranking",
+          name: "q2",
+          choicesFromQuestion: "q1",
+          choicesFromQuestionMode: "selected",
+        },
+      ],
+    });
+    var q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
+    var q2 = <QuestionRankingModel>survey.getQuestionByName("q2");
+
+    expect([...(q2.rankingChoices)]).toEqual([]);
+    expect(q2.isEmpty()).toEqual(true);
+
+    q1.value = [2, 3];
+    q2.value = q2.rankingChoices.map(choice => choice.text); //imitate user's drag drop from the ui
+    expect(q2.isEmpty()).toEqual(false);
+    expect(survey.data).toEqual({
+      q1: [2, 3],
+      q2: [2, 3],
+    });
+
+    // ranking question with only one choice doesn't make sense
+    q1.value = ["2"];
+    expect(q2.isEmpty()).toEqual(false);
+    expect(survey.data).toEqual({
+      q1: [2],
+    });
+
+    q1.value = [];
+    expect(q2.isEmpty()).toEqual(true);
+    expect(q2.rankingChoices.map(item => item.text)).toEqual([]);
+
+    q1.value = [2, 3];
+    q2.value = q2.rankingChoices.map(choice => choice.text); //imitate user's drag drop from the ui
+    expect(q2.isEmpty()).toEqual(false);
+    expect(survey.data).toEqual({
+      q1: [2, 3],
+      q2: [2, 3],
+    });
   });
-  var q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
-  var q2 = <QuestionRankingModel>survey.getQuestionByName("q2");
+  test("Ranking: Carry Forward and showOtherItem", () => {
+    var survey = new SurveyModel({
+      elements: [
+        { type: "checkbox", name: "q1", choices: [1, 2, 3, 4, 5], showOtherItem: true },
+        {
+          type: "ranking",
+          name: "q2",
+          choicesFromQuestion: "q1",
+          choicesFromQuestionMode: "selected",
+        },
+      ],
+    });
+    var q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
+    var q2 = <QuestionRankingModel>survey.getQuestionByName("q2");
 
-  assert.deepEqual(q2.rankingChoices, []);
-  assert.deepEqual(q2.isEmpty(), true);
+    expect([...(q2.rankingChoices)]).toEqual([]);
+    expect(q2.isEmpty()).toEqual(true);
 
-  q1.value = [2, 3, "other"];
-  assert.equal(q2.visibleChoices.length, 2, "2, 3 other is empty");
-  q1.comment = "someText";
-  assert.equal(q2.visibleChoices.length, 3, "2, 3 and other");
-  assert.equal(q2.visibleChoices[2].value, "other", "other value");
-  assert.equal(q2.visibleChoices[2].text, "someText", "other text");
-});
-QUnit.test("Ranking: Carry Forward and unrankIfChoicesChanged", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      { type: "checkbox", name: "q1", choices: [1, 2, 3, 4, 5], hasOther: true },
-      {
-        type: "ranking",
-        name: "q2",
-        choicesFromQuestion: "q1",
-        choicesFromQuestionMode: "selected",
-      },
-    ],
+    q1.value = [2, 3, "other"];
+    expect(q2.visibleChoices.length, "2, 3 other is empty").toBe(2);
+    q1.otherValue = "someText";
+    expect(q2.visibleChoices.length, "2, 3 and other").toBe(3);
+    expect(q2.visibleChoices[2].value, "other value").toBe("other");
+    expect(q2.visibleChoices[2].text, "other text").toBe("someText");
   });
-  var checkboxQuestion = <QuestionCheckboxModel>survey.getQuestionByName("q1");
-  var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q2");
+  test("Ranking: Carry Forward and unrankIfChoicesChanged", () => {
+    var survey = new SurveyModel({
+      elements: [
+        { type: "checkbox", name: "q1", choices: [1, 2, 3, 4, 5], showOtherItem: true },
+        {
+          type: "ranking",
+          name: "q2",
+          choicesFromQuestion: "q1",
+          choicesFromQuestionMode: "selected",
+        },
+      ],
+    });
+    var checkboxQuestion = <QuestionCheckboxModel>survey.getQuestionByName("q1");
+    var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q2");
 
-  checkboxQuestion.value = [1];
-  checkboxQuestion.value = [1, 2];
-  assert.equal(rankingQuestion.value.length, 0, "rank items by default");
+    checkboxQuestion.value = [1];
+    checkboxQuestion.value = [1, 2];
+    expect(rankingQuestion.value.length, "rank items by default").toBe(0);
 
-  checkboxQuestion.value = [1, 2, 3];
-  assert.equal(rankingQuestion.value.length, 0, "unrank items after choices changed");
+    checkboxQuestion.value = [1, 2, 3];
+    expect(rankingQuestion.value.length, "unrank items after choices changed").toBe(0);
 
-  rankingQuestion["isValueSetByUser"] = true;
-  rankingQuestion.value = [1, 2, 3];
-  checkboxQuestion.value = [1, 2];
-  assert.equal(rankingQuestion.value.length, 2, "after user's arrengement unrank should stop working");
-});
+    rankingQuestion["isValueSetByUser"] = true;
+    rankingQuestion.value = [1, 2, 3];
+    checkboxQuestion.value = [1, 2];
+    expect(rankingQuestion.value.length, "after user's arrengement unrank should stop working").toBe(2);
+  });
 
-QUnit.test("Ranking: Carry Forward: Default Value", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        "type": "checkbox",
-        "name": "q1",
-        "defaultValue": [1, 2, 3],
-        "choices": [1, 2, 3, 4]
-      },
-      {
-        "type": "ranking",
-        "name": "q2",
-        "defaultValue": [1, 2, 3],
-        "choicesFromQuestion": "q1",
-        "choicesFromQuestionMode": "selected"
+  test("Ranking: Carry Forward: Default Value", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          "type": "checkbox",
+          "name": "q1",
+          "defaultValue": [1, 2, 3],
+          "choices": [1, 2, 3, 4]
+        },
+        {
+          "type": "ranking",
+          "name": "q2",
+          "defaultValue": [1, 2, 3],
+          "choicesFromQuestion": "q1",
+          "choicesFromQuestionMode": "selected"
+        }
+      ]
+    });
+    var q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
+    var q2 = <QuestionRankingModel>survey.getQuestionByName("q2");
+
+    expect(survey.data).toEqual({
+      q1: [1, 2, 3],
+      q2: [1, 2, 3],
+    });
+
+    q1.value = [1, 2];
+
+    expect(survey.data).toEqual({
+      q1: [1, 2],
+      q2: [1, 2],
+    });
+  });
+
+  test("Ranking: Carry Forward: Data", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          "type": "checkbox",
+          "name": "q1",
+          "choices": [1, 2, 3, 4, 5]
+        },
+        {
+          "type": "ranking",
+          "name": "q2",
+          "choicesFromQuestion": "q1",
+          "choicesFromQuestionMode": "selected"
+        }
+      ]
+    });
+
+    survey.data = {
+      "q1": [1, 2, 3],
+      "q2": [3, 2, 1]
+    };
+
+    expect(survey.data).toEqual({
+      q1: [1, 2, 3],
+      q2: [3, 2, 1],
+    });
+  });
+
+  test("Ranking: CorrectAnswer, Bug#3720", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          choices: ["a", "b"],
+          correctAnswer: ["b", "a"]
+        },
+      ],
+    });
+    var q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q.value = ["a", "b"];
+    expect(q.isAnswerCorrect(), "Answer is not correct").toBe(false);
+    q.value = ["b", "a"];
+    expect(q.isAnswerCorrect(), "Answer is correct").toBe(true);
+  });
+
+  test("Ranking: ReadOnlyMode ", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q",
+          choices: ["a", "b", "c"],
+        },
+      ],
+    });
+
+    var target = document.createElement("div");
+    var q = <QuestionRankingModel>survey.getQuestionByName("q");
+    var choise = q.choices[0];
+
+    expect(q["isAllowStartDrag"](target, choise)).toBe(true);
+
+    survey.readOnly = true;
+    expect(q["isAllowStartDrag"](target, choise)).toBe(false);
+
+    survey.readOnly = false;
+    expect(q["isAllowStartDrag"](target, choise)).toBe(true);
+    choise.enabled = false;
+    expect(q["isAllowStartDrag"](target, choise)).toBe(false);
+  });
+
+  test("Ranking: design mode", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q",
+          choices: ["a", "b", "c"],
+        },
+      ],
+    });
+
+    var upCalled = 0, downCalled = 0, preventDefaultCalled = 0;
+    var q = <QuestionRankingModel>survey.getQuestionByName("q");
+    q["focusItem"] = () => {};
+    q.dragDropRankingChoices = {
+      reorderRankedItem: (question, fromIndex: number, toIndex: number) => {
+        if (fromIndex < toIndex) {
+          downCalled++;
+        } else if (fromIndex > toIndex) {
+          upCalled++;
+        }
       }
-    ]
-  });
-  var q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
-  var q2 = <QuestionRankingModel>survey.getQuestionByName("q2");
+    } as any;
+    function preventDefault() { preventDefaultCalled++; }
 
-  assert.deepEqual(survey.data, {
-    q1: [1, 2, 3],
-    q2: [1, 2, 3],
-  });
+    q.handleKeydown(<any>{ key: "ArrowUp", preventDefault: preventDefault }, q.choices[1]);
+    expect(upCalled).toBe(1);
+    expect(downCalled).toBe(0);
+    expect(preventDefaultCalled).toBe(1);
 
-  q1.value = [1, 2];
+    q.handleKeydown(<any>{ key: "ArrowDown", preventDefault: preventDefault }, q.choices[1]);
+    expect(upCalled).toBe(1);
+    expect(downCalled).toBe(1);
+    expect(preventDefaultCalled).toBe(2);
 
-  assert.deepEqual(survey.data, {
-    q1: [1, 2],
-    q2: [1, 2],
-  });
-});
-
-QUnit.test("Ranking: Carry Forward: Data", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        "type": "checkbox",
-        "name": "q1",
-        "choices": [1, 2, 3, 4, 5]
-      },
-      {
-        "type": "ranking",
-        "name": "q2",
-        "choicesFromQuestion": "q1",
-        "choicesFromQuestionMode": "selected"
-      }
-    ]
+    survey["_isDesignMode"] = true;
+    q.handleKeydown(<any>{ key: "ArrowUp", preventDefault: preventDefault }, q.choices[1]);
+    q.handleKeydown(<any>{ key: "ArrowDown", preventDefault: preventDefault }, q.choices[1]);
+    expect(upCalled).toBe(1);
+    expect(downCalled).toBe(1);
+    expect(preventDefaultCalled).toBe(2);
   });
 
-  survey.data = {
-    "q1": [1, 2, 3],
-    "q2": [3, 2, 1]
-  };
+  test("Ranking: selectToRank key navigation with animation", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q",
+          choices: ["a", "b", "c"],
+          selectToRankEnabled: true
+        },
+      ],
+    });
 
-  assert.deepEqual(survey.data, {
-    q1: [1, 2, 3],
-    q2: [3, 2, 1],
-  });
-});
+    const q = <QuestionRankingModel>survey.getAllQuestions()[0];
+    q["focusItem"] = () => {};
+    (window as any).event = { preventDefault: () => {} };
 
-QUnit.test("Ranking: CorrectAnswer, Bug#3720", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        choices: ["a", "b"],
-        correctAnswer: ["b", "a"]
-      },
-    ],
-  });
-  var q = <QuestionRankingModel>survey.getQuestionByName("q1");
-  q.value = ["a", "b"];
-  assert.equal(q.isAnswerCorrect(), false, "Answer is not correct");
-  q.value = ["b", "a"];
-  assert.equal(q.isAnswerCorrect(), true, "Answer is correct");
-});
+    settings.animationEnabled = true;
+    q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[1]);
+    expect(q.unRankingChoices.map((item) => item.value)).toEqual(["a", "c"]);
+    expect(q.rankingChoices.map((item) => item.value)).toEqual(["b"]);
 
-QUnit.test("Ranking: ReadOnlyMode ", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q",
-        choices: ["a", "b", "c"],
-      },
-    ],
+    q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[0]);
+    expect(q.unRankingChoices.map((item) => item.value)).toEqual(["c"]);
+    expect(q.rankingChoices.map((item) => item.value)).toEqual(["b", "a"]);
+
+    q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[1]);
+    expect(q.unRankingChoices.map((item) => item.value)).toEqual(["b", "c"]);
+    expect(q.rankingChoices.map((item) => item.value)).toEqual(["a"]);
+
+    q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[0]);
+    expect(q.unRankingChoices.map((item) => item.value)).toEqual(["a", "b", "c"]);
+    expect(q.rankingChoices.map((item) => item.value)).toEqual([]);
+
+    (window as any).event = undefined;
+    settings.animationEnabled = false;
   });
 
-  var target = document.createElement("div");
-  var q = <QuestionRankingModel>survey.getQuestionByName("q");
-  var choise = q.choices[0];
-
-  assert.equal(q["isAllowStartDrag"](target, choise), true);
-
-  survey.mode = "display";
-  assert.equal(q["isAllowStartDrag"](target, choise), false);
-
-  survey.mode = "edit";
-  assert.equal(q["isAllowStartDrag"](target, choise), true);
-  choise.enabled = false;
-  assert.equal(q["isAllowStartDrag"](target, choise), false);
-});
-
-QUnit.test("Ranking: design mode", function (assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q",
-        choices: ["a", "b", "c"],
-      },
-    ],
+  test("Ranking: check renderedRankingChoices are updated when rankingChoices changing", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q",
+          choices: ["a", "b", "c"],
+        },
+      ],
+    });
+    const question = <QuestionRankingModel>survey.getAllQuestions()[0];
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual(["a", "b", "c"]);
+    question.value = ["b", "a", "c"];
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual(["b", "a", "c"]);
+    question.value = ["a", "c", "b"];
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual(["a", "c", "b"]);
+    question.value = undefined;
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual(["a", "b", "c"]);
+    question.rankingChoices.pop();
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual(["a", "b"]);
+    question.rankingChoices.push(new ItemValue("c"));
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual(["a", "b", "c"]);
   });
 
-  var upCalled = 0, downCalled = 0, preventDefaultCalled = 0;
-  var q = <QuestionRankingModel>survey.getQuestionByName("q");
-  q["focusItem"] = () => {};
-  q.dragDropRankingChoices = {
-    reorderRankedItem: (question, fromIndex: number, toIndex: number) => {
-      if(fromIndex < toIndex) {
-        downCalled++;
-      } else if(fromIndex > toIndex) {
-        upCalled++;
-      }
+  test("Ranking: check rendered rankingChoices and unRankingChoices are updated when rankingChoices and unRankingChoices changing", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q",
+          choices: ["a", "b", "c"],
+          selectToRankEnabled: true
+        },
+      ],
+    });
+    const question = <QuestionRankingModel>survey.getAllQuestions()[0];
+    expect(question.renderedUnRankingChoices.map(item => item.value)).toEqual(["a", "b", "c"]);
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual([]);
+    question.value = ["b", "c"];
+    expect(question.renderedUnRankingChoices.map(item => item.value)).toEqual(["a"]);
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual(["b", "c"]);
+    question.value = ["c", "b"];
+    expect(question.renderedUnRankingChoices.map(item => item.value)).toEqual(["a"]);
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual(["c", "b"]);
+    question.value = ["a"];
+    expect(question.renderedUnRankingChoices.map(item => item.value)).toEqual(["b", "c"]);
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual(["a"]);
+    question.value = undefined;
+    expect(question.renderedUnRankingChoices.map(item => item.value)).toEqual(["a", "b", "c"]);
+    expect(question.renderedRankingChoices.map(item => item.value)).toEqual([]);
+    question.unRankingChoices.pop();
+    expect(question.renderedUnRankingChoices.map(item => item.value)).toEqual(["a", "b"]);
+    question.unRankingChoices.push(new ItemValue("c"));
+    expect(question.renderedUnRankingChoices.map(item => item.value)).toEqual(["a", "b", "c"]);
+  });
+
+  test("Ranking: test animation options", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q",
+          choices: ["a", "b"],
+          selectToRankEnabled: true
+        },
+      ],
+    });
+    const question = <QuestionRankingModel>survey.getAllQuestions()[0];
+    question.value = ["a"];
+    const rcAnimationOptions = question["getChoicesAnimationOptions"](true);
+    const ucAnimationOptions = question["getChoicesAnimationOptions"](false);
+
+    //test isAnimationEnabled
+    question["domNode"] = document.createElement("div");
+    settings.animationEnabled = true;
+    question.enableOnElementRerenderedEvent();
+    expect(rcAnimationOptions.isAnimationEnabled()).toBeTruthy();
+    question.disableOnElementRerenderedEvent();
+    expect(rcAnimationOptions.isAnimationEnabled()).toBeFalsy();
+    question.enableOnElementRerenderedEvent();
+    expect(rcAnimationOptions.isAnimationEnabled()).toBeTruthy();
+    question["domNode"] = undefined as any;
+    expect(rcAnimationOptions.isAnimationEnabled()).toBeFalsy();
+    question["domNode"] = document.createElement("div");
+    expect(rcAnimationOptions.isAnimationEnabled()).toBeTruthy();
+    question.visible = false;
+    expect(rcAnimationOptions.isAnimationEnabled()).toBeFalsy();
+    question.visible = true;
+    expect(rcAnimationOptions.isAnimationEnabled()).toBeTruthy();
+    settings.animationEnabled = false;
+    expect(rcAnimationOptions.isAnimationEnabled()).toBeFalsy();
+    settings.animationEnabled = true;
+    expect(rcAnimationOptions.isAnimationEnabled()).toBeTruthy();
+
+    //test enterOptions
+    expect(rcAnimationOptions.getEnterOptions(question.unRankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-adding");
+    expect(ucAnimationOptions.getEnterOptions(question.rankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-adding");
+
+    expect(rcAnimationOptions.getEnterOptions(question.rankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-adding");
+    expect(ucAnimationOptions.getEnterOptions(question.unRankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-adding");
+
+    question.selectToRankAreasLayout = "vertical";
+
+    expect(rcAnimationOptions.getEnterOptions(question.unRankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-adding");
+    expect(ucAnimationOptions.getEnterOptions(question.rankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-adding");
+
+    expect(rcAnimationOptions.getEnterOptions(question.rankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-adding-empty");
+    expect(ucAnimationOptions.getEnterOptions(question.unRankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-adding-empty");
+
+    //test leave options
+    question.selectToRankAreasLayout = "horizontal";
+    expect(rcAnimationOptions.getLeaveOptions(question.unRankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-removing");
+    expect(ucAnimationOptions.getLeaveOptions(question.rankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-removing");
+
+    expect(rcAnimationOptions.getLeaveOptions(question.rankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-removing");
+    expect(ucAnimationOptions.getLeaveOptions(question.unRankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-removing");
+
+    question.selectToRankAreasLayout = "vertical";
+
+    expect(rcAnimationOptions.getLeaveOptions(question.unRankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-removing");
+    expect(ucAnimationOptions.getLeaveOptions(question.rankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-removing");
+
+    expect(rcAnimationOptions.getLeaveOptions(question.rankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-removing-empty");
+    expect(ucAnimationOptions.getLeaveOptions(question.unRankingChoices[0]).cssClass).toBe("sv-ranking-item--animate-item-removing-empty");
+
+    //test reorder options
+    question.value = ["a", "b"];
+    question.currentDropTarget = question.rankingChoices[0];
+
+    expect(rcAnimationOptions.getReorderOptions(question.rankingChoices[0], false).cssClass).toBe("");
+    expect(rcAnimationOptions.getReorderOptions(question.rankingChoices[0], true).cssClass).toBe("");
+
+    expect(rcAnimationOptions.getReorderOptions(question.rankingChoices[1], false).cssClass).toBe("sv-dragdrop-moveup");
+    expect(rcAnimationOptions.getReorderOptions(question.rankingChoices[1], true).cssClass).toBe("sv-dragdrop-movedown");
+
+    settings.animationEnabled = false;
+  });
+
+  test("Ranking: rankingDragHandleArea Setting ", () => {
+    let result;
+    let dragStartTargetNode;
+
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          choices: ["a", "b", "c"],
+        },
+      ],
+    });
+    var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
+    const iconHoverClass = rankingQuestion.cssClasses.itemIconHoverMod;
+
+    const savedRankingDragHandleArea = Settings.rankingDragHandleArea;
+    try {
+      Settings.rankingDragHandleArea = "icon"; // 1
+      dragStartTargetNode = document.createElement("div");
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(false);
+
+      dragStartTargetNode.classList.add(iconHoverClass);
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
+
+      Settings.rankingDragHandleArea = "entireItem"; // 2
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
+
+      dragStartTargetNode.classList.remove(iconHoverClass);
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
+
+      Settings.rankingDragHandleArea = "some"; // 3
+      result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
+      expect(result).toBe(true);
+    } finally {
+      Settings.rankingDragHandleArea = savedRankingDragHandleArea;
     }
-  } as any;
-  function preventDefault() { preventDefaultCalled++; }
 
-  q.handleKeydown(<any>{ key: "ArrowUp", preventDefault: preventDefault }, q.choices[1]);
-  assert.equal(upCalled, 1);
-  assert.equal(downCalled, 0);
-  assert.equal(preventDefaultCalled, 1);
+    dragStartTargetNode.remove();
+  });
+  test("Ranking: isItemSelected() returns always true for optimization", () => {
+    let result;
+    let dragStartTargetNode;
 
-  q.handleKeydown(<any>{ key: "ArrowDown", preventDefault: preventDefault }, q.choices[1]);
-  assert.equal(upCalled, 1);
-  assert.equal(downCalled, 1);
-  assert.equal(preventDefaultCalled, 2);
-
-  survey["_isDesignMode"] = true;
-  q.handleKeydown(<any>{ key: "ArrowUp", preventDefault: preventDefault }, q.choices[1]);
-  q.handleKeydown(<any>{ key: "ArrowDown", preventDefault: preventDefault }, q.choices[1]);
-  assert.equal(upCalled, 1);
-  assert.equal(downCalled, 1);
-  assert.equal(preventDefaultCalled, 2);
-});
-
-QUnit.test("Ranking: selectToRank key navigation with animation", function (assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q",
-        choices: ["a", "b", "c"],
-        selectToRankEnabled: true
-      },
-    ],
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          choices: ["a", "b", "c"],
+        },
+      ],
+    });
+    const rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect(rankingQuestion.isItemSelected(rankingQuestion.choices[0]), "#1").toBe(true);
+    rankingQuestion.value = ["b", "c", "a"];
+    expect(rankingQuestion.isItemSelected(rankingQuestion.choices[0]), "#2").toBe(true);
   });
 
-  const q = <QuestionRankingModel>survey.getAllQuestions()[0];
-  q["focusItem"] = () => {};
-  (window as any).event = { preventDefault: () => {} };
-
-  settings.animationEnabled = true;
-  q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[1]);
-  assert.deepEqual(q.unRankingChoices.map((item) => item.value), ["a", "c"]);
-  assert.deepEqual(q.rankingChoices.map((item) => item.value), ["b"]);
-
-  q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[0]);
-  assert.deepEqual(q.unRankingChoices.map((item) => item.value), ["c"]);
-  assert.deepEqual(q.rankingChoices.map((item) => item.value), ["b", "a"]);
-
-  q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[1]);
-  assert.deepEqual(q.unRankingChoices.map((item) => item.value), ["b", "c"]);
-  assert.deepEqual(q.rankingChoices.map((item) => item.value), ["a"]);
-
-  q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[0]);
-  assert.deepEqual(q.unRankingChoices.map((item) => item.value), ["a", "b", "c"]);
-  assert.deepEqual(q.rankingChoices.map((item) => item.value), []);
-
-  (window as any).event = undefined;
-  settings.animationEnabled = false;
-});
-
-QUnit.test("Ranking: check renderedRankingChoices are updated when rankingChoices changing", (assert) => {
-  const survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q",
-        choices: ["a", "b", "c"],
-      },
-    ],
+  test("Ranking: separateSpecialChoices ", () => {
+    const prop = "separateSpecialChoices";
+    expect(Serializer.findProperty("checkbox", prop).visible, "checkbox separateSpecialChoices is visible").toBeTruthy();
+    expect(Serializer.findProperty("ranking", prop).visible, "ranking separateSpecialChoices is invisible").toBeFalsy();
   });
-  const question = <QuestionRankingModel>survey.getAllQuestions()[0];
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), ["a", "b", "c"]);
-  question.value = ["b", "a", "c"];
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), ["b", "a", "c"]);
-  question.value = ["a", "c", "b"];
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), ["a", "c", "b"]);
-  question.value = undefined;
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), ["a", "b", "c"]);
-  question.rankingChoices.pop();
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), ["a", "b"]);
-  question.rankingChoices.push(new ItemValue("c"));
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), ["a", "b", "c"]);
-});
-
-QUnit.test("Ranking: check rendered rankingChoices and unRankingChoices are updated when rankingChoices and unRankingChoices changing", (assert) => {
-  const survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q",
-        choices: ["a", "b", "c"],
-        selectToRankEnabled: true
-      },
-    ],
+  test("Ranking: items visibleIf and value, Bug#5959", () => {
+    var survey = new SurveyModel({
+      elements: [
+        { type: "checkbox", name: "q1", choices: [1, 2] },
+        {
+          type: "ranking",
+          name: "q2",
+          choices: [
+            { value: "a", visibleIf: "{q1} contains 1" },
+            { value: "b", visibleIf: "{q1} contains 1" },
+            { value: "c", visibleIf: "{q1} contains 2" },
+            { value: "d", visibleIf: "{q1} contains 2" },
+          ]
+        }
+      ]
+    });
+    var q1 = survey.getQuestionByName("q1");
+    q1.value = [1, 2];
+    var q2 = <QuestionRankingModel>survey.getQuestionByName("q2");
+    q2.value = ["c", "d", "a", "b"];
+    q1.value = [1];
+    expect([...(q2.value)], "value is correct").toEqual([]);
+    expect(q2.rankingChoices.length, "2 items are shown").toBe(2);
   });
-  const question = <QuestionRankingModel>survey.getAllQuestions()[0];
-  assert.deepEqual(question.renderedUnRankingChoices.map(item => item.value), ["a", "b", "c"]);
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), []);
-  question.value = ["b", "c"];
-  assert.deepEqual(question.renderedUnRankingChoices.map(item => item.value), ["a"]);
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), ["b", "c"]);
-  question.value = ["c", "b"];
-  assert.deepEqual(question.renderedUnRankingChoices.map(item => item.value), ["a"]);
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), ["c", "b"]);
-  question.value = ["a"];
-  assert.deepEqual(question.renderedUnRankingChoices.map(item => item.value), ["b", "c"]);
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), ["a"]);
-  question.value = undefined;
-  assert.deepEqual(question.renderedUnRankingChoices.map(item => item.value), ["a", "b", "c"]);
-  assert.deepEqual(question.renderedRankingChoices.map(item => item.value), []);
-  question.unRankingChoices.pop();
-  assert.deepEqual(question.renderedUnRankingChoices.map(item => item.value), ["a", "b"]);
-  question.unRankingChoices.push(new ItemValue("c"));
-  assert.deepEqual(question.renderedUnRankingChoices.map(item => item.value), ["a", "b", "c"]);
-});
-
-QUnit.test("Ranking: test animation options", (assert) => {
-  const survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q",
-        choices: ["a", "b"],
-        selectToRankEnabled: true
-      },
-    ],
+  test("Ranking: strict compare, Bug#6644", () => {
+    var survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q1", choices: ["a", "b", "c"] },
+        { type: "text", name: "q2", visibleIf: "{q1} = ['b', 'c', 'a']"
+        }
+      ]
+    });
+    const q1 = survey.getQuestionByName("q1");
+    const q2 = survey.getQuestionByName("q2");
+    expect(q2.isVisible, "not visible initially").toBe(false);
+    q1.value = ["a", "b", "c"];
+    expect(q2.isVisible, "not visible #2").toBe(false);
+    q1.value = ["b", "c", "a"];
+    expect(q2.isVisible, "visible #3").toBe(true);
+    q1.value = ["a", "c", "b"];
+    expect(q2.isVisible, "not visible #3").toBe(false);
   });
-  const question = <QuestionRankingModel>survey.getAllQuestions()[0];
-  question.value = ["a"];
-  const rcAnimationOptions = question["getChoicesAnimationOptions"](true);
-  const ucAnimationOptions = question["getChoicesAnimationOptions"](false);
-
-  //test isAnimationEnabled
-  question["domNode"] = document.createElement("div");
-  settings.animationEnabled = true;
-  question.enableOnElementRerenderedEvent();
-  assert.ok(rcAnimationOptions.isAnimationEnabled());
-  question.disableOnElementRerenderedEvent();
-  assert.notOk(rcAnimationOptions.isAnimationEnabled());
-  question.enableOnElementRerenderedEvent();
-  assert.ok(rcAnimationOptions.isAnimationEnabled());
-  question["domNode"] = undefined as any;
-  assert.notOk(rcAnimationOptions.isAnimationEnabled());
-  question["domNode"] = document.createElement("div");
-  assert.ok(rcAnimationOptions.isAnimationEnabled());
-  question.visible = false;
-  assert.notOk(rcAnimationOptions.isAnimationEnabled());
-  question.visible = true;
-  assert.ok(rcAnimationOptions.isAnimationEnabled());
-  settings.animationEnabled = false;
-  assert.notOk(rcAnimationOptions.isAnimationEnabled());
-  settings.animationEnabled = true;
-  assert.ok(rcAnimationOptions.isAnimationEnabled());
-
-  //test enterOptions
-  assert.equal(rcAnimationOptions.getEnterOptions(question.unRankingChoices[0]).cssClass, "sv-ranking-item--animate-item-adding");
-  assert.equal(ucAnimationOptions.getEnterOptions(question.rankingChoices[0]).cssClass, "sv-ranking-item--animate-item-adding");
-
-  assert.equal(rcAnimationOptions.getEnterOptions(question.rankingChoices[0]).cssClass, "sv-ranking-item--animate-item-adding");
-  assert.equal(ucAnimationOptions.getEnterOptions(question.unRankingChoices[0]).cssClass, "sv-ranking-item--animate-item-adding");
-
-  question.selectToRankAreasLayout = "vertical";
-
-  assert.equal(rcAnimationOptions.getEnterOptions(question.unRankingChoices[0]).cssClass, "sv-ranking-item--animate-item-adding");
-  assert.equal(ucAnimationOptions.getEnterOptions(question.rankingChoices[0]).cssClass, "sv-ranking-item--animate-item-adding");
-
-  assert.equal(rcAnimationOptions.getEnterOptions(question.rankingChoices[0]).cssClass, "sv-ranking-item--animate-item-adding-empty");
-  assert.equal(ucAnimationOptions.getEnterOptions(question.unRankingChoices[0]).cssClass, "sv-ranking-item--animate-item-adding-empty");
-
-  //test leave options
-  question.selectToRankAreasLayout = "horizontal";
-  assert.equal(rcAnimationOptions.getLeaveOptions(question.unRankingChoices[0]).cssClass, "sv-ranking-item--animate-item-removing");
-  assert.equal(ucAnimationOptions.getLeaveOptions(question.rankingChoices[0]).cssClass, "sv-ranking-item--animate-item-removing");
-
-  assert.equal(rcAnimationOptions.getLeaveOptions(question.rankingChoices[0]).cssClass, "sv-ranking-item--animate-item-removing");
-  assert.equal(ucAnimationOptions.getLeaveOptions(question.unRankingChoices[0]).cssClass, "sv-ranking-item--animate-item-removing");
-
-  question.selectToRankAreasLayout = "vertical";
-
-  assert.equal(rcAnimationOptions.getLeaveOptions(question.unRankingChoices[0]).cssClass, "sv-ranking-item--animate-item-removing");
-  assert.equal(ucAnimationOptions.getLeaveOptions(question.rankingChoices[0]).cssClass, "sv-ranking-item--animate-item-removing");
-
-  assert.equal(rcAnimationOptions.getLeaveOptions(question.rankingChoices[0]).cssClass, "sv-ranking-item--animate-item-removing-empty");
-  assert.equal(ucAnimationOptions.getLeaveOptions(question.unRankingChoices[0]).cssClass, "sv-ranking-item--animate-item-removing-empty");
-
-  //test reorder options
-  question.value = ["a", "b"];
-  question.currentDropTarget = question.rankingChoices[0];
-
-  assert.equal(rcAnimationOptions.getReorderOptions(question.rankingChoices[0], false).cssClass, "");
-  assert.equal(rcAnimationOptions.getReorderOptions(question.rankingChoices[0], true).cssClass, "");
-
-  assert.equal(rcAnimationOptions.getReorderOptions(question.rankingChoices[1], false).cssClass, "sv-dragdrop-moveup");
-  assert.equal(rcAnimationOptions.getReorderOptions(question.rankingChoices[1], true).cssClass, "sv-dragdrop-movedown");
-
-  settings.animationEnabled = false;
-});
-
-QUnit.test("Ranking: rankingDragHandleArea Setting ", function(assert) {
-  let result;
-  let dragStartTargetNode;
-
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        choices: ["a", "b", "c"],
-      },
-    ],
+  test("Ranking: strict compare with not equal, Bug#7298", () => {
+    var survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q1", choices: ["a", "b", "c"] },
+        { type: "text", name: "q2", visibleIf: "{q1} != ['b', 'c', 'a']"
+        }
+      ]
+    });
+    const q1 = survey.getQuestionByName("q1");
+    const q2 = survey.getQuestionByName("q2");
+    expect(q2.isVisible, "visible initially").toBe(true);
+    q1.value = ["b", "c", "a"];
+    expect(q2.isVisible, "not visible #2").toBe(false);
+    q1.value = ["a", "c", "b"];
+    expect(q2.isVisible, "visible #3").toBe(true);
   });
-  var rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
-  const iconHoverClass = rankingQuestion.cssClasses.itemIconHoverMod;
 
-  Settings.rankingDragHandleArea = "icon"; // 1
-  dragStartTargetNode = document.createElement("div");
-  result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-  assert.equal(result, false);
+  test("Ranking: disabledItem", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          choices: [
+            "a",
+            {
+              "value": "b",
+              "enableIf": "False"
+            },
+            "c"
+          ]
+        }
+      ]
+    });
+    const rankingQuestion = survey.getQuestionByName("q1");
+    const disabledItem = rankingQuestion.choices[1];
 
-  dragStartTargetNode.classList.add(iconHoverClass);
-  result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-  assert.equal(result, true);
-
-  Settings.rankingDragHandleArea = "entireItem"; // 2
-  result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-  assert.equal(result, true);
-
-  dragStartTargetNode.classList.remove(iconHoverClass);
-  result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-  assert.equal(result, true);
-
-  Settings.rankingDragHandleArea = "some"; // 3
-  result = rankingQuestion["isDragStartNodeValid"](dragStartTargetNode);
-  assert.equal(result, true);
-
-  dragStartTargetNode.remove();
-});
-QUnit.test("Ranking: isItemSelected() returns always true for optimization", function(assert) {
-  let result;
-  let dragStartTargetNode;
-
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        choices: ["a", "b", "c"],
-      },
-    ],
+    expect(rankingQuestion.canStartDragDueItemEnabled(disabledItem), "can't start drag disabled item").toBe(false);
+    expect(rankingQuestion.getItemTabIndex(disabledItem), "can't move disabled item via keyboard").toBeUndefined();
   });
-  const rankingQuestion = <QuestionRankingModel>survey.getQuestionByName("q1");
-  assert.equal(rankingQuestion.isItemSelected(rankingQuestion.choices[0]), true, "#1");
-  rankingQuestion.value = ["b", "c", "a"];
-  assert.equal(rankingQuestion.isItemSelected(rankingQuestion.choices[0]), true, "#2");
-});
 
-QUnit.test("Ranking: separateSpecialChoices ", function (assert) {
-  const prop = "separateSpecialChoices";
-  assert.ok(Serializer.findProperty("checkbox", prop).visible, "checkbox separateSpecialChoices is visible");
-  assert.notOk(Serializer.findProperty("ranking", prop).visible, "ranking separateSpecialChoices is invisible");
-});
-QUnit.test("Ranking: items visibleIf and value, Bug#5959", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      { type: "checkbox", name: "q1", choices: [1, 2] },
-      {
-        type: "ranking",
-        name: "q2",
-        choices: [
-          { value: "a", visibleIf: "{q1} contains 1" },
-          { value: "b", visibleIf: "{q1} contains 1" },
-          { value: "c", visibleIf: "{q1} contains 2" },
-          { value: "d", visibleIf: "{q1} contains 2" },
-        ]
-      }
-    ]
-  });
-  var q1 = survey.getQuestionByName("q1");
-  q1.value = [1, 2];
-  var q2 = <QuestionRankingModel>survey.getQuestionByName("q2");
-  q2.value = ["c", "d", "a", "b"];
-  q1.value = [1];
-  assert.deepEqual(q2.value, [], "value is correct");
-  assert.equal(q2.rankingChoices.length, 2, "2 items are shown");
-});
-QUnit.test("Ranking: strict compare, Bug#6644", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      { type: "ranking", name: "q1", choices: ["a", "b", "c"] },
-      { type: "text", name: "q2", visibleIf: "{q1} = ['b', 'c', 'a']"
-      }
-    ]
-  });
-  const q1 = survey.getQuestionByName("q1");
-  const q2 = survey.getQuestionByName("q2");
-  assert.equal(q2.isVisible, false, "not visible initially");
-  q1.value = ["a", "b", "c"];
-  assert.equal(q2.isVisible, false, "not visible #2");
-  q1.value = ["b", "c", "a"];
-  assert.equal(q2.isVisible, true, "visible #3");
-  q1.value = ["a", "c", "b"];
-  assert.equal(q2.isVisible, false, "not visible #3");
-});
-QUnit.test("Ranking: strict compare with not equal, Bug#7298", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      { type: "ranking", name: "q1", choices: ["a", "b", "c"] },
-      { type: "text", name: "q2", visibleIf: "{q1} != ['b', 'c', 'a']"
-      }
-    ]
-  });
-  const q1 = survey.getQuestionByName("q1");
-  const q2 = survey.getQuestionByName("q2");
-  assert.equal(q2.isVisible, true, "visible initially");
-  q1.value = ["b", "c", "a"];
-  assert.equal(q2.isVisible, false, "not visible #2");
-  q1.value = ["a", "c", "b"];
-  assert.equal(q2.isVisible, true, "visible #3");
-});
+  test("Ranking: disabledItem with selectToRank and maxSelectedChoices", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          selectToRankEnabled: true,
+          choices: [
+            "a",
+            "b",
+            "c"
+          ],
+          maxSelectedChoices: 1,
+          defaultValue: ["a"]
+        }
+      ]
+    });
+    const rankingQuestion = survey.getQuestionByName("q1");
+    const rankedItem = rankingQuestion.rankingChoices[0];
 
-QUnit.test("Ranking: disabledItem", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        choices: [
-          "a",
-          {
-            "value": "b",
-            "enableIf": "False"
-          },
-          "c"
-        ]
-      }
-    ]
+    expect(rankingQuestion.canStartDragDueItemEnabled(rankedItem), "should be able to start drag rankedItem item for uranking action").toBe(true);
   });
-  const rankingQuestion = survey.getQuestionByName("q1");
-  const disabledItem = rankingQuestion.choices[1];
 
-  assert.equal(rankingQuestion.canStartDragDueItemEnabled(disabledItem), false, "can't start drag disabled item");
-  assert.equal(rankingQuestion.getItemTabIndex(disabledItem), undefined, "can't move disabled item via keyboard");
-});
+  // selectToRankEnabled
+  function createRankingQuestionModel(selectToRankEnabled = false, withDefaultValue = false) {
+    const json = {
+      "choices": [
+        "11",
+        "22",
+        "33"
+      ]
+    };
 
-QUnit.test("Ranking: disabledItem with selectToRank and maxSelectedChoices", function(assert) {
-  var survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        selectToRankEnabled: true,
-        choices: [
-          "a",
-          "b",
-          "c"
+    if (selectToRankEnabled) {
+      json["selectToRankEnabled"] = true;
+    }
+
+    if (withDefaultValue) {
+      json["defaultValue"] = ["33", "22"];
+    }
+
+    const model = new QuestionRankingModel("qr1");
+    model.fromJSON(json);
+    return model;
+  }
+
+  test("selectToRankEnabled : initial", () => {
+    const selectToRankEnabled = true;
+    const questionModel = createRankingQuestionModel(selectToRankEnabled);
+    expect(questionModel.unRankingChoices.length, "unRankingChoices count").toBe(3);
+    expect(questionModel.rankingChoices.length, "rankingChoices count").toBe(0);
+  });
+
+  test("selectToRankEnabled : defaultValue", () => {
+    const selectToRankEnabled = true;
+    const withDefaultValue = true;
+    const questionWithDefaultValueModel = createRankingQuestionModel(selectToRankEnabled, withDefaultValue);
+    expect(questionWithDefaultValueModel.unRankingChoices.length, "unRankingChoices count").toBe(1);
+    expect(questionWithDefaultValueModel.rankingChoices.length, "rankingChoices count").toBe(2);
+  });
+
+  test("selectToRankEnabled : checkMaxSelectedChoicesUnreached", () => {
+    const selectToRankEnabled = true;
+    const withDefaultValue = false;
+    const questionModel = createRankingQuestionModel(selectToRankEnabled, withDefaultValue);
+
+    expect(questionModel.checkMaxSelectedChoicesUnreached(), "without MaxSelectedChoices").toBe(true);
+
+    questionModel.maxSelectedChoices = 2;
+    questionModel.value = ["11", "22"];
+    expect(questionModel.checkMaxSelectedChoicesUnreached(), "MaxSelectedChoices limit reached").toBe(false);
+  });
+
+  test("selectToRankEnabled : checkMaxSelectedChoices and handleKeydownSelectToRank", () => {
+    const selectToRankEnabled = true;
+    const withDefaultValue = true;
+    const questionModel = createRankingQuestionModel(selectToRankEnabled, withDefaultValue);
+
+    questionModel.maxSelectedChoices = 2;
+    const fakeEvent:any = { key: " ", preventDefault: ()=>{} };
+    questionModel.handleKeydownSelectToRank(fakeEvent, questionModel.unRankingChoices[0], " ", false);
+
+    expect(questionModel.value.length, "can't add due to MaxSelectedChoices").toBe(2);
+
+    questionModel.handleKeydownSelectToRank(fakeEvent, questionModel.rankingChoices[0], " ", false);
+
+    expect(questionModel.value.length, "unrank with MaxSelectedChoices").toBe(1);
+  });
+
+  test("Ranking: renderedSelectToRankAreasLayout", () => {
+    const selectToRankEnabled = true;
+    const withDefaultValue = false;
+    const questionModel = createRankingQuestionModel(selectToRankEnabled, withDefaultValue);
+
+    expect(questionModel.selectToRankAreasLayout, "default").toBe("horizontal");
+    expect(questionModel.renderedSelectToRankAreasLayout, "default").toBe("horizontal");
+
+    questionModel.selectToRankAreasLayout = "vertical";
+    expect(questionModel.selectToRankAreasLayout, "set vertical").toBe("vertical");
+    expect(questionModel.renderedSelectToRankAreasLayout, "set vertical").toBe("vertical");
+
+    questionModel.isMobileMode = ()=>{ return true; }; // set mobile env
+
+    expect(questionModel.selectToRankAreasLayout, "set vertical").toBe("vertical");
+    expect(questionModel.renderedSelectToRankAreasLayout, "'vertical' by default on mobile").toBe("vertical");
+
+    questionModel.selectToRankAreasLayout = "horizontal";
+    expect(questionModel.selectToRankAreasLayout, "default").toBe("horizontal");
+    expect(questionModel.renderedSelectToRankAreasLayout, "'vertical' always on mobile").toBe("vertical");
+  });
+
+  test("Ranking: check SelectToRankEmptyRankedAreaText & SelectToRankEmptyUnrankedAreaText properties", () => {
+    let json: any = {
+      elements: [
+        {
+          "type": "ranking",
+          "name": "question1",
+          "selectToRankEmptyRankedAreaText": "empty ranked",
+          "selectToRankEmptyUnrankedAreaText": "empty unranked",
+          "choices": [
+            "Item 1",
+            "Item 2",
+            "Item 3"
+          ]
+        }
+      ],
+    };
+    let survey = new SurveyModel(json);
+    let question = <QuestionRankingModel>survey.getAllQuestions()[0];
+
+    const rankedProp = Serializer.getProperty("ranking", "selectToRankEmptyRankedAreaText");
+    const unrankedProp = Serializer.getProperty("ranking", "selectToRankEmptyUnrankedAreaText");
+
+    expect(rankedProp.isVisible("", question)).toBe(false);
+    expect(unrankedProp.isVisible("", question)).toBe(false);
+
+    question.selectToRankEnabled = true;
+    expect(rankedProp.isVisible("", question)).toBe(true);
+    expect(unrankedProp.isVisible("", question)).toBe(true);
+
+    expect(question.selectToRankEmptyRankedAreaText).toBe("empty ranked");
+    expect(question.selectToRankEmptyUnrankedAreaText).toBe("empty unranked");
+  });
+  test("Response is reset on changing questionsOnPageMode", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          choices: [1, 2, 3]
+        },
+      ],
+    });
+    survey.data = { q1: [3, 1, 2] };
+    survey.questionsOnPageMode = "singlePage";
+    const q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect([...(q1.value)], "#1").toEqual([3, 1, 2]);
+    expect([...(q1.renderedValue)], "#2").toEqual([3, 1, 2]);
+    expect(q1.rankingChoices[0].value, "#3").toEqual(3);
+    expect(q1.renderedRankingChoices[0].value, "#4").toEqual(3);
+  });
+  // EO selectToRankEnabled
+
+  test("Ranking: unranked choices are rendered when defaultValue contains a part of choices, Bug#7919", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          defaultValue: ["Item 3", "Item 2", "Item 1"],
+          choices: ["Item 1", "Item 2", "Item 3", "Item 4", "Item 5"]
+        },
+      ],
+    });
+    const q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect(q1.value, "the value contains all choices").toEqual(["Item 3", "Item 2", "Item 1", "Item 4", "Item 5"]);
+    expect(q1.rankingChoices.map(item => item.value), "ranked choices go first, then the rest")
+      .toEqual(["Item 3", "Item 2", "Item 1", "Item 4", "Item 5"]);
+    expect(q1.renderedRankingChoices.map(item => item.value), "renderedRankingChoices")
+      .toEqual(["Item 3", "Item 2", "Item 1", "Item 4", "Item 5"]);
+  });
+
+  test("Ranking: the new item is rendered in the design mode if defaultValue is set, Bug#7919", () => {
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    survey.fromJSON({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          defaultValue: ["Item 3", "Item 2", "Item 1"],
+          choices: ["Item 1", "Item 2", "Item 3"]
+        },
+      ],
+    });
+    const q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect(q1.visibleChoices.indexOf(q1.newItem), "the new item is visible").toBe(3);
+    expect(q1.rankingChoices.map(item => item.value), "the new item is rendered")
+      .toEqual(["Item 3", "Item 2", "Item 1", "newitem"]);
+
+    q1.choices.push(new ItemValue("Item 4"));
+    expect(q1.rankingChoices.map(item => item.value), "the added choice is rendered")
+      .toEqual(["Item 3", "Item 2", "Item 1", "Item 4", "newitem"]);
+    expect(q1.value, "the new item is not added into the value")
+      .toEqual(["Item 3", "Item 2", "Item 1", "Item 4"]);
+  });
+
+  test("Ranking: defaultValue is synchronized with choices in the design mode, Bug#7919", () => {
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    survey.fromJSON({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          defaultValue: ["Item 3", "Item 2", "Item 1"],
+          choices: ["Item 1", "Item 2", "Item 3", "Item 4", "Item 5"]
+        },
+      ],
+    });
+    const q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect(q1.defaultValue, "the defaultValue contains all choices on loading")
+      .toEqual(["Item 3", "Item 2", "Item 1", "Item 4", "Item 5"]);
+
+    q1.choices.push(new ItemValue("Item 6"));
+    expect(q1.defaultValue, "the added choice is in the defaultValue")
+      .toEqual(["Item 3", "Item 2", "Item 1", "Item 4", "Item 5", "Item 6"]);
+
+    q1.choices.splice(0, 1);
+    expect(q1.defaultValue, "the removed choice is deleted from the defaultValue")
+      .toEqual(["Item 3", "Item 2", "Item 4", "Item 5", "Item 6"]);
+  });
+
+  test("Ranking: defaultValue is not created in the design mode if it is empty, Bug#7919", () => {
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    survey.fromJSON({
+      elements: [
+        { type: "ranking", name: "q1", choices: ["Item 1", "Item 2", "Item 3"] },
+      ],
+    });
+    const q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q1.choices.push(new ItemValue("Item 4"));
+    expect(q1.defaultValue).toBeFalsy();
+    expect(survey.toJSON().pages[0].elements[0].defaultValue).toBeFalsy();
+  });
+
+  test("Ranking: defaultValue is not changed at run-time, Bug#7919", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          defaultValue: ["Item 3", "Item 2", "Item 1"],
+          choices: ["Item 1", "Item 2", "Item 3", "Item 4", "Item 5"]
+        },
+      ],
+    });
+    const q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
+    expect(q1.defaultValue, "the defaultValue is untouched").toEqual(["Item 3", "Item 2", "Item 1"]);
+    expect(survey.data, "the value contains all choices")
+      .toEqual({ q1: ["Item 3", "Item 2", "Item 1", "Item 4", "Item 5"] });
+  });
+
+  test("Ranking: defaultValue is not synchronized if selectToRankEnabled, Bug#7919", () => {
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    survey.fromJSON({
+      elements: [
+        {
+          type: "ranking",
+          name: "q1",
+          selectToRankEnabled: true,
+          defaultValue: ["Item 3"],
+          choices: ["Item 1", "Item 2", "Item 3"]
+        },
+      ],
+    });
+    const q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q1.choices.push(new ItemValue("Item 4"));
+    expect(q1.defaultValue).toEqual(["Item 3"]);
+    expect(q1.rankingChoices.map(item => item.value)).toEqual(["Item 3"]);
+  });
+
+  test("Ranking Question: reordering does not auto-advance, Enter does", () => {
+    const prevDelay = settings.autoAdvanceDelay;
+    settings.autoAdvanceDelay = 0;
+    try {
+      const survey = new SurveyModel({
+        autoAdvanceEnabled: true,
+        pages: [
+          { elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"] }] },
+          { elements: [{ type: "text", name: "q2" }] },
         ],
-        maxSelectedChoices: 1,
-        defaultValue: ["a"]
-      }
-    ]
+      });
+      const question = <QuestionRankingModel>survey.getQuestionByName("q1");
+      question["focusItem"] = () => {};
+      question.handleKeydown(<any>{ key: "ArrowDown", preventDefault: () => {} }, question.choices[0]);
+      expect(survey.currentPageNo, "ArrowDown does not auto-advance").toBe(0);
+      question.handleKeydown(<any>{ key: "ArrowUp", preventDefault: () => {} }, question.choices[0]);
+      expect(survey.currentPageNo, "ArrowUp does not auto-advance").toBe(0);
+
+      question.setValue();
+      expect(survey.currentPageNo, "Drag-and-drop drop does not auto-advance").toBe(0);
+
+      let prevented = false;
+      question.handleKeydown(<any>{
+        key: "Enter",
+        keyCode: 13,
+        preventDefault: () => { prevented = true; }
+      }, question.choices[0]);
+      expect(prevented, "Enter is prevented when auto-advancing").toBe(true);
+      expect(survey.currentPageNo, "Enter confirms the order and auto-advances").toBe(1);
+    } finally {
+      settings.autoAdvanceDelay = prevDelay;
+    }
   });
-  const rankingQuestion = survey.getQuestionByName("q1");
-  const rankedItem = rankingQuestion.rankingChoices[0];
 
-  assert.equal(
-    rankingQuestion.canStartDragDueItemEnabled(rankedItem),
-    true,
-    "should be able to start drag rankedItem item for uranking action"
-  );
-});
+  test("Ranking Question: selectToRank Space does not auto-advance, Enter does", () => {
+    const prevDelay = settings.autoAdvanceDelay;
+    settings.autoAdvanceDelay = 0;
+    try {
+      const survey = new SurveyModel({
+        autoAdvanceEnabled: true,
+        pages: [
+          { elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"], selectToRankEnabled: true }] },
+          { elements: [{ type: "text", name: "q2" }] },
+        ],
+      });
+      const question = <QuestionRankingModel>survey.getQuestionByName("q1");
+      question["focusItem"] = () => {};
+      question.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, question.choices[1]);
+      expect(question.rankingChoices.map((item) => item.value)).toEqual(["b"]);
+      expect(survey.currentPageNo, "Space does not auto-advance").toBe(0);
 
-// selectToRankEnabled
-function createRankingQuestionModel(selectToRankEnabled = false, withDefaultValue = false) {
-  const json = {
-    "choices": [
-      "11",
-      "22",
-      "33"
-    ]
-  };
-
-  if (selectToRankEnabled) {
-    json["selectToRankEnabled"] = true;
-  }
-
-  if (withDefaultValue) {
-    json["defaultValue"] = ["33", "22"];
-  }
-
-  const model = new QuestionRankingModel("qr1");
-  model.fromJSON(json);
-  return model;
-}
-
-QUnit.test("selectToRankEnabled : initial", function (assert) {
-  const selectToRankEnabled = true;
-  const questionModel = createRankingQuestionModel(selectToRankEnabled);
-  assert.equal(questionModel.unRankingChoices.length, 3, "unRankingChoices count");
-  assert.equal(questionModel.rankingChoices.length, 0, "rankingChoices count");
-});
-
-QUnit.test("selectToRankEnabled : defaultValue", function (assert) {
-  const selectToRankEnabled = true;
-  const withDefaultValue = true;
-  const questionWithDefaultValueModel = createRankingQuestionModel(selectToRankEnabled, withDefaultValue);
-  assert.equal(questionWithDefaultValueModel.unRankingChoices.length, 1, "unRankingChoices count");
-  assert.equal(questionWithDefaultValueModel.rankingChoices.length, 2, "rankingChoices count");
-});
-
-QUnit.test("selectToRankEnabled : checkMaxSelectedChoicesUnreached", function (assert) {
-  const selectToRankEnabled = true;
-  const withDefaultValue = false;
-  const questionModel = createRankingQuestionModel(selectToRankEnabled, withDefaultValue);
-
-  assert.equal(questionModel.checkMaxSelectedChoicesUnreached(), true, "without MaxSelectedChoices");
-
-  questionModel.maxSelectedChoices = 2;
-  questionModel.value = ["11", "22"];
-  assert.equal(questionModel.checkMaxSelectedChoicesUnreached(), false, "MaxSelectedChoices limit reached");
-});
-
-QUnit.test("selectToRankEnabled : checkMaxSelectedChoices and handleKeydownSelectToRank", function (assert) {
-  const selectToRankEnabled = true;
-  const withDefaultValue = true;
-  const questionModel = createRankingQuestionModel(selectToRankEnabled, withDefaultValue);
-
-  questionModel.maxSelectedChoices = 2;
-  const fakeEvent:any = { key: " ", preventDefault: ()=>{} };
-  questionModel.handleKeydownSelectToRank(fakeEvent, questionModel.unRankingChoices[0], " ", false);
-
-  assert.equal(questionModel.value.length, 2, "can't add due to MaxSelectedChoices");
-
-  questionModel.handleKeydownSelectToRank(fakeEvent, questionModel.rankingChoices[0], " ", false);
-
-  assert.equal(questionModel.value.length, 1, "unrank with MaxSelectedChoices");
-});
-
-QUnit.test("Ranking: renderedSelectToRankAreasLayout", function (assert) {
-  const selectToRankEnabled = true;
-  const withDefaultValue = false;
-  const questionModel = createRankingQuestionModel(selectToRankEnabled, withDefaultValue);
-
-  assert.equal(questionModel.selectToRankAreasLayout, "horizontal", "default");
-  assert.equal(questionModel.renderedSelectToRankAreasLayout, "horizontal", "default");
-
-  questionModel.selectToRankAreasLayout = "vertical";
-  assert.equal(questionModel.selectToRankAreasLayout, "vertical", "set vertical");
-  assert.equal(questionModel.renderedSelectToRankAreasLayout, "vertical", "set vertical");
-
-  questionModel.isMobileMode = ()=>{ return true; }; // set mobile env
-
-  assert.equal(questionModel.selectToRankAreasLayout, "vertical", "set vertical");
-  assert.equal(questionModel.renderedSelectToRankAreasLayout, "vertical", "'vertical' by default on mobile");
-
-  questionModel.selectToRankAreasLayout = "horizontal";
-  assert.equal(questionModel.selectToRankAreasLayout, "horizontal", "default");
-  assert.equal(questionModel.renderedSelectToRankAreasLayout, "vertical", "'vertical' always on mobile");
-});
-
-QUnit.test("Ranking: check SelectToRankEmptyRankedAreaText & SelectToRankEmptyUnrankedAreaText properties", (assert) => {
-  let json: any = {
-    questions: [
-      {
-        "type": "ranking",
-        "name": "question1",
-        "selectToRankEmptyRankedAreaText": "empty ranked",
-        "selectToRankEmptyUnrankedAreaText": "empty unranked",
-        "choices": [
-          "Item 1",
-          "Item 2",
-          "Item 3"
-        ]
-      }
-    ],
-  };
-  let survey = new SurveyModel(json);
-  let question = <QuestionRankingModel>survey.getAllQuestions()[0];
-
-  const rankedProp = Serializer.getProperty("ranking", "selectToRankEmptyRankedAreaText");
-  const unrankedProp = Serializer.getProperty("ranking", "selectToRankEmptyUnrankedAreaText");
-
-  assert.equal(rankedProp.isVisible("", question), false);
-  assert.equal(unrankedProp.isVisible("", question), false);
-
-  question.selectToRankEnabled = true;
-  assert.equal(rankedProp.isVisible("", question), true);
-  assert.equal(unrankedProp.isVisible("", question), true);
-
-  assert.equal(question.selectToRankEmptyRankedAreaText, "empty ranked");
-  assert.equal(question.selectToRankEmptyUnrankedAreaText, "empty unranked");
-});
-QUnit.test("Response is reset on changing questionsOnPageMode", (assert) => {
-  const survey = new SurveyModel({
-    elements: [
-      {
-        type: "ranking",
-        name: "q1",
-        choices: [1, 2, 3]
-      },
-    ],
+      question.handleKeydown(<any>{ key: "Enter", keyCode: 13, preventDefault: () => {} }, question.choices[1]);
+      expect(survey.currentPageNo, "Enter confirms the ranked items and auto-advances").toBe(1);
+    } finally {
+      settings.autoAdvanceDelay = prevDelay;
+    }
   });
-  survey.data = { q1: [3, 1, 2] };
-  survey.questionsOnPageMode = "singlePage";
-  const q1 = <QuestionRankingModel>survey.getQuestionByName("q1");
-  assert.deepEqual(q1.value, [3, 1, 2], "#1");
-  assert.deepEqual(q1.renderedValue, [3, 1, 2], "#2");
-  assert.deepEqual(q1.rankingChoices[0].value, 3, "#3");
-  assert.deepEqual(q1.renderedRankingChoices[0].value, 3, "#4");
+
+  test("Ranking Question: Enter does not auto-advance when empty, read-only, or autoAdvanceEnabled is false", () => {
+    const prevDelay = settings.autoAdvanceDelay;
+    settings.autoAdvanceDelay = 0;
+    try {
+      const createSurvey = (autoAdvanceEnabled?: boolean) => new SurveyModel({
+        autoAdvanceEnabled,
+        pages: [
+          { elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"] }] },
+          { elements: [{ type: "text", name: "q2" }] },
+        ],
+      });
+      const pressEnter = (question: QuestionRankingModel) => {
+        question.handleKeydown(<any>{ key: "Enter", keyCode: 13, preventDefault: () => {} }, question.choices[0]);
+      };
+
+      const emptySurvey = createSurvey(true);
+      pressEnter(<QuestionRankingModel>emptySurvey.getQuestionByName("q1"));
+      expect(emptySurvey.currentPageNo, "Unchanged order stays on the page").toBe(0);
+
+      const readOnlySurvey = createSurvey(true);
+      const readOnlyQuestion = <QuestionRankingModel>readOnlySurvey.getQuestionByName("q1");
+      readOnlyQuestion.value = ["c", "b", "a"];
+      readOnlyQuestion.readOnly = true;
+      pressEnter(readOnlyQuestion);
+      expect(readOnlySurvey.currentPageNo, "Read-only stays on the page").toBe(0);
+
+      const disabledSurvey = createSurvey(false);
+      const disabledQuestion = <QuestionRankingModel>disabledSurvey.getQuestionByName("q1");
+      disabledQuestion.value = ["c", "b", "a"];
+      pressEnter(disabledQuestion);
+      expect(disabledSurvey.currentPageNo, "autoAdvanceEnabled false stays on the page").toBe(0);
+    } finally {
+      settings.autoAdvanceDelay = prevDelay;
+    }
+  });
+
+  test("Ranking Question: Enter with keyCode 13 and no key auto-advances", () => {
+    const prevDelay = settings.autoAdvanceDelay;
+    settings.autoAdvanceDelay = 0;
+    try {
+      const survey = new SurveyModel({
+        autoAdvanceEnabled: true,
+        pages: [
+          { elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"] }] },
+          { elements: [{ type: "text", name: "q2" }] },
+        ],
+      });
+      const question = <QuestionRankingModel>survey.getQuestionByName("q1");
+      question["focusItem"] = () => {};
+      question.handleKeydown(<any>{ key: "ArrowDown", preventDefault: () => {} }, question.choices[0]);
+      let prevented = false;
+      question.handleKeydown(<any>{ keyCode: 13, preventDefault: () => { prevented = true; } }, question.choices[0]);
+      expect(prevented, "Enter is prevented when auto-advancing").toBe(true);
+      expect(survey.currentPageNo, "keyCode 13 confirms the order and auto-advances").toBe(1);
+    } finally {
+      settings.autoAdvanceDelay = prevDelay;
+    }
+  });
+
+  test("Ranking: selectToRank refreshes unRankingChoices when survey.randomSeed changes, #12286", () => {
+    const survey = new SurveyModel({
+      elements: [
+        {
+          type: "ranking",
+          name: "q",
+          choices: ["a", "b", "c", "d", "e", "f"],
+          choicesOrder: "random",
+          selectToRankEnabled: true
+        },
+      ],
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q");
+    survey.randomSeed = 4;
+    const visible = q.visibleChoices.map((item) => item.value);
+    expect(q.unRankingChoices.map((item) => item.value), "unranked list follows the new random order").toEqual(visible);
+
+    q["focusItem"] = () => {};
+    (window as any).event = { preventDefault: () => {} };
+    q.handleKeydown(<any>{ key: " ", preventDefault: () => {} }, q.choices[0]);
+    expect(q.unRankingChoices.map((item) => item.value), "order is kept after the first rank").toEqual(visible.filter((v) => v !== "a"));
+    (window as any).event = undefined;
+  });
+
+  test("Ranking: rankingChoices follows visibleChoices when survey.randomSeed changes, #12286", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", choices: ["a", "b", "c", "d", "e", "f"], choicesOrder: "random" },
+      ],
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q");
+    survey.randomSeed = 4;
+    expect(q.rankingChoices.map((item) => item.value), "ranking list follows the new random order").toEqual(q.visibleChoices.map((item) => item.value));
+  });
+
+  test("Ranking: survey.randomSeed change keeps the order of an existing value, #12286", () => {
+    const ranked = ["f", "e", "d", "c", "b", "a"];
+    const createQuestion = (json: any): { survey: SurveyModel, q: QuestionRankingModel } => {
+      const survey = new SurveyModel({
+        elements: [{ type: "ranking", name: "q", choices: ["a", "b", "c", "d", "e", "f"], choicesOrder: "random", ...json }],
+      });
+      return { survey, q: <QuestionRankingModel>survey.getQuestionByName("q") };
+    };
+    const checkOrder = (q: QuestionRankingModel, reason: string) => {
+      expect(q.visibleChoices.map((item) => item.value), reason + ": the seed shuffles visibleChoices").not.toEqual(ranked);
+      expect(q.value, reason + ": value").toEqual(ranked);
+      expect(q.rankingChoices.map((item) => item.value), reason + ": rankingChoices").toEqual(ranked);
+    };
+
+    let res = createQuestion({ defaultValue: ranked });
+    res.survey.randomSeed = 4;
+    checkOrder(res.q, "defaultValue");
+
+    res = createQuestion({});
+    res.survey.data = { q: ranked };
+    res.survey.randomSeed = 4;
+    checkOrder(res.q, "survey.data before the seed");
+
+    res = createQuestion({});
+    res.survey.randomSeed = 4;
+    res.survey.data = { q: ranked };
+    checkOrder(res.q, "survey.data after the seed");
+
+    res = createQuestion({});
+    res.q.value = ranked;
+    res.survey.randomSeed = 4;
+    checkOrder(res.q, "value ranked by the user");
+  });
+
+  test("Ranking: selectToRank keeps ranked items when survey.randomSeed changes, #12286", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", choices: ["a", "b", "c", "d", "e", "f"], choicesOrder: "random", selectToRankEnabled: true },
+      ],
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q");
+    q.value = ["c", "a"];
+    survey.randomSeed = 4;
+    expect(q.value, "value").toEqual(["c", "a"]);
+    expect(q.rankingChoices.map((item) => item.value), "rankingChoices").toEqual(["c", "a"]);
+    expect(q.unRankingChoices.map((item) => item.value), "unRankingChoices").toEqual(q.visibleChoices.map((item) => item.value).filter((v) => v !== "c" && v !== "a"));
+  });
+
+  test("A11Y", () => {
+    expect(new QuestionRankingModel("q1").ariaRole, "aria-role").toEqual("group");
+  });
+
+  test.each(["data", "merge"])("Ranking with choicesFromQuestion keeps a loaded value when it is listed before its source, %s", (mode) => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q2", choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+        { type: "checkbox", name: "q1", choices: ["a", "b", "c"] }
+      ]
+    });
+    const data = { q1: ["a", "b"], q2: ["b", "a"] };
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+    expect(survey.data).toEqual({ q1: ["a", "b"], q2: ["b", "a"] });
+  });
+
+  test.each(["data", "merge"])("Ranking with choicesFromQuestion drops unknown loaded items before the conditions run, %s", (mode) => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "checkbox", name: "q1", choices: ["a", "b", "c"] },
+        { type: "ranking", name: "q2", choicesFromQuestion: "q1", choicesFromQuestionMode: "selected" },
+        { type: "expression", name: "e", expression: "{q2.length}" }
+      ]
+    });
+    const log: Array<string> = [];
+    survey.onValueChanged.add((_, options) => { log.push(options.name + "=" + JSON.stringify(options.value)); });
+    const data = { q1: ["a", "b"], q2: ["c", "b", "a"] };
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+    // The bulk notify runs before the conditions pass, so a ranking's dropped items never reach an expression
+    expect(survey.getQuestionByName("q2").value).toEqual(["b", "a"]);
+    expect(survey.getValue("e")).toBe(2);
+    expect(log.filter((item) => item.indexOf("e=") === 0)).toEqual(["e=2"]);
+  });
 });
-// EO selectToRankEnabled

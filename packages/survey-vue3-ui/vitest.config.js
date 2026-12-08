@@ -6,6 +6,7 @@ import { fileURLToPath, URL } from "node:url";
 export default defineConfig({
   plugins: [vue()],
   test: {
+    include: ["tests/**/*.spec.{ts,tsx}"],
     setupFiles: ["./vitest.setup.ts"],
     environment: "jsdom",
     deps: {
@@ -13,11 +14,9 @@ export default defineConfig({
     },
   },
   resolve: {
+    dedupe: ["survey-core"],
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
-      "survey-core": fileURLToPath(
-        new URL("./node_modules/survey-core", import.meta.url)
-      ),
     },
   },
 });

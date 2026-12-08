@@ -1,33 +1,35 @@
-import { AfterViewInit, Component, ElementRef, Input, ViewChild, ViewContainerRef } from "@angular/core";
+import { Component, ElementRef, Input, ViewChild, ViewContainerRef } from "@angular/core";
 import { BaseAngular } from "../../base-angular";
 import { AngularComponentFactory } from "../../component-factory";
 import { Action } from "survey-core";
+import { SurveyBaseProviders } from "../../component-depth";
 
 @Component({
+  providers: SurveyBaseProviders,
   selector: "sv-ng-action",
   templateUrl: "./action.component.html",
   styles: [":host { display: none; }"],
 })
-export class ActionComponent extends BaseAngular implements AfterViewInit {
+export class ActionComponent extends BaseAngular {
   @Input() model!: Action;
   @ViewChild("container") containerRef!: ElementRef<HTMLElement>;
   getModel() {
     return this.model;
   }
   public get id() {
-    return this.model.id || '';
+    return this.model.renderedId;
   }
   public override ngOnDestroy(): void {
     super.ngOnDestroy();
     this.model.updateModeCallback = undefined as any;
   }
-  public ngAfterViewInit(): void {
+  protected override afterViewInit(): void {
     this.model.updateModeCallback = (mode, callback) => {
       this.model.mode = mode;
       queueMicrotask(() => {
-        callback(mode, this.containerRef?.nativeElement)
+        callback(mode, this.containerRef?.nativeElement);
       });
-    }
+    };
     this.model.afterRender();
   }
 }

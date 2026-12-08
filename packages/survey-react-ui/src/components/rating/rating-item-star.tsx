@@ -1,18 +1,20 @@
-import React from "react";
+import * as React from "react";
 import { QuestionRatingModel, RenderedRatingItem } from "survey-core";
 import { ReactElementFactory } from "../../element-factory";
 import { SurveyElementBase } from "../../reactquestion_element";
-import { attachKey2click } from "../../reactSurvey";
+import { attachKey2click } from "../../attach-key2click";
 import { SvgIcon } from "../svg-icon/svg-icon";
 import { IRatingItemProps, RatingItemBase } from "./rating-item";
 
 export class RatingItemStar extends RatingItemBase {
-  render(): React.JSX.Element | null {
+  protected renderElement(): React.JSX.Element | null {
     return (
-      <label onMouseDown={this.handleOnMouseDown}
-        className={this.question.getItemClass(this.item.itemValue)}
+      <label
+        className={this.item.className}
+        onMouseDown={this.handleOnMouseDown}
         onMouseOver={e => this.question.onItemMouseIn(this.item)}
         onMouseOut={e => this.question.onItemMouseOut(this.item)}
+        title={this.item.text}
       >
         <input
           type="radio"
@@ -22,25 +24,21 @@ export class RatingItemStar extends RatingItemBase {
           value={this.item.value}
           disabled={this.question.isDisabledAttr}
           readOnly={this.question.isReadOnlyAttr}
+          tabIndex={this.question.itemTabIndex}
           checked={this.question.value == this.item.value}
           onClick={this.props.handleOnClick}
           onChange={() => { }}
-          aria-required={this.question.ariaRequired}
           aria-label={this.question.ariaLabel}
-          aria-invalid={this.question.ariaInvalid}
-          aria-errormessage={this.question.ariaErrormessage}
         />
         <SvgIcon
           className={"sv-star"}
           size={"auto"}
           iconName={this.question.itemStarIcon}
-          title={this.item.text}
         ></SvgIcon>
         <SvgIcon
           className={"sv-star-2"}
           size={"auto"}
           iconName={this.question.itemStarIconAlt}
-          title={this.item.text}
         ></SvgIcon>
       </label>
     );

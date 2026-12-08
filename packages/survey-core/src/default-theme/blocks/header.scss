@@ -1,30 +1,30 @@
 @use "../variables.scss" as *;
-@use "../mixins.scss" as mixins;
+@use "../typography-mixins.scss" as *;
 
 .sv-header {
   position: relative;
-  background-color: $header-backcolor;
+  background-color: var(--sjs2-color-component-survey-header-default-bg);
 }
 
 .sv-header__overlap {
-  padding-bottom: calcSize(8);
+  padding-bottom: var(--sjs2-spacing-x800);
   box-sizing: content-box;
-  &~div {
+
+  & ~ div {
     .sd-body,
     .sv-body {
-      margin-top: calcSize(-14);
+      margin-top: calc(var(--sjs2-base-unit-spacing) * -14);
     }
   }
 }
 
 .sd-root-modern--mobile .sv-header__overlap {
-  padding-bottom: calcSize(2);
+  padding-bottom: var(--sjs2-spacing-x200);
 
-  &~div {
-
+  & ~ div {
     .sd-body,
     .sv-body {
-      margin-top: calcSize(-5);
+      margin-top: var(--sjs2-spacing-negative-x700);
     }
   }
 }
@@ -33,8 +33,7 @@
   margin-bottom: 0;
   padding-bottom: 0;
 
-  &~div {
-
+  & ~ div {
     .sd-body,
     .sv-body {
       margin-top: 0;
@@ -43,27 +42,55 @@
 }
 
 .sv-header__without-background {
-
   .sv-header--mobile,
   .sv-header__content {
-    padding-bottom: 0;
+    padding-bottom: var(--sjs2-layout-component-survey-header-padding-bottom);
+  }
+}
+
+.sd-body {
+  .sv-header__content {
+    padding-top: 0;
+    padding-bottom: var(--sjs2-spacing-x500);
   }
 }
 
 .sv-header__content {
-  padding: calcSize(5);
+  padding-top: calc(var(--sjs2-layout-component-survey-header-padding-top) + var(--sjs2-layout-component-survey-box-padding-top)); 
+  padding-bottom: var(--sjs2-spacing-x500); 
+  padding-inline: var(--sjs2-layout-component-survey-header-padding-horizontal);
   box-sizing: border-box;
   height: 100%;
   position: relative;
   display: grid;
-  gap: 0;
   // grid-auto-rows: min-content;
-  grid-auto-columns: 1fr 1fr 1fr;
-  grid-auto-rows: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr 1fr;
+  --sd-header-column-gap: var(--sjs2-spacing-x600);
+  row-gap: var(--sjs2-spacing-x150);
+  column-gap: var(--sd-header-column-gap);
+}
+
+.sv-header--height-auto {
+  .sv-header__content {
+    grid-template-rows: auto;
+    height: auto;
+  }
+
+  .sv-header__cell:not(.sv-header__cell--empty) .sv-header__cell-content {
+    position: relative;
+    min-height: 100%;
+    min-width: 100%;
+  }
+
+  .sv-header__cell--right .sv-header__cell-content {
+    left: 100%;
+    transform: translateX(-100%);
+  }
 }
 
 .sv-header__content--static {
-  max-width: calcSize(90);
+  max-width: calc(var(--sjs2-base-unit-size) * 90);
   margin-left: auto;
   margin-right: auto;
 }
@@ -92,6 +119,8 @@
   flex-direction: column;
   position: absolute;
   width: max-content;
+  max-width: 300%;
+  // height: max-content;
   top: 0;
   bottom: 0;
 }
@@ -126,26 +155,28 @@
 
 .sv-header__title {
   display: flex;
+  padding-block: var(--sjs2-layout-component-survey-title-padding-vertical);
+  padding-inline: var(--sjs2-layout-component-survey-title-padding-horizontal);
 }
 
 .sv-header__title .sd-title {
-  @include mixins.header_title;
-  color: $font-headertitle-color;
-  font-family: $font-headertitle-family;
-  font-weight: $font-headertitle-weight;
+  @include sjs2--typography--component--header--title;
   margin: 0;
 }
 
-.sv-header__logo~.sv-header__title {
-  margin-top: calcSize(3);
+.sv-header__logo ~ .sv-header__title {
+  margin-top: var(--sjs2-spacing-x300);
 }
 
-.sv-header__logo~.sv-header__description {
-  margin-top: calcSize(3);
+.sv-header__logo ~ .sv-header__description {
+  margin-top: var(--sjs2-spacing-x300);
 }
 
-.sv-header__title~.sv-header__description {
-  margin-top: calcSize(1);
+.sv-header__title ~ .sv-header__description {
+  margin-top: var(--sjs2-layout-component-survey-header-gap-vertical);
+  padding-top: var(--sjs2-layout-component-survey-description-padding-top);
+  padding-bottom: var(--sjs2-layout-component-survey-description-padding-bottom);
+  padding-inline: var(--sjs2-layout-component-survey-description-padding-horizontal);
 }
 
 .sv-header__description {
@@ -153,10 +184,7 @@
 }
 
 .sv-header__description .sd-description {
-  @include mixins.header_description;
-  color: $font-headerdescription-color;
-  font-family: $font-headerdescription-family;
-  font-weight: $font-headerdescription-weight;
+  @include sjs2--typography--component--header--description;
   margin: 0;
 }
 
@@ -165,23 +193,11 @@
 }
 
 .sv-header--mobile {
-  padding: calcSize(3);
+  padding: var(--sjs2-spacing-x300);
   position: relative;
   z-index: 1;
 
   .sv-header__logo img {
     max-width: 100%;
-  }
-}
-
-.sv-header__background-color--none,
-.sv-header__background-color--custom {
-  .sv-header__title .sd-title {
-    color: $font-pagetitle-color;
-  }
-
-  .sv-header__description .sd-description {
-    @include mixins.header_description;
-    color: $font-pagedescription-color;
   }
 }

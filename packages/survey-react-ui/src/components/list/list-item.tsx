@@ -1,8 +1,8 @@
-import React from "react";
+import * as React from "react";
 import { ListModel } from "survey-core";
 import { ReactElementFactory } from "../../element-factory";
 import { SurveyElementBase } from "../../reactquestion_element";
-import { attachKey2click } from "../../reactSurvey";
+import { attachKey2click } from "../../attach-key2click";
 
 interface IListItemProps {
   model: ListModel;
@@ -10,6 +10,13 @@ interface IListItemProps {
 }
 
 export class ListItem extends SurveyElementBase<IListItemProps, any> {
+  private elementRef: React.RefObject<HTMLDivElement>;
+
+  constructor(props: any) {
+    super(props);
+    this.elementRef = React.createRef();
+  }
+
   get model(): ListModel {
     return this.props.model;
   }
@@ -22,13 +29,22 @@ export class ListItem extends SurveyElementBase<IListItemProps, any> {
   getStateElement() {
     return this.item;
   }
-  render(): React.JSX.Element | null {
+  protected renderElement(): React.JSX.Element | null {
     if (!this.item) return null;
     const className = this.model.getItemClass(this.item);
     const itemContent = this.item.component || this.model.itemComponent;
-    const newElement = ReactElementFactory.Instance.createElement(itemContent, { item: this.item, key: this.item.id, model: this.model });
+    const itemData = this.item.data;
+    const newElement = ReactElementFactory.Instance.createElement(itemContent, {
+      item: this.item,
+      key: this.item.id,
+      model: this.model,
+      itemData,
+      survey: itemData?.survey,
+      page: itemData?.page
+    });
     const contentWrap =
       <div
+        ref={this.elementRef}
         style={this.model.getItemStyle(this.item) as any}
         className={this.model.cssClasses.itemBody}
         title={this.item.getTooltip()}
@@ -45,10 +61,11 @@ export class ListItem extends SurveyElementBase<IListItemProps, any> {
     return attachKey2click(
       <li
         className={className}
-        role="option"
+        role={this.model.listItemRole}
         style={style as any}
         id={this.item.elementId}
-        aria-selected={this.model.isItemSelected(this.item)}
+        aria-selected={this.model.getA11yItemAriaSelected(this.item)}
+        aria-checked={this.model.getA11yItemAriaChecked(this.item)}
         onClick={(event: any) => {
           this.model.onItemClick(this.item);
           event.stopPropagation();
@@ -62,7 +79,7 @@ export class ListItem extends SurveyElementBase<IListItemProps, any> {
   componentDidMount() {
     super.componentDidMount();
 
-    this.model.onLastItemRended(this.item);
+    this.model.onItemRended(this.item, this.elementRef?.current);
   }
 }
 

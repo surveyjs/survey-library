@@ -1,10 +1,8 @@
 import { Serializer } from "./jsonobject";
+import { singleChoiceKeyboardHints, IKeyboardHintData } from "./keyboard-hints";
 import { QuestionFactory } from "./questionfactory";
-import { QuestionCheckboxBase } from "./question_baseselect";
+import { ChoiceItem, QuestionCheckboxBase } from "./question_baseselect";
 import { ItemValue } from "./itemvalue";
-import { Action } from "./actions/action";
-import { ComputedUpdater } from "./base";
-
 /**
  * A class that describes the Radio Button Group question type.
  *
@@ -20,28 +18,17 @@ export class QuestionRadiogroupModel extends QuestionCheckboxBase {
   public getType(): string {
     return "radiogroup";
   }
-
-  protected getFirstInputElementId(): string {
-    return this.inputId + "_0";
+  public supportsChoiceKeyboardSelection(): boolean {
+    return true;
   }
+  supportElementsInChoice(): boolean { return true; }
   /**
    * Returns the selected choice item. If no item is selected, returns `null`.
    */
-  public get selectedItem(): ItemValue { return this.getSingleSelectedItem(); }
+  public get selectedItem(): ChoiceItem { return <ChoiceItem>this.getSingleSelectedItem(); }
   /**
-   * Specifies whether to display a button that clears the question value.
-   *
-   * Default value: `false`
-   */
-  public get allowClear(): boolean {
-    return this.getPropertyValue("allowClear");
-  }
-  public set allowClear(val: boolean) {
-    this.setPropertyValue("allowClear", val);
-  }
-  /**
-   * Obsolete. Use the [`allowClear`](https://surveyjs.io/form-library/documentation/api-reference/radio-button-question-model#allowClear) property instead.
-   * @deprecated
+   * @deprecated Use the [`allowClear`](https://surveyjs.io/form-library/documentation/api-reference/radio-button-question-model#allowClear) property instead.
+   * @hidden
    */
   public get showClearButton(): boolean {
     return this.allowClear;
@@ -49,18 +36,28 @@ export class QuestionRadiogroupModel extends QuestionCheckboxBase {
   public set showClearButton(val: boolean) {
     this.allowClear = val;
   }
-  public get canShowClearButton(): boolean {
-    return this.allowClear && !this.isReadOnly;
-  }
   public get clearButtonCaption() {
     return this.getLocalizationString("clearCaption");
   }
   supportAutoAdvance(): boolean {
-    return this.isMouseDown === true && !this.isOtherSelected;
+    return (this.isMouseDown === true || this.isAutoAdvanceRequested === true) && !this.selectedItem?.showCommentArea;
+  }
+  // Arrow keys change the selected value via the native radio group. Auto-advance
+  // waits for Enter so keyboard users can review the choice before leaving the page.
+  public onKeyDown(event: any): void {
+    this.onChoiceKeyDown(event);
+    if (this.canCommitAutoAdvanceOnEnter(event)) {
+      this.commitAutoAdvance(event);
+    }
+  }
+  public supportsKeyboardHints(): boolean {
+    return true;
+  }
+  protected getKeyboardHintsCore(): IKeyboardHintData[] {
+    return singleChoiceKeyboardHints(this);
   }
   public getConditionJson(operator: string = null, path: string = null): any {
     const json = super.getConditionJson(operator, path);
-    delete json["allowClear"];
     delete json["showClearButton"];
     return json;
   }
@@ -69,29 +66,11 @@ export class QuestionRadiogroupModel extends QuestionCheckboxBase {
     super.setNewComment(newValue);
     this.isMouseDown = false;
   }
-  public get showClearButtonInContent(): boolean {
-    return !this.isDefaultV2Theme && this.canShowClearButton;
-  }
   public clickItemHandler(item: ItemValue): void {
-    if (this.isReadOnlyAttr) return;
-    this.renderedValue = item.value;
+    this.selectItem(item);
   }
-
-  protected getDefaultTitleActions(): Array<Action> {
-    const actions = [];
-    if(this.isDefaultV2Theme && !this.isDesignMode) {
-      const clearAction = new Action(
-        {
-          locTitleName: "clearCaption",
-          id: `sv-clr-btn-${this.id}`,
-          action: () => { this.clearValue(true); },
-          innerCss: this.cssClasses.clearButton,
-          visible: <any>new ComputedUpdater(() => this.canShowClearButton)
-        }
-      );
-      actions.push(clearAction);
-    }
-    return actions;
+  protected isOtherValueUnused(): boolean {
+    return !this.selectedItem?.showCommentArea;
   }
 
   //a11y

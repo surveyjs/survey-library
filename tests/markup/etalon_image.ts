@@ -4,7 +4,7 @@ registerMarkupTest(
   {
     name: "Test Image question markup",
     json: {
-      questions: [
+      elements: [
         {
           "type": "image",
           "name": "banner",
@@ -24,7 +24,7 @@ registerMarkupTest(
   {
     name: "Test Image question empty",
     json: {
-      questions: [
+      elements: [
         {
           "type": "image",
           "name": "banner",
@@ -38,7 +38,7 @@ registerMarkupTest(
   {
     name: "Test Image Video question markup",
     json: {
-      questions: [
+      elements: [
         {
           "type": "image",
           "name": "banner",
@@ -59,7 +59,7 @@ registerMarkupTest(
   {
     name: "Test Image question doesn't load content",
     json: {
-      questions: [
+      elements: [
         {
           "type": "image",
           "name": "banner",
@@ -73,5 +73,26 @@ registerMarkupTest(
       survey.getAllQuestions()[0]["onErrorHandler"] = function() { this["contentNotLoaded"] = true; };
     },
     snapshot: "image-not-load-content"
+  }
+);
+
+registerMarkupTest(
+  {
+    name: "Test Image question markup with iframe",
+    json: {
+      elements: [
+        {
+          "type": "image",
+          "imageLink": "testurl",
+          "imageHeight": 450,
+          "imageWidth": 800
+        }
+      ]
+    },
+    initSurvey: survey => {
+      const question = survey.getAllQuestions()[0];
+      question.setPropertyValue("renderedMode", "youtube");
+    },
+    snapshot: "image-youtube"
   }
 );

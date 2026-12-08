@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ISurveyCreator } from "./reactquestion";
-import { SurveyModel, Question, QuestionRowModel, IElement, Base } from "survey-core";
+import { SurveyModel, Question, QuestionRowModel, IElement, Base, PanelModel } from "survey-core";
 import { SurveyElementBase } from "./reactquestion_element";
 import { SurveyRowElement } from "./element";
 import { ReactElementFactory } from "./element-factory";
@@ -36,8 +36,6 @@ export class SurveyRow extends SurveyElementBase<any, any> {
   }
   protected renderElementContent(): React.JSX.Element {
     const elements = this.row.visibleElements.map((element, elementIndex) => {
-      const index = elementIndex ? "-" + elementIndex : 0;
-      const key = element.name + index;
       return (
         <SurveyRowElement
           element={element}
@@ -46,7 +44,7 @@ export class SurveyRow extends SurveyElementBase<any, any> {
           survey={this.survey}
           creator={this.creator}
           css={this.css}
-          key={key}
+          key={(element as PanelModel | Question).id}
         >
         </SurveyRowElement>
       );
@@ -66,36 +64,47 @@ export class SurveyRow extends SurveyElementBase<any, any> {
   }
   componentDidMount() {
     super.componentDidMount();
-    var el = this.rootRef.current;
+    if (!this.row) return;
+    this.row.changeUIMountCount(1);
     if (this.rootRef.current) {
       this.row.setRootElement(this.rootRef.current);
-    }
-    if (!!el && !this.row.isNeedRender) {
-      var rowContainerDiv = el;
-      setTimeout(() => {
-        this.row.startLazyRendering(rowContainerDiv);
-      }, 10);
     }
   }
   public shouldComponentUpdate(nextProps: any, nextState: any): boolean {
     if (!super.shouldComponentUpdate(nextProps, nextState)) return false;
     if (nextProps.row !== this.row) {
+      // The next render reads these from the new row. The previous row is released at commit, in componentDidUpdate.
       nextProps.row.isNeedRender = this.row.isNeedRender;
       nextProps.row.setRootElement(this.rootRef.current);
-      this.row.setRootElement(undefined);
-      this.stopLazyRendering();
     }
     this.recalculateCss();
     return true;
   }
-  private stopLazyRendering() {
-    this.row.stopLazyRendering();
-    this.row.isNeedRender = !this.row.isLazyRendering();
+  componentDidUpdate(prevProps: any, prevState: any) {
+    super.componentDidUpdate(prevProps, prevState);
+    const prevRow: QuestionRowModel = prevProps.row;
+    if (prevRow === this.row) return;
+    if (!!this.row) {
+      this.row.changeUIMountCount(1);
+    }
+    this.releaseRowIfUnmounted(prevRow);
   }
   componentWillUnmount() {
     super.componentWillUnmount();
-    this.row.setRootElement(undefined);
-    this.stopLazyRendering();
+    this.releaseRowIfUnmounted(this.row);
+  }
+  // Another component may still render the row (#10701), so only the last one to unmount resets it.
+  private releaseRowIfUnmounted(row: QuestionRowModel): void {
+    if (!row) return;
+    if (row.changeUIMountCount(-1) > 0) {
+      if (row.getRootElement() === this.rootRef.current) {
+        row.setRootElement(undefined);
+      }
+      return;
+    }
+    row.setRootElement(undefined);
+    row.stopLazyRendering();
+    row.isNeedRender = !row.isLazyRendering();
   }
 
   protected createElement(element: IElement, elementIndex?: number): React.JSX.Element {

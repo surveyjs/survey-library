@@ -64,7 +64,6 @@ export class SurveyRowElement extends SurveyElementBase<any, any> {
   protected renderElement(): React.JSX.Element {
     const element = this.element;
     const innerElement = this.createElement(element, this.index);
-    const css = (element as Question).cssClassesValue;
     const focusIn = () => {
       const el: any = element;
       if (el && el.isQuestion) {
@@ -73,10 +72,9 @@ export class SurveyRowElement extends SurveyElementBase<any, any> {
     };
     return (
       <div
-        className={css.questionWrapper}
+        className={(element as any).getWrapperCss()}
         style={(element as any).rootStyle}
-        data-key={innerElement.key}
-        key={innerElement.key}
+        data-key={element.name + this.index}
         onFocus={focusIn}
         ref={this.rootRef}
       >
@@ -86,16 +84,14 @@ export class SurveyRowElement extends SurveyElementBase<any, any> {
   }
 
   protected createElement(element: IElement, elementIndex?: number): React.JSX.Element {
-    const index = elementIndex ? "-" + elementIndex : 0;
     if (!this.row.isNeedRender) {
-      return ReactElementFactory.Instance.createElement(element.skeletonComponentName, { key: element.name + index, element: element, css: this.css, })
+      return ReactElementFactory.Instance.createElement(element.skeletonComponentName, { element: element, css: this.css, });
     }
     let elementType = (element as any).getTemplate();
     if (!ReactElementFactory.Instance.isElementRegistered(elementType)) {
       elementType = "question";
     }
     return ReactElementFactory.Instance.createElement(elementType, {
-      key: element.name + index,
       element: element,
       creator: this.creator,
       survey: this.survey,

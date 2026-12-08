@@ -1,55 +1,27 @@
 import { DomDocumentHelper, DomWindowHelper } from "../global_variables_utils";
-import { Action } from "../actions/action";
 import { AdaptiveActionContainer } from "../actions/adaptive-container";
-import { classesToSelector, isContainerVisible } from "./utils";
-import { debounce } from "./taskmanager";
-
-interface IDimensions {
-  scroll: number;
-  offset: number;
-}
+import type { Action } from "../actions/action";
+import { isContainerVisible } from "./dom-utils";
 
 export class ResponsivityManager {
   private resizeObserver: ResizeObserver = undefined;
   private isInitialized = false;
+  private isResizeObserverStarted: boolean = false;
 
   public getComputedStyle = (elt: Element): CSSStyleDeclaration => {
     return DomDocumentHelper.getComputedStyle(elt);
-  }
-  private debouncedProcess = debounce(() => {
-    this.process();
-  })
+  };
   constructor(
-    public container: HTMLDivElement, private model: AdaptiveActionContainer) {
-    this.model.updateCallback =
-    (isResetInitialized: boolean) => {
-      if (isResetInitialized) {
-        this.isInitialized = false;
-      }
-      this.debouncedProcess.run();
-    };
+    public container: HTMLDivElement, private model: AdaptiveActionContainer, public afterInitializeCallback?: () => void) {
     if (typeof ResizeObserver !== "undefined") {
-      let skipCallbackInResizeObserver = true;
       this.resizeObserver = new ResizeObserver((entries: ResizeObserverEntry[]) => {
-        if(skipCallbackInResizeObserver) { skipCallbackInResizeObserver = false; return; }
         DomWindowHelper.requestAnimationFrame((): void | undefined => {
+          this.isResizeObserverStarted = true;
           this.process();
         });
       });
       this.resizeObserver.observe(this.container.parentElement);
-      if(this.shouldProcessResponsiveness()) {
-        this.process();
-      } else {
-        skipCallbackInResizeObserver = false;
-      }
     }
-  }
-
-  protected getDimensions(element: HTMLElement): IDimensions {
-    return {
-      scroll: element.scrollWidth,
-      offset: element.offsetWidth,
-    };
   }
 
   protected getAvailableSpace(): number {
@@ -62,7 +34,7 @@ export class ResponsivityManager {
   }
   protected getGap(): number {
     const computedStyle = this.getComputedStyle(this.container);
-    if(computedStyle.display == "flex") {
+    if (computedStyle.display == "flex") {
       const gap = parseFloat(computedStyle.rowGap);
       return !isNaN(gap) ? gap : 0;
     }
@@ -73,27 +45,26 @@ export class ResponsivityManager {
     return item.offsetWidth || item.getBoundingClientRect().width;
   }
 
-  private updateItemsDimensions(callback: () => void) {
-    if (!this.container) return;
-    const actionsToUpdateDimension = this.isInitialized
-      ? this.model.renderedActions.filter(action => action.needUpdateMaxDimension || action.needUpdateMinDimension)
-      : this.model.renderedActions;
-    let actionsCounter = actionsToUpdateDimension.length;
-    if(actionsCounter == 0) {
+  // Measures the sizes the actions' flags ask for; with onlyLarge, the large ones only.
+  private measureItems(actions: Array<Action>, callback: () => void, onlyLarge?: boolean) {
+    let actionsCounter = actions.length;
+    if (actionsCounter == 0) {
       callback();
     }
     const onItemDimensionsUpdated = () => {
-      if(--actionsCounter<= 0) {
+      if (--actionsCounter <= 0) {
         callback();
       }
     };
-    actionsToUpdateDimension.forEach(action => {
-      const needUpdateMaxDimension = !this.isInitialized || action.needUpdateMaxDimension;
-      const needUpdateMinDimension = !this.isInitialized || action.needUpdateMinDimension;
+    actions.forEach(action => {
+      const needUpdateMaxDimension = action.needUpdateMaxDimension;
+      const needUpdateMinDimension = !onlyLarge && action.needUpdateMinDimension;
       const modeToCalculate = needUpdateMinDimension ? (needUpdateMaxDimension ? undefined : "small") : "large";
       action.updateDimensions((el) => this.calcItemSize(el), () => {
         action.needUpdateMaxDimension = false;
-        action.needUpdateMinDimension = false;
+        if (needUpdateMinDimension) {
+          action.needUpdateMinDimension = false;
+        }
         onItemDimensionsUpdated();
       }, modeToCalculate);
     });
@@ -101,26 +72,67 @@ export class ResponsivityManager {
   private get isContainerVisible(): boolean {
     return !!this.container && isContainerVisible(this.container);
   }
-  private shouldProcessResponsiveness () {
+  protected shouldProcessResponsiveness () {
     return this.isContainerVisible && !this.model.isResponsivenessDisabled && !this.isDisposed;
+  }
+  // Measures the sizes fit() needs, then calls back; once per responsiveness pass (Creator's unit tests count the calls).
+  // The flags of the actions tell the sizes to measure; a bar not initialized yet measures every rendered action.
+  // Reads go first: an action shown large is measured as it is, with nothing rendered. When the large sizes fit,
+  // fit() needs nothing else, and the small modes and the hidden dots item are measured only once the bar does not
+  // fit: each of them is rendered to be measured, a write that the next read pays for with a forced layout (four per
+  // bar, 1,200 for the "Edit" bars of a 300-page preview). The callback gets the fit options when they are read already.
+  private updateItemsDimensions(callback: (options?: { availableSpace: number, gap: number }) => void) {
+    if (!this.container) return;
+    if (!this.isInitialized) {
+      this.model.renderedActions.forEach(action => {
+        action.needUpdateMaxDimension = true;
+        action.needUpdateMinDimension = true;
+      });
+    }
+    const shownLarge = this.model.renderedActions.filter(action => action.needUpdateMaxDimension && action.isVisible && action.mode === "large");
+    this.measureItems(shownLarge, () => {
+      if (!this.shouldProcessResponsiveness()) {
+        callback();
+        return;
+      }
+      const options = { availableSpace: this.getAvailableSpace(), gap: this.getGap() };
+      if (this.model.fitsWithLargeSizes(options)) {
+        callback(options);
+        return;
+      }
+      const toMeasure = this.model.renderedActions.filter(action => action.needUpdateMaxDimension || action.needUpdateMinDimension);
+      this.measureItems(toMeasure, () => callback());
+    }, true);
   }
   private process(): void {
     if (this.shouldProcessResponsiveness()) {
-      this.updateItemsDimensions(() => {
-        if(this.shouldProcessResponsiveness()) {
-          this.model.fit({ availableSpace: this.getAvailableSpace(), gap: this.getGap() });
+      this.updateItemsDimensions((options) => {
+        if (this.shouldProcessResponsiveness()) {
+          this.model.fit(options || { availableSpace: this.getAvailableSpace(), gap: this.getGap() });
         }
-        this.isInitialized = true;
+        if (!this.isInitialized) {
+          this.isInitialized = true;
+          this.afterInitializeCallback && this.afterInitializeCallback();
+        }
       });
     }
   }
   private isDisposed: boolean = false;
+  public update(forceUpdate: boolean) {
+    if (!this.isResizeObserverStarted) return;
+    if (!this.model.isResponsivenessDisabled) {
+      if (forceUpdate) {
+        this.isInitialized = false;
+      }
+      this.process();
+    }
+  }
   public dispose(): void {
     this.isDisposed = true;
-    this.model.updateCallback = undefined;
     if (!!this.resizeObserver) {
       this.resizeObserver.disconnect();
     }
+    this.isResizeObserverStarted = false;
     this.resizeObserver = undefined;
     this.container = undefined;
   }
@@ -129,13 +141,6 @@ export class ResponsivityManager {
 export class VerticalResponsivityManager extends ResponsivityManager {
   constructor(container: HTMLDivElement, model: AdaptiveActionContainer) {
     super(container, model);
-  }
-
-  protected getDimensions(): IDimensions {
-    return {
-      scroll: this.container.scrollHeight,
-      offset: this.container.offsetHeight,
-    };
   }
 
   protected getAvailableSpace(): number {

@@ -1,4 +1,4 @@
-import React from "react";
+import * as React from "react";
 import {
   Base,
   Action,
@@ -7,9 +7,6 @@ import {
 import { ReactElementFactory } from "../../element-factory";
 import { SurveyElementBase } from "../../reactquestion_element";
 import { SurveyAction } from "./action-bar-item";
-
-export * from "./action-bar-item-dropdown";
-export * from "./action-bar-separator";
 
 interface IActionBarProps {
   model: ActionContainer<Action>;
@@ -34,9 +31,9 @@ export class SurveyActionBar extends SurveyElementBase<IActionBarProps, any> {
 
   componentDidMount() {
     super.componentDidMount();
-    if (!this.model.hasActions) return;
+    if (!this.model.hasVisibleActions) return;
     const container: HTMLDivElement | null = this.rootRef.current;
-    if(!!container) {
+    if (!!container) {
       this.model.initResponsivityManager(container, (callback) => { setTimeout(callback, 100); });
     }
   }
@@ -46,12 +43,12 @@ export class SurveyActionBar extends SurveyElementBase<IActionBarProps, any> {
   }
   componentDidUpdate(prevProps: IActionBarProps, prevState: any): void {
     super.componentDidUpdate(prevProps, prevState);
-    if(prevProps.model != this.props.model) {
+    if (prevProps.model != this.props.model) {
       prevProps.model.resetResponsivityManager();
     }
-    if (!!this.model.hasActions) {
+    if (!!this.model.hasVisibleActions) {
       const container: HTMLDivElement | null = this.rootRef.current;
-      if(!!container) {
+      if (!!container) {
         this.model.initResponsivityManager(container, (callback) => { setTimeout(callback, 100); });
       }
     }
@@ -67,8 +64,9 @@ export class SurveyActionBar extends SurveyElementBase<IActionBarProps, any> {
     return (
       <div
         ref={this.rootRef}
+        style={this.model.getRootStyle()}
         className={this.model.getRootCss()}
-        onClick={this.handleClick ? function(event) {
+        onClick={this.handleClick ? function (event) {
           event.stopPropagation();
         } : undefined}
       >
@@ -80,7 +78,7 @@ export class SurveyActionBar extends SurveyElementBase<IActionBarProps, any> {
     return this.model.renderedActions.concat([]).map(
       (item: Action, itemIndex: number) => {
         return (
-          <SurveyAction item={item} key={item.renderedId}></SurveyAction>
+          <SurveyAction item={item} key={item.uniqueId}></SurveyAction>
         );
       }
     );

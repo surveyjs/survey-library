@@ -1,211 +1,160 @@
 import { SurveyModel } from "../src/survey";
-import { surveyLocalization } from "../src/surveyStrings";
 import { PanelModel } from "../src/panel";
+import { QuestionCheckboxModel } from "../src/question_checkbox";
+import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
 import { settings } from "../src/settings";
 import { setOldTheme } from "./oldTheme";
 
-export default QUnit.module("SurveyShowPreviewTests");
+import { describe, test, expect, vi } from "vitest";
+describe("SurveyShowPreviewTests", () => {
+  settings.autoAdvanceDelay = 0;
 
-settings.autoAdvanceDelay = 0;
+  test("Complete and Preview button visibility", () => {
+    var survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }] });
+    expect(survey.currentPageNo, "Init current page").toBe(0);
+    expect(survey.showPreviewBeforeComplete, "no preview").toBe(false);
+    expect(survey.isCompleteButtonVisible, "complete button: running survey, no preview").toBe(true);
+    expect(survey.isPreviewButtonVisible, "preview button: running survey, no preview").toBe(false);
+    expect(survey.isCancelPreviewButtonVisible, "cancel preview button: running survey, no preview").toBe(false);
+    survey.showPreviewBeforeComplete = true;
+    expect(survey.showPreviewBeforeComplete, "has preview").toBe(true);
+    expect(survey.isCompleteButtonVisible, "complete button: running survey, has preview").toBe(false);
+    expect(survey.isPreviewButtonVisible, "preview button: running survey, has preview").toBe(true);
+    expect(survey.isCancelPreviewButtonVisible, "cancel preview button: running survey, has preview").toBe(false);
+    survey.showPreview();
+    expect(survey.isCompleteButtonVisible, "complete button: running survey, show preview").toBe(true);
+    expect(survey.isPreviewButtonVisible, "preview button: running survey, show preview").toBe(false);
+    expect(survey.isCancelPreviewButtonVisible, "cancel preview button: running survey, show preview").toBe(true);
+    survey.cancelPreview();
+    expect(survey.isCompleteButtonVisible, "complete button: running survey, cancel preview").toBe(false);
+    expect(survey.isPreviewButtonVisible, "preview button: running survey, cancel preview").toBe(true);
+    expect(survey.isCancelPreviewButtonVisible, "cancel preview button: running survey, cancel preview").toBe(false);
+  });
 
-QUnit.test("Complete and Preview button visibility", function(assert) {
-  var survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }] });
-  assert.equal(survey.currentPageNo, 0, "Init current page");
-  assert.equal(survey.showPreviewBeforeComplete, false, "no preview");
-  assert.equal(
-    survey.isCompleteButtonVisible,
-    true,
-    "complete button: running survey, no preview"
-  );
-  assert.equal(
-    survey.isPreviewButtonVisible,
-    false,
-    "preview button: running survey, no preview"
-  );
-  assert.equal(
-    survey.isCancelPreviewButtonVisible,
-    false,
-    "cancel preview button: running survey, no preview"
-  );
-  survey.showPreviewBeforeComplete = "showAllQuestions";
-  assert.equal(survey.showPreviewBeforeComplete, true, "has preview");
-  assert.equal(
-    survey.isCompleteButtonVisible,
-    false,
-    "complete button: running survey, has preview"
-  );
-  assert.equal(
-    survey.isPreviewButtonVisible,
-    true,
-    "preview button: running survey, has preview"
-  );
-  assert.equal(
-    survey.isCancelPreviewButtonVisible,
-    false,
-    "cancel preview button: running survey, has preview"
-  );
-  survey.showPreview();
-  assert.equal(
-    survey.isCompleteButtonVisible,
-    true,
-    "complete button: running survey, show preview"
-  );
-  assert.equal(
-    survey.isPreviewButtonVisible,
-    false,
-    "preview button: running survey, show preview"
-  );
-  assert.equal(
-    survey.isCancelPreviewButtonVisible,
-    true,
-    "cancel preview button: running survey, show preview"
-  );
-  survey.cancelPreview();
-  assert.equal(
-    survey.isCompleteButtonVisible,
-    false,
-    "complete button: running survey, cancel preview"
-  );
-  assert.equal(
-    survey.isPreviewButtonVisible,
-    true,
-    "preview button: running survey, cancel preview"
-  );
-  assert.equal(
-    survey.isCancelPreviewButtonVisible,
-    false,
-    "cancel preview button: running survey, cancel preview"
-  );
-});
-
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAllQuestions', do not show preview if there is an error",
-  function(assert) {
+  test("showPreviewBeforeComplete = true, do not show preview if there is an error", () => {
     var survey = new SurveyModel({
       pages: [
         { elements: [{ type: "text", name: "q1" }] },
         { elements: [{ type: "text", name: "q2", isRequired: true }] },
       ],
     });
-    survey.showPreviewBeforeComplete = "showAllQuestions";
+    survey.showPreviewBeforeComplete = true;
     survey.currentPageNo = 1;
-    assert.equal(survey.showPreview(), false, "It should show error");
-    assert.equal(
-      survey.state,
-      "running",
-      "state is running, there is an error"
-    );
-    assert.equal(
-      survey.getQuestionByName("q2").errors.length,
-      1,
-      "There is a requried error"
-    );
+    expect(survey.showPreview(), "It should show error").toBe(false);
+    expect(survey.state, "state is running, there is an error").toBe("running");
+    expect(survey.getQuestionByName("q2").errors.length, "There is a requried error").toBe(1);
     survey.setValue("q2", "val2");
-    assert.equal(survey.showPreview(), true, "There is no errors");
-    assert.equal(
-      survey.getQuestionByName("q2").errors.length,
-      0,
-      "There is no requried error"
-    );
-    assert.equal(
-      survey.state,
-      "preview",
-      "state is preview, there is no errors"
-    );
-  }
-);
+    expect(survey.showPreview(), "There is no errors").toBe(true);
+    expect(survey.getQuestionByName("q2").errors.length, "There is no requried error").toBe(0);
+    expect(survey.state, "state is preview, there is no errors").toBe("preview");
+  });
 
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAllQuestions', check currentPage on showing preview",
-  function(assert) {
+  test("showPreviewBeforeComplete = true, check currentPage on showing preview", () => {
     var survey = new SurveyModel({
       pages: [
         { elements: [{ type: "text", name: "q1" }] },
         { elements: [{ type: "text", name: "q2" }] },
       ],
     });
-    survey.showPreviewBeforeComplete = "showAllQuestions";
+    survey.showPreviewBeforeComplete = true;
     survey.currentPageNo = 1;
     survey.showPreview();
-    assert.equal(survey.visiblePages.length, 1, "We have one page now");
-    assert.equal(
-      survey.visiblePages[0].getPanels().length,
-      2,
-      "There are two panels - one panel per page"
-    );
+    expect(survey.visiblePages.length, "We have one page now").toBe(1);
+    expect(survey.visiblePages[0].getPanels().length, "There are two panels - one panel per page").toBe(2);
     var question = survey.visiblePages[0].getPanels()[0].elements[0];
-    assert.equal(question.name, "q1", "First panel contains first question");
-    assert.equal(
-      question.isReadOnly,
-      true,
-      "Question are read-only in preview mode"
-    );
+    expect(question.name, "First panel contains first question").toBe("q1");
+    expect(question.isReadOnly, "Question are read-only in preview mode").toBe(true);
     survey.cancelPreview();
-    assert.equal(survey.visiblePages.length, 2, "There are two pages");
-    assert.equal(
-      survey.visiblePages[0].getPanels().length,
-      0,
-      "There is no panel in origional page"
-    );
+    expect(survey.visiblePages.length, "There are two pages").toBe(2);
+    expect(survey.visiblePages[0].getPanels().length, "There is no panel in origional page").toBe(0);
     question = survey.visiblePages[0].elements[0];
-    assert.equal(question.name, "q1", "First page contains first question");
-    assert.equal(
-      question.isReadOnly,
-      false,
-      "Question is not read-only in running mode"
-    );
-    assert.equal(
-      survey.currentPageNo,
-      1,
-      "The current page number is the same, the last one"
-    );
-  }
-);
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAllQuestions', restore pages before onComplete",
-  function(assert) {
+    expect(question.name, "First page contains first question").toBe("q1");
+    expect(question.isReadOnly, "Question is not read-only in running mode").toBe(false);
+    expect(survey.currentPageNo, "The current page number is the same, the last one").toBe(1);
+  });
+  test("showPreviewBeforeComplete = true, restore pages before onComplete", () => {
     var survey = new SurveyModel({
       pages: [
         { elements: [{ type: "text", name: "q1" }] },
         { elements: [{ type: "text", name: "q2" }] },
       ],
     });
-    survey.showPreviewBeforeComplete = "showAllQuestions";
+    survey.showPreviewBeforeComplete = true;
     survey.currentPageNo = 1;
     survey.showPreview();
     survey.tryComplete();
-    assert.equal(survey.visiblePages.length, 2, "We have two pages again");
-    assert.equal(survey.currentPageNo, 1, "Current page is the last one");
-  }
-);
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAllQuestions', and do noting onCompleting, options.allowComplete = false",
-  function(assert) {
+    expect(survey.visiblePages.length, "We have two pages again").toBe(2);
+    expect(survey.currentPageNo, "Current page is the last one").toBe(1);
+  });
+  test("showPreviewBeforeComplete = true, check onCurrentPageChanging and onCurrentPageChanged calls count", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { elements: [{ type: "text", name: "q1" }] },
+        { elements: [{ type: "text", name: "q2" }] },
+      ],
+    });
+    survey.showPreviewBeforeComplete = true;
+    const calls = [0, 0];
+    survey.onCurrentPageChanging.add(() => { calls[0]++; });
+    survey.onCurrentPageChanged.add(() => { calls[1]++; });
+    expect(calls, "There is no calls yet").toEqual([0, 0]);
+    survey.nextPage();
+    expect(calls, "must be called one time on nextPage").toEqual([1, 1]);
+    survey.showPreview();
+    expect(calls, "no extra calls on showPreview").toEqual([1, 1]);
+    survey.tryComplete();
+    expect(calls, "extra calls on tryComplete").toEqual([2, 2]);
+  });
+  test("showPreviewBeforeComplete = true, check async onCurrentPageChanging and async onCurrentPageChanged calls count", async () => {
+    vi.useFakeTimers();
+    try {
+      const survey = new SurveyModel({
+        pages: [
+          { elements: [{ type: "text", name: "q1" }] },
+          { elements: [{ type: "text", name: "q2" }] },
+        ],
+      });
+      survey.showPreviewBeforeComplete = true;
+      const calls = [0, 0];
+      survey.onCurrentPageChanging.add(async () => { calls[0]++; });
+      survey.onCurrentPageChanged.add(async () => { calls[1]++; });
+      expect(calls, "There is no calls yet").toEqual([0, 0]);
+      survey.nextPage();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(calls, "must be called one time on nextPage").toEqual([1, 1]);
+      survey.showPreview();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(calls, "no extra calls on showPreview").toEqual([1, 1]);
+      survey.tryComplete();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(calls, "extra calls on tryComplete").toEqual([2, 2]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  test("showPreviewBeforeComplete = true, and do noting onCompleting, options.allowComplete = false", () => {
     var survey = new SurveyModel({
       pages: [
         { elements: [{ type: "text", name: "q1" }] },
         { elements: [{ type: "text", name: "q2" }] },
       ],
     });
-    survey.showPreviewBeforeComplete = "showAllQuestions";
+    survey.showPreviewBeforeComplete = true;
     var allowComplete = false;
     survey.onCompleting.add((sender, options) => {
-      options.allowComplete = allowComplete;
+      options.allow = allowComplete;
     });
     survey.currentPageNo = 1;
     survey.showPreview();
-    assert.equal(survey.state, "preview");
-    survey.tryComplete();
-    assert.equal(survey.state, "preview", "Keep showing preview");
+    expect(survey.state).toBe("preview");
+    expect(survey.tryComplete(), "can't complete").toBe(false);
+    expect(survey.state, "Keep showing preview").toBe("preview");
     allowComplete = true;
-    survey.tryComplete();
-    assert.equal(survey.state, "completed");
-  }
-);
+    expect(survey.tryComplete(), "can complete").toBe(true);
+    expect(survey.state).toBe("completed");
+  });
 
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAllQuestions', questionsOnPageMode = 'singlePage'",
-  function(assert) {
+  test("showPreviewBeforeComplete = true, questionsOnPageMode = 'singlePage'", () => {
     var survey = new SurveyModel({
       pages: [
         { elements: [{ type: "text", name: "q1" }] },
@@ -213,23 +162,16 @@ QUnit.test(
       ],
     });
     survey.questionsOnPageMode = "singlePage";
-    survey.showPreviewBeforeComplete = "showAllQuestions";
+    survey.showPreviewBeforeComplete = true;
     survey.currentPageNo = 1;
     survey.showPreview();
     survey.cancelPreview();
-    assert.equal(survey.visiblePages.length, 1, "We have one page");
-    assert.equal(survey.currentPage.elements.length, 2, "There are two panels");
-    assert.equal(survey.getAllQuestions().length, 2, "There are two questions");
-    assert.equal(
-      survey.getAllQuestions()[0].isReadOnly,
-      false,
-      "Questions are not readonly"
-    );
-  }
-);
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAllQuestions', questionsOnPageMode = 'questionPerPage'",
-  function(assert) {
+    expect(survey.visiblePages.length, "We have one page").toBe(1);
+    expect(survey.currentPage.elements.length, "There are two panels").toBe(2);
+    expect(survey.getAllQuestions().length, "There are two questions").toBe(2);
+    expect(survey.getAllQuestions()[0].isReadOnly, "Questions are not readonly").toBe(false);
+  });
+  test("showPreviewBeforeComplete = true, questionsOnPageMode = 'questionPerPage'", () => {
     var survey = new SurveyModel({
       pages: [
         {
@@ -247,62 +189,46 @@ QUnit.test(
       ],
     });
     survey.questionsOnPageMode = "questionPerPage";
-    survey.showPreviewBeforeComplete = "showAllQuestions";
+    survey.showPreviewBeforeComplete = true;
     survey.currentPageNo = 1;
     survey.showPreview();
-    assert.equal(survey.visiblePages.length, 1, "We have one page");
-    assert.equal(survey.currentPage.elements.length, 2, "There are two pages");
-    assert.equal(
-      survey.getAllQuestions().length,
-      4,
-      "There are four questions"
-    );
-    assert.equal(
-      survey.getAllQuestions()[0].isReadOnly,
-      true,
-      "Questions are readonly"
-    );
+    expect(survey.visiblePages.length, "We have one page").toBe(1);
+    expect(survey.currentPage.elements.length, "There are two pages").toBe(2);
+    expect(survey.currentSingleQuestion?.name, "There is no current single question").toBeUndefined();
+    expect(survey.pages[0].rows.length, "There are two rows in the first page").toBe(2);
+    expect(survey.pages[1].rows.length, "There are two rows in the second page").toBe(2);
+    expect(survey.getAllQuestions().length, "There are four questions").toBe(4);
+    expect(survey.getAllQuestions()[0].isReadOnly, "Questions are readonly").toBe(true);
     survey.cancelPreview();
-    assert.equal(survey.visiblePages.length, 2, "We two pages");
-    assert.equal(survey.currentSingleQuestion.name, "q1", "the single question is set correctly");
-    assert.equal(survey.getAllPanels().length, 0, "There is no panels");
-    assert.equal(
-      survey.getAllQuestions().length,
-      4,
-      "There are four questions"
-    );
-    assert.equal(
-      survey.getAllQuestions()[0].isReadOnly,
-      false,
-      "Questions are not readonly"
-    );
-  }
-);
-QUnit.test("showPreviewBeforeComplete = 'showAnsweredQuestions' set property", function(
-  assert
-) {
-  var survey = new SurveyModel({
-    pages: [
-      { elements: [{ type: "text", name: "q1" }] },
-      { elements: [{ type: "text", name: "q2" }] },
-    ],
+    expect(survey.visiblePages.length, "We two pages").toBe(2);
+    expect(survey.currentSingleQuestion.name, "the single question is set correctly").toBe("q3");
+    expect(survey.pages[1].rows.length, "There is one row only in the current page").toBe(1);
+    expect(survey.getAllPanels().length, "There is no panels").toBe(0);
+    expect(survey.getAllQuestions().length, "There are four questions").toBe(4);
+    expect(survey.getAllQuestions()[0].isReadOnly, "Questions are not readonly").toBe(false);
   });
-  survey.setValue("q2", "va1");
-  survey.showPreviewBeforeComplete = "showAnsweredQuestions";
-  survey.currentPageNo = 1;
-  survey.showPreview();
-  const panels = survey.currentPage.elements;
-  assert.equal(survey.visiblePages.length, 1, "We have one page");
-  assert.equal(panels.length, 2, "There are two panels");
-  assert.equal(survey.getAllQuestions().length, 2, "There are two questions");
-  assert.equal(panels[0].isVisible, false, "question inside is empty");
-  assert.equal(survey.getAllQuestions()[0].isVisible, false, "question is empty");
-  assert.equal(panels[1].isVisible, true, "question inside is not empty");
-  assert.equal(survey.getAllQuestions()[1].isVisible, true, "question is not empty");
-});
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAllQuestions', edit page, #2",
-  function(assert) {
+  test("showPreviewBeforeComplete = true set property ", () => {
+    var survey = new SurveyModel({
+      pages: [
+        { elements: [{ type: "text", name: "q1" }] },
+        { elements: [{ type: "text", name: "q2" }] },
+      ],
+    });
+    survey.setValue("q2", "va1");
+    survey.showPreviewBeforeComplete = true;
+    survey.previewMode = "answeredQuestions";
+    survey.currentPageNo = 1;
+    survey.showPreview();
+    const panels = survey.currentPage.elements;
+    expect(survey.visiblePages.length, "We have one page").toBe(1);
+    expect(panels.length, "There are two panels").toBe(2);
+    expect(survey.getAllQuestions().length, "There are two questions").toBe(2);
+    expect(panels[0].isVisible, "question inside is empty").toBe(false);
+    expect(survey.getAllQuestions()[0].isVisible, "question is empty").toBe(false);
+    expect(panels[1].isVisible, "question inside is not empty").toBe(true);
+    expect(survey.getAllQuestions()[1].isVisible, "question is not empty").toBe(true);
+  });
+  test("showPreviewBeforeComplete = true, edit page, #2", () => {
     var survey = new SurveyModel({
       pages: [
         { elements: [{ type: "text", name: "q1" }] },
@@ -319,52 +245,29 @@ QUnit.test(
       ],
     });
     setOldTheme(survey);
-    survey.showPreviewBeforeComplete = "showAllQuestions";
+    survey.showPreviewBeforeComplete = true;
     survey.currentPageNo = 2;
-    assert.equal(survey.getAllPanels().length, 1, "There is one panel");
-    assert.equal(
-      (<PanelModel>survey.getAllPanels()[0]).hasEditButton,
-      false,
-      "The panel is not editable"
-    );
-    assert.equal(
-      (<PanelModel>survey.getAllPanels()[0]).getFooterToolbar().hasActions,
-      false,
-      "The panel is not editable, footerToolBar is empty"
-    );
+    expect(survey.getAllPanels().length, "There is one panel").toBe(1);
+    expect((<PanelModel>survey.getAllPanels()[0]).hasEditButton, "The panel is not editable").toBe(false);
+    expect((<PanelModel>survey.getAllPanels()[0]).getFooterToolbar().hasActions, "The panel is not editable, footerToolBar is empty").toBe(false);
     survey.showPreview();
-    assert.equal(survey.visiblePageCount, 1, "Show preview");
-    assert.equal(survey.currentPage.elements.length, 3, "There are 3 pages");
-    assert.equal(
-      (<PanelModel>survey.currentPage.elements[0]).hasEditButton,
-      true,
-      "The panel is editable"
-    );
+    expect(survey.visiblePageCount, "Show preview").toBe(1);
+    expect(survey.currentPage.elements.length, "There are 3 pages").toBe(3);
+    expect((<PanelModel>survey.currentPage.elements[0]).hasEditButton, "The panel is editable").toBe(true);
     const actionContainer = (<PanelModel>survey.currentPage.elements[1]).getFooterToolbar();
-    assert.equal(
-      actionContainer.hasActions,
-      true,
-      "The panel is editable, footerToolBar is not empty"
-    );
-    assert.equal(
-      actionContainer.getRootCss(),
-      "sv-action-bar sv-action-bar--default-size-mode sv_p_footer",
-      "The panel is editable, footerToolBar is not empty"
-    );
+    expect(actionContainer.hasActions, "The panel is editable, footerToolBar is not empty").toBe(true);
+    expect(actionContainer.getRootCss(), "The panel is editable, footerToolBar is not empty").toBe("sd-action-bar sd-action-bar--default-size sv_p_footer");
     var action = actionContainer.actions[0];
-    assert.equal(action.title, "Edit");
-    assert.equal(action.innerCss, "sv_nav_btn sv_edit_btn");
+    expect(action.title).toBe("Edit");
+    expect(action.innerCss).toBe("sv_edit_btn");
     var panel = <PanelModel>survey.currentPage.elements[1].elements[0];
-    assert.equal(panel.hasEditButton, false, "The standard panel doesn't have edit button");
+    expect(panel.hasEditButton, "The standard panel doesn't have edit button").toBe(false);
     action.action();
-    assert.equal(survey.state, "running", "Preview is canceled");
-    assert.equal(survey.visiblePageCount, 3, "There are three visible pages");
-    assert.equal(survey.currentPageNo, 1, "We are editing the second page");
-  }
-);
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAllQuestions', edit page",
-  function (assert) {
+    expect(survey.state, "Preview is canceled").toBe("running");
+    expect(survey.visiblePageCount, "There are three visible pages").toBe(3);
+    expect(survey.currentPageNo, "We are editing the second page").toBe(1);
+  });
+  test("showPreviewBeforeComplete = true, edit page", () => {
     var survey = new SurveyModel({
       "pages": [
         {
@@ -394,19 +297,16 @@ QUnit.test(
           ]
         }
       ],
-      "showPreviewBeforeComplete": "showAllQuestions"
+      "showPreviewBeforeComplete": true
     });
-    survey.showPreviewBeforeComplete = "showAllQuestions";
+    survey.showPreviewBeforeComplete = true;
     survey.currentPageNo = 0;
-    assert.notOk(survey.getAllQuestions()[0].visiblePanels[0].elements[0].hasEditButton, "There is no edit button");
+    expect(survey.getAllQuestions()[0].visiblePanels[0].elements[0].hasEditButton, "There is no edit button").toBeFalsy();
     survey.showPreview();
 
-    assert.notOk(survey.getAllQuestions()[0].visiblePanels[0].elements[0].hasEditButton, "There is no edit button on preview");
-  }
-);
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAnsweredQuestions', edit page",
-  function(assert) {
+    expect(survey.getAllQuestions()[0].visiblePanels[0].elements[0].hasEditButton, "There is no edit button on preview").toBeFalsy();
+  });
+  test("showPreviewBeforeComplete = true, edit page", () => {
     var survey = new SurveyModel({
       pages: [
         { name: "p1", elements: [{ type: "text", name: "q1" }] },
@@ -414,63 +314,60 @@ QUnit.test(
         { name: "p3", elements: [{ type: "text", name: "q3" }] },
       ],
     });
-    survey.showPreviewBeforeComplete = "showAnsweredQuestions";
+    survey.showPreviewBeforeComplete = true;
     survey.data = { q2: "2", q3: "3" };
     survey.currentPageNo = 2;
     survey.showPreview();
-    assert.equal(survey.visiblePageCount, 1, "Show preview");
-    assert.equal(survey.currentPage.elements.length, 3, "There are three panels");
+    expect(survey.visiblePageCount, "Show preview").toBe(1);
+    expect(survey.currentPage.elements.length, "There are three panels").toBe(3);
     (<PanelModel>survey.currentPage.elements[1]).cancelPreview();
-    assert.equal(survey.state, "running", "Preview is canceled");
-    assert.equal(survey.visiblePageCount, 3, "There are three visible pages");
-    assert.equal(survey.currentPage.name, "p2", "We are editing the second page");
-  }
-);
-QUnit.test("showPreviewBeforeComplete = 'showAnsweredQuestions', onCurrentPageChanging/onCurrentPageChanged, bug#6564", function(assert) {
-  const survey = new SurveyModel({
-    pages: [
-      { name: "p1", elements: [{ type: "text", name: "q1" }] },
-      { name: "p2", elements: [{ type: "text", name: "q2" }] },
-      { name: "p3", elements: [{ type: "text", name: "q3" }] },
-    ],
+    expect(survey.state, "Preview is canceled").toBe("running");
+    expect(survey.visiblePageCount, "There are three visible pages").toBe(3);
+    expect(survey.currentPage.name, "We are editing the second page").toBe("p2");
   });
-  survey.showPreviewBeforeComplete = "showAnsweredQuestions";
-  survey.data = { q2: "2", q3: "3" };
-  survey.currentPageNo = 2;
-  survey.showPreview();
-  let changingCounter = 0;
-  let changedCounter = 0;
-  let changingIsAfterPreview = 0;
-  let changedIsAfterPreview = 0;
-  survey.onCurrentPageChanging.add((sender, options) => {
-    changingCounter ++;
-    if(options.isAfterPreview) changingIsAfterPreview ++;
+  test("showPreviewBeforeComplete = true, onCurrentPageChanging/onCurrentPageChanged, bug#6564", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { name: "p1", elements: [{ type: "text", name: "q1" }] },
+        { name: "p2", elements: [{ type: "text", name: "q2" }] },
+        { name: "p3", elements: [{ type: "text", name: "q3" }] },
+      ],
+    });
+    survey.showPreviewBeforeComplete = true;
+    survey.data = { q2: "2", q3: "3" };
+    survey.currentPageNo = 2;
+    survey.showPreview();
+    let changingCounter = 0;
+    let changedCounter = 0;
+    let changingIsAfterPreview = 0;
+    let changedIsAfterPreview = 0;
+    survey.onCurrentPageChanging.add((sender, options) => {
+      changingCounter ++;
+      if (options.isAfterPreview) changingIsAfterPreview ++;
+    });
+    survey.onCurrentPageChanged.add((sender, options) => {
+      changedCounter ++;
+      if (options.isAfterPreview) changedIsAfterPreview ++;
+    });
+    survey.cancelPreview(survey.pages[1]);
+    expect(changingCounter, "onChanging is called one time").toBe(1);
+    expect(changedCounter, "onChanging is called one time").toBe(1);
+    expect(changingIsAfterPreview, "changingIsAfterPreview is called one time").toBe(1);
+    expect(changedIsAfterPreview, "changedIsAfterPreview is called one time").toBe(1);
+    survey.showPreview();
+    survey.cancelPreview(survey.pages[2]);
+    expect(changingCounter, "onChanging is called two times").toBe(2);
+    expect(changedCounter, "onChanging is called two times").toBe(2);
+    expect(changingIsAfterPreview, "changingIsAfterPreview is called two times").toBe(2);
+    expect(changedIsAfterPreview, "changedIsAfterPreview is called two times").toBe(2);
+    survey.showPreview();
+    survey.cancelPreview(survey.pages[2]);
+    expect(changingCounter, "onChanging is called three times").toBe(3);
+    expect(changedCounter, "onChanging is called three times").toBe(3);
+    expect(changingIsAfterPreview, "changingIsAfterPreview is called three times").toBe(3);
+    expect(changedIsAfterPreview, "changedIsAfterPreview is called three times").toBe(3);
   });
-  survey.onCurrentPageChanged.add((sender, options) => {
-    changedCounter ++;
-    if(options.isAfterPreview) changedIsAfterPreview ++;
-  });
-  survey.cancelPreview(survey.pages[1]);
-  assert.equal(changingCounter, 1, "onChanging is called one time");
-  assert.equal(changedCounter, 1, "onChanging is called one time");
-  assert.equal(changingIsAfterPreview, 1, "changingIsAfterPreview is called one time");
-  assert.equal(changedIsAfterPreview, 1, "changedIsAfterPreview is called one time");
-  survey.showPreview();
-  survey.cancelPreview(survey.pages[2]);
-  assert.equal(changingCounter, 2, "onChanging is called two times");
-  assert.equal(changedCounter, 2, "onChanging is called two times");
-  assert.equal(changingIsAfterPreview, 2, "changingIsAfterPreview is called two times");
-  assert.equal(changedIsAfterPreview, 2, "changedIsAfterPreview is called two times");
-  survey.showPreview();
-  survey.cancelPreview(survey.pages[2]);
-  assert.equal(changingCounter, 3, "onChanging is called three times");
-  assert.equal(changedCounter, 3, "onChanging is called three times");
-  assert.equal(changingIsAfterPreview, 3, "changingIsAfterPreview is called three times");
-  assert.equal(changedIsAfterPreview, 3, "changedIsAfterPreview is called three times");
-});
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAnsweredQuestions', do not hide questions on running state",
-  function(assert) {
+  test("showPreviewBeforeComplete = true, do not hide questions on running state", () => {
     var survey = new SurveyModel({
       pages: [
         { elements: [{ type: "text", name: "q1" }] },
@@ -478,13 +375,10 @@ QUnit.test(
         { elements: [{ type: "text", name: "q3" }] },
       ],
     });
-    survey.showPreviewBeforeComplete = "showAnsweredQuestions";
-    assert.equal(survey.visiblePageCount, 3, "There are 3 visible pages");
-  }
-);
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAnsweredQuestions', Bug#2190",
-  function(assert) {
+    survey.showPreviewBeforeComplete = true;
+    expect(survey.visiblePageCount, "There are 3 visible pages").toBe(3);
+  });
+  test("showPreviewBeforeComplete = true, Bug#2190", () => {
     var survey = new SurveyModel({
       pages: [
         {
@@ -502,85 +396,61 @@ QUnit.test(
         },
       ],
     });
-    survey.showPreviewBeforeComplete = "showAnsweredQuestions";
+    survey.showPreviewBeforeComplete = true;
     survey.currentPageNo = 1;
     survey.showPreview();
     (<PanelModel>survey.currentPage.elements[0]).cancelPreview();
-    assert.equal(survey.currentPageNo, 0, "Go to the first page");
-  }
-);
-QUnit.test("showPreviewBeforeComplete = 'showAllQuestions' invisible Page, Bug#2385", function(assert) {
-  const survey = new SurveyModel({
-    pages: [
-      {
-        elements: [
-          {
-            type: "boolean",
-            name: "mybool",
-            isRequired: true,
-          },
-        ],
-      },
-      {
-        elements: [
-          {
-            type: "text",
-            name: "not_visible",
-          },
-        ],
-        visibleIf: "{mybool}  = true",
-      },
-      {
-        name: "page_visible_always",
-        elements: [
-          {
-            type: "text",
-            name: "q_visible",
-          },
-        ],
-      },
-      {
-        elements: [
-          {
-            type: "text",
-            name: "text",
-          },
-        ],
-      },
-    ],
-    showPreviewBeforeComplete: "showAllQuestions",
+    expect(survey.currentPageNo, "Go to the first page").toBe(0);
   });
-  survey.setValue("mybool", false);
-  survey.showPreview();
-  const panels = survey.currentPage.elements;
-  assert.equal(panels[2].name, "page_visible_always", "It is always visible panel"
-  );
-  panels[2].cancelPreview();
-  assert.equal(survey.currentPage.name, "page_visible_always", "Go to correct page");
-});
-QUnit.test("showPreviewBeforeComplete = 'showAllQuestions' onShowingPreview event",
-  function(assert) {
-    var survey = new SurveyModel({
-      elements: [
+  test("showPreviewBeforeComplete = true invisible Page, Bug#2385", () => {
+    const survey = new SurveyModel({
+      pages: [
         {
-          type: "text",
-          name: "q1",
+          elements: [
+            {
+              type: "boolean",
+              name: "mybool",
+              isRequired: true,
+            },
+          ],
+        },
+        {
+          elements: [
+            {
+              type: "text",
+              name: "not_visible",
+            },
+          ],
+          visibleIf: "{mybool}  = true",
+        },
+        {
+          name: "page_visible_always",
+          elements: [
+            {
+              type: "text",
+              name: "q_visible",
+            },
+          ],
+        },
+        {
+          elements: [
+            {
+              type: "text",
+              name: "text",
+            },
+          ],
         },
       ],
+      showPreviewBeforeComplete: true,
     });
-    var allowShowPreview = false;
-    survey.onShowingPreview.add((sender, options) => {
-      options.allowShowPreview = allowShowPreview;
-    });
+    survey.setValue("mybool", false);
     survey.showPreview();
-    assert.equal(survey.state, "running", "We do not allow to show preview");
-    allowShowPreview = true;
-    survey.showPreview();
-    assert.equal(survey.state, "preview", "We allow to show preview");
-  }
-);
-QUnit.test("showPreviewBeforeComplete = 'showAllQuestions' onShowingPreview event, use options.allow",
-  function(assert) {
+    const panels = survey.currentPage.elements;
+    expect(panels[2].name, "It is always visible panel").toBe("page_visible_always");
+    panels[2].cancelPreview();
+    expect(survey.currentPage.name, "Go to correct page").toBe("page_visible_always");
+  });
+  test("showPreviewBeforeComplete = true onShowingPreview event", () => {
     var survey = new SurveyModel({
       elements: [
         {
@@ -594,16 +464,32 @@ QUnit.test("showPreviewBeforeComplete = 'showAllQuestions' onShowingPreview even
       options.allow = allowShowPreview;
     });
     survey.showPreview();
-    assert.equal(survey.state, "running", "We do not allow to show preview");
+    expect(survey.state, "We do not allow to show preview").toBe("running");
     allowShowPreview = true;
     survey.showPreview();
-    assert.equal(survey.state, "preview", "We allow to show preview");
-  }
-);
+    expect(survey.state, "We allow to show preview").toBe("preview");
+  });
+  test("showPreviewBeforeComplete = true onShowingPreview event, use options.allow", () => {
+    var survey = new SurveyModel({
+      elements: [
+        {
+          type: "text",
+          name: "q1",
+        },
+      ],
+    });
+    var allowShowPreview = false;
+    survey.onShowingPreview.add((sender, options) => {
+      options.allow = allowShowPreview;
+    });
+    survey.showPreview();
+    expect(survey.state, "We do not allow to show preview").toBe("running");
+    allowShowPreview = true;
+    survey.showPreview();
+    expect(survey.state, "We allow to show preview").toBe("preview");
+  });
 
-QUnit.test(
-  "onShowingPreview && onServerValidateQuestions events",
-  function(assert) {
+  test("onShowingPreview && onServerValidateQuestions events", () => {
     const survey = new SurveyModel({
       elements: [
         {
@@ -621,19 +507,42 @@ QUnit.test(
     survey.onShowingPreview.add((sender, options) => {
       counterPreview ++;
     });
-    assert.equal(counterServer, 0, "We do not call Server validation yet");
-    assert.equal(counterPreview, 0, "We do not call showing preview yet");
+    expect(counterServer, "We do not call Server validation yet").toBe(0);
+    expect(counterPreview, "We do not call showing preview yet").toBe(0);
     survey.showPreview();
-    assert.equal(survey.state, "preview", "We allow to show preview");
-    assert.equal(counterServer, 1, "Server validation is called");
-    assert.equal(counterPreview, 1, "Showing preview is called");
-  }
-);
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAnsweredQuestions' and invisible matrix dropdown, Bug#3176",
-  function(assert) {
+    expect(survey.state, "We allow to show preview").toBe("preview");
+    expect(counterServer, "Server validation is called").toBe(1);
+    expect(counterPreview, "Showing preview is called").toBe(1);
+  });
+  test("showPreview runs built-in validation before onServerValidateQuestions", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "question1", isRequired: true },
+        { type: "text", name: "country", isRequired: true },
+      ],
+      showPreviewBeforeComplete: true,
+    });
+    let serverValidationCount = 0;
+    survey.onServerValidateQuestions.add((_, options) => {
+      serverValidationCount++;
+      options.complete();
+    });
+    expect(survey.showPreview()).toBe(false);
+    expect(survey.state).toBe("running");
+    expect(serverValidationCount).toBe(0);
+    expect(survey.getQuestionByName("question1").errors.length).toBe(1);
+    expect(survey.getQuestionByName("country").errors.length).toBe(1);
+
+    survey.setValue("question1", "value");
+    survey.setValue("country", "France");
+    expect(survey.showPreview()).toBe(true);
+    expect(survey.state).toBe("preview");
+    expect(serverValidationCount).toBe(1);
+  });
+  test("showPreviewBeforeComplete = true and invisible matrix dropdown, Bug#3176", () => {
     var survey = new SurveyModel({
-      showPreviewBeforeComplete: "showAnsweredQuestions",
+      showPreviewBeforeComplete: true,
+      previewMode: "answeredQuestions",
       pages: [
         {
           elements: [
@@ -651,7 +560,7 @@ QUnit.test(
             {
               type: "matrixdropdown",
               name: "question3",
-              useDisplayValuesInTitle: false,
+              useDisplayValuesInDynamicTexts: false,
               isRequired: true,
               defaultValue: { item1: { col1: "val1" } },
               columns: [{ cellType: "text", name: "col1" }],
@@ -665,12 +574,9 @@ QUnit.test(
     survey.data = { question1: "q1", question2: "q2" };
     survey.nextPage();
     survey.showPreview();
-    assert.equal(survey.state, "preview", "There is no errors");
-  }
-);
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAnsweredQuestions' and goNextPageAutomatic, Bug#3450",
-  function(assert) {
+    expect(survey.state, "There is no errors").toBe("preview");
+  });
+  test("showPreviewBeforeComplete = true and autoAdvanceEnabled, Bug#3450", () => {
     const survey = new SurveyModel({
       "pages": [
         {
@@ -694,23 +600,21 @@ QUnit.test(
           ]
         }
       ],
-      "goNextPageAutomatic": true,
-      "showPreviewBeforeComplete": "showAnsweredQuestions"
+      "autoAdvanceEnabled": true,
+      "showPreviewBeforeComplete": true,
+      "previewMode": "answeredQuestions",
     });
     const q1 = survey.getQuestionByName("q1");
     const q2 = survey.getQuestionByName("q2");
-    assert.equal(survey.currentPageNo, 0, "The first page");
+    expect(survey.currentPageNo, "The first page").toBe(0);
     q1.onMouseDown();
     q1.value = "item1";
-    assert.equal(survey.currentPageNo, 1, "The second page");
+    expect(survey.currentPageNo, "The second page").toBe(1);
     q2.onMouseDown();
     q2.value = "item2";
-    assert.equal(survey.state, "preview", "We are in preview mode");
-  }
-);
-QUnit.test(
-  "showPreviewBeforeComplete = 'showAnsweredQuestions' and all questions are empty, Bug#6497",
-  function(assert) {
+    expect(survey.state, "We are in preview mode").toBe("preview");
+  });
+  test("showPreviewBeforeComplete = true and all questions are empty, Bug#6497", () => {
     const survey = new SurveyModel({
       "pages": [
         {
@@ -734,50 +638,242 @@ QUnit.test(
           ]
         }
       ],
-      "showPreviewBeforeComplete": "showAnsweredQuestions"
+      "showPreviewBeforeComplete": true,
+      "previewMode": "answeredQuestions",
     });
     survey.nextPage();
     survey.showPreview();
-    assert.equal(survey.state, "preview", "There is no errors");
-    assert.equal(survey.getAllQuestions(true).length, 2, "Show all questions");
-  }
-);
-QUnit.test("showPreviewBeforeComplete = 'showAnsweredQuestions' and all questions are empty, bug#6608",
-  function(assert) {
+    expect(survey.state, "There is no errors").toBe("preview");
+    expect(survey.getAllQuestions(true).length, "Show all questions").toBe(2);
+  });
+  test("showPreviewBeforeComplete = true and all questions are empty, bug#6608", () => {
     const survey = new SurveyModel({
       "elements": [{ "type": "text", "name": "q1", "isRequired": true }],
-      "showPreviewBeforeComplete": "showAnsweredQuestions"
+      "showPreviewBeforeComplete": true,
+      "previewMode": "answeredQuestions",
     });
     survey.showPreview();
-    assert.equal(survey.state, "running", "There is an error");
+    expect(survey.state, "There is an error").toBe("running");
     survey.checkErrorsMode = "onComplete";
     survey.showPreview();
-    assert.equal(survey.state, "preview", "We do not check for errors");
+    expect(survey.state, "We do not check for errors").toBe("preview");
     survey.cancelPreview();
-    assert.equal(survey.state, "running", "running again");
+    expect(survey.state, "running again").toBe("running");
     survey.tryComplete();
-    assert.equal(survey.state, "running", "We have errors, we can't fix errors");
+    expect(survey.state, "We have errors, we can't fix errors").toBe("running");
     survey.setValue("q1", "a");
     survey.tryComplete();
-    assert.equal(survey.state, "completed", "No errors");
-  }
-);
-QUnit.test("showPreviewBeforeComplete = 'showAnsweredQuestions' & checkErrorsMode = 'onComplete' and all questions are empty, bug#6608",
-  function(assert) {
+    expect(survey.state, "No errors").toBe("completed");
+  });
+  test("showPreviewBeforeComplete = true & checkErrorsMode = 'onComplete' and all questions are empty, bug#6608", () => {
     const survey = new SurveyModel({
       "pages": [
         { "elements": [{ "type": "text", "name": "q1", "isRequired": true }] },
         { "elements": [{ "type": "text", "name": "q2" }] },
       ],
-      "showPreviewBeforeComplete": "showAnsweredQuestions",
+      "showPreviewBeforeComplete": true,
+      "previewMode": "answeredQuestions",
       "checkErrorsMode": "onComplete"
     });
     survey.nextPage();
     survey.showPreview();
     survey.tryComplete();
-    assert.equal(survey.state, "running", "We have errors, we can't fix errors");
+    expect(survey.state, "We have errors, we can't fix errors").toBe("running");
     survey.setValue("q1", "a");
     survey.tryComplete();
-    assert.equal(survey.state, "completed", "No errors");
-  }
-);
+    expect(survey.state, "No errors").toBe("completed");
+  });
+
+  test("showAllQuestions - pages css after cancelPreview", () => {
+    const survey = new SurveyModel({
+      title: "Test",
+      pages: [
+        {
+          name: "page1",
+          title: "Q1",
+          description: "Please complete the following fields",
+          elements: [
+            {
+              type: "text",
+              name: "question1",
+              title: "Name of process",
+            }
+          ],
+        },
+        {
+          name: "page2",
+          title: "Q2",
+          description: "Please complete the following fields",
+          elements: [
+            {
+              type: "text",
+              name: "question2",
+              title: "Name of process",
+            }
+          ],
+        },
+      ],
+      showPreviewBeforeComplete: true,
+    });
+    expect(survey.pages[0].cssClasses.page).toBeTruthy();
+    expect(survey.pages[1].cssClasses.page).toBeTruthy();
+    survey.showPreview();
+    expect(survey.pages[0].cssClasses.panel).toBeTruthy();
+    expect(survey.pages[1].cssClasses.panel).toBeTruthy();
+    (<PanelModel>survey.currentPage.elements[0]).cancelPreview();
+    expect(survey.pages[0].cssClasses.page).toBeTruthy();
+    expect(survey.pages[1].cssClasses.page).toBeTruthy();
+  });
+
+  test("Add row button on showPreview", () => {
+    const survey = new SurveyModel({
+      "pages": [
+        {
+          "name": "page1",
+          "elements": [
+            {
+              "type": "text",
+              "name": "question1"
+            }
+          ]
+        },
+        {
+          "name": "page2",
+          "elements": [
+            {
+              "type": "matrixdynamic",
+              "name": "question2",
+              "columns": []
+            }
+          ]
+        }
+      ]
+    });
+    survey.showPreview();
+    expect(survey.getAllQuestions()[1].getShowToolbar("bottom"), "do not show AddRow on preview (matrix rendered first time)").toBeFalsy();
+    (<PanelModel>survey.currentPage.elements[0]).cancelPreview();
+    expect(survey.getAllQuestions()[1].getShowToolbar("bottom"), "show AddRow on cancel preview").toBeTruthy();
+
+    survey.getAllQuestions()[1].resetRenderedTable();
+    expect(survey.getAllQuestions()[1].getShowToolbar("bottom"), "show AddRow").toBeTruthy();
+    survey.showPreview();
+    expect(survey.getAllQuestions()[1].getShowToolbar("bottom"), "do not show AddRow on preview (matrix has been rendered already)").toBeFalsy();
+    (<PanelModel>survey.currentPage.elements[0]).cancelPreview();
+    expect(survey.getAllQuestions()[1].getShowToolbar("bottom"), "show AddRow on cancel preview again").toBeTruthy();
+  });
+
+  test("Questions within hidden pages persist in a survey response, Bug#11174", () => {
+    const survey = new SurveyModel({
+      pages: [
+        {
+          name: "page1",
+          elements: [
+            { type: "dropdown", name: "q1", choices: ["a", "b"] }
+          ]
+        },
+        {
+          name: "page2",
+          visibleIf: "{q1} = 'a'",
+          elements: [
+            { type: "text", name: "q2" },
+            { type: "text", name: "q3" }
+          ]
+        },
+        {
+          name: "page3",
+          elements: [
+            { type: "text", name: "q4" }
+          ]
+        }
+      ],
+      showPreviewBeforeComplete: "showAnsweredQuestions"
+    });
+    survey.data = { q1: "a", q2: "val2", q3: "val3", q4: "val4" };
+    expect(survey.getPageByName("page2").isVisible, "page2 is visible initially").toBe(true);
+    survey.setValue("q1", "b");
+    expect(survey.getPageByName("page2").isVisible, "page2 is hidden after changing q1").toBe(false);
+    survey.currentPageNo = survey.pages.indexOf(survey.getPageByName("page3"));
+    survey.showPreview();
+    expect(survey.state, "Survey is in preview state").toBe("preview");
+    survey.tryComplete();
+    expect(survey.state, "Survey is completed").toBe("completed");
+    expect(survey.data, "Data should not contain values from hidden page2 questions").toEqual({ q1: "b", q4: "val4" });
+  });
+  test("Do not show 'Edit' button for a page without input questions, Bug#11776", () => {
+    const survey = new SurveyModel({
+      pages: [
+        {
+          name: "intro",
+          elements: [
+            { type: "html", name: "intro_html", html: "I am some html" }
+          ]
+        },
+        {
+          name: "page1",
+          elements: [
+            { type: "text", name: "q1" }
+          ]
+        }
+      ],
+      showPreviewBeforeComplete: "showAllQuestions"
+    });
+    survey.setValue("q1", "val1");
+    survey.showPreview();
+    expect(survey.state, "Survey is in preview state").toBe("preview");
+    const introPanel = <PanelModel>survey.currentPage.elements[0];
+    const questionPanel = <PanelModel>survey.currentPage.elements[1];
+    expect(introPanel.name, "The first panel is the intro page").toBe("intro");
+    expect(questionPanel.name, "The second panel is the question page").toBe("page1");
+    expect(introPanel.hasEditButton, "There is nothing to edit on the intro page").toBe(false);
+    expect(introPanel.getFooterToolbar().hasActions, "The intro page footer is empty").toBe(false);
+    expect(questionPanel.hasEditButton, "The question page is editable").toBe(true);
+    expect(questionPanel.getFooterToolbar().hasActions, "The question page footer has the edit button").toBe(true);
+  });
+  test("Do not re-apply default values in preview for cleared questions, Bug#11987", () => {
+    const survey = new SurveyModel({
+      pages: [
+        {
+          name: "page1",
+          elements: [
+            { type: "checkbox", name: "cb", choices: ["a", "b"], defaultValue: ["a"] },
+            { type: "text", name: "tx", defaultValue: "hello" },
+            { type: "paneldynamic", name: "pd", panelCount: 1,
+              templateElements: [{ type: "checkbox", name: "pcb", choices: ["x", "y"], defaultValue: ["x"] }] }
+          ]
+        },
+        {
+          name: "page2",
+          elements: [
+            { type: "text", name: "q2" }
+          ]
+        }
+      ],
+      showPreviewBeforeComplete: "showAllQuestions"
+    });
+    const cb = <QuestionCheckboxModel>survey.getQuestionByName("cb");
+    const tx = survey.getQuestionByName("tx");
+    const pd = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    const pcb = <QuestionCheckboxModel>pd.panels[0].getQuestionByName("pcb");
+    expect(cb.value, "cb default").toEqual(["a"]);
+    expect(tx.value, "tx default").toBe("hello");
+    expect(pcb.value, "pcb default").toEqual(["x"]);
+
+    cb.clickItemHandler(cb.choices[0], false);
+    tx.value = "";
+    pcb.clickItemHandler(pcb.choices[0], false);
+    expect(cb.isEmpty(), "cb is cleared").toBe(true);
+    expect(tx.isEmpty(), "tx is cleared").toBe(true);
+    expect(pcb.isEmpty(), "pcb is cleared").toBe(true);
+    const clearedData = survey.data;
+
+    survey.nextPage();
+    expect(survey.currentPage.name, "on the last page").toBe("page2");
+    survey.showPreview();
+    expect(survey.state, "Survey is in preview state").toBe("preview");
+    const previewPd = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    expect(survey.getQuestionByName("cb").isEmpty(), "cb is still cleared in preview").toBe(true);
+    expect(survey.getQuestionByName("tx").isEmpty(), "tx is still cleared in preview").toBe(true);
+    expect(previewPd.panels[0].getQuestionByName("pcb").isEmpty(), "pcb is still cleared in preview").toBe(true);
+    expect(survey.data, "data is not changed by preview").toEqual(clearedData);
+  });
+});

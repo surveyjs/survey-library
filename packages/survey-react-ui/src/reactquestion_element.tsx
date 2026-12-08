@@ -1,8 +1,9 @@
 import * as React from "react";
-import { Base, ArrayChanges, SurveyModel, Helpers, PanelModel, LocalizableString, Question } from "survey-core";
+import { Base, SurveyModel, Helpers, PanelModel, LocalizableString, Question, IPropertyValueChangedEvent, IPropertyArrayValueChangedEvent } from "survey-core";
 import { ISurveyCreator } from "./reactquestion";
 import { ReactElementFactory } from "./element-factory";
 import { ReactSurveyElementsWrapper } from "./reactsurveymodel";
+import { PropertyAccessTracker, IPropertyAccessTracker } from "survey-core";
 
 export class SurveyElementBase<P, S> extends React.Component<P, S> {
   public static renderLocString(
@@ -11,11 +12,22 @@ export class SurveyElementBase<P, S> extends React.Component<P, S> {
     key?: string
   ): React.JSX.Element {
     return ReactElementFactory.Instance.createElement(locStr.renderAs, {
-      locStr: locStr.renderAsData,
+      model: locStr.renderAsData,
       style: style,
-      key: key,
+      key: key
     });
   }
+  private update = (stateElement: Base, options: IPropertyValueChangedEvent) => {
+    const key = options.name;
+    if (!this.canUsePropInState(key)) return;
+    this.changedStatePropNameValue = key;
+    this.setState((state: any) => {
+      var newState: { [index: string]: any } = {};
+      newState[key] = options.newValue;
+      return newState as S;
+    });
+  };
+  private propertyAccessTracker: IPropertyAccessTracker = new PropertyAccessTracker(this.update);
   public static renderQuestionDescription(question: Question | PanelModel): React.JSX.Element {
     var descriptionText = SurveyElementBase.renderLocString(question.locDescription);
     return <div style={question.hasDescription ? undefined : { display: "none" }} id={question.ariaDescriptionId} className={question.cssDescription}>{descriptionText}</div>;
@@ -23,22 +35,51 @@ export class SurveyElementBase<P, S> extends React.Component<P, S> {
   private changedStatePropNameValue: string | undefined;
   constructor(props: any) {
     super(props);
+    const render = this.render;
+    this.render = () => this.renderWithTracking(render);
+  }
+  private renderWithTracking(render: () => React.JSX.Element | null): React.JSX.Element | null {
+    let res: React.JSX.Element | null = null;
+    this.propertyAccessTracker.startTracking();
+    try {
+      if (this.canRender()) {
+        this.forceHiddenDependencies();
+        res = render.call(this);
+      }
+    } finally {
+      this.propertyAccessTracker.stopTracking();
+    }
+    if (!!res) {
+      res = this.wrapElement(res);
+    }
+    this.changedStatePropNameValue = undefined;
+    return res;
   }
   componentDidMount() {
-    this.makeBaseElementsReact();
+    this.syncStateElementsRerenderEvent();
+    this.propertyAccessTracker.subscribe();
   }
   componentWillUnmount() {
-    this.unMakeBaseElementsReact();
-    this.disableStateElementsRerenderEvent(this.getStateElements());
+    this.disableStateElementsRerenderEvent(Array.from(this.rerenderEventStateElements));
+    this.rerenderEventStateElements.clear();
+    this.propertyAccessTracker.unsubscribe();
   }
   componentDidUpdate(prevProps: any, prevState: any) {
-    this.makeBaseElementsReact();
-    const stateElements = this.getStateElements();
-    this.disableStateElementsRerenderEvent((this.prevStateElements ?? []).filter(el => !stateElements.find(stateElement => stateElement == el)));
-    this.prevStateElements = [];
-    this.getStateElements().forEach((el) => {
+    this.propertyAccessTracker.subscribe();
+    const stateElements = this.syncStateElementsRerenderEvent();
+    stateElements.forEach((el) => {
       el.afterRerender();
     });
+  }
+  private rerenderEventStateElements = new Set<Base>();
+  private syncStateElementsRerenderEvent(): Array<Base> {
+    const stateElements = this.getStateElements();
+    const current = new Set(stateElements);
+    const prev = this.rerenderEventStateElements;
+    this.disableStateElementsRerenderEvent(Array.from(prev).filter(el => !current.has(el)));
+    this.enableStateElementsRerenderEvent(Array.from(current).filter(el => !prev.has(el)));
+    this.rerenderEventStateElements = current;
+    return stateElements;
   }
   private _allowComponentUpdate = true;
   protected allowComponentUpdate() {
@@ -48,49 +89,18 @@ export class SurveyElementBase<P, S> extends React.Component<P, S> {
   protected denyComponentUpdate() {
     this._allowComponentUpdate = false;
   }
-  private prevStateElements: Array<Base> = [];
   shouldComponentUpdate(nextProps: any, nextState: any): boolean {
-    if (this._allowComponentUpdate) {
-      this.unMakeBaseElementsReact();
-      this.prevStateElements = this.getStateElements();
-    }
-    return this._allowComponentUpdate;
+    return this._allowComponentUpdate && (this.state !== nextState || Object.keys(this.props).some(key => nextProps[key] !== this.props[key]));
   }
+  protected forceHiddenDependencies() {}
   render(): React.JSX.Element | null {
-    if (!this.canRender()) {
-      return null;
-    }
-
-    this.startEndRendering(1);
-    var res = this.renderElement();
-    this.startEndRendering(-1);
-
-    if (!!res) {
-      res = this.wrapElement(res);
-    }
-
-    this.changedStatePropNameValue = undefined;
-    return res;
+    return this.renderElement();
   }
   protected wrapElement(element: React.JSX.Element): React.JSX.Element {
     return element;
   }
-  protected get isRendering(): boolean {
-    var stateEls: Array<any> = this.getRenderedElements();
-    for (let stateEl of stateEls) {
-      if (stateEl.reactRendering > 0) return true;
-    }
-    return false;
-  }
   protected getRenderedElements(): Base[] {
     return this.getStateElements();
-  }
-  private startEndRendering(val: number) {
-    var stateEls: Array<any> = this.getRenderedElements();
-    for (let stateEl of stateEls) {
-      if (!stateEl.reactRendering) stateEl.reactRendering = 0;
-      stateEl.reactRendering += val;
-    }
   }
   protected canRender(): boolean {
     return true;
@@ -101,22 +111,14 @@ export class SurveyElementBase<P, S> extends React.Component<P, S> {
   protected get changedStatePropName(): string | undefined {
     return this.changedStatePropNameValue;
   }
-  private makeBaseElementsReact() {
-    var els = this.getStateElements();
-    for (var i = 0; i < els.length; i++) {
-      els[i].enableOnElementRerenderedEvent();
-      this.makeBaseElementReact(els[i]);
-    }
-  }
-  private unMakeBaseElementsReact() {
-    var els = this.getStateElements();
-    for (var i = 0; i < els.length; i++) {
-      this.unMakeBaseElementReact(els[i]);
-    }
-  }
   protected disableStateElementsRerenderEvent(els: Array<Base>): void {
     els.forEach(el => {
       el.disableOnElementRerenderedEvent();
+    });
+  }
+  protected enableStateElementsRerenderEvent(els: Array<Base>): void {
+    els.forEach(el => {
+      el.enableOnElementRerenderedEvent();
     });
   }
   protected getStateElements(): Array<Base> {
@@ -137,63 +139,16 @@ export class SurveyElementBase<P, S> extends React.Component<P, S> {
   ): React.JSX.Element {
     return SurveyElementBase.renderLocString(locStr, style, key);
   }
-  private canMakeReact(stateElement: Base): boolean {
-    return !!stateElement && !!stateElement.iteratePropertiesHash;
-  }
-
-  private makeBaseElementReact(stateElement: Base) {
-    if (!this.canMakeReact(stateElement)) return;
-    stateElement.iteratePropertiesHash((hash, key) => {
-      if (!this.canUsePropInState(key)) return;
-      var val: any = hash[key];
-      if (Array.isArray(val)) {
-        var val: any = val;
-        val["onArrayChanged"] = (arrayChanges: ArrayChanges) => {
-          if (this.isRendering) return;
-          this.changedStatePropNameValue = key;
-          this.setState((state: any) => {
-            var newState: { [index: string]: any } = {};
-            newState[key] = val;
-            return newState as S;
-          });
-        };
-      }
-    });
-    stateElement.setPropertyValueCoreHandler = (
-      hash: any,
-      key: string,
-      val: any
-    ) => {
-      if (hash[key] !== val) {
-        hash[key] = val;
-        if (!this.canUsePropInState(key)) return;
-        if (this.isRendering) return;
-        this.changedStatePropNameValue = key;
-        this.setState((state: any) => {
-          var newState: { [index: string]: any } = {};
-          newState[key] = val;
-          return newState as S;
-        });
-      }
-    };
-  }
   protected canUsePropInState(key: string): boolean {
     return true;
   }
-  private unMakeBaseElementReact(stateElement: Base) {
-    if (!this.canMakeReact(stateElement)) return;
-    stateElement.setPropertyValueCoreHandler = undefined as any;
-    stateElement.iteratePropertiesHash((hash, key) => {
-      var val: any = hash[key];
-      if (Array.isArray(val)) {
-        var val: any = val;
-        val["onArrayChanged"] = () => { };
-      }
-    });
-  }
 }
 
-export class ReactSurveyElement extends SurveyElementBase<any, any> {
+export interface IReactSurveyElementProps {
+  cssClasses: any;
+}
+
+export class ReactSurveyElement<P extends IReactSurveyElementProps = any, S = any> extends SurveyElementBase<P, S> {
   constructor(props: any) {
     super(props);
   }
@@ -302,9 +257,12 @@ export class SurveyQuestionUncontrolledElement<
   protected get question(): T {
     return this.questionBase as T;
   }
+  protected forceHiddenDependencies(): void {
+    this.getValueCore();
+  }
   updateValueOnEvent = (event: any) => {
     if (
-      !Helpers.isTwoValueEquals(this.questionBase.value, event.target.value, false, true, false)
+      !Helpers.checkIfValuesEqual(this.questionBase.value, event.target.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false })
     ) {
       this.setValueCore(event.target.value);
     }
@@ -319,7 +277,7 @@ export class SurveyQuestionUncontrolledElement<
     if (!!this.control) {
       const control: any = this.control;
       const newValue = this.getValueCore();
-      if (!Helpers.isTwoValueEquals(newValue, control.value, false, true, false)) {
+      if (!Helpers.checkIfValuesEqual(newValue, control.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) {
         control.value = this.getValue(newValue);
       }
     }

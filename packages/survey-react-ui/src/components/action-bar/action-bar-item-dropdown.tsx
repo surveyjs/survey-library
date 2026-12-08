@@ -1,4 +1,4 @@
-import React from "react";
+import * as React from "react";
 import { ActionDropdownViewModel, getActionDropdownButtonTarget } from "survey-core";
 import { ReactElementFactory } from "../../element-factory";
 import { Popup } from "../popup/popup";
@@ -19,6 +19,7 @@ export class SurveyActionBarItemDropdown extends SurveyActionBarItem {
     );
   }
   componentDidMount(): void {
+    super.componentDidMount();
     this.viewModel = new ActionDropdownViewModel(this.item);
   }
   componentWillUnmount(): void {

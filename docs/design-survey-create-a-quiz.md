@@ -6,9 +6,14 @@ description: Learn how to build your own interactive timed quizzes and tests wit
 
 This tutorial shows you how to create the following quiz&mdash;a multi-page survey that limits response time and tracks correct/incorrect answers. 
 
-<iframe src="/proxy/github/code-examples/quiz/jquery/index.html"
+<details>
+  <summary>View Live Example</summary>
+
+<iframe src="/proxy/github/code-examples/quiz/html-css-js/index.html"
     style="width:100%; border:0; border-radius: 4px; overflow:hidden;"
 ></iframe>
+
+</details>
 
 Follow the steps below:
 
@@ -113,7 +118,8 @@ const surveyJson = {
 ```js
 const surveyJson = {
   title: "American History",
-  showProgressBar: "bottom",
+  showProgressBar: true,
+  progressBarLocation: "bottom",
   showTimer: true,
   timeLimitPerPage: 10,
   timeLimit: 25,
@@ -166,6 +172,7 @@ const surveyJson = {
   pages: [{
     elements: [{
       type: "html",
+      name: "introduction",
       html: "You are about to start a quiz on American history. <br>You will have 10 seconds for every question and 25 seconds to end the quiz.<br>Enter your name below and click <b>Start Quiz</b> to begin."
     }, {
       type: "text",
@@ -181,11 +188,11 @@ const surveyJson = {
 };
 ```
 
-Enable the [`firstPageIsStarted`](https://surveyjs.io/Documentation/Library?id=surveymodel#firstPageIsStarted) property to add a Start button to the start page markup. You can use the [`startSurveyText`](https://surveyjs.io/Documentation/Library?id=surveymodel#startSurveyText) property to change the button caption:
+Enable the [`firstPageIsStartPage`](https://surveyjs.io/Documentation/Library?id=surveymodel#firstPageIsStartPage) property to add a Start button to the start page markup. You can use the [`startSurveyText`](https://surveyjs.io/Documentation/Library?id=surveymodel#startSurveyText) property to change the button caption:
 
 ```js
 const surveyJson = {
-  firstPageIsStarted: true,
+  firstPageIsStartPage: true,
   startSurveyText: "Start Quiz",
 };
 ```
@@ -196,15 +203,17 @@ const surveyJson = {
 ```js
 const surveyJson = {
   title: "American History",
-  showProgressBar: "bottom",
+  showProgressBar: true,
+  progressBarLocation: "bottom",
   showTimer: true,
   timeLimitPerPage: 10,
   timeLimit: 25,
-  firstPageIsStarted: true,
+  firstPageIsStartPage: true,
   startSurveyText: "Start Quiz",
   pages: [{
     elements: [{
       type: "html",
+      name: "introduction",
       html: "You are about to start a quiz on American history. <br>You will have 10 seconds for every question and 25 seconds to end the quiz.<br>Enter your name below and click <b>Start Quiz</b> to begin."
     }, {
       type: "text",
@@ -288,15 +297,17 @@ The `completedHtml` and `completedHtmlOnCondition` properties can be used togeth
 ```js
 const surveyJson = {
   title: "American History",
-  showProgressBar: "bottom",
+  showProgressBar: true,
+  progressBarLocation: "bottom",
   showTimer: true,
   timeLimitPerPage: 10,
   timeLimit: 25,
-  firstPageIsStarted: true,
+  firstPageIsStartPage: true,
   startSurveyText: "Start Quiz",
   pages: [{
     elements: [{
       type: "html",
+      name: "introduction",
       html: "You are about to start a quiz on American history. <br>You will have 10 seconds for every question and 25 seconds to end the quiz.<br>Enter your name below and click <b>Start Quiz</b> to begin."
     }, {
       type: "text",

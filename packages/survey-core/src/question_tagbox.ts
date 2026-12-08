@@ -1,56 +1,81 @@
-import { property, Serializer } from "./jsonobject";
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
+import { Serializer } from "./jsonobject";
+import { advanceKeyboardHints, IKeyboardHintData, KeyboardHintKey } from "./keyboard-hints";
+import { property } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
 import { LocalizableString } from "./localizablestring";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { QuestionCheckboxModel } from "./question_checkbox";
-import { PopupModel } from "./popup";
 import { DropdownMultiSelectListModel } from "./dropdownMultiSelectListModel";
-import { EventBase } from "./base";
+import { DropdownMultiSelectRenderState, DropdownRenderState } from "./dropdownRenderState";
+import { EventBase } from "./event";
 import { settings } from "./settings";
 import { ItemValue } from "./itemvalue";
-import { updateListCssValues } from "./utils/utils";
+import { updateListCssValues } from "./utils/dom-utils";
+import { Helpers } from "./helpers";
+import { questionDropdownMixin } from "./question_dropdown_mixin";
 
 /**
  * A class that describes the Multi-Select Dropdown (Tag Box) question type.
  *
  * [View Demo](https://surveyjs.io/form-library/examples/how-to-create-multiselect-tag-box/ (linkStyle))
  */
-export class QuestionTagboxModel extends QuestionCheckboxModel {
-  private dropdownListModelValue: DropdownMultiSelectListModel;
+export class QuestionTagboxModel extends questionDropdownMixin(QuestionCheckboxModel) {
   private itemDisplayNameMap: { [key: string]: string} = {};
-  private deselectAllItemText: LocalizableString;
+  // The texts the old record's values were shown with go (Question.resetForAnotherRecord).
+  protected resetForAnotherRecord(): void {
+    super.resetForAnotherRecord();
+    this.itemDisplayNameMap = {};
+  }
 
-  constructor(name: string) {
-    super(name);
-    this.ariaExpanded = "false";
-    this.createLocalizableString("placeholder", this, false, true);
-    this.createLocalizableString("clearCaption", this, false, true);
-    this.createLocalizableString("readOnlyText", this, true);
-    this.deselectAllItemText = this.createLocalizableString("deselectAllText", this.selectAllItem, true, "deselectAllItemText");
-    this.registerPropertyChangedHandlers(["value", "renderAs", "showOtherItem", "otherText", "placeholder", "choices", "visibleChoices"], () => {
-      this.updateReadOnlyText();
-    });
-    this.updateReadOnlyText();
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    const resetReadOnlyTextProps = ["value", "renderAs", "showOtherItem", "otherText", "placeholder", "choices", "visibleChoices"];
+    if (resetReadOnlyTextProps.indexOf(name) > -1) {
+      this.resetReadOnlyText();
+    }
+    if (name === "placeholder" && !!this.dropdownListModelValue) {
+      this.dropdownListModel.setInputPlaceholder(newValue);
+    }
   }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
-    this.updateReadOnlyText();
-    this.dropdownListModelValue?.locStrsChanged();
+  protected calculateReadOnlyText(): string {
+    return this.getDisplayValue(true, undefined, true);
   }
-  private updateReadOnlyText(): void {
-    this.readOnlyText = this.displayValue || this.placeholder;
+  protected getOtherItemDisplayValue(val?: any, isReadOnly?: boolean): string | undefined {
+    if (isReadOnly) return undefined;
+    return super.getOtherItemDisplayValue(val);
+  }
+  supportElementsInChoice(): boolean { return false; }
+  public supportsChoiceKeyboardSelection(): boolean {
+    return false;
+  }
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
+    this.resetReadOnlyText();
+    this.dropdownListModelValue?.locStrsChanged(changes);
   }
   protected getDefaultItemComponent(): string {
     return "";
   }
   public get dropdownListModel(): DropdownMultiSelectListModel {
-    if (!this.dropdownListModelValue) {
-      this.dropdownListModelValue = new DropdownMultiSelectListModel(this);
-    }
-    return this.dropdownListModelValue;
+    return this.getDropdownListModel() as DropdownMultiSelectListModel;
   }
   public set dropdownListModel(val: DropdownMultiSelectListModel) {
-    this.dropdownListModelValue = val;
+    this.setDropdownListModel(val);
+  }
+  protected createDropdownListModel(): DropdownMultiSelectListModel {
+    return new DropdownMultiSelectListModel(this);
+  }
+  protected createDropdownRenderState(): DropdownRenderState {
+    return new DropdownMultiSelectRenderState(this);
+  }
+  // Internal. DropdownMultiSelectListModel calls this so a closed tagbox can advance on Enter.
+  // Stays public because that model is not a subclass and must not import this class.
+  public tryCommitAutoAdvanceOnEnter(event: any): boolean {
+    if (!this.canCommitAutoAdvanceOnEnter(event)) return false;
+    if (!this.requestAutoAdvance()) return false;
+    if (event?.preventDefault) event.preventDefault();
+    return true;
   }
   /**
    * Specifies a comparison operation used to filter the drop-down list. Applies only if [`searchEnabled`](#searchEnabled) is `true`.
@@ -64,9 +89,31 @@ export class QuestionTagboxModel extends QuestionCheckboxModel {
   @property() searchMode: "contains" | "startsWith";
 
   /**
+   * Specifies whether users can add their own choices if the desired option isn't available in the dropdown.
+   *
+   * Default value: `false`
+   *
+   *>  Custom choices will only be stored temporarily for the duration of the current browser session. If you want to save them in a data storage, handle the [`onCreateCustomChoiceItem`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onCreateCustomChoiceItem) event.
+   * @since 2.0.4
+   */
+  @property({
+    onSet: (newValue: boolean, target: QuestionTagboxModel) => {
+      if (!!target.dropdownListModelValue) {
+        target.dropdownListModel.setAllowCustomChoices(newValue);
+      }
+    }
+  }) allowCustomChoices: boolean;
+
+  @property({ localizable: { defaultStr: "createCustomItem" } }) createCustomChoiceText: string;
+
+  /**
    * Specifies whether to display a button that clears the selected value.
    */
   @property() allowClear: boolean;
+  // The clear button lives in the input, not in the question title.
+  public get supportClearTitleAction(): boolean {
+    return false;
+  }
   /**
    * Specifies whether users can enter a value into the input field to filter the drop-down list.
    */
@@ -88,7 +135,7 @@ export class QuestionTagboxModel extends QuestionCheckboxModel {
       }
     }
   })
-  hideSelectedItems: boolean;
+    hideSelectedItems: boolean;
   /**
    * Enables lazy loading. If you set this property to `true`, you should implement the Survey's [`onChoicesLazyLoad`](https://surveyjs.io/form-library/documentation/surveymodel#onChoicesLazyLoad) event handler.
    * @see choicesLazyLoadPageSize
@@ -117,104 +164,42 @@ export class QuestionTagboxModel extends QuestionCheckboxModel {
   /**
    * A text displayed in the input field when it doesn't have a value.
    */
-  public get placeholder(): string {
-    return this.getLocalizableStringText("placeholder");
-  }
-  public set placeholder(val: string) {
-    this.setLocalizableStringText("placeholder", val);
-  }
-  get locPlaceholder(): LocalizableString {
-    return this.getLocalizableString("placeholder");
-  }
-
-  public get clearCaption(): string {
-    return this.getLocalizableStringText("clearCaption");
-  }
-  public set clearCaption(value: string) {
-    this.setLocalizableStringText("clearCaption", value);
-  }
-  get locClearCaption(): LocalizableString {
-    return this.getLocalizableString("clearCaption");
-  }
-
-  public get readOnlyText(): string {
-    return this.getLocalizableStringText("readOnlyText");
-  }
-  public set readOnlyText(val: string) {
-    this.setLocalizableStringText("readOnlyText", val);
-  }
-  get locReadOnlyText(): LocalizableString {
-    return this.getLocalizableString("readOnlyText");
-  }
-
+  @property({ localizable: { defaultStr: true } }) placeholder: string;
   public getType(): string {
     return "tagbox";
   }
-  public get ariaRole(): string {
-    return "combobox";
+  protected getClosedKeyboardHints(): IKeyboardHintData[] {
+    return advanceKeyboardHints(this);
   }
-  public get popupModel(): PopupModel {
-    return this.dropdownListModel.popupModel;
+  // With an input in the control, Space types into it.
+  protected getSelectHintKeys(): KeyboardHintKey[] {
+    return this.dropdownRenderState.inputAvailable ? ["enter"] : ["space", "enter"];
   }
-
+  public supportMultipleComment(item: ItemValue): boolean { return this.isOtherValue(item.value); }
   public getControlClass(): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.control)
-      .append(this.cssClasses.controlEmpty, this.isEmpty())
-      .append(this.cssClasses.onError, this.hasCssError())
-      .append(this.cssClasses.controlEditable, !this.isDisabledStyle && !this.isReadOnlyStyle && !this.isPreviewStyle)
-      .append(this.cssClasses.controlDisabled, this.isDisabledStyle)
-      .append(this.cssClasses.controlReadOnly, this.isReadOnlyStyle)
-      .append(this.cssClasses.controlPreview, this.isPreviewStyle)
-      .toString();
+    return toCssClasses(
+      this.cssClasses.control,
+      this.isEmpty() && this.cssClasses.controlEmpty,
+      this.hasCssError() && this.cssClasses.onError,
+      !this.isDisabledStyle && !this.isReadOnlyStyle && !this.isPreviewStyle && this.cssClasses.controlEditable,
+      this.isDisabledStyle && this.cssClasses.controlDisabled,
+      this.isReadOnlyStyle && this.cssClasses.controlReadOnly,
+      this.isPreviewStyle && this.cssClasses.controlPreview
+    );
   }
   protected updateCssClasses(res: any, css: any): void {
     super.updateCssClasses(res, css);
     updateListCssValues(res, css);
   }
-  protected calcCssClasses(css: any): any {
-    const classes = super.calcCssClasses(css);
-    if (this.dropdownListModelValue) {
-      this.dropdownListModel.updateCssClasses(classes.popup, classes.list);
-    }
-    return classes;
-  }
   public onOpened: EventBase<QuestionTagboxModel> = this.addEvent<QuestionTagboxModel>();
-  public onOpenedCallBack(): void {
-    this.onOpened.fire(this, { question: this, choices: this.choices });
-  }
 
-  protected hasUnknownValue(val: any, includeOther: boolean = false,
-    isFilteredChoices: boolean = true, checkEmptyValue: boolean = false): boolean {
-    if(this.choicesLazyLoadEnabled) return false;
-    return super.hasUnknownValue(val, includeOther, isFilteredChoices, checkEmptyValue);
-  }
-  protected needConvertRenderedOtherToDataValue(): boolean {
-    const val = this.otherValue?.trim();
-    if(!val) return false;
-    return super.hasUnknownValue(val, true, false);
-  }
-  protected onVisibleChoicesChanged(): void {
-    super.onVisibleChoicesChanged();
-
-    if (!!this.dropdownListModelValue) {
-      this.dropdownListModel.updateItems();
-    }
-  }
-  protected getItemIfChoicesNotContainThisValue(value: any, text?: string): any {
-    if (this.choicesLazyLoadEnabled) {
-      return this.createItemValue(value, text);
-    } else {
-      return super.getItemIfChoicesNotContainThisValue(value, text);
-    }
-  }
   protected validateItemValues(itemValues: Array<ItemValue>): Array<ItemValue> {
     this.updateItemDisplayNameMap();
     const val = this.renderedValue as Array<any>;
-    if(!!itemValues.length && itemValues.length === val.length) return itemValues;
+    if (!!itemValues.length && itemValues.length === val.length) return itemValues;
 
     const selectedItemValues = this.selectedItemValues;
-    if(!itemValues.length && !!selectedItemValues && !!selectedItemValues.length) {
+    if (!itemValues.length && !!selectedItemValues && !!selectedItemValues.length) {
       this.defaultSelectedItemValues = [].concat(selectedItemValues);
       return selectedItemValues;
     }
@@ -222,7 +207,7 @@ export class QuestionTagboxModel extends QuestionCheckboxModel {
     const itemValueValues = itemValues.map(iV => iV.value);
     val.filter(item => { return itemValueValues.indexOf(item) === -1; }).forEach(item => {
       const newItem = this.getItemIfChoicesNotContainThisValue(item, this.itemDisplayNameMap[item]);
-      if(newItem) {
+      if (newItem) {
         itemValues.push(newItem);
       }
     });
@@ -237,20 +222,28 @@ export class QuestionTagboxModel extends QuestionCheckboxModel {
     this.visibleChoices.forEach(func);
   }
 
+  protected updateCustomChoices(value: any, items: Array<ItemValue>): void {
+    if (value !== undefined && value !== null && value.length > 0 && this.allowCustomChoices && !this.choicesLazyLoadEnabled) {
+      this.customChoices.splice(0, this.customChoices.length);
+      const newArr = [];
+      const runtimeSettings = this.getSurveyRuntimeSettings();
+      value.forEach(v => {
+        const item = items.filter(ch => Helpers.checkIfValuesEqual(ch.id, v, { ignoreOrder: false, caseSensitive: false, settings: runtimeSettings }))[0];
+        if (!item) {
+          newArr.push(new ItemValue(v));
+        }
+      });
+      if (newArr.length > 0) {
+        this.customChoices.splice(0, this.customChoices.length, ...newArr);
+      }
+    }
+  }
+
   protected getFirstInputElementId(): string {
-    return this.inputId + (this.searchEnabled ? "_0" : "");
+    return this.inputId + (this.searchEnabled || this.allowCustomChoices ? "_0" : "");
   }
   public getInputId(): string {
     return this.inputId + "_0";
-  }
-  protected supportEmptyValidation(): boolean { return true; }
-  protected onBlurCore(event: any): void {
-    this.dropdownListModel.onBlur(event);
-    super.onBlurCore(event);
-  }
-  protected onFocusCore(event: any): void {
-    this.dropdownListModel.onFocus(event);
-    super.onFocusCore(event);
   }
   protected allElementsSelected(): boolean {
     const result = super.allElementsSelected();
@@ -259,28 +252,16 @@ export class QuestionTagboxModel extends QuestionCheckboxModel {
   }
 
   public updateSelectAllItemText(isAllSelected: boolean): void {
-    this.selectAllItem.setLocText(isAllSelected ? this.deselectAllItemText : this.selectAllItemText);
+    this.selectAllItem.setLocText(isAllSelected ? this.deselectAllText() : this.locSelectAllText);
+  }
+  private deselectAllTextValue: LocalizableString;
+  private deselectAllText(): LocalizableString {
+    if (!this.deselectAllTextValue) {
+      this.deselectAllTextValue = this.createLocalizableString("deselectAllText", this.selectAllItem, true, "deselectAllItemText");
+    }
+    return this.deselectAllTextValue;
   }
 
-  public dispose(): void {
-    super.dispose();
-    if(!!this.dropdownListModelValue) {
-      this.dropdownListModelValue.dispose();
-      this.dropdownListModelValue = undefined;
-    }
-  }
-  public clearValue(keepComment?: boolean): void {
-    super.clearValue(keepComment);
-    this.dropdownListModelValue?.clear();
-  }
-  public get showClearButton(): boolean {
-    return this.allowClear && !this.isEmpty() && (!this.isDesignMode || settings.supportCreatorV2);
-  }
-  //a11y
-  public get isNewA11yStructure(): boolean {
-    return false;
-  }
-  // EO a11y
 }
 
 Serializer.addClass(
@@ -289,6 +270,11 @@ Serializer.addClass(
     { name: "placeholder", serializationProperty: "locPlaceholder" },
     { name: "allowClear:boolean", default: true },
     { name: "searchEnabled:boolean", default: true },
+    {
+      name: "allowCustomChoices:boolean", default: false,
+      visibleIf: (obj: any): boolean => !obj.choicesFromQuestion, dependsOn: "choicesFromQuestion"
+    },
+    { name: "createCustomChoiceText", serializationProperty: "locCreateCustomChoiceText", visibleIf: (obj: any): boolean => obj.allowCustomChoices },
     { name: "textWrapEnabled:boolean", default: true },
     { name: "choicesLazyLoadEnabled:boolean", default: false, visible: false },
     { name: "choicesLazyLoadPageSize:number", default: 25, visible: false },

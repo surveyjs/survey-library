@@ -1,4 +1,4 @@
-import React from "react";
+import * as React from "react";
 import { LocalizableString } from "survey-core";
 import { ReactElementFactory } from "./element-factory";
 
@@ -9,10 +9,13 @@ export class SurveyLocStringViewer extends React.Component<any, any> {
   }
   private rootRef: React.RefObject<HTMLSpanElement>;
   private get locStr(): LocalizableString {
-    return this.props.locStr;
+    return this.props.model;
   }
   private get style(): any {
     return this.props.style;
+  }
+  private get textClass(): string {
+    return this.props.textClass;
   }
   componentDidMount() {
     this.reactOnStrChanged();
@@ -22,8 +25,8 @@ export class SurveyLocStringViewer extends React.Component<any, any> {
     this.locStr.onStringChanged.remove(this.onChangedHandler);
   }
   componentDidUpdate(prevProps: any, prevState: any) {
-    if (!!prevProps.locStr) {
-      prevProps.locStr.onStringChanged.remove(this.onChangedHandler);
+    if (!!prevProps.model) {
+      prevProps.model.onStringChanged.remove(this.onChangedHandler);
     }
     this.reactOnStrChanged();
   }
@@ -31,7 +34,7 @@ export class SurveyLocStringViewer extends React.Component<any, any> {
   private onChangedHandler = (sender: any, options: any) => {
     if (this.isRendering) return;
     this.setState({ changed: !!this.state && this.state.changed ? this.state.changed + 1 : 1 });
-  }
+  };
   private reactOnStrChanged() {
     if (!this.locStr) return;
     this.locStr.onStringChanged.add(this.onChangedHandler);
@@ -44,7 +47,7 @@ export class SurveyLocStringViewer extends React.Component<any, any> {
     return strEl;
   }
   protected renderString(): React.JSX.Element {
-    const className = this.locStr.allowLineBreaks ? "sv-string-viewer sv-string-viewer--multiline" : "sv-string-viewer";
+    const className = this.locStr.getStringViewerClassName(this.textClass);
     if (this.locStr.hasHtml) {
       let htmlValue = { __html: this.locStr.renderedHtml };
       return <span ref={this.rootRef} className={className} style={this.style} dangerouslySetInnerHTML={htmlValue} />;

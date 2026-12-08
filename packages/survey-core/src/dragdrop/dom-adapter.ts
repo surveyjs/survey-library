@@ -1,32 +1,31 @@
-/* eslint-disable no-restricted-globals */
-import { findScrollableParent, isShadowDOM } from "../utils/utils";
-import { IsMobile, IsTouch } from "../utils/devices";
-import { settings, ISurveyEnvironment } from "../settings";
+import { findScrollableParent, isShadowDOM } from "../utils/dom-utils";
+import { IsTouch } from "../utils/devices";
+import { settings } from "../settings";
 import { IDragDropEngine } from "./engine";
+import { DomDocumentHelper, DomWindowHelper } from "../global_variables_utils";
 
 // WebKit requires cancelable `touchmove` events to be added as early as possible
 // see https://bugs.webkit.org/show_bug.cgi?id=184250
-if(typeof window !== "undefined") {
-  window.addEventListener(
-    "touchmove",
-    (event) => {
-      if (!DragDropDOMAdapter.PreventScrolling) {
-        return;
-      }
+DomWindowHelper.addEventListener(
+  "touchmove",
+  (event) => {
+    if (!DragDropDOMAdapter.PreventScrolling) {
+      return;
+    }
 
-      // Prevent scrolling
-      event.preventDefault();
-    },
-    { passive: false }
-  );
-}
+    // Prevent scrolling
+    event.preventDefault();
+  },
+  { passive: false }
+);
 
 export interface IDragDropDOMAdapter {
   startDrag(event: PointerEvent, draggedElement: any, parentElement: any, draggedElementNode: HTMLElement, preventSaveTargetNode: boolean): void;
   draggedElementShortcut: HTMLElement;
   rootContainer: HTMLElement;
   documentOrShadowRoot: Document | ShadowRoot;
-  rootElement?: HTMLElement;
+  rootElement?: HTMLElement | ShadowRoot;
+  viewRootElement?: Element;
 }
 
 export class DragDropDOMAdapter implements IDragDropDOMAdapter {
@@ -43,17 +42,21 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
   private savedTargetNodeIndex: any;
   private scrollIntervalId: number = null;
 
-  constructor(private dd: IDragDropEngine, private longTap: boolean = true, private fitToContainer:boolean = false) {}
+  constructor(private dd: IDragDropEngine, private longTap: boolean = true) {}
 
   public get documentOrShadowRoot(): Document | ShadowRoot {
-    return settings.environment.root;
+    const rootNode = this.rootElement.getRootNode();
+    return rootNode instanceof Document || rootNode instanceof ShadowRoot ? rootNode : undefined;
   }
-  public get rootElement():any {
-    if(isShadowDOM(settings.environment.root)) {
-      return this.rootContainer || settings.environment.root.host;
+  public get rootElement(): HTMLElement | ShadowRoot {
+    if (isShadowDOM(settings.environment.root)) {
+      return this.rootContainer || settings.environment.root;
     } else {
-      return this.rootContainer || settings.environment.root.documentElement || document.body;
+      return this.rootContainer || settings.environment.root.documentElement || DomDocumentHelper.getBody();
     }
+  }
+  public get viewRootElement(): Element {
+    return isShadowDOM(this.rootElement) ? this.rootElement.host : this.rootElement;
   }
   private stopLongTapIfMoveEnough = (pointerMoveEvent: PointerEvent) => {
     pointerMoveEvent.preventDefault();
@@ -73,8 +76,8 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
   private stopLongTap = (e?: any) => {
     clearTimeout(this.timeoutID);
     this.timeoutID = null;
-    document.removeEventListener("pointerup", this.stopLongTap);
-    document.removeEventListener("pointermove", this.stopLongTapIfMoveEnough);
+    DomDocumentHelper.removeEventListener("pointerup", this.stopLongTap);
+    DomDocumentHelper.removeEventListener("pointermove", this.stopLongTapIfMoveEnough);
   };
   private startLongTapProcessing(
     event: PointerEvent,
@@ -85,8 +88,9 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
   ): void {
     this.startX = event.pageX;
     this.startY = event.pageY;
-    document.body.style.setProperty("touch-action", "none", "important");
-    //document.body.style.setProperty("-webkit-touch-callout", "none", "important");
+    const body = DomDocumentHelper.getBody();
+    if (!!body) body.style.setProperty("touch-action", "none", "important");
+    //DomDocumentHelper.getDocument().body.style.setProperty("-webkit-touch-callout", "none", "important");
 
     this.timeoutID = setTimeout(() => {
       this.doStartDrag(
@@ -112,29 +116,42 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
       }
 
       this.stopLongTap();
-    }, this.longTap ? 500: 0);
+    }, this.longTap ? 500 : 0);
 
-    document.addEventListener("pointerup", this.stopLongTap);
-    document.addEventListener("pointermove", this.stopLongTapIfMoveEnough);
+    DomDocumentHelper.addEventListener("pointerup", this.stopLongTap);
+    DomDocumentHelper.addEventListener("pointermove", this.stopLongTapIfMoveEnough);
   }
   private handlePointerCancel = (event: PointerEvent) => {
     this.clear();
   };
+  /* Escape cancels the drag and goes no further: it is heard on the window in the capture phase while a
+     drag is active, so a modal around the dragged element (its keydown handler is on the popup) stays open. */
   private handleEscapeButton = (event: KeyboardEvent) => {
-    if (event.keyCode == 27) {
+    if (event.key === "Escape" || event.keyCode == 27) {
+      event.stopPropagation();
+      event.stopImmediatePropagation();
       this.clear();
     }
   };
   private onContextMenu = (event:any) => {
     event.preventDefault();
     event.stopPropagation();
+  };
+  /* A drag in a modal puts the shortcut on the modal itself (a fixed box over the page), not on the root element:
+     the root element may be inside the modal's scrolling content, which the shortcut would widen and lengthen. */
+  private get shortcutContainer(): HTMLElement | ShadowRoot {
+    return <HTMLElement>this.popupNode || this.rootElement;
+  }
+  private get viewShortcutContainer(): Element {
+    return this.popupNode || this.viewRootElement;
   }
   private moveShortcutElement(event: PointerEvent) {
-    let rootElementX = this.rootElement.getBoundingClientRect().x;
-    let rootElementY = this.rootElement.getBoundingClientRect().y;
+    const container = this.viewShortcutContainer;
+    let rootElementX = container.getBoundingClientRect().x;
+    let rootElementY = container.getBoundingClientRect().y;
 
-    let rootElementScrollLeft = this.rootElement.scrollLeft;
-    let rootElementScrollTop = this.rootElement.scrollTop;
+    let rootElementScrollLeft = container.scrollLeft;
+    let rootElementScrollTop = container.scrollTop;
 
     this.doScroll(event.clientY, event.clientX);
 
@@ -144,13 +161,14 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
     let shortcutYOffset = this.draggedElementShortcut.shortcutYOffset || shortcutHeight / 2;
 
     // TODO this is hot fix for RTL support. Probably we need better global strategy for it. https://github.com/surveyjs/survey-library/issues/4554
-    if (document.querySelectorAll("[dir='rtl']").length !== 0) {
+    if (DomDocumentHelper.isRtlDirection(this.rootElement)) {
       shortcutXOffset = shortcutWidth / 2;
       shortcutYOffset = shortcutHeight / 2;
     }
 
-    const documentBottom = document.documentElement.clientHeight;
-    const documentRight = document.documentElement.clientWidth;
+    const documentElement = DomDocumentHelper.getDocumentElement();
+    const documentBottom = !!documentElement ? documentElement.clientHeight : 0;
+    const documentRight = !!documentElement ? documentElement.clientWidth : 0;
 
     const pageX = event.pageX;
     const pageY = event.pageY;
@@ -223,7 +241,14 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
     return requestAnimationFrame(callback);
   }
 
-  protected scrollByDrag(scrollableParentNode: HTMLElement, clientY: number, clientX: number) {
+  /* The modal a drag started in: the drag scrolls only the scroll containers inside it, never the page
+     behind it. A dropdown popup is not one: a drag from it (Creator's toolbox) goes on to the page. */
+  private popupNode: Element = null;
+  private static getPopupNode(node: any): Element {
+    return !!node && typeof node.closest === "function" ? node.closest(".sv-popup--modal-popup, .sv-popup--modal-overlay") : null;
+  }
+  protected scrollByDrag(scrollableParentNode: Element, clientY: number, clientX: number) {
+    if (!!this.popupNode && !this.popupNode.contains(scrollableParentNode)) return;
     const startScrollBoundary = 100;
 
     let top: number;
@@ -232,10 +257,11 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
     let right: number;
 
     if (scrollableParentNode.tagName === "HTML") {
+      const documentElement = DomDocumentHelper.getDocumentElement();
       top = 0;
-      bottom = document.documentElement.clientHeight;
+      bottom = !!documentElement ? documentElement.clientHeight : 0;
       left = 0;
-      right = document.documentElement.clientWidth;
+      right = !!documentElement ? documentElement.clientWidth : 0;
     } else {
       top = scrollableParentNode.getBoundingClientRect().top;
       bottom = scrollableParentNode.getBoundingClientRect().bottom;
@@ -285,10 +311,10 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
   private clear = () => {
     cancelAnimationFrame(this.scrollIntervalId);
 
-    document.removeEventListener("pointermove", this.dragOver);
-    document.removeEventListener("pointercancel", this.handlePointerCancel);
-    document.removeEventListener("keydown", this.handleEscapeButton);
-    document.removeEventListener("pointerup", this.drop);
+    DomDocumentHelper.removeEventListener("pointermove", this.dragOver);
+    DomDocumentHelper.removeEventListener("pointercancel", this.handlePointerCancel);
+    DomWindowHelper.removeEventListener("keydown", this.handleEscapeButton, true);
+    DomDocumentHelper.removeEventListener("pointerup", this.drop);
     this.draggedElementShortcut.removeEventListener("pointerup", this.drop);
     if (IsTouch) {
       this.draggedElementShortcut.removeEventListener("contextmenu", this.onContextMenu);
@@ -298,6 +324,7 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
     this.dd.clear();
     this.draggedElementShortcut = null;
     this.scrollIntervalId = null;
+    this.popupNode = null;
 
     if (IsTouch) {
       this.savedTargetNode.style.cssText = null;
@@ -326,15 +353,16 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
     }
     if (event.which === 3) return; //right mouse btn
 
+    this.popupNode = DragDropDOMAdapter.getPopupNode(draggedElementNode) || DragDropDOMAdapter.getPopupNode(event.target);
     this.dd.dragInit(event, draggedElement, parentElement, draggedElementNode);
 
-    this.rootElement.append(this.draggedElementShortcut);
+    this.shortcutContainer.append(this.draggedElementShortcut);
     this.moveShortcutElement(event);
 
-    document.addEventListener("pointermove", this.dragOver);
-    document.addEventListener("pointercancel", this.handlePointerCancel);
-    document.addEventListener("keydown", this.handleEscapeButton);
-    document.addEventListener("pointerup", this.drop);
+    DomDocumentHelper.addEventListener("pointermove", this.dragOver);
+    DomDocumentHelper.addEventListener("pointercancel", this.handlePointerCancel);
+    DomWindowHelper.addEventListener("keydown", this.handleEscapeButton, true);
+    DomDocumentHelper.addEventListener("pointerup", this.drop);
     if (!IsTouch) {
       this.draggedElementShortcut.addEventListener("pointerup", this.drop);
     } else {
@@ -343,18 +371,23 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
   }
 
   private returnUserSelectBack() {
-    document.body.style.setProperty("touch-action", "auto");
-    document.body.style.setProperty("user-select", "auto");
-    document.body.style.setProperty("-webkit-user-select", "auto");
-    //document.body.style.setProperty("-webkit-touch-callout", "default");
+    const body = DomDocumentHelper.getBody();
+    if (!body) return;
+    body.style.setProperty("touch-action", "auto");
+    body.style.setProperty("user-select", "auto");
+    body.style.setProperty("-webkit-user-select", "auto");
+    //DomDocumentHelper.getDocument().body.style.setProperty("-webkit-touch-callout", "default");
   }
 
   public draggedElementShortcut: any = null;
   public rootContainer: HTMLElement;
 
   public startDrag(event: PointerEvent, draggedElement: any, parentElement?: any, draggedElementNode?: HTMLElement, preventSaveTargetNode: boolean = false): void {
-    document.body.style.setProperty("user-select", "none", "important");
-    document.body.style.setProperty("-webkit-user-select", "none", "important");
+    const body = DomDocumentHelper.getBody();
+    if (!!body) {
+      body.style.setProperty("user-select", "none", "important");
+      body.style.setProperty("-webkit-user-select", "none", "important");
+    }
     if (IsTouch) {
       this.startLongTapProcessing(
         event,

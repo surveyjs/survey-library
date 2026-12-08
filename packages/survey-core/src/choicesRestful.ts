@@ -1,9 +1,10 @@
 import { Base } from "./base";
-import { ITextProcessor, IQuestion, ISurvey } from "./base-interfaces";
+import { ITextProcessor, IQuestion, ISurvey, ISurveyWebProvider, ISurveyWebResponse } from "./base-interfaces";
 import { ItemValue } from "./itemvalue";
 import { Serializer, JsonObjectProperty } from "./jsonobject";
+import { property } from "./decorators";
 import { WebRequestError, WebRequestEmptyError } from "./error";
-import { settings } from "./settings";
+import { IBeforeRequestChoicesOptions, settings } from "./settings";
 import { SurveyError } from "./survey-error";
 
 class XmlParser {
@@ -105,16 +106,17 @@ export class ChoicesRestful extends Base {
   }
   public static get onBeforeSendRequest(): (
     sender: ChoicesRestful,
-    options: { request: XMLHttpRequest }
+    options: IBeforeRequestChoicesOptions
   ) => void {
     return settings.web.onBeforeRequestChoices;
   }
   public static set onBeforeSendRequest(
-    val: (sender: ChoicesRestful, options: { request: XMLHttpRequest }) => void
+    val: (sender: ChoicesRestful, options: IBeforeRequestChoicesOptions) => void
   ) {
     settings.web.onBeforeRequestChoices = val;
   }
   private static getCachedItemsResult(obj: ChoicesRestful): boolean {
+    if (!obj.isUsingCache) return false;
     var hash = obj.objHash;
     var res = ChoicesRestful.itemsResult[hash];
     if (!res) return false;
@@ -141,11 +143,22 @@ export class ChoicesRestful extends Base {
   public createItemValue = (value: any): ItemValue => {
     return new ItemValue(value);
   };
-  constructor() {
-    super();
-    this.registerPropertyChangedHandlers(["url"], () => {
-      if(this.owner) (<Base><any>this.owner).setPropertyValue("isUsingRestful", !!this.url);
-    });
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "url") {
+      if (this.owner) {
+        (<Base><any>this.owner).setPropertyValue("isUsingRestful", !!newValue);
+      }
+      this.isUsingCacheFromUrl = undefined;
+      if (!newValue) return;
+      if (newValue.indexOf(ChoicesRestful.cacheText) > -1) {
+        this.isUsingCacheFromUrl = true;
+      } else {
+        if (newValue.indexOf(ChoicesRestful.noCacheText) > -1) {
+          this.isUsingCacheFromUrl = false;
+        }
+      }
+    }
   }
   public getSurvey(live: boolean = false): ISurvey {
     return !!this.owner ? this.owner.survey : null;
@@ -166,9 +179,17 @@ export class ChoicesRestful extends Base {
     this.sendRequest();
   }
   public get isUsingCache(): boolean {
+    if (!!this.webProvider) return false;
     if (this.isUsingCacheFromUrl === true) return true;
     if (this.isUsingCacheFromUrl === false) return false;
     return settings.web.cacheLoadedChoices;
+  }
+  private get webProvider(): ISurveyWebProvider {
+    const survey: any = this.getSurvey();
+    const provider: ISurveyWebProvider = !!survey ? survey.webProvider : undefined;
+    if (!!provider && !!provider.canHandleRequest &&
+      !provider.canHandleRequest({ url: this.processedUrl })) return undefined;
+    return provider;
   }
   public get isRunning(): boolean {
     return this.getIsRunning();
@@ -179,6 +200,9 @@ export class ChoicesRestful extends Base {
 
   public get isWaitingForParameters() {
     return this.url && !this.processedUrl;
+  }
+  public get canUseResult(): boolean {
+    return !this.isRunning && !this.isWaitingForParameters && !this.error;
   }
   protected useChangedItemsResults(): boolean {
     return ChoicesRestful.getCachedItemsResult(this);
@@ -227,7 +251,7 @@ export class ChoicesRestful extends Base {
     } else {
       try {
         parsedResponse = JSON.parse(response);
-      } catch {
+      } catch{
         parsedResponse = (response || "")
           .split("\n")
           .map((s: any) => s.trim(" "))
@@ -237,6 +261,50 @@ export class ChoicesRestful extends Base {
     return parsedResponse;
   }
   protected sendRequest() {
+    const provider = this.webProvider;
+    if (!!provider) {
+      this.sendProviderRequest(provider);
+    } else if (typeof XMLHttpRequest !== "undefined") {
+      this.sendXmlHttpRequest();
+    } else if (typeof fetch !== "undefined") {
+      this.sendFetchRequest();
+    } else {
+      this.error = new WebRequestError(
+        "The browser does not support XMLHttpRequest or fetch API",
+        "",
+        this.owner
+      );
+      this.doEmptyResultCallback("");
+    }
+  }
+  // The provider replaces the transport and nothing else: what a status means, how a body is parsed,
+  // which field is the value and which is the title, and what a failure does to the question all stay
+  // where they are. settings.web.onBeforeRequestChoices is not called - it exists to let an
+  // application configure the XMLHttpRequest or the fetch options, and there is no request object to
+  // configure here.
+  protected sendProviderRequest(provider: ISurveyWebProvider) {
+    const loadingObjHash = this.objHash;
+    let isAnswered = false;
+    this.beforeSendRequest();
+    provider.sendRequest({ url: this.processedUrl }, (res: ISurveyWebResponse): void => {
+      // The survey is holding a load until this is called, and it may be called only once: a second
+      // answer would load the choices of a request that is already over.
+      if (isAnswered) return;
+      isAnswered = true;
+      this.beforeLoadRequest();
+      const status = !!res && typeof res.status === "number" ? res.status : 200;
+      const response = !!res ? res.response : undefined;
+      if (status === 200) {
+        // A string arrives the way a service sends it and is parsed as one; an object or an array is
+        // the body already parsed, and parsing it again would be nothing but a way to fail.
+        this.onLoad(typeof response === "string" ? this.parseResponse(response) : response, loadingObjHash);
+      } else {
+        const statusText = !!res && !!res.statusText ? res.statusText : String(status);
+        this.onError(statusText, typeof response === "string" ? response : "");
+      }
+    });
+  }
+  protected sendXmlHttpRequest() {
     var xhr = new XMLHttpRequest();
     xhr.open("GET", this.processedUrl);
     xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
@@ -250,18 +318,71 @@ export class ChoicesRestful extends Base {
         self.onError(xhr.statusText, xhr.responseText);
       }
     };
-    var options = { request: xhr };
+    // A transport failure - connection refused, DNS, timeout, CORS - has to reach the question the same
+    // way an error status does. Without this the request stays running forever: the question never becomes
+    // ready again and its url stays registered in sendingSameRequests, so it can never be requested again.
+    const onRequestFailed = function () {
+      self.beforeLoadRequest();
+      self.onError(xhr.statusText, xhr.responseText);
+    };
+    xhr.onerror = onRequestFailed;
+    xhr.ontimeout = onRequestFailed;
+    var options = { url: this.processedUrl, request: xhr };
     if (!!settings.web.onBeforeRequestChoices) {
       settings.web.onBeforeRequestChoices(this, options);
     }
     this.beforeSendRequest();
     options.request.send();
   }
+  protected sendFetchRequest() {
+    const self = this;
+    const loadingObjHash = this.objHash;
+
+    let url = this.processedUrl;
+    const fetchOptions: RequestInit = {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+    };
+    const options = { url, fetchOptions };
+
+    if (settings.web.onBeforeRequestChoices) {
+      settings.web.onBeforeRequestChoices(this, options);
+    }
+
+    this.beforeSendRequest();
+    fetch(options.url, options.fetchOptions)
+      .then(response => {
+        self.beforeLoadRequest();
+
+        if (response.status === 200) {
+          return response.text().then(text => {
+            self.onLoad(self.parseResponse(text), loadingObjHash);
+          });
+        } else {
+          return response.text().then(errorText => {
+            self.onError(response.statusText, errorText);
+          });
+        }
+      })
+      .catch(error => {
+        self.beforeLoadRequest();
+        self.onError(error.message, "");
+      });
+  }
   public getType(): string {
     return "choicesByUrl";
   }
   public get isEmpty(): boolean {
     return !this.url && !this.path;
+  }
+  public dispose(): void {
+    super.dispose();
+    this.getResultCallback = null;
+    this.beforeSendRequestCallback = null;
+    this.updateResultCallback = null;
+    this.getItemValueCallback = null;
   }
   public getCustomPropertiesNames(): Array<string> {
     var properties = this.getCustomProperties();
@@ -296,17 +417,33 @@ export class ChoicesRestful extends Base {
     return res;
   }
   public setData(json: any): void {
-    if(!json) json = {};
+    if (!json) json = {};
     this.getAllPropertiesNames().forEach(name => {
-      (<any>this)[name] = json[name];
+      let val = json[name];
+      const prop = Serializer.findProperty(this.getType(), name);
+      if (prop && prop.isArray && prop.className && Serializer.isDescendantOf(prop.className, "itemvalue") && Array.isArray(val)) {
+        val = val.map((item: any) => {
+          const instance = <ItemValue>Serializer.createClass(prop.className);
+          instance.setData(item);
+          return instance;
+        });
+      }
+      (<any>this)[name] = val;
     });
+    const attach = json.attachData || json.attachOriginalItems;
+    if (attach !== undefined) {
+      this.attachData = attach;
+    }
   }
   public getData(): any {
     const res: any = {};
     let hasValue = false;
     this.getAllPropertiesNames().forEach(name => {
-      const val = (<any>this)[name];
-      if(!this.isValueEmpty(val) && val !== this.getDefaultPropertyValue(name)) {
+      let val = (<any>this)[name];
+      if (!this.isValueEmpty(val) && val !== this.getDefaultPropertyValue(name)) {
+        if (Array.isArray(val)) {
+          val = val.map(item => typeof item.getData === "function" ? item.getData() : item);
+        }
         res[name] = val;
         hasValue = true;
       }
@@ -327,21 +464,7 @@ export class ChoicesRestful extends Base {
    * @see valueName
    * @see titleName
    */
-  public get url(): string {
-    return this.getPropertyValue("url") || "";
-  }
-  public set url(val: string) {
-    this.setPropertyValue("url", val);
-    this.isUsingCacheFromUrl = undefined;
-    if (!val) return;
-    if (val.indexOf(ChoicesRestful.cacheText) > -1) {
-      this.isUsingCacheFromUrl = true;
-    } else {
-      if (val.indexOf(ChoicesRestful.noCacheText) > -1) {
-        this.isUsingCacheFromUrl = false;
-      }
-    }
-  }
+  @property({ returnValue: "" }) url: string;
   /**
    * Path to the array of choices. The following path separators are allowed: semicolon `;`, comma `,`.
    *
@@ -359,13 +482,7 @@ export class ChoicesRestful extends Base {
    * @see valueName
    * @see titleName
    */
-
-  public get path(): string {
-    return this.getPropertyValue("path") || "";
-  }
-  public set path(val: string) {
-    this.setPropertyValue("path", val);
-  }
+  @property({ returnValue: "" }) path: string;
   /**
    * Specifies which property in the obtained data object contains choice values.
    *
@@ -375,13 +492,7 @@ export class ChoicesRestful extends Base {
    * @see path
    * @see titleName
    */
-
-  public get valueName(): string {
-    return this.getPropertyValue("valueName", "");
-  }
-  public set valueName(val: string) {
-    this.setPropertyValue("valueName", val);
-  }
+  @property({ returnValue: "" }) valueName: string;
   /**
    * Specifies which property in the obtained data object contains display texts for choices.
    *
@@ -389,14 +500,7 @@ export class ChoicesRestful extends Base {
    * @see path
    * @see valueName
    */
-
-  public get titleName(): string {
-    return this.getPropertyValue("titleName", "");
-  }
-  public set titleName(val: string) {
-    this.setPropertyValue("titleName", val);
-  }
-
+  @property({ returnValue: "" }) titleName: string;
   /**
    * Specifies which property in the obtained data object contains image URLs. Used only in [Image Picker](https://surveyjs.io/Examples/Library?id=questiontype-imagepicker) questions.
    *
@@ -404,29 +508,55 @@ export class ChoicesRestful extends Base {
    * @see path
    * @see valueName
    */
-  public get imageLinkName(): string {
-    return this.getPropertyValue("imageLinkName", "");
-  }
-  public set imageLinkName(val: string) {
-    this.setPropertyValue("imageLinkName", val);
-  }
+  @property({ returnValue: "" }) imageLinkName: string;
   /**
    * Specifies whether the service is allowed to return an empty response or an empty array in a response.
    *
    * Default value: `false`
    */
-  public get allowEmptyResponse(): boolean {
-    return this.getPropertyValue("allowEmptyResponse");
-  }
-  public set allowEmptyResponse(val: boolean) {
-    this.setPropertyValue("allowEmptyResponse", val);
-  }
+  @property() allowEmptyResponse: boolean;
   public get attachOriginalItems(): boolean {
-    return this.getPropertyValue("attachOriginalItems");
+    return this.attachData;
   }
   public set attachOriginalItems(val: boolean) {
-    this.setPropertyValue("attachOriginalItems", val);
+    this.attachData = val;
   }
+  /**
+   * Specifies whether to attach original data objects to choice items.
+   *
+   * Default value: `false`
+   *
+   * If you enable this property, original data objects will be stored in the `data` property of choice items. For instance, the following code shows how to access a data object of a selected choice item in a Dropdown question:
+   *
+   * ```js
+   * import { Model } from "survey-core";
+   *
+   * const surveyJson = {
+   *   "elements": [{
+   *     "type": "dropdown",
+   *     "name": "country",
+   *     "title": "Select a country",
+   *     "choicesByUrl": {
+   *       "url": "https://surveyjs.io/api/CountriesExample",
+   *       "valueName": "name",
+   *       "attachData": true
+   *     }
+   *   }]
+   * }
+   *
+   * const survey = new Model(surveyJson);
+   *
+   * function retrieveItemData(survey, qName) {
+   *   const q = survey.getQuestionByName(qName);
+   *   if (q && q.selectedItem) {
+   *     return q.selectedItem.data;
+   *   }
+   *   return null;
+   * }
+   * ```
+   * @since 2.0.7
+   */
+  @property() attachData: boolean;
   public get itemValueType(): string {
     if (!this.owner) return "itemvalue";
     var prop = Serializer.findProperty(this.owner.getType(), "choices");
@@ -450,25 +580,27 @@ export class ChoicesRestful extends Base {
     if (!loadingObjHash) {
       loadingObjHash = this.objHash;
     }
-    var items = new Array<ItemValue>();
-    var updatedResult = this.getResultAfterPath(result);
+    let items = new Array<ItemValue>();
+    const updatedResult = this.getResultAfterPath(result);
     if (updatedResult && updatedResult["length"]) {
-      for (var i = 0; i < updatedResult.length; i++) {
-        var itemValue = updatedResult[i];
+      for (let i = 0; i < updatedResult.length; i++) {
+        const itemValue = updatedResult[i];
         if (!itemValue) continue;
-        var value = !!this.getItemValueCallback
+        const value = !!this.getItemValueCallback
           ? this.getItemValueCallback(itemValue)
           : this.getValue(itemValue);
-        var item = this.createItemValue(value);
+        const item = this.createItemValue(value);
         this.setTitle(item, itemValue);
         this.setCustomProperties(item, itemValue);
-        if (this.attachOriginalItems) {
+        if (this.attachData) {
           item.originalItem = itemValue;
+          item.data = itemValue;
         }
-        var imageLink = this.getImageLink(itemValue);
+        const imageLink = this.getImageLink(itemValue);
         if (!!imageLink) {
           item.imageLink = imageLink;
         }
+        this.setItemValueProperties(item, itemValue);
         items.push(item);
       }
     } else {
@@ -484,6 +616,14 @@ export class ChoicesRestful extends Base {
     }
     this.callResultCallback(items, loadingObjHash);
     ChoicesRestful.unregisterSameRequests(this, items);
+  }
+  private setItemValueProperties(item: ItemValue, itemValue: any) {
+    const props = ["isExclusive", "showCommentArea", "isCommentRequired", "visibleIf", "enableIf"];
+    props.forEach(propName => {
+      if (itemValue[propName] !== undefined) {
+        (item as any)[propName] = itemValue[propName];
+      }
+    });
   }
   protected callResultCallback(
     items: Array<ItemValue>,
@@ -530,8 +670,10 @@ export class ChoicesRestful extends Base {
     var pathes = [];
     if (this.processedPath.indexOf(";") > -1) {
       pathes = this.path.split(";");
-    } else {
+    } else if (this.processedPath.indexOf(",") > -1) {
       pathes = this.processedPath.split(",");
+    } else {
+      pathes = this.processedPath.split(".");
     }
     if (pathes.length == 0) pathes.push(this.processedPath);
     return pathes;
@@ -548,11 +690,7 @@ export class ChoicesRestful extends Base {
     var title = this.titleName ? this.titleName : "title";
     var val = this.getValueCore(itemValue, title);
     if (!val) return;
-    if (typeof val === "string") {
-      item.text = val;
-    } else {
-      item.locText.setJson(val);
-    }
+    item.locText.setJson(val);
   }
   private getImageLink(item: any): any {
     var imageLink = this.imageLinkName ? this.imageLinkName : "imageLink";
@@ -578,13 +716,15 @@ export class ChoicesRestful extends Base {
       ";" +
       this.titleName +
       ";" +
-      this.imageLinkName
+      this.imageLinkName +
+      ";" +
+      this.attachData
     );
   }
 }
 
 /**
- * Obsolete, please use ChoicesRestful
+ * @deprecated Use `ChoicesRestful` instead.
  */
 export class ChoicesRestfull extends ChoicesRestful {
   public static get EncodeParameters(): boolean {
@@ -598,12 +738,12 @@ export class ChoicesRestfull extends ChoicesRestful {
   }
   public static get onBeforeSendRequest(): (
     sender: ChoicesRestful,
-    options: { request: XMLHttpRequest }
+    options: IBeforeRequestChoicesOptions
   ) => void {
     return settings.web.onBeforeRequestChoices;
   }
   public static set onBeforeSendRequest(
-    val: (sender: ChoicesRestful, options: { request: XMLHttpRequest }) => void
+    val: (sender: ChoicesRestful, options: IBeforeRequestChoicesOptions) => void
   ) {
     settings.web.onBeforeRequestChoices = val;
   }
@@ -623,7 +763,7 @@ Serializer.addClass(
       },
     },
     { name: "allowEmptyResponse:boolean" },
-    { name: "attachOriginalItems:boolean", visible: false },
+    { name: "attachData:boolean", alternativeName: "attachOriginalItems", visible: false },
   ],
   function () {
     return new ChoicesRestful();

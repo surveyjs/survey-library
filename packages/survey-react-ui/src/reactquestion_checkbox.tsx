@@ -1,46 +1,26 @@
 import * as React from "react";
-import {
-  ReactSurveyElement,
-  SurveyQuestionElementBase,
-} from "./reactquestion_element";
-import { SurveyQuestionOtherValueItem } from "./reactquestion_comment";
+import { SurveyQuestionCommentValueItem } from "./reactquestion_comment";
 import { ReactQuestionFactory } from "./reactquestion_factory";
-import { ReactSurveyElementsWrapper } from "./reactsurveymodel";
-import { Base, ItemValue, SurveyModel, QuestionCheckboxModel } from "survey-core";
+import { ItemValue, QuestionCheckboxModel } from "survey-core";
 import { ReactElementFactory } from "./element-factory";
+import { SurveyQuestionSelectBaseItem, SurveyQuestionSelectbase } from "./reactquestion_selectbase";
 
-export class SurveyQuestionCheckbox extends SurveyQuestionElementBase {
+export class SurveyQuestionCheckbox extends SurveyQuestionSelectbase {
   constructor(props: any) {
     super(props);
   }
   protected get question(): QuestionCheckboxModel {
     return this.questionBase as QuestionCheckboxModel;
   }
-  protected renderElement(): React.JSX.Element {
-    var cssClasses = this.question.cssClasses;
-    return (
-      <fieldset
-        className={this.question.getSelectBaseRootCss()}
-        ref={(fieldset) => (this.setControl(fieldset))}
-        role={this.question.a11y_input_ariaRole}
-        aria-required={this.question.a11y_input_ariaRequired}
-        aria-label={this.question.a11y_input_ariaLabel}
-        aria-labelledby={this.question.a11y_input_ariaLabelledBy}
-        aria-describedby={this.question.a11y_input_ariaDescribedBy}
-        aria-invalid={this.question.a11y_input_ariaInvalid}
-        aria-errormessage={this.question.a11y_input_ariaErrormessage}
-      >
-        <legend className={"sv-hidden"}>{this.question.locTitle.renderedHtml}</legend>
-        {this.getHeader()}
-        {this.question.hasColumns
-          ? this.getColumnedBody(cssClasses)
-          : this.getBody(cssClasses)}
-        {this.getFooter()}
-        {this.question.isOtherSelected ? this.renderOther() : null}
-      </fieldset>
-    );
+  protected handleRootKeyDown(event: any): void {
+    this.question.onKeyDown?.(event);
   }
-
+  protected renderHeader(): React.JSX.Element | null {
+    return <>
+      <legend className={"sv-hidden"}>{this.question.locTitle.renderedHtml}</legend>
+      {this.getHeader()}
+    </>;
+  }
   protected getHeader() {
     if (this.question.hasHeadItems) {
       return this.question.headItems.map((item: any, ii: number) =>
@@ -51,173 +31,40 @@ export class SurveyQuestionCheckbox extends SurveyQuestionElementBase {
         )
       );
     }
-  }
-  protected getFooter() {
-    if (this.question.hasFootItems) {
-      return this.question.footItems.map((item: any, ii: number) =>
-        this.renderItem(
-          item,
-          false,
-          this.question.cssClasses
-        )
-      );
-    }
-  }
-  protected getColumnedBody(cssClasses: any) {
-    return (
-      <div className={cssClasses.rootMultiColumn}>
-        {this.getColumns(cssClasses)}
-      </div>
-    );
-  }
-  protected getColumns(cssClasses: any) {
-    return this.question.columns.map((column: Array<ItemValue>, ci: number) => {
-      var items = column.map((item: any, ii: number) =>
-        this.renderItem(
-          item,
-          ci === 0 && ii === 0,
-          cssClasses,
-          "" + ci + ii
-        )
-      );
-      return (
-        <div key={"column" + ci + this.question.getItemsColumnKey(column)} className={this.question.getColumnClass()} role="presentation">
-          {items}
-        </div>
-      );
-    });
-  }
-
-  protected getBody(cssClasses: any): React.JSX.Element {
-    if (this.question.blockedRow) {
-      return <div className={cssClasses.rootRow}>{this.getItems(cssClasses, this.question.dataChoices)}</div>;
-    }
-    else return <>{this.getItems(cssClasses, this.question.bodyItems)}</>;
-  }
-  protected getItems(cssClasses: any, choices: Array<ItemValue>): Array<any> {
-    var renderedItems: Array<React.JSX.Element> = [];
-    for (var i = 0; i < choices.length; i++) {
-      var item = choices[i];
-      var key = "item" + item.value;
-      var renderedItem = this.renderItem(item, i == 0, cssClasses, "" + i);
-      if (!!renderedItem) {
-        renderedItems.push(renderedItem);
-      }
-    }
-    return renderedItems;
-  }
-  protected get textStyle(): any {
     return null;
   }
-  protected renderOther(): React.JSX.Element {
-    let cssClasses = this.question.cssClasses;
-    return (
-      <div className={this.question.getCommentAreaCss(true)}>
-        <SurveyQuestionOtherValueItem
-          question={this.question}
-          otherCss={cssClasses.other}
-          cssClasses={cssClasses}
-          isDisplayMode={this.isDisplayMode}
-        />
-      </div>
-    );
-  }
-  protected renderItem(
-    item: any,
-    isFirst: boolean,
-    cssClasses: any,
-    index?: string
-  ): React.JSX.Element {
-    const renderedItem = ReactElementFactory.Instance.createElement(this.question.itemComponent, {
-      key: item.value,
-      question: this.question,
-      cssClasses: cssClasses,
-      isDisplayMode: this.isDisplayMode,
-      item: item,
-      textStyle: this.textStyle,
-      index: index,
-      isFirst: isFirst,
-    });
-    const survey = this.question.survey as SurveyModel;
-    let wrappedItem: React.JSX.Element | null = null;
-    if (!!survey && !!renderedItem) {
-      wrappedItem = ReactSurveyElementsWrapper.wrapItemValue(survey, renderedItem, this.question, item);
-    }
-    return wrappedItem ?? renderedItem;
-  }
 }
-export class SurveyQuestionCheckboxItem extends ReactSurveyElement {
-  private rootRef: React.RefObject<HTMLDivElement>;
+export class SurveyQuestionCheckboxItem extends SurveyQuestionSelectBaseItem {
   constructor(props: any) {
     super(props);
-    this.rootRef = React.createRef();
   }
-  protected getStateElement(): Base {
-    return this.item;
-  }
-  protected get question(): QuestionCheckboxModel {
-    return this.props.question;
-  }
-  protected get item(): ItemValue {
-    return this.props.item;
-  }
-  protected get textStyle(): any {
-    return this.props.textStyle;
-  }
-  protected get isFirst(): any {
-    return this.props.isFirst;
-  }
-  protected get index(): number {
-    return this.props.index;
-  }
-  private get hideCaption(): boolean {
-    return this.props.hideCaption === true;
-  }
-  public componentDidUpdate(prevProps: any, prevState: any): void {
-    super.componentDidUpdate(prevProps, prevState);
-    if (prevProps.item !== this.props.item && !this.question.isDesignMode) {
-      if (this.props.item) {
-        this.props.item.setRootElement(this.rootRef.current);
-      }
-      if (prevProps.item) {
-        prevProps.item.setRootElement(undefined);
-      }
-    }
-  }
-  public shouldComponentUpdate(nextProps: any, nextState: any): boolean {
-    if (!super.shouldComponentUpdate(nextProps, nextState)) return false;
-    return (
-      !this.question.customWidget ||
-      !!this.question.customWidgetData.isNeedRender ||
-      !!this.question.customWidget.widgetJson.isDefaultRender ||
-      !!this.question.customWidget.widgetJson.render
-    );
-  }
-  handleOnChange = (event: any) => {
+  protected doOnItemChange(event: any): void {
     this.question.clickItemHandler(this.item, event.target.checked);
   }
-  protected canRender(): boolean {
-    return !!this.item && !!this.question;
-  }
-  protected renderElement(): React.JSX.Element {
-    var isChecked = this.question.isItemSelected(this.item);
-    return this.renderCheckbox(isChecked, null);
+  handleOnKeyDown = (event: any) => {
+    this.question.onChoiceKeyDown(event.nativeEvent);
+  };
+  handleOnBlur = (event: any) => {
+    this.question.onChoiceFocusOut(event.nativeEvent);
+  };
+  protected renderElementContent(): React.JSX.Element {
+    const isChecked = this.question.isItemSelected(this.item);
+    return this.renderCheckbox(isChecked);
   }
   protected get inputStyle(): any {
     return null;//{ marginRight: "3px" };
   }
-  protected renderCheckbox(
-    isChecked: boolean,
-    otherItem: React.JSX.Element | null
-  ): React.JSX.Element {
+  protected renderCheckbox(isChecked: boolean): React.JSX.Element {
     const id = this.question.getItemId(this.item);
     const itemClass = this.question.getItemClass(this.item);
     const labelClass = this.question.getLabelClass(this.item);
-    const itemLabel = !this.hideCaption ? <span className={this.cssClasses.controlLabel}>{this.renderLocString(this.item.locText, this.textStyle)}</span> : null;
+    const itemLabel = !this.hideCaption ? <span className={this.cssClasses.controlLabel} id={this.question.getItemLabelId(this.item)} aria-hidden={this.question.isItemLabelAriaHidden ? "true" : undefined}>{this.renderLocString(this.item.locText, this.textStyle)}</span> : null;
 
+    const shortcutKey = this.question.getChoiceKeyBadge(this.item);
     return (
       <div className={itemClass} role="presentation" ref={this.rootRef}>
         <label className={labelClass}>
+          {shortcutKey ? <span className={this.question.getItemShortcutKeyClass(this.item)} aria-hidden="true">{shortcutKey}</span> : null}
           <input
             className={this.cssClasses.itemControl}
             type="checkbox"
@@ -229,11 +76,16 @@ export class SurveyQuestionCheckboxItem extends ReactSurveyElement {
             readOnly={this.question.isReadOnlyAttr}
             checked={isChecked}
             onChange={this.handleOnChange}
+            onKeyDown={this.handleOnKeyDown}
+            onBlur={this.handleOnBlur}
             required={this.question.hasRequiredError()}
+            aria-label={this.ariaLabel}
+            aria-labelledby={!this.ariaLabel && !this.hideCaption ? this.question.getItemLabelId(this.item) : undefined}
+            aria-keyshortcuts={this.question.getItemAriaKeyShortcuts(this.item)}
           />
           {
             this.cssClasses.materialDecorator ?
-              <span className={this.cssClasses.materialDecorator}>
+              <span className={this.cssClasses.materialDecorator} aria-hidden="true">
                 {this.question.itemSvgIcon ?
                   <svg
                     className={this.cssClasses.itemDecorator}
@@ -247,21 +99,8 @@ export class SurveyQuestionCheckboxItem extends ReactSurveyElement {
           }
           {itemLabel}
         </label>
-        {otherItem}
       </div>
     );
-  }
-  componentDidMount(): void {
-    super.componentDidMount();
-    if (!this.question.isDesignMode) {
-      this.item.setRootElement(this.rootRef.current as HTMLElement);
-    }
-  }
-  componentWillUnmount(): void {
-    super.componentWillUnmount();
-    if (!this.question.isDesignMode) {
-      this.item.setRootElement(undefined as any);
-    }
   }
 }
 

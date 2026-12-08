@@ -1,13 +1,16 @@
-import { Base, ArrayChanges } from "./base";
-import { HorizontalAlignment, VerticalAlignment } from "./base-interfaces";
-import { Serializer, property } from "./jsonobject";
+import { Base } from "./base";
+import { HorizontalAlignment, ILayoutElementModel, ISurveyLayoutElement, LayoutElementContainer, VerticalAlignment } from "./base-interfaces";
+import { DomDocumentHelper } from "./global_variables_utils";
+import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import { SurveyModel } from "./survey";
 import { ITheme } from "./themes";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
-import { wrapUrlForBackgroundImage } from "./utils/utils";
+import { toCssClasses } from "./utils/cssClassBuilder";
+import { wrapUrlForBackgroundImage } from "./utils/dom-utils";
 
 export class CoverCell {
   static CLASSNAME = "sv-header__cell";
+
   private calcRow(positionY: VerticalAlignment): any {
     return positionY === "top" ? 1 : (positionY === "middle" ? 2 : 3);
   }
@@ -23,6 +26,19 @@ export class CoverCell {
   private calcJustifyContent(positionY: VerticalAlignment) {
     return positionY === "top" ? "flex-start" : (positionY === "middle" ? "center" : "flex-end");
   }
+  private calcGridRow(): number {
+    const rowNumber = this.calcRow(this.positionY);
+    if (!!this.cover.renderedHeight) return rowNumber;
+
+    const visibleRows = this.cover.getVisibleRows();
+    const visibleRowIndex = visibleRows.indexOf(rowNumber);
+    if (visibleRowIndex === -1) return 0;
+
+    const visibleRowsCount = visibleRows.length;
+    if (visibleRowsCount === 3) return rowNumber;
+    if (visibleRowsCount === 1) return 1;
+    return visibleRowIndex + 1;
+  }
 
   constructor(private cover: Cover, private positionX: HorizontalAlignment, private positionY: VerticalAlignment) {
   }
@@ -30,13 +46,22 @@ export class CoverCell {
     return this.cover.survey;
   }
   get css(): string {
-    const result = `${CoverCell.CLASSNAME} ${CoverCell.CLASSNAME}--${this.positionX} ${CoverCell.CLASSNAME}--${this.positionY}`;
+    const result = toCssClasses(
+      CoverCell.CLASSNAME,
+      `${CoverCell.CLASSNAME}--${this.positionX}`,
+      `${CoverCell.CLASSNAME}--${this.positionY}`,
+      this.isEmpty && CoverCell.CLASSNAME + "--empty"
+    );
+
     return result;
   }
   get style(): any {
+    const gridRow = this.calcGridRow();
     const result: any = {};
-    result["gridColumn"] = this.calcColumn(this.positionX);
-    result["gridRow"] = this.calcRow(this.positionY);
+    result["gridRow"] = gridRow;
+    result["gridColumn"] = gridRow !== 0 ? this.calcColumn(this.positionX) : 0;
+    result["width"] = !!this.width ? this.width + "px" : undefined;
+    if (gridRow === 0) { result["display"] = "none"; }
     return result;
   }
   get contentStyle(): any {
@@ -44,6 +69,7 @@ export class CoverCell {
     result["textAlign"] = this.calcAlignText(this.positionX);
     result["alignItems"] = this.calcAlignItems(this.positionX);
     result["justifyContent"] = this.calcJustifyContent(this.positionY);
+    result["maxWidth"] = this.contentMaxWidth;
     return result;
   }
   get showLogo(): boolean {
@@ -55,15 +81,24 @@ export class CoverCell {
   get showDescription(): boolean {
     return this.survey.renderedHasDescription && this.positionX === this.cover.descriptionPositionX && this.positionY === this.cover.descriptionPositionY;
   }
+  get isEmpty(): boolean {
+    return !this.showLogo && !this.showTitle && !this.showDescription;
+  }
   get textAreaWidth(): string {
-    if (!this.cover.textAreaWidth) {
-      return "";
+    return this.cover.renderedTextAreaWidth;
+  }
+  get width(): number {
+    if (this.cover.width) {
+      return Math.ceil(this.cover.width / 3);
     }
-    return "" + this.cover.textAreaWidth + "px";
+    return undefined;
+  }
+  get contentMaxWidth(): string {
+    return this.cover.getContentMaxWidth(this);
   }
 }
 
-export class Cover extends Base {
+export class Cover extends Base implements ILayoutElementModel {
   private _survey: SurveyModel;
 
   private calcBackgroundSize(backgroundImageFit: "cover" | "fill" | "contain" | "tile"): string {
@@ -76,37 +111,45 @@ export class Cover extends Base {
     return backgroundImageFit;
   }
   private updateHeaderClasses(): void {
-    this.headerClasses = new CssClassBuilder()
-      .append("sv-header")
-      .append("sv-header__without-background", (this.backgroundColor === "transparent") && !this.backgroundImage)
-      .append("sv-header__background-color--none", this.backgroundColor === "transparent" && !this.titleColor && !this.descriptionColor)
-      .append("sv-header__background-color--accent", !this.backgroundColor && !this.titleColor && !this.descriptionColor)
-      .append("sv-header__background-color--custom", !!this.backgroundColor && this.backgroundColor !== "transparent" && !this.titleColor && !this.descriptionColor)
-      .append("sv-header__overlap", this.overlapEnabled)
-      .toString();
+    const backgroundColorNone = !this.backgroundColor || this.backgroundColor === "transparent";
+    this.headerClasses = toCssClasses(
+      "sv-header",
+      !this.renderedHeight && "sv-header--height-auto",
+      backgroundColorNone && !this.backgroundImage && "sv-header__without-background",
+      backgroundColorNone && !this.titleColor && !this.descriptionColor && "sv-header__background-color--none",
+      !backgroundColorNone && !this.titleColor && !this.descriptionColor && "sv-header__background-color--custom",
+      this.overlapEnabled && "sv-header__overlap"
+    );
   }
   private updateContentClasses(): void {
     const surveyWidthMode = !!this.survey && this.survey.calculateWidthMode();
-    this.maxWidth = this.inheritWidthFrom === "survey" && !!surveyWidthMode && surveyWidthMode === "static" && this.survey.renderedWidth;
-    this.contentClasses = new CssClassBuilder()
-      .append("sv-header__content")
-      .append("sv-header__content--static", this.inheritWidthFrom === "survey" && !!surveyWidthMode && surveyWidthMode === "static")
-      .append("sv-header__content--responsive", this.inheritWidthFrom === "container" || (!!surveyWidthMode && surveyWidthMode === "responsive"))
-      .toString();
+    const useSurveyWidth = this.inheritWidthFrom === "survey" && !!surveyWidthMode && surveyWidthMode === "static";
+    this.maxWidth = useSurveyWidth ? this.survey.width : undefined;
+    if (!!this.maxWidth) {
+      const maxWidthString = this.maxWidth.toString();
+      if (maxWidthString.indexOf("px") === -1 && maxWidthString.indexOf("%") === -1) {
+        this.maxWidth = parseFloat(maxWidthString) + "px";
+      }
+    }
+    this.contentClasses = toCssClasses(
+      "sv-header__content",
+      useSurveyWidth && "sv-header__content--static",
+      (this.inheritWidthFrom === "container" || (!!surveyWidthMode && surveyWidthMode === "responsive")) && "sv-header__content--responsive"
+    );
   }
   private updateBackgroundImageClasses(): void {
-    this.backgroundImageClasses = new CssClassBuilder()
-      .append("sv-header__background-image")
-      .append("sv-header__background-image--contain", this.backgroundImageFit === "contain")
-      .append("sv-header__background-image--tile", this.backgroundImageFit === "tile")
-      .toString();
+    this.backgroundImageClasses = toCssClasses(
+      "sv-header__background-image",
+      this.backgroundImageFit === "contain" && "sv-header__background-image--contain",
+      this.backgroundImageFit === "tile" && "sv-header__background-image--tile"
+    );
   }
   public fromTheme(theme: ITheme): void {
     super.fromJSON(theme.header || {});
     if (!!theme.cssVariables) {
-      this.backgroundColor = theme.cssVariables["--sjs-header-backcolor"];
-      this.titleColor = theme.cssVariables["--sjs-font-headertitle-color"];
-      this.descriptionColor = theme.cssVariables["--sjs-font-headerdescription-color"];
+      this.backgroundColor = theme.cssVariables["--sjs2-color-component-survey-header-default-bg"];
+      this.titleColor = theme.cssVariables["--sjs2-color-component-survey-header-default-title"];
+      this.descriptionColor = theme.cssVariables["--sjs2-color-component-survey-header-default-description"];
     }
     this.init();
   }
@@ -130,14 +173,13 @@ export class Cover extends Base {
   }
 
   public cells: CoverCell[] = [];
-  @property({ defaultValue: 0 }) public actualHeight: number;
   @property() public height: number;
   @property() public mobileHeight: number;
   @property() public inheritWidthFrom: "survey" | "container";
   @property() public textAreaWidth: number;
   @property() public textGlowEnabled: boolean;
   @property() public overlapEnabled: boolean;
-  @property() public backgroundColor: string;
+  @property({ defaultValue: "transparent" }) public backgroundColor: string;
   @property() public titleColor: string;
   @property() public descriptionColor: string;
   @property({
@@ -154,25 +196,27 @@ export class Cover extends Base {
   @property() public titlePositionY: VerticalAlignment;
   @property() public descriptionPositionX: HorizontalAlignment;
   @property() public descriptionPositionY: VerticalAlignment;
-  @property() logoStyle: { gridColumn: number, gridRow: number };
   @property() titleStyle: { gridColumn: number, gridRow: number };
-  @property() descriptionStyle: { gridColumn: number, gridRow: number };
   @property() headerClasses: string;
   @property() contentClasses: string;
+  @property() width: number;
   @property() maxWidth: string;
   @property() backgroundImageClasses: string;
 
   public get renderedHeight(): string {
     if (this.survey && !this.survey.isMobile || !this.survey) {
-      return this.height ? Math.max(this.height, this.actualHeight + 40) + "px" : undefined;
+      return this.height ? this.height + "px" : undefined;
     }
     if (this.survey && this.survey.isMobile) {
-      return this.mobileHeight ? Math.max(this.mobileHeight, this.actualHeight) + "px" : undefined;
+      return this.mobileHeight ? this.mobileHeight + "px" : undefined;
     }
     return undefined;
   }
-  public get renderedtextAreaWidth(): string {
+  public get renderedTextAreaWidth(): string {
     return this.textAreaWidth ? this.textAreaWidth + "px" : undefined;
+  }
+  public get isEmpty(): boolean {
+    return !this.survey.hasLogo && !this.survey.hasTitle && !this.survey.renderedHasDescription;
   }
   public get survey(): SurveyModel {
     return this._survey;
@@ -199,9 +243,10 @@ export class Cover extends Base {
       backgroundSize: this.calcBackgroundSize(this.backgroundImageFit),
     };
   }
-  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base): void {
-    super.propertyValueChanged(name, oldValue, newValue);
-    if (name === "backgroundColor" || name === "backgroundImage" || name === "overlapEnabled") {
+
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "height" || name === "backgroundColor" || name === "backgroundImage" || name === "overlapEnabled") {
       this.updateHeaderClasses();
     }
     if (name === "inheritWidthFrom") {
@@ -212,40 +257,125 @@ export class Cover extends Base {
     }
   }
 
-  public calculateActualHeight(logoHeight: number, titleHeight: number, descriptionHeight: number): number {
-    const positionsY = ["top", "middle", "bottom"];
-    const logoIndex = positionsY.indexOf(this.logoPositionY);
-    const titleIndex = positionsY.indexOf(this.titlePositionY);
-    const descriptionIndex = positionsY.indexOf(this.descriptionPositionY);
-    const positionsX = ["left", "center", "right"];
-    const logoIndexX = positionsX.indexOf(this.logoPositionX);
-    const titleIndexX = positionsX.indexOf(this.titlePositionX);
-    const descriptionIndexX = positionsX.indexOf(this.descriptionPositionX);
-    const heights = [
-      [0, 0, 0],
-      [0, 0, 0],
-      [0, 0, 0]
-    ];
-    heights[logoIndex][logoIndexX] = logoHeight;
-    heights[titleIndex][titleIndexX] += titleHeight;
-    heights[descriptionIndex][descriptionIndexX] += descriptionHeight;
-    return heights.reduce((total, rowArr) => total + Math.max(...rowArr), 0);
-  }
-  public processResponsiveness(width: number): void {
-    if (this.survey && this.survey.rootElement) {
-      if (!this.survey.isMobile) {
-        const logoEl = this.survey.rootElement.querySelectorAll(".sv-header__logo")[0];
-        const titleEl = this.survey.rootElement.querySelectorAll(".sv-header__title")[0];
-        const descriptionEl = this.survey.rootElement.querySelectorAll(".sv-header__description")[0];
-        const logoHeight = logoEl ? logoEl.getBoundingClientRect().height : 0;
-        const titleHeight = titleEl ? titleEl.getBoundingClientRect().height : 0;
-        const descriptionHeight = descriptionEl ? descriptionEl.getBoundingClientRect().height : 0;
-        this.actualHeight = this.calculateActualHeight(logoHeight, titleHeight, descriptionHeight);
-      } else {
-        const headerContainer = this.survey.rootElement.querySelectorAll(".sv-header > div")[0];
-        this.actualHeight = headerContainer ? headerContainer.getBoundingClientRect().height : 0;
+  public getVisibleRows(): Array<number> {
+    const result = [];
+    for (let rowIndex = 0; rowIndex < 3; rowIndex++) {
+      const startCellIndex = rowIndex * 3;
+      if (!this.cells[startCellIndex].isEmpty || !this.cells[startCellIndex + 1].isEmpty || !this.cells[startCellIndex + 2].isEmpty) {
+        result.push(rowIndex + 1);
       }
     }
+
+    return result.length !== 0 ? result : [1, 2, 3];
+  }
+
+  // public calculateActualHeight(logoHeight: number, titleHeight: number, descriptionHeight: number): number {
+  //   const positionsY = ["top", "middle", "bottom"];
+  //   const logoIndex = positionsY.indexOf(this.logoPositionY);
+  //   const titleIndex = positionsY.indexOf(this.titlePositionY);
+  //   const descriptionIndex = positionsY.indexOf(this.descriptionPositionY);
+  //   const positionsX = ["left", "center", "right"];
+  //   const logoIndexX = positionsX.indexOf(this.logoPositionX);
+  //   const titleIndexX = positionsX.indexOf(this.titlePositionX);
+  //   const descriptionIndexX = positionsX.indexOf(this.descriptionPositionX);
+  //   const heights = [
+  //     [0, 0, 0],
+  //     [0, 0, 0],
+  //     [0, 0, 0]
+  //   ];
+  //   heights[logoIndex][logoIndexX] = logoHeight;
+  //   heights[titleIndex][titleIndexX] += titleHeight;
+  //   heights[descriptionIndex][descriptionIndexX] += descriptionHeight;
+  //   return heights.reduce((total, rowArr) => total + Math.max(...rowArr), 0);
+  // }
+
+  // % is the width of one grid cell. Each extra cell also crosses one column-gap.
+  private getSpanMaxWidth(span: number): string {
+    if (span <= 1) {
+      return "100%";
+    }
+    return `calc(${span * 100}% + ${span - 1} * var(--sd-header-column-gap))`;
+  }
+
+  public getContentMaxWidth(cell: CoverCell): string {
+    if (cell.isEmpty || cell.showLogo) {
+      return undefined;
+    }
+    const cellIndex = this.cells.indexOf(cell);
+    const rowIndex = Math.floor(cellIndex / 3);
+    const colIndex = cellIndex % 3;
+    if (colIndex == 1) {
+      if (!this.cells[rowIndex * 3].isEmpty || !this.cells[rowIndex * 3 + 2].isEmpty) {
+        return this.getSpanMaxWidth(1);
+      }
+    } else if (colIndex == 0) {
+      let rightFreeCells = 0;
+      let index = colIndex + 1;
+      while(index < 3 && this.cells[rowIndex * 3 + index].isEmpty) {
+        if (this.cells[rowIndex * 3 + index].isEmpty) {
+          rightFreeCells++;
+        }
+        index++;
+      }
+      return this.getSpanMaxWidth(rightFreeCells + 1);
+    } else if (colIndex == 2) {
+      let leftFreeCells = 0;
+      let index = colIndex - 1;
+      while(index > 0 && this.cells[rowIndex * 3 + index].isEmpty) {
+        if (this.cells[rowIndex * 3 + index].isEmpty) {
+          leftFreeCells++;
+        }
+        index--;
+      }
+      return this.getSpanMaxWidth(leftFreeCells + 1);
+    }
+    return undefined;
+  }
+
+  private isResponsivenessProcessed: boolean | undefined;
+  public processResponsiveness(): void {
+    if (this.survey && this.survey.rootElement) {
+      if (!this.survey.isMobile) {
+        const headerEl = this.survey.rootElement.querySelectorAll(".sv-header__content")[0];
+        if (!headerEl) return;
+        if (this.isResponsivenessProcessed) {
+          this.isResponsivenessProcessed = false;
+          return;
+        }
+
+        let elWidth = headerEl.getBoundingClientRect().width;
+        const headerComputedStyle = DomDocumentHelper.getComputedStyle(headerEl);
+        if (!headerComputedStyle) return;
+        const paddingLeft = (parseFloat(headerComputedStyle.paddingLeft) || 0);
+        const paddingRight = (parseFloat(headerComputedStyle.paddingRight) || 0);
+        const columnGap = (parseFloat(headerComputedStyle.columnGap) || 0);
+        const newWidth = elWidth - paddingLeft - paddingRight - 2 * columnGap;
+        this.isResponsivenessProcessed = this.width !== newWidth;
+        this.width = newWidth;
+      }
+    }
+  }
+
+  public createLayoutElements(): Array<ISurveyLayoutElement> {
+    const layoutElement: ISurveyLayoutElement = {
+      id: "advanced-header",
+      container: "header",
+      component: "sv-header",
+      index: -100,
+      data: this,
+      processResponsiveness: () => this.processResponsiveness(),
+      isInContainer: (container: LayoutElementContainer) => this.isAdvancedHeaderInContainer(layoutElement, container)
+    };
+    return [layoutElement];
+  }
+
+  private isAdvancedHeaderInContainer(layoutElement: ISurveyLayoutElement, container: LayoutElementContainer): boolean {
+    const canShowHeader = this.survey.state === "running" || this.survey.state === "starting" || (this.survey.showHeaderOnCompletePage === true && this.survey.state === "completed");
+    if (!canShowHeader) return false;
+    if (this.survey.showTOC && !this.hasBackground) {
+      return container === "contentTop";
+    }
+    return layoutElement.container === container;
   }
 
   get hasBackground(): boolean {
@@ -256,16 +386,16 @@ export class Cover extends Base {
 Serializer.addClass(
   "cover",
   [
-    { name: "height:number", minValue: 0, default: 256 },
+    { name: "height:number", minValue: 0, default: 0 },
     { name: "mobileHeight:number", minValue: 0, default: 0 },
-    { name: "inheritWidthFrom", default: "container" },
-    { name: "textAreaWidth:number", minValue: 0, default: 512 },
+    { name: "inheritWidthFrom", default: "survey" },
+    { name: "textAreaWidth:number", minValue: 0, default: 0 },
     { name: "textGlowEnabled:boolean" },
     { name: "overlapEnabled:boolean" },
     { name: "backgroundImage:file" },
     { name: "backgroundImageOpacity:number", minValue: 0, maxValue: 1, default: 1 },
     { name: "backgroundImageFit", default: "cover", choices: ["cover", "fill", "contain"] },
-    { name: "logoPositionX", default: "right" },
+    { name: "logoPositionX", default: "left" },
     { name: "logoPositionY", default: "top" },
     { name: "titlePositionX", default: "left" },
     { name: "titlePositionY", default: "bottom" },

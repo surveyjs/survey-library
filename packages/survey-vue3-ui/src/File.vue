@@ -1,5 +1,11 @@
 <template>
-  <div :class="question.fileRootCss" ref="root">
+  <div
+    v-if="question.isViewMode && question.isEmpty()"
+    :id="question.inputId"
+    :class="question.viewModeCssClass"
+    ref="root"
+  >{{ question.viewDisplayText }}</div>
+  <div v-else :class="question.fileRootCss" ref="root">
     <input
       :class="question.cssClasses.fileInput"
       v-if="
@@ -16,11 +22,11 @@
       :aria-errormessage="question.ariaErrormessage"
       :multiple="question.allowMultiple"
       v-bind:title="question.inputTitle"
-      v-bind:accept="question.acceptedTypes"
+      v-bind:accept="question.renderedAcceptedTypes"
       :capture="(question.renderCapture as any)"
     />
     <input
-      v-if="question.isReadOnlyAttr"
+      v-if="question.isReadOnlyAttr && !question.isViewMode"
       type="file"
       readonly
       :id="question.inputId"
@@ -50,7 +56,7 @@
         :class="question.getFileDecoratorCss()"
         v-if="question.showFileDecorator"
       >
-        <span :class="question.cssClasses.dragAreaPlaceholder">
+        <span :class="question.cssClasses.dragAreaPlaceholder" v-if="question.showDragAreaPlaceholder">
           <SvComponent
             :is="'survey-string'"
             :locString="question.locRenderedPlaceholder"
@@ -58,28 +64,12 @@
         </span>
         <div :class="question.cssClasses.wrapper">
           <SvComponent
-            :is="'sv-file-choose-btn'"
-            v-if="question.showChooseButton"
-            :data="{ question: question }"
-          ></SvComponent>
-          <SvComponent
             :is="'sv-action-bar'"
             v-if="question.actionsContainerVisible"
             :model="question.actionsContainer"
           ></SvComponent>
-          <span
-            :class="question.cssClasses.noFileChosen"
-            v-if="question.isEmpty()"
-            >{{ question.noFileChosenCaption }}</span
-          >
         </div>
       </div>
-      <SvComponent
-        :is="'sv-file-clean-btn'"
-        v-if="question.showRemoveButton"
-        :question="question"
-        :css="question.showRemoveButton"
-      ></SvComponent>
       <div
         :class="question.cssClasses.loadingIndicator"
         v-if="question.showLoadingIndicator"
@@ -94,12 +84,6 @@
       <template v-if="question.allowShowPreview">
         <SvComponent :is="'sv-file-preview'" :question="question" />
       </template>
-      <SvComponent
-        :is="'sv-file-clean-btn'"
-        v-if="question.showRemoveButtonBottom"
-        :question="question"
-        :css="question.showRemoveButtonBottom"
-      ></SvComponent>
       <SvComponent
         :is="'sv-action-bar'"
         v-if="question.fileNavigatorVisible"

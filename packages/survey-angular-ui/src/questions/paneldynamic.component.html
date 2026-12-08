@@ -1,58 +1,52 @@
-<div [class]="model.cssClasses.root" #contentElement>
-  <div *ngIf="model.getShowNoEntriesPlaceholder()" [class]="model.cssClasses.noEntriesPlaceholder">
-    <span [model]="model.locNoEntriesText" sv-ng-string></span>
-    <sv-ng-paneldynamic-add-btn *ngIf="model.canAddPanel" [data]="{ question: model }"></sv-ng-paneldynamic-add-btn>
-  </div>
-  <div [class]="model.cssClasses.progress"
-    *ngIf="!model.showLegacyNavigation && model.isProgressTopShowing && model.isRangeShowing">
-    <div [class]="model.cssClasses.progressBar" [style]="{ width: model.progress }" role="progressbar"></div>
-  </div>
-  <ng-container [ngTemplateOutlet]="progress"
-    *ngIf="model.showLegacyNavigation && model.isProgressTopShowing"></ng-container>
-  <div [class]="model.cssClasses.panelsContainer">
-    <ng-container *ngFor="let panel of model.renderedPanels; index as index; trackBy: trackPanelBy">
-      <div [class]="model.getPanelWrapperCss(panel)">
-        <ng-template
-          [component]="{ name: getPanelComponentName(panel), data: getPanelComponentData(panel) }"></ng-template>
-        <ng-container
-          *ngIf="model.panelRemoveButtonLocation ==='right' && model.canRemovePanel && panel.state != 'collapsed'">
-          <ng-template
-            [component]="{ name: 'sv-paneldynamic-remove-btn', data: { data: { panel, question: model }}}"></ng-template>
+<ng-template #template>
+  <div [class]="model.cssClasses.root" #contentElement>
+    <div *ngIf="model.hasTabbedMenu" [class]="model.getTabsContainerCss()">
+      <sv-action-bar [model]="model.tabbedMenu"></sv-action-bar>
+    </div>
+    <div *ngIf="model.sortBarLocation === 'top'" [class]="model.cssClasses.sortBarTop">
+      <sv-ng-action-bar [model]="model.recordsBar.sortActions"></sv-ng-action-bar>
+    </div>
+    <ng-template #recordsContent>
+      <sv-ng-placeholder-paneldynamic [question]="model"></sv-ng-placeholder-paneldynamic>
+      <div [class]="model.cssClasses.progress" *ngIf="model.isProgressTopShowing && model.isRangeShowing">
+        <div [class]="model.cssClasses.progressBar" [style]="{ width: model.progress }"
+        role="progressbar" [attr.aria-label]="model.progressBarAriaLabel"
+        ></div>
+      </div>
+      <div [class]="model.cssClasses.panelsContainer">
+        <ng-container *ngFor="let panel of model.renderedPanels; index as index; trackBy: trackPanelBy">
+          <div [class]="model.getPanelWrapperCss(panel)">
+            <ng-template
+              [component]="{ name: getPanelComponentName(panel), data: getPanelComponentData(panel) }"></ng-template>
+            <ng-container *ngIf="model.canRenderRemovePanelOnRight(panel)">
+              <ng-template
+                [component]="{ name: 'sv-action', data: { model: model.getRemovePanelAction(panel)}}"></ng-template>
+            </ng-container>
+          </div>
+          <hr [class]="model.cssClasses.separator" *ngIf="model.showSeparator(index)" />
         </ng-container>
       </div>
-      <hr [class]="model.cssClasses.separator" *ngIf="model.showSeparator(index)" />
-    </ng-container>
-  </div>
-  <ng-container [ngTemplateOutlet]="progress"
-    *ngIf="model.showLegacyNavigation && model.isProgressBottomShowing"></ng-container>
-  <sv-ng-paneldynamic-add-btn *ngIf="model.showLegacyNavigation && model.isRenderModeList"
-    [data]="{ question: model }"></sv-ng-paneldynamic-add-btn>
-  <ng-container [ngTemplateOutlet]="progressV2" *ngIf="model.showNavigation"></ng-container>
-</div>
-
-<ng-template #progressV2>
-  <div [class]="model.cssClasses.footer" *ngIf="!!model.cssClasses.footer">
-    <hr [class]="model.cssClasses.separator" />
-    <div [class]="model.cssClasses.progress" *ngIf="model.isRangeShowing && model.isProgressBottomShowing">
-      <div [class]="model.cssClasses.progressBar" [style]="{ width: model.progress }" role="progressbar"></div>
+    </ng-template>
+    <div *ngIf="model.isDataSourceAssigned" [class]="model.getRecordsContentCss()">
+      <div [class]="model.cssClasses.recordsBody" [attr.aria-busy]="model.isDataLoading ? 'true' : null" [attr.inert]="model.isDataLoading ? '' : null">
+        <ng-container [ngTemplateOutlet]="recordsContent"></ng-container>
+      </div>
+      <div [class]="model.cssClasses.recordsLoadingStatus" role="status">{{ model.loadingStatusText }}</div>
+      <ng-container *ngIf="model.isDataLoading"><ng-template [component]="{ name: 'sv-records-loading-overlay', data: { question: model } }"></ng-template></ng-container>
     </div>
-    <div *ngIf="model.footerToolbar.visibleActions.length" [class]="model.cssClasses.footerButtonsContainer">
-      <sv-ng-action-bar [model]="model.footerToolbar"></sv-ng-action-bar>
-    </div>
+    <ng-container *ngIf="!model.isDataSourceAssigned" [ngTemplateOutlet]="recordsContent"></ng-container>
+    <ng-container [ngTemplateOutlet]="progress" *ngIf="model.showFooter"></ng-container>
   </div>
 </ng-template>
+
 <ng-template #progress>
-  <div [class]="this.progressCssClass">
-    <div style="clear: both" [class]="this.progressCssClass">
-      <div [class]="model.cssClasses.progressContainer">
-        <sv-ng-paneldynamic-prev-btn [data]="{ question: model }"></sv-ng-paneldynamic-prev-btn>
-        <div [class]="model.cssClasses.progress" *ngIf="model.isRangeShowing">
-          <div [class]="model.cssClasses.progressBar" [style]="{ width: model.progress }" role="progressbar"></div>
-        </div>
-        <sv-ng-paneldynamic-next-btn [data]="{ question: model }"></sv-ng-paneldynamic-next-btn>
-      </div>
-      <sv-ng-paneldynamic-add-btn [data]="{ question: model }"></sv-ng-paneldynamic-add-btn>
-      <sv-ng-paneldynamic-progress-text [data]="{ question: model }"></sv-ng-paneldynamic-progress-text>
+  <div [class]="model.cssClasses.footerBar">
+    <div [class]="model.cssClasses.progress" *ngIf="model.showFooterProgress">
+      <div [class]="model.cssClasses.progressBar" [style]="{ width: model.progress }" 
+      role="progressbar" [attr.aria-label]="model.progressBarAriaLabel"
+      ></div>
     </div>
+    <sv-ng-action-bar  *ngIf="model.showFooterButtons" [model]="model.footerToolbar"></sv-ng-action-bar>
+    <sv-ng-action-bar *ngIf="model.showPager" [model]="model.recordsBar.pagerActions"></sv-ng-action-bar>
   </div>
 </ng-template>

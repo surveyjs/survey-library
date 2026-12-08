@@ -1,11 +1,13 @@
-import { property } from "./jsonobject";
+import { property } from "./decorators";
 import { ActionContainer } from "./actions/container";
 import { Action, BaseAction, IAction } from "./actions/action";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { IListModel } from "./actions/list-model";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { ElementHelper } from "./element-helper";
-import { classesToSelector, getFirstVisibleChild } from "./utils/utils";
-import { settings } from "./settings";
-import { ILocalizableOwner } from "./localizablestring";
+import { classesToSelector, getFirstVisibleChild, getRootNode } from "./utils/dom-utils";
+import { normalizeTextForSearch } from "./helpers";
+import { IsTouch } from "./utils/devices";
+import { getScrollBehavior } from "./utils/reduced-motion";
 
 export let defaultListCss = {
   root: "sv-list__container",
@@ -21,29 +23,19 @@ export let defaultListCss = {
   itemHovered: "sv-list__item--hovered",
   itemTextWrap: "sv-list__item-text--wrap",
   itemIcon: "sv-list__item-icon",
+  itemCustomValue: "sv-list-item--custom-value",
   itemMarkerIcon: "sv-list-item__marker-icon",
   itemSeparator: "sv-list__item-separator",
   itemBody: "sv-list__item-body",
   itemsContainer: "sv-list",
   itemsContainerFiltering: "sv-list--filtering",
   filter: "sv-list__filter",
+  filterBox: "sv-list-filter__box",
   filterIcon: "sv-list__filter-icon",
   filterInput: "sv-list__input",
   emptyContainer: "sv-list__empty-container",
   emptyText: "sv-list__empty-text"
 };
-export interface IListModel {
-  items: Array<IAction>;
-  onSelectionChanged?: (item: IAction, ...params: any[]) => void;
-  allowSelection?: boolean;
-  searchEnabled?: boolean;
-  selectedItem?: IAction;
-  elementId?: string;
-  locOwner?: ILocalizableOwner;
-  cssClasses?: any;
-  onFilterStringChangedCallback?: (text: string) => void;
-  onTextSearchCallback?: (item: IAction, textToSearch: string) => boolean;
-}
 export class ListModel<T extends BaseAction = Action> extends ActionContainer<T> {
   private listContainerHtmlElement: HTMLElement;
   private loadingIndicatorValue: T;
@@ -72,22 +64,33 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
   @property({ defaultValue: true }) renderElements: boolean;
   @property({ defaultValue: false }) textWrapEnabled: boolean;
   @property({ defaultValue: "sv-list-item-content" }) itemComponent: string;
+  @property({ defaultValue: "listbox" }) listRole: string;
+  @property({ defaultValue: "option" }) listItemRole: string;
+  @property() listAriaLabel: string;
+  @property({ defaultValue: false }) disableSearch: boolean;
+  @property({ defaultValue: "sv-list-loading" }) loadingComponent: string;
+  // Opt-in, for a list whose items hold the focus: a focused item and a hovered one look the same, so the
+  // last input picks the one item that is painted. The item under the pointer takes the focus from another
+  // item of the list (never from outside it), and a key press takes the highlight from the hovered item.
+  @property({ defaultValue: false }) focusFollowsPointer: boolean;
 
-  public static INDENT: number = 16;
   public static MINELEMENTCOUNT: number = 10;
   public scrollHandler: (e?: any) => void;
+  public loadingIndicatorVisibilityObserver: (isVisible: boolean) => void;
   public areSameItemsCallback: (item1: IAction, item2: IAction) => boolean;
 
   private hasText(item: T, filterStringInLow: string): boolean {
     if (!filterStringInLow) return true;
     const text = item.title || "";
     if (this.onTextSearchCallback) return this.onTextSearchCallback(item, filterStringInLow);
-    let textInLow = text.toLocaleLowerCase();
-    textInLow = settings.comparator.normalizeTextCallback(textInLow, "filter");
-    return textInLow.indexOf(filterStringInLow.toLocaleLowerCase()) > -1;
+    const textNormalized = normalizeTextForSearch(text, "filter");
+    const filterNormalized = normalizeTextForSearch(filterStringInLow, "filter");
+    return textNormalized.indexOf(filterNormalized) > -1;
   }
   public isItemVisible(item: T): boolean {
-    return item.visible && (!this.shouldProcessFilter || this.hasText(item, this.filterString));
+    if (item.id === this.loadingIndicator.id) return item.visible;
+    if (this.disableSearch) return item.visible;
+    return item.visible && this.hasText(item, this.filterString);
   }
 
   protected getRenderedActions(): Array<T> {
@@ -111,19 +114,16 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
     return actions;
   }
   public get visibleItems(): Array<T> {
-    return this.visibleActions.filter(item => this.isItemVisible(item));
-  }
-  private get shouldProcessFilter(): boolean {
-    return !this.onFilterStringChangedCallback;
+    return this.actions.filter(item => this.isItemVisible(item));
   }
   private onFilterStringChanged(text: string) {
     if (!!this.onFilterStringChangedCallback) {
       this.onFilterStringChangedCallback(text);
     }
-    this.updateIsEmpty();
+    this.raiseUpdate({ needUpdateIsEmpty: true });
   }
-  private updateIsEmpty(): void {
-    this.isEmpty = this.renderedActions.filter(action => this.isItemVisible(action)).length === 0;
+  protected getIsEmpty(): boolean {
+    return !this.renderedActions.some(action => this.isItemVisible(action));
   }
   private scrollToItem(classes: string, ms = 0): void {
     setTimeout(() => {
@@ -132,7 +132,7 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
       const item = this.listContainerHtmlElement.querySelector(classesToSelector(classes));
       if (item) {
         setTimeout(() => {
-          item.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+          item.scrollIntoView({ behavior: getScrollBehavior(), block: "nearest", inline: "start" });
         }, ms);
       }
     }, ms);
@@ -149,10 +149,8 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
     if (Object.keys(items).indexOf("items") !== -1) {
       const options = (items as any) as IListModel;
       Object.keys(options).forEach((key: keyof IListModel) => {
-        switch (key) {
-          case "items":
-            this.setItems(options.items);
-            break;
+        switch(key) {
+          case "items": break;
           case "onFilterStringChangedCallback":
             this.setOnFilterStringChangedCallback(options.onFilterStringChangedCallback);
             break;
@@ -163,6 +161,9 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
             (this as any)[key] = options[key];
         }
       });
+      if ("items" in options) {
+        this.setItems(options.items);
+      }
       this.updateActionsIds();
     } else {
       this.setItems(items as Array<IAction>);
@@ -176,15 +177,17 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
     this.onTextSearchCallback = callback;
   }
   public setItems(items: Array<IAction>, sortByVisibleIndex = true): void {
-    super.setItems(items, sortByVisibleIndex);
-    this.updateActionsIds();
-    if (!this.isAllDataLoaded && !!this.actions.length) {
-      this.actions.push(this.loadingIndicator);
-    }
+    this.runBulkUpdate(() => {
+      super.setItems(items, sortByVisibleIndex);
+      this.updateActionsIds();
+      if (!this.isAllDataLoaded && !!this.actions.length) {
+        this.actions.push(this.loadingIndicator);
+      }
+    });
   }
   private updateActionsIds(): void {
     if (this.elementId) {
-      this.renderedActions.forEach((action: IAction) => { action.elementId = this.elementId + action.id; });
+      this.actions.forEach((action: IAction) => { action.elementId = this.elementId + action.id; });
     }
   }
   public setSearchEnabled(newValue: boolean): void {
@@ -194,6 +197,18 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
   protected onSet(): void {
     this.showFilter = this.searchEnabled && (this.forceShowFilter || (this.actions || []).length > ListModel.MINELEMENTCOUNT);
     super.onSet();
+  }
+  protected patchAction(action: T) {
+    super.patchAction(action);
+    this.patchInnerListModelCssClasses(action);
+  }
+  private patchInnerListModelCssClasses(action: BaseAction): void {
+    const innerListModel = action.innerListModel;
+    if (!innerListModel) return;
+    innerListModel.cssClasses = this.cssClasses;
+    (innerListModel.actions || []).forEach((subAction: BaseAction) => {
+      this.patchInnerListModelCssClasses(subAction);
+    });
   }
   protected getDefaultCssClasses() {
     return defaultListCss;
@@ -224,13 +239,23 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
 
   public onItemHover = (itemValue: T): void => {
     this.mouseOverHandler(itemValue);
-  }
+  };
   public onItemLeave(itemValue: T) {
     itemValue.hidePopupDelayed(this.subItemsHideDelay);
   }
 
   public isItemDisabled: (itemValue: T) => boolean = (itemValue: T) => {
     return itemValue.enabled !== undefined && !itemValue.enabled;
+  };
+
+  public getA11yItemAriaSelected: (itemValue: T) => "true" | "false" | undefined = (itemValue: T) => {
+    if (this.listItemRole == "option") return this.isItemSelected(itemValue) ? "true" : "false";
+    return undefined;
+  };
+
+  public getA11yItemAriaChecked: (itemValue: T) => "true" | "false" | undefined = (itemValue: T) => {
+    if (this.listItemRole == "menuitemradio") return this.isItemSelected(itemValue) ? "true" : "false";
+    return undefined;
   };
 
   public isItemSelected: (itemValue: T) => boolean = (itemValue: T) => {
@@ -246,32 +271,29 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
   }
 
   public getListClass: () => string = () => {
-    return new CssClassBuilder()
-      .append(this.cssClasses.itemsContainer)
-      .append(this.cssClasses.itemsContainerFiltering, !!this.filterString && this.visibleActions.length !== this.visibleItems.length)
-      .toString();
-  }
+    return toCssClasses(
+      this.cssClasses.itemsContainer,
+      !!this.filterString && this.visibleActions.length !== this.visibleItems.length && this.cssClasses.itemsContainerFiltering
+    );
+  };
   public getItemClass: (itemValue: T) => string = (itemValue: T) => {
     const isSelected = this.isItemSelected(itemValue);
-    return new CssClassBuilder()
-      .append(this.cssClasses.item)
-      .append(this.cssClasses.itemWithIcon, !!itemValue.iconName)
-      .append(this.cssClasses.itemDisabled, this.isItemDisabled(itemValue))
-      .append(this.cssClasses.itemFocused, this.isItemFocused(itemValue))
-      .append(this.cssClasses.itemSelected, !itemValue.hasSubItems && isSelected)
-      .append(this.cssClasses.itemGroup, itemValue.hasSubItems)
-      .append(this.cssClasses.itemGroupSelected, itemValue.hasSubItems && isSelected)
-
-      .append(this.cssClasses.itemHovered, itemValue.isHovered)
-      .append(this.cssClasses.itemTextWrap, this.textWrapEnabled)
-      .append(itemValue.css)
-      .toString();
+    let itemAppearance = itemValue["appearance"] ?? {};
+    return toCssClasses(
+      this.cssClasses.item,
+      !!itemAppearance && !!itemAppearance.style && `${this.cssClasses.item}--${itemAppearance.style}`,
+      !!itemValue.isLabel && this.cssClasses.itemLabel,
+      !!itemValue.iconName && this.cssClasses.itemWithIcon,
+      this.isItemDisabled(itemValue) && this.cssClasses.itemDisabled,
+      this.isItemFocused(itemValue) && this.cssClasses.itemFocused,
+      !itemValue.hasSubItems && isSelected && this.cssClasses.itemSelected,
+      itemValue.hasSubItems && this.cssClasses.itemGroup,
+      itemValue.hasSubItems && isSelected && this.cssClasses.itemGroupSelected,
+      itemValue.isHovered && this.cssClasses.itemHovered,
+      this.textWrapEnabled && this.cssClasses.itemTextWrap,
+      itemValue.css
+    );
   };
-
-  // public getItemIndent = (itemValue: any) => {
-  //   const level: number = itemValue.level || 0;
-  //   return (level + 1) * ListModel.INDENT + "px";
-  // };
 
   public getItemStyle = (itemValue: any) => {
     const level: number = itemValue.level || 0;
@@ -280,35 +302,44 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
     };
   };
 
+  public get a11ya11y_input_ariaLabel(): string {
+    return this.listAriaLabel;
+  }
   public get filterStringPlaceholder(): string {
     return this.getLocalizationString("filterStringPlaceholder");
   }
   public get emptyMessage(): string {
-    return this.isAllDataLoaded ? this.getLocalizationString("emptyMessage") : this.loadingText;
+    return this.isAllDataLoaded ? this.getLocalizationString("emptyMessage") : this.getLocalizationString("loadingData");
+  }
+  // loadingComponent is shown only while choices are loading. The no-data text stays in the list.
+  public get loadingState(): "loading" | "empty" | "loaded" {
+    if (!this.isEmpty) return "loaded";
+    return this.isAllDataLoaded ? "empty" : "loading";
   }
   public get scrollableContainer(): HTMLElement {
     return this.listContainerHtmlElement.querySelector(classesToSelector(this.cssClasses.itemsContainer));
   }
-  public get loadingText(): string {
-    return this.getLocalizationString("loadingFile");
-  }
   public get loadingIndicator(): T {
     if (!this.loadingIndicatorValue) {
-      this.loadingIndicatorValue = <T><any>(new Action({
+
+      const _loadingIndicator = new Action({
         id: "loadingIndicator",
-        title: this.loadingText,
+        title: this.getLocalizationString("loadingPage"),
         action: () => { },
         css: this.cssClasses.loadingIndicator
-      }));
+      });
+      _loadingIndicator.initLoadingIndicatorVisibilityObserver(this.loadingIndicatorVisibilityObserver);
+      this.loadingIndicatorValue = <T><any>(_loadingIndicator);
     }
     return this.loadingIndicatorValue;
   }
 
   public goToItems(event: KeyboardEvent): void {
     if (event.key === "ArrowDown" || event.keyCode === 40) {
-      const currentElement = (<HTMLElement>event.target).parentElement;
-      const listElement = currentElement.parentElement.querySelector("ul");
-      const firstChild = getFirstVisibleChild(listElement);
+      const currentElement = <HTMLElement>event.target;
+      const container = currentElement.closest(classesToSelector(this.cssClasses.root));
+      const listElement = container?.querySelector("ul");
+      const firstChild = listElement && getFirstVisibleChild(listElement);
       if (!!listElement && !!firstChild) {
         ElementHelper.focusElement(firstChild);
         event.preventDefault();
@@ -317,8 +348,23 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
   }
   public onMouseMove(event: MouseEvent): void {
     this.resetFocusedItem();
+    if (this.focusFollowsPointer) {
+      this.focusItemUnderPointer(<Element>event.target);
+    }
+  }
+  private focusItemUnderPointer(target: Element): void {
+    if (!target || typeof target.closest !== "function") return;
+    const item = <HTMLElement>target.closest(classesToSelector(this.cssClasses.item));
+    const items = item?.closest(classesToSelector(this.cssClasses.itemsContainer));
+    if (!items || item.tabIndex < 0) return;
+    const activeElement = getRootNode(item)?.activeElement;
+    if (item === activeElement || !items.contains(activeElement)) return;
+    item.focus({ preventScroll: true });
   }
   public onKeyDown(event: KeyboardEvent): void {
+    if (this.focusFollowsPointer) {
+      this.actions.forEach((action: T) => { if (action.isHovered) action.isHovered = false; });
+    }
     const currentElement = <Element>event.target;
     if (event.key === "ArrowDown" || event.keyCode === 40) {
       ElementHelper.focusElement(ElementHelper.getNextElementPreorder(currentElement));
@@ -330,10 +376,8 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
   }
   public onPointerDown(event: PointerEvent, item: any) { }
   public refresh(): void { // used in popup
-    if(this.filterString !== "") {
-      this.filterString = "";
-    } else {
-      this.updateIsEmpty();
+    if (this.filterString == "") {
+      this.raiseUpdate({ needUpdateIsEmpty: true });
     }
     this.resetFocusedItem();
   }
@@ -345,7 +389,9 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
     this.focusedItem = undefined;
   }
   public focusFirstVisibleItem(): void {
-    this.focusedItem = this.visibleItems[0];
+    if (!IsTouch) {
+      this.focusedItem = this.visibleItems[0];
+    }
   }
   public focusLastVisibleItem(): void {
     this.focusedItem = this.visibleItems[this.visibleItems.length - 1];
@@ -389,12 +435,21 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
   }
   public initListContainerHtmlElement(htmlElement: HTMLElement): void {
     this.listContainerHtmlElement = htmlElement;
+    // A list has no responsivity manager, so use the mount/unmount signal to batch updates:
+    // synchronous while unmounted (SSR/initial render), debounced once mounted in the browser.
+    // Without this, filtering a large list runs an O(n^2) update as each item's visibility change
+    // triggers a synchronous getVisibleActions() pass.
+    this.setUpdatesAsync(!!htmlElement);
   }
-  public onLastItemRended(item: T): void {
+  public onItemRended(item: T, element: HTMLElement): void {
     if (this.isAllDataLoaded) return;
 
     if (item === this.actions[this.actions.length - 1] && !!this.listContainerHtmlElement) {
       this.hasVerticalScroller = ElementHelper.hasVerticalScroller(this.scrollableContainer);
+    }
+
+    if (item.id === this.loadingIndicator.id && element && this.loadingIndicator["intersectionVisibilityObserver"]) {
+      this.loadingIndicator["intersectionVisibilityObserver"].observe(element);
     }
   }
   public scrollToFocusedItem(): void {
@@ -405,6 +460,12 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
       this.scrollToItem(this.cssClasses.itemGroupSelected, 110);
     } else {
       this.scrollToItem(this.cssClasses.itemSelected, 110);
+    }
+  }
+
+  public setLoadingIndicatorVisibilityObserver(handler: (isVisible: boolean) => void): void {
+    if (!!handler) {
+      this.loadingIndicatorVisibilityObserver = handler;
     }
   }
 

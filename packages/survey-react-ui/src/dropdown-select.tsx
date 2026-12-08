@@ -3,6 +3,7 @@ import { RendererFactory, ItemValue } from "survey-core";
 import { ReactQuestionFactory } from "./reactquestion_factory";
 import { SurveyQuestionDropdown } from "./reactquestion_dropdown";
 import { SurveyQuestionOptionItem } from "./dropdown-item";
+import { SurveyActionBar } from "./components/action-bar/action-bar";
 
 export class SurveyQuestionDropdownSelect extends SurveyQuestionDropdown {
   constructor(props: any) {
@@ -23,27 +24,33 @@ export class SurveyQuestionDropdownSelect extends SurveyQuestionDropdown {
       <div id={this.question.inputId} className={this.question.getControlClass()} disabled>{this.question.readOnlyText}</div>) :
       (<select
         id={this.question.inputId}
-        className={this.question.getControlClass()}
+        className={cssClasses.controlValue}
         ref={(select) => (this.setControl(select))}
         autoComplete={this.question.autocomplete}
         onChange={this.updateValueOnEvent}
         onInput={this.updateValueOnEvent}
         onClick={click}
         onKeyUp={keyup}
-        aria-required={this.question.ariaRequired}
-        aria-label={this.question.ariaLabel}
-        aria-invalid={this.question.ariaInvalid}
-        aria-errormessage={this.question.ariaErrormessage}
+        aria-required={this.question.a11y_input_ariaRequired}
+        aria-label={this.question.a11y_input_ariaLabel}
+        aria-invalid={this.question.a11y_input_ariaInvalid}
+        aria-errormessage={this.question.a11y_input_ariaErrormessage}
         required={this.question.isRequired}>
         {this.question.allowClear ? (<option value="">{this.question.placeholder}</option>) : null}
-        {this.question.visibleChoices.map((item: ItemValue, i: number) => <SurveyQuestionOptionItem key={"item" + i} item={item} />)}
+        {this.question.visibleChoices.map((item: ItemValue) => <SurveyQuestionOptionItem key={item.uniqueId} item={item} />)}
       </select>);
     return (
       <div className={cssClasses.selectWrapper}>
-        {selectElement}
-        {this.createChevronButton()}
+        <div className={this.question.getControlClass()}>
+          {selectElement}
+          {this.renderEditorButtons()}
+        </div>
       </div>
     );
+  }
+
+  protected renderEditorButtons(): React.JSX.Element | null {
+    return <SurveyActionBar model={this.question.inputActionBar}></SurveyActionBar>;
   }
 }
 

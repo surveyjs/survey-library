@@ -7,7 +7,7 @@
           :src="model.survey.locLogo.renderedHtml"
           :width="model.survey.renderedLogoWidth"
           :height="model.survey.renderedLogoHeight"
-          :alt="model.survey.locTitle.renderedHtml"
+          role="presentation"
           :style="{ 'objectFit': model.survey.logoFit, 'width': model.survey.renderedStyleLogoWidth, 'height': model.survey.renderedStyleLogoHeight } as any"
         />
       </div>
@@ -15,7 +15,7 @@
     <div
       v-if="model.survey.hasTitle"
       class="sv-header__title"
-      :style="{ maxWidth: model.renderedtextAreaWidth }"
+      :style="{ maxWidth: model.renderedTextAreaWidth }"
     >
       <SvComponent
         :is="'survey-element-title'"
@@ -26,7 +26,7 @@
     <div
       v-if="model.survey.renderedHasDescription"
       class="sv-header__description"
-      :style="{ maxWidth: model.renderedtextAreaWidth }"
+      :style="{ maxWidth: model.renderedTextAreaWidth }"
     >
       <div
         v-if="model.survey.renderedHasDescription"

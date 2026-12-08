@@ -1,11 +1,12 @@
-import React from "react";
-import ReactDOM from "react-dom";
+import * as React from "react";
+import * as ReactDOM from "react-dom";
 import { Base, Action } from "survey-core";
 import { ReactElementFactory } from "../../element-factory";
 import { SurveyElementBase } from "../../reactquestion_element";
-import { attachKey2click } from "../../reactSurvey";
+import { attachKey2click } from "../../attach-key2click";
 import { SvgIcon } from "../svg-icon/svg-icon";
 import { SurveyActionBarSeparator } from "./action-bar-separator";
+import { SurveyLocStringViewer } from "../../string-viewer";
 
 interface IActionBarItemProps {
   item: Action;
@@ -24,10 +25,6 @@ export class SurveyAction extends SurveyElementBase<IActionBarItemProps, any> {
     return this.item;
   }
 
-  shouldComponentUpdate(nextProps: any, nextState: any): boolean {
-    return super.shouldComponentUpdate(nextProps, nextState);
-  }
-
   renderElement() {
     //refactor
     const itemClass = this.item.getActionRootCss();
@@ -42,8 +39,8 @@ export class SurveyAction extends SurveyElementBase<IActionBarItemProps, any> {
       }
     );
     return (
-      <div className={itemClass} id={this.item.id} ref={this.ref}>
-        <div className="sv-action__content">
+      <div className={itemClass} id={this.item.renderedId} ref={this.ref}>
+        <div className={this.item.getActionRootContentCss()}>
           {separator}
           {itemComponent}
         </div>
@@ -58,7 +55,7 @@ export class SurveyAction extends SurveyElementBase<IActionBarItemProps, any> {
     super.componentDidMount();
     this.item.updateModeCallback = (mode, callback) => {
       queueMicrotask(() => {
-        if((ReactDOM as any)["flushSync"]) {
+        if ((ReactDOM as any)["flushSync"]) {
           (ReactDOM as any)["flushSync"](() => {
             this.item.mode = mode;
           });
@@ -78,6 +75,7 @@ export class SurveyActionBarItem extends SurveyElementBase<
   IActionBarItemProps,
   any
 > {
+  private ref: React.RefObject<any> = React.createRef();
   get item(): Action {
     return this.props.item;
   }
@@ -88,13 +86,10 @@ export class SurveyActionBarItem extends SurveyElementBase<
   renderElement() {
     return <>{this.renderInnerButton()}</>;
   }
-
   renderText() {
     if (!this.item.hasTitle) return null;
-    const titleClass = this.item.getActionBarItemTitleCss();
-    return <span className={titleClass}>{this.item.title}</span>;
+    return <SurveyLocStringViewer model={this.item.locTitle} textClass={this.item.getActionBarItemTitleCss()} />;
   }
-
   renderButtonContent() {
     const text = this.renderText();
     const svgIcon = !!this.item.iconName ? (
@@ -105,37 +100,55 @@ export class SurveyActionBarItem extends SurveyElementBase<
         title={this.item.tooltip || this.item.title}
       ></SvgIcon>
     ) : null;
+    // A trailing icon (a filter chip's chevron); the bar's cssClasses give its class.
+    const markerIcon = !!this.item.markerIconName ? (
+      <SvgIcon className={this.item.cssClasses.itemMarkerIcon} iconName={this.item.markerIconName} size={"auto"}></SvgIcon>
+    ) : null;
     return (
       <>
         {svgIcon}
         {text}
+        {markerIcon}
       </>
     );
   }
 
   renderInnerButton() {
     const className = this.item.getActionBarItemCss();
-    const title = this.item.tooltip || this.item.title;
     const buttonContent = this.renderButtonContent();
     const tabIndex = this.item.disableTabStop ? -1 : undefined;
     const button = attachKey2click(
       <button
+        ref={this.ref}
         className={className}
         type="button"
         disabled={this.item.disabled}
         onMouseDown={(args) => this.item.doMouseDown(args)}
         onFocus={(args) => this.item.doFocus(args)}
         onClick={(args) => this.item.doAction(args)}
-        title={title}
+        title={this.item.getTooltip()}
+        data-sv-tooltip={this.item.getTooltip()}
         tabIndex={tabIndex}
         aria-checked={this.item.ariaChecked}
         aria-expanded={this.item.ariaExpanded}
+        aria-controls={this.item.ariaControls}
+        aria-labelledby={this.item.ariaLabelledBy}
+        aria-describedby={this.item.ariaDescribedBy}
+        aria-label={this.item.ariaLabel}
         role={this.item.ariaRole}
       >
         {buttonContent}
       </button>, this.item, { processEsc: false });
 
     return button;
+  }
+  componentDidMount(): void {
+    super.componentDidMount();
+    this.props.item.setInputElement(this.ref.current);
+  }
+  componentWillUnmount(): void {
+    super.componentWillUnmount();
+    this.props.item.setInputElement(undefined);
   }
 }
 

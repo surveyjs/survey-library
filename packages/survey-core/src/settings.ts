@@ -1,39 +1,46 @@
 import { DomDocumentHelper } from "./global_variables_utils";
-import { IDialogOptions } from "./popup";
-import { IConfirmDialogOptions, showConfirmDialog } from "./utils/utils";
+import { IDialogOptions, IConfirmDialogOptions } from "./popup";
 
 export type ISurveyEnvironment = {
-  root: Document | ShadowRoot,
-  rootElement: HTMLElement | ShadowRoot,
-  popupMountContainer: HTMLElement | string,
+  root: Document | ShadowRoot | undefined,
+  rootElement: HTMLElement | ShadowRoot | undefined,
+  popupMountContainer: HTMLElement | string | undefined,
   /**
    * @deprecated
    */
-  svgMountContainer: HTMLElement | string,
-  stylesSheetsMountContainer: HTMLElement,
+  svgMountContainer: HTMLElement | string | undefined,
+  stylesSheetsMountContainer: HTMLElement | undefined,
 }
+export interface IBeforeRequestChoicesOptions { request?: XMLHttpRequest, url: string, fetchOptions?: RequestInit }
+
 const document = typeof globalThis !== "undefined" ? globalThis.document : (this as any).document;
 const defaultEnvironment: ISurveyEnvironment = <ISurveyEnvironment>(!!document ? {
   root: document,
 
   _rootElement: DomDocumentHelper.getBody(),
-  get rootElement(): HTMLElement | ShadowRoot {
+  get rootElement(): HTMLElement | ShadowRoot | undefined {
     return this._rootElement ?? DomDocumentHelper.getBody();
   },
-  set rootElement(rootElement: HTMLElement | ShadowRoot) {
+  set rootElement(rootElement: HTMLElement | ShadowRoot | undefined) {
     (this._rootElement as any) = rootElement;
   },
-
   _popupMountContainer: DomDocumentHelper.getBody(),
-  get popupMountContainer(): HTMLElement | string {
+  get popupMountContainer(): HTMLElement | string | undefined {
     return this._popupMountContainer ?? DomDocumentHelper.getBody();
   },
-  set popupMountContainer(popupMountContainer: HTMLElement | string) {
+  set popupMountContainer(popupMountContainer: HTMLElement | string | undefined) {
     (this._popupMountContainer as any) = popupMountContainer;
   },
   svgMountContainer: document.head,
   stylesSheetsMountContainer: document.head,
-} : undefined);
+} :
+  {
+    root: undefined,
+    rootElement: undefined,
+    popupMountContainer: undefined,
+    svgMountContainer: undefined,
+    stylesSheetsMountContainer: undefined,
+  });
 const columnWidthsByType: { [index: string]: { minWidth?: string, width?: string } } = {
   "file": { minWidth: "240px" },
   "comment": { minWidth: "200px" }
@@ -78,9 +85,6 @@ export var settings = {
    *
    * Nested properties:
    *
-   * - `useLocalTimeZone`: `boolean`\
-   * Disable this property if you want internal SurveyJS functions to use methods that work with UTC date and time (`setUTCDate()` `setUTCHours()`, etc.) instead of methods that work with local date and time (`setYear()`, `setHours()`, etc.). Default value: `true`.
-   *
    * - `defaultLocaleName`: `string`\
    * A property key that stores a translation for the default locale. Default value: `"default"`.
    *
@@ -88,6 +92,9 @@ export var settings = {
    * Specifies whether surveys should store translation strings that equal the translation strings in the default locale. Default value: `false`.
    */
   localization: {
+    /**
+     * @deprecated Use the [`storeUtcDates`](https://surveyjs.io/form-library/documentation/api-reference/settings#storeUtcDates) property instead.
+     */
     useLocalTimeZone: true,
     storeDuplicatedTranslations: false,
     defaultLocaleName: "default"
@@ -115,27 +122,28 @@ export var settings = {
    *
    * - `disableQuestionWhileLoadingChoices`: `boolean`\
    * Disables a question while its choices are being loaded from a web service. Default value: `false`.
-   *
-   * - `surveyServiceUrl`: `string`\
-   * The URL of the SurveyJS Service API endpoint.
-   *
-   * - `onBeforeRequestChoices`: `(sender: ChoicesRestful, options: { request: XMLHttpRequest })`\
-   * An event that is raised before a request for choices is send. Applies to questions with a specified [`choiceByUrl`](https://surveyjs.io/form-library/documentation/api-reference/questionselectbase#choicesByUrl) property. Use the `options.request` parameter to access and modify the `XMLHttpRequest` object. For instance, you can add authentication headers to it:
+
+   * - `onBeforeRequestChoices`: `(sender: ChoicesRestful, options: { url: string, request?: XMLHttpRequest, fetchOptions?: RequestInit })`\
+   * An event that is raised before a request for choices is sent. Applies to questions with a specified [`choiceByUrl`](https://surveyjs.io/form-library/documentation/api-reference/questionselectbase#choicesByUrl) property. Use the `options` parameter to access and modify the request to be sent. The `options.fetchOptions` object is defined only when the Form Library is run on a Node.js server; `options.request` is defined in the rest of cases. The following example shows how you can add authentication headers to a request for choices:
    *
    *     ```js
    *     import { settings } from "survey-core";
    *
-   *     settings.web.onBeforeSendRequest = (sender, options) => {
-   *       options.request.setRequestHeader('RequestVerificationToken', requestVerificationToken);
+   *     settings.web.onBeforeRequestChoices = (_, options) => {
+   *       if (options.request) {
+   *         options.request.setRequestHeader("RequestVerificationToken", requestVerificationToken);
+   *       }
+   *       if (options.fetchOptions) {
+   *         options.fetchOptions.headers.append("RequestVerificationToken", requestVerificationToken);
+   *       }
    *     };
    *     ```
    */
   web: {
-    onBeforeRequestChoices: (sender: any, options: { request: XMLHttpRequest }): void => { },
+    onBeforeRequestChoices: (sender: any, options: IBeforeRequestChoicesOptions): void => { },
     encodeUrlParams: true,
     cacheLoadedChoices: true,
-    disableQuestionWhileLoadingChoices: false,
-    surveyServiceUrl: "https://api.surveyjs.io/public/v1/Survey"
+    disableQuestionWhileLoadingChoices: false
   },
 
   //#region web section, obsolete properties
@@ -147,8 +155,6 @@ export var settings = {
   set useCachingForChoicesRestfull(val: boolean) { this.web.cacheLoadedChoices = val; },
   get disableOnGettingChoicesFromWeb(): boolean { return this.web.disableQuestionWhileLoadingChoices; },
   set disableOnGettingChoicesFromWeb(val: boolean) { this.web.disableQuestionWhileLoadingChoices = val; },
-  get surveyServiceUrl(): string { return this.web.surveyServiceUrl; },
-  set surveyServiceUrl(val: string) { this.web.surveyServiceUrl = val; },
   //#endregion
 
   /**
@@ -157,11 +163,11 @@ export var settings = {
    * Nested properties:
    *
    * - `changeNavigationButtonsOnComplete`: `boolean`\
-   * Specifies whether to re-evaluate an expression associated with the [Complete trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#complete) immediately when a question value changes. If the expression evaluates to `true`, the trigger is executed. Default value: `false`.\
-   * Keep this property set to `false` if you want to re-evaluate the Complete trigger's expression only when the respondents navigate to another page.
+   * Specifies whether to replace the Next button with the Complete button when the [Complete trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#complete) is going to be executed. Default value: `true`.
    *
    * - `executeCompleteOnValueChanged`: `boolean`\
-   * Specifies whether to replace the Next button with the Complete button when the [Complete trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#complete) is going to be executed. Default value: `true`.
+   * Specifies whether to re-evaluate an expression associated with the [Complete trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#complete) immediately when a question value changes. If the expression evaluates to `true`, the trigger is executed. Default value: `false`.\
+   * Keep this property set to `false` if you want to re-evaluate the Complete trigger's expression only when the respondents navigate to another page.
    *
    * - `executeSkipOnValueChanged`: `boolean`\
    * Specifies whether to re-evaluate an expression associated with the [Skip trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#skip) immediately when a question value changes. If the expression evaluates to `true`, the trigger is executed. Default value: `true`.\
@@ -255,8 +261,8 @@ export var settings = {
    * A suffix added to the name of the property that stores total values. The resulting property name consists of the matrix name and the suffix. Default value: `"-total"`.
    *
    * - `maxRowCount`: `number`\
-   * A maximum number of rows in a Dynamic Matrix. Default value: 1000.\
-   * You can specify this setting for an individual Dynamic Matrix: [`maxRowCount`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#maxRowCount).
+   * A maximum number of rows in Dynamic Matrix questions. Ignored if [pagination is enabled](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#pageSize). Default value: 1000.\
+   * You can limit the total number of rows for an individual Dynamic Matrix: [`maxRowCount`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#maxRowCount).
    *
    * - `maxRowCountInCondition`: `number`\
    * A maximum number of matrix rows included in the Condition drop-down menu in Survey Creator. This menu is used to configure conditional survey logic. Default value: 1.\
@@ -304,8 +310,8 @@ export var settings = {
    * Nested properties:
    *
    * - `maxPanelCount`: `number`\
-   * A maximum number of panels in Dynamic Panel. Default value: 100.\
-   * You can specify this setting for an individual Dynamic Panel: [`maxPanelCount`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model#maxPanelCount).
+   * A maximum number of panels in Dynamic Panel questions. Ignored if [pagination is enabled](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model#pageSize). Default value: 100.\
+   * You can limit the total number of panels for an individual Dynamic Panel: [`maxPanelCount`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model#maxPanelCount).
    *
    * - `maxPanelCountInCondition`: `number`\
    * A maximum number of Dynamic Panel panels included in the Condition drop-down menu in Survey Creator. This menu is used to configure conditional survey logic. Default value: 1.\
@@ -333,6 +339,9 @@ export var settings = {
    *
    * - `textRenderMode`: `"input"` (default) | `"div"`\
    * Specifies how to render the input field of [Text](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model) questions in [read-only](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#readOnly) mode: as a disabled `<input>` element or as a `<div>` element with a non-editable question value within it.
+   *
+   * - `enableValidation`: `boolean`\
+   * Specifies whether to validate questions in read-only mode. Default value: `false`.
    */
   readOnly: {
     enableValidation: false,
@@ -381,7 +390,7 @@ export var settings = {
    */
   enterKeyAction: "default" as "moveToNextEditor" | "loseFocus" | "default",
   /**
-   * An object that configures string comparison.
+   * An object that configures comparisons between survey values.
    *
    * Nested properties:
    *
@@ -390,13 +399,69 @@ export var settings = {
    *
    * - `caseSensitive`: `boolean`\
    * Specifies whether to differentiate between capital and lower-case letters. Default value: `false`.
+   *
+   * - `numericStringsAsText`: `boolean`\
+   * Specifies whether to match numeric strings as text when both values in the expression are strings. When enabled, a text answer of `"5.0"` differs from `"5"` but can still match the number `5`. Default value: `false`.
    */
   comparator: {
     trimStrings: true,
     caseSensitive: false,
+    numericStringsAsText: false,
     normalizeTextCallback: (str: string, reason: string): string => { return str; }
   },
   expressionDisableConversionChar: "#",
+  /**
+   * An object with `start` and `end` string properties that specify the delimiters for referencing variables in [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) and [dynamic texts](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#dynamic-texts).
+   *
+   * Default value: `{ start: "{", end: "}" }`
+   *
+   * Examples:
+   *
+   * ```js
+   * import { settings } from "survey-core";
+   *
+   * // {{variableName}}
+   * settings.expressionVariableDelimiters = { start: "{{", end: "}}" };
+   * // {% variableName %}
+   * settings.expressionVariableDelimiters = { start: "{% ", end: " %}" };
+   * // %variableName%
+   * settings.expressionVariableDelimiters = { start: "%", end: "%" };
+   * ```
+   * @since 2.5.15
+   */
+  expressionVariableDelimiters: {
+    start: "{",
+    end: "}"
+  },
+  /**
+   * A prefix used to [access element property values](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#element-properties) in expressions and dynamic texts.
+   *
+   * Default value: `"$"`
+   * @since 2.5.15
+   */
+  expressionElementPropertyPrefix: "$",
+  /**
+   * Specifies whether [Expression](https://surveyjs.io/form-library/documentation/api-reference/expression-model) questions and the [`defaultValueExpression`](https://surveyjs.io/form-library/documentation/api-reference/question#defaultValueExpression) of questions recalculate only when their dependencies change.
+   *
+   * - `true` (default)\
+   * Recalculate only on the initial run, when all expressions are re-evaluated, and when a dependent value or property changes. Expressions with parameterless functions or functions whose parameters do not reference survey values still recalculate on every value change.
+   *
+   * - `false`\
+   * Recalculate on every value change in the survey.
+   * @since 2.5.27
+   */
+  expressionQuestionTrackDependencies: true,
+  /**
+   * Specifies whether [calculated values](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#calculated-values) recalculate only when their dependencies change.
+   *
+   * - `true` (default)\
+   * Recalculate on the initial run, when all expressions are re-evaluated, when the calculated value's expression or owner changes, and on a value change that affects a value or variable the expression references. Expressions with parameterless functions still recalculate on every value change.
+   *
+   * - `false`\
+   * Recalculate on every value change in the survey.
+   * @since 3.2.2
+   */
+  calculatedValueTrackDependencies: true,
   get commentPrefix(): string { return settings.commentSuffix; },
   set commentPrefix(val: string) { settings.commentSuffix = val; },
   /**
@@ -421,6 +486,26 @@ export var settings = {
    */
   ratingMaximumRateValueCount: 20,
   /**
+   * Specifies the maximum number of rows or panels per data page in [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list), [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model), and [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model) questions.
+   *
+   * Default value: 100
+   *
+   * If a question's `pageSize` exceeds this limit, this value is used as the effective page size. Set this property to 0 to remove the limit.
+   *
+   * [Demo: Paging in Matrices](https://surveyjs.io/form-library/examples/paging-in-matrices/ (linkStyle))
+   *
+   * [Demo: Paging in Dynamic Panel](https://surveyjs.io/form-library/examples/paging-in-dynamic-panel/ (linkStyle))
+   * @since 3.2.2
+   */
+  maxPageSize: 100,
+  /**
+   * Specifies the maximum interval, in milliseconds, between consecutive key presses that SurveyJS treats as a single keyboard input sequence.
+   *
+   * Default value: 400
+   * @since 3.2.2
+   */
+  keyboardInputTimeout: 400,
+  /**
    * Specifies whether to close the drop-down menu of a [Multi-Select Dropdown (Tag Box)](https://surveyjs.io/form-library/examples/how-to-create-multiselect-tag-box/) question after a user selects a value.
    *
    * This setting applies to all Multi-Select Dropdown questions on a web page. You can use the [`closeOnSelect`](https://surveyjs.io/form-library/documentation/api-reference/dropdown-tag-box-model#closeOnSelect) property to specify the same setting for an individual Multi-Select Dropdown question.
@@ -435,25 +520,37 @@ export var settings = {
    */
   dropdownSearchDelay: 500,
   /**
-   * A function that activates a browser confirm dialog.
+   * Specifies whether [Single-](https://surveyjs.io/form-library/examples/create-dropdown-menu-in-javascript/) and [Multi-Select Dropdown](https://surveyjs.io/form-library/examples/how-to-create-multiselect-tag-box/) questions save the currently focused value when the user clicks outside the editor. Applies only in desktop environments.
    *
-   * Use the following code to execute this function:
+   * Default value: `false`
+   *
+   * If [custom choices are enabled](https://surveyjs.io/form-library/documentation/api-reference/dropdown-menu-model#allowCustomChoices), and this property is set to `true`, clicking outside the editor also saves the entered custom value.
+   * @since 2.5.10
+   */
+  dropdownSaveOnOutsideClick: false,
+  // The delay, in milliseconds, between the respondent's last change in a Filter Control's UI and the moment it writes
+  // its filter into a question that reads its records page by page from a data source (dataSource): the changes made
+  // within the delay are written once. 0 writes at once. Always written at once: records with no data source, an
+  // in-memory one (ArrayDataSource) or one read whole (no paging), a call of the control's API (searchString,
+  // setFieldCondition, applyPreset and the rest), the Filters dialog's Apply, and a restored state (uiState).
+  filterApplyDelay: 300,
+  /**
+   * A function used to display a custom confirmation dialog.
+   *
+   * This function is `undefined` by default. To enable a custom dialog, assign a function that returns `true` if the user confirms the action or `false` otherwise. For example, the following code uses the built-in `window.confirm()` method to open a confirmation dialog window:
    *
    * ```js
    * import { settings } from "survey-core";
    *
-   * // `result` contains `true` if the action was confirmed or `false` otherwise
-   * const result = settings.confirmActionFunc("Are you sure?");
+   * settings.confirmActionAsync = (message) => {
+   *   return window.confirm(message);
+   * };
    * ```
-   *
-   * You can redefine the `confirmActionFunc` function if you want to display a custom dialog window. Your function should return `true` if a user confirms an action or `false` otherwise.
-   * @param message A message to be displayed in the confirm dialog window.
+   * @param message A message to display in the confirmation dialog.
    */
-  confirmActionFunc: function (message: string): boolean {
-    return confirm(message);
-  },
+  confirmActionFunc: <(message: string)=> boolean>undefined,
   /**
-   * A function that activates a proprietary SurveyJS confirm dialog.
+   * A function that activates a proprietary SurveyJS confirmation dialog.
    *
    * Use the following code to execute this function:
    *
@@ -473,29 +570,27 @@ export var settings = {
    * });
    * ```
    *
-   * You can redefine the `confirmActionAsync` function if you want to display a custom dialog window. Your function should return `true` to be enabled; otherwise, a survey executes the [`confirmActionFunc`](#confirmActionFunc) function. Pass the dialog result as the `callback` parameter: `true` if a user confirms an action, `false` otherwise.
-   * @param message A message to be displayed in the confirm dialog window.
+   * You can override the `confirmActionAsync` function if you want to display a custom dialog window asynchronously:
+   *
+   * ```js
+   * import { settings } from "survey-core";
+   *
+   * async function confirmDialog(message) {
+   *   return new Promise((resolve) => {
+   *     // Implement an async dialog window here
+   *   });
+   * }
+   *
+   * settings.confirmActionAsync = (message, callback) => {
+   *   confirmDialog(message).then((result) => {
+   *     callback(result);
+   *   });
+   * };
+   * ```
+   * @param message A message to display in the confirmation dialog.
    * @param callback A callback function that should be called with `true` if a user confirms an action or `false` otherwise.
    */
-  confirmActionAsync: function (message: string, callback: (res: boolean) => void, options?: IConfirmDialogOptions): boolean {
-    return showConfirmDialog(message, callback, options);
-  },
-  /**
-   * A minimum width value for all survey elements.
-   *
-   * Default value: `"300px"`
-   *
-   * You can override this setting for individual elements: [`minWidth`](https://surveyjs.io/form-library/documentation/api-reference/surveyelement#minWidth).
-   */
-  minWidth: "300px",
-  /**
-   * A maximum width value for all survey elements.
-   *
-   * Default value: `"100%"`
-   *
-   * You can override this setting for individual elements: [`maxWidth`](https://surveyjs.io/form-library/documentation/api-reference/surveyelement#maxWidth).
-   */
-  maxWidth: "100%",
+  confirmActionAsync: <(message: string, callback: (res: boolean) => void, options?: IConfirmDialogOptions) => void>undefined,
   /**
    * Specifies how many times surveys can re-evaluate expressions when a question value changes. This limit helps avoid recursions in expressions.
    *
@@ -526,12 +621,11 @@ export var settings = {
    *
    * - `"column"` (default) - Items fill the current column, then move on to the next column.
    * - `"row"` - Items fill the current row, then move on to the next row.
+   * @since 2.0.0
    */
   itemFlowDirection: "column",
-  /**
-   * Obsolete. Use the [`itemFlowDirection`](https://surveyjs.io/form-library/documentation/api-reference/settings#itemFlowDirection) property instead.
-   * @deprecated
-   */
+
+  // Deprecated
   get showItemsInOrder(): string { return settings.itemFlowDirection; },
   set showItemsInOrder(val: string) { settings.itemFlowDirection = val; },
   /**
@@ -555,7 +649,7 @@ export var settings = {
   /**
    * An object whose properties specify the order of the special choice items ("None", "Other", "Select All", "Refuse to answer", "Don't know") in select-based questions.
    *
-   * Default value: `{ selectAllItem: [-1], noneItem: [1], otherItem: [2], dontKnowItem: [3], otherItem: [4] }`
+   * Default value: `{ selectAllItem: [-1], noneItem: [1], refuseItem: [2], dontKnowItem: [3], otherItem: [4] }`
    *
    * Use this object to reorder special choices. Each property accepts an array of integer numbers. Negative numbers place a special choice item above regular choice items, positive numbers place it below them. For instance, the code below specifies the following order of choices: None, Select All, regular choices, Other.
    *
@@ -597,6 +691,60 @@ export var settings = {
     checkbox: ["answercount"],
     imagepicker: ["answercount"],
   },
+  expressionVariables: {
+    survey: "survey",
+    self: "self",
+    parent: "parent",
+    matrix: "matrix",
+    composite: "composite",
+    item: "item",
+    choice: "choice",
+    column: "column",
+    row: "row",
+    prevRow: "prevRow",
+    nextRow: "nextRow",
+    totalRow: "totalRow",
+    rowIndex: "rowIndex",
+    visibleRowIndex: "visibleRowIndex",
+    rowValue: "rowValue",
+    rowName: "rowName",
+    rowTitle: "rowTitle",
+    panel: "panel",
+    prevPanel: "prevPanel",
+    nextPanel: "nextPanel",
+    parentPanel: "parentPanel",
+    panelIndex: "panelIndex",
+    visiblePanelIndex: "visiblePanelIndex",
+    unwrapPostfix: "-unwrapped"
+  },
+  // The operators the condition editors offer - Creator's logic editor and the Filter Control - and the
+  // question types each of them takes: a class name takes the class and every class derived from it,
+  // "!name" refuses them, an empty list takes every type. The key order is the order the editors list
+  // the operators in. defaultOperators: the operator a new condition starts with, by question type,
+  // else "default". Moved from survey-creator-core, whose settings.operators and
+  // settings.logic.defaultOperators now point here.
+  logic: {
+    operators: <{ [operator: string]: Array<string> }>{
+      empty: [],
+      notempty: [],
+      equal: ["!file"],
+      notequal: ["!file"],
+      contains: ["checkbox", "text", "comment"],
+      notcontains: ["checkbox", "text", "comment"],
+      anyof: ["selectbase"],
+      noneof: ["selectbase"],
+      allof: ["checkbox"],
+      greater: ["!checkbox", "!imagepicker", "!boolean", "!file"],
+      less: ["!checkbox", "!imagepicker", "!boolean", "!file"],
+      greaterorequal: ["!checkbox", "!imagepicker", "!boolean", "!file"],
+      lessorequal: ["!checkbox", "!imagepicker", "!boolean", "!file"]
+    },
+    defaultOperators: <{ [questionType: string]: string }>{
+      default: "equal",
+      checkbox: "allof",
+      tagbox: "allof"
+    }
+  },
   /**
    * Specifies a minimum date that users can enter into a [Text](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model) question with [`inputType`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#inputType) set to `"date"` or `"datetime-local"`. Set this property to a string with the folllowing format: `"yyyy-mm-dd"`.
    */
@@ -604,10 +752,22 @@ export var settings = {
   /**
    * Specifies a maximum date that users can enter into a [Text](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model) question with [`inputType`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#inputType) set to `"date"` or `"datetime-local"`. Set this property to a string with the folllowing format: `"yyyy-mm-dd"`.
    */
-  maxDate: "",
+  maxDate: "2999-12-31",
+  /**
+   * A method that displays a modal dialog.
+   *
+   * Parameters:
+   *
+   * - `options`: [`IDialogOptions`](https://surveyjs.io/form-library/documentation/api-reference/idialogoptions)\
+   * An object that configures the dialog's content and behavior.
+   *
+   * - `rootElement?`: `HTMLElement`\
+   * A DOM element where the dialog should be rendered. If not specified, the dialog is rendered into `document.body`.
+   *
+   * [View Demo](https://surveyjs.io/survey-creator/examples/add-modal-property-editor-to-property-grid/ (linkStyle))
+   */
   showDialog: <(options: IDialogOptions, rootElement?: HTMLElement) => any>undefined,
-  supportCreatorV2: false,
-  showDefaultItemsInCreatorV2: true,
+  showDefaultItemsInCreator: true,
   /**
    * An object that specifies icon replacements. Object keys are built-in icon names. To use a custom icon, assign its name to the key of the icon you want to replace:
    *
@@ -648,18 +808,26 @@ export var settings = {
   */
   animationEnabled: true,
 
+  animation: {
+    // When true, the OS "prefers-reduced-motion: reduce" preference turns animations and smooth scrolling off
+    // even if animationEnabled is true.
+    respectReducedMotion: true,
+  },
+
   /**
    * An object that specifies HTML tags to use when rendering survey, page, panel, and question titles.
    *
-   * Default value: `{ survey: "h3", page: "h4", panel: "h4", question: "h5" }`
+   * Default value: `{ survey: "div", page: "div", panel: "div", question: "div" }`
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/change-heading-levels/ (linkStyle))
    *
    * If you want to modify HTML tags for individual titles, handle `SurveyModel`'s [`onGetTitleTagName`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onGetTitleTagName) event.
    */
   titleTags: {
-    survey: "h3",
-    page: "h4",
-    panel: "h4",
-    question: "h5",
+    survey: "div",
+    page: "div",
+    panel: "div",
+    question: "div",
   },
   questions: {
     inputTypes: [
@@ -816,4 +984,52 @@ export var settings = {
    * @see [settings.serialization](https://surveyjs.io/form-library/documentation/api-reference/settings#serialization)
    */
   parseNumber: (stringValue: any, numericValue: number): number => { return numericValue; },
+  /**
+   * Specifies whether numeric text inputs accept exponential notation (for example, `1e5` or `2.5E-3`).
+   *
+   * Applies to the following elements when their [`inputType`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#inputType) is set to `"number"`:
+   *
+   * - [Single-Line Input](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model) questions
+   * - Items in [Multiple Textboxes](https://surveyjs.io/form-library/documentation/api-reference/multiple-text-entry-question-model)
+   * - `text` cell editors in [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) and [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) questions
+   *
+   * Default value: `false` (the `e`, `E`, and `+` keys are blocked during keyboard input)
+   *
+   * This setting controls keyboard input only and does not change number parsing or numeric input mask behavior.
+   * @since 3.2.0
+   */
+  allowExponentialNotation: false,
+  /**
+   * Defines the file type categories used by the [`acceptedCategories`](https://surveyjs.io/form-library/documentation/api-reference/file-model#acceptedCategories) property of [File Upload](https://surveyjs.io/form-library/examples/file-upload/) questions.
+   *
+   * This property is an object whose keys are category names and whose values are arrays of file extensions. The default structure is shown below:
+   *
+   * ```js
+   * {
+   *   image: [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tiff", ".svg"],
+   *   video: [".mp4", ".avi", ".mov", ".wmv", ".flv", ".mkv", ".webm"],
+   *   audio: [".mp3", ".wav", ".aac", ".ogg", ".wma", ".flac"],
+   *   document: [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".rtf", ".odt"],
+   *   archive: [".zip", ".rar", ".7z", ".tar", ".gz"]
+   * }
+   * ```
+   * @since 2.3.16
+   */
+  acceptedFileCategories: {
+    image: [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tiff", ".svg"],
+    video: [".mp4", ".avi", ".mov", ".wmv", ".flv", ".mkv", ".webm"],
+    audio: [".mp3", ".wav", ".aac", ".ogg", ".wma", ".flac"],
+    document: [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".rtf", ".odt"],
+    archive: [".zip", ".rar", ".7z", ".tar", ".gz"]
+  },
+  customFileCategoryName: "custom",
+  /**
+   * Specifies whether to keep a top-level answer key in the survey's [`data`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#data) when a respondent clears a supported question or an empty value is assigned explicitly. The stored value can be `""`, `[]`, `{}`, or `null`.
+   *
+   * Assigning `undefined` or calling [`clearValue()`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#clearValue) removes the key. SurveyJS also removes the key when it clears an answer automatically, such as when a question with [`clearIfInvisible`](https://surveyjs.io/form-library/documentation/api-reference/question#clearIfInvisible) set to `"onHidden"` becomes hidden or a [`choicesByUrl`](https://surveyjs.io/form-library/documentation/api-reference/questionselectbase#choicesByUrl) reload removes the selected choice.
+   *
+   * Default value: `false`
+   * @since 3.2.8
+   */
+  keepEmptyValues: false
 };

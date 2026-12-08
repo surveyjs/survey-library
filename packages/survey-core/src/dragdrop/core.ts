@@ -1,7 +1,6 @@
 import { SurveyModel } from "../survey";
-import { Base, EventBase } from "../base";
-import { IShortcutText, ISurvey, ISurveyElement } from "../base-interfaces";
-import { DragTypeOverMeEnum } from "../survey-element";
+import { EventBase } from "../event";
+import { IShortcutText, ISurvey } from "../base-interfaces";
 import { IDragDropEngine } from "./engine";
 import { DragDropDOMAdapter, IDragDropDOMAdapter } from "./dom-adapter";
 import { DomDocumentHelper } from "../global_variables_utils";
@@ -42,7 +41,7 @@ export abstract class DragDropCore<T> implements IDragDropEngine {
 
   protected domAdapter: IDragDropDOMAdapter;
   constructor(private surveyValue?: ISurvey, private creator?: any, longTap?: boolean, domAdapter?: IDragDropDOMAdapter) {
-    this.domAdapter = domAdapter || new DragDropDOMAdapter(this, longTap, this.survey?.fitToContainer);
+    this.domAdapter = domAdapter || new DragDropDOMAdapter(this, longTap);
   }
 
   public startDrag(event: PointerEvent, draggedElement: any, parentElement?: any, draggedElementNode?: HTMLElement, preventSaveTargetNode: boolean = false): void {
@@ -87,7 +86,7 @@ export abstract class DragDropCore<T> implements IDragDropEngine {
     event?: PointerEvent
   ): HTMLElement {
     const draggedElementShortcut = DomDocumentHelper.createElement("div");
-    if(!!draggedElementShortcut) {
+    if (!!draggedElementShortcut) {
       draggedElementShortcut.innerText = text;
       draggedElementShortcut.className = this.getDraggedElementClass();
     }
@@ -133,7 +132,7 @@ export abstract class DragDropCore<T> implements IDragDropEngine {
 
     let index = 0;
     let dragOverNode: HTMLElement = dragOverNodes[index];
-    while (dragOverNode && dragOverNode.className && typeof dragOverNode.className.indexOf == "function" && dragOverNode.className.indexOf("sv-drag-target-skipped") != -1) {
+    while(dragOverNode && dragOverNode.className && typeof dragOverNode.className.indexOf == "function" && dragOverNode.className.indexOf("sv-drag-target-skipped") != -1) {
       index++;
       dragOverNode = dragOverNodes[index];
     }
@@ -181,11 +180,6 @@ export abstract class DragDropCore<T> implements IDragDropEngine {
     return rect.y + rect.height / 2;
   }
 
-  protected calculateHorizontalMiddleOfHTMLElement(HTMLElement: HTMLElement): number {
-    const rect = HTMLElement.getBoundingClientRect();
-    return rect.x + rect.width / 2;
-  }
-
   protected calculateIsBottom(clientY: number, dropTargetNode?: HTMLElement): boolean {
     return false;
   }
@@ -228,7 +222,7 @@ export abstract class DragDropCore<T> implements IDragDropEngine {
 
     this.isBottom = null; //TODO need for property change trigger with guarantee but it would be better not to watch on isBottom property but have some event like onValidTargetDragOver
     this.isBottom = isBottom;
-    if(this.draggedElement != this.dropTarget) {
+    if (this.draggedElement != this.dropTarget) {
       this.afterDragOver(dropTargetNode);
     }
     this.prevDropTarget = this.dropTarget;
@@ -244,11 +238,14 @@ export abstract class DragDropCore<T> implements IDragDropEngine {
   }
 
   public clear(): void {
+    const options = {
+      draggedElement: this.draggedElement
+    };
     this.dropTarget = null;
     this.prevDropTarget = null;
     this.draggedElement = null;
     this.isBottom = null;
     this.parentElement = null;
-    this.onDragClear.fire(this, {});
+    this.onDragClear.fire(this, options);
   }
 }

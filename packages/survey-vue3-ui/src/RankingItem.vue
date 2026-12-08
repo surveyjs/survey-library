@@ -1,5 +1,6 @@
 <template>
   <div
+    :id="question.getItemId(item)"
     :tabindex="question.getItemTabIndex(item)"
     :data-sv-drop-target-ranking-item="index"
     :class="question.getItemClass(item)"
@@ -49,7 +50,7 @@
         </div>
         <div v-else :class="question.getItemIndexClasses(item)">
           <svg>
-            <use :xlink:href="question.dashSvgIcon"></use>
+            <use :xlink:href="question.emptyIndexSvgIcon"></use>
           </svg>
         </div>
         <SvComponent

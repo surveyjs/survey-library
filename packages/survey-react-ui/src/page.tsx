@@ -4,22 +4,18 @@ import { SurveyElementBase } from "./reactquestion_element";
 import { SurveyPanelBase } from "./panel-base";
 import { TitleElement } from "./components/title/title-element";
 import { SurveyElementErrors } from "./reactquestion";
+import { ReactElementFactory } from "./element-factory";
 
 export class SurveyPage extends SurveyPanelBase {
   constructor(props: any) {
     super(props);
   }
-  protected getPanelBase(): PanelModelBase {
-    return this.props.page;
+  protected getPanelFromProps(props: any): PanelModelBase {
+    return props.page;
   }
   public get page(): PageModel {
     return this.panelBase as PageModel;
   }
-
-  // shouldComponentUpdate(nextProps: any, nextState: any): boolean {
-  //   if(!super.shouldComponentUpdate(nextProps, nextState)) return false;
-  //   return true;
-  // }
 
   protected renderElement(): React.JSX.Element {
     var title = this.renderTitle();
@@ -32,12 +28,22 @@ export class SurveyPage extends SurveyPanelBase {
         creator={this.creator}
       />
     );
+    var header: any = null;
+    if (this.page.hasTitle || this.page._showDescription) {
+      header = (
+        <div className={this.page.cssHeader}>
+          {title}
+          {description}
+        </div>
+      );
+    }
     return (
       <div ref={this.rootRef} className={this.page.cssRoot}>
-        {title}
-        {description}
-        {errors}
-        {rows}
+        {header}
+        <div className={this.page.cssContent}>
+          {errors}
+          {rows}
+        </div >
       </div >
     );
   }
@@ -52,3 +58,7 @@ export class SurveyPage extends SurveyPanelBase {
     );
   }
 }
+
+ReactElementFactory.Instance.registerElement("sv-page", (props) => {
+  return React.createElement(SurveyPage, props);
+});

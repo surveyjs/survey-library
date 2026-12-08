@@ -1,46 +1,46 @@
-import { Serializer, property } from "./jsonobject";
-import { QuestionFactory } from "./questionfactory";
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
+import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import { ItemValue } from "./itemvalue";
-import { QuestionCheckboxBase } from "./question_baseselect";
+import { ChoiceItem, QuestionCheckboxBase } from "./question_baseselect";
 import { LocalizableString } from "./localizablestring";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { toCssClasses } from "./utils/cssClassBuilder";
+import { DropdownListModel } from "./dropdownListModel";
+import { dropdownQuestionMixin } from "./dropdownRenderState";
+import { updateListCssValues } from "./utils/dom-utils";
 
-export class ButtonGroupItemValue extends ItemValue {
-  constructor(
-    value: any,
-    text: string = null,
-    protected typeName = "buttongroupitemvalue"
-  ) {
-    super(value, text, typeName);
+export class ButtonGroupItemValue extends ChoiceItem {
+  protected getBaseType(): string {
+    return "buttongroupitemvalue";
   }
   /*
     Item icon property
   */
-  @property()
-  iconName: string;
+  @property() iconName: string;
   /*
     By default icon size is 24.
     Use this property to change item icon size.
   */
-  @property()
-  iconSize: number;
+  @property() iconSize: number;
   /**
    * By default item caption is visible.
    * Set it 'false' to hide item caption.
    */
-  @property()
-  showCaption: boolean;
-  public getType(): string {
-    return !!this.typeName ? this.typeName : "buttongroupitemvalue";
-  }
+  @property() showCaption: boolean;
 }
 
-/**
- * A Model for a button group question.
- */
-export class QuestionButtonGroupModel extends QuestionCheckboxBase {
-  constructor(name: string) {
-    super(name);
+export class QuestionButtonGroupModel extends dropdownQuestionMixin(QuestionCheckboxBase) {
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    const resetReadOnlyTextProps = ["value", "renderAs", "placeholder", "choices", "visibleChoices"];
+    if (resetReadOnlyTextProps.indexOf(name) > -1) {
+      this.resetReadOnlyText();
+    }
+  }
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
+    this.resetReadOnlyText();
+    this.dropdownListModelValue?.locStrsChanged(changes);
   }
   public getType(): string {
     return "buttongroup";
@@ -51,11 +51,92 @@ export class QuestionButtonGroupModel extends QuestionCheckboxBase {
   public supportOther(): boolean {
     return false;
   }
+
+  public getControlClass(): string {
+    return toCssClasses(
+      !this.isDropdown && this.cssClasses.root,
+      this.isDropdown && this.cssClasses.control,
+      this.isDropdown && this.isEmpty() && this.cssClasses.controlEmpty,
+      this.hasCssError() && this.cssClasses.onError,
+      this.isDisabledStyle && this.cssClasses.controlDisabled,
+      this.isReadOnlyStyle && this.cssClasses.controlReadOnly,
+      this.isPreviewStyle && this.cssClasses.controlPreview
+    );
+  }
+  public getInputId(index: number): string {
+    return this.inputId + "_" + index;
+  }
+  @property({ localizable: { defaultStr: "buttongroupOptionsCaption" } }) placeholder: string;
+  // allowClear stays the dropdown input button. The title does not get a second Clear button.
+  public get supportClearTitleAction(): boolean {
+    return false;
+  }
+  get searchEnabled(): boolean {
+    return false;
+  }
+  get isDropdown(): boolean {
+    return this.renderAs === "dropdown";
+  }
+  public isItemSelected(item: ItemValue): boolean {
+    return item.value == this.value;
+  }
+  public get readOnlyText(): string {
+    return this.locReadOnlyText.calculatedText;
+  }
+  public get locReadOnlyText(): LocalizableString {
+    return this.getOrCreateLocStr("readOnlyText", true, false, (locStr: LocalizableString) => {
+      locStr.onGetTextCallback = (): string => {
+        return this.displayValue || this.placeholder;
+      };
+    });
+  }
+  private resetReadOnlyText(): void {
+    this.resetLocalizableProperty("readOnlyText");
+  }
+  @property({ defaultValue: false }) inputHasValue: boolean;
+
+  public get showSelectedItemLocText(): boolean {
+    return !this.readOnly && !this.inputHasValue && !!this.selectedItemLocText;
+  }
+  public get selectedItemLocText(): LocalizableString {
+    return this.selectedItem?.locText;
+  }
+
+  protected canCreateDropdownListModel(): boolean {
+    return this.isDropdown;
+  }
+  protected createDropdownListModel(): DropdownListModel {
+    return new DropdownListModel(this);
+  }
+  protected onDropdownListModelAssigned(): void {
+    this.updateElementCss();
+  }
+  public get selectedItem(): ItemValue { return this.getSingleSelectedItem(); }
+
+  protected updateCssClasses(res: any, css: any) {
+    super.updateCssClasses(res, css);
+    updateListCssValues(res, css);
+  }
+
+  // responsiveness
+  public needResponsiveWidth(): boolean {
+    return true;
+  }
+  protected supportResponsiveness(): boolean {
+    return true;
+  }
+  protected getCompactRenderAs(): string {
+    return "dropdown";
+  }
+  protected getObservedElementSelector(): string {
+    return ".sd-button-group-scrollable-container";
+  }
 }
 
 Serializer.addClass(
   "buttongroup",
   [
+    { name: "allowClear:boolean", default: true, visible: false },
     {
       name: "choices:buttongroupitemvalue[]",
     },
@@ -74,7 +155,7 @@ Serializer.addClass(
     { name: "iconSize:number" },
   ],
   (value: any) => new ButtonGroupItemValue(value),
-  "itemvalue"
+  "choiceitem"
 );
 
 // QuestionFactory.Instance.registerQuestion("buttongroup", name => {
@@ -113,6 +194,9 @@ export class ButtonGroupItemModel {
   public get readOnly() {
     return this.question.isInputReadOnly || !this.item.isEnabled;
   }
+  public get disabled() {
+    return !this.item.isEnabled;
+  }
   public get name() {
     return this.question.name + "_" + this.question.id;
   }
@@ -124,16 +208,20 @@ export class ButtonGroupItemModel {
   }
   public get describedBy() {
     return this.question.errors.length > 0
-      ? this.question.id + "_errors"
+      ? this.question.renderedId + "_errors"
       : null;
   }
+  public get tabIndex(): number {
+    return this.selected ? -1 : 0;
+  }
   private get labelClass() {
-    return new CssClassBuilder()
-      .append(this.question.cssClasses.item)
-      .append(this.question.cssClasses.itemSelected, this.selected)
-      .append(this.question.cssClasses.itemHover, !this.readOnly && !this.selected)
-      .append(this.question.cssClasses.itemDisabled, this.question.isReadOnly || !this.item.isEnabled)
-      .toString();
+    return toCssClasses(
+      this.question.cssClasses.item,
+      this.selected && this.question.cssClasses.itemSelected,
+      !this.readOnly && !this.selected && this.question.cssClasses.itemHover,
+      !this.item.isEnabled && this.question.cssClasses.itemDisabled,
+      this.question.isReadOnly && this.question.cssClasses.itemReadOnly
+    );
   }
   public get css() {
     return {
@@ -145,6 +233,6 @@ export class ButtonGroupItemModel {
     };
   }
   public onChange() {
-    this.question.renderedValue = this.item.value;
+    this.question.selectItem(this.item);
   }
 }

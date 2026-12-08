@@ -14,11 +14,6 @@
       :element="cell.question"
     />
     <SvComponent
-      :is="'sv-matrix-drag-drop-icon'"
-      v-if="cell.isDragHandlerCell"
-      :item="{ data: { row: cell.row, question: question } }"
-    ></SvComponent>
-    <SvComponent
       :is="'sv-action-bar'"
       v-if="cell.isActionsCell"
       :model="cell.item.getData()"
@@ -29,6 +24,7 @@
       :is="panelComponentName"
       v-bind="panelComponentData"
     ></SvComponent>
+    <SvComponent :is="'survey-errors'" v-if="cell.showErrorsTop" :element="cell.question"></SvComponent>
     <span v-if="cell.showResponsiveTitle" :class="cell.responsiveTitleCss">
       <SvComponent :is="'survey-string'" :locString="cell.responsiveLocTitle" />
       <SvComponent
@@ -69,6 +65,7 @@
           :question="cell.question"
           :item="cell.item"
           :hideLabel="true"
+          :ariaLabel= "getCellAriaLabel()"
         ></SvComponent>
         <SvComponent
           :is="'survey-checkbox-item'"
@@ -77,14 +74,17 @@
           :question="cell.question"
           :item="cell.item"
           :hideLabel="true"
+          :ariaLabel= "getCellAriaLabel()"
         ></SvComponent>
       </SvComponent>
       <SvComponent
         :is="'survey-other-choice'"
         v-if="cell.isOtherChoice"
         :question="cell.question"
+        :item="cell.question.otherItem"
       />
     </div>
+    <SvComponent :is="'survey-errors'" v-if="cell.showErrorsBottom" :element="cell.question"></SvComponent>
     <template v-if="cell.hasTitle">
       <SvComponent
         :is="question.getCellWrapperComponentName(cell)"
@@ -112,7 +112,7 @@ import type {
   QuestionMatrixDropdownRenderedCell,
   SurveyModel,
 } from "survey-core";
-import { getComponentName as getComponent } from "./base";
+import { getComponentName as getComponent, useBase } from "./base";
 import { ref, onMounted, type StyleValue, computed } from "vue";
 
 const props = defineProps<{
@@ -121,11 +121,15 @@ const props = defineProps<{
 }>();
 const isVisible = ref(false);
 const root = ref<HTMLElement>();
+useBase(() => props.cell.column);
 
 const getCellStyle = () => {
   if (!!props.cell.width || !!props.cell.minWidth)
     return { width: props.cell.width, minWidth: props.cell.minWidth };
   return null;
+};
+const getCellAriaLabel = ():string => {
+  return props.cell.question.parentQuestion.getCellAriaLabel(props.cell.row, props.cell.column);
 };
 const onVisibilityChanged = () => {
   if (!props.cell.hasQuestion || !props.question || !props.question.survey)
@@ -151,7 +155,7 @@ onMounted(() => {
     row: props.cell.row,
     column: props.cell.cell.column,
   };
-  props.question.survey.matrixAfterCellRender(props.question, options);
+  props.question.survey.matrixAfterCellRender(options);
   if (cQ) {
     cQ.afterRenderCore(el);
   }

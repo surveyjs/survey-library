@@ -1,21 +1,11 @@
 import * as React from "react";
-import { ReactSurveyElement, SurveyQuestionUncontrolledElement } from "./reactquestion_element";
-import { QuestionCommentModel, TextAreaModel } from "survey-core";
+import { IReactSurveyElementProps, ReactSurveyElement, SurveyQuestionUncontrolledElement } from "./reactquestion_element";
+import { ItemValue, Question, QuestionCommentModel, TextAreaModel } from "survey-core";
 import { ReactQuestionFactory } from "./reactquestion_factory";
 import { CharacterCounterComponent } from "./components/character-counter";
 import { TextAreaComponent } from "./components/text-area";
 
 export class SurveyQuestionComment extends SurveyQuestionUncontrolledElement<QuestionCommentModel> {
-  private renderCharacterCounter(): React.JSX.Element | null {
-    let counter: React.JSX.Element | null = null;
-    if (!!this.question.getMaxLength()) {
-      counter = <CharacterCounterComponent
-        counter={this.question.characterCounter}
-        remainingCharacterCounter={this.question.cssClasses.remainingCharacterCounter}>
-      </CharacterCounterComponent>;
-    }
-    return counter;
-  }
   constructor(props: any) {
     super(props);
   }
@@ -24,21 +14,22 @@ export class SurveyQuestionComment extends SurveyQuestionUncontrolledElement<Que
       return <div>{this.question.value}</div>;
     }
 
-    const counter = this.renderCharacterCounter();
     const textAreaModel: TextAreaModel = this.props.question.textAreaModel;
     return (
       <>
         <TextAreaComponent viewModel={textAreaModel}></TextAreaComponent>
-        {counter}
       </>
     );
   }
 }
 
-export class SurveyQuestionCommentItem extends ReactSurveyElement {
+export interface ISurveyQuestionCommentItemProps extends IReactSurveyElementProps {
+   question: Question;
+}
+export class SurveyQuestionCommentItem<P extends ISurveyQuestionCommentItemProps = ISurveyQuestionCommentItemProps> extends ReactSurveyElement<P> {
   private textAreaModel: TextAreaModel;
 
-  constructor(props: any) {
+  constructor(props: { question: Question }) {
     super(props);
     this.textAreaModel = this.getTextAreaModel();
   }
@@ -51,24 +42,43 @@ export class SurveyQuestionCommentItem extends ReactSurveyElement {
     return this.props.question.commentTextAreaModel;
   }
 
+  protected getViewText(): string {
+    return this.props.question.getCommentViewText();
+  }
   protected renderElement(): React.JSX.Element {
     const question = this.props.question;
+    if (question.isViewMode) {
+      return <div className={question.viewModeCssClass}>{this.getViewText()}</div>;
+    }
     if (question.isReadOnlyRenderDiv()) {
       const comment = this.textAreaModel.getTextValue() || "";
       return <div>{comment}</div>;
     }
 
     return (
-      <TextAreaComponent viewModel={this.textAreaModel}></TextAreaComponent>
+      <TextAreaComponent key={this.getKey()} viewModel={this.textAreaModel}></TextAreaComponent>
     );
   }
-}
-export class SurveyQuestionOtherValueItem extends SurveyQuestionCommentItem {
-  protected getTextAreaModel(): TextAreaModel {
-    return this.props.question.otherTextAreaModel;
-  }
+  protected getKey(): number { return undefined; }
 }
 
+export interface ISurveyQuestionCommentValueItemProps extends ISurveyQuestionCommentItemProps {
+   question: Question;
+   item: ItemValue;
+}
+
+export class SurveyQuestionCommentValueItem extends SurveyQuestionCommentItem<ISurveyQuestionCommentValueItemProps> {
+  constructor(props: ISurveyQuestionCommentValueItemProps) {
+    super(props);
+  }
+  protected getTextAreaModel(): TextAreaModel {
+    return this.props.question.getCommentTextAreaModel(this.props.item);
+  }
+  protected getViewText(): string {
+    return this.props.question.getCommentViewText(this.props.item);
+  }
+  protected getKey(): number { return this.props.item.uniqueId; }
+}
 ReactQuestionFactory.Instance.registerQuestion("comment", (props) => {
   return React.createElement(SurveyQuestionComment, props);
 });

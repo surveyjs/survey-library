@@ -1,8 +1,9 @@
 import { QuestionNonValue } from "./questionnonvalue";
-import { property, Serializer } from "./jsonobject";
+import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
 import { LocalizableString } from "./localizablestring";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { getRenderedStyleSize, getRenderedSize } from "./utils/utils";
 import { Helpers } from "./helpers";
 
@@ -18,20 +19,14 @@ const youtubeEmbed = "embed";
 export class QuestionImageModel extends QuestionNonValue {
   @property({ defaultValue: false }) contentNotLoaded: boolean;
 
-  constructor(name: string) {
-    super(name);
-    const locImageLink = this.createLocalizableString("imageLink", this, false);
-    locImageLink.onGetTextCallback = (text: string): string => {
-      return getCorrectImageLink(text, this.contentMode == "youtube");
-    };
-    this.createLocalizableString("altText", this, false);
-    this.registerPropertyChangedHandlers(["contentMode", "imageLink"], () => this.calculateRenderedMode());
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "contentMode" || name === "imageLink") {
+      this.calculateRenderedMode();
+    }
   }
   public getType(): string {
     return "image";
-  }
-  public get isCompositeQuestion(): boolean {
-    return false;
   }
   public onSurveyLoad(): void {
     super.onSurveyLoad();
@@ -39,44 +34,33 @@ export class QuestionImageModel extends QuestionNonValue {
   }
   /**
    * Specifies an image or video URL.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/ (linkStyle))
    * @see contentMode
    */
-  public get imageLink(): string {
-    return this.getLocalizableStringText("imageLink");
-  }
-  public set imageLink(val: string) {
-    this.setLocalizableStringText("imageLink", val);
-  }
-  get locImageLink(): LocalizableString {
-    return this.getLocalizableString("imageLink");
-  }
+  @property({ localizable: { onCreate: (obj: QuestionImageModel, locStr: LocalizableString) => {
+    locStr.onGetTextCallback = (text: string): string => {
+      return getCorrectImageLink(text, obj.contentMode == "youtube");
+    };
+    locStr.isTextCallbackPure = true;
+  } } }) imageLink: string;
   /**
    * Specifies a value for the `alt` attribute of the underlying `<img>` element.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/ (linkStyle))
    */
-  public get altText(): string {
-    return this.getLocalizableStringText("altText");
-  }
-  public set altText(val: string) {
-    this.setLocalizableStringText("altText", val);
-  }
-  get locAltText(): LocalizableString {
-    return this.getLocalizableString("altText");
-  }
+  @property({ localizable: true }) altText: string;
   /**
    * Specifies the height of a container for the image or video. Accepts positive numbers and CSS values.
    *
    * Default value: 150
    *
-   * Use the `imageFit` property to specify how to fit the image or video into the container.
+   * [View Demo](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/ (linkStyle))
+   *
+   * > Use the [`imageFit`](#imageFit) property to specify how to fit the image or video into the container.
    * @see imageWidth
-   * @see imageFit
    */
-  public get imageHeight(): string {
-    return this.getPropertyValue("imageHeight");
-  }
-  public set imageHeight(val: string) {
-    this.setPropertyValue("imageHeight", val);
-  }
+  @property() imageHeight: string;
 
   public get renderedStyleHeight(): string {
     return this.imageHeight ? getRenderedStyleSize(this.imageHeight) : undefined;
@@ -90,16 +74,13 @@ export class QuestionImageModel extends QuestionNonValue {
    *
    * Default value: 200
    *
-   * Use the `imageFit` property to specify how to fit the image or video into the container.
+   * [View Demo](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/ (linkStyle))
+   *
+   * > Use the [`imageFit`](#imageFit) property to specify how to fit the image or video into the container.
    * @see imageHeight
-   * @see imageFit
    */
-  public get imageWidth(): string {
-    return this.getPropertyValue("imageWidth");
-  }
-  public set imageWidth(val: string) {
-    this.setPropertyValue("imageWidth", val);
-  }
+  @property() imageWidth: string;
+
   public get renderedStyleWidth(): string {
     return this.imageWidth ? getRenderedStyleSize(this.imageWidth) : undefined;
   }
@@ -113,12 +94,7 @@ export class QuestionImageModel extends QuestionNonValue {
    * @see imageHeight
    * @see imageWidth
    */
-  public get imageFit(): string {
-    return this.getPropertyValue("imageFit");
-  }
-  public set imageFit(val: string) {
-    this.setPropertyValue("imageFit", val);
-  }
+  @property() imageFit: string;
   /**
    * Specifies the type of content that the Image question displays.
    *
@@ -129,15 +105,11 @@ export class QuestionImageModel extends QuestionNonValue {
    * - `"youtube"` - A link to a YouTube video.
    * - `"auto"` (default) - Selects one of the above based on the [`imageLink`](https://surveyjs.io/form-library/documentation/questionimagemodel#imageLink) property.
    */
-  public get contentMode(): string {
-    return this.getPropertyValue("contentMode");
-  }
-  public set contentMode(val: string) {
-    this.setPropertyValue("contentMode", val);
+  @property({ onSet: (val, obj) => {
     if (val === "video") {
-      this.showLabel = true;
+      obj.showLabel = true;
     }
-  }
+  } }) contentMode: string;
   /**
    * Returns the type of content that the Image question displays: `"image"`, `"video"`, or `"youtube"`.
    * @see contentMode
@@ -146,15 +118,25 @@ export class QuestionImageModel extends QuestionNonValue {
     return this.getPropertyValue("renderedMode", "image");
   }
 
+  public get ariaInvalid() {
+    return null;
+  }
+  public get ariaLabel () {
+    return null;
+  }
+  public get renderedAltText() {
+    return this.altText || this.title;
+  }
+  public get renderedImageURL(): string {
+    return this.getLocStringHtml(this.locImageLink);
+  }
+
   public getImageCss(): string {
     const imageHeightProperty = this.getPropertyByName("imageHeight");
     const imageWidthProperty = this.getPropertyByName("imageWidth");
     const isDefaultSize = imageHeightProperty.isDefaultValue(this.imageHeight) && imageWidthProperty.isDefaultValue(this.imageWidth);
 
-    return new CssClassBuilder()
-      .append(this.cssClasses.image)
-      .append(this.cssClasses.adaptive, isDefaultSize)
-      .toString();
+    return toCssClasses(this.cssClasses.image, isDefaultSize && this.cssClasses.adaptive);
   }
 
   public onLoadHandler(): void {
@@ -197,10 +179,10 @@ export class QuestionImageModel extends QuestionNonValue {
 function getCorrectImageLink(val: string, isYouTube: boolean): string {
   if (!val || !Helpers.isUrlYoutubeVideo(val)) return isYouTube ? "" : val;
   let res = val.toLocaleLowerCase();
-  if(res.indexOf(youtubeEmbed) > -1) return val;
+  if (res.indexOf(youtubeEmbed) > -1) return val;
   let id = "";
-  for(var i = val.length - 1; i >= 0; i --) {
-    if(val[i] === "=" || val[i] === "/") break;
+  for (var i = val.length - 1; i >= 0; i --) {
+    if (val[i] === "=" || val[i] === "/") break;
     id = val[i] + id;
   }
   return youtubeUrl + youtubeEmbed + "/" + id;
@@ -210,7 +192,7 @@ Serializer.addClass(
   "image",
   [
     { name: "imageLink:file", serializationProperty: "locImageLink" },
-    { name: "altText", serializationProperty: "locAltText", alternativeName: "text", category: "general" },
+    { name: "altText", serializationProperty: "locAltText", alternativeName: "text" },
     {
       name: "contentMode",
       default: "auto",

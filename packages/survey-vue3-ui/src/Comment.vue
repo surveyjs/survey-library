@@ -1,22 +1,8 @@
 <template>
-  <div
-    ref="root"
-    v-if="!question.isReadOnlyRenderDiv() && question.getMaxLength()"
-  >
-    <SvComponent
-      :is="'sv-text-area'"
-      :model="question.textAreaModel"
-    ></SvComponent>
-    <SvComponent
-      :is="'sv-character-counter'"
-      :counter="question.characterCounter"
-      :remainingCharacterCounter="question.cssClasses.remainingCharacterCounter"
-    ></SvComponent>
-  </div>
   <SvComponent
     :is="'sv-text-area'"
-    ref="root"
-    v-else-if="!question.isReadOnlyRenderDiv() && !question.getMaxLength()"
+    :get-ref="getRef"
+    v-if="!question.isReadOnlyRenderDiv()"
     :model="question.textAreaModel"
   ></SvComponent>
   <div ref="root" v-else>{{ question.value }}</div>
@@ -29,6 +15,9 @@ import { useQuestion } from "./base";
 import { ref } from "vue";
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ question: QuestionCommentModel }>();
-const root = ref(null);
+const root = ref<HTMLElement>();
+function getRef(el: HTMLElement) {
+  root.value = el;
+}
 useQuestion(props, root);
 </script>

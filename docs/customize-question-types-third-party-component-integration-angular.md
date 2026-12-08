@@ -7,8 +7,8 @@ description: Use any Angular component as an editor in your survey or form.
 
 This help topic describes how to integrate a third-party Angular component into a standalone survey and Survey Creator. As an example, we will integrate the [Angular Color](https://www.npmjs.com/package/ngx-color) component. To install it, run the following command:
 
-```cmd
-npm install ngx-color --save
+```sh
+npm install ngx-color
 ```
 
 You also need to list Angular Color modules within `app.module.ts`:
@@ -32,15 +32,6 @@ import { ColorCompactModule } from "ngx-color/compact";
 export class AppModule { }
 ```
 
-The following live example illustrates Survey Creator with an integrated Angular Color component:
-
-<iframe src="https://codesandbox.io/embed/surveyjs-third-party-angular-component-integration-ivityy?fontsize=14&hidenavigation=1&module=%2Fsrc%2Fapp%2Fcolor-picker%2Fcolor-picker.component.ts&theme=light&view=preview"
-  style="width:100%; height:550px; border:0; border-radius: 4px; overflow:hidden;"
-  title="SurveyJS: Third-Party Angular Component Integration"
-  allow="accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking"
-  sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"
-></iframe>
-
 [View Full Code on GitHub](https://github.com/surveyjs/code-examples/tree/main/integrate-third-party-angular-components (linkStyle))
 
 ## Create a Model
@@ -50,6 +41,7 @@ To integrate a third-party component, you need to configure a custom question ty
 ```js
 import { Question } from "survey-core";
 
+// Must use lowercase
 const CUSTOM_TYPE = "color-picker";
 
 export class QuestionColorPickerModel extends Question {
@@ -306,11 +298,11 @@ export class AppComponent {
 Survey Creator generates captions for your custom question type and its properties automatically. If you need to change them, use the [localization engine](/Documentation/Survey-Creator?id=localization):
 
 ```js
-import { editorLocalization } from "survey-creator-core";
+import { getLocaleStrings } from "survey-creator-core";
 
 const CUSTOM_TYPE = "color-picker";
 
-const locale = editorLocalization.getLocale("");
+const locale = getLocaleStrings("en");
 locale.qt[CUSTOM_TYPE] = "Color Picker";
 locale.pe.colorPickerType = "Color picker type";
 locale.pe.disableAlpha = "Disable alpha channel";
@@ -324,7 +316,7 @@ locale.pe.disableAlpha = "Disable alpha channel";
 import { Component } from "@angular/core";
 import { AngularComponentFactory, QuestionAngular } from "survey-angular-ui";
 import { ElementFactory, Question, Serializer } from "survey-core";
-import { editorLocalization } from "survey-creator-core";
+import { getLocaleStrings } from "survey-creator-core";
 import { ColorEvent } from 'ngx-color';
 
 const CUSTOM_TYPE = "color-picker";
@@ -392,7 +384,7 @@ Serializer.addClass(
   "question"
 );
 
-const locale = editorLocalization.getLocale("");
+const locale = getLocaleStrings("en");
 locale.qt[CUSTOM_TYPE] = "Color Picker";
 locale.pe.colorPickerType = "Color picker type";
 locale.pe.disableAlpha = "Disable alpha channel";
@@ -437,13 +429,13 @@ import { ..., SvgRegistry } from "survey-core"
 
 const CUSTOM_TYPE = "color-picker";
 
-SvgRegistry.registerIconFromSvg(
+SvgRegistry.registerIcon(
   CUSTOM_TYPE,
   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="..." /></svg>'
 );
 ```
 
-Alternatively, you can use one of [built-in SurveyJS icons](https://surveyjs.io/form-library/documentation/icons#built-in-icons). The code below shows how to use the Text icon:
+Alternatively, you can use one of [built-in SurveyJS icons](/documentation/icons#built-in-svg-icons). The code below shows how to use the Text icon:
 
 ```js
 import { ..., settings } from "survey-core";
@@ -461,7 +453,7 @@ settings.customIcons["icon-" + CUSTOM_TYPE] = "icon-text";
 import { Component } from "@angular/core";
 import { AngularComponentFactory, QuestionAngular } from "survey-angular-ui";
 import { ElementFactory, Question, Serializer, SvgRegistry } from "survey-core";
-import { editorLocalization } from "survey-creator-core";
+import { getLocaleStrings } from "survey-creator-core";
 import { ColorEvent } from 'ngx-color';
 
 const CUSTOM_TYPE = "color-picker";
@@ -530,13 +522,13 @@ Serializer.addClass(
 );
 
 // Specify display names for the question type and its properties
-const locale = editorLocalization.getLocale("");
+const locale = getLocaleStrings("en");
 locale.qt[CUSTOM_TYPE] = "Color Picker";
 locale.pe.colorPickerType = "Color picker type";
 locale.pe.disableAlpha = "Disable alpha channel";
 
 // Register an SVG icon for the question type
-SvgRegistry.registerIconFromSvg(
+SvgRegistry.registerIcon(
   CUSTOM_TYPE,
   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M24 21.4201C23.9387 22.1566 23.5894 22.8394 23.0278 23.3202C22.4662 23.8011 21.7376 24.0413 21 23.9888C20.2624 24.0413 19.5338 23.8011 18.9722 23.3202C18.4106 22.8394 18.0613 22.1566 18 21.4201C18 18.8513 21 16.2826 21 14.9932C21 16.2826 24 18.8513 24 21.4201ZM22 12.9942L11 1.99951L8.71 4.2884L10.12 5.70771L11 4.82814L18.17 11.9946L5.64 15.8028L2.83 12.9942L7.71 8.11653L9.29 9.70576C9.38296 9.79944 9.49356 9.8738 9.61542 9.92455C9.73728 9.97529 9.86799 10.0014 10 10.0014C10.132 10.0014 10.2627 9.97529 10.3846 9.92455C10.5064 9.8738 10.617 9.79944 10.71 9.70576C10.8037 9.61284 10.8781 9.5023 10.9289 9.3805C10.9797 9.2587 11.0058 9.12805 11.0058 8.99611C11.0058 8.86416 10.9797 8.73352 10.9289 8.61172C10.8781 8.48992 10.8037 8.37937 10.71 8.28645L3.71 1.28986C3.5217 1.10165 3.2663 0.995911 3 0.995911C2.7337 0.995911 2.4783 1.10165 2.29 1.28986C2.1017 1.47807 1.99591 1.73334 1.99591 1.99951C1.99591 2.26569 2.1017 2.52096 2.29 2.70917L6.29 6.70722L0 12.9942L10 22.9893L18 14.9932L22 12.9942Z" /></svg>'
 );
@@ -612,13 +604,9 @@ function applyBackground(color) {
 };
 
 function handleActiveTabChange(sender, options) {
-  if (options.tabName === "test" || options.tabName === "designer") {
+  if (options.tabName === "preview" || options.tabName === "designer") {
     applyBackground(sender.survey.backgroundColor);
   }
-};
-
-const creatorOptions = {
-  showLogicTab: true
 };
 
 @Component({
@@ -629,7 +617,7 @@ const creatorOptions = {
 export class SurveyCreatorComponent implements OnInit {
   surveyCreatorModel!: SurveyCreatorModel;
   ngOnInit() {
-    const creator = new SurveyCreatorModel(creatorOptions);
+    const creator = new SurveyCreatorModel();
       
     Serializer.addProperty("survey", {
       name: "backgroundColor",
@@ -649,7 +637,7 @@ export class SurveyCreatorComponent implements OnInit {
 }
 ```
 
-You might want to use a third-party component only as a property editor, without allowing survey editors to use it in questions. In this case, you need to hide the component from the Toolbox and the Add Question menu. To do this, pass `false` as a third argument to the `ElementFactory.Instance.registerElement` method when you register a [freshly created model](#create-a-model):
+You might want to use a third-party component only as a property editor, without allowing survey authors to use it in questions. In this case, you need to hide the component from the Toolbox and the Add Question menu. To do this, pass `false` as a third argument to the `ElementFactory.Instance.registerElement` method when you register a [freshly created model](#create-a-model):
 
 ```js
 import { ElementFactory } from "survey-core";
@@ -673,7 +661,7 @@ ElementFactory.Instance.registerElement(
 import { Component } from "@angular/core";
 import { AngularComponentFactory, QuestionAngular } from "survey-angular-ui";
 import { ElementFactory, Question, Serializer, SvgRegistry } from "survey-core";
-import { PropertyGridEditorCollection, editorLocalization } from "survey-creator-core";
+import { PropertyGridEditorCollection, getLocaleStrings } from "survey-creator-core";
 import { ColorEvent } from 'ngx-color';
 
 const CUSTOM_TYPE = "color-picker";
@@ -742,13 +730,13 @@ Serializer.addClass(
 );
 
 // Specify display names for the question type and its properties 
-const locale = editorLocalization.getLocale("");
+const locale = getLocaleStrings("en");
 locale.qt[CUSTOM_TYPE] = "Color Picker";
 locale.pe.colorPickerType = "Color picker type";
 locale.pe.disableAlpha = "Disable alpha channel";
 
 // Register an SVG icon for the question type
-SvgRegistry.registerIconFromSvg(
+SvgRegistry.registerIcon(
   CUSTOM_TYPE,
   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M24 21.4201C23.9387 22.1566 23.5894 22.8394 23.0278 23.3202C22.4662 23.8011 21.7376 24.0413 21 23.9888C20.2624 24.0413 19.5338 23.8011 18.9722 23.3202C18.4106 22.8394 18.0613 22.1566 18 21.4201C18 18.8513 21 16.2826 21 14.9932C21 16.2826 24 18.8513 24 21.4201ZM22 12.9942L11 1.99951L8.71 4.2884L10.12 5.70771L11 4.82814L18.17 11.9946L5.64 15.8028L2.83 12.9942L7.71 8.11653L9.29 9.70576C9.38296 9.79944 9.49356 9.8738 9.61542 9.92455C9.73728 9.97529 9.86799 10.0014 10 10.0014C10.132 10.0014 10.2627 9.97529 10.3846 9.92455C10.5064 9.8738 10.617 9.79944 10.71 9.70576C10.8037 9.61284 10.8781 9.5023 10.9289 9.3805C10.9797 9.2587 11.0058 9.12805 11.0058 8.99611C11.0058 8.86416 10.9797 8.73352 10.9289 8.61172C10.8781 8.48992 10.8037 8.37937 10.71 8.28645L3.71 1.28986C3.5217 1.10165 3.2663 0.995911 3 0.995911C2.7337 0.995911 2.4783 1.10165 2.29 1.28986C2.1017 1.47807 1.99591 1.73334 1.99591 1.99951C1.99591 2.26569 2.1017 2.52096 2.29 2.70917L6.29 6.70722L0 12.9942L10 22.9893L18 14.9932L22 12.9942Z" /></svg>'
 );
@@ -796,13 +784,9 @@ function applyBackground(color) {
 };
 
 function handleActiveTabChange(sender, options) {
-  if (options.tabName === "test" || options.tabName === "designer") {
+  if (options.tabName === "preview" || options.tabName === "designer") {
     applyBackground(sender.survey.backgroundColor);
   }
-};
-
-const creatorOptions = {
-  showLogicTab: true
 };
 
 const surveyJson = {
@@ -822,7 +806,7 @@ const surveyJson = {
 export class SurveyCreatorComponent implements OnInit {
   surveyCreatorModel!: SurveyCreatorModel;
   ngOnInit() {
-    const creator = new SurveyCreatorModel(creatorOptions);
+    const creator = new SurveyCreatorModel();
       
     Serializer.addProperty("survey", {
       name: "backgroundColor",

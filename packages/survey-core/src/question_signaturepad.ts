@@ -1,13 +1,19 @@
-import { property, Serializer } from "./jsonobject";
+import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
 import SignaturePad from "signature_pad";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
-import { SurveyModel } from "./survey";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { ConsoleWarnings } from "./console-warnings";
 import { ITheme } from "./themes";
 import { dataUrl2File, FileLoader, QuestionFileModelBase } from "./question_file";
-import { isBase64URL } from "./utils/utils";
-import { DomDocumentHelper } from "./global_variables_utils";
+import { getColorFromProperty } from "./utils/utils";
+import { isBase64URL } from "./utils/dom-utils";
+import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
+import { Action } from "./actions/action";
+import { Base, ComputedUpdater } from "./base";
+import { ActionContainer } from "./actions/container";
+import { IVerifyDataContext } from "./question";
+import { Scope } from "./utils/scope";
 
 var defaultWidth = 300;
 var defaultHeight = 200;
@@ -18,15 +24,22 @@ var defaultHeight = 200;
  * [View Demo](https://surveyjs.io/form-library/examples/signature-pad-widget-javascript/ (linkStyle))
  */
 export class QuestionSignaturePadModel extends QuestionFileModelBase {
-  @property({ defaultValue: false }) isDrawingValue: boolean;
-  @property({ defaultValue: false }) isReadyForUpload: boolean;
+  @property({ defaultValue: false }) hasDrawnStroke: boolean;
 
-  private getPenColorFromTheme(): string {
-    const _survey = this.survey as SurveyModel;
-    return !!_survey && !!_survey.themeVariables && _survey.themeVariables["--sjs-primary-backcolor"];
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "penColor" || name === "backgroundColor" || name === "backgroundImage") {
+      if (this.signaturePad) {
+        this.updateColors(this.signaturePad);
+      }
+    }
   }
-  private updateColors(signaturePad: SignaturePad) {
-    const penColorFromTheme = this.getPenColorFromTheme();
+  private getPenColorFromTheme(element: HTMLElement): string {
+    const cssVariable = "--sjs2-color-bg-brand-primary";
+    return getColorFromProperty(cssVariable, element);
+  }
+  private updateColors(signaturePad: SignaturePad, element?: HTMLElement) {
+    const penColorFromTheme = this.getPenColorFromTheme(element);
     const penColorProperty = this.getPropertyByName("penColor");
     signaturePad.penColor = this.penColor || penColorFromTheme || penColorProperty.defaultValue || "#1ab394";
 
@@ -37,10 +50,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   }
 
   protected getCssRoot(cssClasses: any): string {
-    return new CssClassBuilder()
-      .append(super.getCssRoot(cssClasses))
-      .append(cssClasses.small, this.signatureWidth.toString() === "300")
-      .toString();
+    return toCssClasses(super.getCssRoot(cssClasses), this.signatureWidth.toString() === "300" && cssClasses.small);
   }
 
   protected getFormat() {
@@ -51,9 +61,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
     if (this.signaturePad) {
 
       var data = this.signaturePad.toDataURL(this.getFormat());
-      this.valueIsUpdatingInternally = true;
-      this.value = data;
-      this.valueIsUpdatingInternally = false;
+      this.internalValueUpdateScope.run(() => { this.value = data; });
     }
   }
 
@@ -63,10 +71,29 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   public getType(): string {
     return "signaturepad";
   }
+  protected get supportsQuestionView(): boolean {
+    return false;
+  }
+  // A data URL is a string, but no order of signatures means anything.
+  public get isValueSortable(): boolean {
+    return false;
+  }
+  protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {
+    if (!super.verifyValueCore(val, context)) return false;
+    if (!context.checks.reportInvalidValueTypes) return true;
+    // A signature is a string: the data url or, with storeDataAsText off, the uploaded file url.
+    if (typeof val === "string") return true;
+    context.addIssue("invalidValueType", undefined, val, this);
+    return false;
+  }
   public afterRenderQuestionElement(el: HTMLElement) {
-    if (!!el) {
-      if (!this.isDesignMode) this.initSignaturePad(el);
-      this.element = el;
+    if (DomWindowHelper.isAvailable()) {
+      if (!!el) {
+        if (!this.isDesignMode && !this.isViewMode) {
+          this.initSignaturePad(el);
+        }
+        this.element = el;
+      }
     }
     super.afterRenderQuestionElement(el);
   }
@@ -77,13 +104,16 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   }
   public themeChanged(theme: ITheme): void {
     if (!!this.signaturePad) {
-      this.updateColors(this.signaturePad);
+      this.updateColors(this.signaturePad, this.element);
     }
   }
   private canvas: any;
   private element: any;
   private scale: number;
-  private valueIsUpdatingInternally: boolean = false;
+  private internalValueUpdateScope = new Scope();
+  private get valueIsUpdatingInternally(): boolean {
+    return this.internalValueUpdateScope.isActive;
+  }
   @property({ defaultValue: false }) valueWasChangedFromLastUpload: boolean;
 
   private resizeCanvas() {
@@ -137,7 +167,20 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   private fromDataUrl(data: string) {
     this._loadedData = data;
     if (this.signaturePad) {
-      this.signaturePad.fromDataURL(data, { width: this.canvas.width * this.scale, height: this.canvas.height * this.scale });
+      let ratio = 1;
+      let scale = this.scale;
+
+      if (this.dataFormat === "svg") {
+        const devicePixelRatio = DomWindowHelper.getDevicePixelRatio();
+        ratio = devicePixelRatio || 1;
+        scale = 1;
+      }
+
+      const options = {
+        width: this.canvas.width * scale / ratio,
+        height: this.canvas.height * scale / ratio
+      };
+      this.signaturePad.fromDataURL(data, options);
     }
   }
   private _loadedData: string = undefined;
@@ -150,6 +193,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
         this.canvas.getContext("2d").clearRect(0, 0, this.canvas.width * this.scale, this.canvas.height * this.scale);
         this.signaturePad.clear();
       }
+      this.hasDrawnStroke = false;
       this.valueWasChangedFromLastUpload = false;
       return;
     }
@@ -194,8 +238,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
 
   private updateValueHandler = () => {
     this._loadedData = undefined;
-    this.scaleCanvas(false, true);
-    this.loadPreview(this.value);
+    this.scaleCanvas(true, true);
   };
 
   initSignaturePad(el: HTMLElement) {
@@ -216,16 +259,15 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
       }
     };
 
-    this.updateColors(signaturePad);
+    this.updateColors(signaturePad, el);
 
     (signaturePad as any).addEventListener("beginStroke", () => {
       this.scaleCanvas();
-      this.isDrawingValue = true;
+      this.hasDrawnStroke = true;
       canvas.focus();
     }, { once: false });
 
     (signaturePad as any).addEventListener("endStroke", () => {
-      this.isDrawingValue = false;
       if (this.storeDataAsText) {
         this.updateValue();
       } else {
@@ -237,7 +279,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
     this.readOnlyChangedCallback();
     var propertyChangedHandler = (sender: any, options: any) => {
       if (options.name === "signatureWidth" || options.name === "signatureHeight") {
-        if (!this.valueIsUpdatingInternally) this.updateValueHandler();
+        if (!this.valueIsUpdatingInternally)this.updateValueHandler();
       }
     };
     this.onPropertyChanged.add(propertyChangedHandler);
@@ -261,30 +303,17 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
    * - `"jpeg"`
    * - `"svg"`
    */
-  public get dataFormat(): string {
-    return this.getPropertyValue("dataFormat");
-  }
-  public set dataFormat(val: string) {
-    this.setPropertyValue("dataFormat", correctFormatData(val));
-  }
+  @property({ onSetting: (val: string) => correctFormatData(val) }) dataFormat: string;
   /**
    * Specifies the width of the signature area. Accepts positive integer numbers.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/signature-pad-widget-javascript/ (linkStyle))
    */
-  public get signatureWidth(): number {
-    return this.getPropertyValue("signatureWidth");
-  }
-  public set signatureWidth(val: number) {
-    this.setPropertyValue("signatureWidth", val);
-  }
+  @property() signatureWidth: number;
   /**
    * Specifies the height of the signature area. Accepts positive integer numbers.
    */
-  public get signatureHeight(): number {
-    return this.getPropertyValue("signatureHeight");
-  }
-  public set signatureHeight(val: number) {
-    this.setPropertyValue("signatureHeight", val);
-  }
+  @property() signatureHeight: number;
   /**
    * Specifies whether the signature area should be scaled to fit into the question width.
    *
@@ -321,24 +350,14 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   }
 
   //todo: need to remove this property
-  public get height(): number {
-    return this.getPropertyValue("height");
-  }
-  public set height(val: number) {
-    this.setPropertyValue("height", val);
-  }
+  @property() height: number;
 
   /**
    * Specifies whether to display a button that clears the signature area.
    *
    * Default value: `true`
    */
-  public get allowClear(): boolean {
-    return this.getPropertyValue("allowClear");
-  }
-  public set allowClear(val: boolean) {
-    this.setPropertyValue("allowClear", val);
-  }
+  @property() allowClear: boolean;
   public get canShowClearButton(): boolean {
     const hasSignature = !this.nothingIsDrawn();
     const isUploading = this.isUploading;
@@ -352,15 +371,11 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
    * - Hexadecimal colors (`"#FF0000"`)
    * - RGB colors (`"rgb(255,0,0)"`)
    * - Color names (`"red"`)
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/upload-signature-pad-data-to-server/ (linkStyle))
    * @see backgroundColor
    */
-  public get penColor(): string {
-    return this.getPropertyValue("penColor");
-  }
-  public set penColor(val: string) {
-    this.setPropertyValue("penColor", val);
-    !!this.signaturePad && this.updateColors(this.signaturePad);
-  }
+  @property() penColor: string;
   /**
    * Specifies a color for the signature area background. Ignored if [`backgroundImage`](#backgroundImage) is set.
    *
@@ -371,24 +386,13 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
    * - Color names (`"red"`)
    * @see penColor
    */
-  public get backgroundColor(): string {
-    return this.getPropertyValue("backgroundColor");
-  }
-  public set backgroundColor(val: string) {
-    this.setPropertyValue("backgroundColor", val);
-    !!this.signaturePad && this.updateColors(this.signaturePad);
-  }
+  @property() backgroundColor: string;
   /**
    * An image to display in the background of the signature area. Accepts a base64 or URL string value.
    * @see backgroundColor
    */
-  public get backgroundImage(): string {
-    return this.getPropertyValue("backgroundImage");
-  }
-  public set backgroundImage(val: string) {
-    this.setPropertyValue("backgroundImage", val);
-    !!this.signaturePad && this.updateColors(this.signaturePad);
-  }
+  @property() backgroundImage: string;
+
   get clearButtonCaption(): string {
     return this.getLocalizationString("clearCaption");
   }
@@ -406,7 +410,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   }
 
   public nothingIsDrawn(): boolean {
-    const isDrawing = this.isDrawingValue;
+    const isDrawing = this.hasDrawnStroke;
     const isEmpty = this.isEmpty();
     const isUploading = this.isUploading;
     const valueWasChangedFromLastUpload = this.valueWasChangedFromLastUpload;
@@ -419,33 +423,30 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   /**
    * A placeholder text for the signature area. Applies when the [`showPlaceholder`](#showPlaceholder) property is `true`.
    */
-  @property({ localizable: { defaultStr: "signaturePlaceHolder" } }) placeholder: string;
+  @property({ localizable: { defaultStr: "signaturePlaceHolder", markdown: true } }) placeholder: string;
 
   /**
    * A placeholder text for the signature area in read-only or preview mode. Applies when the [`showPlaceholder`](#showPlaceholder) property is `true`.
    */
-  @property({ localizable: { defaultStr: "signaturePlaceHolderReadOnly" } }) placeholderReadOnly: string;
+  @property({ localizable: { defaultStr: "signaturePlaceHolderReadOnly", markdown: true } }) placeholderReadOnly: string;
   protected onBlurCore(event: any): void {
     super.onBlurCore(event);
     if (!this.storeDataAsText) {
       if (!this.element.contains(event.relatedTarget)) {
         if (!this.valueWasChangedFromLastUpload) return;
-        this.uploadFiles([dataUrl2File(this.signaturePad.toDataURL(this.getFormat()), this.name + "." + correctFormatData(this.dataFormat), this.getFormat())]);
+        this.uploadFiles([dataUrl2File(this.signaturePad.toDataURL(this.getFormat()), this.name + "." + correctFormatData(this.dataFormat), this.getFormat())], "signature");
         this.valueWasChangedFromLastUpload = false;
       }
     }
   }
-  protected uploadResultItemToValue(r: any) {
-    return r.content;
-  }
   protected setValueFromResult(arg: any) {
-    this.valueIsUpdatingInternally = true;
-    this.value = arg?.length ? arg.map((r: any) => r.content)[0] : undefined;
-    this.valueIsUpdatingInternally = false;
+    this.internalValueUpdateScope.run(() => {
+      this.value = arg?.length ? arg.map((r: any) => r.content)[0] : undefined;
+    });
   }
-  public clearValue(keepComment?: boolean): void {
+  protected onClearValue(): void {
+    super.onClearValue();
     this.valueWasChangedFromLastUpload = false;
-    super.clearValue(keepComment);
     this._loadedData = undefined;
     this.loadPreview(this.value);
   }
@@ -463,6 +464,33 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
       this.height = undefined;
     }
   }
+  protected createActions(): Array<Action> {
+    return [new Action({
+      id: "clear",
+      title: this.clearButtonCaption,
+      visible: new ComputedUpdater(() => this.canShowClearButton) as unknown as boolean,
+      iconName: new ComputedUpdater(() => this.cssClasses.clearButtonIconId) as unknown as string,
+      locTitle: this.locClearButtonCaption,
+      showTitle: false,
+      appearance: { style: "alert" },
+      action: () => this.clearValueFromUI(),
+      innerCss: new ComputedUpdater(() => this.cssClasses.clearButton) as unknown as string
+    })];
+  }
+  protected createToolbar(): ActionContainer {
+    const toolbar = new ActionContainer();
+    toolbar.containerCss = new ComputedUpdater(() => this.cssClasses.controls) as unknown as string;
+    toolbar.setActionsAppearance({ style: "neutral", mode: "quaternary-surface", size: "small" });
+    toolbar.setItems(this.createActions());
+    return toolbar;
+  }
+  private toolbarValue: ActionContainer<Action>;
+  public get toolbar(): ActionContainer<Action> {
+    if (!this.toolbarValue) {
+      this.toolbarValue = Base.runUntracked(() => this.createToolbar());
+    }
+    return this.toolbarValue;
+  }
 }
 
 function correctFormatData(val: string): string {
@@ -475,72 +503,32 @@ function correctFormatData(val: string): string {
 Serializer.addClass(
   "signaturepad",
   [
-    {
-      name: "signatureWidth:number",
-      category: "general",
-      default: 300,
-    },
-    {
-      name: "signatureHeight:number",
-      category: "general",
-      default: 200,
-    },
-    {
-      name: "signatureAutoScaleEnabled:boolean",
-      category: "general",
-      default: false,
-    },
-    {
-      name: "penMinWidth:number",
-      category: "general",
-      default: 0.5,
-    },
-    {
-      name: "penMaxWidth:number",
-      category: "general",
-      default: 2.5,
-    },
+    { name: "signatureWidth:number", default: 300 },
+    { name: "signatureHeight:number", default: 200 },
+    { name: "signatureAutoScaleEnabled:boolean", default: false },
+    { name: "penMinWidth:number", default: 0.5 },
+    { name: "penMaxWidth:number", default: 2.5 },
     //need to remove this property
-    {
-      name: "height:number",
-      category: "general",
-      visible: false
-    },
-    {
-      name: "allowClear:boolean",
-      category: "general",
-      default: true,
-    },
-    { name: "showPlaceholder:boolean", category: "general", default: true },
+    { name: "height:number", visible: false },
+    { name: "allowClear:boolean", default: true },
+    { name: "showPlaceholder:boolean", default: true },
     {
       name: "placeholder:text",
       serializationProperty: "locPlaceholder",
-      category: "general",
       dependsOn: "showPlaceholder",
       visibleIf: (obj: QuestionSignaturePadModel) => obj.showPlaceholder
     },
     {
       name: "placeholderReadOnly:text",
       serializationProperty: "locPlaceholderReadOnly",
-      category: "general",
       dependsOn: "showPlaceholder",
       visibleIf: (obj: QuestionSignaturePadModel) => obj.showPlaceholder
     },
-    {
-      name: "backgroundImage:file",
-      category: "general",
-    },
-    {
-      name: "penColor:color",
-      category: "general",
-    },
-    {
-      name: "backgroundColor:color",
-      category: "general",
-    },
+    { name: "backgroundImage:file" },
+    { name: "penColor:color" },
+    { name: "backgroundColor:color" },
     {
       name: "dataFormat",
-      category: "general",
       default: "png",
       choices: [
         { value: "png", text: "PNG" },

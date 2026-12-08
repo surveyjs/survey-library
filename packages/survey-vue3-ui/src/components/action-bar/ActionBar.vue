@@ -2,13 +2,14 @@
   <div
     v-if="model.hasActions"
     ref="root"
+    :style="model.getRootStyle()"
     :class="model.getRootCss()"
     @click="onClick"
   >
     <SvComponent
       :is="'sv-action'"
-      v-for="item in renderedActions"
-      :key="item.renderedId"
+      v-for="item in model.renderedActions"
+      :key="item.uniqueId"
       :item="item"
     ></SvComponent>
   </div>
@@ -17,8 +18,8 @@
 <script lang="ts" setup>
 import SvComponent from "@/SvComponent.vue";
 import type { ActionContainer } from "survey-core";
-import { useBase, useComputedArray } from "@/base";
-import { onMounted, onUnmounted, ref } from "vue";
+import { useBase } from "@/base";
+import { onMounted, onUpdated, ref } from "vue";
 
 const props = withDefaults(
   defineProps<{
@@ -38,17 +39,18 @@ const onClick = (event: MouseEvent) => {
   }
 };
 
-useBase(() => props.model);
-
-const renderedActions = useComputedArray(() => {
-  return props.model.renderedActions;
+useBase(() => props.model, undefined, (value) => {
+  value.resetResponsivityManager();
 });
+function initResponsivityManager() {
+  if (!props.model.hasVisibleActions) return;
+  props.model.initResponsivityManager(root.value);
+} 
+onUpdated(() => {
+  initResponsivityManager();
+})
 
 onMounted(() => {
-  if (!props.model.hasActions) return;
-  props.model.initResponsivityManager(root.value);
-});
-onUnmounted(() => {
-  props.model.resetResponsivityManager();
+  initResponsivityManager();
 });
 </script>

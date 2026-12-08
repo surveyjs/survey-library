@@ -1,12 +1,37 @@
 import { registerMarkupTests } from "./helper";
-import { settings } from "survey-core";
 
 registerMarkupTests(
   [
     {
+      name: "Test multipletext masked item markup",
+      json: {
+        elements: [
+          {
+            type: "multipletext",
+            name: "multipletext",
+            titleLocation: "hidden",
+            items: [
+              {
+                name: "item1",
+                title: "Date",
+                maskType: "datetime"
+              },
+              {
+                name: "item2",
+                title: "Amount",
+                maskType: "currency"
+              }
+            ]
+          },
+        ]
+      },
+      snapshot: "multipletext-mask",
+      removeIds: true
+    },
+    {
       name: "Test mutlipletext question markup",
       json: {
-        questions: [
+        elements: [
           {
             type: "multipletext",
             name: "multipletext",
@@ -35,11 +60,12 @@ registerMarkupTests(
         ]
       },
       snapshot: "multipletext",
+      removeIds: true
     },
     {
       name: "Test mutlipletext readonly",
       json: {
-        questions: [
+        elements: [
           {
             type: "multipletext",
             name: "multipletext",
@@ -69,11 +95,12 @@ registerMarkupTests(
         ]
       },
       snapshot: "multipletext-readonly",
+      removeIds: true
     },
     {
       name: "Test mutlipletext disabled",
       json: {
-        questions: [
+        elements: [
           {
             type: "multipletext",
             name: "multipletext",
@@ -102,14 +129,13 @@ registerMarkupTests(
         ]
       },
       initSurvey: (survey) => survey.setDesignMode(true),
-      before: () => { settings.supportCreatorV2 = true; },
-      after: () => { settings.supportCreatorV2 = false; },
       snapshot: "multipletext-disabled",
+      removeIds: true
     },
     {
       name: "Test mutlipletext question markup error top",
       json: {
-        questions: [
+        elements: [
           {
             type: "multipletext",
             name: "multipletext",
@@ -130,11 +156,12 @@ registerMarkupTests(
         survey.tryComplete();
       },
       snapshot: "multipletext-error-top-v2",
+      removeIds: true
     },
     {
       name: "Test mutlipletext question markup error bottom",
       json: {
-        questions: [
+        elements: [
           {
             type: "multipletext",
             name: "multipletext",
@@ -156,6 +183,7 @@ registerMarkupTests(
         survey.tryComplete();
       },
       snapshot: "multipletext-error-bottom-v2",
+      removeIds: true
     },
   ]
 );

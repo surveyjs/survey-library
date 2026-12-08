@@ -1,30 +1,31 @@
 import type { Page, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { getButtonByText } from "./helper";
 
 export class Question {
   private questionValue: Locator;
   protected isCell: boolean;
   constructor(public readonly page: Page, protected name: string, locator?: Locator) {
     this.isCell = !!locator;
-    this.questionValue = !locator ? this.page.locator("[data-name='"+ name + "']").first() : locator;
+    this.questionValue = !locator ? this.page.locator("[data-name='" + name + "']").first() : locator;
   }
   public get question(): Locator { return this.questionValue; }
   public async scrollIntoViewIfNeeded(): Promise<void> {
-    if(!this.isCell) {
+    if (!this.isCell) {
       await this.question.scrollIntoViewIfNeeded();
     }
   }
   public async focus(): Promise<void> {
     await this.page.evaluate(questionName => {
       const q = window["survey"].getQuestionByName(questionName);
-      if(q.inputId) {
-        document.getElementById(q.inputId)?.focus();
+      if (q.inputId) {
+        (window as any).survey.rootElement.getRootNode().getElementById(q.inputId)?.focus();
       }
       return q.value;
     }, this.name);
   }
   public async hover(locator: string | Locator): Promise<void> {
-    if(typeof locator === "string") {
+    if (typeof locator === "string") {
       locator = this.question.locator(locator).first();
     }
     await locator.hover();
@@ -57,7 +58,7 @@ export class Question {
   }
   public async hasClassIncluded(loc: Locator, isChecked: boolean, className: string): Promise<void> {
     const reg = new RegExp(className);
-    if(isChecked) {
+    if (isChecked) {
       await expect(loc).toHaveClass(reg);
     } else {
       await expect(loc).not.toHaveClass(reg);
@@ -65,7 +66,7 @@ export class Question {
   }
   public screenShortOptions: any;
   public async toHaveScreenshot(name: string, locator?: Locator): Promise<void> {
-    if(!locator) {
+    if (!locator) {
       locator = this.question;
     }
     await expect(locator).toHaveScreenshot(name, this.screenShortOptions);
@@ -91,7 +92,7 @@ export class QuestionSelect extends Question {
 export class QuestionText extends Question {
   public async fill(text: string): Promise<void> {
     this.scrollIntoViewIfNeeded();
-    this.question.locator("input").fill(text);
+    await this.question.locator("input").fill(text);
   }
 }
 export class QuestionComment extends Question {
@@ -102,7 +103,8 @@ export class QuestionComment extends Question {
 export class QuestionDropdown extends Question {
   public async click(): Promise<void> {
     await this.scrollIntoViewIfNeeded();
-    const loc = this.question.locator(".sd-input.sd-dropdown");
+    const loc = this.question.locator(".sd-formbox.sd-dropdown");
+    await loc.focus();
     await loc.click();
   }
   public async selectItemByText(val: string): Promise<void> {
@@ -115,12 +117,12 @@ export class QuestionRadiogroup extends QuestionSelect {
 }
 export class QuestionCheckbox extends QuestionSelect {
   public async clickByTexts(val: Array<string>): Promise<void> {
-    for(let i = 0; i < val.length; i ++) {
+    for (let i = 0; i < val.length; i ++) {
       await this.clickByText(val[i]);
     }
   }
   public async clickByValues(val: Array<string>): Promise<void> {
-    for(let i = 0; i < val.length; i ++) {
+    for (let i = 0; i < val.length; i ++) {
       await this.clickByValue(val[i]);
     }
   }
@@ -145,7 +147,7 @@ export class QuestionBoolean extends Question {
   }
   public async clickThumb(isTrue: boolean): Promise<void> {
     await this.scrollIntoViewIfNeeded();
-    await this.question.locator(".sd-boolean__thumb-ghost").nth(isTrue ? 1: 0).click();
+    await this.question.locator(".sd-boolean__thumb-ghost").nth(isTrue ? 1 : 0).click();
   }
   /*
   public async clickSwitch(offsetX: number): Promise<void> {
@@ -172,7 +174,7 @@ export class QuestionExpression extends Question {
 export class QuestionFileCore extends Question {
   public async clickClear(): Promise<void> {
     await this.scrollIntoViewIfNeeded();
-    await this.question.locator("button[title='Clear']").click();
+    await getButtonByText(this.question, "Clear").click();
   }
 }
 export class QuestionFile extends QuestionFileCore {}
@@ -180,15 +182,15 @@ export class QuestionSignaturePad extends QuestionFileCore {}
 export class QuestionMatrix extends Question {
   public async clickCell(rowText: string, colVal: string): Promise<void> {
     await this.scrollIntoViewIfNeeded();
-    const row = this.question.locator("tr:has-text('"+ rowText +"')");
-    await row.locator("td").filter({ has: this.page.locator("[value='"+ colVal + "']") }).first().click();
+    const row = this.question.locator("tr:has-text('" + rowText + "')");
+    await row.locator("td").filter({ has: this.page.locator("[value='" + colVal + "']") }).first().click();
   }
 }
 export class QuestionMatrixDropdownBase extends Question {
   public async getCellQuestionLocator(rowVal: string|number, colVal: string): Promise<Locator> {
     await this.scrollIntoViewIfNeeded();
     const label = "row " + rowVal.toString() + ", column " + colVal;
-    const div = this.page.locator("div[aria-label='" + label + "']");
+    const div = this.page.locator("*[aria-label='" + label + "']");
     const cellQuestion = this.question.locator(".sd-table__question-wrapper").filter({ has: div });
     const row = this.question.locator("tr").filter({ has: div });
     row.scrollIntoViewIfNeeded();

@@ -1,5 +1,6 @@
 <template>
   <div
+    v-if="model.hasBeenShown"
     tabindex="-1"
     class="sv-popup"
     v-bind:class="model.styleClass"
@@ -7,6 +8,11 @@
     v-on:keydown="
       (event) => {
         model.onKeyDown(event);
+      }
+    "
+    v-on:focusout="
+      (event) => {
+        model.blur(event);
       }
     "
     v-on:click="

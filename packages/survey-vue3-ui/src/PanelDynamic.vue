@@ -1,78 +1,59 @@
 <template>
   <div :class="question.cssClasses.root" ref="root">
-    <div
-      v-if="question.getShowNoEntriesPlaceholder()"
-      :class="question.cssClasses.noEntriesPlaceholder"
-    >
-      <span>
-        <SvComponent
-          :is="'survey-string'"
-          :locString="question.locNoEntriesText"
-        ></SvComponent>
-      </span>
-      <SvComponent :is="'sv-paneldynamic-add-btn'" :data="{ question }" />
+    <div :class="question.getTabsContainerCss()" v-if="question.hasTabbedMenu">
+      <SvComponent
+        :is="'sv-action-bar'"
+        :model="question.tabbedMenu"
+      ></SvComponent>
     </div>
-    <div
-      :class="question.cssClasses.progress"
-      v-if="
-        !getShowLegacyNavigation() &&
-        question.isProgressTopShowing &&
-        question.isRangeShowing
-      "
-    >
+    <div v-if="question.sortBarLocation === 'top'" :class="question.cssClasses.sortBarTop">
+      <SvComponent :is="'sv-action-bar'" :model="question.recordsBar.sortActions"></SvComponent>
+    </div>
+    <SvComponent :is="'sv-records-content'" :question="question">
+      <SvComponent
+        v-if="question.getShowNoEntriesPlaceholder()"
+
+        :is="'survey-placeholder-paneldynamic'"
+        :question="question"
+      />
       <div
-        :class="question.cssClasses.progressBar"
-        :style="{ width: question.progress }"
-        role="progressbar"
-      ></div>
-    </div>
-    <SvComponent
-      :is="'survey-paneldynamicprogress'"
-      v-if="getShowLegacyNavigation() && question.isProgressTopShowing"
-      :question="question"
-    />
-    <div :class="question.cssClasses.panelsContainer">
-      <template
-        v-for="(panel, index) in question.renderedPanels"
-        :key="panel.id"
+        :class="question.cssClasses.progress"
+        v-if="question.isProgressTopShowing && question.isRangeShowing"
       >
-        <div :class="question.getPanelWrapperCss(panel)">
-          <SvComponent
-            :is="getPanelComponentName(panel)"
-            v-bind="getPanelComponentData(panel)"
-          ></SvComponent>
-          <SvComponent
-            :is="'sv-paneldynamic-remove-btn'"
-            v-if="
-              question.panelRemoveButtonLocation === 'right' &&
-              question.canRemovePanel &&
-              panel.state !== 'collapsed'
-            "
-            :data="{ question, panel }"
+        <div
+          :class="question.cssClasses.progressBar"
+          :style="{ width: question.progress }"
+          role="progressbar"
+          :aria-label="question.progressBarAriaLabel"
+        ></div>
+      </div>
+      <div :class="question.cssClasses.panelsContainer">
+        <template
+          v-for="(panel, index) in question.renderedPanels"
+          :key="panel.id"
+        >
+          <div :class="question.getPanelWrapperCss(panel)">
+            <SvComponent
+              :is="getPanelComponentName(panel)"
+              v-bind="getPanelComponentData(panel)"
+            ></SvComponent>
+            <SvComponent
+              :is="'sv-action'"
+              v-if="question.canRenderRemovePanelOnRight(panel)"
+              :item="question.getRemovePanelAction(panel)"
+            />
+          </div>
+          <hr
+            :class="question.cssClasses.separator"
+            v-if="question.showSeparator(index)"
+            :key="'separator' + panel.id"
           />
-        </div>
-        <hr
-          :class="question.cssClasses.separator"
-          v-if="
-            question.isRenderModeList && index < question.visiblePanelCount - 1
-          "
-          :key="'separator' + panel.id"
-        />
-      </template>
-    </div>
+        </template>
+      </div>
+    </SvComponent>
     <SvComponent
       :is="'survey-paneldynamicprogress'"
-      v-if="getShowLegacyNavigation() && question.isProgressBottomShowing"
-      :question="question"
-    />
-    <SvComponent
-      :is="'sv-paneldynamic-add-btn'"
-      v-if="getShowLegacyNavigation() && question.isRenderModeList"
-      :data="{ question }"
-    />
-    <SvComponent
-      :is="'survey-paneldynamicprogress-v2'"
-      v-if="question.showNavigation"
+      v-if="question.showFooter"
       :question="question"
     />
   </div>
@@ -86,36 +67,14 @@ import type {
   SurveyModel,
 } from "survey-core";
 import { useQuestion } from "./base";
-import { getCurrentInstance, ref } from "vue";
+import { ref } from "vue";
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ question: QuestionPanelDynamicModel; css?: any }>();
 const root = ref(null);
-const instance = getCurrentInstance();
-
 useQuestion(
   props,
-  root,
-  (value) => {
-    value.panelCountChangedCallback = () => {
-      instance?.proxy?.$forceUpdate();
-    };
-    value.currentIndexChangedCallback = () => {
-      instance?.proxy?.$forceUpdate();
-    };
-    value.renderModeChangedCallback = () => {
-      instance?.proxy?.$forceUpdate();
-    };
-  },
-  (value) => {
-    value.panelCountChangedCallback = undefined as any;
-    value.currentIndexChangedCallback = undefined as any;
-    value.renderModeChangedCallback = undefined as any;
-  }
+  root
 );
-
-const getShowLegacyNavigation = () => {
-  return props.question["showLegacyNavigation"];
-};
 
 const getPanelComponentName = (panel: PanelModel): string => {
   const survey = props.question.getSurvey() as SurveyModel;

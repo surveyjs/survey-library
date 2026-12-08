@@ -2,6 +2,7 @@
   <fieldset
     :class="question.getSelectBaseRootCss()"
     ref="root"
+    @keydown="onKeyDown?.($event)"
     :role="question.a11y_input_ariaRole"
     :aria-required="question.a11y_input_ariaRequired"
     :aria-label="question.a11y_input_ariaLabel"
@@ -16,7 +17,7 @@
     <template v-if="question.hasHeadItems">
       <SvComponent
         v-for="item in question.headItems"
-        :key="item.value"
+        :key="item.uniqueId"
         :is="getItemValueComponentName(item)"
         v-bind="getItemValueComponentData(item)"
       ></SvComponent>
@@ -24,7 +25,7 @@
     <template v-if="!question.hasColumns && !question.blockedRow">
       <SvComponent
         v-for="item in question.bodyItems"
-        :key="item.value"
+        :key="item.uniqueId"
         :is="getItemValueComponentName(item)"
         v-bind="getItemValueComponentData(item)"
       ></SvComponent>
@@ -33,7 +34,7 @@
       <template v-if="!question.hasColumns && question.blockedRow">
         <SvComponent
           v-for="item in question.dataChoices"
-          :key="item.value"
+          :key="item.uniqueId"
           :is="getItemValueComponentName(item)"
           v-bind="getItemValueComponentData(item)"
         ></SvComponent>
@@ -52,7 +53,7 @@
         >
           <SvComponent
             v-for="item in column"
-            :key="item.value"
+            :key="item.uniqueId"
             :is="getItemValueComponentName(item)"
             v-bind="getItemValueComponentData(item)"
           ></SvComponent>
@@ -62,23 +63,18 @@
     <template v-if="question.hasFootItems">
       <SvComponent
         v-for="item in question.footItems"
-        :key="item.value"
+        :key="item.uniqueId"
         :is="getItemValueComponentName(item)"
         v-bind="getItemValueComponentData(item)"
       ></SvComponent>
     </template>
-    <SvComponent
-      :is="'survey-other-choice'"
-      v-if="question.renderedValue && question.isOtherSelected"
-      :question="question"
-    />
     <div v-if="question.showClearButtonInContent">
       <input
         type="button"
         :class="question.cssClasses.clearButton"
         v-on:click="
           () => {
-            question.clearValue(true);
+            question.clearValueFromUI();
           }
         "
         :value="question.clearButtonCaption"
@@ -102,6 +98,7 @@ defineOptions({
 const props = defineProps<{
   question: QuestionRadiogroupModel | QuestionCheckboxModel;
   showLegend?: boolean;
+  onKeyDown?: (event: any) => void;
 }>();
 const root = ref(null);
 useQuestion(props, root);

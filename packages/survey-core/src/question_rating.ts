@@ -1,45 +1,137 @@
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { ItemValue } from "./itemvalue";
-import { Question } from "./question";
-import { property, propertyArray, Serializer } from "./jsonobject";
+import { Question, QuestionValueType, getScalarValueType, IVerifyDataContext } from "./question";
+import type { ISelectQuestion } from "./question_baseselect";
+import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
-import { LocalizableString } from "./localizablestring";
+import { ILocalizableOwner, LocalizableString } from "./localizablestring";
 import { settings } from "./settings";
+import { KeySequenceBuffer } from "./utils/key-sequence-buffer";
 import { getLocaleString } from "./surveyStrings";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
-import { Base } from "./base";
-import { updateListCssValues } from "./utils/utils";
+import { toCssClasses } from "./utils/cssClassBuilder";
+import { updateListCssValues } from "./utils/dom-utils";
 import { DropdownListModel } from "./dropdownListModel";
+import { dropdownQuestionMixin } from "./dropdownRenderState";
 import { SurveyModel } from "./survey";
+import { advanceKeyboardHints, IKeyboardHintData } from "./keyboard-hints";
 import { ISurveyImpl } from "./base-interfaces";
 import { IsTouch } from "./utils/devices";
+import { getColorFromProperty } from "./utils/utils";
+import { getRGBaColor } from "./utils/color";
 import { ITheme } from "./themes";
 import { DomDocumentHelper } from "./global_variables_utils";
+import { RendererFactory } from "./rendererFactory";
+import { HashTable } from "./helpers";
+import { Base } from "./base";
 
-export class RenderedRatingItem extends Base {
-  private onStringChangedCallback() {
-    this.text = this.itemValue.text;
+const RGBA_BLACK = "rgba(0, 0, 0, 1)";
+
+function getRGBColor(themeVariables: any, colorName: string, varName: string, rootElement: HTMLElement): number[] | null {
+  let str: string = !!themeVariables && themeVariables[colorName] as any;
+  const fallback = getColorFromProperty(varName, rootElement);
+  if (!str) str = fallback;
+  if (!str) return null;
+
+  let rgbaStr = getRGBaColor(str);
+  if (rgbaStr === RGBA_BLACK && fallback) {
+    const second = getRGBaColor(fallback);
+    if (second) rgbaStr = second;
   }
-  public get value(): number {
-    return this.itemValue.getPropertyValue("value");
+
+  if (!rgbaStr || !rgbaStr.startsWith("rgba")) return null;
+  return rgbaStr.substring(5, rgbaStr.length - 1).split(",").map(c => +(c.trim()));
+}
+interface IRatingItemOwner extends ILocalizableOwner {
+  getItemStyle(item: RatingItem): any;
+  getItemClass(item: RatingItem): string;
+  getDescription(item: RatingItem): LocalizableString;
+  getLocTextForItem(item: RatingItem): LocalizableString;
+}
+
+export class RatingItem extends ItemValue {
+  constructor(value: any, text?: string) {
+    super(value, text);
   }
+
+  public getType(): string {
+    return "ratingitem";
+  }
+  private get ratingOwner(): IRatingItemOwner { return this.locOwner as IRatingItemOwner; }
+
   @property({ defaultValue: "" }) highlight: "none" | "highlighted" | "unhighlighted";
 
-  public get locText(): LocalizableString {
-    return this.locString || this.itemValue.locText;
+  public get style(): any {
+    return this.getPropertyValue("style", undefined, () => this.ratingOwner?.getItemStyle(this));
   }
-  @property({ defaultValue: "" }) text: string;
-  @property() style: any;
-  constructor(public itemValue: ItemValue, private locString: LocalizableString = null) {
-    super();
-    this.locText.onStringChanged.add(this.onStringChangedCallback.bind(this));
-    this.onStringChangedCallback();
+
+  public get className(): string {
+    return this.getPropertyValue("className", undefined, () => this.ratingOwner?.getItemClass(this));
+  }
+
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (["style", "className"].indexOf(name) === -1) {
+      this.resetVisuals();
+    }
+  }
+
+  public resetVisuals(): void {
+    this.resetPropertyValue("style");
+    this.resetPropertyValue("className");
+  }
+
+  public get description(): LocalizableString {
+    return this.ratingOwner?.getDescription(this);
+  }
+
+  public getLocText(): LocalizableString {
+    return this.ratingOwner?.getLocTextForItem(this) || super.getLocText();
   }
 }
 
-class RatingItemValue extends ItemValue {
-  constructor(value: any, text: string, public description: LocalizableString) {
-    super(value, text);
+function isRatingItemEnabled(item: ItemValue): boolean {
+  return !!item && item.isEnabled !== false;
+}
+
+function parseRatingShortcutNumber(val: any): number {
+  const num = parseFloat(val);
+  return isNaN(num) ? NaN : num;
+}
+
+export function ratingDigitShortcutHasPrefix(items: Array<ItemValue>, digit: string): boolean {
+  if (!digit || digit === "0" || !Array.isArray(items)) return false;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (!isRatingItemEnabled(item)) continue;
+    const num = parseRatingShortcutNumber(item.value);
+    if (isNaN(num)) continue;
+    const str = String(num);
+    if (str.length > 1 && str.indexOf(digit) === 0) return true;
   }
+  return false;
+}
+
+export function getRatingItemByDigitShortcut(items: Array<ItemValue>, digits: string): ItemValue {
+  if (!digits || !Array.isArray(items) || items.length === 0) return undefined;
+  const num = parseRatingShortcutNumber(digits);
+  if (!isNaN(num)) {
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const itemNum = parseRatingShortcutNumber(item.value);
+      if (!isNaN(itemNum) && itemNum === num) {
+        return isRatingItemEnabled(item) ? item : undefined;
+      }
+    }
+  }
+  if (digits.length === 1 && digits !== "0") {
+    const index = parseInt(digits, 10) - 1;
+    if (index >= 0 && index < items.length) {
+      const item = items[index];
+      return isRatingItemEnabled(item) ? item : undefined;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -47,62 +139,87 @@ class RatingItemValue extends ItemValue {
  *
  * [View Demo](https://surveyjs.io/form-library/examples/rating-scale/ (linkStyle))
  */
-export class QuestionRatingModel extends Question {
+export class QuestionRatingModel extends dropdownQuestionMixin(Question) implements IRatingItemOwner, ISelectQuestion {
   constructor(name: string) {
     super(name);
 
     this.createItemValues("rateValues");
-    this.createRenderedRateItems();
-    this.createLocalizableString("ratingOptionsCaption", this, false, true);
-    this.registerFunctionOnPropertiesValueChanged(["rateMin", "rateMax",
-      "minRateDescription", "maxRateDescription", "rateStep", "displayRateDescriptionsAsExtremeItems"],
-    () => this.createRenderedRateItems());
-    this.registerFunctionOnPropertiesValueChanged(["rateType"],
-      () => {
-        this.setIconsToRateValues();
-        this.createRenderedRateItems();
-        this.updateRateCount();
-      });
-    this.registerFunctionOnPropertiesValueChanged(["rateValues"],
-      () => {
-        this.setIconsToRateValues();
-        this.createRenderedRateItems();
-      });
-    this.registerSychProperties(["rateValues"],
-      () => {
+  }
+  private resetItemsVisuals() {
+    const items = this.getPropertyValue("visibleChoices");
+    if (Array.isArray(items)) {
+      items.forEach(item => item.resetVisuals());
+    }
+  }
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "rateValues") {
+      this.executeOnSyncPropertiesChanged(() => {
         this.autoGenerate = this.rateValues.length == 0;
         this.setIconsToRateValues();
-        this.createRenderedRateItems();
+        this.resetRenderedItems();
       });
-    this.registerFunctionOnPropertiesValueChanged(["rateColorMode", "scaleColorMode"],
-      () => {
-        this.updateColors((this.survey as SurveyModel).themeVariables);
-      });
-    this.registerFunctionOnPropertiesValueChanged(["displayMode"], () => {
-      this.updateRenderAsBasedOnDisplayMode(true);
-    });
-    this.registerSychProperties(["autoGenerate"],
-      () => {
+    }
+    if (name === "autoGenerate") {
+      this.executeOnSyncPropertiesChanged(() => {
         if (!this.autoGenerate && this.rateValues.length === 0) {
-          this.setPropertyValue("rateValues", this.visibleRateValues);
+          this.setArray("rateValues", this.rateValues, this.visibleRateValues, false, false);
         }
         if (this.autoGenerate) {
           this.rateValues.splice(0, this.rateValues.length);
           this.updateRateMax();
         }
-        this.createRenderedRateItems();
+        this.resetRenderedItems();
       });
-    this.createLocalizableString("minRateDescription", this, true)
-      .onStringChanged.add((sender, options) => {
-        this.hasMinRateDescription = !sender.isEmpty;
+    }
+    if (name === "rateCount") {
+      this.executeOnSyncPropertiesChanged(() => {
+        if (!this.useRateValues()) {
+          this.rateMax = this.rateMin + this.rateStep * (this.rateCount - 1);
+        } else {
+          if (this.rateCount < this.rateValues.length) {
+            if (this.rateCount >= 10 && this.rateType == "smileys") return;
+            this.rateValues.splice(this.rateCount, this.rateValues.length - this.rateCount);
+          } else {
+            for (let i = this.rateValues.length; i < this.rateCount; i++) {
+              this.rateValues.push(new RatingItem(getLocaleString("choices_Item") + (i + 1)));
+            }
+          }
+        }
       });
-    this.createLocalizableString("maxRateDescription", this, true)
-      .onStringChanged.add((sender, options) => {
-        this.hasMaxRateDescription = !sender.isEmpty;
-      });
-
-    this.initPropertyDependencies();
-
+    }
+    const updateRateCountProps = ["rateMin", "rateMax", "rateStep", "rateValues"];
+    if (updateRateCountProps.indexOf(name) > -1) {
+      this.executeOnSyncPropertiesChanged(() => this.updateRateCount());
+    }
+    const resetItemsVisualProps = ["cssClassesValue", "isReadOnly", "isVisible", "errors", "value"];
+    if (resetItemsVisualProps.indexOf(name) > -1) {
+      this.resetItemsVisuals();
+    }
+    const resetReadOnlyTextProps = ["value", "renderAs", "placeholder", "choices", "visibleChoices"];
+    if (resetReadOnlyTextProps.indexOf(name) > -1) {
+      this.resetReadOnlyText();
+    }
+    // The extreme items show a description only while it renders text (hasMin/MaxRateDescription)
+    const resetItemsProps = (["rateMin", "rateMax",
+      "minRateDescription", "maxRateDescription", "hasMinRateDescription", "hasMaxRateDescription",
+      "rateStep", "displayRateDescriptionsAsExtremeItems",
+      "rateType", "rateValues"]);
+    if (resetItemsProps.indexOf(name) > -1) {
+      if (name === "rateType" || name === "rateValues") {
+        this.setIconsToRateValues();
+      }
+      this.resetRenderedItems();
+      if (name === "rateType") {
+        this.updateRateCount();
+      }
+    }
+    if (name === "rateColorMode" || name === "scaleColorMode") {
+      this.updateColors((this.survey as SurveyModel).themeVariables);
+    }
+    if (name === "displayMode") {
+      this.updateRenderAsBasedOnDisplayMode(false);
+    }
   }
   private setIconsToRateValues() {
     if (this.rateType == "smileys") {
@@ -110,6 +227,11 @@ export class QuestionRatingModel extends Question {
     }
   }
 
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
+    this.resetReadOnlyText();
+    this.dropdownListModelValue?.locStrsChanged(changes);
+  }
   endLoadingFromJson() {
     super.endLoadingFromJson();
     if (this.jsonObj.rateMin !== undefined && this.jsonObj.rateCount !== undefined && this.jsonObj.rateMax === undefined) {
@@ -118,22 +240,13 @@ export class QuestionRatingModel extends Question {
     if (this.jsonObj.rateMax !== undefined && this.jsonObj.rateCount !== undefined && this.jsonObj.rateMin === undefined) {
       this.updateRateMin();
     }
-    if (this.jsonObj.autoGenerate === undefined && this.jsonObj.rateValues !== undefined) this.autoGenerate = !this.jsonObj.rateValues.length;
+    if (this.jsonObj.autoGenerate === undefined && this.jsonObj.rateValues !== undefined)this.autoGenerate = !this.jsonObj.rateValues.length;
+    if (this.autoGenerate && this.rateMin > this.rateMax) {
+      // JSON can contain rateMin > rateMax (onSettingValue is skipped on loading). Collapse the scale to a single rate value.
+      this.setPropertyValueDirectly("rateMin", this.rateMax);
+    }
     this.updateRateCount();
     this.setIconsToRateValues();
-    this.createRenderedRateItems();
-  }
-
-  private _syncPropertiesChanging: boolean = false;
-  private registerSychProperties(names: Array<string>, func: any) {
-    this.registerFunctionOnPropertiesValueChanged(names,
-      () => {
-        if (!this._syncPropertiesChanging) {
-          this._syncPropertiesChanging = true;
-          func();
-          this._syncPropertiesChanging = false;
-        }
-      });
   }
   private useRateValues() {
     return !!this.rateValues.length && !this.autoGenerate;
@@ -148,36 +261,14 @@ export class QuestionRatingModel extends Question {
     let newCount = 0;
     if (this.useRateValues()) {
       newCount = this.rateValues.length;
-    }
-    else {
+    } else {
       newCount = Math.trunc((this.rateMax - this.rateMin) / (this.rateStep || 1)) + 1;
     }
-    if (newCount > 10 && this.rateDisplayMode == "smileys") {
+    if (newCount > 10 && this.rateType == "smileys") {
       newCount = 10;
     }
     this.rateCount = newCount;
-    if (this.rateValues.length > newCount) this.rateValues.splice(newCount, this.rateValues.length - newCount);
-  }
-  initPropertyDependencies() {
-    this.registerSychProperties(["rateCount"],
-      () => {
-        if (!this.useRateValues()) {
-          this.rateMax = this.rateMin + this.rateStep * (this.rateCount - 1);
-        } else {
-          if (this.rateCount < this.rateValues.length) {
-            if (this.rateCount >= 10 && this.rateDisplayMode == "smileys") return;
-            this.rateValues.splice(this.rateCount, this.rateValues.length - this.rateCount);
-          } else {
-            for (let i = this.rateValues.length; i < this.rateCount; i++) {
-              this.rateValues.push(new ItemValue(getLocaleString("choices_Item") + (i + 1)));
-            }
-          }
-        }
-      });
-    this.registerSychProperties(["rateMin", "rateMax", "rateStep", "rateValues"],
-      () => {
-        this.updateRateCount();
-      });
+    if (this.rateValues.length > newCount)this.rateValues.splice(newCount, this.rateValues.length - newCount);
   }
 
   @property({ defaultValue: false }) inputHasValue: boolean;
@@ -199,7 +290,7 @@ export class QuestionRatingModel extends Question {
    * ```js
    * {
    *   "value": any, // A value to be saved in survey results
-   *   "text": String, // A display text. This property supports Markdown. When `text` is undefined, `value` is used.
+   *   "text": string, // A display text. This property supports Markdown. When `text` is undefined, `value` is used.
    *   "customProperty": any // Any property that you find useful.
    * }
    * ```
@@ -214,12 +305,11 @@ export class QuestionRatingModel extends Question {
    *
    * [View Demo](https://surveyjs.io/form-library/examples/rating-scale/ (linkStyle))
    */
-  public get rateValues(): Array<any> {
-    return this.getPropertyValue("rateValues");
-  }
-  public set rateValues(val: Array<any>) {
-    this.setPropertyValue("rateValues", val);
-    this.createRenderedRateItems();
+  @property() rateValues: Array<any>;
+  public selectItem(item: ItemValue): void {
+    if (!this.isReadOnly && !!item) {
+      this.value = item.value;
+    }
   }
   /**
    * Specifies the first rate value in the generated sequence of rate values. Applies if the [`rateValues`](https://surveyjs.io/form-library/documentation/api-reference/rating-scale-question-model#rateValues) array is empty.
@@ -231,12 +321,7 @@ export class QuestionRatingModel extends Question {
    * @see rateStep
    * @see rateCount
    */
-  public get rateMin(): number {
-    return this.getPropertyValue("rateMin");
-  }
-  public set rateMin(val: number) {
-    this.setPropertyValue("rateMin", val);
-  }
+  @property() rateMin: number;
   /**
    * Specifies the last rate value in the generated sequence of rate values. Applies if the [`rateValues`](https://surveyjs.io/form-library/documentation/api-reference/rating-scale-question-model#rateValues) array is empty.
    *
@@ -247,12 +332,7 @@ export class QuestionRatingModel extends Question {
    * @see rateStep
    * @see rateCount
    */
-  public get rateMax(): number {
-    return this.getPropertyValue("rateMax");
-  }
-  public set rateMax(val: number) {
-    this.setPropertyValue("rateMax", val);
-  }
+  @property() rateMax: number;
   /**
    * Specifies a step with which to generate rate values. Applies if the [`rateValues`](https://surveyjs.io/form-library/documentation/api-reference/rating-scale-question-model#rateValues) array is empty.
    *
@@ -263,12 +343,7 @@ export class QuestionRatingModel extends Question {
    * @see rateMax
    * @see rateCount
    */
-  public get rateStep(): number {
-    return this.getPropertyValue("rateStep");
-  }
-  public set rateStep(val: number) {
-    this.setPropertyValue("rateStep", val);
-  }
+  @property() rateStep: number;
   /**
    * Specifies the number of rate values you want to generate. Applies if the [`rateValues`](https://surveyjs.io/form-library/documentation/api-reference/rating-scale-question-model#rateValues) array is empty.
    *
@@ -293,99 +368,147 @@ export class QuestionRatingModel extends Question {
     if (!DomDocumentHelper.isAvailable()) return;
     if (QuestionRatingModel.colorsCalculated) return;
 
-    function getColorFromProperty(varName: string) {
-      const style = getComputedStyle(DomDocumentHelper.getDocumentElement());
-      return style.getPropertyValue && style.getPropertyValue(varName);
-    }
-    function getRGBColor(colorName: string, varName: string) {
-      let str: string = !!themeVariables && themeVariables[colorName] as any;
-      if (!str) str = getColorFromProperty(varName);
-      if (!str) return null;
-      const canvasElement = DomDocumentHelper.createElement("canvas") as HTMLCanvasElement;
-      if (!canvasElement) return null;
-      var ctx = canvasElement.getContext("2d");
-      ctx.fillStyle = str;
-
-      if (ctx.fillStyle == "#000000") {
-        ctx.fillStyle = getColorFromProperty(varName);
-      }
-      const newStr = ctx.fillStyle;
-
-      if (newStr.startsWith("rgba")) {
-        return newStr.substring(5, newStr.length - 1).split(",").map(c => +(c.trim()));
-      }
-      var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(newStr);
-      return result ? [
-        parseInt(result[1], 16),
-        parseInt(result[2], 16),
-        parseInt(result[3], 16),
-        1
-      ] : null;
-    }
-
-    QuestionRatingModel.badColor = getRGBColor("--sjs-special-red", "--sd-rating-bad-color");
-    QuestionRatingModel.normalColor = getRGBColor("--sjs-special-yellow", "--sd-rating-normal-color");
-    QuestionRatingModel.goodColor = getRGBColor("--sjs-special-green", "--sd-rating-good-color");
-    QuestionRatingModel.badColorLight = getRGBColor("--sjs-special-red-light", "--sd-rating-bad-color-light");
-    QuestionRatingModel.normalColorLight = getRGBColor("--sjs-special-yellow-light", "--sd-rating-normal-color-light");
-    QuestionRatingModel.goodColorLight = getRGBColor("--sjs-special-green-light", "--sd-rating-good-color-light");
+    QuestionRatingModel.badColor = getRGBColor(themeVariables, "--sjs2-color-bg-alert-primary", "--sd-rating-bad-color", this.contentElement);
+    QuestionRatingModel.normalColor = getRGBColor(themeVariables, "--sjs2-color-bg-warning-primary", "--sd-rating-normal-color", this.contentElement);
+    QuestionRatingModel.goodColor = getRGBColor(themeVariables, "--sjs2-color-bg-positive-primary", "--sd-rating-good-color", this.contentElement);
+    QuestionRatingModel.badColorLight = getRGBColor(themeVariables, "--sjs2-color-bg-alert-secondary", "--sd-rating-bad-color-light", this.contentElement);
+    QuestionRatingModel.normalColorLight = getRGBColor(themeVariables, "--sjs2-color-bg-warning-secondary", "--sd-rating-normal-color-light", this.contentElement);
+    QuestionRatingModel.goodColorLight = getRGBColor(themeVariables, "--sjs2-color-bg-positive-secondary", "--sd-rating-good-color-light", this.contentElement);
 
     this.colorsCalculated = true;
+    this.resetRenderedItems();
   }
 
   protected getDisplayValueCore(keysAsText: boolean, value: any): any {
-    if(!this.useRateValues) return super.getDisplayValueCore(keysAsText, value);
+    if (!this.useRateValues) return super.getDisplayValueCore(keysAsText, value);
     var res = ItemValue.getTextOrHtmlByValue(this.visibleRateValues, value);
     return !!res ? res : value;
   }
-  get visibleRateValues(): ItemValue[] {
-    return this.renderedRateItems.map(i => i.itemValue);
+  get visibleRateValues(): RatingItem[] {
+    return this.visibleChoices;
   }
-  protected supportEmptyValidation(): boolean { return this.renderAs === "dropdown"; }
-  public itemValuePropertyChanged(
-    item: ItemValue,
-    name: string,
-    oldValue: any,
-    newValue: any
-  ) {
-    if (!this.useRateValues() && newValue !== undefined) this.autoGenerate = false;
+  public isSelectQuestion(): boolean {
+    return true;
+  }
+  public getValueChoices(): Array<ItemValue> {
+    return this.visibleRateValues;
+  }
+  public get hasUnknownChoices(): boolean {
+    return false;
+  }
+  public isOtherItem(item: ItemValue): boolean {
+    return false;
+  }
+  public isNoneItem(item: ItemValue): boolean {
+    return false;
+  }
+  public getValueType(): QuestionValueType {
+    // The generated items are numbers; only authored rateValues can carry another type.
+    const items = this.visibleRateValues;
+    return items.length > 0 ? getScalarValueType(items[0].value) : "number";
+  }
+  protected supportEmptyValidation(): boolean { return this.isDropdown; }
+  private get isDropdown(): boolean { return this.renderAs === "dropdown"; }
+  public itemValuePropertyChanged(item: ItemValue, name: string, oldValue: any, newValue: any): void {
+    const reactedProps = ["value", "text", "icon", "visibleIf", "enableIf"];
+    if (!this.useRateValues() && reactedProps.indexOf(name) >= 0) {
+      this.autoGenerate = false;
+    }
     super.itemValuePropertyChanged(item, name, oldValue, newValue);
   }
-  private createRenderedRateItems() {
-    let rateValues = [];
-    if (this.useRateValues()) {
-      rateValues = this.rateValues;
-    }
-    else {
-      rateValues = this.createRateValues();
-    }
 
-    if (this.autoGenerate) {
-      this.rateMax = rateValues[rateValues.length - 1].value;
-    }
-    if (this.rateType == "smileys" && rateValues.length > 10) rateValues = rateValues.slice(0, 10);
-
-    this.visibleChoicesValue = rateValues.map((i, idx) => this.getRatingItemValue(i, idx));
-    this.renderedRateItems = rateValues.map((v, i) => {
-      let renderedItem = null;
-      if (this.displayRateDescriptionsAsExtremeItems) {
-        if (i == 0) renderedItem = new RenderedRatingItem(v, this.minRateDescription && this.locMinRateDescription || v.locText);
-        if (i == rateValues.length - 1) renderedItem = new RenderedRatingItem(v, this.maxRateDescription && this.locMaxRateDescription || v.locText);
-      }
-      if (!renderedItem) renderedItem = new RenderedRatingItem(v);
-      return renderedItem;
-    });
+  protected runConditionCore(properties: HashTable<any>): void {
+    super.runConditionCore(properties);
+    this.runRateItesmCondition(properties);
   }
-  @propertyArray() renderedRateItems: Array<RenderedRatingItem>;
+  protected runRateItesmCondition(properties: HashTable<any>): void {
+    if (!this.useRateValues()) return;
+    let isChanged = false;
+    if (this.survey?.areInvisibleElementsShowing) {
+      this.rateValues.forEach(item => {
+        isChanged = isChanged || !item.isVisible;
+        item.setIsVisible(item, true);
+      });
+    } else {
+      isChanged = ItemValue.runConditionsForItems(this.rateValues, undefined, undefined, properties, true);
+    }
+    if (isChanged) {
+      this.resetRenderedItems();
+      if (!this.isEmpty() && !this.isReadOnly) {
+        const item = ItemValue.getItemByValue(this.rateValues, this.value);
+        if (item && !item.isVisible) {
+          this.clearValue();
+        }
+      }
+    }
+  }
+  private getRateValuesCore(): Array<RatingItem> {
+    const values = !this.useRateValues() ? this.createRateValues() : this.rateValues;
+    const items = new Array<RatingItem>();
+    values.forEach(item => {
+      if (item.isVisible) {
+        items.push(item);
+      }
+    });
+    return items;
+  }
+  private calculateRateValues(): Array<RatingItem> {
+    let rateValues = this.getRateValuesCore();
+    if (this.rateType == "smileys" && rateValues.length > 10) rateValues = rateValues.slice(0, 10);
+    return rateValues;
+  }
+
+  public getDescription(e: RatingItem): LocalizableString {
+    if (this.isLoadingFromJson || !this.isDropdown) return undefined;
+    return this.getExtremeDescription(e);
+  }
+
+  private getExtremeDescription(e: RatingItem): LocalizableString {
+    const rateValues = this.visibleChoices;
+    const idx = rateValues.indexOf(e);
+    // A description that renders no text falls back to the rate value
+    if (idx == 0) return this.hasMinRateDescription ? this.locMinRateDescription : undefined;
+    if (idx == rateValues.length - 1) return this.hasMaxRateDescription ? this.locMaxRateDescription : undefined;
+    return undefined;
+  }
+
+  public getLocTextForItem(e: RatingItem): LocalizableString {
+    if (this.isLoadingFromJson || this.isDropdown || !this.displayRateDescriptionsAsExtremeItems) return undefined;
+    return this.getExtremeDescription(e);
+  }
+
+  private resetRenderedItems() {
+    if (this.autoGenerate) {
+      const rateValues = this.createRateValues();
+      if (rateValues.length > 0) {
+        this.rateMax = rateValues[rateValues.length - 1].value;
+      }
+    }
+    this.resetPropertyValue("visibleChoices");
+  }
+
+  /**
+   * @deprecated Use `visibleChoices` instead.
+   * @hidden
+   */
+  public get renderedRateItems(): RatingItem[] {
+    return this.visibleChoices;
+  }
+  public get visibleChoices(): RatingItem[] {
+    return this.getPropertyValue("visibleChoices", undefined, () => this.calculateRateValues());
+  }
+  protected updateVisibleChoices(): void {
+    this.resetRenderedItems();
+  }
 
   private createRateValues() {
     var res = [];
     var value = this.rateMin;
     var step = this.rateStep;
-    while (value <= this.rateMax &&
+    while(value <= this.rateMax &&
       res.length < settings.ratingMaximumRateValueCount) {
 
-      let item = new ItemValue(value);
+      let item = new RatingItem(value, "");
       item.locOwner = this;
       item.ownerPropertyName = "rateValues";
       res.push(item);
@@ -393,27 +516,12 @@ export class QuestionRatingModel extends Question {
     }
     return res;
   }
-  private getRatingItemValue(item: ItemValue, index: number) {
-    if (!item) return null;
-    const value = item.value;
-    let description: LocalizableString;
-    if (value === this.rateMin) {
-      description = this.minRateDescription && this.locMinRateDescription;
-    }
-    if (value === this.rateMax || index === settings.ratingMaximumRateValueCount) {
-      description = this.maxRateDescription && this.locMaxRateDescription;
-    }
-    let newItem = new RatingItemValue(value, item.text, description);
-    newItem.locOwner = item.locOwner;
-    newItem.ownerPropertyName = item.ownerPropertyName;
-    return newItem;
-  }
 
   private correctValue(value: number, step: number): number {
     if (!value) return value;
     if (Math.round(value) == value) return value;
     var fr = 0;
-    while (Math.round(step) != step) {
+    while(Math.round(step) != step) {
       step *= 10;
       fr++;
     }
@@ -422,24 +530,159 @@ export class QuestionRatingModel extends Question {
   public getType(): string {
     return "rating";
   }
+  public supportsKeyboardHints(): boolean {
+    return this.displayMode !== "dropdown";
+  }
+  protected getKeyboardHintsCore(): IKeyboardHintData[] {
+    return this.isDropdown ? [] : advanceKeyboardHints(this);
+  }
+  protected getAllChildren(): Base[] {
+    return [
+      ...super.getAllChildren(),
+      ...this.rateValues
+    ];
+  }
+
+  protected getItemValueType() {
+    return "ratingitem";
+  }
   protected getFirstInputElementId(): string {
     return this.inputId + "_0";
   }
   public getInputId(index: number): string {
     return this.inputId + "_" + index;
   }
-  public get questionName() {
-    return this.name + "_" + this.id;
-  }
+  private isEnterKey: boolean;
+  private digitKeys: KeySequenceBuffer = new KeySequenceBuffer();
   supportAutoAdvance(): boolean {
-    return this.isMouseDown === true || this.renderAs === "dropdown";
+    return this.isMouseDown === true || this.isDropdown || this.isEnterKey === true;
+  }
+  public onKeyDown(event: any): void {
+    const digit = this.getDigitFromEvent(event);
+    if (digit !== undefined) {
+      this.handleDigitShortcut(digit, event);
+      return;
+    }
+    this.resetDigitShortcut();
+    if (event.key !== "Enter" && event.keyCode !== 13) return;
+    if (this.isReadOnlyAttr || this.isDesignMode) return;
+    const raw = event.target?.value;
+    if (raw === undefined || raw === null || raw === "") return;
+    event.preventDefault();
+    this.commitRatingValue(raw);
+  }
+  private getDigitFromEvent(event: any): string {
+    if (!event || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return undefined;
+    if (event.keyCode === 229 || event.isComposing) return undefined;
+    const key = event.key;
+    if (typeof key === "string" && key.length === 1 && key >= "0" && key <= "9") return key;
+    return undefined;
+  }
+  private isDigitShortcutTargetBlocked(target: any): boolean {
+    if (!target) return false;
+    const tag = (target.tagName || target.nodeName || "").toString().toLowerCase();
+    if (tag === "textarea" || tag === "select") return true;
+    if (tag === "input") {
+      const type = (target.type || "text").toString().toLowerCase();
+      if (type === "radio" || type === "checkbox" || type === "button" || type === "submit" || type === "reset" || type === "hidden") {
+        return false;
+      }
+      return true;
+    }
+    if (target.isContentEditable) return true;
+    return false;
+  }
+  private canHandleDigitShortcut(event: any): boolean {
+    if (this.isReadOnlyAttr || this.isDesignMode || this.isDropdown) return false;
+    if (this.dropdownListModelValue?.popupModel?.isVisible) return false;
+    if (this.visibleChoices.length === 0) return false;
+    if (this.isDigitShortcutTargetBlocked(event?.target)) return false;
+    const target = event?.target;
+    if (this.contentElement && target && target.nodeType && typeof this.contentElement.contains === "function" && !this.contentElement.contains(target)) {
+      return false;
+    }
+    return true;
+  }
+  private handleDigitShortcut(digit: string, event: any): void {
+    if (!this.canHandleDigitShortcut(event)) {
+      this.resetDigitShortcut();
+      return;
+    }
+    const items = this.visibleChoices;
+    if (this.digitKeys.text) {
+      const digits = this.digitKeys.append(digit);
+      this.digitKeys.reset();
+      const twoDigitItem = getRatingItemByDigitShortcut(items, digits);
+      if (twoDigitItem) {
+        this.applyDigitShortcut(twoDigitItem, event);
+        return;
+      }
+      const firstItem = getRatingItemByDigitShortcut(items, digits.charAt(0));
+      if (firstItem) {
+        this.applyDigitShortcut(firstItem, event);
+      }
+      return;
+    }
+    if (ratingDigitShortcutHasPrefix(items, digit)) {
+      this.digitKeys.append(digit);
+      this.digitKeys.waitAndApply((pending) => {
+        if (this.isDisposed || !pending) return;
+        const item = getRatingItemByDigitShortcut(this.visibleChoices, pending);
+        if (item) {
+          this.applyDigitShortcut(item);
+        }
+      }, settings.keyboardInputTimeout);
+      return;
+    }
+    const item = getRatingItemByDigitShortcut(items, digit);
+    if (!item) return;
+    this.applyDigitShortcut(item, event);
+  }
+  private applyDigitShortcut(item: ItemValue, event?: any): void {
+    if (event) {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+    }
+    this.commitRatingValue(item.value);
+    this.focusRateItem(item);
+  }
+  private commitRatingValue(val: any): void {
+    this.isEnterKey = true;
+    const prevValue = this.value;
+    this.value = val;
+    if (prevValue === this.value && !this.isEmpty()) {
+      const survey = this.survey as SurveyModel;
+      survey?.tryGoNextPageAutomatic(this.getValueName());
+    }
+    this.isEnterKey = false;
+  }
+  private focusRateItem(item: ItemValue): void {
+    const index = this.visibleChoices.indexOf(item as RatingItem);
+    if (index < 0) return;
+    const id = this.getInputId(index);
+    const selector = "#" + (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id);
+    const roots = [this.contentElement, this.getWrapperElement(), (this.survey as SurveyModel)?.rootElement];
+    let el: HTMLElement = undefined;
+    for (let i = 0; i < roots.length; i++) {
+      const root = roots[i];
+      if (root && typeof root.querySelector === "function") {
+        el = root.querySelector(selector);
+        if (el) break;
+      }
+    }
+    if (el && typeof el.focus === "function") {
+      el.focus({ preventScroll: true });
+    }
+  }
+  private resetDigitShortcut(): void {
+    this.digitKeys.reset();
   }
   public supportOther(): boolean {
     return false;
   }
   protected getPlainDataCalculatedValue(propName: string): any {
     const res = super.getPlainDataCalculatedValue(propName);
-    if(res !== undefined || !this.useRateValues || this.isEmpty()) return res;
+    if (res !== undefined || !this.useRateValues || this.isEmpty()) return res;
     const item = <any>ItemValue.getItemByValue(this.visibleRateValues, this.value);
     return item ? item[propName] : undefined;
   }
@@ -450,15 +693,7 @@ export class QuestionRatingModel extends Question {
    * @see rateValues
    * @see rateMin
    */
-  public get minRateDescription(): string {
-    return this.getLocalizableStringText("minRateDescription");
-  }
-  public set minRateDescription(val: string) {
-    this.setLocalizableStringText("minRateDescription", val);
-  }
-  get locMinRateDescription(): LocalizableString {
-    return this.getLocalizableString("minRateDescription");
-  }
+  @property({ localizable: { markdown: true } }) minRateDescription: string;
   /**
    * Specifies a description for the maximum (last) rate value.
    * @see rateDescriptionLocation
@@ -466,22 +701,44 @@ export class QuestionRatingModel extends Question {
    * @see rateValues
    * @see rateMax
    */
-  public get maxRateDescription(): string {
-    return this.getLocalizableStringText("maxRateDescription");
+  @property({ localizable: { markdown: true } }) maxRateDescription: string;
+  public get hasMinRateDescription(): boolean {
+    return this.getPropertyValue("hasMinRateDescription", undefined, () => this.calcHasMinRateDescription());
   }
-  public set maxRateDescription(val: string) {
-    this.setLocalizableStringText("maxRateDescription", val);
+  public get hasMaxRateDescription(): boolean {
+    return this.getPropertyValue("hasMaxRateDescription", undefined, () => this.calcHasMaxRateDescription());
   }
-  get locMaxRateDescription(): LocalizableString {
-    return this.getLocalizableString("maxRateDescription");
+  // The rendered text at runtime: dynamic text that resolves to an empty string shows no description.
+  // A designer edits the text itself, so there the text counts.
+  private calcHasMinRateDescription(): boolean {
+    return this.isDesignMode ? !!this.minRateDescription : !!this.locMinRateDescription.renderedHtml;
   }
-  @property({ defaultValue: false }) hasMinRateDescription: boolean;
-  @property({ defaultValue: false }) hasMaxRateDescription: boolean;
-
+  private calcHasMaxRateDescription(): boolean {
+    return this.isDesignMode ? !!this.maxRateDescription : !!this.locMaxRateDescription.renderedHtml;
+  }
+  private resetRateDescriptionFlags(): void {
+    this.resetPropertyValue("hasMinRateDescription");
+    this.resetPropertyValue("hasMaxRateDescription");
+  }
+  protected onLocalizableStringRenderedTextChanged(name: string): void {
+    super.onLocalizableStringRenderedTextChanged(name);
+    if (name === "minRateDescription") {
+      this.refreshLazyPropertyValue("hasMinRateDescription", () => this.calcHasMinRateDescription());
+    }
+    if (name === "maxRateDescription") {
+      this.refreshLazyPropertyValue("hasMaxRateDescription", () => this.calcHasMaxRateDescription());
+    }
+  }
+  public localeChanged(): void {
+    super.localeChanged();
+    this.resetRateDescriptionFlags();
+  }
   get hasMinLabel(): boolean {
+    if (this.isCompactIconView) return false;
     return !this.displayRateDescriptionsAsExtremeItems && !!this.hasMinRateDescription;
   }
   get hasMaxLabel(): boolean {
+    if (this.isCompactIconView) return false;
     return !this.displayRateDescriptionsAsExtremeItems && !!this.hasMaxRateDescription;
   }
 
@@ -514,20 +771,20 @@ export class QuestionRatingModel extends Question {
   */
   @property() displayMode: "dropdown" | "buttons" | "auto";
   private updateRenderAsBasedOnDisplayMode(isOnChange?: boolean): void {
-    if(this.isDesignMode) {
-      if(isOnChange || this.renderAs === "dropdown") {
+    if (this.isDesignMode) {
+      if (isOnChange || this.isDropdown) {
         this.renderAs = "default";
       }
     } else {
-      if(isOnChange || this.displayMode !== "auto") {
-        this.renderAs = this.displayMode === "dropdown" ? "dropdown": "default";
+      if (isOnChange || this.displayMode !== "auto") {
+        this.renderAs = this.displayMode === "dropdown" ? "dropdown" : "default";
       }
     }
   }
   public onSurveyLoad(): void {
     super.onSurveyLoad();
-    if(this.renderAs === "dropdown" && this.displayMode === "auto") {
-      this.displayMode = this.renderAs;
+    if (this.isDropdown && this.displayMode === "auto") {
+      this.displayMode = "dropdown";
     } else {
       this.updateRenderAsBasedOnDisplayMode();
     }
@@ -597,7 +854,7 @@ export class QuestionRatingModel extends Question {
     return this.rateType == "smileys";
   }
   getDefaultItemComponent(): string {
-    if (this.renderAs == "dropdown") return "sv-rating-dropdown-item";
+    if (this.isDropdown) return "sv-rating-dropdown-item";
     if (this.isStar) return "sv-rating-item-star";
     if (this.isSmiley) return "sv-rating-item-smiley";
     return "sv-rating-item";
@@ -605,70 +862,96 @@ export class QuestionRatingModel extends Question {
   /**
    * The name of a component used to render items.
    */
-  public get itemComponent(): string {
-    return this.getPropertyValue("itemComponent", this.getDefaultItemComponent());
-  }
-  public set itemComponent(value: string) {
-    this.setPropertyValue("itemComponent", value);
-  }
+  @property({ getDefaultValue: (obj: QuestionRatingModel) => obj.getDefaultItemComponent() }) itemComponent: string;
 
   protected valueToData(val: any): any {
+    // A rating the respondent cleared with keepEmptyValues on holds null, which is not a number
+    if (val === null && this.isKeepingEmptyValues()) return val;
     if (this.useRateValues()) {
-      var item = ItemValue.getItemByValue(this.rateValues, val);
+      var item = ItemValue.getItemByValue(this.visibleChoices, val);
       return !!item ? item.value : val;
     }
     return !isNaN(val) ? parseFloat(val) : val;
   }
+  protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {
+    if (!super.verifyValueCore(val, context)) return false;
+    // keepIncorrectValues is not read here: clearIncorrectValues() folds it into reportInvalidChoiceValues: false
+    // and setData() ignores it.
+    if (!context.checks.reportInvalidChoiceValues) return true;
+    if (!ItemValue.getItemByValue(this.visibleRateValues, val)) {
+      context.addIssue("invalidChoiceValue", undefined, val, this);
+    }
+    return true;
+  }
   public setValueFromClick(value: any) {
-    if (this.isReadOnlyAttr) return;
+    this.resetDigitShortcut();
+    if (this.isReadOnlyAttr || this.isEnterKey) return;
     if (this.value === ((typeof (this.value) === "string") ? value : parseFloat(value))) {
-      this.clearValue(true);
+      this.clearValueByRespondent(true, false);
     } else {
       this.value = value;
     }
-    for (let i: number = 0; i < this.renderedRateItems.length; i++) {
-      this.renderedRateItems[i].highlight = "none";
+    for (let i: number = 0; i < this.visibleChoices.length; i++) {
+      this.visibleChoices[i].highlight = "none";
     }
   }
-  public onItemMouseIn(item: RenderedRatingItem) {
+  public onItemMouseIn(item: RatingItem) {
     if (IsTouch) return;
-    if (this.isReadOnly || !item.itemValue.isEnabled || this.isDesignMode) return;
+    if (this.isReadOnly || !item.isEnabled || this.isDesignMode) return;
     let high = true;
-    let selected = this.value != null;
+    let selected = !this.isEmpty();
     if (this.rateType !== "stars") {
       item.highlight = "highlighted";
       return;
     }
-    for (let i: number = 0; i < this.renderedRateItems.length; i++) {
-      this.renderedRateItems[i].highlight = high && !selected && "highlighted" || !high && selected && "unhighlighted" || "none";
-      if (this.renderedRateItems[i] == item) high = false;
-      if (this.renderedRateItems[i].itemValue.value == this.value) selected = false;
+    for (let i: number = 0; i < this.visibleChoices.length; i++) {
+      this.visibleChoices[i].highlight = high && !selected && "highlighted" || !high && selected && "unhighlighted" || "none";
+      if (this.visibleChoices[i] == item) high = false;
+      if (this.visibleChoices[i].value == this.value) selected = false;
     }
   }
-  public onItemMouseOut(item: RenderedRatingItem) {
+  public onItemMouseOut(item: RatingItem) {
     if (IsTouch) return;
-    this.renderedRateItems.forEach(item => item.highlight = "none");
+    this.visibleChoices.forEach(item => item.highlight = "none");
+    this.resetItemsVisuals();
   }
 
+  // Stars and smileys in view mode stay icons, at the same small size matrices use.
+  private get isCompactIconView(): boolean {
+    return this.isViewMode && (this.isStar || this.isSmiley);
+  }
+  // Those icons are display-only: their radios must stay out of the tab order.
+  public get itemTabIndex(): number | undefined {
+    return this.isCompactIconView ? -1 : undefined;
+  }
+  protected get supportsQuestionView(): boolean {
+    return !this.isCompactIconView;
+  }
+  public getComponentName(): string {
+    if (this.isCompactIconView) {
+      return RendererFactory.Instance.getRenderer(this.getType(), "default");
+    }
+    return super.getComponentName();
+  }
   public get itemSmallMode() {
+    if (this.isSingleInputActive) return false;
+    if (this.isCompactIconView) return true;
     return this.inMatrixMode && settings.matrix.rateSize == "small";
   }
 
   public get ratingRootCss(): string {
-    const baseClassModifier = ((this.displayMode == "buttons" || (!!this.survey && this.survey.isDesignMode)) && this.cssClasses.rootWrappable) ?
-      this.cssClasses.rootWrappable : "";
-    let rootClassModifier = "";
-    if(this.hasMaxLabel || this.hasMinLabel) {
-      if (this.rateDescriptionLocation == "top") rootClassModifier = this.cssClasses.rootLabelsTop;
-      if (this.rateDescriptionLocation == "bottom") rootClassModifier = this.cssClasses.rootLabelsBottom;
-      if (this.rateDescriptionLocation == "topBottom") rootClassModifier = this.cssClasses.rootLabelsDiagonal;
-    }
-    return new CssClassBuilder()
-      .append(this.cssClasses.root)
-      .append(baseClassModifier)
-      .append(rootClassModifier)
-      .append(this.cssClasses.itemSmall, this.itemSmallMode && this.rateType != "labels")
-      .toString();
+    const hasLabel = this.hasMaxLabel || this.hasMinLabel;
+    const isWrappable = this.displayMode == "buttons" || (!!this.survey && this.survey.isDesignMode) ||
+      (this.displayMode == "auto" && !this.supportResponsiveness());
+    return toCssClasses(
+      this.cssClasses.root,
+      isWrappable && this.cssClasses.rootWrappable,
+      hasLabel && this.rateDescriptionLocation == "top" && this.cssClasses.rootLabelsTop,
+      hasLabel && this.rateDescriptionLocation == "bottom" && this.cssClasses.rootLabelsBottom,
+      hasLabel && this.rateDescriptionLocation == "topBottom" && this.cssClasses.rootLabelsDiagonal,
+      this.itemSmallMode && this.rateType != "labels" && this.cssClasses.itemSmall,
+      this.isCompactIconView && this.cssClasses.rootView
+    );
   }
 
   public get itemStarIcon(): string {
@@ -695,8 +978,12 @@ export class QuestionRatingModel extends Question {
     return "icon-" + this.getItemSmiley(item);
   }
 
-  public getItemClassByText(item: ItemValue, text: string) {
-    return this.getItemClass(item);
+  public afterRenderQuestionElement(el: HTMLElement): void {
+    super.afterRenderQuestionElement(el);
+    if (this.renderAs !== "dropdown") {
+      this.colorsCalculated = false;
+      this.updateColors((this.survey as SurveyModel).themeVariables);
+    }
   }
 
   private getRenderedItemColor(index: number, light: boolean): string {
@@ -712,24 +999,25 @@ export class QuestionRatingModel extends Question {
     }
     if (!startColor || !endColor) return null;
     const curColor = [0, 0, 0, 0];
+    const ratio = normalIndex > 0 ? index / normalIndex : 0;
     for (let i = 0; i < 4; i++) {
-      curColor[i] = startColor[i] + (endColor[i] - startColor[i]) * index / normalIndex;
+      curColor[i] = startColor[i] + (endColor[i] - startColor[i]) * ratio;
       if (i < 3) curColor[i] = Math.trunc(curColor[i]);
     }
     return "rgba(" + curColor[0] + ", " + curColor[1] + ", " + curColor[2] + ", " + curColor[3] + ")";
   }
 
-  public getItemStyle(item: ItemValue, highlight: "none" | "highlighted" | "unhighlighted" = "none") {
+  public getItemStyle(item: RatingItem) {
     if (this.scaleColorMode === "monochrome" && this.rateColorMode == "default" ||
       this.isPreviewStyle ||
       this.isReadOnlyStyle) return {};
     const index = this.visibleRateValues.indexOf(item);
     const color = this.getRenderedItemColor(index, false);
-    const colorLight = highlight == "highlighted" && this.scaleColorMode === "colored" && this.getRenderedItemColor(index, true);
+    const colorLight = item.highlight == "highlighted" && this.scaleColorMode === "colored" && this.getRenderedItemColor(index, true);
     return colorLight ? { "--sd-rating-item-color": color, "--sd-rating-item-color-light": colorLight } : { "--sd-rating-item-color": color };
   }
 
-  public getItemClass(item: ItemValue, highlight: "none" | "highlighted" | "unhighlighted" = "none") {
+  public getItemClass(item: RatingItem): string {
     let isSelected = this.value == item.value;
     if (this.isStar) {
       if (!this.useRateValues()) {
@@ -740,9 +1028,10 @@ export class QuestionRatingModel extends Question {
     }
     const isDisabled = this.isReadOnly || !item.isEnabled;
     const allowHover = !isDisabled && (this.value != item.value) && !(!!this.survey && this.survey.isDesignMode);
-    const renderedItem = this.renderedRateItems.filter(i => i.itemValue == item)[0];
-    const isHighlighted = this.isStar && renderedItem?.highlight == "highlighted";
-    const isUnhighlighted = this.isStar && renderedItem?.highlight == "unhighlighted";
+
+    const isHighlighted = this.isStar && item.highlight == "highlighted";
+    const isUnhighlighted = this.isStar && item.highlight == "unhighlighted";
+
     let itemClass = this.cssClasses.item;
     let itemSelectedClass = this.cssClasses.selected;
     let itemDisabledClass = this.cssClasses.itemDisabled;
@@ -792,46 +1081,43 @@ export class QuestionRatingModel extends Question {
       item.locText.calculatedText.length <= 2 &&
       Number.isInteger(Number(item.locText.calculatedText));
 
-    return new CssClassBuilder()
-      .append(itemClass)
-      .append(itemSelectedClass, isSelected)
-      .append(itemDisabledClass, this.isDisabledStyle)
-      .append(itemReadOnlyClass, this.isReadOnlyStyle)
-      .append(itemPreviewClass, this.isPreviewStyle)
-      .append(itemHoverClass, allowHover)
-      .append(itemHighlightedClass, isHighlighted)
-      .append(itemScaleColoredClass, this.scaleColorMode == "colored")
-      .append(itemRateColoredClass, this.rateColorMode == "scale" && isSelected)
-      .append(itemUnhighlightedClass, isUnhighlighted)
-      .append(itemitemOnErrorClass, this.hasCssError())
-      .append(itemSmallClass, this.itemSmallMode)
-      .append(this.cssClasses.itemFixedSize, hasFixedSize)
-      .toString();
+    const options: any = { item: item, css: "" };
+
+    options.css = toCssClasses(
+      itemClass,
+      isSelected && itemSelectedClass,
+      this.isDisabledStyle && itemDisabledClass,
+      this.isReadOnlyStyle && itemReadOnlyClass,
+      this.isPreviewStyle && itemPreviewClass,
+      allowHover && itemHoverClass,
+      isHighlighted && itemHighlightedClass,
+      this.scaleColorMode == "colored" && itemScaleColoredClass,
+      this.rateColorMode == "scale" && isSelected && itemRateColoredClass,
+      isUnhighlighted && itemUnhighlightedClass,
+      this.hasCssError() && itemitemOnErrorClass,
+      this.itemSmallMode && itemSmallClass,
+      hasFixedSize && this.cssClasses.itemFixedSize
+    );
+
+    if (!!this.survey) {
+      this.cssCallbacks.updateChoiceItemCss(this, options);
+    }
+
+    return options.css;
   }
   //methods for mobile view
   public getControlClass(): string {
     this.isEmpty();
-    return new CssClassBuilder()
-      .append(this.cssClasses.control)
-      .append(this.cssClasses.controlEmpty, this.isEmpty())
-      .append(this.cssClasses.onError, this.hasCssError())
-      .append(this.cssClasses.controlDisabled, this.isDisabledStyle)
-      .append(this.cssClasses.controlReadOnly, this.isReadOnlyStyle)
-      .append(this.cssClasses.controlPreview, this.isPreviewStyle)
-      .toString();
+    return toCssClasses(
+      this.cssClasses.control,
+      this.isEmpty() && this.cssClasses.controlEmpty,
+      this.hasCssError() && this.cssClasses.onError,
+      this.isDisabledStyle && this.cssClasses.controlDisabled,
+      this.isReadOnlyStyle && this.cssClasses.controlReadOnly,
+      this.isPreviewStyle && this.cssClasses.controlPreview
+    );
   }
-  public get placeholder(): string {
-    return this.getLocalizableStringText("ratingOptionsCaption");
-  }
-  public set placeholder(val: string) {
-    this.setLocalizableStringText("ratingOptionsCaption", val);
-  }
-  get locPlaceholder(): LocalizableString {
-    return this.getLocalizableString("ratingOptionsCaption");
-  }
-  get allowClear(): boolean {
-    return true;
-  }
+  @property({ localizable: { defaultStr: "ratingOptionsCaption" } }) placeholder: string;
   get searchEnabled(): boolean {
     return false;
   }
@@ -844,17 +1130,20 @@ export class QuestionRatingModel extends Question {
   public isItemSelected(item: ItemValue): boolean {
     return item.value == this.value;
   }
-  private visibleChoicesValue: ItemValue[];
-  public get visibleChoices(): ItemValue[] {
-    return this.visibleChoicesValue;
+  public get readOnlyText(): string {
+    return this.locReadOnlyText.calculatedText;
   }
-  public get readOnlyText() {
-    if (this.readOnly) return (this.displayValue || this.placeholder);
-    return this.isEmpty() ? this.placeholder : "";
+  public get locReadOnlyText(): LocalizableString {
+    return this.getOrCreateLocStr("readOnlyText", true, false, (locStr: LocalizableString) => {
+      locStr.onGetTextCallback = (): string => {
+        return this.displayValue || this.placeholder;
+      };
+    });
   }
-
+  private resetReadOnlyText(): void {
+    this.resetLocalizableProperty("readOnlyText");
+  }
   public needResponsiveWidth() {
-    const rateValues = this.getPropertyValue("rateValues");
     const rateStep = this.getPropertyValue("rateStep");
     const rateMax = this.getPropertyValue("rateMax");
     const rateMin = this.getPropertyValue("rateMin");
@@ -865,13 +1154,7 @@ export class QuestionRatingModel extends Question {
 
   // TODO: return responsiveness after design improvement
   protected supportResponsiveness(): boolean {
-    return true;
-  }
-  protected onBeforeSetCompactRenderer(): void {
-    if (!this.dropdownListModelValue) {
-      this.dropdownListModelValue = new DropdownListModel(this);
-      this.ariaExpanded = "false";
-    }
+    return !this.inMatrixMode;
   }
   protected getCompactRenderAs(): string {
     return (this.displayMode == "buttons") ? "default" : "dropdown";
@@ -880,163 +1163,147 @@ export class QuestionRatingModel extends Question {
     return (this.displayMode == "dropdown") ? "dropdown" : "default";
   }
 
-  private dropdownListModelValue: DropdownListModel;
-  public set dropdownListModel(val: DropdownListModel) {
-    this.dropdownListModelValue = val;
-    this.ariaExpanded = !!val ? "false" : undefined;
+  protected canCreateDropdownListModel(): boolean {
+    return this.isDropdown;
+  }
+  protected createDropdownListModel(): DropdownListModel {
+    return new DropdownListModel(this);
+  }
+  protected onDropdownListModelAssigned(): void {
     this.updateElementCss();
-  }
-  public get dropdownListModel(): DropdownListModel {
-    if (this.renderAs === "dropdown") {
-      this.onBeforeSetCompactRenderer();
-    }
-    return this.dropdownListModelValue;
-  }
-  protected onBlurCore(event: any): void {
-    this.dropdownListModel?.onBlur(event);
-    super.onBlurCore(event);
   }
   protected updateCssClasses(res: any, css: any) {
     super.updateCssClasses(res, css);
     updateListCssValues(res, css);
   }
-  protected calcCssClasses(css: any): any {
-    const classes = super.calcCssClasses(css);
-    if(this.dropdownListModelValue) {
-      this.dropdownListModelValue.updateCssClasses(classes.popup, classes.list);
-    }
-    return classes;
-  }
   public themeChanged(theme: ITheme): void {
     this.colorsCalculated = false;
     this.updateColors(theme.cssVariables);
-    this.createRenderedRateItems();
   }
   public setSurveyImpl(value: ISurveyImpl, isLight?: boolean) {
     super.setSurveyImpl(value, isLight);
     if (!this.survey) return;
+    this.resetRateDescriptionFlags();
     this.updateColors((this.survey as SurveyModel).themeVariables);
     this.updateRenderAsBasedOnDisplayMode();
   }
   public dispose(): void {
+    this.resetDigitShortcut();
     super.dispose();
-    if(!!this.dropdownListModelValue) {
-      this.dropdownListModelValue.dispose();
-      this.dropdownListModelValue = undefined;
-    }
   }
+
+  //a11y
+  public get isNewA11yStructure(): boolean {
+    return true;
+  }
+  public get a11y_input_ariaRole(): string {
+    return "radiogroup";
+  }
+  // EO a11y
 }
+
+Serializer.addClass(
+  "ratingitem",
+  [],
+  function (value: any) { return new RatingItem(value, ""); },
+  "itemvalue"
+);
 Serializer.addClass(
   "rating",
   [
-    { name: "showCommentArea:switch", layout: "row", visible: true, category: "general" },
+    { name: "showCommentArea:switch", visible: true },
     {
       name: "rateType",
       alternativeName: "rateDisplayMode",
       default: "labels",
-      category: "rateValues",
-      choices: ["labels", "stars", "smileys"],
-      visibleIndex: 1
+      choices: ["labels", "stars", "smileys"]
     },
     {
       name: "scaleColorMode",
-      category: "rateValues",
       default: "monochrome",
       choices: ["monochrome", "colored"],
       visibleIf: function (obj: any) {
-        return obj.rateDisplayMode == "smileys";
-      },
-      visibleIndex: 2
+        return obj.rateType == "smileys";
+      }
     },
     {
       name: "rateColorMode",
-      category: "rateValues",
       default: "scale",
       choices: ["default", "scale"],
       visibleIf: function (obj: any) {
-        return obj.rateDisplayMode == "smileys" && obj.scaleColorMode == "monochrome";
-      },
-      visibleIndex: 3
+        return obj.rateType == "smileys" && obj.scaleColorMode == "monochrome";
+      }
     },
     {
       name: "autoGenerate",
-      category: "rateValues",
       default: true,
-      choices: [true, false],
-      visibleIndex: 5
+      choices: [true, false]
     },
     {
       name: "rateCount:number",
       default: 5,
-      category: "rateValues",
-      visibleIndex: 4,
       onSettingValue: (obj: any, val: any): any => {
-        if (val < 2) return 2;
+        // A single-value scale (rateMin equals rateMax) is possible only after loading an invalid JSON.
+        if (val < 2) return obj.autoGenerate && obj.rateMin === obj.rateMax ? 1 : 2;
         if (val > settings.ratingMaximumRateValueCount && val > obj.rateValues.length) return settings.ratingMaximumRateValueCount;
-        if (val > 10 && obj.rateDisplayMode == "smileys") return 10;
+        if (val > 10 && obj.rateType == "smileys") return 10;
         return val;
       },
     },
     {
-      name: "rateValues:itemvalue[]",
+      name: "rateValues:ratingitem[]",
       baseValue: function () {
         return getLocaleString("choices_Item");
       },
-      category: "rateValues",
       visibleIf: function (obj: any) {
         return !obj.autoGenerate;
-      },
-      visibleIndex: 6
+      }
     },
     {
       name: "rateMin:number", default: 1,
       onSettingValue: (obj: any, val: any): any => {
+        if (obj.rateCount === 1 && val === obj.rateMax) return val;
         return val > obj.rateMax - obj.rateStep ? obj.rateMax - obj.rateStep : val;
       },
       visibleIf: function (obj: any) {
         return !!obj.autoGenerate;
-      },
-      visibleIndex: 7
+      }
     },
     {
       name: "rateMax:number", default: 5,
       onSettingValue: (obj: any, val: any): any => {
+        if (obj.rateCount === 1 && val === obj.rateMin) return val;
         return val < obj.rateMin + obj.rateStep ? obj.rateMin + obj.rateStep : val;
       },
       visibleIf: function (obj: any) {
         return !!obj.autoGenerate;
-      },
-      visibleIndex: 8
+      }
     },
     {
       name: "rateStep:number", default: 1, minValue: 0.1,
       onSettingValue: (obj: any, val: any): any => {
         if (val <= 0) val = 1;
-        if (val > obj.rateMax - obj.rateMin)
+        if (obj.rateMax > obj.rateMin && val > obj.rateMax - obj.rateMin)
           val = obj.rateMax - obj.rateMin;
         return val;
       },
       visibleIf: function (obj: any) {
         return !!obj.autoGenerate;
-      },
-      visibleIndex: 9
+      }
     },
     {
       name: "minRateDescription",
       alternativeName: "mininumRateDescription",
-      serializationProperty: "locMinRateDescription",
-      visibleIndex: 18
+      serializationProperty: "locMinRateDescription"
     },
     {
       name: "maxRateDescription",
       alternativeName: "maximumRateDescription",
-      serializationProperty: "locMaxRateDescription",
-      visibleIndex: 19
+      serializationProperty: "locMaxRateDescription"
     },
     {
       name: "displayRateDescriptionsAsExtremeItems:boolean",
       default: false,
-      visibleIndex: 21,
       visibleIf: function (obj: any) {
         return obj.rateType == "labels";
       }
@@ -1044,19 +1311,17 @@ Serializer.addClass(
     {
       name: "rateDescriptionLocation",
       default: "leftRight",
-      choices: ["leftRight", "top", "bottom", "topBottom"],
-      visibleIndex: 20
+      choices: ["leftRight", "top", "bottom", "topBottom"]
     },
     {
       name: "displayMode",
       default: "auto",
-      choices: ["auto", "buttons", "dropdown"],
-      visibleIndex: 0
+      choices: ["auto", "buttons", "dropdown"]
     },
     { name: "itemComponent", visible: false,
       defaultFunc: (obj: any): any => {
-        if(!obj) return "sv-rating-item";
-        if(!!obj.getOriginalObj) obj = obj.getOriginalObj();
+        if (!obj) return "sv-rating-item";
+        if (!!obj.getOriginalObj) obj = obj.getOriginalObj();
         return obj.getDefaultItemComponent();
       } }
   ],

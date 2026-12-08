@@ -2,10 +2,13 @@ import { Component, OnInit } from "@angular/core";
 import { QuestionAngular } from "../question";
 import { PanelModel, QuestionPanelDynamicModel, SurveyModel } from "survey-core";
 import { AngularComponentFactory } from "../component-factory";
+import { SurveyBaseProviders } from "../component-depth";
 
 @Component({
+  providers: SurveyBaseProviders,
   selector: "sv-ng-paneldynamic-question",
-  templateUrl: "./paneldynamic.component.html"
+  templateUrl: "./paneldynamic.component.html",
+  styleUrls: ["../hide-host.scss"]
 })
 export class PanelDynamicQuestionComponent extends QuestionAngular<QuestionPanelDynamicModel | any> implements OnInit {
   public trackPanelBy(_: number, panel: PanelModel) {
@@ -17,7 +20,7 @@ export class PanelDynamicQuestionComponent extends QuestionAngular<QuestionPanel
       this.update();
     };
     this.model.currentIndexChangedCallback = () => {
-      this.update()
+      this.update();
     };
     this.model.renderModeChangedCallback = () => {
       this.update();
@@ -36,9 +39,9 @@ export class PanelDynamicQuestionComponent extends QuestionAngular<QuestionPanel
   }
   public getPanelComponentName(panel: PanelModel): string {
     const survey = this.surveyModel as SurveyModel;
-    if(!!survey) {
+    if (!!survey) {
       const name = survey.getElementWrapperComponentName(panel);
-      if(!!name) {
+      if (!!name) {
         return name;
       }
     }
@@ -47,7 +50,7 @@ export class PanelDynamicQuestionComponent extends QuestionAngular<QuestionPanel
   public getPanelComponentData(panel: PanelModel): any {
     const survey = this.surveyModel as SurveyModel;
     let data: any;
-    if(!!survey) {
+    if (!!survey) {
       data = survey.getElementWrapperComponentData(panel);
     }
     return {

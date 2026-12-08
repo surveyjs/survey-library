@@ -17,9 +17,14 @@ export class SurveyQuestionRating extends SurveyQuestionElementBase {
     this.setState({ value: this.question.value });
   }
 
+  componentDidMount() {
+    super.componentDidMount();
+    this.setState({ value: this.question.value });
+  }
+
   protected renderItem(
     item: any,
-    index: Number
+    index: number
   ): React.JSX.Element {
     const renderedItem = ReactElementFactory.Instance.createElement(this.question.itemComponent, {
       question: this.question,
@@ -42,7 +47,16 @@ export class SurveyQuestionRating extends SurveyQuestionElementBase {
       : null;
     return (
       <div className={this.question.ratingRootCss} ref={(div) => (this.setControl(div))}>
-        <fieldset role="radiogroup">
+        <fieldset
+          onKeyDown={(event) => this.question.onKeyDown(event)}
+          role={this.question.a11y_input_ariaRole}
+          aria-required={this.question.a11y_input_ariaRequired}
+          aria-label={this.question.a11y_input_ariaLabel}
+          aria-labelledby={this.question.a11y_input_ariaLabelledBy}
+          aria-describedby={this.question.a11y_input_ariaDescribedBy}
+          aria-invalid={this.question.a11y_input_ariaInvalid}
+          aria-errormessage={this.question.a11y_input_ariaErrormessage}
+        >
           <legend role="presentation" className={"sv-hidden"}></legend>
           {!!this.question.hasMinLabel ? <span className={cssClasses.minText}>{minText}</span> : null}
           {this.question.renderedRateItems.map((item, index) => this.renderItem(item, index))}

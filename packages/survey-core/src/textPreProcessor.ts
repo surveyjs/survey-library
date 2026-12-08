@@ -1,8 +1,7 @@
 import { Helpers } from "./helpers";
-import { Question } from "./question";
-import { PanelModel } from "./panel";
 import { ISurvey, ITextProcessor, ITextProcessorProp, ITextProcessorResult } from "./base-interfaces";
-import { ProcessValue } from "./conditionProcessValue";
+import { IObjectValueContext, ValueGetter } from "./conditions/conditionProcessValue";
+import { settings } from "./settings";
 
 export class TextPreProcessorItem {
   public start: number;
@@ -12,14 +11,13 @@ export class TextPreProcessorItem {
 export class TextPreProcessorValue {
   constructor(public name: string, public returnDisplayValue: boolean) {
     this.isExists = false;
-    this.canProcess = true;
   }
   public value: any;
   public isExists: boolean;
-  public canProcess: boolean;
+  public element: any;
 }
 
-export class TextPreProcessor {
+export class TextPreProcessor implements ITextProcessor {
   private _unObservableValues: any = [undefined];
   private get hasAllValuesOnLastRunValue(): boolean {
     return this._unObservableValues[0];
@@ -28,159 +26,148 @@ export class TextPreProcessor {
     this._unObservableValues[0] = val;
   }
   public onProcess: (textValue: TextPreProcessorValue) => void;
-  public process(
-    text: string,
-    returnDisplayValue: boolean = false,
-    doEncoding: boolean = false
-  ): string {
+  public process(text: string, returnDisplayValue?: boolean, doEncoding?: boolean,
+    replaceUndefinedValues?: boolean): string {
     this.hasAllValuesOnLastRunValue = true;
     if (!text) return text;
-    if (!this.onProcess) return text;
-    var items = this.getItems(text);
-    for (var i = items.length - 1; i >= 0; i--) {
-      var item = items[i];
-      var name = this.getName(text.substring(item.start + 1, item.end));
-      if (!name) continue;
-      var textValue = new TextPreProcessorValue(name, returnDisplayValue);
-      this.onProcess(textValue);
-      if (!textValue.isExists) {
-        if (textValue.canProcess) {
+    if (!this.canProcess()) return text;
+    const items = TextPreProcessor.getItems(text);
+    const startLen = settings.expressionVariableDelimiters.start.length;
+    const endLen = settings.expressionVariableDelimiters.end.length;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      const name = TextPreProcessor.getName(text.substring(item.start + startLen, item.end + 1 - endLen));
+      if (!!name) {
+        const textValue = new TextPreProcessorValue(name, returnDisplayValue === true);
+        this.onProcessValue(textValue);
+        if (!textValue.isExists) {
           this.hasAllValuesOnLastRunValue = false;
         }
-        continue;
+        if (textValue.isExists || replaceUndefinedValues) {
+          if (Helpers.isValueEmpty(textValue.value)) {
+            this.hasAllValuesOnLastRunValue = false;
+          }
+          var replacedValue = !Helpers.isValueEmpty(textValue.value)
+            ? textValue.value
+            : "";
+          if (doEncoding) {
+            replacedValue = encodeURIComponent(replacedValue);
+          }
+          text = text.substring(0, item.start) + replacedValue + text.substring(item.end + 1);
+        }
       }
-      if (Helpers.isValueEmpty(textValue.value)) {
-        this.hasAllValuesOnLastRunValue = false;
-      }
-      var replacedValue = !Helpers.isValueEmpty(textValue.value)
-        ? textValue.value
-        : "";
-      if (doEncoding) {
-        replacedValue = encodeURIComponent(replacedValue);
-      }
-      text =
-        text.substring(0, item.start) + replacedValue + text.substring(item.end + 1);
     }
     return text;
   }
-  public processValue(
-    name: string,
-    returnDisplayValue: boolean
-  ): TextPreProcessorValue {
+  protected canProcess(): boolean { return !!this.onProcess; }
+  protected onProcessValue(textValue: TextPreProcessorValue) {
+    this.onProcess && this.onProcess(textValue);
+  }
+  public processValue(name: string, returnDisplayValue: boolean): TextPreProcessorValue {
     var textValue = new TextPreProcessorValue(name, returnDisplayValue);
     if (!!this.onProcess) {
       this.onProcess(textValue);
     }
     return textValue;
   }
-  public get hasAllValuesOnLastRun() {
-    return !!this.hasAllValuesOnLastRunValue;
+  public get hasAllValuesOnLastRun() { return !!this.hasAllValuesOnLastRunValue; }
+  public processText(text: string, returnDisplayValue: boolean): string {
+    return this.process(text, returnDisplayValue);
   }
-  private getItems(text: string): Array<TextPreProcessorItem> {
+  public processTextEx(params: ITextProcessorProp): ITextProcessorResult {
+    const res = { hasAllValuesOnLastRun: true, text: params.text };
+    res.text = this.process(params.text, params.returnDisplayValue, params.doEncoding, params.replaceUndefinedValues);
+    res.hasAllValuesOnLastRun = this.hasAllValuesOnLastRun;
+    return res;
+  }
+  // The names the text interpolates, in the order of the text, the way process() reads them.
+  // A name that is used twice is listed once.
+  public static getTextNames(text: string): Array<string> {
+    const res: Array<string> = [];
+    if (!text) return res;
+    const items = TextPreProcessor.getItems(text);
+    const startLen = settings.expressionVariableDelimiters.start.length;
+    const endLen = settings.expressionVariableDelimiters.end.length;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const name = TextPreProcessor.getName(text.substring(item.start + startLen, item.end + 1 - endLen));
+      if (!!name && res.indexOf(name) < 0) {
+        res.push(name);
+      }
+    }
+    return res;
+  }
+  private static getItems(text: string): Array<TextPreProcessorItem> {
     var items = [];
     var length = text.length;
     var start = -1;
-    var ch = "";
+    const startBrace = settings.expressionVariableDelimiters.start;
+    const endBrace = settings.expressionVariableDelimiters.end;
+    const startLen = startBrace.length;
+    const endLen = endBrace.length;
     for (var i = 0; i < length; i++) {
-      ch = text[i];
-      if (ch == "{") start = i;
-      if (ch == "}") {
+      if (text.substring(i, i + startLen) === startBrace) {
+        start = i;
+        i += startLen - 1;
+        continue;
+      }
+      if (text.substring(i, i + endLen) === endBrace) {
         if (start > -1) {
           var item = new TextPreProcessorItem();
           item.start = start;
-          item.end = i;
-          items.push(item);
+          item.end = i + endLen - 1;
+          if (TextPreProcessor.isValidItemName(text.substring(start + startLen, i))) {
+            items.push(item);
+          }
         }
         start = -1;
+        i += endLen - 1;
+        continue;
       }
     }
     return items;
   }
-  private getName(name: string): string {
+  private static isValidItemName(name: string): boolean {
+    return !!name && name.indexOf(":") < 0;
+  }
+  private static getName(name: string): string {
     if (!name) return;
     return name.trim();
   }
 }
-
-export class QuestionTextProcessor implements ITextProcessor {
-  private textPreProcessor: TextPreProcessor;
-  constructor(protected variableName: string) {
-    this.textPreProcessor = new TextPreProcessor();
-    this.textPreProcessor.onProcess = (textValue: TextPreProcessorValue) => {
-      this.getProcessedTextValue(textValue);
-    };
+export class TextContextProcessor extends TextPreProcessor {
+  private context: IObjectValueContext;
+  constructor(private obj: IObjectValueContext) {
+    super();
   }
-  public processValue(
-    name: string,
-    returnDisplayValue: boolean
-  ): TextPreProcessorValue {
-    return this.textPreProcessor.processValue(name, returnDisplayValue);
+  protected canProcess(): boolean { return true; }
+  protected onProcessValue(textValue: TextPreProcessorValue) {
+    this.getProcessedTextValue(textValue);
+    textValue.element = this.getContextObj();
+    super.onProcessValue(textValue);
   }
-  protected get survey(): ISurvey {
-    return null;
+  public processText(text: string, returnDisplayValue: boolean): string {
+    const params: ITextProcessorProp = { text: text, returnDisplayValue: returnDisplayValue };
+    return this.processTextEx(params).text;
   }
-  protected get panel(): PanelModel {
-    return null;
+  public processTextEx(params: ITextProcessorProp): ITextProcessorResult {
+    if (!params.runAtDesign && this.survey?.isDesignMode) return { hasAllValuesOnLastRun: true, text: params.text };
+    this.context = params.context;
+    return super.processTextEx(params);
   }
-  protected getValues(): any {
-    return !!this.panel ? this.panel.getValue() : null;
+  private get survey(): ISurvey {
+    const obj = <any>this.obj;
+    return obj.getSurvey ? obj.getSurvey() : null;
   }
-  protected getQuestionByName(name: string): Question {
-    return !!this.panel
-      ? <Question>this.panel.getQuestionByValueName(name)
-      : null;
+  private getContextObj(): IObjectValueContext {
+    return this.context || this.obj;
   }
-  protected getParentTextProcessor(): ITextProcessor { return null; }
-  protected onCustomProcessText(textValue: TextPreProcessorValue): boolean {
-    return false;
-  }
-  protected getQuestionDisplayText(question: Question): string {
-    return question.displayValue;
-  }
-  //ITextProcessor
   private getProcessedTextValue(textValue: TextPreProcessorValue) {
-    if (!textValue) return;
-    if (this.onCustomProcessText(textValue)) return;
-    var firstName = new ProcessValue().getFirstName(textValue.name);
-    textValue.isExists = firstName == this.variableName;
-    textValue.canProcess = textValue.isExists;
-    if (!textValue.canProcess) return;
-    //name should start with the variable name
-    textValue.name = textValue.name.replace(this.variableName + ".", "");
-    var firstName = new ProcessValue().getFirstName(textValue.name);
-    var question = this.getQuestionByName(firstName);
-    var values = {};
-    if (question) {
-      (<any>values)[firstName] = textValue.returnDisplayValue
-        ? this.getQuestionDisplayText(question)
-        : question.value;
-    } else {
-      var allValues = !!this.panel ? this.getValues() : null;
-      if (allValues) {
-        (<any>values)[firstName] = allValues[firstName];
-      }
+    const context = this.getContextObj();
+    const res = new ValueGetter().getValueInfo({ name: textValue.name, context: context.getValueGetterContext(), isText: true, isDisplayValue: textValue.returnDisplayValue });
+    if (res.isFound) {
+      textValue.isExists = res.isFound;
+      textValue.value = res.value;
     }
-    textValue.value = new ProcessValue().getValue(textValue.name, values);
-  }
-  processText(text: string, returnDisplayValue: boolean): string {
-    if(this.survey && this.survey.isDesignMode) return text;
-    text = this.textPreProcessor.process(text, returnDisplayValue);
-    text = this.processTextCore(this.getParentTextProcessor(), text, returnDisplayValue);
-    return this.processTextCore(this.survey, text, returnDisplayValue);
-  }
-  processTextEx(params: ITextProcessorProp): ITextProcessorResult {
-    params.text = this.processText(params.text, params.returnDisplayValue);
-    var hasAllValuesOnLastRun = this.textPreProcessor.hasAllValuesOnLastRun;
-    var res = { hasAllValuesOnLastRun: true, text: params.text };
-    if (this.survey) {
-      res = this.survey.processTextEx(params);
-    }
-    res.hasAllValuesOnLastRun =
-      res.hasAllValuesOnLastRun && hasAllValuesOnLastRun;
-    return res;
-  }
-  private processTextCore(textProcessor: ITextProcessor, text: string, returnDisplayValue: boolean) {
-    if(!textProcessor) return text;
-    return textProcessor.processText(text, returnDisplayValue);
   }
 }

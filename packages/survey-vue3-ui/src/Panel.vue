@@ -1,9 +1,10 @@
 <template>
   <div
-    v-if="element.getIsContentVisible()"
+    v-if="element.renderedIsContentVisible"
     :class="element.getContainerCss()"
-    :id="element.id"
+    :id="element.renderedId"
     @focusin="element.focusIn()"
+    @click="(event) => element.clickRootFunction && element.clickRootFunction(event)"
     ref="root"
   >
     <SvComponent
@@ -22,32 +23,20 @@
       :element="element"
       v-if="!element.showErrorsAbovePanel"
     />
-    <div
-      :id="element.contentId"
-      :style="{ paddingLeft: element.innerPaddingLeft }"
-      v-if="element.renderedIsExpanded"
-      :class="element.cssClasses.panel.content"
-    >
-      <template v-for="row in element.visibleRows" :key="row.id">
-        <SvComponent
-          :is="(element.getSurvey() as SurveyModel).getRowWrapperComponentName(row)"
-          v-bind="{
+    <div :class="element.cssClasses.panel.expandableContent" v-if="element.renderedIsExpanded">
+      <div :id="element.contentId" :style="panelContentStyle" :class="element.cssClasses.panel.content"
+        :role="element.ariaRole" :aria-labelledby="element.ariaLabelledBy" :aria-label="element.ariaLabel">
+        <template v-for="row in element.visibleRows" :key="row.id">
+          <SvComponent :is="(element.getSurvey() as SurveyModel).getRowWrapperComponentName(row)" v-bind="{
             componentData: (element.getSurvey() as SurveyModel).getRowWrapperComponentData(row),
-          }"
-        >
-          <SvComponent
-            :is="'survey-row'"
-            :row="row"
-            :survey="survey"
-            :css="css"
-          >
+          }">
+            <SvComponent :is="'survey-row'" :row="row" :survey="survey" :css="css">
+            </SvComponent>
           </SvComponent>
-        </SvComponent>
-      </template>
-      <SvComponent
-        :is="'sv-action-bar'"
-        :model="element.getFooterToolbar()"
-      ></SvComponent>
+        </template>
+      </div>
+      <SvComponent :is="'sv-action-bar'" v-if="element.renderedIsExpanded && element.getFooterToolbar().hasActions"
+        :model="element.getFooterToolbar()"></SvComponent>
     </div>
   </div>
 </template>
@@ -72,11 +61,26 @@ const props = defineProps<{
 }>();
 const root = ref<HTMLElement>(null as any);
 const survey = computed(() => props.element.survey);
+const panelPaddingHorizontal = "var(--sd-base-padding, var(--sjs2-spacing-x500))";
+const panelContentStyle = computed(() => {
+  const innerPaddingLeft = props.element.innerPaddingLeft;
+  return innerPaddingLeft
+    ? {
+        paddingInlineStart: `calc(${panelPaddingHorizontal} + ${innerPaddingLeft})`,
+      }
+    : {};
+});
 
-useBase(() => props.element);
+useBase(() => props.element, (newValue) => {
+  if(root.value) {
+    newValue.afterRender(root.value);
+  }
+}, (panel) => {
+  panel.beforeDestroy();
+});
 
 onMounted(() => {
-  if (props.element.survey) {
+  if(root.value) {
     props.element.afterRender(root.value);
   }
 });

@@ -1,11 +1,10 @@
-import { settings } from "survey-core";
 import { registerMarkupTests } from "./helper";
 
 registerMarkupTests(
   [{
     name: "Test Boolean question markup",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
@@ -20,7 +19,7 @@ registerMarkupTests(
     name: "Test Boolean question markup: Readonly",
     json: {
       mode: "display",
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
@@ -35,7 +34,7 @@ registerMarkupTests(
     name: "Test Boolean question markup: Disabled",
     json: {
       mode: "display",
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
@@ -46,13 +45,11 @@ registerMarkupTests(
     },
     snapshot: "boolean-disabled",
     initSurvey: (survey) => survey.setDesignMode(true),
-    before: () => { settings.supportCreatorV2 = true; },
-    after: () => { settings.supportCreatorV2 = false; },
   },
   {
     name: "Test Boolean question markup Default V2",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
@@ -66,7 +63,7 @@ registerMarkupTests(
   {
     name: "Test Boolean question markup with value Default V2",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
@@ -81,14 +78,14 @@ registerMarkupTests(
   {
     name: "Test Boolean Checkbox question markup",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
           title: "Question title",
-          titleLocation: "hidden",
+          useTitleAsLabel: true,
           defaultValue: "true",
-          renderAs: "checkbox"
+          displayMode: "checkbox"
         }
       ]
     },
@@ -96,17 +93,33 @@ registerMarkupTests(
     snapshot: "boolean-checkbox-defaultV2",
   },
   {
+    name: "Test Boolean Checkbox question markup: Required",
+    json: {
+      elements: [
+        {
+          name: "name",
+          type: "boolean",
+          title: "Question title",
+          useTitleAsLabel: true,
+          isRequired: true,
+          displayMode: "checkbox"
+        },
+      ]
+    },
+    snapshot: "boolean-checkbox-defaultV2-required",
+  },
+  {
     name: "Test Boolean Checkbox question markup: Readonly",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
           readOnly: true,
           title: "Question title",
-          titleLocation: "hidden",
+          useTitleAsLabel: true,
           defaultValue: "true",
-          renderAs: "checkbox"
+          displayMode: "checkbox"
         }
       ]
     },
@@ -114,34 +127,85 @@ registerMarkupTests(
     snapshot: "boolean-checkbox-readonly-defaultV2",
   },
   {
-    name: "Test Boolean Checkbox question markup: Disabled",
+    name: "Test Boolean Checkbox question markup: view empty",
     json: {
-      mode: "display",
-      questions: [
+      readOnly: true,
+      readOnlyMode: "view",
+      elements: [
         {
           name: "name",
           type: "boolean",
           title: "Question title",
           titleLocation: "hidden",
-          renderAs: "checkbox"
+          displayMode: "checkbox"
+        }
+      ]
+    },
+    snapshot: "boolean-checkbox-view-dash",
+  },
+  {
+    name: "Test Boolean Checkbox question markup: view false",
+    json: {
+      readOnly: true,
+      readOnlyMode: "view",
+      elements: [
+        {
+          name: "name",
+          type: "boolean",
+          title: "Question title",
+          titleLocation: "hidden",
+          displayMode: "checkbox",
+          defaultValue: false
+        }
+      ]
+    },
+    snapshot: "boolean-checkbox-view-dash",
+  },
+  {
+    name: "Test Boolean Checkbox question markup: view true",
+    json: {
+      readOnly: true,
+      readOnlyMode: "view",
+      elements: [
+        {
+          name: "name",
+          type: "boolean",
+          title: "Question title",
+          titleLocation: "hidden",
+          displayMode: "checkbox",
+          defaultValue: true
+        }
+      ]
+    },
+    snapshot: "boolean-checkbox-view-true",
+  },
+  {
+    name: "Test Boolean Checkbox question markup: Disabled",
+    json: {
+      mode: "display",
+      elements: [
+        {
+          name: "name",
+          type: "boolean",
+          title: "Question title",
+          useTitleAsLabel: true,
+          displayMode: "checkbox"
         }
       ]
     },
     snapshot: "boolean-checkbox-disabled",
     initSurvey: (survey) => survey.setDesignMode(true),
-    before: () => { settings.supportCreatorV2 = true; },
-    after: () => { settings.supportCreatorV2 = false; },
   },
   {
     name: "Test Boolean Checkbox defaultV2",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
           title: "Question title",
-          titleLocation: "hidden",
-          renderAs: "checkbox"
+          useTitleAsLabel: true,
+          displayMode: "checkbox"
         }
       ]
     },
@@ -150,13 +214,13 @@ registerMarkupTests(
   {
     name: "Test Boolean Checkbox question markup - use svgIcon",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
           title: "Question title",
-          titleLocation: "hidden",
-          renderAs: "checkbox"
+          useTitleAsLabel: true,
+          displayMode: "checkbox"
         }
       ]
     },
@@ -169,30 +233,44 @@ registerMarkupTests(
   {
     name: "Test Boolean Radio question markup",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           defaultValue: true,
           type: "boolean",
           title: "Question title",
           titleLocation: "hidden",
-          renderAs: "radio"
+          displayMode: "radio"
         }
       ]
     },
     snapshot: "boolean-radio",
   },
   {
+    name: "Test Boolean Radio question markup: visible title labels the group",
+    json: {
+      elements: [
+        {
+          name: "name",
+          type: "boolean",
+          title: "Question title",
+          displayMode: "radio"
+        }
+      ]
+    },
+    snapshot: "boolean-radio-labelled",
+  },
+  {
     name: "Test Boolean question Radio markup Default V2",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           defaultValue: false,
           type: "boolean",
           title: "Question title",
           titleLocation: "hidden",
-          renderAs: "radio"
+          displayMode: "radio"
         }
       ]
     },
@@ -202,16 +280,16 @@ registerMarkupTests(
   {
     name: "Test Boolean Radio with true/false values question markup",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
-          defaultValue: true,
+          defaultValue: "true_val",
           type: "boolean",
           title: "Question title",
           titleLocation: "hidden",
           "valueTrue": "true_val",
           "valueFalse": "false_val",
-          renderAs: "radio"
+          displayMode: "radio"
         }
       ]
     },
@@ -221,13 +299,13 @@ registerMarkupTests(
     name: "Test Boolean Radio question markup: Readonly",
     json: {
       mode: "display",
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
           title: "Question title",
           titleLocation: "hidden",
-          renderAs: "radio"
+          displayMode: "radio"
         }
       ]
     },
@@ -237,20 +315,109 @@ registerMarkupTests(
     name: "Test Boolean Radio question markup: Disabled",
     json: {
       mode: "display",
-      questions: [
+      elements: [
         {
           name: "name",
           type: "boolean",
           title: "Question title",
           titleLocation: "hidden",
-          renderAs: "radio"
+          displayMode: "radio"
         }
       ]
     },
     snapshot: "boolean-radio-disabled",
     initSurvey: (survey) => survey.setDesignMode(true),
-    before: () => { settings.supportCreatorV2 = true; },
-    after: () => { settings.supportCreatorV2 = false; },
+  },
+  {
+    name: "Test Boolean Switch question markup: defaultValue true",
+    json: {
+      elements: [
+        {
+          type: "boolean",
+          name: "q1",
+          useTitleAsLabel: true,
+          defaultValue: true,
+          displayMode: "switch"
+        }
+      ]
+    },
+    snapshot: "boolean-switch-value-true",
+  },
+  {
+    name: "Test Boolean Switch question markup: defaultValue false",
+    json: {
+      elements: [
+        {
+          type: "boolean",
+          name: "q1",
+          useTitleAsLabel: true,
+          defaultValue: false,
+          displayMode: "switch"
+        }
+      ]
+    },
+    snapshot: "boolean-switch-value-false",
+  },
+  {
+    name: "Test Boolean Switch question markup: defaultValue true, readOnly",
+    json: {
+      elements: [
+        {
+          type: "boolean",
+          name: "q1",
+          useTitleAsLabel: true,
+          defaultValue: true,
+          readOnly: true,
+          displayMode: "switch"
+        }
+      ]
+    },
+    snapshot: "boolean-switch-value-true-readonly",
+  },
+  {
+    name: "Test Boolean Switch question markup: defaultValue false, readOnly",
+    json: {
+      elements: [
+        {
+          type: "boolean",
+          name: "q1",
+          useTitleAsLabel: true,
+          defaultValue: false,
+          readOnly: true,
+          displayMode: "switch"
+        }
+      ]
+    },
+    snapshot: "boolean-switch-value-false-readonly",
+  },
+  {
+    name: "Test Boolean Switch question markup: useTitleAsLabel is true by default",
+    json: {
+      elements: [
+        {
+          type: "boolean",
+          name: "q1",
+          title: "Question title",
+          displayMode: "switch"
+        }
+      ]
+    },
+    snapshot: "boolean-switch-title-as-label",
+  },
+  {
+    name: "Test Boolean Switch question markup: useTitleAsLabel is false",
+    json: {
+      elements: [
+        {
+          type: "boolean",
+          name: "q1",
+          title: "Question title",
+          displayMode: "switch",
+          useTitleAsLabel: false
+        }
+      ]
+    },
+    snapshot: "boolean-switch-no-label",
   },
   ]
 );

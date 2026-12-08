@@ -3,24 +3,28 @@ import { AfterViewInit, Component, ElementRef, Input, OnInit, ViewChild } from "
 import { SurveyModel, SvgRegistry } from "survey-core";
 import { BaseAngular } from "./base-angular";
 import { AngularComponentFactory } from "./component-factory";
+import { SurveyBaseProviders } from "./component-depth";
 @Component({
+  providers: SurveyBaseProviders,
   selector: "survey-content",
   templateUrl: "./survey-content.component.html"
 })
-export class SurveyContentComponent extends BaseAngular<SurveyModel> implements OnInit, AfterViewInit {
+export class SurveyContentComponent extends BaseAngular<SurveyModel> implements OnInit {
   @Input() model!: SurveyModel;
   @ViewChild("surveyContainer", { static: false }) rootEl!: ElementRef<HTMLDivElement>;
-  private isSurveyUpdated: boolean = false;
+  private isSurveyUpdated: boolean = true;
+  public key = 0;
   protected getModel(): SurveyModel {
     return this.model;
   }
   protected override onModelChanged(): void {
     if (!!this.previousModel) {
-      this.previousModel.destroyResizeObserver();
+      this.previousModel.beforeDestroySurveyElement();
       this.previousModel.renderCallback = <any>undefined;
     }
     if (!!this.model) {
       this.model.renderCallback = () => {
+        this.key++;
         this.detectChanges();
       };
     }
@@ -29,20 +33,17 @@ export class SurveyContentComponent extends BaseAngular<SurveyModel> implements 
   override ngOnDestroy(): void {
     super.ngOnDestroy();
     if (!!this.model) {
-      this.model.rootElement = undefined as any;
-      this.model.destroyResizeObserver();
+      this.model.beforeDestroySurveyElement();
       this.model.renderCallback = <any>undefined;
     }
   }
-  ngAfterViewInit(): void {
-    this.isSurveyUpdated = true;
-  }
-  override ngAfterViewChecked(): void {
+  override afterUpdate(): void {
+    super.afterUpdate();
     if (!!this.model && this.isSurveyUpdated) {
+      this.isSurveyUpdated = false;
       this.model.afterRenderSurvey(this.rootEl.nativeElement);
       this.model.startTimerFromUI();
     }
-    super.ngAfterViewChecked();
   }
 }
 

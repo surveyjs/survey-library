@@ -9,12 +9,12 @@
   <script type="text/javascript" src="http://ajax.googleapis.com/ajax/libs/jquery/2.1.4/jquery.min.js"></script>
   <script type="text/javascript" src="http://ajax.aspnetcdn.com/ajax/globalize/0.1.1/globalize.min.js"></script>
   <script type="text/javascript" src="http://cdn3.devexpress.com/jslib/15.1.5/js/dx.chartjs.js"></script>
-  <link rel="stylesheet" href="../../node_modules/survey-core/default.min.css" />
+  <link rel="stylesheet" href="../../node_modules/survey-core/survey-core.min.css" />
 
   <script defer type="module">
     import React from "https://esm.sh/react@19/?dev";
     import ReactDOMClient from "https://esm.sh/react-dom@19/client?dev";
-    import ReactDOM from "https://esm.sh/react-dom@19.0.0?dev";
+    import ReactDOM from "https://esm.sh/react-dom@19?dev";
     window.ReactDOMClient = ReactDOMClient;
     window.React = React;
     window.ReactDOM = ReactDOM;
@@ -41,6 +41,9 @@
   <!-- eo custom widgets-->
 
   <script src="https://unpkg.com/surveyjs-widgets/surveyjs-widgets.js" defer></script>
+  <!-- survey-core embeds no @font-face rule; the page supplies Open Sans itself.
+       Pinned to the files the reference screenshots were taken with - see fonts.css. -->
+  <link rel="stylesheet" href="../../fonts.css" />
 </head>
 
 <body spellcheck="false">

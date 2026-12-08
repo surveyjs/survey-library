@@ -1,5 +1,4 @@
 import { registerMarkupTests } from "./helper";
-import { settings } from "survey-core";
 
 registerMarkupTests(
   [
@@ -64,8 +63,6 @@ registerMarkupTests(
       }
       ,
       initSurvey: (survey) => survey.setDesignMode(true),
-      before: () => { settings.supportCreatorV2 = true; },
-      after: () => { settings.supportCreatorV2 = false; },
       snapshot: "matrixdropdown-disabled"
     },
     {
@@ -77,7 +74,7 @@ registerMarkupTests(
             type: "matrixdropdown",
             name: "m",
             cellType: "text",
-            columnLayout: "vertical",
+            transposeData: true,
             "columns": ["Col 1", "Col 2"],
             "rows": [
               "Row 1",

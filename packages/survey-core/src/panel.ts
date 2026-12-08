@@ -1,4 +1,6 @@
-import { property, propertyArray, Serializer } from "./jsonobject";
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
+import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import { HashTable, Helpers } from "./helpers";
 import { ArrayChanges, Base } from "./base";
 import {
@@ -7,103 +9,168 @@ import {
   IPanel,
   IConditionRunner,
   IElement,
-  ISurveyElement,
   IQuestion,
   ISurveyErrorOwner,
   ITitleOwner,
   IProgressInfo,
   ISurvey,
-  IFindElement
+  IFindElement,
+  ISurveyValidation,
+  IElementUIState
 } from "./base-interfaces";
-import { DragTypeOverMeEnum, SurveyElement, RenderingCompletedAwaiter } from "./survey-element";
+import { SurveyElement, RenderingCompletedAwaiter, getReadOnlyModePropertyInfo } from "./survey-element";
 import { Question } from "./question";
 import { ElementFactory, QuestionFactory } from "./questionfactory";
 import { LocalizableString } from "./localizablestring";
 import { OneAnswerRequiredError } from "./error";
 import { settings } from "./settings";
-import { cleanHtmlElementAfterAnimation, findScrollableParent, getElementWidth, isElementVisible, floorTo2Decimals, prepareElementForVerticalAnimation, setPropertiesOnElementForAnimation } from "./utils/utils";
+import { cleanHtmlElementAfterAnimation, prepareElementForVerticalAnimation, setPropertiesOnElementForAnimation } from "./utils/animation-dom";
+import { getElementWidth } from "./utils/dom-utils";
+import { floorTo2Decimals } from "./utils/utils";
 import { SurveyError } from "./survey-error";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
-import { IAction } from "./actions/action";
+import { toCssClasses } from "./utils/cssClassBuilder";
+import { Action, IAction } from "./actions/action";
 import { ActionContainer } from "./actions/container";
+import { IValueGetterContext } from "./conditions/conditionProcessValue";
 import { SurveyModel } from "./survey";
-import { DragDropPanelHelperV1 } from "./drag-drop-panel-helper-v1";
-import { DragDropInfo } from "./drag-drop-helper-v1";
-import { AnimationGroup, IAnimationConsumer, IAnimationGroupConsumer } from "./utils/animation";
-import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
-import { PageModel } from "./page";
+import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
+import { DomWindowHelper } from "./global_variables_utils";
+import { getScrollBehavior } from "./utils/reduced-motion";
 import { PanelLayoutColumnModel } from "./panel-layout-column";
+import { ValidationContext, IVerifyDataContext } from "./question";
+import { Scope } from "./utils/scope";
+
+class LazyRowsObserver {
+  private observer: IntersectionObserver;
+  private rowsByElement = new Map<Element, QuestionRowModel>();
+  private pendingRows = new Set<QuestionRowModel>();
+  private seenRows = new Set<QuestionRowModel>();
+  private isWaitingForRelease = false;
+  private isDisposed = false;
+  constructor(private survey: SurveyModel) {
+    this.observer = new IntersectionObserver(entries => this.onIntersect(entries), { rootMargin: "50px 100000px" });
+  }
+  public observe(row: QuestionRowModel): void {
+    const el = row.getRootElement();
+    const isObserved = this.rowsByElement.has(el);
+    this.rowsByElement.set(el, row);
+    if (!isObserved) {
+      this.observer.observe(el);
+    }
+  }
+  public unobserve(row: QuestionRowModel): void {
+    this.pendingRows.delete(row);
+    this.seenRows.delete(row);
+    const el = row.getRootElement();
+    if (!el || this.rowsByElement.get(el) !== row) return;
+    this.rowsByElement.delete(el);
+    this.observer.unobserve(el);
+  }
+  public dispose(): void {
+    this.isDisposed = true;
+    this.observer.disconnect();
+    this.rowsByElement.clear();
+    this.pendingRows.clear();
+    this.seenRows.clear();
+  }
+  private get isSuspended(): boolean {
+    return this.survey.isLazyRenderingSuspended;
+  }
+  private onIntersect(entries: Array<IntersectionObserverEntry>): void {
+    const visibleEntries: Array<IntersectionObserverEntry> = [];
+    entries.forEach(entry => {
+      const row = this.rowsByElement.get(entry.target);
+      if (!row) return;
+      if (!entry.isIntersecting) {
+        this.pendingRows.delete(row);
+        if (this.seenRows.has(row) && !this.isSuspended && this.isAboveRoot(entry)) {
+          this.renderRow(row);
+        }
+        this.seenRows.delete(row);
+      } else if (this.isSuspended) {
+        this.pendingRows.add(row);
+      } else {
+        visibleEntries.push(entry);
+      }
+    });
+    this.waitForRelease();
+    if (visibleEntries.length === 0) return;
+    visibleEntries.sort((a, b) => (a.boundingClientRect?.top ?? 0) - (b.boundingClientRect?.top ?? 0));
+    const firstRowToRender = this.rowsByElement.get(visibleEntries.shift().target);
+    if (firstRowToRender) {
+      this.renderRow(firstRowToRender);
+    }
+    for (const entry of visibleEntries) {
+      const row = this.rowsByElement.get(entry.target);
+      if (row) {
+        this.seenRows.add(row);
+        this.recheck(entry.target);
+      }
+    }
+  }
+  private recheck(el: Element): void {
+    if (!this.rowsByElement.has(el)) return;
+    this.observer.unobserve(el);
+    this.observer.observe(el);
+  }
+  private waitForRelease(): void {
+    if (this.isWaitingForRelease || this.pendingRows.size === 0) return;
+    this.isWaitingForRelease = true;
+    this.survey.addLazyRenderingReleaseCallback(() => {
+      this.isWaitingForRelease = false;
+      if (this.isDisposed) return;
+      const rows = Array.from(this.pendingRows);
+      this.pendingRows.clear();
+      for (const row of rows) {
+        const el = row.getRootElement();
+        if (this.rowsByElement.get(el) === row) {
+          this.recheck(el);
+        }
+      }
+    });
+  }
+  private isAboveRoot(entry: IntersectionObserverEntry): boolean {
+    const root = entry.rootBounds;
+    const rect = entry.boundingClientRect;
+    return !!root && !!rect && rect.bottom < root.top;
+  }
+  private renderRow(row: QuestionRowModel): void {
+    row.isNeedRender = true;
+  }
+}
 
 export class QuestionRowModel extends Base {
-  private static rowCounter = 100;
-  private static getRowId(): string {
-    return "pr_" + QuestionRowModel.rowCounter++;
+  public stopLazyRendering(): void {
+    this.panel?.unobserveLazyRow(this);
   }
-  protected _scrollableParent: any = undefined;
-  protected _updateVisibility: any = undefined;
-  private get allowRendering(): boolean {
-    return !this.panel || !this.panel.survey || !(this.panel.survey as any)["isLazyRenderingSuspended"];
-  }
-  public startLazyRendering(rowContainerDiv: HTMLElement, findScrollableContainer = findScrollableParent): void {
-    if (!DomDocumentHelper.isAvailable()) return;
-    this._scrollableParent = findScrollableContainer(rowContainerDiv);
-    // if  this._scrollableParent is html the scroll event isn't fired, so we should use window
-    if (this._scrollableParent === DomDocumentHelper.getDocumentElement()) {
-      this._scrollableParent = DomWindowHelper.getWindow();
-    }
-    const hasScroll = this._scrollableParent.scrollHeight > this._scrollableParent.clientHeight;
-    this.isNeedRender = !hasScroll;
-    if (hasScroll) {
-      this._updateVisibility = () => {
-        if (!this.allowRendering) {
-          return;
-        }
-        var isRowContainerDivVisible = isElementVisible(rowContainerDiv, 50);
-        if (!this.isNeedRender && isRowContainerDivVisible) {
-          this.isNeedRender = true;
-          this.stopLazyRendering();
-        }
-      };
-      setTimeout(() => {
-        if (
-          !!this._scrollableParent &&
-          !!this._scrollableParent.addEventListener
-        ) {
-          this._scrollableParent.addEventListener(
-            "scroll",
-            this._updateVisibility
-          );
-        }
-        this.ensureVisibility();
-      }, 10);
+  public updateLazyRendering(): void {
+    if (this.isDisposed || this.isNeedRender || !this.rootElement || !this.panel) {
+      this.stopLazyRendering();
+    } else {
+      this.panel.observeLazyRow(this);
     }
   }
-  public ensureVisibility() {
-    if (!!this._updateVisibility) {
-      this._updateVisibility();
-    }
-  }
-  public stopLazyRendering() {
-    if (
-      !!this._scrollableParent &&
-      !!this._updateVisibility &&
-      !!this._scrollableParent.removeEventListener
-    ) {
-      this._scrollableParent.removeEventListener(
-        "scroll",
-        this._updateVisibility
-      );
-    }
-    this._scrollableParent = undefined;
-    this._updateVisibility = undefined;
-  }
-  private idValue: string;
   constructor(public panel: PanelModelBase) {
     super();
-    this.idValue = QuestionRowModel.getRowId();
     this.visible = panel.areInvisibleElementsShowing;
     this.createNewArray("elements");
     this.createNewArray("visibleElements");
+  }
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "visible") {
+      this.onVisibleChangedCallback && this.onVisibleChangedCallback();
+    }
+    if (name === "isNeedRender") {
+      this.updateLazyRendering();
+    }
+  }
+  // The number of mounted UI components that render this row. Two components can render the same row (#10701),
+  // so the UI resets the row's lazy rendering and root element only when the last of them unmounts.
+  private uiMountCount: number = 0;
+  public changeUIMountCount(delta: number): number {
+    this.uiMountCount = Math.max(0, this.uiMountCount + delta);
+    return this.uiMountCount;
   }
   private isLazyRenderingValue: boolean;
   public setIsLazyRendering(val: boolean) {
@@ -113,8 +180,16 @@ export class QuestionRowModel extends Base {
   public isLazyRendering(): boolean {
     return this.isLazyRenderingValue === true;
   }
-  public get id(): string {
-    return this.idValue;
+  public updateIsLazyRendering(val: boolean): void {
+    this.setIsLazyRendering(val && !this.hasNestedPanels());
+    this.updateLazyRendering();
+  }
+  private hasNestedPanels(): boolean {
+    return this.elements.some(el => el.isPanel || el.getType() === "paneldynamic");
+  }
+  protected getIdPrefix(): string { return "pr"; }
+  public getSurvey(isLive: boolean = false): ISurvey {
+    return this.panel ? this.panel.getSurvey(isLive) : null;
   }
   protected equalsCore(obj: Base): boolean {
     return this == obj;
@@ -160,7 +235,7 @@ export class QuestionRowModel extends Base {
     this.setPropertyValue("visibleElements", value);
   }, () => this.visibleElements);
   public set visibleElements(val: Array<IElement>) {
-    if(!val.length) {
+    if (!val.length) {
       this.visible = false;
       this.visibleElementsAnimation.cancel();
       return;
@@ -172,21 +247,9 @@ export class QuestionRowModel extends Base {
   public get visibleElements(): Array<IElement> {
     return this.getPropertyValue("visibleElements");
   }
-
   public onVisibleChangedCallback: () => void;
-  public get visible(): boolean {
-    return this.getPropertyValue("visible", true);
-  }
-  public set visible(val: boolean) {
-    this.setPropertyValue("visible", val);
-    this.onVisibleChangedCallback && this.onVisibleChangedCallback();
-  }
-  public get isNeedRender(): boolean {
-    return this.getPropertyValue("isneedrender", true);
-  }
-  public set isNeedRender(val: boolean) {
-    this.setPropertyValue("isneedrender", val);
-  }
+  @property({ defaultValue: true }) visible: boolean;
+  @property() isNeedRender: boolean;
 
   public updateVisible() {
     var visElements: Array<IElement> = [];
@@ -194,10 +257,9 @@ export class QuestionRowModel extends Base {
       if (this.elements[i].isVisible) {
         visElements.push(this.elements[i]);
       }
-      if (this.elements[i].isPanel || this.elements[i].getType() === "paneldynamic") {
-        this.setIsLazyRendering(false);
-        this.stopLazyRendering();
-      }
+    }
+    if (this.hasNestedPanels()) {
+      this.setIsLazyRendering(false);
     }
     this.visibleElements = visElements;
     return;
@@ -225,11 +287,7 @@ export class QuestionRowModel extends Base {
           el.renderWidth = this.getRenderedWidthFromWidth(width);
           preSetWidthElements.push(el);
         }
-        if(counter < visCount - 1 && !(this.panel.isDefaultV2Theme || this.panel.parentQuestion?.isDefaultV2Theme)) {
-          el.rightIndent = 1;
-        } else {
-          el.rightIndent = 0;
-        }
+        el.rightIndent = 0;
         counter++;
       } else {
         el.renderWidth = "";
@@ -273,22 +331,23 @@ export class QuestionRowModel extends Base {
   private getRenderedWidthFromWidth(width: string): string {
     return Helpers.isNumber(width) ? width + "px" : width;
   }
-  @property({ defaultValue: null }) dragTypeOverMe: DragTypeOverMeEnum;
   public dispose(): void {
     super.dispose();
     this.stopLazyRendering();
   }
   public getRowCss() {
-    return new CssClassBuilder()
-      .append(this.panel.cssClasses.row)
-      .append(this.panel.cssClasses.rowCompact, this.panel["isCompact"])
-      .append(this.panel.cssClasses.pageRow, this.panel.isPage || (this.panel as PanelModel).showPanelAsPage)
-      .append(this.panel.cssClasses.rowMultiple, this.visibleElements.length > 1)
-      .toString();
+    return toCssClasses(
+      this.panel.cssClasses.row,
+      (this.panel.isPage || (this.panel as PanelModel).showPanelAsPage) && this.panel.cssClasses.pageRow,
+      this.visibleElements.length > 1 && this.panel.cssClasses.rowMultiple
+    );
   }
   private rootElement?: HTMLElement;
   public setRootElement(element?: HTMLElement) {
+    if (this.rootElement === element) return;
+    this.stopLazyRendering();
     this.rootElement = element;
+    this.updateLazyRendering();
   }
   public getRootElement(): HTMLElement {
     return this.rootElement;
@@ -296,28 +355,53 @@ export class QuestionRowModel extends Base {
 }
 
 /**
- * A base class for the [PanelModel](https://surveyjs.io/form-library/documentation/panelmodel) and [PageModel](https://surveyjs.io/form-library/documentation/pagemodel) classes.
+ * A base class for the [`PanelModel`](https://surveyjs.io/form-library/documentation/panelmodel) and [`PageModel`](https://surveyjs.io/form-library/documentation/pagemodel) classes.
  */
 export class PanelModelBase extends SurveyElement<Question>
   implements IPanel, IConditionRunner, ISurveyErrorOwner, ITitleOwner {
-  private static panelCounter = 100;
-  private static getPanelId(): string {
-    return "sp_" + PanelModelBase.panelCounter++;
-  }
 
   private elementsValue: Array<IElement>;
   private isQuestionsReady: boolean = false;
   private questionsValue: Array<Question> = new Array<Question>();
+  public get validationCallbacks(): ISurveyValidation {
+    return this.survey as ISurveyValidation;
+  }
   private _columns: Array<PanelLayoutColumnModel> = undefined;
   private _columnsReady = false;
+  private isColumnsUpdatePending: boolean;
 
-  @propertyArray() gridLayoutColumns: Array<PanelLayoutColumnModel>;
+  /**
+   * An array of columns used to arrange survey elements within this page or panel. Applies only if you set the `SurveyModel`'s [`gridLayoutEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#gridLayoutEnabled) property to `true`.
+   *
+   * Each object in this array configures a single layout column and has the following properties:
+   *
+   * - `width`: `number`\
+   * Column width, in percentage.
+   *
+   * - `questionTitleWidth`: `string`\
+   * The width of question titles, in pixels.
+   *
+   * The `gridLayoutColumns` array is generated automatically based on the maximum number of questions and panels in the same row. To arrange the survey elements in one or several rows, disable the [`startWithNewLine`](https://surveyjs.io/form-library/documentation/api-reference/question#startWithNewLine) property for those elements that should occupy the same row as the previous question or panel. You can also set the [`colSpan`](https://surveyjs.io/form-library/documentation/api-reference/question#colSpan) property for individual questions and panels to specify how many layout columns they span.
+   */
+  public get gridLayoutColumns(): Array<PanelLayoutColumnModel> {
+    let res = this.getArrayPropertyValue("gridLayoutColumns", (col: PanelLayoutColumnModel) => {
+      col.onPropertyValueChangedCallback = this.onColumnPropertyValueChangedCallback;
+    });
+    if (!this._columns) {
+      this.generateColumns([].concat(res));
+      res = this._columns;
+      this.gridLayoutColumns = res;
+    }
+    return res;
+  }
+  public set gridLayoutColumns(val: Array<PanelLayoutColumnModel>) {
+    this.setArrayPropertyValue("gridLayoutColumns", val);
+  }
 
   addElementCallback: (element: IElement) => void;
   removeElementCallback: (element: IElement) => void;
   onGetQuestionTitleLocation: () => string;
-
-  private dragDropPanelHelper: DragDropPanelHelperV1;
+  onGetQuestionTitleWidth: () => string;
 
   public onAddRow(row: QuestionRowModel): void {
     this.onRowVisibleChanged();
@@ -339,7 +423,7 @@ export class PanelModelBase extends SurveyElement<Question>
       getEnterOptions: (_: QuestionRowModel, animationInfo) => {
         const cssClasses = this.cssClasses;
         return {
-          cssClass: new CssClassBuilder().append(cssClasses.rowEnter).append(cssClasses.rowDelayedEnter, animationInfo.isDeletingRunning).toString(),
+          cssClass: toCssClasses(cssClasses.rowEnter, animationInfo.isDeletingRunning && cssClasses.rowDelayedEnter),
           onBeforeRunAnimation: prepareElementForVerticalAnimation,
           onAfterRunAnimation: cleanHtmlElementAfterAnimation
         };
@@ -348,7 +432,7 @@ export class PanelModelBase extends SurveyElement<Question>
   }
   private rowsAnimation: AnimationGroup<QuestionRowModel> = new AnimationGroup(this.getRowsAnimationOptions(), (value) => {
     this.setPropertyValue("visibleRows", value);
-  }, () => this.visibleRows)
+  }, () => this.visibleRows);
   get visibleRows(): Array<QuestionRowModel> {
     return this.getPropertyValue("visibleRows");
   }
@@ -374,83 +458,121 @@ export class PanelModelBase extends SurveyElement<Question>
       this.onAddElement.bind(this),
       this.onRemoveElement.bind(this)
     );
-    this.id = PanelModelBase.getPanelId();
 
     this.addExpressionProperty("visibleIf",
       (obj: Base, res: any) => { this.visible = res === true; },
-      (obj: Base) => { return !this.areInvisibleElementsShowing; });
-    this.addExpressionProperty("enableIf", (obj: Base, res: any) => { this.readOnly = res === false; });
-    this.addExpressionProperty("requiredIf", (obj: Base, res: any) => { this.isRequired = res === true; });
-
-    this.createLocalizableString("requiredErrorText", this);
-    this.createLocalizableString("navigationTitle", this, true).onGetTextCallback = (text: string) => {
-      return text || this.title || this.name;
-    };
-    this.registerPropertyChangedHandlers(["questionTitleLocation"], () => {
+      (obj: Base) => { return !this.areInvisibleElementsShowing; },
+      true,
+      () => { this.visible = true; });
+    this.addExpressionProperty("enableIf", (obj: Base, res: any) => { this.readOnly = res === false; }, undefined, true, () => { this.readOnly = false; });
+    this.addExpressionProperty("requiredIf", (obj: Base, res: any) => { this.isRequired = res === true; }, undefined, true, () => { this.isRequired = false; });
+  }
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "questionTitleLocation") {
       this.onVisibleChanged.bind(this);
       this.updateElementCss(true);
-    });
-    this.registerPropertyChangedHandlers(
-      ["questionStartIndex", "showQuestionNumbers"],
-      () => {
-        this.updateVisibleIndexes();
-      }
-    );
-    this.registerPropertyChangedHandlers(["title"], () => {
+    }
+    if (["questionStartIndex", "showQuestionNumbers"].indexOf(name) > -1) {
+      this.updateVisibleIndexes();
+    }
+    // At runtime the title refreshes the value from onLocalizableStringRenderedTextChanged. In design mode a
+    // title change resets it, and nothing else does: Creator's translation tab writes hasTextInTitle = true
+    // to keep a title row for a panel whose title is empty in the shown locale, and a locale switch keeps it.
+    if (name === "title" && this.isDesignMode) {
       this.resetHasTextInTitle();
-    });
-
-    this.dragDropPanelHelper = new DragDropPanelHelperV1(this);
+    }
+    if (name === "visible") {
+      this.onVisibleChanged();
+    }
+    if (name === "isRequired") {
+      if (!this.isRequired && this.errors.length > 0) {
+        this.validateContainerOnly();
+      }
+    }
   }
   public getType(): string {
     return "panelbase";
   }
+  public getValueGetterContext(): IValueGetterContext {
+    const ctx = super.getValueGetterContext();
+    if (!ctx) return ctx;
+    const self = this;
+    return {
+      getValue: (params) => ctx.getValue(params),
+      getTextValue: ctx.getTextValue ? (name, value, isDisplayValue) => ctx.getTextValue(name, value, isDisplayValue) : undefined,
+      getObj: () => self,
+      getRootObj: ctx.getRootObj ? () => ctx.getRootObj() : undefined,
+      getQuestion: ctx.getQuestion ? () => ctx.getQuestion() : undefined
+    };
+  }
   public setSurveyImpl(value: ISurveyImpl, isLight?: boolean): void {
-    //if(this.surveyImpl === value) return; TODO refactor
-    this.blockAnimations();
-    super.setSurveyImpl(value, isLight);
-    if (this.isDesignMode) this.onVisibleChanged();
-    for (var i = 0; i < this.elements.length; i++) {
-      this.elements[i].setSurveyImpl(value, isLight);
-    }
-    this.releaseAnimations();
+    this.runWithoutAnimations(() => {
+      super.setSurveyImpl(value, isLight);
+      if (!!this.survey) {
+        this.resetHasTextInTitle();
+      }
+      if (this.isDesignMode)this.onVisibleChanged();
+      for (var i = 0; i < this.elements.length; i++) {
+        this.elements[i].setSurveyImpl(value, isLight);
+      }
+    });
   }
   endLoadingFromJson(): void {
     super.endLoadingFromJson();
-    this.updateDescriptionVisibility(this.description);
     this.markQuestionListDirty();
     this.onRowsChanged();
-    this.gridLayoutColumns.forEach(col => {
-      col.onPropertyValueChangedCallback = this.onColumnPropertyValueChangedCallback;
-    });
+    if (this.isColumnsUpdatePending) {
+      this.updateColumns();
+    }
   }
 
   @property({ defaultValue: true }) showTitle: boolean;
 
   public get hasTextInTitle(): boolean {
-    return this.getPropertyValue("hasTextInTitle", undefined, (): boolean => !!this.title);
+    return this.getPropertyValue("hasTextInTitle", undefined, (): boolean => this.calcHasTextInTitle());
+  }
+  // The rendered text at runtime: a title that resolves to an empty string renders no title header, and the name
+  // a collapsible panel without a title shows counts. A designer edits the text itself, so there the text counts.
+  private calcHasTextInTitle(): boolean {
+    return this.isDesignMode ? !!this.title : !!this.locTitle.renderedHtml;
   }
   private resetHasTextInTitle(): void {
     this.resetPropertyValue("hasTextInTitle");
   }
+  protected onLocalizableStringRenderedTextChanged(name: string): void {
+    super.onLocalizableStringRenderedTextChanged(name);
+    if (name === "title" && !this.isDesignMode) {
+      this.refreshLazyPropertyValue("hasTextInTitle", () => this.calcHasTextInTitle());
+    }
+  }
   get hasTitle(): boolean {
     return (
       (this.canShowTitle(this.survey) && (this.hasTextInTitle || this.locTitle.textOrHtml.length > 0)) ||
-      (this.isDesignMode && !(settings.supportCreatorV2 && this.isPanel) && this.showTitle && settings.designMode.showEmptyTitles)
+      (this.isDesignMode && !this.isPanel && this.showTitle && this.showEmptyTitlesInDesignMode)
     );
+  }
+  // The survey may override settings.designMode (ISurvey members are optional, so an unset one falls back to the setting).
+  private get showEmptyTitlesInDesignMode(): boolean {
+    const res = this.survey?.showEmptyTitlesInDesignMode;
+    return Helpers.isValueUndefined(res) ? settings.designMode.showEmptyTitles : res;
+  }
+  private get showEmptyDescriptionsInDesignMode(): boolean {
+    const res = this.survey?.showEmptyDescriptionsInDesignMode;
+    return Helpers.isValueUndefined(res) ? settings.designMode.showEmptyDescriptions : res;
   }
   public delete(doDispose: boolean = true): void {
     this.deletePanel();
     this.removeFromParent();
-    if(doDispose) {
+    if (doDispose) {
       this.dispose();
     }
   }
   private deletePanel(): void {
     const els = this.elements;
-    for(let i = 0; i < els.length; i ++) {
+    for (let i = 0; i < els.length; i ++) {
       const el = els[i];
-      if(el.isPanel) {
+      if (el.isPanel) {
         (<PanelModelBase><any>el).deletePanel();
       }
       this.onRemoveElementNotifySurvey(el);
@@ -458,33 +580,67 @@ export class PanelModelBase extends SurveyElement<Question>
   }
   protected removeFromParent(): void {}
   protected canShowTitle(survey: ISurvey): boolean { return true; }
+
+  protected getDefaultTitleTagName(): string {
+    return settings.titleTags.panel;
+  }
+
   @property({ defaultValue: true }) showDescription: boolean;
   get _showDescription(): boolean {
-    if(!this.hasTitle && this.isDesignMode) return false;
-    return this.survey && (<any>this.survey).showPageTitles && this.hasDescription ||
-      (this.showDescription && this.isDesignMode &&
-        settings.designMode.showEmptyDescriptions);
+    const survey: any = this.survey;
+    const showInRuntime = survey && survey.showPageTitles && this.hasDescription;
+    if (this.isDesignMode) {
+      const hasEnteredDescription = survey && survey.showPageTitles && !!this.description;
+      let show = this.hasTitle &&
+        (hasEnteredDescription ||
+          (this.showDescription && this.showEmptyDescriptionsInDesignMode));
+      if (!!survey && !!survey.beforeShowInplaceDescriptionEditorCallback) {
+        show = survey.beforeShowInplaceDescriptionEditorCallback(this, !!show);
+      }
+      return !!show;
+    }
+    return showInRuntime;
   }
   public localeChanged(): void {
     super.localeChanged();
+    // Not in design mode: see the "title" reset in onPropertyValueChanged
+    if (!this.isDesignMode) {
+      this.resetHasTextInTitle();
+    }
     for (var i = 0; i < this.elements.length; i++) {
       (<Base>(<any>this.elements[i])).localeChanged();
     }
   }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
     for (var i = 0; i < this.elements.length; i++) {
-      this.elements[i].locStrsChanged();
+      this.elements[i].locStrsChanged(changes);
     }
   }
-  getMarkdownHtml(text: string, name: string): string {
-    if(name === "navigationTitle" && this.locNavigationTitle.isEmpty) {
+  public randomSeedChanged(): void {
+    this.randomizeElements(this.areQuestionsRandomized);
+    this.elements.forEach(el => {
+      (<any>el).randomSeedChanged();
+    });
+  }
+  protected getAllChildren(): Base[] {
+    return [
+      ...super.getAllChildren(),
+      ...(<any>this.elements)
+    ];
+  }
+  getMarkdownHtml(text: string, name: string, item?: any): string {
+    if (name === "navigationTitle" && this.locNavigationTitle.isEmpty) {
       return this.locTitle.renderedHtml || this.name;
     }
-    return super.getMarkdownHtml(text, name);
+    return super.getMarkdownHtml(text, name, item);
   }
   public get locNavigationTitle(): LocalizableString {
-    return this.getLocalizableString("navigationTitle");
+    return this.getOrCreateLocStr("navigationTitle", true, false, (locStr: LocalizableString) => {
+      locStr.onGetTextCallback = (text: string) => {
+        return text || this.title || this.name;
+      };
+    });
   }
   public get renderedNavigationTitle(): string {
     return this.locNavigationTitle.renderedHtml;
@@ -493,21 +649,22 @@ export class PanelModelBase extends SurveyElement<Question>
    * Returns a character or text string that indicates a required panel/page.
    * @see SurveyModel.requiredMark
    * @see isRequired
+   * @since 2.0.0
    */
   public get requiredMark(): string {
     return !!this.survey && this.isRequired
-      ? this.survey.requiredMark
+      ? this.titleSettings.requiredMark
       : "";
   }
   /**
-   * Obsolete. Use the [`requiredMark`](https://surveyjs.io/form-library/documentation/api-reference/panel-model#requiredMark) property instead.
-   * @deprecated
+   * @deprecated Use the [`requiredMark`](https://surveyjs.io/form-library/documentation/api-reference/panel-model#requiredMark) property instead.
+   * @hidden
    */
   public get requiredText(): string {
     return this.requiredMark;
   }
   protected get titlePattern(): string {
-    return !!this.survey ? this.survey.questionTitlePattern : "numTitleRequire";
+    return !!this.survey ? this.titleSettings.questionTitlePattern : "numTitleRequire";
   }
   public get isRequireTextOnStart() {
     return this.isRequired && this.titlePattern == "requireNumTitle";
@@ -523,15 +680,7 @@ export class PanelModelBase extends SurveyElement<Question>
    * @see isRequired
    * @see requiredIf
    */
-  public get requiredErrorText(): string {
-    return this.getLocalizableStringText("requiredErrorText");
-  }
-  public set requiredErrorText(val: string) {
-    this.setLocalizableStringText("requiredErrorText", val);
-  }
-  get locRequiredErrorText(): LocalizableString {
-    return this.getLocalizableString("requiredErrorText");
-  }
+  @property ({ localizable: true }) requiredErrorText: string;
   /**
    * Specifies the sort order of questions in the panel/page.
    *
@@ -542,15 +691,10 @@ export class PanelModelBase extends SurveyElement<Question>
    * - `"default"` (default) - Inherits the setting from the `SurveyModel`'s [`questionOrder`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#questionOrder) property.
    * @see areQuestionsRandomized
    */
-  public get questionOrder(): string {
-    return this.getPropertyValue("questionOrder");
-  }
-  public set questionOrder(val: string) {
-    this.setPropertyValue("questionOrder", val);
-  }
+  @property() questionOrder: string;
   /**
-   * Obsolete. Use the [`questionOrder`](https://surveyjs.io/form-library/documentation/api-reference/panel-model#questionOrder) property instead.
-   * @deprecated
+   * @deprecated Use the [`questionOrder`](https://surveyjs.io/form-library/documentation/api-reference/panel-model#questionOrder) property instead.
+   * @hidden
    */
   public get questionsOrder(): string {
     return this.questionOrder;
@@ -558,23 +702,43 @@ export class PanelModelBase extends SurveyElement<Question>
   public set questionsOrder(val: string) {
     this.questionOrder = val;
   }
+  /**
+   * Specifies a number or letter used to start numbering of elements inside this page/panel.
+   *
+   * You can include desired prefixes and postfixes alongside the number or letter:
+   *
+   * ```js
+   * "questionStartIndex": "a.", // a., b., c., ...
+   * "questionStartIndex": "#3", // #3, #4, #5, ...
+   * "questionStartIndex": "(B)." // (B)., (C)., (D)., ...
+   * ```
+   * Default value: `"1."` (inherited from the `questionStartIndex` property specified for the parent panel, page, or survey)
+   * @see showQuestionNumbers
+   */
+  @property({ returnValue: "" }) questionStartIndex: string;
+  public addNoFromChild(no: string): string { return no; }
   private canRandomize(isRandom: boolean): boolean {
     return isRandom && (this.questionOrder !== "initial") || this.questionOrder === "random";
   }
-  protected isRandomizing = false;
-  randomizeElements(isRandom: boolean): void {
-    if (!this.canRandomize(isRandom) || this.isRandomizing) return;
-    this.isRandomizing = true;
-    var oldElements = [];
-    var elements = this.elements;
-    for (var i = 0; i < elements.length; i++) {
-      oldElements.push(elements[i]);
-    }
-    const newElements = Helpers.randomizeArray<IElement>(oldElements);
-    this.setArrayPropertyDirectly("elements", newElements, false);
-    this.updateRows();
-    this.updateVisibleIndexes();
-    this.isRandomizing = false;
+  private randomizingScope = new Scope();
+  protected get isRandomizing(): boolean { return this.randomizingScope.isActive; }
+  randomizeElements(isRandom: boolean): boolean {
+    if (!this.canRandomize(isRandom) || this.isRandomizing) return false;
+    this.randomizingScope.run(() => {
+      var oldElements = [];
+      var elements = this.elements;
+      for (var i = 0; i < elements.length; i++) {
+        oldElements.push(elements[i]);
+      }
+      const newElements = Helpers.randomizeArray<IElement>(oldElements, this.randomSeed);
+      this.setArrayPropertyDirectly("elements", newElements, false);
+      if (!!this.survey) {
+        this.lifecycleCallbacks.questionTriggersChanged();
+      }
+      this.updateRows();
+      this.updateVisibleIndexes();
+    });
+    return true;
   }
   /**
    * Returns `true` if elements in this panel/page are arranged in random order.
@@ -616,21 +780,13 @@ export class PanelModelBase extends SurveyElement<Question>
    * @see visible
    * @see isVisible
    */
-  public get visibleIf(): string {
-    return this.getPropertyValue("visibleIf", "");
-  }
-  public set visibleIf(val: string) {
-    this.setPropertyValue("visibleIf", val);
-  }
+  @property() visibleIf: string;
   protected calcCssClasses(css: any): any {
-    var classes = { panel: {}, error: {}, row: "", rowEnter: "", rowLeave: "", rowDelayedEnter: "", rowMultiple: "", pageRow: "", rowCompact: "" };
+    var classes = { panel: {}, error: {}, row: "", rowEnter: "", rowLeave: "", rowDelayedEnter: "", rowMultiple: "", pageRow: "" };
     this.copyCssClasses(classes.panel, css.panel);
     this.copyCssClasses(classes.error, css.error);
     if (!!css.pageRow) {
       classes.pageRow = css.pageRow;
-    }
-    if (!!css.rowCompact) {
-      classes.rowCompact = css.rowCompact;
     }
     if (!!css.row) {
       classes.row = css.row;
@@ -648,24 +804,17 @@ export class PanelModelBase extends SurveyElement<Question>
       classes.rowMultiple = css.rowMultiple;
     }
     if (this.survey) {
-      this.survey.updatePanelCssClasses(this, classes);
+      this.cssCallbacks.updatePanelCssClasses(this, classes);
     }
     return classes;
   }
-  /**
-   * An auto-generated unique element identifier.
-   */
-  public get id(): string {
-    return this.getPropertyValue("id");
-  }
-  public set id(val: string) {
-    this.setPropertyValue("id", val);
-  }
+  protected getIdPrefix(): string { return "sp"; }
+  protected get hasMinWidth(): boolean { return false; }
   public get isPanel(): boolean {
     return false;
   }
-  public getPanel(): IPanel {
-    return this;
+  public getPanels(): Array<IPanel> {
+    return [this];
   }
   getLayoutType(): string {
     return "row";
@@ -679,36 +828,40 @@ export class PanelModelBase extends SurveyElement<Question>
    */
   public get questions(): Array<Question> {
     if (!this.isQuestionsReady) {
-      this.questionsValue = [];
-      for (var i = 0; i < this.elements.length; i++) {
-        var el = this.elements[i];
-        if (el.isPanel) {
-          var qs = (<PanelModel>el).questions;
-          for (var j = 0; j < qs.length; j++) {
-            this.questionsValue.push(qs[j]);
-          }
-        } else {
-          this.questionsValue.push(<Question>el);
-        }
-      }
+      this.questionsValue = this.getQuestionsCore(false);
       this.isQuestionsReady = true;
     }
 
     return this.questionsValue;
   }
+  public get visibleQuestions(): Array<Question> {
+    return this.getQuestionsCore(true);
+  }
+  private getQuestionsCore(isVisible: boolean): Array<Question> {
+    const res = new Array<Question>();
+    for (let i = 0; i < this.elements.length; i++) {
+      const el = this.elements[i];
+      if (isVisible && !el.isVisible) continue;
+      if (el.isPanel) {
+        var qs = (<PanelModel>el).getQuestionsCore(isVisible);
+        for (let j = 0; j < qs.length; j++) {
+          res.push(qs[j]);
+        }
+      } else {
+        res.push(<Question>el);
+      }
+    }
+    return res;
+  }
   public getQuestions(includeNested: boolean): Array<Question> {
     const res = this.questions;
-    if(!includeNested) return res;
+    if (!includeNested) return res;
     const res2: Array<Question> = [];
     res.forEach(q => {
       res2.push(q);
       q.getNestedQuestions().forEach(nQ => res2.push(nQ));
     });
     return res2;
-  }
-  protected getValidName(name: string): string {
-    if (!!name) return name.trim();
-    return name;
   }
   /**
    * Returns a question with a specified `name`. This method does not find questions within nested panels.
@@ -722,33 +875,59 @@ export class PanelModelBase extends SurveyElement<Question>
     return null;
   }
   /**
-   * Returns a survey element with a specified `name`. This method can find survey elements within nested elements.
+   * Returns a survey element with a specified `name`. This method can find survey elements within nested panels.
    * @param name An element name.
    */
   public getElementByName(name: string): IElement {
+    if (name == this.name) return <any>this;
     var elements = this.elements;
     for (var i = 0; i < elements.length; i++) {
       var el = elements[i];
       if (el.name == name) return el;
-      var pnl = el.getPanel();
-      if (!!pnl) {
-        var res = (<PanelModelBase>pnl).getElementByName(name);
-        if (!!res) return res;
+      const pnls = el.getPanels();
+      if (Array.isArray(pnls)) {
+        for (let j = 0; j < pnls.length; j ++) {
+          const res = (<PanelModelBase>pnls[j]).getElementByName(name);
+          if (!!res) return res;
+        }
       }
     }
     return null;
   }
-  public getQuestionByValueName(valueName: string): Question {
-    const res = this.getQuestionsByValueName(valueName);
-    return res.length > 0 ? res[0] : null;
-  }
-  public getQuestionsByValueName(valueName: string): Array<Question> {
-    const res = [];
-    var questions = this.questions;
-    for (var i = 0; i < questions.length; i++) {
-      if (questions[i].getValueName() == valueName) res.push(questions[i]);
+  public getQuestionByValueName(valueName: string, caseInsensitive: boolean = false): Question {
+    const list = this.getValueNameIndex().get(valueName.toLowerCase());
+    if (!list) return null;
+    if (caseInsensitive) return list[0];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].getValueName() == valueName) return list[i];
     }
-    return res;
+    return null;
+  }
+  public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
+    const list = this.getValueNameIndex().get(valueName.toLowerCase());
+    if (!list) return [];
+    if (caseInsensitive) return [].concat(list);
+    return list.filter(q => q.getValueName() == valueName);
+  }
+  private valueNameIndex: Map<string, Array<Question>>;
+  private valueNameIndexSource: Array<Question>;
+  // Questions by lower-case value name, in the order of `questions`. A record's value reads
+  // ({panel.x}) look names up here on every read, so a scan of `questions` per read is too slow.
+  // `questions` is a new array after any change of the list or of a question's name or value name.
+  private getValueNameIndex(): Map<string, Array<Question>> {
+    const questions = this.questions;
+    if (this.valueNameIndexSource !== questions) {
+      const index = new Map<string, Array<Question>>();
+      for (let i = 0; i < questions.length; i++) {
+        const name = questions[i].getValueName().toLowerCase();
+        const list = index.get(name);
+        if (list) list.push(questions[i]);
+        else index.set(name, [questions[i]]);
+      }
+      this.valueNameIndex = index;
+      this.valueNameIndexSource = questions;
+    }
+    return this.valueNameIndex;
   }
   /**
    * Returns a JSON object with question values nested in the panel/page.
@@ -759,17 +938,27 @@ export class PanelModelBase extends SurveyElement<Question>
     this.collectValues(data, 0);
     return Helpers.getUnbindValue(data);
   }
+  public hasValueAnyQuestion(visibleOnly?: boolean, includeDefaultValues: boolean = true): boolean {
+    const questions = visibleOnly ? this.visibleQuestions : this.questions;
+    for (let i = 0; i < questions.length; i++) {
+      const question = questions[i];
+      if (question.isEmpty()) continue;
+      if (!includeDefaultValues && (question.isValueDefault || !question.hasInput)) continue;
+      return true;
+    }
+    return false;
+  }
   collectValues(data: any, level: number): boolean {
     let elements = this.elements;
-    if(level === 0) {
+    if (level === 0) {
       elements = this.questions;
     }
     let hasValue = false;
     for (var i = 0; i < elements.length; i++) {
       const el = elements[i];
-      if(el.isPanel || el.isPage) {
+      if (el.isPanel || el.isPage) {
         const panelData = {};
-        if((<PanelModelBase><any>el).collectValues(panelData, level - 1)) {
+        if ((<PanelModelBase><any>el).collectValues(panelData, level - 1)) {
           data[el.name] = panelData;
           hasValue = true;
         }
@@ -777,11 +966,11 @@ export class PanelModelBase extends SurveyElement<Question>
         const q = <Question>el;
         if (!q.isEmpty()) {
           var valueName = q.getValueName();
-          data[valueName] = q.value;
+          data[valueName] = q.getStructuredValue(level - 1);
           if (!!this.data) {
             var comment = this.data.getComment(valueName);
             if (!!comment) {
-              data[valueName + Base.commentSuffix] = comment;
+              data[Helpers.getCommentKey(valueName)] = comment;
             }
           }
         }
@@ -847,9 +1036,9 @@ export class PanelModelBase extends SurveyElement<Question>
     }
     this.errors = [];
   }
-  private markQuestionListDirty() {
+  public markQuestionListDirty(): void {
     this.isQuestionsReady = false;
-    if (this.parent) this.parent.markQuestionListDirty();
+    if (this.parent)this.parent.markQuestionListDirty();
   }
   /**
    * An array of all survey elements (questions or panels) within this panel/page. Does not include questions within nested panels.
@@ -870,9 +1059,11 @@ export class PanelModelBase extends SurveyElement<Question>
     for (var i = 0; i < this.elements.length; i++) {
       var el: any = this.elements[i];
       if (el == element) return true;
-      var pnl = el.getPanel();
-      if (!!pnl) {
-        if ((<PanelModelBase>pnl).containsElement(element)) return true;
+      var pnls = el.getPanels();
+      if (Array.isArray(pnls)) {
+        for (let j = 0; j < pnls.length; j ++) {
+          if ((<PanelModelBase>pnls[j]).containsElement(element)) return true;
+        }
       }
     }
     return false;
@@ -882,12 +1073,7 @@ export class PanelModelBase extends SurveyElement<Question>
    * @see requiredIf
    * @see [Data Validation](https://surveyjs.io/form-library/documentation/data-validation)
    */
-  public get isRequired(): boolean {
-    return this.getPropertyValue("isRequired");
-  }
-  public set isRequired(val: boolean) {
-    this.setPropertyValue("isRequired", val);
-  }
+  @property() isRequired: boolean;
   /**
    * A Boolean expression. If it evaluates to `true`, this panel/page becomes required (at least one question in the panel/page should have an answer).
    *
@@ -896,20 +1082,15 @@ export class PanelModelBase extends SurveyElement<Question>
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    * @see isRequired
    */
-  public get requiredIf(): string {
-    return this.getPropertyValue("requiredIf", "");
-  }
-  public set requiredIf(val: string) {
-    this.setPropertyValue("requiredIf", val);
-  }
+  @property() requiredIf: string;
   public searchText(text: string, founded: Array<IFindElement>): void {
     super.searchText(text, founded);
     for (var i = 0; i < this.elements.length; i++) {
       (<Base>(<any>this.elements[i])).searchText(text, founded);
     }
   }
-  public hasErrors(fireCallback: boolean = true, focusOnFirstError: boolean = false, rec: any = null): boolean {
-    return !this.validate(fireCallback, focusOnFirstError, rec);
+  public hasErrors(fireCallback: boolean = true, focusOnFirstError: boolean = false): boolean {
+    return !this.validate(fireCallback, focusOnFirstError);
   }
   /**
    * Validates questions within this panel or page and returns `false` if the validation fails.
@@ -917,50 +1098,42 @@ export class PanelModelBase extends SurveyElement<Question>
    * @param focusFirstError *(Optional)* Pass `true` if you want to focus the first question with a validation error.
    * @see [Data Validation](https://surveyjs.io/form-library/documentation/data-validation)
    */
-  public validate(fireCallback: boolean = true, focusFirstError: boolean = false, rec: any = null): boolean {
-    rec = !!rec
-      ? rec
-      : {
-        fireCallback: fireCallback,
-        focusOnFirstError: focusFirstError,
-        firstErrorQuestion: <any>null,
-        result: false,
-      };
-    if(rec.result !== true) rec.result = false;
-    this.hasErrorsCore(rec);
-    return !rec.result;
+  public validate(fireCallback: boolean = true, focusFirstError: boolean = false, callbackResult?: (res: boolean, question: Question) => void): boolean {
+    const context = new ValidationContext({
+      fireCallback: fireCallback,
+      focusOnFirstError: focusFirstError,
+      callbackResult: callbackResult
+    });
+    this.validateCore(context);
+    context.finish();
+    return context.runningResult;
+  }
+  // The walk behind SurveyModel.setData(), see Question.initializeForVerification(). On a page or a
+  // panel it covers that subtree only: the unknown root keys of the survey data are a survey-level
+  // finding.
+  public initializeForVerification(): void {
+    this.elements.forEach(element => (<any>element).initializeForVerification());
+  }
+  // A page and a panel own no data key of their own, a dynamic panel item included: the index of
+  // the item is pushed by the dynamic panel that walks into it.
+  public verifyDataCore(context: IVerifyDataContext): void {
+    this.elements.forEach(element => (<any>element).verifyDataCore(context));
   }
   public validateContainerOnly(): void {
-    this.hasErrorsInPanels({ fireCallback: true });
-    if(!!this.parent) {
+    this.validateInPanels(new ValidationContext({ fireCallback: true, isOnValueChanged: false }));
+    if (!!this.parent) {
       this.parent.validateContainerOnly();
     }
   }
-  onQuestionValueChanged(el: IElement): void {
-    const index = this.questions.indexOf(<any>el);
-    if(index < 0) return;
-    const dif = 5;
-    const max = this.questions.length - 1;
-    const start = index - dif > 0 ? index - dif : 0;
-    const end = index + dif < max ? index + dif : max;
-    for(let i = start; i <= end; i ++) {
-      if(i === index) continue;
-      const q = this.questions[i];
-      if(q.errors.length > 0 && q.validate(false)) {
-        q.validate(true);
-      }
-    }
-  }
-  private hasErrorsInPanels(rec: any): void {
+  private validateInPanels(context: ValidationContext): void {
+    if (this.isReadOnly) return;
     var errors = <Array<any>>[];
-    this.hasRequiredError(rec, errors);
+    this.validateRequired(context, errors);
     if (this.survey) {
-      this.survey.validatePanel(this, errors, rec.fireCallback);
-      if(errors.length > 0) {
-        rec.result = true;
-      }
+      this.validationCallbacks.validatePanel(this, errors, context.fireCallback);
+      context.setErrorElement(this, errors);
     }
-    if (!!rec.fireCallback) {
+    if (!!context.fireCallback) {
       this.errors = errors;
     }
   }
@@ -970,7 +1143,7 @@ export class PanelModelBase extends SurveyElement<Question>
     return text;
   }
 
-  private hasRequiredError(rec: any, errors: Array<SurveyError>): void {
+  private validateRequired(context: ValidationContext, errors: Array<SurveyError>): void {
     if (!this.isRequired) return;
     var visQuestions = <Array<any>>[];
     this.addQuestionsToList(visQuestions, true);
@@ -978,50 +1151,38 @@ export class PanelModelBase extends SurveyElement<Question>
     for (var i = 0; i < visQuestions.length; i++) {
       if (!visQuestions[i].isEmpty()) return;
     }
-    rec.result = true;
-    errors.push(new OneAnswerRequiredError(this.requiredErrorText, this));
-    if (rec.focusOnFirstError && !rec.firstErrorQuestion) {
-      rec.firstErrorQuestion = visQuestions[0];
-    }
+    // On a value change, as for a question: the panel keeps the error it shows, and gets one when its answer is cleared.
+    if (context.isOnValueChanged && !this.errors.some(err => err.getErrorType() === "requireoneanswer") &&
+      !visQuestions.some(q => q.isAnsweredBeforeValueChange)) return;
+    const error = new OneAnswerRequiredError(this.requiredErrorText, this);
+    errors.push(error);
+    context.setErrorElement(visQuestions[0], [error]);
   }
-  protected hasErrorsCore(rec: any): void {
-    const elements = this.elements;
+  public validateElement(context: ValidationContext): boolean {
+    const errorCount = context.errorCount;
+    this.validateCore(context);
+    return context.errorCount <= errorCount;
+  }
+  protected validateCore(context: ValidationContext): void {
+    let singleQ = <Question>this.singleInput?.currentSingleQuestion;
+    if (singleQ && this.questions.indexOf(singleQ) < 0) {
+      singleQ = undefined;
+    }
+    const elements = singleQ ? [singleQ] : this.elements;
     let element = null;
-    let firstErroredEl = null;
     for (var i = 0; i < elements.length; i++) {
       element = elements[i];
-
       if (!element.isVisible) continue;
-
       if (element.isPanel) {
-        (<PanelModelBase>(<any>element)).hasErrorsCore(rec);
+        (<PanelModelBase>(<any>element)).validateCore(context);
       } else {
         var question = <Question>element;
-        if (!question.validate(rec.fireCallback, rec)) {
-          if(!firstErroredEl) {
-            firstErroredEl = question;
-          }
-          if (!rec.firstErrorQuestion) {
-            rec.firstErrorQuestion = question;
-          }
-          rec.result = true;
-        }
+        question.validateElement(context);
       }
     }
-    this.hasErrorsInPanels(rec);
-    this.updateContainsErrors();
-    if(!firstErroredEl && this.errors.length > 0) {
-      firstErroredEl = this.getFirstQuestionToFocus(false, true);
-      if(!rec.firstErrorQuestion) {
-        rec.firstErrorQuestion = firstErroredEl;
-      }
-    }
-    if(rec.fireCallback && firstErroredEl) {
-      if(firstErroredEl === rec.firstErrorQuestion && rec.focusOnFirstError) {
-        firstErroredEl.focus(true);
-      } else {
-        firstErroredEl.expandAllParents();
-      }
+    if (!singleQ) {
+      this.validateInPanels(context);
+      this.updateContainsErrors();
     }
   }
   protected getContainsErrors(): boolean {
@@ -1055,6 +1216,13 @@ export class PanelModelBase extends SurveyElement<Question>
     }
     return null;
   }
+  getFirstVisibleElement(): IElement {
+    const els = this.elements;
+    for (let i = 0; i < els.length; i++) {
+      if (els[i].isVisible) return els[i];
+    }
+    return null;
+  }
   /**
    * Focuses the first question in this panel/page.
    * @see focusFirstErrorQuestion
@@ -1063,7 +1231,34 @@ export class PanelModelBase extends SurveyElement<Question>
     const q = this.getFirstQuestionToFocus();
     if (!!q) {
       q.focus();
+      return;
     }
+    // No question to focus: a page that holds only a collapsed panel. Focus its collapse/expand button.
+    const panel = this.getFirstCollapsedPanelToFocus();
+    if (!!panel) {
+      panel.focusCollapseExpandButton();
+    }
+  }
+  private getFirstCollapsedPanelToFocus(): PanelModelBase {
+    const elements = this.elements;
+    for (let i = 0; i < elements.length; i++) {
+      const el = elements[i];
+      if (!el.isVisible || !el.isPanel) continue;
+      const panel = <PanelModelBase><any>el;
+      if (panel.isCollapsed) {
+        if (panel.hasTitle) return panel;
+        continue;
+      }
+      const nested = panel.getFirstCollapsedPanelToFocus();
+      if (!!nested) return nested;
+    }
+    return null;
+  }
+  public focusCollapseExpandButton(): void {
+    const survey = this.survey as SurveyModel;
+    if (!survey || !this.hasTitle || this.isPage || this.isDesignMode) return;
+    // The page is already rendered when focus runs. A deferred attempt leaves focus on Next and then jumps.
+    SurveyElement.FocusElement(this.ariaTitleId, false, survey.rootElement);
   }
   /**
    * Focuses the first question with a validation error in this panel/page.
@@ -1189,8 +1384,9 @@ export class PanelModelBase extends SurveyElement<Question>
       this.updateColumnWidth(this.gridLayoutColumns);
       this.updateRootStyle();
     }
-  }
+  };
   public updateColumns() {
+    this.isColumnsUpdatePending = false;
     this._columns = undefined;
     this.updateRootStyle();
   }
@@ -1206,37 +1402,31 @@ export class PanelModelBase extends SurveyElement<Question>
   /**
    * Sets a title location relative to the input field for questions that belong to this panel/page.
    *
-   * Use this property to override the `questionTitleLocation` property specified for the survey. You can also set the `titleLocation` property for individual questions.
+   * Use this property to override the [`questionTitleLocation`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#questionTitleLocation) property specified for the survey or parent page. You can also set the [`titleLocation`](https://surveyjs.io/form-library/documentation/api-reference/question#titleLocation) property for individual questions.
    *
    * Possible values:
    *
-   * - `"default"` (default) - Inherits the setting from the `questionTitleLocation` property specified for the survey.
+   * - `"default"` (default) - Inherits the setting from the `questionTitleLocation` property specified for the survey or parent page.
    * - `"top"` - Displays the title above the input field.
    * - `"bottom"` - Displays the title below the input field.
    * - `"left"` - Displays the title to the left of the input field.
    * - `"hidden"` - Hides the question title.
    *
+   * [View Demo](https://surveyjs.io/form-library/examples/vertically-align-input-fields/ (linkStyle))
+   *
    * > Certain question types (Matrix, Multiple Text) do not support the `"left"` value. For them, the `"top"` value is used.
-   * @see SurveyModel.questionTitleLocation
    */
-  public get questionTitleLocation(): string {
-    return this.getPropertyValue("questionTitleLocation");
-  }
-  public set questionTitleLocation(value: string) {
-    this.setPropertyValue("questionTitleLocation", value.toLowerCase());
-  }
+  @property({ onSet: (val) =>val.toLowerCase() }) questionTitleLocation: string;
   getQuestionTitleLocation(): string {
     if (this.onGetQuestionTitleLocation)
       return this.onGetQuestionTitleLocation();
     if (this.questionTitleLocation != "default")
       return this.questionTitleLocation;
     if (this.parent) return this.parent.getQuestionTitleLocation();
-    return this.survey ? this.survey.questionTitleLocation : "top";
+    return this.survey ? this.titleSettings.questionTitleLocation : "top";
   }
   availableQuestionTitleWidth(): boolean {
-    const questionTitleLocation = this.getQuestionTitleLocation();
-    if (questionTitleLocation === "left") return true;
-    return this.hasElementWithTitleLocationLeft();
+    return this.getQuestionTitleLocation() === "left" || this.hasElementWithTitleLocationLeft();
   }
   hasElementWithTitleLocationLeft(): boolean {
     const result = this.elements.some(el => {
@@ -1252,38 +1442,43 @@ export class PanelModelBase extends SurveyElement<Question>
    * Sets consistent width for question titles in CSS values. Applies only when [`questionTitleLocation`](#questionTitleLocation) evaluates to `"left"`.
    *
    * Default value: `undefined`
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/vertically-align-input-fields/ (linkStyle))
    */
   @property() questionTitleWidth: string;
   getQuestionTitleWidth(): string {
-    return this.questionTitleWidth || this.parent && this.parent.getQuestionTitleWidth();
+    const width = this.onGetQuestionTitleWidth ? this.onGetQuestionTitleWidth() : this.questionTitleWidth;
+    return width || this.parent && this.parent.getQuestionTitleWidth();
   }
   public get columns(): Array<PanelLayoutColumnModel> {
     if (!this._columns) {
-      this.generateColumns();
+      this.generateColumns(this.gridLayoutColumns);
+      this.gridLayoutColumns = this._columns;
     }
     return this._columns || [];
   }
-  protected generateColumns(): void {
-    let maxRowColSpan = this.calcMaxRowColSpan();
-    let columns = [].concat(this.gridLayoutColumns);
-    if (maxRowColSpan <= this.gridLayoutColumns.length) {
-      columns = this.gridLayoutColumns.slice(0, maxRowColSpan);
-    } else {
-      for (let index = this.gridLayoutColumns.length; index < maxRowColSpan; index++) {
-        const newCol = new PanelLayoutColumnModel();
-        newCol.onPropertyValueChangedCallback = this.onColumnPropertyValueChangedCallback;
-        columns.push(newCol);
+
+  private generateColumns(gridColumns: Array<PanelLayoutColumnModel>): void {
+    const isEnabled = this.survey?.gridLayoutEnabled;
+    let columns = [].concat(gridColumns);
+    if (isEnabled) {
+      let maxRowColSpan = this.calcMaxRowColSpan();
+      if (maxRowColSpan <= gridColumns.length) {
+        columns = gridColumns.slice(0, maxRowColSpan);
+      } else {
+        for (let index = gridColumns.length; index < maxRowColSpan; index++) {
+          const newCol = new PanelLayoutColumnModel();
+          columns.push(newCol);
+        }
       }
     }
     this._columns = columns;
     try {
       this._columnsReady = false;
       this.updateColumnWidth(columns);
-    }
-    finally {
+    } finally {
       this._columnsReady = true;
     }
-    this.gridLayoutColumns = columns;
   }
   public updateGridColumns(): void {
     this.updateColumns();
@@ -1292,11 +1487,12 @@ export class PanelModelBase extends SurveyElement<Question>
     });
   }
   public getColumsForElement(el: IElement): Array<PanelLayoutColumnModel> {
+    if (!this.survey || !this.survey.gridLayoutEnabled) return [];
     const row = this.findRowByElement(el);
-    if (!row || !this.survey || !this.survey.gridLayoutEnabled) return [];
+    if (!row) return [];
 
     let lastExpandableElementIndex = row.elements.length - 1;
-    while (lastExpandableElementIndex >= 0) {
+    while(lastExpandableElementIndex >= 0) {
       if (!(row.elements[lastExpandableElementIndex] as any).getPropertyValueWithoutDefault("colSpan")) {
         break;
       }
@@ -1319,16 +1515,37 @@ export class PanelModelBase extends SurveyElement<Question>
       currentColSpan = this.columns.length - usedSpans;
     }
     const result = this.columns.slice(startIndex, startIndex + (currentColSpan || 1));
-    (el as any).setPropertyValue("effectiveColSpan", result.length);
+    (el as any).setPropertyValueDirectly("effectiveColSpan", result.length);
     return result;
   }
-  protected getStartIndex(): string {
-    if (!!this.parent) return this.parent.getQuestionStartIndex();
-    if (!!this.survey) return this.survey.questionStartIndex;
-    return "";
+  protected isQuestionIndexRecursive(): boolean {
+    return !!this.survey && this.titleSettings.showQuestionNumbers === "recursive";
   }
   getQuestionStartIndex(): string {
-    return this.getStartIndex();
+    const res = this.getStartIndex();
+    if (this.isQuestionIndexRecursive()) {
+      return this.getStartIndexSubs(res, true);
+    }
+    return res;
+  }
+  protected getStartIndexSubs(str: string, isLast: boolean): string {
+    if (!str || !this.isComplexIndex(str)) return str;
+    const lastChar = str[str.length - 1] === "." ? "." : "";
+    if (lastChar) {
+      str = str.substring(0, str.length - 1);
+    }
+    const lastIndex = str.lastIndexOf(".");
+    str += lastChar;
+    return isLast ? str.substring(lastIndex + 1) : str.substring(0, lastIndex + 1);
+  }
+  protected getQuestionStartIndexVsVisibleIndex(str: string, index: number): string {
+    const prefix = this.getStartIndexSubs(str, false);
+    const postfix = this.getStartIndexSubs(str, true);
+    return Helpers.getNumberByIndex(index, prefix) + postfix;
+  }
+  protected isComplexIndex(str: string): boolean {
+    const index = str.indexOf(".");
+    return index > -1 && index < str.length - 1;
   }
   getChildrenLayoutType(): string {
     return "row";
@@ -1341,11 +1558,14 @@ export class PanelModelBase extends SurveyElement<Question>
   }
   public get root(): PanelModelBase {
     var res = <PanelModelBase>this;
-    while (res.parent) res = res.parent;
+    while(res.parent) res = res.parent;
     return res;
   }
   protected childVisibilityChanged() {
-    var newIsVisibleValue = this.getIsPageVisible(null);
+    this.resetRenderedIsContentVisible();
+    if (this.isRunningConditions) return;
+    // Compare with the value onVisibleChanged stores: isVisible, which counts areInvisibleElementsShowing.
+    var newIsVisibleValue = this.isVisible;
     var oldIsVisibleValue = this.getPropertyValue("isVisible", true);
     if (newIsVisibleValue !== oldIsVisibleValue) {
       this.onVisibleChanged();
@@ -1361,23 +1581,31 @@ export class PanelModelBase extends SurveyElement<Question>
       !this.canRenderFirstRows()
     );
   }
-  public createRowAndSetLazy(index: number): QuestionRowModel {
+  private createRowAndSetLazy(index: number): QuestionRowModel {
     const row = this.createRow();
     row.setIsLazyRendering(this.isLazyRenderInRow(index));
     return row;
   }
-  // TODO V2: make all createRow API private (at least protected) after removing DragDropPanelHelperV1
-  public createRow(): QuestionRowModel {
+  protected createRow(): QuestionRowModel {
     return new QuestionRowModel(this);
   }
+  // The panel computes its own visibility once at the end of onSurveyLoad. A child's visibility change
+  // during it would only repeat that work (and the parent's), once per child, so it updates the rows only.
+  private surveyLoadScope = new Scope();
   public onSurveyLoad(): void {
-    this.blockAnimations();
-    super.onSurveyLoad();
-    for (var i = 0; i < this.elements.length; i++) {
-      this.elements[i].onSurveyLoad();
-    }
-    this.onElementVisibilityChanged(this);
-    this.releaseAnimations();
+    this.runWithoutAnimations(() => {
+      this.surveyLoadScope.run(() => {
+        super.onSurveyLoad();
+        for (var i = 0; i < this.elements.length; i++) {
+          this.elements[i].onSurveyLoad();
+        }
+        // A panel without a survey gets here from its own endLoadingFromJson, which updates the columns after its rows.
+        if (this.isColumnsUpdatePending && !!this.survey) {
+          this.updateColumns();
+        }
+      });
+      this.onElementVisibilityChanged(this);
+    });
   }
   protected onFirstRenderingCore(): void {
     super.onFirstRenderingCore();
@@ -1387,7 +1615,7 @@ export class PanelModelBase extends SurveyElement<Question>
   public updateRows(): void {
     if (this.isLoadingFromJson) return;
     this.getElementsForRows().forEach(el => {
-      if(el.isPanel) {
+      if (el.isPanel) {
         (<PanelModel>el).updateRows();
       }
     });
@@ -1397,50 +1625,46 @@ export class PanelModelBase extends SurveyElement<Question>
     return this.getPropertyValue("rows");
   }
 
-  public ensureRowsVisibility(): void {
-    this.rows.forEach((row) => {
-      row.ensureVisibility();
+  protected onRowsChanged(): void {
+    if (this.isLoadingFromJson || !this.wasRendered) return;
+    this.runWithoutAnimations(() => {
+      this.setArrayPropertyDirectly("rows", this.buildRows());
+      this.updateColumns();
     });
   }
 
-  protected onRowsChanged(): void {
-    if (this.isLoadingFromJson) return;
-    this.blockAnimations();
-    this.setArrayPropertyDirectly("rows", this.buildRows());
-    this.updateColumns();
-    this.releaseAnimations();
-  }
-
-  private locCountRowUpdates = 0;
-  private blockRowsUpdates() {
-    this.locCountRowUpdates++;
-  }
-  private releaseRowsUpdates() {
-    this.locCountRowUpdates--;
-  }
+  private rowsUpdatesScope = new Scope();
   private updateRowsBeforeElementRemoved(element: IElement): void {
+    if (!this.wasRendered && this.rows.length === 0) return;
     const elementRow = this.findRowByElement(element);
     const elementRowIndex = this.rows.indexOf(elementRow);
     const elementIndexInRow = elementRow.elements.indexOf(element);
     elementRow.elements.splice(elementIndexInRow, 1);
-    if(elementRow.elements.length == 0) {
+    if (elementRow.elements.length == 0) {
       this.rows.splice(elementRowIndex, 1);
-    } else if(!elementRow.elements[0].startWithNewLine && this.rows[elementRowIndex - 1]) {
+    } else if (!elementRow.elements[0].startWithNewLine && this.rows[elementRowIndex - 1]) {
       elementRow.elements.forEach(el => this.rows[elementRowIndex - 1].addElement(el));
       this.rows.splice(elementRowIndex, 1);
-    }
-    else {
+    } else {
       elementRow.updateVisible();
     }
   }
   private updateRowsOnElementAdded(element: IElement): void {
+    if (!this.wasRendered && this.rows.length === 0 && this.elements.length > 1) return;
+    if (!!this.findRowByElement(element)) return;
+    /* A page that shows one element at a time (questionsOnPageMode) builds a row for that element only.
+       Anywhere else the elements for rows are the elements themselves, which hold the added one. */
+    const elementsForRows = this.getElementsForRows();
+    if (elementsForRows !== this.elements && elementsForRows.indexOf(element) < 0) return;
     const index = this.elements.indexOf(element);
-    const targetElement = this.elements[index + 1];
+    /* The target is the next element that already has a row: a push, unshift or splice of several
+       elements puts them all in elements before the first of them is added here. */
+    let targetElement = this.elements[index + 1];
+    for (let i = index + 2; !!targetElement && !this.findRowByElement(targetElement); i++) {
+      targetElement = this.elements[i];
+    }
     const createRowAtIndex = (index: number) => {
       const row = this.createRowAndSetLazy(index);
-      if(this.isDesignModeV2) {
-        row.setIsLazyRendering(false);
-      }
       this.rows.splice(index, 0, row);
       return row;
     };
@@ -1449,32 +1673,33 @@ export class PanelModelBase extends SurveyElement<Question>
       row.updateVisible();
       return removedElements;
     };
-    if(!targetElement) {
-      if(index == 0 || element.startWithNewLine) {
-        updateRow(createRowAtIndex(this.rows.length), 0, 0, element);
-      } else {
-        this.rows[this.rows.length - 1].addElement(element);
+    const insertIntoRow = (row: QuestionRowModel, start: number = row.elements.length, ...elementsAfter: IElement[]) => {
+      updateRow(row, start, 0, element, ...elementsAfter);
+      if (this.isDesignMode && !row.isNeedRender) {
+        row.setIsLazyRendering(false);
       }
+    };
+    if (!targetElement) {
+      insertIntoRow(index == 0 || element.startWithNewLine ? createRowAtIndex(this.rows.length) : this.rows[this.rows.length - 1]);
       return;
     }
     const targetRow = this.findRowByElement(targetElement);
-    if(!targetRow) return;
+    if (!targetRow) return;
     const targetRowIndex = this.rows.indexOf(targetRow);
     const targetElementIndexInRow = targetRow.elements.indexOf(targetElement);
-    if(targetElementIndexInRow == 0) {
-      if(!targetElement.startWithNewLine) {
-        updateRow(targetRow, 0, 0, element);
-      }
-      else if(element.startWithNewLine || targetRowIndex < 1) {
-        createRowAtIndex(targetRowIndex).addElement(element);
+    if (targetElementIndexInRow == 0) {
+      if (!targetElement.startWithNewLine) {
+        insertIntoRow(targetRow, 0);
+      } else if (element.startWithNewLine || targetRowIndex < 1) {
+        insertIntoRow(createRowAtIndex(targetRowIndex));
       } else {
-        this.rows[targetRowIndex - 1].addElement(element);
+        insertIntoRow(this.rows[targetRowIndex - 1]);
       }
     } else {
-      if(element.startWithNewLine) {
-        updateRow(createRowAtIndex(targetRowIndex + 1), 0, 0, ...[element].concat(updateRow(targetRow, targetElementIndexInRow, targetRow.elements.length)));
+      if (element.startWithNewLine) {
+        insertIntoRow(createRowAtIndex(targetRowIndex + 1), 0, ...updateRow(targetRow, targetElementIndexInRow, targetRow.elements.length));
       } else {
-        updateRow(targetRow, targetElementIndexInRow, 0, element);
+        insertIntoRow(targetRow, targetElementIndexInRow);
       }
     }
   }
@@ -1484,31 +1709,36 @@ export class PanelModelBase extends SurveyElement<Question>
   protected onAddElement(element: IElement, index: number): void {
     const survey = this.survey;
     const fireNotification = this.canFireAddRemoveNotifications(element);
-    if(!!this.surveyImpl) {
+    if (!!this.surveyImpl) {
       element.setSurveyImpl(this.surveyImpl);
     }
     element.parent = this;
     this.markQuestionListDirty();
-    if (this.canBuildRows()) {
-      this.updateRowsOnElementAdded(element);
-    }
-    if(fireNotification) {
+    if (fireNotification) {
       if (element.isPanel) {
         survey.panelAdded(<PanelModel>element, index, this, this.root);
       } else {
         survey.questionAdded(<Question>element, index, this, this.root);
       }
     }
-    if (!!this.addElementCallback) this.addElementCallback(element);
+    // The add notification above may remove the element synchronously (for example,
+    // an onQuestionAdded handler calls element.delete()). Do not build a row for an
+    // element that no longer belongs to this panel, otherwise the renderer is notified
+    // about an element that is detached from its page (Bug#11475).
+    if (element.parent !== this) return;
+    if (this.canBuildRows()) {
+      this.updateRowsOnElementAdded(element);
+    }
+    if (!!this.addElementCallback)this.addElementCallback(element);
     (<Base>(<any>element)).registerPropertyChangedHandlers(
       ["visible", "isVisible"], () => {
         this.onElementVisibilityChanged(element);
       },
-      this.id
+      this.elementHandlersKey
     );
     (<Base>(<any>element)).registerPropertyChangedHandlers(["startWithNewLine"], () => {
       this.onElementStartWithNewLineChanged(element);
-    }, this.id);
+    }, this.elementHandlersKey);
     this.onElementVisibilityChanged(this);
   }
   protected onRemoveElement(element: IElement): void {
@@ -1518,44 +1748,43 @@ export class PanelModelBase extends SurveyElement<Question>
     this.updateRowsOnElementRemoved(element);
     if (this.isRandomizing) return;
     this.onRemoveElementNotifySurvey(element);
-    if (!!this.removeElementCallback) this.removeElementCallback(element);
+    if (!!this.removeElementCallback)this.removeElementCallback(element);
     this.onElementVisibilityChanged(this);
   }
+  private get elementHandlersKey(): string { return "el-handlers-" + this.uniqueId; }
   protected unregisterElementPropertiesChanged(element: IElement): void {
-    (<Base>(<any>element)).unregisterPropertyChangedHandlers(["visible", "isVisible", "startWithNewLine"], this.id);
+    (<Base>(<any>element)).unregisterPropertyChangedHandlers(["visible", "isVisible", "startWithNewLine"], this.elementHandlersKey);
   }
   private onRemoveElementNotifySurvey(element: IElement): void {
-    if(!this.canFireAddRemoveNotifications(element)) return;
+    if (!this.canFireAddRemoveNotifications(element)) return;
     if (!element.isPanel) {
-      this.survey.questionRemoved(<Question>element);
+      this.lifecycleCallbacks.questionRemoved(<Question>element);
     } else {
-      this.survey.panelRemoved(element);
+      this.lifecycleCallbacks.panelRemoved(element);
     }
   }
   private onElementVisibilityChanged(element: any) {
     if (this.isLoadingFromJson || this.isRandomizing) return;
     this.updateRowsVisibility(element);
+    if (element !== this && this.surveyLoadScope.isActive) return;
     this.childVisibilityChanged();
     if (!!this.parent) {
       this.parent.onElementVisibilityChanged(this);
     }
   }
   private onElementStartWithNewLineChanged(element: any) {
-    if(this.locCountRowUpdates > 0) return;
-    this.blockAnimations();
-    this.updateRowsBeforeElementRemoved(element);
-    this.updateRowsOnElementAdded(element);
-    this.releaseAnimations();
+    if (this.rowsUpdatesScope.isActive) return;
+    this.runWithoutAnimations(() => {
+      this.updateRowsBeforeElementRemoved(element);
+      this.updateRowsOnElementAdded(element);
+    });
   }
   private updateRowsVisibility(element: any) {
     var rows = this.rows;
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (row.elements.indexOf(element) > -1) {
-        row.updateVisible();
-        if (row.visible && !row.isNeedRender) {
-          row.isNeedRender = true;
-        }
+        this.refreshRowVisibility(row);
         break;
       }
     }
@@ -1589,15 +1818,13 @@ export class PanelModelBase extends SurveyElement<Question>
     this.updateRowsRemoveElementFromRow(element, this.findRowByElement(element));
     this.updateColumns();
   }
-  public updateRowsRemoveElementFromRow(element: IElement, row: QuestionRowModel): void {
+  private updateRowsRemoveElementFromRow(element: IElement, row: QuestionRowModel): void {
     if (!row || !row.panel) return;
     var elIndex = row.elements.indexOf(element);
     if (elIndex < 0) return;
     row.elements.splice(elIndex, 1);
     if (row.elements.length > 0) {
-      this.blockRowsUpdates();
-      row.elements[0].startWithNewLine = true;
-      this.releaseRowsUpdates();
+      this.rowsUpdatesScope.run(() => { row.elements[0].startWithNewLine = true; });
       row.updateVisible();
     } else {
       if (row.index >= 0) {
@@ -1630,15 +1857,17 @@ export class PanelModelBase extends SurveyElement<Question>
       return { row: undefined, index: this.rows.length - 1 };
     }
     rows = rows || this.rows;
-    for (var i = 0; i < rows.length; i++) {
-      if (rows[i].elements.indexOf(el) > -1) return { row: rows[i], index: i };
-    }
-    return { row: null, index: -1 };
+    // Searching must not make a rendered element depend on every row before its own
+    return Base.runUntracked(() => {
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].elements.indexOf(el) > -1) return { row: rows[i], index: i };
+      }
+      return { row: null, index: -1 };
+    });
   }
   private forceRenderRow(row: QuestionRowModel): void {
     if (!!row && !row.isNeedRender) {
       row.isNeedRender = true;
-      row.stopLazyRendering();
     }
   }
   public forceRenderElement(el: IElement, elementsRendered = () => { }, gap = 0): void {
@@ -1673,6 +1902,18 @@ export class PanelModelBase extends SurveyElement<Question>
       row.updateVisible();
     }
   }
+  public get ariaTitleId(): string {
+    return this.renderedId + "_ariaTitle";
+  }
+  public get ariaLabelledBy(): string {
+    return this.hasTitle ? this.ariaTitleId : null;
+  }
+  public get ariaLabel(): string {
+    return this.hasTitle ? null : (this.title || this.name || null);
+  }
+  public get ariaRole(): string {
+    return "group";
+  }
   public get processedTitle() {
     return this.getRenderedTitle(this.locTitle.textOrHtml);
   }
@@ -1688,25 +1929,20 @@ export class PanelModelBase extends SurveyElement<Question>
    * @see visibleIf
    * @see isVisible
    */
-  public get visible(): boolean {
-    return this.getPropertyValue("visible", true);
-  }
-  public set visible(value: boolean) {
-    if (value === this.visible) return;
-    this.setPropertyValue("visible", value);
-    this.setPropertyValue("isVisible", this.isVisible);
-    if (!this.isLoadingFromJson) this.onVisibleChanged();
-  }
+  @property() visible: boolean;
   public onHidingContent(): void {
     this.questions.forEach(q => q.onHidingContent());
   }
   protected onVisibleChanged(): void {
     if (this.isRandomizing) return;
-    this.setPropertyValue("isVisible", this.isVisible);
-    if (
-      !!this.survey && this.survey.getQuestionClearIfInvisible("default") !== "none" &&
-      !this.isLoadingFromJson
-    ) {
+    const oldIsVisible = this.getPropertyValue("isVisible");
+    const currentIsVisible = this.isVisible;
+    this.setPropertyValue("isVisible", currentIsVisible);
+    if (oldIsVisible !== currentIsVisible) {
+      this.updateRowsVisibleState();
+    }
+
+    if (this.canUpdateValueOnVisibleChanged()) {
       const questions = this.questions;
       const isVisible = this.isVisible;
       for (var i = 0; i < questions.length; i++) {
@@ -1720,13 +1956,24 @@ export class PanelModelBase extends SurveyElement<Question>
       }
     }
   }
+  private updateRowsVisibleState(): void {
+    const rows = this.rows;
+    for (let i = 0; i < rows.length; i++) {
+      this.refreshRowVisibility(rows[i]);
+    }
+  }
+  private refreshRowVisibility(row: QuestionRowModel): void {
+    row.updateVisible();
+    if (row.visible && !row.isNeedRender) {
+      row.setIsLazyRendering(false);
+    }
+  }
   protected notifyStateChanged(prevState: string): void {
     super.notifyStateChanged(prevState);
-    if(this.isCollapsed) {
+    if (this.isCollapsed) {
       this.questions.forEach(q => q.onHidingContent());
     }
   }
-
   /**
    * Returns `true` if the panel/page is visible or the survey is currently in design mode.
    *
@@ -1735,10 +1982,18 @@ export class PanelModelBase extends SurveyElement<Question>
    * @see visible
    */
   public get isVisible(): boolean {
+    // Track cached isVisible for ComputedUpdater consumers (e.g. TOC)
+    this.getPropertyValueWithoutDefault("isVisible");
     return this.areInvisibleElementsShowing || this.getIsPageVisible(null);
   }
+  private resetRenderedIsContentVisible(): void {
+    this.resetPropertyValue("renderedIsContentVisible");
+  }
+  public get renderedIsContentVisible(): boolean {
+    return this.getPropertyValue("renderedIsContentVisible", undefined, () => !!this.getIsContentVisible());
+  }
   getIsContentVisible(exceptionQuestion?: IQuestion) {
-    if(this.areInvisibleElementsShowing) return true;
+    if (this.areInvisibleElementsShowing) return true;
     for (var i = 0; i < this.elements.length; i++) {
       if (this.elements[i] == exceptionQuestion) continue;
       if (this.elements[i].isVisible) return true;
@@ -1746,7 +2001,8 @@ export class PanelModelBase extends SurveyElement<Question>
     return false;
   }
   getIsPageVisible(exceptionQuestion?: IQuestion): boolean {
-    return this.visible && this.getIsContentVisible(exceptionQuestion);
+    const isContentVisible = this.getIsContentVisible(exceptionQuestion);
+    return this.visible && isContentVisible;
   }
   private lastVisibleIndex: number;
   public setVisibleIndex(index: number): number {
@@ -1759,8 +2015,9 @@ export class PanelModelBase extends SurveyElement<Question>
     index += this.beforeSetVisibleIndex(index);
     var panelStartIndex = this.getPanelStartIndex(index);
     var panelIndex = panelStartIndex;
-    for (var i = 0; i < this.elements.length; i++) {
-      panelIndex += this.elements[i].setVisibleIndex(panelIndex);
+    const elements = this.elements;
+    for (var i = 0; i < elements.length; i++) {
+      panelIndex += elements[i].setVisibleIndex(panelIndex);
     }
     if (this.isContinueNumbering()) {
       index += panelIndex - panelStartIndex;
@@ -1773,8 +2030,9 @@ export class PanelModelBase extends SurveyElement<Question>
     this.setVisibleIndex(this.lastVisibleIndex);
   }
   private resetVisibleIndexes() {
-    for (var i = 0; i < this.elements.length; i++) {
-      this.elements[i].setVisibleIndex(-1);
+    const elements = this.elements;
+    for (var i = 0; i < elements.length; i++) {
+      elements[i].setVisibleIndex(-1);
     }
   }
   protected beforeSetVisibleIndex(index: number): number {
@@ -1796,6 +2054,12 @@ export class PanelModelBase extends SurveyElement<Question>
     }
     super.onReadOnlyChanged();
   }
+  public onReadOnlyModeChanged(): void {
+    super.onReadOnlyModeChanged();
+    for (let i = 0; i < this.elements.length; i++) {
+      (<SurveyElement>(<any>this.elements[i])).onReadOnlyModeChanged();
+    }
+  }
   public updateElementCss(reNew?: boolean): void {
     super.updateElementCss(reNew);
     for (let i = 0; i < this.elements.length; i++) {
@@ -1810,14 +2074,10 @@ export class PanelModelBase extends SurveyElement<Question>
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    * @see readOnly
+   * @see readOnlyMode
    * @see isReadOnly
    */
-  public get enableIf(): string {
-    return this.getPropertyValue("enableIf", "");
-  }
-  public set enableIf(val: string) {
-    this.setPropertyValue("enableIf", val);
-  }
+  @property() enableIf: string;
   /**
    * Adds a survey element (question or panel) to this panel/page. Returns `true` if the element was added successfully; `false` otherwise.
    * @param element A survey element to add.
@@ -1832,52 +2092,57 @@ export class PanelModelBase extends SurveyElement<Question>
     } else {
       this.elements.splice(index, 0, element);
     }
-    if(this.wasRendered) {
+    if (this.wasRendered) {
       element.onFirstRendering();
     }
-    this.updateColumns();
+    // Code that builds a survey element by element while it loads (Creator's translation tab) would restyle
+    // this subtree on every add. Update the columns once when loading ends: onSurveyLoad or endLoadingFromJson does it.
+    if (this.isLoadingFromJson) {
+      this.isColumnsUpdatePending = true;
+    } else {
+      this.updateColumns();
+    }
     return true;
   }
   public insertElement(element: IElement, dest?: IElement, location: "bottom" | "top" | "left" | "right" = "bottom"): void {
-    if(!dest) {
+    if (!dest) {
       this.addElement(element);
       return;
     }
-    this.blockRowsUpdates();
-    let index = this.elements.indexOf(dest);
-    const destRow = this.findRowByElement(dest);
-    if(location == "left" || location == "right") {
-      if(location == "right") {
-        element.startWithNewLine = false;
-        index++;
-      }
-      else {
-        if(destRow.elements.indexOf(dest) == 0) {
-          dest.startWithNewLine = false;
-          element.startWithNewLine = true;
-        } else {
+    const index = this.rowsUpdatesScope.run((): number => {
+      let res = this.elements.indexOf(dest);
+      const destRow = this.findRowByElement(dest);
+      if (location == "left" || location == "right") {
+        if (location == "right") {
           element.startWithNewLine = false;
+          res++;
+        } else {
+          if (destRow.elements.indexOf(dest) == 0) {
+            dest.startWithNewLine = false;
+            element.startWithNewLine = true;
+          } else {
+            element.startWithNewLine = false;
+          }
+        }
+      } else {
+        element.startWithNewLine = true;
+        if (location == "top") {
+          res = this.elements.indexOf(destRow.elements[0]);
+        } else {
+          res = this.elements.indexOf(destRow.elements[destRow.elements.length - 1]) + 1;
         }
       }
-    }
-    else {
-      element.startWithNewLine = true;
-      if(location == "top") {
-        index = this.elements.indexOf(destRow.elements[0]);
-      } else {
-        index = this.elements.indexOf(destRow.elements[destRow.elements.length - 1]) + 1;
-      }
-    }
-    this.releaseRowsUpdates();
+      return res;
+    });
     this.addElement(element, index);
   }
   public insertElementAfter(element: IElement, after: IElement) {
     const index = this.elements.indexOf(after);
-    if (index >= 0) this.addElement(element, index + 1);
+    if (index >= 0)this.addElement(element, index + 1);
   }
   public insertElementBefore(element: IElement, before: IElement) {
     const index = this.elements.indexOf(before);
-    if (index >= 0) this.addElement(element, index);
+    if (index >= 0)this.addElement(element, index);
   }
 
   protected canAddElement(element: IElement): boolean {
@@ -1952,13 +2217,25 @@ export class PanelModelBase extends SurveyElement<Question>
   public removeQuestion(question: Question) {
     this.removeElement(question);
   }
-  runCondition(values: HashTable<any>, properties: HashTable<any>) {
+  private isRunningConditions: boolean;
+  runCondition(properties: HashTable<any>) {
     if (this.isDesignMode || this.isLoadingFromJson) return;
     var elements = this.elements.slice();
-    for (var i = 0; i < elements.length; i++) {
-      elements[i].runCondition(values, properties);
+    const prevContentVisibility = this.getIsPageVisible();
+    this.isRunningConditions = true;
+    try {
+      for (var i = 0; i < elements.length; i++) {
+        elements[i].runCondition(properties);
+      }
+      this.runConditionCore(properties);
+    } finally {
+      // childVisibilityChanged of the elements hidden before a throw was skipped: the panel compares here.
+      const newContentVisibility = this.getIsPageVisible();
+      this.isRunningConditions = false;
+      if (prevContentVisibility !== newContentVisibility) {
+        this.childVisibilityChanged();
+      }
     }
-    this.runConditionCore(values, properties);
   }
   onAnyValueChanged(name: string, questionName: string): void {
     var els = this.elements;
@@ -1971,16 +2248,6 @@ export class PanelModelBase extends SurveyElement<Question>
     for (var i = 0; i < els.length; i++) {
       (<Base>(<any>els[i])).checkBindings(valueName, value);
     }
-  }
-
-  public dragDropAddTarget(dragDropInfo: DragDropInfo) {
-    this.dragDropPanelHelper.dragDropAddTarget(dragDropInfo);
-  }
-  public dragDropFindRow(findElement: ISurveyElement): QuestionRowModel {
-    return this.dragDropPanelHelper.dragDropFindRow(findElement);
-  }
-  public dragDropMoveElement(src: IElement, target: IElement, targetIndex: number) {
-    this.dragDropPanelHelper.dragDropMoveElement(src, target, targetIndex);
   }
 
   public needResponsiveWidth() {
@@ -2001,7 +2268,7 @@ export class PanelModelBase extends SurveyElement<Question>
     return this.hasDescription;
   }
   public get cssHeader(): string {
-    return this.cssClasses.panel.header;
+    return this.getCssHeader(this.cssClasses.panel);
   }
   public get cssDescription(): string {
     return this.cssClasses.panel.description;
@@ -2016,17 +2283,14 @@ export class PanelModelBase extends SurveyElement<Question>
    * - `"default"` (default) - Inherits the setting from the `questionErrorLocation` property specified for the survey.
    * - `"top"` - Displays error messages above questions.
    * - `"bottom"` - Displays error messages below questions.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/set-properties-on-multiple-questions-using-panel/ (linkStyle))
    */
-  public get questionErrorLocation(): string {
-    return this.getPropertyValue("questionErrorLocation");
-  }
-  public set questionErrorLocation(val: string) {
-    this.setPropertyValue("questionErrorLocation", val);
-  }
+  @property() questionErrorLocation: string;
   public getQuestionErrorLocation(): string {
-    if(this.questionErrorLocation !== "default") return this.questionErrorLocation;
-    if(this.parent) return this.parent.getQuestionErrorLocation();
-    return this.survey ? this.survey.questionErrorLocation : "top";
+    if (this.questionErrorLocation !== "default") return this.questionErrorLocation;
+    if (this.parent) return this.parent.getQuestionErrorLocation();
+    return this.survey ? this.titleSettings.questionErrorLocation : "top";
   }
   //ITitleOwner
   public getTitleOwner(): ITitleOwner { return this; }
@@ -2042,10 +2306,11 @@ export class PanelModelBase extends SurveyElement<Question>
     return this.getCssError(this.cssClasses);
   }
   protected getCssError(cssClasses: any): string {
-    return new CssClassBuilder().append(cssClasses.error.root).toString();
+    return toCssClasses(cssClasses.error.root);
   }
 
   public getSerializableColumnsValue(): Array<PanelLayoutColumnModel> {
+    if (this.getPropertyValueWithoutDefault("gridLayoutColumns") === undefined) return undefined;
     let tailIndex = -1;
     for (let index = this.gridLayoutColumns.length - 1; index >= 0; index--) {
       if (!this.gridLayoutColumns[index].isEmpty()) {
@@ -2058,8 +2323,52 @@ export class PanelModelBase extends SurveyElement<Question>
   public afterRender(el: HTMLElement): void {
     this.afterRenderCore(el);
   }
+  private lazyRowsObserver: LazyRowsObserver;
+  private isLazyRenderingStarted = false;
+  public startLazyRendering(): void {
+    if (this.isLazyRenderingStarted || this.isDisposed || !this.survey || !this.survey.isLazyRendering) return;
+    this.isLazyRenderingStarted = true;
+    if (!!(DomWindowHelper.getWindow() as any)?.IntersectionObserver) {
+      this.lazyRowsObserver = new LazyRowsObserver(this.survey as SurveyModel);
+    }
+    this.rows.forEach(row => row.updateLazyRendering());
+  }
+  public updateLazyRendering(): void {
+    if (this.isDisposed) return;
+    const isLazyRendering = !!this.survey && this.survey.isLazyRendering;
+    if (!isLazyRendering) {
+      this.destroyLazyRowsObserver();
+    } else if (!!this.rootElement) {
+      this.startLazyRendering();
+    }
+    this.rows.forEach((row, index) => row.updateIsLazyRendering(this.isLazyRenderInRow(index)));
+    this.getElementsForRows().forEach(el => {
+      if (el.isPanel) {
+        (<PanelModelBase><any>el).updateLazyRendering();
+      }
+    });
+  }
+  public observeLazyRow(row: QuestionRowModel): void {
+    if (!this.isLazyRenderingStarted) return;
+    if (!!this.lazyRowsObserver) {
+      this.lazyRowsObserver.observe(row);
+    } else {
+      row.isNeedRender = true;
+    }
+  }
+  public unobserveLazyRow(row: QuestionRowModel): void {
+    this.lazyRowsObserver?.unobserve(row);
+  }
+  private destroyLazyRowsObserver() {
+    if (!!this.lazyRowsObserver) {
+      this.lazyRowsObserver.dispose();
+      this.lazyRowsObserver = undefined;
+    }
+    this.isLazyRenderingStarted = false;
+  }
   public dispose(): void {
     super.dispose();
+    this.destroyLazyRowsObserver();
     if (this.rows) {
       for (let i = 0; i < this.rows.length; i++) {
         this.rows[i].dispose();
@@ -2074,6 +2383,16 @@ export class PanelModelBase extends SurveyElement<Question>
       this.elements[i].dispose();
     }
   }
+  protected doAfterRender(element: HTMLElement) {}
+  public beforeDestroy(): void {
+    super.beforeDestroy();
+    this.destroyLazyRowsObserver();
+  }
+  public afterRenderCore(element: HTMLElement): void {
+    super.afterRenderCore(element);
+    this.startLazyRendering();
+    this.doAfterRender(element);
+  }
 }
 
 /**
@@ -2084,23 +2403,26 @@ export class PanelModelBase extends SurveyElement<Question>
  * [View Demo](https://surveyjs.io/form-library/examples/questiontype-panel/ (linkStyle))
  */
 export class PanelModel extends PanelModelBase implements IElement {
-  constructor(name: string = "") {
-    super(name);
-    this.createNewArray("footerActions");
-    this.registerPropertyChangedHandlers(["width"], () => {
-      if (!!this.parent) {
-        this.parent.elementWidthChanged(this);
-      }
-    });
-    this.registerPropertyChangedHandlers(
-      ["indent", "innerIndent", "rightIndent"], () => { this.resetIndents(); });
-    this.registerPropertyChangedHandlers(["colSpan"], () => { this.parent?.updateColumns(); });
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    if (name === "width" && this.parent) {
+      this.parent.elementWidthChanged(this);
+    }
+    if (["indent", "innerIndent", "rightIndent"].indexOf(name) > -1) {
+      this.resetIndents();
+    }
+    if (name === "colSpan" && this.parent) {
+      this.parent.updateColumns();
+    }
+    if (name === "showNumber" || name === "showQuestionNumbers") {
+      this.notifySurveyOnVisibilityChanged();
+    }
   }
   public getType(): string {
     return "panel";
   }
   public get contentId(): string {
-    return this.id + "_content";
+    return this.renderedId + "_content";
   }
   public getSurvey(live: boolean = false): ISurvey {
     if (live && this.isPanel) {
@@ -2110,6 +2432,9 @@ export class PanelModel extends PanelModelBase implements IElement {
   }
   public get isPanel(): boolean {
     return true;
+  }
+  public getOwner(): any {
+    return this.parent;
   }
   /**
    * Returns a page to which the panel belongs and allows you to move this panel to a different page.
@@ -2129,6 +2454,7 @@ export class PanelModel extends PanelModelBase implements IElement {
   public moveTo(container: IPanel, insertBefore: any = null): boolean {
     return this.moveToBase(this.parent, container, insertBefore);
   }
+  public getPanelInDesignMode(): PanelModel { return this; }
   /**
    * Returns the visible index of the panel in the survey. Commonly it is -1 and it doesn't show.
    * You have to set showNumber to true to show index/numbering for the Panel
@@ -2144,53 +2470,45 @@ export class PanelModel extends PanelModelBase implements IElement {
    * @see SurveyModel.showQuestionNumbers
    * @see SurveyModel.questionTitlePattern
    */
-  public get showNumber(): boolean {
-    return this.getPropertyValue("showNumber");
+  @property() showNumber: boolean;
+  public addNoFromChild(no: string): string {
+    let parentNo = this.getRecursiveNo();
+    if (!!parentNo) {
+      if (parentNo[parentNo.length - 1] !== "." && this.canAddDot(no)) {
+        parentNo += ".";
+      }
+      return parentNo + no;
+    }
+    return super.addNoFromChild(no);
   }
-  public set showNumber(val: boolean) {
-    this.setPropertyValue("showNumber", val);
-    this.notifySurveyOnVisibilityChanged();
+  public recursiveNoCallback: () => string;
+  private getRecursiveNo(): string {
+    if (this.recursiveNoCallback) return this.recursiveNoCallback();
+    return this.isQuestionIndexRecursive() ? this.calcNo() : "";
+  }
+  private canAddDot(no: string): boolean {
+    return !!no && new RegExp("^[\\p{L}\\d]", "u").test(no[0]);
   }
   /**
-   * Gets or sets a value that specifies how the elements numbers inside panel are displayed.
+   * Specifies whether to display survey element numbers within this page/panel and how to calculate them.
    *
-   * The following options are available:
+   * Possible values:
    *
-   * - `default` - display questions numbers as defined in parent panel or survey
-   * - `onpanel` - display questions numbers, start numbering from beginning of this page
-   * - `off` - turn off the numbering for questions titles
+   * - `"default"` - Inherits the setting from the parent panel, page, or survey.
+   * - `"recursive"` - Applies recursive numbering to elements nested within this page/panel (for example, 1 -> 1.1 -> 1.1.1, etc.).
+   * - `"onpanel"` - Starts numbering within this page/panel from scratch.
+   * - `"off"` - Hides question numbers within this page/panel.
+   * @see [SurveyModel.showQuestionNumbers](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#showQuestionNumbers)
    * @see showNumber
+   * @see questionStartIndex
    */
-  public get showQuestionNumbers(): string {
-    return this.getPropertyValue("showQuestionNumbers");
-  }
-  public set showQuestionNumbers(value: string) {
-    this.setPropertyValue("showQuestionNumbers", value);
-    this.notifySurveyOnVisibilityChanged();
-  }
-  /**
-   * Specifies a number or letter used to start numbering of elements inside the panel.
-   *
-   * You can include desired prefixes and postfixes alongside the number or letter:
-   *
-   * ```js
-   * "questionStartIndex": "a.", // a., b., c., ...
-   * "questionStartIndex": "#3", // #3, #4, #5, ...
-   * "questionStartIndex": "(B)." // (B)., (C)., (D)., ...
-   * ```
-   * Default value: `"1."` (inherited from `SurveyModel`'s `questionStartIndex` property)
-   * @see SurveyModel.questionStartIndex
-   * @see showQuestionNumbers
-   */
-  public get questionStartIndex(): string {
-    return this.getPropertyValue("questionStartIndex", "");
-  }
-  public set questionStartIndex(val: string) {
-    this.setPropertyValue("questionStartIndex", val);
-  }
+  @property() showQuestionNumbers: string;
+  protected getPageVisibleIndex(): number { return (<any>this.page)?.visibleIndex || -1; }
   getQuestionStartIndex(): string {
-    if (!!this.questionStartIndex) return this.questionStartIndex;
-    return super.getQuestionStartIndex();
+    const res = this.questionStartIndex;
+    if (!!res && this.isQuestionIndexOnPanel && this.isComplexIndex(res))
+      return this.getQuestionStartIndexVsVisibleIndex(res, this.visibleIndex);
+    return res || super.getQuestionStartIndex();
   }
   /**
    * A question number or letter (depends on the `questionStartIndex` property).
@@ -2203,15 +2521,22 @@ export class PanelModel extends PanelModelBase implements IElement {
   public get no(): string {
     return this.getPropertyValue("no", undefined, () => this.calcNo());
   }
+  onGetNoCallback : (no: string) => string;
   private calcNo(): string {
-    let no = Helpers.getNumberByIndex(this.visibleIndex, this.getStartIndex());
-    if(this.survey) {
-      no = this.survey.getUpdatedPanelNo(this, no);
+    let no = this.hasTitle ? Helpers.getNumberByIndex(this.visibleIndex, this.getStartIndex()) : "";
+    if (this.onGetNoCallback) {
+      return this.onGetNoCallback(no);
+    }
+    if (!!this.parent) {
+      no = (<any>this.parent).addNoFromChild(no);
+    }
+    if (this.survey) {
+      no = this.titleSettings.getUpdatedPanelNo(this, no);
     }
     return no || "";
   }
   protected notifyStateChanged(prevState: string): void {
-    if(!this.isLoadingFromJson) {
+    if (!this.isLoadingFromJson) {
       this.locTitle.strChanged();
     }
     super.notifyStateChanged(prevState);
@@ -2224,12 +2549,14 @@ export class PanelModel extends PanelModelBase implements IElement {
       }
       return text;
     };
+    // A collapsible panel without a title shows its name
+    locTitleValue.isTextCallbackPure = true;
     return locTitleValue;
   }
   protected beforeSetVisibleIndex(index: number): number {
-    if(this.isPage) return super.beforeSetVisibleIndex(index);
+    if (this.isPage || !this.parent) return super.beforeSetVisibleIndex(index);
     let visibleIndex = -1;
-    if (this.showNumber && (this.isDesignMode || !this.locTitle.isEmpty || this.hasParentInQuestionIndex())) {
+    if ((this.showNumber || this.isQuestionIndexRecursive()) && (this.isDesignMode || !this.locTitle.isEmpty || this.hasParentInQuestionIndex())) {
       visibleIndex = index;
     }
     this.setPropertyValue("visibleIndex", visibleIndex);
@@ -2238,21 +2565,29 @@ export class PanelModel extends PanelModelBase implements IElement {
   }
   protected getPanelStartIndex(index: number): number {
     if (this.showQuestionNumbers === "off") return -1;
-    if (this.showQuestionNumbers === "onpanel") return 0;
+    if (this.isQuestionIndexOnPanel) return 0;
     return index;
   }
+  private get isQuestionIndexOnPanel(): boolean {
+    return this.showQuestionNumbers === "onpanel" || this.isQuestionIndexRecursive();
+  }
+  protected isQuestionIndexRecursive(): boolean {
+    const val = this.showQuestionNumbers;
+    if (val !== "default") return val === "recursive";
+    return super.isQuestionIndexRecursive();
+  }
   private hasParentInQuestionIndex(): boolean {
-    if(this.showQuestionNumbers !== "onpanel") return false;
+    if (!this.isQuestionIndexOnPanel) return false;
     const str = this.questionStartIndex;
     const index = str.indexOf(".");
     return index > -1 && index < str.length - 1;
   }
   protected isContinueNumbering(): boolean {
-    return this.showQuestionNumbers !== "off" && this.showQuestionNumbers !== "onpanel";
+    return this.showQuestionNumbers !== "off" && !this.isQuestionIndexOnPanel;
   }
   private notifySurveyOnVisibilityChanged() {
-    if (this.survey != null && !this.isLoadingFromJson && !!this.page) {
-      this.survey.panelVisibilityChanged(this, this.isVisible);
+    if (this.survey != null && !this.isLoadingFromJson) {
+      this.lifecycleCallbacks.panelVisibilityChanged(this, this.isVisible);
     }
   }
   protected getRenderedTitle(str: string): string {
@@ -2265,36 +2600,15 @@ export class PanelModel extends PanelModelBase implements IElement {
   /**
    * Increases or decreases an indent of panel content from the left edge. Accepts positive integer values and 0.
    */
-  public get innerIndent(): number {
-    return this.getPropertyValue("innerIndent");
-  }
-  public set innerIndent(val: number) {
-    this.setPropertyValue("innerIndent", val);
-  }
+  @property() innerIndent: number;
   /**
    * Disable this property if you want to render the current panel on the same line or row with the previous question or panel.
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/arrange-multiple-questions-in-single-line/ (linkStyle))
    */
-  public get startWithNewLine(): boolean {
-    return this.getPropertyValue("startWithNewLine");
-  }
-  public set startWithNewLine(value: boolean) {
-    this.setPropertyValue("startWithNewLine", value);
-  }
-  public get allowAdaptiveActions(): boolean {
-    return this.getPropertyValue("allowAdaptiveActions");
-  }
-  public set allowAdaptiveActions(val: boolean) {
-    this.setPropertyValue("allowAdaptiveActions", val);
-  }
-  get innerPaddingLeft(): string {
-    const func = (): string => {
-      return this.getIndentSize(this.innerIndent);
-    };
-    return this.getPropertyValue("innerPaddingLeft", undefined, func);
-  }
-  set innerPaddingLeft(val: string) {
-    this.setPropertyValue("innerPaddingLeft", val);
-  }
+  @property() startWithNewLine: boolean;
+  @property() allowAdaptiveActions: boolean;
+  @property({ calcFunc: (obj: PanelModel) => obj.getIndentSize(obj.innerIndent) }) innerPaddingLeft: string;
   protected calcPaddingLeft(): string {
     return this.getIndentSize(this.indent);
   }
@@ -2307,7 +2621,7 @@ export class PanelModel extends PanelModelBase implements IElement {
   }
 
   private getIndentSize(indent: number): string {
-    if(!this.survey) return undefined;
+    if (!this.survey) return undefined;
     if (indent < 1) return "";
     var css = (<any>this).survey["css"];
     if (!css || !css.question || !css.question.indent) return "";
@@ -2321,7 +2635,7 @@ export class PanelModel extends PanelModelBase implements IElement {
     });
   }
   public get footerActions(): Array<IAction> {
-    return this.getPropertyValue("footerActions");
+    return this.getArrayPropertyValue("footerActions");
   }
   private footerToolbarValue: ActionContainer;
 
@@ -2329,30 +2643,34 @@ export class PanelModel extends PanelModelBase implements IElement {
   public onGetFooterToolbarCssCallback: () => string;
   public getFooterToolbar(): ActionContainer {
     if (!this.footerToolbarValue) {
-      var actions = this.footerActions;
-      if (this.hasEditButton) {
-        actions.push({
-          id: "cancel-preview",
-          locTitle: this.survey.locEditText,
-          innerCss: this.survey.cssNavigationEdit,
-          component: "sv-nav-btn",
-          action: () => { this.cancelPreview(); }
-        });
-      }
-      if(!!this.onGetFooterActionsCallback) {
-        actions = this.onGetFooterActionsCallback();
-      } else {
-        actions = this.survey?.getUpdatedPanelFooterActions(this, actions);
-      }
-      this.footerToolbarValue = this.createActionContainer(this.allowAdaptiveActions);
-      let footerCss = this.onGetFooterToolbarCssCallback ? this.onGetFooterToolbarCssCallback() : "";
-      if(!footerCss) {
-        footerCss = this.cssClasses.panel?.footer;
-      }
-      if(footerCss) {
-        this.footerToolbarValue.containerCss = footerCss;
-      }
-      this.footerToolbarValue.setItems(actions);
+      Base.runUntracked(() => {
+        var actions = this.footerActions;
+        if (this.hasEditButton) {
+          const editAction = new Action({
+            id: "cancel-preview",
+            locTitle: this.survey.locEditText,
+            innerCss: this.survey.getCss().navigation.edit,
+            action: () => { this.cancelPreview(); }
+          });
+          actions.push(editAction);
+        }
+        if (!!this.onGetFooterActionsCallback) {
+          actions = this.onGetFooterActionsCallback();
+        } else {
+          actions = this.survey?.getUpdatedPanelFooterActions(this, actions);
+        }
+        this.footerToolbarValue = this.createActionContainer(this.allowAdaptiveActions);
+        this.footerToolbarValue.setActionsAppearance(this.hasEditButton ? { mode: "tertiary-surface", size: "medium", style: "brand", showBorder: true } : { style: "neutral", mode: "secondary", size: "small" });
+        let footerCss = this.onGetFooterToolbarCssCallback ? this.onGetFooterToolbarCssCallback() : "";
+        if (!footerCss) {
+          footerCss = this.cssClasses.panel?.footer;
+        }
+        if (footerCss) {
+          this.footerToolbarValue.containerCss = footerCss;
+        }
+        this.footerToolbarValue.setItems(actions);
+        this.footerToolbarValue.flushUpdates();
+      });
     }
     return this.footerToolbarValue;
   }
@@ -2367,19 +2685,20 @@ export class PanelModel extends PanelModelBase implements IElement {
   protected getCssPanelTitle(): string {
     return this.getCssTitle(this.cssClasses.panel);
   }
+  public getCssTitleExpandableSvgContainer(): string {
+    if (this.state === "default") return null;
+    return this.cssClasses.panel.titleExpandableSvgContainer;
+  }
   public getCssTitleExpandableSvg(): string {
     if (this.state === "default") return null;
     return this.cssClasses.panel.titleExpandableSvg;
   }
   public get showErrorsAbovePanel(): boolean {
-    return this.isDefaultV2Theme && !this.showPanelAsPage;
+    return !this.showPanelAsPage;
   }
   protected getCssError(cssClasses: any): string {
-    if(this.isPage) return super.getCssError(cssClasses);
-    const builder = new CssClassBuilder()
-      .append(super.getCssError(cssClasses))
-      .append(cssClasses.panel.errorsContainer);
-    return builder.append("panel-error-root", builder.isEmpty()).toString();
+    if (this.isPage) return super.getCssError(cssClasses);
+    return toCssClasses(super.getCssError(cssClasses), cssClasses.panel.errorsContainer) || "panel-error-root";
   }
   protected onVisibleChanged() {
     super.onVisibleChanged();
@@ -2388,13 +2707,12 @@ export class PanelModel extends PanelModelBase implements IElement {
   public needResponsiveWidth() {
     if (!this.startWithNewLine) {
       return true;
-    }
-    else {
+    } else {
       return super.needResponsiveWidth();
     }
   }
   public focusIn(): void {
-    if(!this.survey) return;
+    if (!this.survey) return;
     (this.survey as SurveyModel).whenPanelFocusIn(this);
   }
   protected getHasFrameV2(): boolean {
@@ -2407,39 +2725,58 @@ export class PanelModel extends PanelModelBase implements IElement {
     return false;
   }
   private forcusFirstQuestionOnExpand = true;
-  public expand(focusFirstQuestion: boolean = true) {
+  /**
+   * Expands the panel.
+   * @param focusFirstQuestion Specifies whether to focus the first question within the expanded panel. Default value: `true`.
+   * @hidefor PageModel
+   * @see state
+   * @see toggleState
+   * @see collapse
+   * @see isCollapsed
+   * @see isExpanded
+   */
+  public expand(focusFirstQuestion: boolean = true): void {
     this.forcusFirstQuestionOnExpand = focusFirstQuestion;
     super.expand();
   }
+  protected setUIState(data: IElementUIState): void {
+    if (data && data.collapsed !== undefined) {
+      if (data.collapsed) {
+        this.collapse();
+      } else {
+        this.expand(false);
+      }
+    }
+  }
   protected onElementExpanded(elementIsRendered: boolean): void {
-    if(!this.forcusFirstQuestionOnExpand) { return; }
-    if(this.survey != null && !this.isLoadingFromJson) {
+    super.onElementExpanded(elementIsRendered);
+    if (!this.forcusFirstQuestionOnExpand || this.isDesignMode) { return; }
+    if (this.survey != null && !this.isLoadingFromJson) {
       const q = this.getFirstQuestionToFocus(false);
-      if(!!q) {
+      if (!!q) {
         setTimeout(() => {
-          if(!this.isDisposed && !!this.survey) {
-            this.survey.scrollElementToTop(q, q, null, q.inputId, false, { behavior: "smooth" });
+          if (!this.isDisposed && !!this.survey) {
+            // Scroll only. q.focus() runs for Creator property-grid categories too:
+            // it moves the spinedit caret and paints a focus ring on those screenshots.
+            this.survey.scrollElementToTop({ element: q, question: q, id: q.inputId, scrollIfVisible: false, scrollIntoViewOptions: { behavior: getScrollBehavior() } });
           }
-        }, elementIsRendered ? 0: 15);
+        }, elementIsRendered ? 0 : 15);
       }
     }
   }
   protected getCssRoot(cssClasses: { [index: string]: string }): string {
-    return new CssClassBuilder()
-      .append(super.getCssRoot(cssClasses))
-      .append(cssClasses.container)
-      .append(cssClasses.asPage, this.showPanelAsPage)
-      .append(cssClasses.invisible, !this.isDesignMode && this.areInvisibleElementsShowing && !this.visible)
-      .toString();
+    return toCssClasses(
+      super.getCssRoot(cssClasses),
+      cssClasses.container,
+      this.showPanelAsPage && cssClasses.asPage,
+      !this.isDesignMode && this.areInvisibleElementsShowing && !this.visible && cssClasses.invisible
+    );
   }
   public getContainerCss(): string {
     return this.getCssRoot(this.cssClasses.panel);
   }
-  public afterRenderCore(element: HTMLElement): void {
-    super.afterRenderCore(element);
-    if(this.isPanel) {
-      this.survey?.afterRenderPanel(this, element);
-    }
+  protected doAfterRender(element: HTMLElement) {
+    this.survey?.afterRenderPanel(this, element);
   }
 }
 
@@ -2456,6 +2793,7 @@ Serializer.addClass(
     },
     { name: "visible:switch", default: true, overridingProperty: "visibleIf" },
     { name: "readOnly:boolean", overridingProperty: "enableIf" },
+    getReadOnlyModePropertyInfo(),
     "visibleIf:condition",
     "enableIf:condition",
     "requiredIf:condition",
@@ -2498,8 +2836,8 @@ Serializer.addClass(
     { name: "requiredErrorText:text", serializationProperty: "locRequiredErrorText" },
     { name: "startWithNewLine:boolean", default: true },
     { name: "width" },
-    { name: "minWidth", defaultFunc: () => "auto" },
-    { name: "maxWidth", defaultFunc: () => settings.maxWidth },
+    { name: "minWidth" },
+    { name: "maxWidth" },
     { name: "colSpan:number", visible: false, onSerializeValue: (obj) => { return obj.getPropertyValue("colSpan"); } },
     {
       name: "effectiveColSpan:number", minValue: 1, isSerializable: false,
@@ -2524,7 +2862,7 @@ Serializer.addClass(
       },
     },
     { name: "showNumber:boolean" },
-    { name: "showQuestionNumbers", default: "default", choices: ["default", "onpanel", "off"] },
+    { name: "showQuestionNumbers", default: "default", choices: ["default", "onpanel", "recursive", "off"] },
     { name: "questionStartIndex", visibleIf: (obj: PanelModel): boolean => obj.isPanel },
     { name: "allowAdaptiveActions:boolean", default: true, visible: false },
   ],

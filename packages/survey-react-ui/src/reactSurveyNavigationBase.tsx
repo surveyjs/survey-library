@@ -1,7 +1,7 @@
-import * as React from "react";
 import { SurveyModel } from "survey-core";
+import { SurveyElementBase } from "./reactquestion_element";
 
-export class SurveyNavigationBase extends React.Component<any, any> {
+export class SurveyNavigationBase extends SurveyElementBase<any, any> {
   constructor(props: any) {
     super(props);
     this.state = { update: 0 };
@@ -14,6 +14,7 @@ export class SurveyNavigationBase extends React.Component<any, any> {
   }
   private updateStateFunction: any = null;
   componentDidMount() {
+    super.componentDidMount();
     if (this.survey) {
       var self = this;
       this.updateStateFunction = function () {
@@ -23,6 +24,7 @@ export class SurveyNavigationBase extends React.Component<any, any> {
     }
   }
   componentWillUnmount() {
+    super.componentWillUnmount();
     if (this.survey && this.updateStateFunction) {
       this.survey.onPageVisibleChanged.remove(this.updateStateFunction);
       this.updateStateFunction = null;

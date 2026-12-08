@@ -1,10 +1,7 @@
 <template>
   <div
     v-if="surveyWindow.isShowing"
-    :style="{
-      maxWidth: surveyWindow.renderedWidth,
-      width: surveyWindow.renderedWidth,
-    }"
+    :style="(surveyWindow as any).renderedStyle"
     :class="surveyWindow.cssRoot"
     @scroll="doScroll"
   >
@@ -95,6 +92,7 @@ const props = defineProps<{
 const surveyWindow =
   shallowRef<PopupSurveyModel>() as ShallowRef<PopupSurveyModel>;
 
+
 const doExpand = () => {
   surveyWindow.value.changeExpandCollapse();
 };
@@ -119,7 +117,6 @@ const cssHeaderRoot = () => {
   return headerCss;
 };
 
-useBase(() => surveyWindow.value);
 
 const stopWatch = watch(
   () => props.survey,
@@ -144,6 +141,7 @@ const stopWatch = watch(
     immediate: true,
   }
 );
+useBase(() => surveyWindow.value);
 onUnmounted(() => {
   stopWatch();
 });

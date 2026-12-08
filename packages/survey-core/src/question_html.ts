@@ -1,8 +1,9 @@
 import { QuestionNonValue } from "./questionnonvalue";
 import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
 import { LocalizableString } from "./localizablestring";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { toCssClasses } from "./utils/cssClassBuilder";
 
 /**
   * A class that describes the HTML question type. Unlike other question types, HTML cannot have a title or value.
@@ -11,20 +12,8 @@ import { CssClassBuilder } from "./utils/cssClassBuilder";
  */
 export class QuestionHtmlModel extends QuestionNonValue {
   public ignoreHtmlProgressing: boolean;
-  constructor(name: string) {
-    super(name);
-    var locHtml = this.createLocalizableString("html", this);
-    locHtml.onGetTextCallback = (str: string): string => {
-      return !!this.survey && !this.ignoreHtmlProgressing
-        ? this.processHtml(str)
-        : str;
-    };
-  }
   public getType(): string {
     return "html";
-  }
-  public get isCompositeQuestion(): boolean {
-    return true;
   }
   public getProcessedText(text: string): string {
     if (this.ignoreHtmlProgressing) return text;
@@ -33,17 +22,21 @@ export class QuestionHtmlModel extends QuestionNonValue {
   /**
    * HTML markup to display.
    *
-   * > IMPORTANT: If you get the markup from a third party, ensure that it does not contain malicious code.
+   * [View Demo](https://surveyjs.io/form-library/examples/add-html-form-field/ (linkStyle))
+   *
+   * > If you get the markup from a third party, ensure that it does not contain malicious code.
    */
-  public get html(): string {
-    return this.getLocalizableStringText("html", "");
-  }
-  public set html(val: string) {
-    this.setLocalizableStringText("html", val);
-  }
-  get locHtml(): LocalizableString {
-    return this.getLocalizableString("html");
-  }
+  @property({ localizable: { onCreate: (obj: QuestionHtmlModel, locStr: LocalizableString) => {
+    locStr.onGetTextCallback = (str: string): string => {
+      return !!obj.survey && !obj.ignoreHtmlProgressing
+        ? obj.processHtml(str)
+        : str;
+    };
+    // It processes the names of its own text. An onProcessHtml handler can read any value: then the survey
+    // refreshes every string
+    locStr.isTextCallbackPure = true;
+  } } }) html: string;
+
   public get processedHtml() {
     return this.processHtml(this.html);
   }
@@ -54,7 +47,10 @@ export class QuestionHtmlModel extends QuestionNonValue {
     return true;
   }
   public get renderCssRoot(): string {
-    return new CssClassBuilder().append(this.cssClasses.root).append(this.cssClasses.nested, this.getIsNested()).toString() || undefined;
+    return toCssClasses(this.cssClasses.root, this.getIsNested() && this.cssClasses.nested) || undefined;
+  }
+  public get renderedHtml(): string {
+    return this.getLocStringHtml(this.locHtml);
   }
 }
 Serializer.addClass(

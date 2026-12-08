@@ -1,6 +1,6 @@
 <template>
   <div :class="getItemClass(item)">
-    <label :class="question.cssClasses.label">
+    <label :class="question.cssClasses.label" @mousedown="question.onMouseDown()">
       <input
         v-if="question.multiSelect"
         type="checkbox"
@@ -10,11 +10,14 @@
         v-model="value"
         :disabled="!question.getItemEnabled(item)"
         :readonly="question.isReadOnlyAttr"
-        v-bind:aria-required="question.ariaRequired"
-        :aria-label="question.ariaLabel"
+        :required="question.inputRequiredAttribute"
+        :aria-label="item.locText.renderedHtml"
         :aria-invalid="question.ariaInvalid"
         :aria-errormessage="question.ariaErrormessage"
+        :aria-keyshortcuts="question.getItemAriaKeyShortcuts(item)"
         :class="question.cssClasses.itemControl"
+        @keydown="question.onChoiceKeyDown?.($event)"
+        @focusout="question.onChoiceFocusOut?.($event)"
       />
       <input
         v-else
@@ -25,14 +28,22 @@
         v-model="value"
         :disabled="!question.getItemEnabled(item)"
         :readonly="question.isReadOnlyAttr"
-        v-bind:aria-required="question.ariaRequired"
-        :aria-label="question.ariaLabel"
+        :required="question.hasRequiredError()"
+        :aria-label="item.locText.renderedHtml"
         :aria-invalid="question.ariaInvalid"
         :aria-errormessage="question.ariaErrormessage"
+        :aria-keyshortcuts="question.getItemAriaKeyShortcuts(item)"
         :class="question.cssClasses.itemControl"
+        @keydown="question.onChoiceKeyDown?.($event)"
+        @focusout="question.onChoiceFocusOut?.($event)"
       />
       <div :class="question.cssClasses.itemDecorator">
         <div :class="question.cssClasses.imageContainer">
+          <span
+            v-if="question.getChoiceKeyBadge(item)"
+            :class="question.getItemShortcutKeyClass(item)"
+            aria-hidden="true"
+          >{{ question.getChoiceKeyBadge(item) }}</span>
           <span
             v-if="question.cssClasses.checkedItemDecorator"
             :class="question.cssClasses.checkedItemDecorator"

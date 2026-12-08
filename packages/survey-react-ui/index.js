@@ -19,12 +19,13 @@ var getItemPrice = function (params) {
 Survey.FunctionFactory.Instance.register("getItemPrice", getItemPrice);
 
 var json = {
-  showProgressBar: "both",
+  showProgressBar: true,
+  progressBarLocation: "top",
   description: "Survey Description",
   title: "Survey New Design Test",
   logo: "https://surveyjs.io/Content/Images/examples/image-picker/lion.jpg",
   logoPosition: "left",
-  questions: [
+  elements: [
     {
       name: "signature",
       type: "signaturepad",
@@ -525,7 +526,7 @@ var json = {
       type: "matrixdynamic",
       name: "Current Level of Function",
       title: "Matrix Dynamic (vertical columns)",
-      columnLayout: "vertical",
+      transposeData: true,
       minRowCount: 1,
       maxRowCount: 5,
       columns: [
@@ -823,7 +824,7 @@ var json = {
       type: "paneldynamic",
       name: "relatives",
       title: "Panel Dynamic",
-      renderMode: "progressTop",
+      displayMode: "carousel",
       templateTitle: "Information about: {panel.relativeType}",
       templateElements: [
         {
@@ -939,8 +940,8 @@ var json = {
         }
       ],
       panelCount: 2,
-      panelAddText: "Add a blood relative",
-      panelRemoveText: "Remove the relative"
+      addPanelText: "Add a blood relative",
+      removePanelText: "Remove the relative"
     },
     {
       type: "panel",
@@ -1028,6 +1029,177 @@ var json = {
     }
   ]
 };
+
+json = {
+  "showQuestionNumbers": false,
+  "pages": [
+    {
+      "name": "page1",
+      "elements": [
+        { "type": "text", "name": "text", "title": "Text", "width": "50%", "defaultValue": "John Doe" },
+        { "type": "text", "name": "textView", "title": "Text · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "text" },
+        { "type": "comment", "name": "comment", "title": "Comment", "width": "50%", "defaultValue": "line one\nline two" },
+        { "type": "comment", "name": "commentView", "title": "Comment · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "comment" },
+        { "type": "dropdown", "name": "dropdown", "title": "Dropdown", "width": "50%", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"], "defaultValue": "BMW" },
+        { "type": "dropdown", "name": "dropdownView", "title": "Dropdown · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "dropdown", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"] },
+        { "type": "tagbox", "name": "tagbox", "title": "Tagbox", "width": "50%", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"], "defaultValue": ["BMW", "Ford"] },
+        { "type": "tagbox", "name": "tagboxView", "title": "Tagbox · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "tagbox", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"] },
+        { "type": "radiogroup", "name": "radiogroup", "title": "Radiogroup", "width": "50%", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"], "defaultValue": "BMW" },
+        { "type": "radiogroup", "name": "radiogroupView", "title": "Radiogroup · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "radiogroup", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"] },
+        { "type": "checkbox", "name": "checkbox", "title": "Checkbox", "width": "50%", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"], "defaultValue": ["BMW", "Ford"] },
+        { "type": "checkbox", "name": "checkboxView", "title": "Checkbox · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "checkbox", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"] },
+        { "type": "boolean", "name": "boolean", "title": "Boolean", "width": "50%", "defaultValue": true },
+        { "type": "boolean", "name": "booleanView", "title": "Boolean · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "boolean" },
+        { "type": "rating", "name": "rating", "title": "Rating", "width": "50%", "rateMin": 1, "rateMax": 5, "minRateDescription": "Not Satisfied", "maxRateDescription": "Completely Satisfied", "defaultValue": 4 },
+        { "type": "rating", "name": "ratingView", "title": "Rating · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "rating", "rateMin": 1, "rateMax": 5, "minRateDescription": "Not Satisfied", "maxRateDescription": "Completely Satisfied" },
+        { "type": "rating", "name": "stars", "title": "Rating stars", "width": "50%", "rateType": "stars", "rateMin": 1, "rateMax": 5, "minRateDescription": "Bad", "maxRateDescription": "Good", "defaultValue": 4 },
+        { "type": "rating", "name": "starsView", "title": "Rating stars · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "stars", "rateType": "stars", "rateMin": 1, "rateMax": 5, "minRateDescription": "Bad", "maxRateDescription": "Good" },
+        { "type": "rating", "name": "smileys", "title": "Rating smileys", "width": "50%", "rateType": "smileys", "rateMin": 1, "rateMax": 5, "minRateDescription": "Bad", "maxRateDescription": "Good", "defaultValue": 4 },
+        { "type": "rating", "name": "smileysView", "title": "Rating smileys · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "smileys", "rateType": "smileys", "rateMin": 1, "rateMax": 5, "minRateDescription": "Bad", "maxRateDescription": "Good" },
+        { "type": "slider", "name": "slider", "title": "Slider", "width": "50%", "defaultValue": 40 },
+        { "type": "slider", "name": "sliderView", "title": "Slider · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "slider" },
+        { "type": "buttongroup", "name": "buttongroup", "title": "Button group", "width": "50%", "choices": ["Ford", "Vauxhall", "Volkswagen", "Nissan", "Audi"], "defaultValue": "Volkswagen" },
+        { "type": "buttongroup", "name": "buttongroupView", "title": "Button group · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "buttongroup", "choices": ["Ford", "Vauxhall", "Volkswagen", "Nissan", "Audi"] },
+        { "type": "ranking", "name": "ranking", "title": "Ranking", "width": "50%", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"], "defaultValue": ["BMW", "Ford", "Vauxhall", "Peugeot"] },
+        { "type": "ranking", "name": "rankingView", "title": "Ranking · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "ranking", "choices": ["Ford", "Vauxhall", "BMW", "Peugeot"] },
+        { "type": "multipletext", "name": "multipletext", "title": "Multiple text", "width": "50%", "items": [{ "name": "text1", "title": "First" }, { "name": "text2", "title": "Second" }], "defaultValue": { "text1": "Ann", "text2": "Lee" } },
+        { "type": "multipletext", "name": "multipletextView", "title": "Multiple text · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "multipletext", "items": [{ "name": "text1", "title": "First" }, { "name": "text2", "title": "Second" }] },
+        { "type": "matrix", "name": "matrix", "title": "Matrix", "width": "50%", "columns": ["Column 1", "Column 2", "Column 3"], "rows": ["Row 1", "Row 2"], "defaultValue": { "Row 1": "Column 1", "Row 2": "Column 2" } },
+        { "type": "matrix", "name": "matrixView", "title": "Matrix · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "matrix", "columns": ["Column 1", "Column 2", "Column 3"], "rows": ["Row 1", "Row 2"] },
+        { "type": "matrixdropdown", "name": "matrixdropdown", "title": "Matrix dropdown", "width": "50%", "columns": [{ "name": "city", "title": "City", "cellType": "text" }, { "name": "year", "title": "Year", "cellType": "dropdown", "choices": ["2020", "2024"] }], "rows": ["Trip"], "defaultValue": { "Trip": { "city": "Paris", "year": "2024" } } },
+        { "type": "matrixdropdown", "name": "matrixdropdownView", "title": "Matrix dropdown · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "matrixdropdown", "columns": [{ "name": "city", "title": "City", "cellType": "text" }, { "name": "year", "title": "Year", "cellType": "dropdown", "choices": ["2020", "2024"] }], "rows": ["Trip"] },
+        { "type": "matrixdynamic", "name": "matrixdynamic", "hideColumnsIfEmpty": true, "title": "Dynamic matrix", "width": "50%", "columns": [{ "name": "name", "title": "Name", "cellType": "text" }], "rowCount": 1, "defaultValue": [{ "name": "Ann" }] },
+        { "type": "matrixdynamic", "name": "matrixdynamicView", "title": "Dynamic matrix · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "matrixdynamic", "columns": [{ "name": "name", "title": "Name", "cellType": "text" }], "rowCount": 1 },
+        { "type": "paneldynamic", "name": "paneldynamic", "title": "Dynamic panel", "width": "50%", "panelCount": 1, "templateElements": [{ "type": "text", "name": "city", "title": "City" }], "defaultValue": [{ "city": "Rome" }] },
+        { "type": "paneldynamic", "name": "paneldynamicView", "title": "Dynamic panel · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "paneldynamic", "panelCount": 1, "templateElements": [{ "type": "text", "name": "city", "title": "City" }] },
+        { "type": "panel", "name": "panel", "title": "Panel", "width": "50%", "elements": [{ "type": "text", "name": "panelText", "title": "Inside panel", "defaultValue": "Card" }] },
+        { "type": "panel", "name": "panelView", "title": "Panel · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "elements": [{ "type": "text", "name": "panelTextView", "title": "Inside panel", "valueName": "panelText" }] },
+        { "type": "imagepicker", "name": "imagepicker", "title": "Image picker", "width": "50%", "choices": [{ "value": "lion", "imageLink": "https://surveyjs.io/Content/Images/examples/image-picker/lion.jpg", "text": "Lion" }, { "value": "giraffe", "imageLink": "https://surveyjs.io/Content/Images/examples/image-picker/giraffe.jpg", "text": "Giraffe" }], "defaultValue": "lion" },
+        { "type": "imagepicker", "name": "imagepickerView", "title": "Image picker · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "imagepicker", "choices": [{ "value": "lion", "imageLink": "https://surveyjs.io/Content/Images/examples/image-picker/lion.jpg", "text": "Lion" }, { "value": "giraffe", "imageLink": "https://surveyjs.io/Content/Images/examples/image-picker/giraffe.jpg", "text": "Giraffe" }] },
+        { "type": "image", "name": "image", "title": "Image", "width": "50%", "imageLink": "https://surveyjs.io/Content/Images/examples/image-picker/lion.jpg", "imageWidth": "200px", "imageHeight": "133px" },
+        { "type": "image", "name": "imageView", "title": "Image · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "imageLink": "https://surveyjs.io/Content/Images/examples/image-picker/lion.jpg", "imageWidth": "200px", "imageHeight": "133px" },
+        { "type": "html", "name": "html", "title": "HTML", "width": "50%", "html": "<b>HTML question</b> stays as content." },
+        { "type": "html", "name": "htmlView", "title": "HTML · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "html": "<b>HTML question</b> stays as content." },
+        { "type": "expression", "name": "expression", "title": "Expression", "width": "50%", "expression": "123" },
+        { "type": "expression", "name": "expressionView", "title": "Expression · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "expression" },
+        { "type": "file", "name": "file", "title": "File", "width": "50%", "defaultValue": [{ "name": "File.png", "type": "image/png", "content": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" }] },
+        { "type": "file", "name": "fileView", "title": "File · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "file" },
+        { "type": "signaturepad", "name": "signature", "title": "Signature", "width": "50%", "defaultValue": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" },
+        { "type": "signaturepad", "name": "signatureView", "title": "Signature · view", "width": "50%", "startWithNewLine": false, "readOnly": true, "readOnlyMode": "view", "valueName": "signature" }
+      ]
+    }
+  ]
+}
+
+json = {
+  title: "Allow Clear",
+  showQuestionNumbers: "off",
+  widthMode: "static",
+  width: "860px",
+  elements: [
+    {
+      type: "radiogroup",
+      name: "radio",
+      title: "Radio Button Group",
+      allowClear: true,
+      defaultValue: "Paris",
+      choices: ["Paris", "London", "Madrid"]
+    },
+    {
+      type: "slider",
+      name: "slider",
+      title: "Slider",
+      allowClear: true,
+      defaultValue: 40
+    },
+    {
+      type: "boolean",
+      name: "boolean",
+      title: "Yes/No",
+      allowClear: true,
+      defaultValue: true
+    },
+    {
+      type: "boolean",
+      name: "boolean-radio",
+      title: "Yes/No as radio buttons",
+      displayMode: "radio",
+      allowClear: true,
+      defaultValue: false
+    },
+    {
+      type: "boolean",
+      name: "boolean-checkbox",
+      title: "Yes/No as checkbox",
+      displayMode: "checkbox",
+      allowClear: true,
+      defaultValue: true
+            },
+            {
+      type: "boolean",
+      name: "boolean-switch",
+      title: "Yes/No as switch",
+      displayMode: "switch",
+      allowClear: true,
+      defaultValue: true
+    },
+    {
+      type: "imagepicker",
+      name: "image",
+      title: "Image Picker",
+      allowClear: true,
+      defaultValue: "lion",
+      choices: [
+        { value: "lion", imageLink: "https://surveyjs.io/Content/Images/examples/image-picker/lion.jpg" },
+        { value: "giraffe", imageLink: "https://surveyjs.io/Content/Images/examples/image-picker/giraffe.jpg" },
+        { value: "panda", imageLink: "https://surveyjs.io/Content/Images/examples/image-picker/panda.jpg" }
+      ]
+    },
+    {
+      type: "matrix",
+      name: "matrix",
+      title: "Single-Select Matrix",
+      allowClear: true,
+      defaultValue: { affordable: 5, "easy-to-use": 4 },
+      columns: [
+        { value: 5, text: "Agree" },
+        { value: 3, text: "Neutral" },
+        { value: 1, text: "Disagree" }
+      ],
+      rows: [
+        { value: "affordable", text: "Product is affordable" },
+        { value: "easy-to-use", text: "Product is easy to use" }
+      ]
+    }
+  ]
+};
+
+/*
+json = {
+  "elements": [
+    {
+      "type": "dropdown",
+      "name": "car",
+      renderAs: "select",
+      "title": "Which is the brand of your car?",
+      "isRequired": true,
+      "showNoneItem": true,
+      "showOtherItem": true,
+      "choices": [ "Ford", "Vauxhall", "Volkswagen", "Nissan", "Audi", "Mercedes-Benz", "BMW", "Peugeot", "Toyota", "Citroen" ]
+    }
+  ]
+};
+*/
+// json = {
+//       elements: [
+//         {
+//           name: "name",
+//           type: "boolean",
+//           title: "Question title",
+//           titleLocation: "hidden"
+//         }
+//       ]
+//     };
 
 // Survey.StylesManager.applyTheme("default");
 // Survey.StylesManager.applyTheme("modern");

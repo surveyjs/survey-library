@@ -1,7 +1,7 @@
 import { Base } from "./base";
 import { settings } from "./settings";
-import { property } from "./jsonobject";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { property } from "./decorators";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { ActionContainer } from "./actions/container";
 import { IAction } from "./actions/action";
 
@@ -29,41 +29,44 @@ export class Notifier extends Base {
   constructor(private cssClasses: INotifierCssClasses) {
     super();
     this.actionBar = new ActionContainer();
-    this.actionBar.updateCallback = (isResetInitialized: boolean) => {
-      this.actionBar.actions.forEach(action => action.cssClasses = {});
-    };
+    this.actionBar.setActionsAppearance({ mode: "primary", style: "neutral", size: "medium" });
     this.css = this.cssClasses.root;
   }
 
   getCssClass(type: string): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.root)
-      .append(this.cssClasses.rootWithButtons, this.actionBar.visibleActions.length > 0)
-      .append(this.cssClasses.info, type !== "error" && type !== "success")
-      .append(this.cssClasses.error, type === "error")
-      .append(this.cssClasses.success, type === "success")
-      .append(this.cssClasses.shown, this.active)
-      .toString();
+    return toCssClasses(
+      this.cssClasses.root,
+      this.actionBar.getVisibleActions().length > 0 && this.cssClasses.rootWithButtons,
+      type !== "error" && type !== "success" && this.cssClasses.info,
+      type === "error" && this.cssClasses.error,
+      type === "success" && this.cssClasses.success,
+      this.active && this.cssClasses.shown
+    );
   }
 
-  updateActionsVisibility(type: string): void {
-    this.actionBar.actions.forEach(action => action.visible = this.showActions && (this.actionsVisibility[action.id] === type));
+  updateActions(type: string): void {
+    this.actionBar.actions.forEach(action => {
+      action.visible = this.showActions && (this.actionsVisibility[action.id] === type);
+      // A copy: an action without its own appearance returns the default object shared by all actions.
+      const style = type === "error" ? "alert" : (type === "success" ? "brand" : "neutral");
+      action.appearance = Object.assign({}, action.appearance, { style });
+    });
   }
 
   notify(message: string, type: string = "info", waitUserAction = false): void {
     this.isDisplayed = true;
     setTimeout(() => {
 
-      this.updateActionsVisibility(type);
+      this.updateActions(type);
       this.message = message;
       this.active = true;
       this.css = this.getCssClass(type);
 
-      if(!!this.timer) {
+      if (!!this.timer) {
         clearTimeout(this.timer);
         this.timer = undefined;
       }
-      if(!waitUserAction) {
+      if (!waitUserAction) {
         this.timer = setTimeout(() => {
           this.timer = undefined;
           this.active = false;

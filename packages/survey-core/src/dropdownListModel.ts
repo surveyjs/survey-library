@@ -1,19 +1,27 @@
 import { IAction } from "./actions/action";
+import { ActionContainer } from "./actions/container";
 import { Base } from "./base";
 import { IDropdownMenuOptions } from "./base-interfaces";
+import { DropdownEditorButtons, DropdownRenderState } from "./dropdownRenderState";
 import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
+import { Helpers, normalizeTextForSearch } from "./helpers";
 import { ItemValue } from "./itemvalue";
-import { property } from "./jsonobject";
-import { IListModel, ListModel } from "./list";
+import { property } from "./decorators";
+import { ListModel } from "./list";
+import { IListModel } from "./actions/list-model";
+import { LocalizableString } from "./localizablestring";
 import { IPopupOptionsBase, PopupModel } from "./popup";
-import { calculateIsTablet } from "./popup-dropdown-view-model";
 import { Question } from "./question";
-import { QuestionDropdownModel } from "./question_dropdown";
+import { QuestionSelectBase } from "./question_baseselect";
 import { settings } from "./settings";
+import { ISurveyRuntimeSettings, getRuntimeSettingsOfSurvey } from "./survey-settings";
 import { SurveyModel } from "./survey";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
-import { IsTouch } from "./utils/devices";
-import { doKey2ClickBlur, doKey2ClickUp } from "./utils/utils";
+import { CreateCustomChoiceItemEvent } from "./survey-events-api";
+import { toCssClasses } from "./utils/cssClassBuilder";
+import { IsTouch, calculateIsTablet } from "./utils/devices";
+import { classesToSelector } from "./utils/dom-utils";
+import { doKey2ClickBlur, doKey2ClickUp } from "./utils/key2click";
+import { Scope, ValueScope } from "./utils/scope";
 
 export class DropdownListModel extends Base {
   readonly minPageSize = 25;
@@ -22,14 +30,22 @@ export class DropdownListModel extends Base {
   private htmlCleanerElement: HTMLDivElement;
 
   private _markdownMode = false;
+  private skipListFilterUpdateScope = new ValueScope<boolean>(false);
+  private loadedPageScope = new Scope();
   private _popupModel: PopupModel;
+  private renderStateValue: DropdownRenderState;
+  private ownEditorButtons: DropdownEditorButtons;
   private filteredItems: Array<ItemValue> = undefined;
   @property({ defaultValue: false }) focused: boolean;
   private get focusFirstInputSelector(): string {
     return this.getFocusFirstInputSelector();
   }
-  protected readonly selectedItemSelector = ".sv-list__item--selected";
-  protected readonly itemSelector = ".sv-list__item";
+  protected get selectedItemSelector(): string {
+    return classesToSelector(this.listModel.cssClasses.itemSelected);
+  }
+  protected get itemSelector(): string {
+    return classesToSelector(this.listModel.cssClasses.item);
+  }
   protected getFocusFirstInputSelector(): string {
     if (IsTouch) {
       return this.isValueEmpty(this.question.value) ? this.itemSelector : this.selectedItemSelector;
@@ -42,7 +58,28 @@ export class DropdownListModel extends Base {
   protected listModelFilterStringChanged = (newValue: string) => {
     if (this.filterString !== newValue) {
       this.filterString = newValue;
+      if (!this.choicesLazyLoadEnabled) {
+        this.processCustomValue();
+      }
     }
+  };
+  // The chevron and clear buttons belong to the question, so a closed control renders them without a model.
+  public get editorButtons(): ActionContainer {
+    const question: any = this.question;
+    if (!!question.getDropdownLocCaption) return question.dropdownEditorButtons;
+    if (!this.ownEditorButtons) {
+      this.ownEditorButtons = new DropdownEditorButtons(this.question, this.locSelectCaption, this.locClearCaption, () => this);
+    }
+    return this.ownEditorButtons;
+  }
+  protected get renderState(): DropdownRenderState {
+    if (!this.renderStateValue) {
+      this.renderStateValue = this.createRenderState();
+    }
+    return this.renderStateValue;
+  }
+  protected createRenderState(): DropdownRenderState {
+    return new DropdownRenderState(this.question, this);
   }
 
   private resetItemsSettings() {
@@ -54,24 +91,57 @@ export class DropdownListModel extends Base {
   private setItems(items: Array<any>, totalCount: number) {
     this.itemsSettings.items = [].concat(this.itemsSettings.items, items);
     this.itemsSettings.totalCount = totalCount;
-    this.listModel.isAllDataLoaded = this.question.choicesLazyLoadEnabled && this.itemsSettings.items.length == this.itemsSettings.totalCount;
+    this.listModel.isAllDataLoaded = this.choicesLazyLoadEnabled && this.itemsSettings.items.length == this.itemsSettings.totalCount;
     this.question.choices = this.itemsSettings.items;
   }
-  private loadQuestionChoices(callbackAfterItemsLoaded?: () => void) {
+  private _loadQuestionChoices(callbackAfterItemsLoaded?: () => void) {
+    const _filterString = this.filterString;
+    // Read before the request: a synchronous setItems runs before skip moves to the next page.
+    const isFirstPage = this.itemsSettings.skip === 0;
+    this.listModel.isAllDataLoaded = false;
+    this.setIsChoicesLoading(true);
     this.question.survey.loadQuestionChoices({
       question: this.question,
       filter: this.filterString,
       skip: this.itemsSettings.skip,
       take: this.itemsSettings.take,
       setItems: (items: Array<any>, totalCount: number) => {
-        this.setItems(items || [], totalCount || 0);
-        this.popupRecalculatePosition(this.itemsSettings.skip === this.itemsSettings.take);
+        // A loaded page is measured once, here. A reset measurement from updateItems on every page can run
+        // before the renderer applies the reset height, and then the popup grows to its CSS cap.
+        this.loadedPageScope.run(() => this.setItems(items || [], totalCount || 0));
+        this.popupRecalculatePosition(isFirstPage);
         if (!!callbackAfterItemsLoaded) {
           callbackAfterItemsLoaded();
         }
+        this.loadedPageScope.run(() => this.processCustomValue(_filterString));
+        this.setIsChoicesLoading(false);
       }
     });
     this.itemsSettings.skip += this.itemsSettings.take;
+  }
+
+  private setIsChoicesLoading(newValue: boolean) {
+    if (!!this.question.setIsChoicesLoading) {
+      this.question.setIsChoicesLoading(newValue);
+    }
+  }
+
+  private getQuestionRuntimeSettings(): ISurveyRuntimeSettings {
+    return getRuntimeSettingsOfSurvey(!!this.question ? this.question.survey : undefined);
+  }
+  private processCustomValue(newValue?: string) {
+    if (!this.allowCustomChoices) return;
+
+    const value = newValue || this.filterString;
+    const runtimeSettings = this.getQuestionRuntimeSettings();
+    const item = this.listModel.getVisibleActions().filter(action => Helpers.checkIfValuesEqual(action.text, value, { ignoreOrder: false, caseSensitive: false, settings: runtimeSettings }))[0];
+    if (!!item) {
+      this.customValue = undefined;
+    } else {
+      this.customValue = value;
+      this.updateItems();
+      this.listModel.focusFirstVisibleItem();
+    }
   }
   private updateQuestionChoices(callbackAfterItemsLoaded?: () => void): void {
     const isUpdate = (this.itemsSettings.skip + 1) < this.itemsSettings.totalCount;
@@ -80,10 +150,10 @@ export class DropdownListModel extends Base {
       this.resetTimer();
       if (!!this.filterString && settings.dropdownSearchDelay > 0) {
         this.timer = setTimeout(() => {
-          this.loadQuestionChoices(callbackAfterItemsLoaded);
+          this._loadQuestionChoices(callbackAfterItemsLoaded);
         }, settings.dropdownSearchDelay);
       } else {
-        this.loadQuestionChoices(callbackAfterItemsLoaded);
+        this._loadQuestionChoices(callbackAfterItemsLoaded);
       }
     }
   }
@@ -107,7 +177,7 @@ export class DropdownListModel extends Base {
     let menuType: "overlay" | "popup" | "dropdown" = "dropdown";
     let deviceType: "mobile" | "tablet" | "desktop" = "desktop";
     if (IsTouch) {
-      menuType = isTablet ? "popup" : "overlay";
+      menuType = "popup";
       deviceType = isTablet ? "tablet" : "mobile";
     }
 
@@ -120,6 +190,13 @@ export class DropdownListModel extends Base {
     };
   }
 
+  private checkFocusRemainsWithinComponent(event: any): boolean {
+    if (!this.question.cssClasses.root || !event?.target) return false;
+
+    const rootElement = event.target.closest(classesToSelector(this.question.cssClasses.root));
+    return (rootElement && rootElement.contains(event.relatedTarget));
+  }
+
   protected createPopup(): void {
     const popupOptions: IPopupOptionsBase = { verticalPosition: "bottom", horizontalPosition: "center", showPointer: false };
     this._popupModel = new PopupModel("sv-list", { model: this.listModel }, popupOptions);
@@ -128,46 +205,57 @@ export class DropdownListModel extends Base {
     this._popupModel.isFocusedContainer = false;
     this._popupModel.isFocusedContent = IsTouch;
     this._popupModel.setWidthByTarget = !IsTouch;
+    this._popupModel.shouldUpdatePositionOnScroll = () => {
+      const survey = <SurveyModel>this.question?.survey;
+      return !!survey && survey.updateDropdownPopupPositionOnScroll === true;
+    };
     this._popupModel.locale = this.question.getLocale();
     this.updatePopupFocusFirstInputSelector();
     this.listModel.registerPropertyChangedHandlers(["showFilter"], () => {
       this.updatePopupFocusFirstInputSelector();
     });
     this._popupModel.onVisibilityChanged.add((_, option: { isVisible: boolean }) => {
-      if (option.isVisible) {
-        this.listModel.renderElements = true;
+      this.popupVisibilityChanged(option.isVisible);
+      const chevronButton = this.editorButtons.getActionById("chevron");
+      if (!!chevronButton) {
+        chevronButton.popupActive = option.isVisible;
       }
-      if (option.isVisible && this.question.choicesLazyLoadEnabled) {
-        this.listModel.actions = [];
-        this.resetItemsSettings();
-        this.updateQuestionChoices();
-      }
-
-      if (option.isVisible) {
-        this.updatePopupFocusFirstInputSelector();
-
-        const dropdownMenuOptions = this.getDropdownMenuOptions();
-        const prevMenuType = dropdownMenuOptions.menuType;
-        this.question.processOpenDropdownMenu(dropdownMenuOptions);
-        if (prevMenuType !== dropdownMenuOptions.menuType) {
-          this._popupModel.updateDisplayMode(dropdownMenuOptions.menuType);
-          this.listModel.setSearchEnabled(this.searchEnabled && dropdownMenuOptions.menuType !== "dropdown");
-        }
-
-        if (!!this.question.onOpenedCallBack) {
-          this.question.onOpenedCallBack();
-        }
-      }
-      if (!option.isVisible) {
-        this.onHidePopup();
-
-        if (this.question.choicesLazyLoadEnabled) {
-          this.resetItemsSettings();
-        }
-      }
-      this.question.ariaExpanded = option.isVisible ? "true" : "false";
-      this.question.processPopupVisiblilityChanged(this.popupModel, option.isVisible);
     });
+  }
+
+  private popupVisibilityChanged(isVisible: boolean) {
+    if (isVisible) {
+      this.listModel.renderElements = true;
+      if (!this.filterString) {
+        this.listModel.filterString = "";
+      }
+    }
+    if (isVisible && this.choicesLazyLoadEnabled) {
+      this.listModel.actions = [];
+      this.listModel.isAllDataLoaded = false;
+      this.resetItemsSettings();
+      this.updateQuestionChoices();
+    }
+
+    if (isVisible) {
+      this.updatePopupFocusFirstInputSelector();
+
+      const dropdownMenuOptions = this.getDropdownMenuOptions();
+      this.question.processOpenDropdownMenu(dropdownMenuOptions);
+      const displayModeUpdated = this._popupModel.updateDisplayMode(dropdownMenuOptions.menuType);
+      if (displayModeUpdated) {
+        this.listModel.setSearchEnabled(this.inputAvailable && dropdownMenuOptions.menuType !== "dropdown");
+      }
+
+      if (!!this.question.onOpenedCallBack) {
+        this.question.onOpenedCallBack();
+      }
+    }
+    if (!isVisible) {
+      this.onHidePopup();
+    }
+    this.ariaExpanded = isVisible ? "true" : "false";
+    this.question.processPopupVisiblilityChanged(this.popupModel, isVisible);
   }
 
   private setFilterStringToListModel(newValue: string): void {
@@ -191,25 +279,32 @@ export class DropdownListModel extends Base {
   }
 
   protected popupRecalculatePosition(isResetHeight: boolean): void {
-    setTimeout(() => {
-      this.popupModel.recalculatePosition(isResetHeight);
-    }, 1);
+    this.popupModel.recalculatePositionAfterRender(isResetHeight);
   }
 
   protected onHidePopup(): void {
-    this.resetFilterString();
-    this.question.suggestedItem = null;
+    if (this.choicesLazyLoadEnabled) {
+      this.resetItemsSettings();
+    }
+    this.customValue = undefined;
+    this.resetCustomItemValue();
+    this.resetKeyboardPreviewState();
   }
 
   protected getAvailableItems(): Array<ItemValue> {
+    if (this.allowCustomChoices) {
+      return [].concat(this.question.visibleChoices, [this.customItemValue]);
+    }
     return this.question.visibleChoices;
   }
   protected setOnTextSearchCallbackForListModel(listModel: ListModel<ItemValue>) {
     listModel.setOnTextSearchCallback((item: ItemValue, textToSearch: string) => {
+      if (item.id === this.customItemValue.id) return item.visible;
       if (this.filteredItems) return this.filteredItems.indexOf(item) >= 0;
-      let textInLow = item.text.toLocaleLowerCase();
-      textInLow = settings.comparator.normalizeTextCallback(textInLow, "filter");
-      const index = textInLow.indexOf(textToSearch.toLocaleLowerCase());
+
+      const text = normalizeTextForSearch(item.text, "filter");
+      const search = normalizeTextForSearch(textToSearch, "filter");
+      const index = text.indexOf(search);
       return this.question.searchMode == "startsWith" ? index == 0 : index > -1;
     });
   }
@@ -218,8 +313,7 @@ export class DropdownListModel extends Base {
     let _onSelectionChanged = this.onSelectionChanged;
     if (!_onSelectionChanged) {
       _onSelectionChanged = (item: IAction) => {
-        this.question.value = item.id;
-        if (this.question.searchEnabled) this.applyInputString(item as ItemValue);
+        this.setQuestionValue(item);
         this.popupModel.hide();
       };
     }
@@ -233,39 +327,114 @@ export class DropdownListModel extends Base {
     const res = new ListModel<ItemValue>(listOptions as any);
     this.setOnTextSearchCallbackForListModel(res);
     res.renderElements = false;
-    res.forceShowFilter = true;
+    res.forceShowFilter = this.question.choicesLazyLoadEnabled || this.question.allowCustomChoices;
     res.areSameItemsCallback = (item1: IAction, item2: IAction): boolean => {
       return item1 === item2;
     };
+    const baseIsItemFocused = res.isItemFocused.bind(res);
+    res.isItemFocused = (action: ItemValue): boolean => {
+      return (this.isListFocusedByKeyboard || !!this.filterString) && baseIsItemFocused(action);
+    };
     return res;
   }
-  protected updateAfterListModelCreated(model: ListModel<ItemValue>): void {
-    model.isItemSelected = (action: ItemValue) => !!action.selected;
-    model.onPropertyChanged.add((sender: any, options: any) => {
-      if (options.name == "hasVerticalScroller") {
-        this.hasScroll = options.newValue;
+
+  private setQuestionValue(item: IAction) {
+    let selectedItem = item;
+    if (this.allowCustomChoices && item.id === this.customItemValue.id) {
+      const newChoice = this.createCustomItem();
+      selectedItem = newChoice;
+    }
+    if (!!selectedItem) {
+      this.question.selectItem(selectedItem);
+      this.resetFilterString();
+      if (this.searchEnabled) {
+        this.applyInputString(selectedItem as ItemValue);
+      }
+    }
+  }
+
+  protected resetListKeyboardHighlightState(): void {
+    this.listModel.actions.forEach(action => {
+      const item = action as ItemValue;
+      if (typeof item.selectedValue === "boolean") {
+        item.selectedValue = undefined;
       }
     });
-    model.isAllDataLoaded = !this.question.choicesLazyLoadEnabled;
+    this.listModel.resetFocusedItem();
+    this.ariaActivedescendant = undefined;
+  }
+
+  protected resetKeyboardPreviewState(): void {
+    this.isListFocusedByKeyboard = false;
+    this.question.suggestedItem = null;
+    this.resetListKeyboardHighlightState();
+  }
+
+  protected selectAvailableItem(): boolean {
+    if (!IsTouch && settings.dropdownSaveOnOutsideClick && this.popupModel.isVisible) {
+      const visibleItems = this.listModel.visibleItems;
+      if (visibleItems.length > 0) {
+        this.listModel.onItemClick(visibleItems[0]);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  protected createCustomItem(): ItemValue {
+    const newChoice = new ItemValue(this.customValue);
+    const options: CreateCustomChoiceItemEvent = {
+      item: newChoice,
+      question: this.question as QuestionSelectBase,
+      allow: true
+    };
+    this.question.survey.createCustomChoiceItem(options);
+    if (!options.allow) {
+      this.clear();
+      return null;
+    }
+
+    this.question.customChoices.push(newChoice);
+    this.customValue = undefined;
+    this.updateItems();
+    return newChoice;
+  }
+
+  protected updateAfterListModelCreated(model: ListModel<ItemValue>): void {
+    model.isItemSelected = (action: ItemValue) => {
+      if (action.selectedValue === true) return true;
+      if (action.selectedValue === false && this.question.suggestedItem) return false;
+      return !!this.question.isItemSelected(action);
+    };
+    model.isAllDataLoaded = !this.choicesLazyLoadEnabled;
+    model.disableSearch = this.choicesLazyLoadEnabled;
     model.actions.forEach(a => a.disableTabStop = true);
+    model.setOnFilterStringChangedCallback(this.listModelFilterStringChanged);
+    model.setLoadingIndicatorVisibilityObserver((isVisible: boolean) => {
+      if (isVisible) {
+        this.updateQuestionChoices();
+      }
+    });
   }
   protected getPopupCssClasses(): string { return "sv-single-select-list"; }
   public updateCssClasses(popupCssClass: string, listCssClasses: any): void {
-    this.popupModel.cssClass = new CssClassBuilder().append(popupCssClass).append(this.getPopupCssClasses()).toString();
+    this.popupModel.cssClass = toCssClasses(popupCssClass, this.getPopupCssClasses());
     this.listModel.cssClasses = listCssClasses;
   }
-  protected resetFilterString(): void {
+  protected resetFilterString(updateList = false): void {
     if (!!this.filterString) {
-      this.filterString = undefined;
+      this.skipListFilterUpdateScope.run(!updateList, () => { this.filterString = undefined; });
     }
-  }
-  public clear(): void {
     this.inputString = null;
     this.hintString = "";
+  }
+  public clear(): void {
+    this.customValue = undefined;
     this.resetFilterString();
   }
   protected onSetFilterString(): void {
     this.filteredItems = undefined;
+    if (this.skipListFilterUpdateScope.value) return;
     if (!this.filterString && !this.popupModel.isVisible) return;
     const options = { question: this.question, choices: this.getAvailableItems(), filter: this.filterString, filteredChoices: undefined as Array<ItemValue> };
     (this.question.survey as SurveyModel).onChoicesSearch.fire(this.question.survey as SurveyModel, options);
@@ -276,10 +445,11 @@ export class DropdownListModel extends Base {
     }
     const updateAfterFilterStringChanged = () => {
       this.setFilterStringToListModel(this.filterString);
+      if (this.filterString)this.applyHintString();
       this.popupRecalculatePosition(true);
     };
 
-    if (this.question.choicesLazyLoadEnabled) {
+    if (this.choicesLazyLoadEnabled) {
       this.resetItemsSettings();
       this.updateQuestionChoices(updateAfterFilterStringChanged);
     } else {
@@ -290,11 +460,58 @@ export class DropdownListModel extends Base {
     return !!this.itemsSettings.totalCount && this.itemsSettings.items.length == this.itemsSettings.totalCount;
   }
 
-  public get canShowSelectedItem(): boolean {
-    return !this.focused || this._markdownMode || !this.searchEnabled;
+  public loadQuestionChoices(callbackAfterItemsLoaded?: () => void) {
+    if (this.isAllDataLoaded) return;
+
+    this._loadQuestionChoices(callbackAfterItemsLoaded);
   }
 
+  public get markdownMode(): boolean {
+    return this._markdownMode;
+  }
+
+  public get needRenderInput(): boolean {
+    return this.renderState.needRenderInput;
+  }
+
+  public updateCustomItemValue(): void {
+    if (this.customValue) {
+      this.customItemValue.text = this.getCustomItemText(this.customValue);
+      this.customItemValue.visible = true;
+    } else {
+      this.resetCustomItemValue();
+    }
+  }
+
+  private resetCustomItemValue(): void {
+    this.customItemValue.text = "";
+    this.customItemValue.visible = false;
+  }
+
+  private _customItemValue: ItemValue;
+  public get customItemValue(): ItemValue {
+    if (!this._customItemValue) {
+      this._customItemValue = new ItemValue("newCustomItem", this.getCustomItemText(this.customValue));
+      this._customItemValue.css = this.listModel.cssClasses.itemCustomValue;
+    }
+    return this._customItemValue;
+  }
+  private getCustomItemText(value: string): string {
+    const questionText = (this.question as any).createCustomChoiceText;
+    if (questionText) {
+      return questionText.replace("{0}", value);
+    }
+    return this.getLocalizationFormatString("createCustomItem", value);
+  }
+  @property({ defaultValue: false }) allowCustomChoices: boolean;
+  @property({
+    onSet: (newValue: string, target: DropdownListModel) => {
+      target.updateCustomItemValue();
+    }
+  }) customValue: string;
+
   @property({ defaultValue: true }) searchEnabled: boolean;
+  @property() choicesLazyLoadEnabled: boolean;
   @property({
     defaultValue: "",
     onSet: (_, target: DropdownListModel) => {
@@ -311,6 +528,8 @@ export class DropdownListModel extends Base {
 
   @property({}) showInputFieldComponent: boolean;
   @property() ariaActivedescendant: string;
+  @property() ariaExpanded : "true" | "false";
+  private isListFocusedByKeyboard: boolean = false;
 
   private applyInputString(item: ItemValue) {
     const hasHtml = item?.locText.hasHtml;
@@ -332,13 +551,16 @@ export class DropdownListModel extends Base {
 
   protected fixInputCase() {
     const hintStringMiddle = this.hintStringMiddle;
-    if (hintStringMiddle && this.inputString != hintStringMiddle) this.inputString = hintStringMiddle;
+    if (hintStringMiddle && this.inputString != hintStringMiddle)this.inputString = hintStringMiddle;
   }
 
-  protected applyHintString(item: ItemValue) {
+  protected applyHintString() {
+    const item: ItemValue = this.listModel.focusedItem || this.question.selectedItem;
     const hasHtml = item?.locText.hasHtml;
     if (hasHtml || this.question.inputFieldComponentName) {
       this._markdownMode = true;
+      this.hintString = "";
+    } else if (item === this.customItemValue) {
       this.hintString = "";
     } else {
       this.hintString = item?.title;
@@ -346,79 +568,65 @@ export class DropdownListModel extends Base {
   }
 
   public get inputStringRendered() {
-    return this.inputString || "";
+    return this.renderState.inputStringRendered;
   }
 
   public set inputStringRendered(val: string) {
+    this.isListFocusedByKeyboard = !!val;
     this.inputString = val;
     this.filterString = val;
-    if (!val) {
+
+    if (!this.choicesLazyLoadEnabled) {
+      this.processCustomValue();
+    }
+    if (!val || !this.searchEnabled || this.listModel.focusedItem?.id === this.customItemValue.id) {
       this.hintString = "";
-    } else {
-      this.applyHintString(this.listModel.focusedItem || this.question.selectedItem);
     }
   }
 
+  @property() inputPlaceholder: string;
   public get placeholderRendered() {
-    return this.hintString ? "" : this.question.readOnlyText;
+    return this.renderState.placeholderRendered;
   }
 
   public get listElementId(): string {
-    return this.question.inputId + "_list";
+    return this.renderState.listElementId;
   }
-
-  @property({
-    defaultValue: false,
-    onSet: (newVal: boolean, target: DropdownListModel) => {
-      if (newVal) {
-        target.listModel.addScrollEventListener((e: any) => { target.onScroll(e); });
-      } else {
-        target.listModel.removeScrollEventListener();
-      }
-    }
-  }) hasScroll: boolean;
 
   @property({ defaultValue: "" }) hintString: string;
 
-  private get hintStringLC(): string {
-    return this.hintString?.toLowerCase() || "";
-  }
-  private get inputStringLC(): string {
-    return this.inputString?.toLowerCase() || "";
-  }
-
   public get showHintPrefix(): boolean {
-    return !!this.inputString && this.hintStringLC.indexOf(this.inputStringLC) > 0;
+    return this.renderState.showHintPrefix;
   }
   public get hintStringPrefix(): string {
-    if (!this.inputString) return null;
-    return this.hintString.substring(0, this.hintStringLC.indexOf(this.inputStringLC));
+    return this.renderState.hintStringPrefix;
   }
   public get showHintString(): boolean {
-    return !!this.question.searchEnabled && this.hintStringLC && this.hintStringLC.indexOf(this.inputStringLC) >= 0 ||
-      !this.question.searchEnabled && this.hintStringLC && this.question.isEmpty();
+    return this.renderState.showHintString;
   }
   public get hintStringSuffix(): string {
-    return this.hintString.substring(this.hintStringLC.indexOf(this.inputStringLC) + this.inputStringLC.length);
+    return this.renderState.hintStringSuffix;
   }
   public get hintStringMiddle(): string {
-    const start = this.hintStringLC.indexOf(this.inputStringLC);
-    if (start == -1) return null;
-    return this.hintString.substring(start, start + this.inputStringLC.length);
+    return this.renderState.hintStringMiddle;
   }
   private questionPropertyChangedHandler = (sender: any, options: any) => {
     this.onPropertyChangedHandler(sender, options);
   };
   constructor(protected question: Question, protected onSelectionChanged?: (item: IAction, ...params: any[]) => void) {
     super();
+    this.ariaExpanded = "false";
     this.htmlCleanerElement = DomDocumentHelper.createElement("div") as HTMLDivElement;
     question.onPropertyChanged.add(this.questionPropertyChangedHandler);
     this.showInputFieldComponent = this.question.showInputFieldComponent;
 
     this.listModel = this.createListModel();
-    this.updateAfterListModelCreated(this.listModel);
+    this.updateLoadingComponent();
     this.setChoicesLazyLoadEnabled(this.question.choicesLazyLoadEnabled);
+    this.setInputPlaceholder(this.question.placeholder);
+    this.updateAfterListModelCreated(this.listModel);
     this.setSearchEnabled(this.question.searchEnabled);
+    this.setAllowCustomChoices(this.question.allowCustomChoices);
     this.setTextWrapEnabled(this.question.textWrapEnabled);
     this.createPopup();
     this.resetItemsSettings();
@@ -429,35 +637,113 @@ export class DropdownListModel extends Base {
   get popupModel(): PopupModel {
     return this._popupModel;
   }
-  public get noTabIndex(): boolean {
-    return this.question.isInputReadOnly || this.searchEnabled;
+
+  // The captions belong to the question together with the editor buttons. A question without the dropdown plumbing
+  // gets them from the model, as before.
+  private getLocCaption(name: "selectCaption" | "clearCaption"): LocalizableString {
+    const question: any = this.question;
+    if (!!question.getDropdownLocCaption) return question.getDropdownLocCaption(name);
+    return this.getLocalizableString(name) || this.createLocalizableString(name, this.question, false, true);
   }
-  public get filterReadOnly(): boolean {
-    return this.question.isInputReadOnly || !this.searchEnabled || !this.focused;
+  public get clearCaption(): string {
+    return this.locClearCaption.text;
   }
-  public get filterStringEnabled(): boolean {
-    return !this.question.isInputReadOnly && this.searchEnabled;
+  public set clearCaption(value: string) {
+    this.locClearCaption.text = value;
   }
-  public get inputMode(): "none" | "text" {
-    return IsTouch ? "none" : "text";
+  get locClearCaption(): LocalizableString {
+    return this.getLocCaption("clearCaption");
   }
 
+  public get selectCaption(): string {
+    return this.locSelectCaption.text;
+  }
+  public set selectCaption(value: string) {
+    this.locSelectCaption.text = value;
+  }
+  get locSelectCaption(): LocalizableString {
+    return this.getLocCaption("selectCaption");
+  }
+
+  public get inputAvailable(): boolean {
+    return this.renderState.inputAvailable;
+  }
+  public get noTabIndex(): boolean {
+    return this.renderState.noTabIndex;
+  }
+  public get filterReadOnly(): boolean {
+    return this.renderState.filterReadOnly;
+  }
+  public get inputMode(): "none" | "text" {
+    return this.renderState.inputMode;
+  }
+
+  public get ariaQuestionRole(): string | undefined { return this.renderState.ariaQuestionRole; }
+  public get ariaQuestionRequired(): "true" | "false" | undefined { return this.renderState.ariaQuestionRequired; }
+  public get ariaQuestionInvalid(): "true" | "false" | undefined { return this.renderState.ariaQuestionInvalid; }
+  public get ariaQuestionErrorMessage(): string | undefined { return this.renderState.ariaQuestionErrorMessage; }
+  public get ariaQuestionLabel(): string | undefined { return this.renderState.ariaQuestionLabel; }
+  public get ariaQuestionLabelledby(): string | undefined { return this.renderState.ariaQuestionLabelledby; }
+  public get ariaQuestionDescribedby(): string | undefined { return this.renderState.ariaQuestionDescribedby; }
+  public get ariaQuestionControls(): string | undefined { return this.renderState.ariaQuestionControls; }
+  public get ariaQuestionExpanded(): "true" | "false" { return this.renderState.ariaQuestionExpanded; }
+  public get ariaQuestionActivedescendant(): string | undefined { return this.renderState.ariaQuestionActivedescendant; }
+
+  public get ariaInputRole(): string { return this.renderState.ariaInputRole; }
+  public get ariaInputRequired(): "true" | "false" { return this.renderState.ariaInputRequired; }
+  public get ariaInputInvalid(): "true" | "false" { return this.renderState.ariaInputInvalid; }
+  public get ariaInputErrorMessage(): string { return this.renderState.ariaInputErrorMessage; }
+  public get ariaInputLabel(): string { return this.renderState.ariaInputLabel; }
+  public get ariaInputLabelledby(): string { return this.renderState.ariaInputLabelledby; }
+  public get ariaInputDescribedby(): string { return this.renderState.ariaInputDescribedby; }
+  public get ariaInputControls(): string { return this.renderState.ariaInputControls; }
+  public get ariaInputExpanded(): "true" | "false" { return this.renderState.ariaInputExpanded; }
+  public get ariaInputActivedescendant(): string { return this.renderState.ariaInputActivedescendant; }
+
   public setSearchEnabled(newValue: boolean): void {
-    this.listModel.setSearchEnabled(IsTouch && newValue);
+    this.listModel.setSearchEnabled(IsTouch && (newValue || this.question.allowCustomChoices));
     this.searchEnabled = newValue;
   }
 
+  public setAllowCustomChoices(newValue: boolean): void {
+    this.allowCustomChoices = newValue;
+    this.listModel.forceShowFilter = this.question.choicesLazyLoadEnabled || newValue;
+    if (newValue) {
+      this.searchEnabled = newValue;
+    }
+  }
+
+  public setLoadingComponent(newValue: string): void {
+    this.listModel.loadingComponent = newValue || "sv-list-loading";
+  }
+  public updateLoadingComponent(): void {
+    this.setLoadingComponent((this.question.survey as SurveyModel)?.dropdownLoadingComponent);
+  }
+
   public setChoicesLazyLoadEnabled(newValue: boolean): void {
-    this.listModel.setOnFilterStringChangedCallback(newValue ? this.listModelFilterStringChanged : undefined);
+    this.choicesLazyLoadEnabled = newValue;
+    this.listModel.disableSearch = newValue;
+    this.listModel.isAllDataLoaded = !newValue;
+    this.listModel.forceShowFilter = newValue || this.question.allowCustomChoices;
+  }
+
+  public setInputPlaceholder(newValue: string): void {
+    this.inputPlaceholder = newValue;
   }
 
   public updateItems(): void {
     this.listModel.setItems(this.getAvailableItems());
+    // Choices can change while the popup is open. Measure again with the same placement as on open:
+    // flip toward the side that fits, then shrink that side so the list scrolls inside the screen.
+    if (this._popupModel?.isVisible && !this.loadedPageScope.isActive) {
+      this.popupRecalculatePosition(true);
+    }
   }
 
-  public onClick(event: any): void {
+  public onClick(event?: any): void {
     if (this.question.readOnly || this.question.isDesignMode || this.question.isPreviewStyle || this.question.isReadOnlyAttr) return;
     this._popupModel.toggleVisibility();
+    this.isListFocusedByKeyboard = false;
     this.focusItemOnClickAndPopup();
     this.question.focusInputElement(false);
   }
@@ -471,17 +757,25 @@ export class DropdownListModel extends Base {
     if (options.name == "value") {
       this.showInputFieldComponent = this.question.showInputFieldComponent;
     }
+    if (!!this.ownEditorButtons && DropdownEditorButtons.questionPropertiesToUpdate.indexOf(options.name) > -1) {
+      this.ownEditorButtons.updateState();
+    }
     if (options.name == "textWrapEnabled") {
       this.setTextWrapEnabled(options.newValue);
     }
   }
-  protected focusItemOnClickAndPopup() {
-    if (this._popupModel.isVisible && this.question.value)
-      this.changeSelectionWithKeyboard(false);
+  protected focusItemOnClickAndPopup(): void {
+    if (this._popupModel.isVisible && this.question.value) {
+      if (ItemValue.getItemByValue(this.question.visibleChoices, this.question.value)) {
+        this.listModel.focusedItem = this.question.selectedItem;
+      }
+      // MERGE(V3): keep `afterScrollToItem()`; master (V2) renamed it `afterScrollToFocusedItem()`. Keep V3 on merge.
+      this.afterScrollToItem();
+    }
   }
-
-  public onClear(event: any): void {
-    this.question.clearValue(true);
+  public onClear(event?: any): void {
+    this.resetKeyboardPreviewState();
+    this.question.clearValueFromUI();
     this._popupModel.hide();
     if (event) {
       event.preventDefault();
@@ -494,24 +788,23 @@ export class DropdownListModel extends Base {
   }
 
   changeSelectionWithKeyboard(reverse: boolean): void {
+    this.isListFocusedByKeyboard = true;
     let focusedItem = this.listModel.focusedItem;
     if (!focusedItem && this.question.selectedItem) {
       if (ItemValue.getItemByValue(this.question.visibleChoices, this.question.value)) {
         this.listModel.focusedItem = this.question.selectedItem;
       }
-    }
-    else {
+    } else {
       if (reverse) {
         this.listModel.focusPrevVisibleItem();
-      }
-      else {
+      } else {
         this.listModel.focusNextVisibleItem();
       }
     }
 
     this.beforeScrollToFocusedItem(focusedItem);
     this.scrollToFocusedItem();
-    this.afterScrollToFocusedItem();
+    this.afterScrollToItem();
 
     this.ariaActivedescendant = this.listModel.focusedItem?.elementId;
   }
@@ -524,73 +817,136 @@ export class DropdownListModel extends Base {
     }
   }
 
-  protected afterScrollToFocusedItem() {
-    if (this.question.value && !this.listModel.filterString && this.question.searchEnabled) {
+  protected afterScrollToItem() {
+    if (this.question.value && !this.listModel.filterString && this.searchEnabled) {
       this.applyInputString(this.listModel.focusedItem || this.question.selectedItem);
-    }
-    else {
-      this.applyHintString(this.listModel.focusedItem || this.question.selectedItem);
+    } else {
+      this.applyHintString();
     }
 
     this.fixInputCase();
     this.ariaActivedescendant = this.listModel.focusedItem?.elementId;
   }
 
+  private static readonly KEY_UP = 38;
+  private static readonly KEY_DOWN = 40;
+  private static readonly KEY_TAB = 9;
+  private static readonly KEY_ENTER = 13;
+  private static readonly KEY_ESCAPE = 27;
+  private static readonly KEY_SPACE = 32;
+  private static readonly KEY_DELETE = 46;
+  private static readonly KEY_BACKSPACE = 8;
+
   keyHandler(event: any): void {
-    const char: number = event.which || event.keyCode;
-    if (this.popupModel.isVisible && event.keyCode === 38) {
-      this.changeSelectionWithKeyboard(true);
+    const keyCode = event.keyCode;
+    const char = event.which || keyCode;
+
+    const handled = this.handleKeyEvent(keyCode, char, event);
+    if (handled.stopPropagation) {
       event.preventDefault();
       event.stopPropagation();
-    } else if (event.keyCode === 40) {
-      this.popupModel.show();
-      this.changeSelectionWithKeyboard(false);
-      event.preventDefault();
-      event.stopPropagation();
-    } if (event.keyCode === 9) {
-      this.popupModel.hide();
-    } else if (!this.popupModel.isVisible && (event.keyCode === 13 || event.keyCode === 32)) {
-      if (event.keyCode === 32) {
-        this.popupModel.show();
-        this.changeSelectionWithKeyboard(false);
-      }
-      if (event.keyCode === 13) {
-        (this.question.survey as SurveyModel).questionEditFinishCallback(this.question, event);
-      }
-      event.preventDefault();
-      event.stopPropagation();
-    } else if (this.popupModel.isVisible && (event.keyCode === 13 || event.keyCode === 32 && (!this.question.searchEnabled || !this.inputString))) {
-      if (event.keyCode === 13 && this.question.searchEnabled && !this.inputString && this.question instanceof QuestionDropdownModel && !this._markdownMode && this.question.value) {
-        this._popupModel.hide();
-        this.onClear(event);
-      }
-      else {
-        this.listModel.selectFocusedItem();
-        this.onFocus(event);
-      }
-      event.preventDefault();
-      event.stopPropagation();
-    } else if (char === 46 || char === 8) {
-      if (!this.searchEnabled) {
-        this.onClear(event);
-      }
-    } else if (event.keyCode === 27) {
-      this._popupModel.hide();
-      this.hintString = "";
-      this.onEscape();
-    } else {
-      if (event.keyCode === 38 || event.keyCode === 40 || event.keyCode === 32 && !this.question.searchEnabled) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-      if (event.keyCode === 32 && this.question.searchEnabled) {
-        return;
-      }
-      doKey2ClickUp(event, { processEsc: false, disableTabStop: this.question.isInputReadOnly });
     }
   }
+
+  private handleKeyEvent(keyCode: number, char: number, event: any): { stopPropagation: boolean } {
+    if (keyCode === DropdownListModel.KEY_UP) return this.handleArrowUp(event);
+    if (keyCode === DropdownListModel.KEY_DOWN) return this.handleArrowDown();
+    if (keyCode === DropdownListModel.KEY_TAB) return this.handleTab(event);
+    if (keyCode === DropdownListModel.KEY_SPACE) return this.handleSpace(event);
+    if (keyCode === DropdownListModel.KEY_ENTER) return this.handleEnter(event);
+    if (char === DropdownListModel.KEY_DELETE || char === DropdownListModel.KEY_BACKSPACE) return this.handleDelete(event);
+    if (keyCode === DropdownListModel.KEY_ESCAPE) return this.handleEscape();
+
+    return this.handleOtherKeys(event);
+  }
+
+  private handleArrowUp(event: any): { stopPropagation: boolean } {
+    if (this.popupModel.isVisible) {
+      this.changeSelectionWithKeyboard(true);
+      return { stopPropagation: true };
+    }
+    doKey2ClickUp(event, { processEsc: false, disableTabStop: this.question.isInputReadOnly });
+    return { stopPropagation: true };
+  }
+
+  private handleArrowDown(): { stopPropagation: boolean } {
+    this.popupModel.show();
+    this.changeSelectionWithKeyboard(false);
+    return { stopPropagation: true };
+  }
+
+  private handleTab(event: any): { stopPropagation: boolean } {
+    this.commitSelectionOnTab(event);
+    this.popupModel.hide();
+    return { stopPropagation: false };
+  }
+
+  protected commitSelectionOnTab(event: any): void {
+    this.handleEnter(event);
+  }
+
+  private handleSpace(event: any): { stopPropagation: boolean } {
+    if (!this.popupModel.isVisible) {
+      this.popupModel.show();
+      this.changeSelectionWithKeyboard(false);
+      return { stopPropagation: true };
+    }
+    if (!this.searchEnabled || !this.inputString) {
+      this.listModel.selectFocusedItem();
+      this.onFocus(event);
+      return { stopPropagation: true };
+    }
+    return { stopPropagation: false };
+  }
+
+  private handleEnter(event: any): { stopPropagation: boolean } {
+    if (this.popupModel.isVisible) {
+      this.handleEnterWhenPopupVisible(event);
+    } else {
+      this.handleEnterWhenPopupHidden(event);
+    }
+    return { stopPropagation: true };
+  }
+
+  protected handleEnterWhenPopupHidden(event: any): void {
+    (this.question.survey as SurveyModel).questionEditFinishCallback(this.question, event);
+  }
+
+  // Reads the question's inputHasValue: the keyboard hint row depends on this value, and it rerenders on question properties.
+  public get isEnterClearingValue(): boolean {
+    return this.searchEnabled && !this.question.inputHasValue && !this._markdownMode && !!this.question.value;
+  }
+
+  protected handleEnterWhenPopupVisible(event: any): void {
+    if (this.isEnterClearingValue) {
+      this._popupModel.hide();
+      this.onClear(event);
+    } else {
+      this.listModel.selectFocusedItem();
+      this.onFocus(event);
+    }
+  }
+
+  private handleDelete(event: any): { stopPropagation: boolean } {
+    if (!this.inputAvailable) {
+      this.onClear(event);
+    }
+    return { stopPropagation: false };
+  }
+
+  private handleEscape(): { stopPropagation: boolean } {
+    this._popupModel.hide();
+    this.resetFilterString();
+    this.onEscape();
+    return { stopPropagation: false };
+  }
+
+  private handleOtherKeys(event: any): { stopPropagation: boolean } {
+    doKey2ClickUp(event, { processEsc: false, disableTabStop: this.question.isInputReadOnly });
+    return { stopPropagation: false };
+  }
   protected onEscape() {
-    if (this.question.searchEnabled)
+    if (this.searchEnabled)
       this.applyInputString(this.question.selectedItem);
   }
 
@@ -600,17 +956,19 @@ export class DropdownListModel extends Base {
       this.updateQuestionChoices();
     }
   }
+
   onBlur(event: any): void {
+    if (this.checkFocusRemainsWithinComponent(event)) return;
+
     this.focused = false;
-    if (this.popupModel.isVisible && IsTouch) {
-      this._popupModel.show();
+    if (this.popupModel.isVisible && this.popupModel.displayMode == "overlay") {
       return;
     }
     doKey2ClickBlur(event);
+    if (!this.selectAvailableItem()) {
+      this.resetFilterString();
+    }
     this._popupModel.hide();
-    this.resetFilterString();
-    this.inputString = null;
-    this.hintString = "";
     event.stopPropagation();
   }
   onFocus(event: any): void {
@@ -620,10 +978,8 @@ export class DropdownListModel extends Base {
 
   public setInputStringFromSelectedItem(newValue: any): void {
     if (!this.focused) return;
-    if (this.question.searchEnabled && !!newValue) {
+    if (this.searchEnabled && !!newValue) {
       this.applyInputString(newValue);
-    } else {
-      this.inputString = null;
     }
   }
 
@@ -631,6 +987,10 @@ export class DropdownListModel extends Base {
     super.dispose();
     this.question && this.question.onPropertyChanged.remove(this.questionPropertyChangedHandler);
     this.questionPropertyChangedHandler = undefined;
+    if (!!this.ownEditorButtons) {
+      this.ownEditorButtons.dispose();
+      this.ownEditorButtons = undefined;
+    }
     if (!!this.listModel) {
       this.listModel.dispose();
     }

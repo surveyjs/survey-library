@@ -1,11 +1,45 @@
-import { increaseHeightByContent } from "./utils";
+import { ActionContainer } from "../actions/container";
+import { DomDocumentHelper } from "../global_variables_utils";
 import { Question } from "../question";
 
+export function increaseHeightByContent(element: HTMLElement, getComputedStyle?: (elt: Element) => any) {
+  if (!element) return;
+  if (!getComputedStyle) getComputedStyle = (elt: Element) => { return DomDocumentHelper.getComputedStyle(elt); };
+  const rows = parseFloat(element.getAttribute("rows") || "2");
+  const style = getComputedStyle(element);
+  const oldOverlow = style.overflowY;
+  const lineHeight = parseFloat(style.lineHeight);
+  if (!!element.scrollHeight) {
+    const paddingBorderWidth = (parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth) + parseFloat(style.paddingBottom) + parseFloat(style.paddingTop));
+    let currentLinesCount = (element.scrollHeight - paddingBorderWidth) / lineHeight;
+    const setHeight = (linesCount: number) => { element.style.height = linesCount * lineHeight + paddingBorderWidth + "px"; };
+    setHeight(currentLinesCount);
+    element.style.overflowY = "hidden";
+    while(element.scrollHeight <= element.offsetHeight && currentLinesCount > rows) {
+      currentLinesCount--;
+      setHeight(currentLinesCount);
+    }
+    element.style.overflowY = oldOverlow;
+    if (element.scrollHeight > element.offsetHeight) {
+      currentLinesCount++;
+      setHeight(currentLinesCount);
+    }
+  } else {
+    element.style.height = "auto";
+  }
+}
+interface ITextAreaCssClasses {
+    root?: string;
+    group?: string;
+    grip?: string;
+    control?: string;
+    gripIconId?: string;
+}
 export interface ITextArea {
   question: any;
   id: () => string;
-  propertyName: string;
-  className: () => string;
+  propertyNames: Array<string>;
+  cssClasses: () => ITextAreaCssClasses;
   isDisabledAttr: () => boolean;
   isReadOnlyAttr?: () => boolean;
   placeholder: () => string;
@@ -19,13 +53,14 @@ export interface ITextArea {
   onTextAreaKeyDown?: (event: any) => void;
   onTextAreaBlur?: (event: any) => void;
   onTextAreaFocus?: (event: any) => void;
-
   ariaRequired: () => "true" | "false";
   ariaLabel: () => string;
   ariaInvalid?: () => "true" | "false";
   ariaLabelledBy?: () => string;
   ariaDescribedBy?: () => string;
   ariaErrormessage?: () => string;
+  hasVisibleInputActions?: () => boolean;
+  inputActionsContainer?: () => ActionContainer;
 }
 
 export class TextAreaModel {
@@ -42,15 +77,19 @@ export class TextAreaModel {
       this.element.value = this.getTextValue();
       this.updateElement();
     }
-  }
+  };
 
   constructor(private options: ITextArea) {
-    this.question.registerFunctionOnPropertyValueChanged(this.options.propertyName, this.onPropertyChangedCallback, "__textarea");
+    this.question.registerFunctionOnPropertiesValueChanged(this.options.propertyNames, this.onPropertyChangedCallback, "__textarea");
   }
 
   public setElement(element: HTMLTextAreaElement | null): void {
     if (!!element) {
       this.element = element;
+      const textValue = this.getTextValue();
+      if (this.element.value !== textValue) {
+        this.element.value = textValue;
+      }
       this.updateElement();
     }
   }
@@ -87,6 +126,9 @@ export class TextAreaModel {
   public onTextAreaFocus(event: any): void {
     if (!!this.options.onTextAreaFocus)
       this.options.onTextAreaFocus(event);
+    if (this.isReadOnlyAttr) {
+      event?.target?.select();
+    }
   }
   get question(): Question {
     return this.options.question as Question;
@@ -97,8 +139,8 @@ export class TextAreaModel {
   get placeholder(): string {
     return this.options.placeholder();
   }
-  get className(): string {
-    return this.options.className();
+  getCssClasses(): ITextAreaCssClasses {
+    return this.options.cssClasses();
   }
   get maxLength(): number {
     if (this.options.maxLength)
@@ -147,9 +189,21 @@ export class TextAreaModel {
     if (this.options.ariaErrormessage)
       return this.options.ariaErrormessage();
   }
+  get hasVisibleInputActions(): boolean {
+    if (this.options.hasVisibleInputActions) {
+      return this.options.hasVisibleInputActions();
+    }
+    return false;
+  }
+  get inputActionsContainer(): ActionContainer {
+    if (this.options.inputActionsContainer) {
+      return this.options.inputActionsContainer();
+    }
+    return null;
+  }
   public dispose(): void {
     if (this.question) {
-      this.question.unRegisterFunctionOnPropertyValueChanged(this.options.propertyName, "__textarea");
+      this.question.unRegisterFunctionOnPropertiesValueChanged(this.options.propertyNames, "__textarea");
     }
     this.resetElement();
   }

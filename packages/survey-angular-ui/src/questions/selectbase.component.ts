@@ -2,8 +2,10 @@ import { Component, Input } from "@angular/core";
 import { QuestionAngular } from "../question";
 import { ItemValue, QuestionRadiogroupModel, QuestionSelectBase } from "survey-core";
 import { AngularComponentFactory } from "../component-factory";
+import { SurveyBaseProviders } from "../component-depth";
 
 @Component({
+  providers: SurveyBaseProviders,
   selector: "['sv-ng-selectbase']",
   templateUrl: "./selectbase.component.html"
 })
@@ -14,11 +16,13 @@ export class SelectBaseComponent<T extends QuestionSelectBase> extends QuestionA
   public inputType: string = "checkbox";
   public showLegend: boolean = true;
 
+  public onRootKeyDown(_event: any): void {}
+
   public getDefaultComponentName(): string {
     return "sv-ng-selectbase-item";
   }
   public trackItemBy(_: number, item: ItemValue): any {
-    return item.value;
+    return item.uniqueId;
   }
   public trackColumnBy(index: number): any {
     return index;

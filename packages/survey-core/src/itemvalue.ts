@@ -4,35 +4,80 @@ import {
   JsonObjectProperty,
   Serializer,
   CustomPropertiesCollection,
-  property,
 } from "./jsonobject";
+import { property } from "./decorators";
 import { Helpers } from "./helpers";
-import { ConditionRunner } from "./conditions";
+import { ConditionRunner } from "./conditions/conditionRunner";
 import { Base, ComputedUpdater } from "./base";
-import { IShortcutText, ISurvey } from "./base-interfaces";
+import { ISaveToJSONOptions, IShortcutText, ISurvey } from "./base-interfaces";
 import { settings } from "./settings";
 import { BaseAction } from "./actions/action";
-import { Question } from "./question";
+import type { Question } from "./question";
+import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
+import type { HashTable } from "./helpers";
 
-/**
- * Array of ItemValue is used in checkbox, dropdown and radiogroup choices, matrix columns and rows.
- * It has two main properties: value and text. If text is empty, value is used for displaying.
- * The text property is localizable and support markdown.
- */
+interface IItemConditionRun {
+  expression: string;
+  value: any;
+  result: boolean;
+}
+
+// The item's owner when it is a question. Told by isQuestion and not by instanceof: question.ts
+// reaches this file at runtime (through the Filter Control's property rules), so importing Question
+// as a value here would close an import cycle.
+function getOwnerQuestion(owner: any): Question {
+  return !!owner && owner.isQuestion ? <Question>owner : undefined;
+}
+
+export class ItemValueGetterContext implements IValueGetterContext {
+  constructor (protected item: ItemValue) {}
+  public getObj(): Base { return this.item; }
+  public getValue(params: IValueGetterContextGetValueParams): IValueGetterInfo {
+    const path = params.path;
+    const name = path.length > 0 ? path[0].name.toLocaleLowerCase() : "";
+    const expVar = settings.expressionVariables;
+    const isItemVar = [expVar.item, expVar.choice, expVar.self].indexOf(name) > -1;
+    if (path.length === 1 && isItemVar) {
+      return { isFound: true, value: this.item.value, context: this };
+    }
+    if (params.isProperty && path.length > 1 && isItemVar) {
+      params.path = path.slice(1);
+      return new PropertyGetterContext(this.item).getValue(params);
+    }
+    // Any other name belongs to the owner: the lookup asks it next (getRootObj)
+    return undefined;
+  }
+  getRootObj(): IObjectValueContext {
+    const owner: any = this.item.locOwner;
+    if (owner && owner.getValueGetterContext) return owner;
+    return <any>this.item.getSurvey();
+  }
+  getTextValue(name: string, value: any, isDisplayValue: boolean): string {
+    if (isDisplayValue && value === this.item.value) return this.item.textOrHtml;
+    return value !== undefined && value !== null ? value.toString() : "";
+  }
+}
+
 export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcutText {
   [index: string]: any;
 
-  public getMarkdownHtml(text: string, name: string): string {
-    return !!this.locOwner ? this.locOwner.getMarkdownHtml(text, name) : undefined;
+  public getMarkdownHtml(text: string, name: string, item?: any): string {
+    return !!this.locOwner ? this.locOwner.getMarkdownHtml(text, name, item || this) : undefined;
   }
   public getRenderer(name: string): string {
-    return !!this.locOwner ? this.locOwner.getRenderer(name) : null;
+    return !!this.locOwner ? this.locOwner.getRenderer(name, this) : null;
   }
   public getRendererContext(locStr: LocalizableString): any {
-    return !!this.locOwner ? this.locOwner.getRendererContext(locStr) : locStr;
+    return !!this.locOwner ? this.locOwner.getRendererContext(locStr, this) : locStr;
   }
   public getProcessedText(text: string): string {
-    return this.locOwner ? this.locOwner.getProcessedText(text) : text;
+    return this.locOwner ? this.locOwner.getProcessedText(text, this) : text;
+  }
+  // The owner processes the item's texts, so its context adds the names
+  public getTextContextKeys(changes: ChangedKeys): HashTable<any> {
+    const owner = this.locOwner;
+    return !!owner && typeof owner.getTextContextKeys === "function" ? owner.getTextContextKeys(changes) : undefined;
   }
 
   public static get Separator() {
@@ -54,6 +99,9 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
       if (!!value.originalItem) {
         item.originalItem = value.originalItem;
       }
+      if (!!value.data) {
+        item.data = value.data;
+      }
       items.push(item);
     }
   }
@@ -64,12 +112,15 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
     }
     return result;
   }
+  public getOwner() {
+    return this.locOwner || super.getOwner();
+  }
   public static getItemByValue(items: Array<ItemValue>, val: any): ItemValue {
     if (!Array.isArray(items)) return null;
     const valIsEmpty = Helpers.isValueEmpty(val);
     for (var i = 0; i < items.length; i++) {
       if (valIsEmpty && Helpers.isValueEmpty(items[i].value)) return items[i];
-      if (Helpers.isTwoValueEquals(items[i].value, val, false, true, false)) return items[i];
+      if (Helpers.checkIfValuesEqual(items[i].value, val, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) return items[i];
     }
     return null;
   }
@@ -78,18 +129,17 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
     val: any
   ): string {
     var item = ItemValue.getItemByValue(items, val);
-    return item !== null ? item.locText.textOrHtml : "";
+    return item !== null ? item.textOrHtml : "";
   }
-  public static locStrsChanged(items: Array<ItemValue>) {
+  public static locStrsChanged(items: Array<ItemValue>, changes?: ChangedKeys) {
     for (var i = 0; i < items.length; i++) {
-      items[i].locStrsChanged();
+      items[i].locStrsChanged(changes);
     }
   }
   public static runConditionsForItems(
     items: Array<ItemValue>,
     filteredItems: Array<ItemValue>,
     runner: ConditionRunner,
-    values: any,
     properties: any,
     useItemExpression: boolean = true,
     onItemCallBack?: (item: ItemValue, val: boolean) => boolean
@@ -98,7 +148,6 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
       items,
       filteredItems,
       runner,
-      values,
       properties,
       true,
       useItemExpression,
@@ -108,7 +157,6 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
   public static runEnabledConditionsForItems(
     items: Array<ItemValue>,
     runner: ConditionRunner,
-    values: any,
     properties: any,
     onItemCallBack?: (item: ItemValue, val: boolean) => boolean
   ): boolean {
@@ -116,7 +164,6 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
       items,
       null,
       runner,
-      values,
       properties,
       false,
       true,
@@ -127,22 +174,14 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
     items: Array<ItemValue>,
     filteredItems: Array<ItemValue>,
     runner: ConditionRunner,
-    values: any,
     properties: any,
     isVisible: boolean,
     useItemExpression: boolean = true,
     onItemCallBack?: (item: ItemValue, val: boolean) => boolean
   ): boolean {
-    if (!values) {
-      values = {};
-    }
-    var itemValue = values["item"];
-    var choiceValue = values["choice"];
     var hasChanded = false;
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
-      values["item"] = item.value;
-      values["choice"] = item.value;
       var itemRunner =
         useItemExpression && !!item.getConditionRunner
           ? item.getConditionRunner(isVisible)
@@ -152,7 +191,9 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
       }
       var newValue = true;
       if (itemRunner) {
-        newValue = itemRunner.run(values, properties);
+        newValue = ItemValue.runItemCondition(item, itemRunner, isVisible, properties);
+      } else {
+        ItemValue.setLastConditionRun(item, isVisible, undefined);
       }
       if (!!onItemCallBack) {
         newValue = onItemCallBack(item, newValue);
@@ -170,58 +211,54 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
         }
       }
     }
-    if (itemValue) {
-      values["item"] = itemValue;
-    } else {
-      delete values["item"];
-    }
-    if (choiceValue) {
-      values["choice"] = choiceValue;
-    } else {
-      delete values["choice"];
-    }
     return hasChanded;
   }
+  // The runner's own result, before onItemCallBack, is kept per item and per kind: a question-level
+  // runner (choicesVisibleIf) serves every item. A value-change run reuses it while the expression,
+  // the item's value ({item} reads it, and it is never a changed key) and every value the condition
+  // reads are the same; the owner question decides the last part.
+  private static runItemCondition(item: ItemValue, runner: ConditionRunner, isVisible: boolean, properties: any): boolean {
+    const lastRun = isVisible ? item.lastVisibleConditionRun : item.lastEnableConditionRun;
+    if (!!lastRun && lastRun.expression === runner.expression && !runner.isAsync &&
+      Helpers.checkIfValuesEqual(lastRun.value, item.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) {
+      const owner = getOwnerQuestion(item.locOwner);
+      if (!!owner && owner.canSkipItemCondition(runner)) return lastRun.result;
+    }
+    const result = runner.runContext(item.getValueGetterContext(), properties);
+    ItemValue.setLastConditionRun(item, isVisible, { expression: runner.expression, value: item.value, result: result });
+    return result;
+  }
+  private static setLastConditionRun(item: ItemValue, isVisible: boolean, run: IItemConditionRun): void {
+    if (isVisible) {
+      item.lastVisibleConditionRun = run;
+    } else {
+      item.lastEnableConditionRun = run;
+    }
+  }
+  private lastVisibleConditionRun: IItemConditionRun;
+  private lastEnableConditionRun: IItemConditionRun;
   public ownerPropertyName: string = "";
-  //private itemValue: any;
-  @property({ defaultValue: true }) private _visible: boolean;
   private locTextValue: LocalizableString;
   private visibleConditionRunner: ConditionRunner;
   private enableConditionRunner: ConditionRunner;
 
-  constructor(value: any, text: string = null, protected typeName = "itemvalue") {
+  constructor(value: any, text?: string, protected typeName?: string) {
     super();
-    this.locTextValue = new LocalizableString(this, true, "text");
-    this.locTextValue.onStrChanged = (oldValue: string, newValue: string) => {
-      if (newValue == this.value) {
-        newValue = undefined;
-      }
-      this.propertyValueChanged("text", oldValue, newValue);
-    };
-    this.locTextValue.onGetTextCallback = (txt) => {
-      return txt
-        ? txt
-        : !Helpers.isValueEmpty(this.value)
-          ? this.value.toString()
-          : null;
-    };
-    if (text) this.locText.text = text;
+    if (text)this.locText.text = text;
     if (!!value && typeof value === "object") {
       this.setData(value, true);
     } else {
       this.setValue(value, true);
     }
-    if (this.getType() != "itemvalue") {
+    if (this.getType() != this.getBaseType()) {
       CustomPropertiesCollection.createProperties(this);
     }
-    this.data = this;
-    this.onCreating();
   }
 
-  public onCreating(): any { }
   public getType(): string {
-    return !!this.typeName ? this.typeName : "itemvalue";
+    return this.typeName || this.getBaseType();
   }
+  protected getBaseType(): string { return "itemvalue"; }
   public getSurvey(live: boolean = false): ISurvey {
     return !!this.locOwner && !!(<any>this.locOwner)["getSurvey"]
       ? (<any>this.locOwner).getSurvey()
@@ -230,11 +267,41 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
   public getLocale(): string {
     return !!this.locOwner && this.locOwner.getLocale ? this.locOwner.getLocale() : "";
   }
+  public getLocalizableString(name: string): LocalizableString {
+    if (name === "text") return this.locText;
+    return super.getLocalizableString(name);
+  }
+  public getValueGetterContext(): IValueGetterContext {
+    return new ItemValueGetterContext(this);
+  }
   public isGhost: boolean;
   protected get isInternal(): boolean {
     return this.isGhost === true;
   }
+  private createLocText(): LocalizableString {
+    const res = this.createLocalizableStringCore(this, "text", true, "text");
+    res.onGetTextCallback = (txt) => {
+      return this.onGetText(txt);
+    };
+    // An empty text shows the item's own value (or a slider label's format)
+    res.isTextCallbackPure = true;
+    return res;
+  }
+  protected onGetText(text:string):string {
+    return text || this.getValueText();
+  }
+  private getValueText(): string {
+    const val = this.value;
+    return !Helpers.isValueEmpty(val) ? val.toString() : null;
+  }
   public get locText(): LocalizableString {
+    return this.getLocText();
+  }
+  protected getLocText(): LocalizableString {
+
+    if (!this.locTextValue) {
+      this.locTextValue = this.createLocText();
+    }
     return this.locTextValue;
   }
   setLocText(locText: LocalizableString): void {
@@ -247,28 +314,42 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
   }
   public set locOwner(value: ILocalizableOwner) {
     this._locOwner = value;
+    this.onLocOwnerChanged();
   }
-
+  protected onLocOwnerChanged(): void {}
+  protected onDependencyValueChanged(obj: Base, propertyName: string): void {
+    const owner: any = this.locOwner;
+    if (owner && owner.onDependencyValueChanged) {
+      owner.onDependencyValueChanged(obj, propertyName);
+    } else {
+      super.onDependencyValueChanged(obj, propertyName);
+    }
+  }
   public get value(): any {
     return this.getPropertyValue("value");
   }
   public set value(newValue: any) {
     this.setValue(newValue, false);
   }
+  // A value of spaces is no value: such an item defines no row of a matrix.
+  public get hasValue(): boolean {
+    return !Helpers.isValueEmpty(this.value, true);
+  }
   private setValue(newValue: any, newItem: boolean): void {
     let text: string = undefined;
-    if (!Helpers.isValueEmpty(newValue)) {
+    newValue = this.getCorrectValue(newValue);
+    const sep = settings.itemValueSeparator;
+    if (!!sep && !Helpers.isValueEmpty(newValue)) {
       var str: string = newValue.toString();
-      var index = str.indexOf(settings.itemValueSeparator);
+      var index = str.indexOf(sep);
       if (index > -1) {
         newValue = str.slice(0, index);
         text = str.slice(index + 1);
       }
     }
-    if(newItem) {
+    if (newItem) {
       this.setPropertyValueDirectly("value", newValue);
-    }
-    else {
+    } else {
       this.setPropertyValue("value", newValue);
     }
     if (!!text) {
@@ -276,34 +357,42 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
     }
     this.id = this.value;
   }
+  protected getCorrectValue(value: any): any {
+    return value;
+  }
   public get hasText(): boolean {
-    return this.locText.pureText ? true : false;
+    return this.pureText ? true : false;
   }
   public get pureText(): string {
-    return this.locText.pureText;
+    return this.locTextValue?.pureText || "";
   }
   public set pureText(val: string) {
     this.text = val;
   }
   public get text(): string {
-    return this.locText.calculatedText; //TODO: it will be correct to use this.locText.text, however it would require a lot of rewriting in Creator
+    return this.calculatedText; //TODO: it will be correct to use this.locText.text, however it would require a lot of rewriting in Creator
   }
   public set text(newText: string) {
     this.locText.text = newText;
   }
+  public get textOrHtml(): string {
+    if (this.locTextValue) return this.locText.textOrHtml;
+    return this.getValueText();
+  }
   public get calculatedText(): string {
-    return this.locText.calculatedText;
+    if (this.locTextValue) return this.locText.calculatedText;
+    return this.getValueText();
   }
   public get shortcutText(): string {
     return this.text;
   }
   private canSerializeValue(): boolean {
     const val = this.value;
-    if(val === undefined || val === null) return false;
+    if (val === undefined || val === null) return false;
     return !Array.isArray(val) && typeof val !== "object";
   }
-  public getData(): any {
-    var json = this.toJSON();
+  public getData(options?: ISaveToJSONOptions): any {
+    var json = this.toJSON(options);
     if (!!json["value"] && !!json["value"]["pos"]) {
       delete json["value"]["pos"];
     }
@@ -317,24 +406,34 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
     }
     return json;
   }
-  public toJSON(): any {
+  public toJSON(options?: ISaveToJSONOptions): any {
     var res = {};
     var properties = Serializer.getProperties(this.getType());
     if (!properties || properties.length == 0) {
-      properties = Serializer.getProperties("itemvalue");
+      properties = Serializer.getProperties(this.getBaseType());
     }
     var jsoObj = new JsonObject();
     for (var i = 0; i < properties.length; i++) {
       const prop = properties[i];
-      if (prop.name === "text" && !this.locText.hasNonDefaultText() &&
-        Helpers.isTwoValueEquals(this.value, this.text, false, true, false)) continue;
-      jsoObj.valueToJson(this, res, prop);
+      if (this.canAddPpropertyToJSON(prop)) {
+        jsoObj.valueToJson(this, res, prop, options);
+      }
     }
     return res;
   }
+  protected isPropertyStoredInHash(name: string): boolean {
+    return name !== "text";
+  }
+  protected canAddPpropertyToJSON(prop: JsonObjectProperty): boolean {
+    if (prop.name === "text" && (!this.locTextValue || !this.locTextValue.hasNonDefaultText() &&
+      Helpers.checkIfValuesEqual(this.value, this.locTextValue.getLocaleText(""), { ignoreOrder: false, caseSensitive: true, trimStrings: false }))) {
+      return false;
+    }
+    return true;
+  }
   public setData(value: any, isNewItem?: boolean): void {
     if (Helpers.isValueEmpty(value)) return;
-    if(typeof value.value === "undefined" && typeof value.text !== "undefined" && Object.keys(value).length === 1) {
+    if (typeof value.value === "undefined" && typeof value.text !== "undefined" && Object.keys(value).length === 1) {
       value.value = value.text;
     }
     if (typeof value.value !== "undefined") {
@@ -342,14 +441,23 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
       if (typeof value.toJSON === "function") {
         json = (<Base>value).toJSON();
       } else {
-        json = value;
+        if (Array.isArray(value.elements)) {
+          json = {};
+          for (var key in value) {
+            if (key !== "elements") {
+              json[key] = value[key];
+            }
+          }
+        } else {
+          json = value;
+        }
       }
       new JsonObject().toObject(json, this);
     } else {
       this.setValue(value, isNewItem);
     }
-    if(!isNewItem) {
-      this.locText.strChanged();
+    if (!isNewItem) {
+      this.locTextValue?.strChanged();
     }
   }
   public get visibleIf(): string {
@@ -378,16 +486,9 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
   public setIsEnabled(val: boolean): void {
     this.setPropertyValue("isEnabled", val);
   }
-  public addUsedLocales(locales: Array<string>): void {
-    this.AddLocStringToUsedLocales(this.locTextValue, locales);
-  }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
-    this.locText.strChanged();
-  }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     if (name === "value" && !this.hasText) {
-      this.locText.strChanged();
+      this.locTextValue?.strChanged();
     }
     var funcName = "itemValuePropertyChanged";
     if (!this.locOwner || !(<any>this.locOwner)[funcName]) return;
@@ -398,17 +499,19 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
     return this.getEnableConditionRunner();
   }
   private getVisibleConditionRunner(): ConditionRunner {
-    if (!this.visibleIf) return null;
+    const expression = this.getExpressionFromSurvey("visibleIf");
+    if (!expression) return null;
     if (!this.visibleConditionRunner)
-      this.visibleConditionRunner = new ConditionRunner(this.visibleIf);
-    this.visibleConditionRunner.expression = this.visibleIf;
+      this.visibleConditionRunner = new ConditionRunner(expression);
+    this.visibleConditionRunner.expression = expression;
     return this.visibleConditionRunner;
   }
   private getEnableConditionRunner(): ConditionRunner {
-    if (!this.enableIf) return null;
+    const expression = this.getExpressionFromSurvey("enableIf");
+    if (!expression) return null;
     if (!this.enableConditionRunner)
-      this.enableConditionRunner = new ConditionRunner(this.enableIf);
-    this.enableConditionRunner.expression = this.enableIf;
+      this.enableConditionRunner = new ConditionRunner(expression);
+    this.enableConditionRunner.expression = expression;
     return this.enableConditionRunner;
   }
   public originalItem: any;
@@ -416,16 +519,17 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
   //base action
   @property() selectedValue: boolean;
   public get selected(): boolean {
-    const locOwner = this._locOwner;
-    if(locOwner instanceof Question && locOwner.isItemSelected && this.selectedValue === undefined) {
+    const locOwner = getOwnerQuestion(this._locOwner);
+    if (!!locOwner && locOwner.isItemSelected && this.selectedValue === undefined) {
       this.selectedValue = <boolean><unknown>(new ComputedUpdater<boolean>(() => locOwner.isItemSelected(this)));
     }
     return this.selectedValue;
   }
   private componentValue: string;
   public getComponent(): string {
-    if(this._locOwner instanceof Question) {
-      return this.componentValue || this._locOwner.itemComponent;
+    const owner = getOwnerQuestion(this._locOwner);
+    if (!!owner) {
+      return this.componentValue || owner.itemComponent;
     }
     return this.componentValue;
   }
@@ -452,10 +556,13 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
     return isVisible && visible;
   }
   protected setVisible(val: boolean): void {
-    if(this.visible !== val) {
+    if (this.visible !== val) {
       this._visible = val;
     }
   }
+  private get _visible(): boolean { return this.getPropertyValue("visible", true); }
+  private set _visible(val: boolean) { this.setPropertyValue("visible", val); }
+
   protected getLocTitle(): LocalizableString {
     return this.locText;
   }
@@ -464,8 +571,10 @@ export class ItemValue extends BaseAction implements ILocalizableOwner, IShortcu
   }
   protected setLocTitle(val: LocalizableString): void {}
   protected setTitle(val: string): void {}
+  @property({ defaultValue: "" }) icon: string;
 
-  @property() icon: string;
+  @property() randomize: boolean;
+  @property() randomizeCategory: string;
 }
 
 Base.createItemValue = function (source: any, type?: string): any {
@@ -480,8 +589,8 @@ Base.createItemValue = function (source: any, type?: string): any {
   item.setData(source);
   return item;
 };
-Base.itemValueLocStrChanged = function (arr: Array<any>): void {
-  ItemValue.locStrsChanged(arr);
+Base.itemValueLocStrChanged = function (arr: Array<any>, changes?: ChangedKeys): void {
+  ItemValue.locStrsChanged(arr, changes);
 };
 
 JsonObjectProperty.getItemValuesDefaultValue = (val: any, type: string): Array<ItemValue> => {
@@ -504,7 +613,9 @@ Serializer.addClass(
       visibleIf: (obj: ItemValue): boolean => {
         return !obj || obj.ownerPropertyName !== "rateValues";
       },
-    }
+    },
+    { name: "randomize:boolean", default: true, visible: false, locationInTable: "detail" },
+    { name: "randomizeCategory:string", visible: false, locationInTable: "detail" },
   ],
   (value: any) => new ItemValue(value)
 );

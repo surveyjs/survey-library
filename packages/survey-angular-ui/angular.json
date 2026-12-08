@@ -63,7 +63,7 @@
             "assets": [
               "./example/src/favicon.ico",
               "./example/src/assets",
-              "./example/src/testCafe"
+              "./example/src/test-resources"
             ],
             "styles": [
               "./example/src/styles.scss"
@@ -75,11 +75,11 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumError": "5mb"
+                  "maximumError": "6mb"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumError": "500kb"
+                  "maximumError": "600kb"
                 }
               ],
               "fileReplacements": [

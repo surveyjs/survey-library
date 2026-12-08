@@ -8,6 +8,7 @@ Data validation ensures that respondents fill out all required form fields and t
 
 - [Enable Immediate Data Validation](#enable-immediate-data-validation)
 - [Built-In Client-Side Validators](#built-in-client-side-validators)
+- [Validator Notification Types](#validator-notification-types)
 - [Implement Custom Client-Side Validation](#implement-custom-client-side-validation)
 - [Server-Side Validation](#server-side-validation)
 - [Postpone Validation Until Survey Ends](#postpone-validation-until-survey-ends)
@@ -31,7 +32,7 @@ Alternatively, you can [postpone data validation](#postpone-validation-until-sur
 
 ## Built-In Client-Side Validators
 
-SurveyJS Form Library supports multiple built-in client-side validators. The Required validator ensures that a question value is not empty. Enable a question's [`isRequired`](https://surveyjs.io/Documentation/Library?id=Question#isRequired) property to add the Required validator to this question. In addition, you can specify the [`requiredErrorText`](https://surveyjs.io/Documentation/Library?id=Question#requiredText) property to override the default error message:
+SurveyJS Form Library supports multiple built-in client-side validators. The Required validator ensures that a question value is not empty. Enable a question's [`isRequired`](https://surveyjs.io/Documentation/Library?id=Question#isRequired) property to add the Required validator to this question. In addition, you can specify the [`requiredErrorText`](https://surveyjs.io/Documentation/Library?id=Question#requiredErrorText) property to override the default error message:
 
 ```js
 const surveyJson = {
@@ -73,16 +74,59 @@ const surveyJson = {
 
 The following class-based validators are available:
 
-| `type` (for JSON) | Validator Class (for JavaScript)                                                            | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `"numeric"`       | [`NumericValidator`](https://surveyjs.io/Documentation/Library?id=NumericValidator)         | Throws an error if the answer is not a number or if an entered number is outside the [`minValue`](https://surveyjs.io/Documentation/Library?id=NumericValidator#minValue) and [`maxValue`](https://surveyjs.io/Documentation/Library?id=NumericValidator#maxValue) range. Alternatively, you can set the [`min`](https://surveyjs.io/form-library/documentation/questiontextmodel#min) and [`max`](https://surveyjs.io/form-library/documentation/questiontextmodel#max) properties in the question object to specify the range. |
-| `"text"`          | [`TextValidator`](https://surveyjs.io/Documentation/Library?id=TextValidator)               | Throws an error if the length of entered text is outside the range between [`minLength`](https://surveyjs.io/Documentation/Library?id=TextValidator#minLength) and [`maxLength`](https://surveyjs.io/Documentation/Library?id=TextValidator#maxLength).                                                                                                                                                                                                                                                                          |
-| `"email"`         | [`EmailValidator`](https://surveyjs.io/Documentation/Library?id=EmailValidator)             | Throws an error if an entered value is not a valid e-mail address.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `"expression"`    | [`ExpressionValidator`](https://surveyjs.io/Documentation/Library?id=ExpressionValidator)   | Throws an error when the [`expression`](https://surveyjs.io/Documentation/Library?id=ExpressionValidator#expression) evaluates to `false` (see [Expressions](/Documentation/Library?id=design-survey-conditional-logic#expressions)).                                                                                                                                                                                                                                                                                            |
-| `"answercount"`   | [`AnswerCountValidator`](https://surveyjs.io/Documentation/Library?id=AnswerCountValidator) | Throws an error if a user selects fewer choices than specified by [`minCount`](https://surveyjs.io/Documentation/Library?id=AnswerCountValidator#minCount) or more choices than specified by [`maxCount`](https://surveyjs.io/Documentation/Library?id=AnswerCountValidator#maxCount). Applies only to question types that can have multiple values (for instance, [Checkbox](https://surveyjs.io/Documentation/Library?id=questioncheckboxmodel)).                                                                              |
-| `"regex"`         | [`RegexValidator`](https://surveyjs.io/Documentation/Library?id=RegexValidator)             | Throws an error if an entered value does not match a regular expression defined in the [`regex`](https://surveyjs.io/Documentation/Library?id=RegexValidator#regex) property.                                                                                                                                                                                                                                                                                                                                                    |
+| `type` (for JSON) | Validator Class (for JavaScript) | Description |
+| ----------------- | -------------------------------- | ----------- |
+| `"numeric"` | [`NumericValidator`](https://surveyjs.io/Documentation/Library?id=NumericValidator) | Throws an error if the answer is not a number or if an entered number is outside the [`minValue`](https://surveyjs.io/Documentation/Library?id=NumericValidator#minValue) and [`maxValue`](https://surveyjs.io/Documentation/Library?id=NumericValidator#maxValue) range. Alternatively, you can set the [`min`](https://surveyjs.io/form-library/documentation/questiontextmodel#min) and [`max`](https://surveyjs.io/form-library/documentation/questiontextmodel#max) properties in the question object to specify the range. |
+| `"text"` | [`TextValidator`](https://surveyjs.io/Documentation/Library?id=TextValidator) | Throws an error if the length of entered text is outside the range between [`minLength`](https://surveyjs.io/Documentation/Library?id=TextValidator#minLength) and [`maxLength`](https://surveyjs.io/Documentation/Library?id=TextValidator#maxLength). |
+| `"email"` | [`EmailValidator`](https://surveyjs.io/Documentation/Library?id=EmailValidator) | Throws an error if an entered value is not a valid e-mail address. |
+| `"expression"` | [`ExpressionValidator`](https://surveyjs.io/Documentation/Library?id=ExpressionValidator)   | Throws an error when the [`expression`](https://surveyjs.io/Documentation/Library?id=ExpressionValidator#expression) evaluates to `false` (see [Expressions](/Documentation/Library?id=design-survey-conditional-logic#expressions)). |
+| `"answercount"` | [`AnswerCountValidator`](https://surveyjs.io/Documentation/Library?id=AnswerCountValidator) | Throws an error if a user selects fewer choices than specified by [`minCount`](https://surveyjs.io/Documentation/Library?id=AnswerCountValidator#minCount) or more choices than specified by [`maxCount`](https://surveyjs.io/Documentation/Library?id=AnswerCountValidator#maxCount). Applies only to question types that can have multiple values (for instance, [Checkbox](https://surveyjs.io/Documentation/Library?id=questioncheckboxmodel)). |
+| `"regex"`  | [`RegexValidator`](https://surveyjs.io/Documentation/Library?id=RegexValidator) | Throws an error if an entered value does not match a regular expression defined in the [`regex`](https://surveyjs.io/Documentation/Library?id=RegexValidator#regex) property. |
 
 [View Demo](https://surveyjs.io/form-library/examples/javascript-form-validation/ (linkStyle))
+
+## Validator Notification Types
+
+Starting with SurveyJS v2.3.8, validators can display three types of notifications when validation fails:
+
+- **Error** &ndash; Prevents form submission until the issue is resolved (red).
+- **Warning** &ndash; Highlights a potential issue but allows users to continue (orange).
+- **Informational** &ndash; Provides additional guidance without blocking submission (blue).
+
+<img src="images/validator-notification-types.png" width="772" height="772" alt="SurveyJS Form Library: Validator notification types">
+
+By default, validators display errors. To show a warning or informational note instead, set the validator's [`notificationType`](/form-library/documentation/api-reference/textvalidator#notificationType) property to `"warning"` or `"info"`. For the best user experience, enable immediate validation by setting [`checkErrorsMode`](/form-library/documentation/api-reference/survey-data-model#checkErrorsMode) to `"onValueChanged"`:
+
+```js
+const surveyJson = {
+  "checkErrorsMode": "onValueChanged",
+  "elements": [{
+    "type": "comment",
+    "name": "feedback",
+    "title": "Please leave your feedback",
+    "validators": [{
+      "type": "text",
+      "minLength": 10,
+      "text": "Your feedback is very short. Consider adding more details.",
+      "notificationType": "warning"
+    }]
+  }, {
+    "type": "text",
+    "name": "email",
+    "title": "Email address",
+    "validators": [{
+      "type": "expression",
+      "expression": "false", // Always fails
+      "text": "We'll get in touch with you using this email.",
+      "notificationType": "info"
+    }]
+  }]
+};
+```
+
+> If multiple notification types are eligible to be displayed for a question, only the strongest type is shown. Warnings appear only after all errors are resolved, and notes appear only when there are no errors or warnings.
+
+[Demo: Validator Notification Types](/form-library/examples/validator-notification-types/ (linkStyle))
 
 ## Implement Custom Client-Side Validation
 
@@ -113,14 +157,17 @@ survey.onValidateQuestion.add((survey, options) => {
 Alternatively, you can use [expressions](https://surveyjs.io/Documentation/Library?id=design-survey-conditional-logic#expressions) to implement custom validation. Create a [custom function](https://surveyjs.io/Documentation/Library?id=design-survey-conditional-logic#custom-functions), register it, and then call it from within your expression. The following code uses this technique to implement the same value validation scenario:
 
 ```js
-import { FunctionFactory } from "survey-core";
+import { registerFunction } from "survey-core";
 
 function validateComment (params) {
   const value = params[0];
   return value.indexOf("survey");
 }
 
-FunctionFactory.Instance.register("validateComment", validateComment);
+registerFunction({
+  name: "validateComment",
+  func: validateComment
+});
 
 const surveyJson = {
   "elements": [{
@@ -189,7 +236,7 @@ survey.onServerValidateQuestions.add(validateCountry);
 Alternatively, you can use [expressions](https://surveyjs.io/Documentation/Library?id=design-survey-conditional-logic#expressions) to implement custom validation. Create an [asynchronous function](https://surveyjs.io/Documentation/Library?id=design-survey-conditional-logic#asynchronous-functions), register it, and then call it within your expression. The following code uses this technique to implement the previously demonstrated validation scenario:
 
 ```js
-import { FunctionFactory } from "survey-core";
+import { registerFunction } from "survey-core";
 
 function doesCountryExist([ countryName ]) {
   if (!countryName) {
@@ -209,7 +256,11 @@ function doesCountryExist([ countryName ]) {
     });
 }
 
-FunctionFactory.Instance.register("doesCountryExist", doesCountryExist, true);
+registerFunction({
+  name: "doesCountryExist",
+  func: doesCountryExist,
+  isAsync: true
+});
 
 const surveyJson = {
   "elements": [{

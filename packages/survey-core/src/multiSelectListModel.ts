@@ -1,6 +1,7 @@
-import { property } from "./jsonobject";
+import { property } from "./decorators";
 import { Action, BaseAction, IAction } from "./actions/action";
-import { IListModel, ListModel } from "./list";
+import { ListModel } from "./list";
+import { IListModel } from "./actions/list-model";
 
 export interface IMultiSelectListModel extends IListModel {
   selectedItems?: Array<IAction>;
@@ -22,7 +23,7 @@ export class MultiSelectListModel<T extends BaseAction = Action> extends ListMod
   }
 
   public onItemClick = (item: T) => {
-    if(this.isItemDisabled(item)) return;
+    if (this.isItemDisabled(item)) return;
 
     this.isExpanded = false;
     if (this.isItemSelected(item)) {
@@ -43,7 +44,7 @@ export class MultiSelectListModel<T extends BaseAction = Action> extends ListMod
   };
   public updateState(): void {
     this.updateItemState();
-    this.isEmpty = this.renderedActions.filter(action => this.isItemVisible(action)).length === 0;
+    this.raiseUpdate({ needUpdateIsEmpty: true });
   }
 
   public setSelectedItems(newItems: Array<IAction>): void {

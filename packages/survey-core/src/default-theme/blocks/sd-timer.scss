@@ -1,34 +1,62 @@
 @use "../variables.scss" as *;
+@use "../typography-mixins.scss" as *;
 
+// Sticky, not fixed: the clock must stay inside the survey box. A fixed clock is
+// placed against the viewport, which is wrong whenever the survey is only part of
+// the page (Creator preview, an embedded form). Sticky is bounded by the parent
+// (.sd-container-modern), so without a progress bar the timer markup must stay its
+// direct child. The vertical margins add up to zero, so the clock takes no room in the flow.
 .sd-timer {
+  --sd-timer-edge-gap: calc(var(--sd-timer-size) / 144 * 32);
   z-index: 2;
-  position: fixed;
-  bottom: calc(var(--sd-timer-size) / 144 * 32);
-  right: calcSize(1);
+  position: sticky;
   background: white;
   width: var(--sd-timer-size);
   height: var(--sd-timer-size);
-  margin-right: calc(var(--sd-timer-size) / 144 * 32);
+  margin-left: auto;
+  margin-right: calc(var(--sjs2-spacing-x100) + var(--sd-timer-edge-gap));
   display: flex;
   border-radius: 100%;
   padding: calc(var(--sd-timer-size) / 144 * 8);
-  box-shadow: $shadow-large, $shadow-medium;
+  box-shadow: $shadow-medium-large;
   box-sizing: border-box;
 }
 
 .sd-timer--top {
-  top: calc(var(--sd-timer-size) / 144 * 32);
-  margin-top: calcSize(4);
-  margin-bottom: calc(-1 * var(--sd-timer-size));
+  top: var(--sd-timer-edge-gap);
+  margin-top: var(--sjs2-spacing-x400);
+  margin-bottom: calc(-1 * (var(--sd-timer-size) + var(--sjs2-spacing-x400)));
 }
 
 .sd-timer--bottom {
-  bottom: calc(var(--sd-timer-size) / 144 * 32);
-  margin-top: calc(var(--sd-timer-size) * (-1 - 32 / 144));
+  bottom: var(--sd-timer-edge-gap);
+  margin-top: calc(-1 * (var(--sd-timer-size) + var(--sd-timer-edge-gap)));
+  margin-bottom: var(--sd-timer-edge-gap);
+}
+
+// Next to a progress bar the clock hangs off that bar's wrapper: the wrapper is positioned,
+// so both move together. Absolute keeps the 144px clock out of the wrapper's height,
+// the wrapper stays as thin as the progress line.
+.sv-components-group--progress-top > .sd-timer,
+.sv-components-group--progress-bottom > .sd-timer,
+.sv-components-container-center > .sd-timer {
+  position: absolute;
+  right: calc(var(--sjs2-spacing-x100) + var(--sd-timer-edge-gap));
+  margin: 0;
+}
+
+.sv-components-group--progress-top > .sd-timer--top,
+.sv-components-container-center > .sd-timer--top {
+  top: calc(100% + var(--sd-timer-edge-gap) + var(--sjs2-spacing-x050));
+}
+
+.sv-components-group--progress-bottom > .sd-timer--bottom {
+  top: auto;
+  bottom: calc(100% + var(--sd-timer-edge-gap) + var(--sjs2-spacing-x050));
 }
 
 .sd-timer__progress {
-  --sd-timer-stroke-background-color: var(--background-dim, #f3f3f3);
+  --sd-timer-stroke-background-color: var(--sjs2-color-bg-neutral-tertiary-dim);
   --sd-timer-stroke-background-width: 2px;
   stroke-linecap: round;
   height: 100%;
@@ -45,6 +73,16 @@
   transition: stroke-dashoffset 1s linear;
 }
 
+// The background circle of TimerCircle.svg. Styled through a class instead of an
+// inline style attribute on the svg source: the icon reaches the page through
+// innerHTML, and a parser-applied style attribute is refused under a strict
+// `style-src` CSP. Rules that match the <symbol> content propagate into its
+// <use> clones, so a document-level class rule is enough.
+.sd-timer__stroke-background {
+  stroke: var(--sd-timer-stroke-background-color);
+  stroke-width: var(--sd-timer-stroke-background-width);
+}
+
 .sd-timer__text-container {
   display: flex;
   flex-direction: column;
@@ -53,7 +91,7 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  padding: calcSize(1);
+  padding: var(--sjs2-spacing-x100);
   color: $primary;
   font-weight: 700;
   font-size: calc(var(--sd-timer-size) / 144 * 32);
@@ -66,10 +104,7 @@
 }
 
 .sd-timer__text--minor {
-  color: var(--lbr-timer-text-color-secondary, $foreground-dim-light);
-  font-size: var(--lbr-font-default-size, calcFontSize(1));
-  font-style: normal;
-  font-weight: 600;
-  line-height: var(--lbr-font-default-line-height, calcLineHeight(1.5));
-  margin-top: calcSize(-0.5);
+  @include sjs2--typography--default-strong;
+  color: var(--sjs2-color-fg-basic-secondary);
+  margin-top: var(--sjs2-spacing-negative-x050);
 }

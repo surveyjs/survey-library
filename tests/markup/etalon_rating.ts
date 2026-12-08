@@ -1,11 +1,11 @@
-import { DropdownListModel, settings } from "survey-core";
+import { DropdownListModel } from "survey-core";
 import { registerMarkupTests } from "./helper";
 
 registerMarkupTests(
   [{
     name: "Test Rating question integers",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -20,7 +20,7 @@ registerMarkupTests(
   {
     name: "Test Rating question integers readonly",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -36,7 +36,7 @@ registerMarkupTests(
   {
     name: "Test Rating question integers disabled",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -47,14 +47,12 @@ registerMarkupTests(
       ]
     },
     initSurvey: (survey) => survey.setDesignMode(true),
-    before: () => { settings.supportCreatorV2 = true; },
-    after: () => { settings.supportCreatorV2 = false; },
     snapshot: "rating-simple-disabled",
   },
   {
     name: "Test Rating question min/max labels disabled",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -71,7 +69,7 @@ registerMarkupTests(
   {
     name: "Test Rating question min/max items",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -89,7 +87,7 @@ registerMarkupTests(
   {
     name: "Test Rating question as dropdown",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -106,7 +104,7 @@ registerMarkupTests(
   {
     name: "Test Rating question as dropdown with description",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -135,9 +133,40 @@ registerMarkupTests(
     snapshot: "rating-as-dropdown-description",
   },
   {
+    name: "Test Rating question as dropdown with description and rateValues text",
+    json: {
+      elements: [
+        {
+          name: "name",
+          type: "rating",
+          title: "Question title",
+          titleLocation: "hidden",
+          minRateDescription: "mimimi",
+          maxRateDescription: "mamama",
+          displayMode: "dropdown",
+          rateValues: [
+            { value: 1, text: "One" },
+            { value: 2, text: "Two" },
+            { value: 3, text: "Three" },
+            { value: 4, text: "Four" }
+          ]
+        }
+      ]
+    },
+    initSurvey: (survey) => {
+      let q1 = survey.getQuestionByName("name");
+      const dropdownListModel = new DropdownListModel(q1);
+      q1["dropdownListModel"] = dropdownListModel;
+      dropdownListModel["popupModel"].isVisible = true;
+    },
+    removeIds: true,
+
+    snapshot: "rating-as-dropdown-description-with-text",
+  },
+  {
     name: "Test Rating question as dropdown readonly",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -155,7 +184,7 @@ registerMarkupTests(
   {
     name: "Test Rating question as dropdown readonly with value",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -174,7 +203,7 @@ registerMarkupTests(
   {
     name: "Test Rating question as dropdown disabled with value",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -187,14 +216,12 @@ registerMarkupTests(
       ]
     },
     initSurvey: (survey) => survey.setDesignMode(true),
-    before: () => { settings.supportCreatorV2 = true; },
-    after: () => { settings.supportCreatorV2 = false; },
     snapshot: "rating-as-dropdown-disabled-with-value",
   },
   {
     name: "Test Rating question as dropdown with value focused",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -210,7 +237,7 @@ registerMarkupTests(
       let q1 = survey.getQuestionByName("name");
       const dropdownListModel = new DropdownListModel(q1);
       q1["dropdownListModel"] = dropdownListModel;
-      survey.focusFirstQuestionAutomatic = false;
+      survey.autoFocusFirstQuestion = false;
       q1["dropdownListModel"].onFocus(null);
     },
     timeout: 300,
@@ -220,7 +247,7 @@ registerMarkupTests(
   {
     name: "Test Rating question as wrappable items",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -237,7 +264,7 @@ registerMarkupTests(
   {
     name: "Test Rating question as stars",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -253,7 +280,7 @@ registerMarkupTests(
   {
     name: "Test Rating question as stars readonly",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -268,9 +295,27 @@ registerMarkupTests(
     snapshot: "rating-stars-readonly",
   },
   {
+    name: "Test Rating question as stars readonly view",
+    json: {
+      elements: [
+        {
+          name: "name",
+          type: "rating",
+          title: "Question title",
+          titleLocation: "hidden",
+          readOnly: true,
+          readOnlyMode: "view",
+          rateType: "stars",
+          rateMax: 2,
+        }
+      ]
+    },
+    snapshot: "rating-stars-readonly-view",
+  },
+  {
     name: "Test Rating question as stars disabled",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -283,13 +328,11 @@ registerMarkupTests(
     },
     snapshot: "rating-stars-disabled",
     initSurvey: (survey) => survey.setDesignMode(true),
-    before: () => { settings.supportCreatorV2 = true; },
-    after: () => { settings.supportCreatorV2 = false; },
   },
   {
     name: "Test Rating question as smileys",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -305,7 +348,7 @@ registerMarkupTests(
   {
     name: "Test Rating question as smileys readonly",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -320,9 +363,27 @@ registerMarkupTests(
     snapshot: "rating-smileys-readonly",
   },
   {
+    name: "Test Rating question as smileys readonly view",
+    json: {
+      elements: [
+        {
+          name: "name",
+          type: "rating",
+          title: "Question title",
+          titleLocation: "hidden",
+          readOnly: true,
+          readOnlyMode: "view",
+          rateType: "smileys",
+          rateMax: 2,
+        }
+      ]
+    },
+    snapshot: "rating-smileys-readonly-view",
+  },
+  {
     name: "Test Rating question as smileys disabled",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -334,14 +395,12 @@ registerMarkupTests(
       ]
     },
     initSurvey: (survey) => survey.setDesignMode(true),
-    before: () => { settings.supportCreatorV2 = true; },
-    after: () => { settings.supportCreatorV2 = false; },
     snapshot: "rating-smileys-disabled",
   },
   {
     name: "Test Rating question display mode",
     json: {
-      questions: [
+      elements: [
         {
           name: "name",
           type: "rating",
@@ -353,7 +412,7 @@ registerMarkupTests(
       ]
     },
     initSurvey: survey => {
-      survey.mode = "display";
+      survey.readOnly = true;
     },
     snapshot: "rating-display-mode",
   }]

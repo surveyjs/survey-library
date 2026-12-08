@@ -1,3 +1,4 @@
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { Base } from "./base";
 import {
   ISurveyData,
@@ -11,29 +12,57 @@ import {
 } from "./base-interfaces";
 import { SurveyElement } from "./survey-element";
 import { SurveyValidator, IValidatorOwner } from "./validator";
-import { Question, IConditionObject } from "./question";
+import { Question, IConditionObject, ValidationContext, QuestionValueType, IVerifyDataContext, INestedElementInfo, INestedWalkOptions, NestedElementVisit, NestedWalkBuild, findInNestedWalk } from "./question";
 import { QuestionTextModel, isMinMaxType } from "./question_text";
-import { JsonObject, Serializer, property, propertyArray } from "./jsonobject";
+import { advanceKeyboardHints, IKeyboardHintData } from "./keyboard-hints";
+import { JsonObject, Serializer } from "./jsonobject";
+import { property, propertyArray } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
 import { SurveyError } from "./survey-error";
 import { ILocalizableOwner, LocalizableString } from "./localizablestring";
 import { HashTable, Helpers } from "./helpers";
-import { CssClassBuilder } from "./utils/cssClassBuilder";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { settings } from "./settings";
 import { InputMaskBase } from "./mask/mask_base";
 import { PanelLayoutColumnModel } from "./panel-layout-column";
 import { getAvailableMaskTypeChoices } from "./mask/mask_utils";
+import { IObjectValueContext, IValueGetterContext, IValueGetterInfo, ValueGetterContextCore } from "./conditions/conditionProcessValue";
+
+export class MultipleTextValueGetterContext extends ValueGetterContextCore {
+  constructor (protected question: QuestionMultipleTextModel) {
+    super();
+  }
+  getRootObj(): IObjectValueContext { return <any>this.question.data; }
+  protected updateValueByItem(name: string, res: IValueGetterInfo): void {
+    const items = this.question.items;
+    for (let i = 0; i < items.length; i++) {
+      const q = items[i].editor;
+      if (q.getValueName() === name) {
+        res.isFound = true;
+        res.obj = q;
+        res.context = q.getValueGetterContext();
+        return;
+      }
+    }
+  }
+}
 
 export interface IMultipleTextData extends ILocalizableOwner, IPanel {
   getSurvey(): ISurvey;
   getTextProcessor(): ITextProcessor;
-  getAllValues(): any;
   getMultipleTextValue(name: string): any;
   setMultipleTextValue(name: string, value: any): any;
   getItemDefaultValue(name: string): any;
 }
 
 export class MultipleTextEditorModel extends QuestionTextModel {
+  // The survey finds the multiple text question by value name, and never its inputs.
+  public canAdvanceOnEnter(): boolean {
+    return !!this.parentQuestion && this.parentQuestion.canAdvanceOnEnter();
+  }
+  protected requestAutoAdvance(): boolean {
+    return !!this.parentQuestion && (<QuestionMultipleTextModel><any>this.parentQuestion).requestItemAutoAdvance();
+  }
   public get a11y_input_ariaLabel(): string {
     return this.locTitle.renderedHtml;
   }
@@ -45,6 +74,8 @@ export class MultipleTextEditorModel extends QuestionTextModel {
     return null;
   }
 }
+
+const allEditors: INestedWalkOptions = { build: "none", visibleOnly: false };
 
 /**
  * A class that describes an [item](https://surveyjs.io/form-library/documentation/api-reference/multiple-text-entry-question-model#items) in a Multiple Textboxes question.
@@ -70,11 +101,22 @@ export class MultipleTextItemModel extends Base
       this.title = title;
     }
     this.editor.onPropertyChanged.add((sender, options) => {
-      this.onPropertyChanged.fire(this, options);
+      if (options.name !== "maskSettings") {
+        this.onPropertyChanged.fire(this, options);
+      }
     });
   }
   public getType(): string {
     return "multipletextitem";
+  }
+  public getOwner() {
+    return this.question;
+  }
+  protected getAllChildren(): Base[] {
+    return [
+      ...super.getAllChildren(),
+      ...this.validators
+    ];
   }
   public get id(): string {
     return this.editor.id;
@@ -111,9 +153,9 @@ export class MultipleTextItemModel extends Base
     super.localeChanged();
     this.editor.localeChanged();
   }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
-    this.editor.locStrsChanged();
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
+    this.editor.locStrsChanged(changes);
   }
   setData(data: IMultipleTextData) {
     this.data = data;
@@ -126,7 +168,7 @@ export class MultipleTextItemModel extends Base
   }
   public focusIn = (): void => {
     this.editor.focusIn();
-  }
+  };
   /**
    * Marks the item as required. If a respondent leaves this item empty, the question displays a [validation error](#requiredErrorText).
    */
@@ -140,6 +182,8 @@ export class MultipleTextItemModel extends Base
    * A value passed on to the [`type`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#input_types) attribute of the underlying `<input>` element.
    *
    * Default value: `"text"`
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/multiple-text-box-question/ (linkStyle))
    */
   public get inputType(): string {
     return this.editor.inputType;
@@ -221,8 +265,8 @@ export class MultipleTextItemModel extends Base
   public get inputSize(): number { return this.editor.inputSize; }
   public set inputSize(val: number) { this.editor.inputSize = val; }
   /**
-   * Obsolete. Use the [`inputSize`](https://surveyjs.io/form-library/documentation/api-reference/multipletextitemmodel#inputSize) property instead.
-   * @deprecated
+   * @deprecated Use the [`inputSize`](https://surveyjs.io/form-library/documentation/api-reference/multipletextitemmodel#inputSize) property instead.
+   * @hidden
    */
   public get size(): number { return this.inputSize; }
   public set size(val: number) { this.inputSize = val; }
@@ -262,7 +306,7 @@ export class MultipleTextItemModel extends Base
   /**
    * Item validators.
    *
-   * [Data Validation](https://surveyjs.io/form-library/documentation/data-validation (linkStyle))
+   * [View Demo](https://surveyjs.io/form-library/examples/multiple-text-box-question/ (linkStyle))
    */
   public get validators(): Array<SurveyValidator> {
     return this.editor.validators;
@@ -314,7 +358,7 @@ export class MultipleTextItemModel extends Base
   }
   public set maskSettings(val: InputMaskBase) {
     this.setPropertyValue("maskSettings", val);
-    if(this.editor.maskSettings !== val) {
+    if (this.editor.maskSettings !== val) {
       this.editor.maskSettings = val;
     }
   }
@@ -348,7 +392,7 @@ export class MultipleTextItemModel extends Base
     return this.editor.isEmpty();
   }
   public onValueChanged(newValue: any) {
-    if (this.valueChangedCallback) this.valueChangedCallback(newValue);
+    if (this.valueChangedCallback)this.valueChangedCallback(newValue);
   }
   //ISurveyImpl
   getSurveyData(): ISurveyData {
@@ -370,21 +414,10 @@ export class MultipleTextItemModel extends Base
       this.data.setMultipleTextValue(name, value);
     }
   }
-  getVariable(name: string): any {
-    return undefined;
-  }
-  setVariable(name: string, newValue: any) { }
   getComment(name: string): string {
     return null;
   }
   setComment(name: string, newValue: string) { }
-  getAllValues(): any {
-    if (this.data) return this.data.getAllValues();
-    return this.value;
-  }
-  getFilteredValues(): any {
-    return this.getAllValues();
-  }
   getFilteredProperties(): any {
     return { survey: this.getSurvey() };
   }
@@ -392,7 +425,6 @@ export class MultipleTextItemModel extends Base
     const survey = this.getSurvey();
     return !!survey ? survey.getQuestionByName(name) : null;
   }
-  getEditingSurveyElement(): Base { return undefined; }
   //IValidatorOwner
   getValidatorTitle(): string {
     return this.title;
@@ -402,9 +434,6 @@ export class MultipleTextItemModel extends Base
   }
   set validatedValue(val: any) {
     this.value = val;
-  }
-  getDataFilteredValues(): any {
-    return this.getFilteredValues();
   }
   getDataFilteredProperties(): any {
     return this.getFilteredProperties();
@@ -431,13 +460,31 @@ export class QuestionMultipleTextModel extends Question
         this.survey.multipleTextItemAdded(this, item);
       }
     });
-    this.registerPropertyChangedHandlers(["items", "colCount", "itemErrorLocation"], () => {
+  }
+  protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
+    super.onPropertyValueChanged(name, oldValue, newValue);
+    const calcRowsProps = ["items", "colCount", "itemErrorLocation"];
+    if (calcRowsProps.indexOf(name) > -1) {
       this.calcVisibleRows();
-    });
-    this.registerPropertyChangedHandlers(["inputSize"], () => { this.resetItemsSize(); });
+    }
+    if (name === "inputSize") {
+      this.resetItemsSize();
+    }
   }
   public getType(): string {
     return "multipletext";
+  }
+  protected get supportsQuestionView(): boolean {
+    return false;
+  }
+  public getValueType(): QuestionValueType {
+    return "object";
+  }
+  protected getAllChildren(): Base[] {
+    return [
+      ...super.getAllChildren(),
+      ...this.items
+    ];
   }
   public setSurveyImpl(value: ISurveyImpl, isLight?: boolean) {
     super.setSurveyImpl(value, isLight);
@@ -448,18 +495,16 @@ export class QuestionMultipleTextModel extends Question
   public get isAllowTitleLeft(): boolean {
     return false;
   }
-  public get hasSingleInput(): boolean { return false; }
   public get isContainer(): boolean { return true; }
-  public get id() {
-    return this.getPropertyValue("id");
-  }
-  public set id(val: string) {
-    this.items?.map((item, index) => item.editor.id = val + "_" + index);
-    this.setPropertyValue("id", val);
+  public getFirstQuestionToFocus(withError: boolean): Question {
+    return this.getFirstNestedQuestionToFocus(withError) || super.getFirstQuestionToFocus(withError);
   }
   onSurveyLoad() {
     this.editorsOnSurveyLoad();
     super.onSurveyLoad();
+    if (!Helpers.isValueEmpty(this.rows)) {
+      this.calcVisibleRows();
+    }
   }
   setQuestionValue(newValue: any, updateIsAnswered: boolean = true) {
     super.setQuestionValue(newValue, updateIsAnswered);
@@ -500,20 +545,17 @@ export class QuestionMultipleTextModel extends Question
    * ```js
    * {
    *   "name": any, // A unique value used to identify an input item and save an item value to survey results.
-   *   "title": String // An item caption. When `title` is undefined, `name` is used. This property supports Markdown.
+   *   "title": string // An item caption. When `title` is undefined, `name` is used. This property supports Markdown.
    * }
    * ```
    *
    * To enable Markdown support for the `title` property, implement Markdown-to-HTML conversion in the [`onTextMarkdown`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onTextMarkdown) event handler. For an example, refer to the following demo: [Convert Markdown to HTML with markdown-it](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/).
+   *
+   * [View Demo](https://surveyjs.io/form-library/examples/multiple-text-box-question/ (linkStyle))
    * @see itemTitleWidth
    * @see addItem
    */
-  public get items(): Array<MultipleTextItemModel> {
-    return this.getPropertyValue("items");
-  }
-  public set items(val: Array<MultipleTextItemModel>) {
-    this.setPropertyValue("items", val);
-  }
+  @property() items: Array<MultipleTextItemModel>;
   /**
    * Adds a new input item.
    * @param name An item name.
@@ -546,8 +588,8 @@ export class QuestionMultipleTextModel extends Question
       });
     }
   }
-  protected collectNestedQuestionsCore(questions: Question[], visibleOnly: boolean): void {
-    this.items.forEach(item => item.editor.collectNestedQuestions(questions, visibleOnly));
+  protected isListedAsNestedQuestion(includeItSelf: boolean): boolean {
+    return includeItSelf;
   }
   public getConditionJson(operator: string = null, path: string = null): any {
     if (!path) return super.getConditionJson(operator);
@@ -557,10 +599,10 @@ export class QuestionMultipleTextModel extends Question
     json["type"] = "text";
     return json;
   }
-  public locStrsChanged(): void {
-    super.locStrsChanged();
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
     for (var i = 0; i < this.items.length; i++) {
-      this.items[i].locStrsChanged();
+      this.items[i].locStrsChanged(changes);
     }
   }
   public localeChanged(): void {
@@ -578,14 +620,9 @@ export class QuestionMultipleTextModel extends Question
    * - `"top"` - Displays error messages above input fields.
    * - `"bottom"` - Displays error messages below input fields.
    */
-  public get itemErrorLocation(): string {
-    return this.getPropertyValue("itemErrorLocation");
-  }
-  public set itemErrorLocation(val: string) {
-    this.setPropertyValue("itemErrorLocation", val);
-  }
+  @property() itemErrorLocation: string;
   public getQuestionErrorLocation(): string {
-    if(this.itemErrorLocation !== "default") return this.itemErrorLocation;
+    if (this.itemErrorLocation !== "default") return this.itemErrorLocation;
     return this.getErrorLocation();
   }
   public get showItemErrorOnTop(): boolean {
@@ -597,8 +634,43 @@ export class QuestionMultipleTextModel extends Question
   public getChildErrorLocation(child: Question): string {
     return this.getQuestionErrorLocation();
   }
-  protected isNewValueCorrect(val: any): boolean {
+  protected isDataValueCorrect(val: any): boolean {
     return Helpers.isValueObject(val, true);
+  }
+  protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {
+    if (!super.verifyValueCore(val, context)) return false;
+    if (!context.checks.reportUnknownProperties) return true;
+    Object.keys(val).forEach(key => {
+      if (this.isValueKeyKnown(key)) return;
+      context.addIssue("unknownProperty", key, val[key], this);
+    });
+    return true;
+  }
+  // The editors go with the question; the items are its definition.
+  public dispose(): void {
+    super.dispose();
+    this.items.forEach(item => item.editor.dispose());
+  }
+  protected forEachNestedElementCore(visit: NestedElementVisit, build: NestedWalkBuild): boolean | void {
+    return this.items.some(item => visit({ element: item.editor, role: "editor", segment: undefined, location: "nested", visible: true }));
+  }
+  protected hasValueKey(key: string): boolean {
+    return !!this.getItemByName(key);
+  }
+  protected clearIncorrectValuesCore(): void {
+    const val = this.value;
+    // A value of another shape, a string for example, has no items to keep: drop it as a whole.
+    if (!Helpers.isValueObject(val, true)) {
+      super.clearIncorrectValuesCore();
+      return;
+    }
+    const newValue: any = {};
+    Object.keys(val).forEach(key => {
+      if (this.isValueKeyKnown(key)) {
+        newValue[key] = val[key];
+      }
+    });
+    this.value = newValue;
   }
   supportAutoAdvance(): boolean {
     for (var i = 0; i < this.items.length; i++) {
@@ -606,30 +678,30 @@ export class QuestionMultipleTextModel extends Question
     }
     return true;
   }
+  public supportsKeyboardHints(): boolean {
+    return true;
+  }
+  protected getKeyboardHintsCore(): IKeyboardHintData[] {
+    return advanceKeyboardHints(this);
+  }
+  // Internal. MultipleTextEditorModel calls this so an input can advance on Enter.
+  // Stays public because that model is not a subclass and requestAutoAdvance is protected.
+  public requestItemAutoAdvance(): boolean {
+    return this.requestAutoAdvance();
+  }
   /**
    * The number of columns used to arrange input items. Accepts the following values: 1, 2, 3, 4, 5.
    *
    * Default value: 1
    */
-  public get colCount(): number {
-    return this.getPropertyValue("colCount");
-  }
-  public set colCount(val: number) {
-    if (val < 1 || val > 5) return;
-    this.setPropertyValue("colCount", val);
-  }
+  @property({ onSetting: (val: number) => val < 1 ? 1 : val > 5 ? 5 : val }) colCount: number;
   /**
    * A value passed on to the [`inputSize`](https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/size) attribute of the underlying `<input>` elements.
    */
-  public get inputSize(): number {
-    return this.getPropertyValue("inputSize");
-  }
-  public set inputSize(val: number) {
-    this.setPropertyValue("inputSize", val);
-  }
+  @property() inputSize: number;
   /**
-   * Obsolete. Use the [`inputSize`](https://surveyjs.io/form-library/documentation/api-reference/multiple-text-entry-question-model#inputSize) property instead.
-   * @deprecated
+   * @deprecated Use the [`inputSize`](https://surveyjs.io/form-library/documentation/api-reference/multiple-text-entry-question-model#inputSize) property instead.
+   * @hidden
    */
   public get itemSize(): number { return this.inputSize; }
   public set itemSize(val: number) { this.inputSize = val; }
@@ -640,18 +712,13 @@ export class QuestionMultipleTextModel extends Question
    * @see items
    * @see itemErrorLocation
    */
-  public get itemTitleWidth(): string {
-    return this.getPropertyValue("itemTitleWidth") || "";
-  }
-  public set itemTitleWidth(val: string) {
-    this.setPropertyValue("itemTitleWidth", val);
-  }
+  @property({ returnValue: "" }) itemTitleWidth: string;
+
   @propertyArray() rows: Array<MutlipleTextRow>;
 
   protected onRowCreated(row: MutlipleTextRow) {
     return row;
   }
-
   private calcVisibleRows() {
     const colCount = this.colCount;
     const items = this.items;
@@ -660,14 +727,13 @@ export class QuestionMultipleTextModel extends Question
     let errorRow: MutlipleTextErrorRow;
     let rows: Array<MutlipleTextRow> = [];
     for (var i = 0; i < items.length; i++) {
-      if(index == 0) {
+      if (index == 0) {
         row = this.onRowCreated(new MutlipleTextRow());
         errorRow = <MutlipleTextErrorRow>this.onRowCreated(new MutlipleTextErrorRow());
-        if(this.showItemErrorOnTop) {
+        if (this.showItemErrorOnTop) {
           rows.push(errorRow);
           rows.push(row);
-        }
-        else {
+        } else {
           rows.push(row);
           rows.push(errorRow);
         }
@@ -684,7 +750,7 @@ export class QuestionMultipleTextModel extends Question
   }
 
   public getRows(): Array<any> {
-    if(Helpers.isValueEmpty(this.rows)) {
+    if (Helpers.isValueEmpty(this.rows)) {
       this.calcVisibleRows();
     }
     return this.rows;
@@ -707,59 +773,30 @@ export class QuestionMultipleTextModel extends Question
       this.items[i].onValueChanged(itemValue);
     }
   }
-  protected runConditionCore(values: HashTable<any>, properties: HashTable<any>): void {
-    super.runConditionCore(values, properties);
-    this.items.forEach(item => item.editor.runCondition(values, properties));
+  protected runConditionCore(properties: HashTable<any>): void {
+    super.runConditionCore(properties);
+    this.items.forEach(item => item.editor.runCondition(properties));
   }
   protected getIsRunningValidators(): boolean {
-    if (super.getIsRunningValidators()) return true;
-    for (var i = 0; i < this.items.length; i++) {
-      if (this.items[i].editor.isRunningValidators) return true;
-    }
-    return false;
+    return super.getIsRunningValidators() || !!findInNestedWalk(
+      (visit: NestedElementVisit): void => this.forEachNestedElement(visit, allEditors),
+      (info: INestedElementInfo): boolean => (<Question>info.element).isRunningValidators);
   }
-  public hasErrors(fireCallback: boolean = true, rec: any = null): boolean {
-    var res = false;
+  protected validateElementCore(context: ValidationContext): boolean {
+    let res = true;
     for (var i = 0; i < this.items.length; i++) {
-      this.items[i].editor.onCompletedAsyncValidators = (
-        hasErrors: boolean
-      ) => {
-        this.raiseOnCompletedAsyncValidators();
-      };
-      if (
-        !!rec &&
-        rec.isOnValueChanged === true &&
-        this.items[i].editor.isEmpty()
-      )
+      if (context.isOnValueChanged && this.items[i].editor.isEmpty())
         continue;
-      res = this.items[i].editor.hasErrors(fireCallback, rec) || res;
+      res = this.items[i].editor.validateElement(context) && res;
     }
-    return super.hasErrors(fireCallback) || res;
+    return super.validateElementCore(context) && res;
   }
   public getAllErrors(): Array<SurveyError> {
-    var result = super.getAllErrors();
-    for (var i = 0; i < this.items.length; i++) {
-      var errors = this.items[i].editor.getAllErrors();
-      if (errors && errors.length > 0) {
-        result = result.concat(errors);
-      }
-    }
-    return result;
+    return super.getAllErrors().concat(this.getNestedErrors());
   }
   public clearErrors() {
     super.clearErrors();
-    for (var i = 0; i < this.items.length; i++) {
-      this.items[i].editor.clearErrors();
-    }
-  }
-  protected getContainsErrors(): boolean {
-    var res = super.getContainsErrors();
-    if (res) return res;
-    var items = this.items;
-    for (var i = 0; i < items.length; i++) {
-      if (items[i].editor.containsErrors) return true;
-    }
-    return false;
+    this.forEachNestedElement(info => (<Question>info.element).clearErrors(), allEditors);
   }
   protected getIsAnswered(): boolean {
     if (!super.getIsAnswered()) return false;
@@ -775,6 +812,9 @@ export class QuestionMultipleTextModel extends Question
       elements.push(this.items[i].editor);
     }
     return SurveyElement.getProgressInfoByElements(elements, this.isRequired);
+  }
+  public getValueGetterContext(): IValueGetterContext {
+    return new MultipleTextValueGetterContext(this);
   }
   protected getDisplayValueCore(keysAsText: boolean, value: any): any {
     if (!value) return value;
@@ -801,25 +841,25 @@ export class QuestionMultipleTextModel extends Question
   }
   setMultipleTextValue(name: string, value: any) {
     this.isMultipleItemValueChanging = true;
-    if (this.isValueEmpty(value)) {
-      value = undefined;
+    try {
+      if (this.isValueEmpty(value)) {
+        value = undefined;
+      }
+      var newValue = this.value;
+      if (!newValue) {
+        newValue = {};
+      }
+      newValue[name] = value;
+      this.setNewValue(newValue);
+    } finally {
+      this.isMultipleItemValueChanging = false;
     }
-    var newValue = this.value;
-    if (!newValue) {
-      newValue = {};
-    }
-    newValue[name] = value;
-    this.setNewValue(newValue);
-    this.isMultipleItemValueChanging = false;
   }
   getItemDefaultValue(name: string): any {
     return !!this.defaultValue ? this.defaultValue[name] : null;
   }
   getTextProcessor(): ITextProcessor {
     return this.textProcessor;
-  }
-  getAllValues() {
-    return this.data ? this.data.getAllValues() : null;
   }
   //IPanel
   addElement(element: IElement, index: number) { }
@@ -849,38 +889,41 @@ export class QuestionMultipleTextModel extends Question
   indexOf(el: IElement): number {
     return -1;
   }
-  ensureRowsVisibility(): void {
-    // do nothing
-  }
   validateContainerOnly(): void {
     // do nothing
   }
-  onQuestionValueChanged(el: IElement): void {
-    // do nothing
-  }
   public getItemLabelCss(item: MultipleTextItemModel): string {
-    return new CssClassBuilder()
-      .append(this.cssClasses.itemLabel)
-      .append(this.cssClasses.itemLabelDisabled, this.isDisabledStyle)
-      .append(this.cssClasses.itemLabelReadOnly, this.isReadOnlyStyle)
-      .append(this.cssClasses.itemLabelPreview, this.isPreviewStyle)
-      .append(this.cssClasses.itemLabelAnswered, item.editor.isAnswered)
-      .append(this.cssClasses.itemLabelAllowFocus, !this.isDesignMode)
-      .append(this.cssClasses.itemLabelOnError, item.editor.errors.length > 0)
-      .append(this.cssClasses.itemWithCharacterCounter, !!item.getMaxLength())
-      .toString();
+    return toCssClasses(
+      this.cssClasses.itemLabel,
+      this.isDisabledStyle && this.cssClasses.itemLabelDisabled,
+      this.isReadOnlyStyle && !this.isViewMode && this.cssClasses.itemLabelReadOnly,
+      this.isViewMode && this.cssClasses.itemLabelView,
+      this.isPreviewStyle && this.cssClasses.itemLabelPreview,
+      item.editor.isAnswered && this.cssClasses.itemLabelAnswered,
+      !this.isDesignMode && this.cssClasses.itemLabelAllowFocus,
+      item.editor.errors.length > 0 && this.cssClasses.itemLabelOnError
+    );
   }
   public getItemCss(): string {
-    return new CssClassBuilder().append(this.cssClasses.item).toString();
+    return toCssClasses(this.cssClasses.item);
   }
   public getItemTitleCss(): string {
-    return new CssClassBuilder().append(this.cssClasses.itemTitle).toString();
+    return toCssClasses(this.cssClasses.itemTitle);
+  }
+  public get ariaRole(): string {
+    return "group";
+  }
+  public get ariaRequired() {
+    return null;
+  }
+  public get ariaInvalid() {
+    return null;
   }
 }
 
 export class MutlipleTextRow extends Base {
   @property() public isVisible: boolean = true;
-  @propertyArray() public cells: Array<MultipleTextCell> = []
+  @propertyArray() public cells: Array<MultipleTextCell> = [];
 }
 export class MutlipleTextErrorRow extends MutlipleTextRow {
   public onAfterCreated(): void {
@@ -888,7 +931,7 @@ export class MutlipleTextErrorRow extends MutlipleTextRow {
       this.isVisible = this.cells.some((cell) => cell.item?.editor && cell.item?.editor.hasVisibleErrors);
     };
     this.cells.forEach((cell) => {
-      if(cell.item?.editor) {
+      if (cell.item?.editor) {
         cell.item?.editor.registerFunctionOnPropertyValueChanged("hasVisibleErrors", callback);
       }
     });
@@ -899,7 +942,7 @@ export class MultipleTextCell {
   constructor(public item: MultipleTextItemModel, protected question: QuestionMultipleTextModel) {}
   public isErrorsCell: boolean = false;
   protected getClassName(): string {
-    return new CssClassBuilder().append(this.question.cssClasses.cell).toString();
+    return toCssClasses(this.question.cssClasses.cell);
   }
   public get className(): string {
     return this.getClassName();
@@ -909,12 +952,12 @@ export class MultipleTextCell {
 export class MultipleTextErrorCell extends MultipleTextCell {
   public isErrorsCell: boolean = true;
   protected getClassName(): string {
-    return new CssClassBuilder()
-      .append(super.getClassName())
-      .append(this.question.cssClasses.cellError)
-      .append(this.question.cssClasses.cellErrorTop, this.question.showItemErrorOnTop)
-      .append(this.question.cssClasses.cellErrorBottom, this.question.showItemErrorOnBottom)
-      .toString();
+    return toCssClasses(
+      super.getClassName(),
+      this.question.cssClasses.cellError,
+      this.question.showItemErrorOnTop && this.question.cssClasses.cellErrorTop,
+      this.question.showItemErrorOnBottom && this.question.cssClasses.cellErrorBottom
+    );
   }
 }
 
@@ -953,6 +996,12 @@ Serializer.addClass(
       onGetValue: function (obj: any) {
         return obj.maskSettings.getData();
       },
+      // An object whose every value is empty is dropped as a default, which would lose an
+      // authored "" separator or symbol. Anything getData() writes was written on purpose.
+      onSerializeValue: function (obj: any) {
+        const data = obj.maskSettings.getData();
+        return Object.keys(data).length > 0 ? data : undefined;
+      },
       onSetValue: function (obj: any, value: any) {
         obj.maskSettings.setData(value);
       },
@@ -965,10 +1014,9 @@ Serializer.addClass(
       name: "requiredErrorText:text",
       serializationProperty: "locRequiredErrorText",
     },
-    { name: "defaultValueExpression:expression", visible: false },
+    { name: "defaultValueExpression:expression" },
     {
       name: "minValueExpression:expression",
-      category: "logic",
       dependsOn: "inputType",
       visibleIf: function(obj: any) {
         return isMinMaxType(obj);
@@ -976,7 +1024,6 @@ Serializer.addClass(
     },
     {
       name: "maxValueExpression:expression",
-      category: "logic",
       dependsOn: "inputType",
       visibleIf: function(obj: any) {
         return isMinMaxType(obj);
@@ -1000,7 +1047,7 @@ Serializer.addClass(
     { name: "inputSize:number", minValue: 0, visible: false, alternativeName: "itemSize" },
     { name: "colCount:number", default: 1, choices: [1, 2, 3, 4, 5] },
     { name: "itemErrorLocation", default: "default", choices: ["default", "top", "bottom"], visible: false },
-    { name: "itemTitleWidth", category: "layout" }
+    { name: "itemTitleWidth" }
   ],
   function () {
     return new QuestionMultipleTextModel("");

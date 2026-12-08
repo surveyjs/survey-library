@@ -14,29 +14,23 @@
       }
     "
   >
+   <span :class="element.getCssTitleExpandableSvgContainer()" v-if="element.showTitleExpandableSvg">
     <SvComponent
       :is="'sv-svg-icon'"
-      v-if="!element.isExpanded && element.getCssTitleExpandableSvg()"
       :class="element.getCssTitleExpandableSvg()"
-      :iconName="'icon-expand-16x16'"
+      :iconName="element.titleExpandableSvgIconName"
       size="'auto'"
     ></SvComponent>
-    <SvComponent
-      :is="'sv-svg-icon'"
-      v-if="element.isExpanded && element.getCssTitleExpandableSvg()"
-      :class="element.getCssTitleExpandableSvg()"
-      :iconName="'icon-collapse-16x16'"
-      size="'auto'"
-    ></SvComponent>
+   </span>
     <SvComponent
       :is="'survey-element-title-content'"
-      v-if="!element.hasTitleActions"
+      v-if="!element.hasVisibleTitleActions"
       :element="element"
       :css="css"
     ></SvComponent>
     <SvComponent
       :is="'sv-title-actions'"
-      v-if="element.hasTitleActions"
+      v-if="needRenderActions"
       :element="element"
       :css="css"
     ></SvComponent>
@@ -46,11 +40,17 @@
 <script lang="ts" setup>
 import SvComponent from "@/SvComponent.vue";
 import { doKey2ClickUp, type SurveyElement } from "survey-core";
-defineProps<{
+import { computed } from "vue";
+
+const props = defineProps<{
   element: SurveyElement;
+  renderActions?: any;
   css: any;
 }>();
 
+const needRenderActions = computed(() => {
+  return props.element.hasVisibleTitleActions && props.renderActions !== false;
+});
 const keyup = (event: any) => {
   doKey2ClickUp(event);
 };

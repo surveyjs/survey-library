@@ -1,8 +1,10 @@
-import { Action, IAction } from "./actions/action";
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
+import { IAction } from "./actions/action";
 import { ComputedUpdater } from "./base";
 import { DropdownListModel } from "./dropdownListModel";
+import { DropdownMultiSelectRenderState, DropdownRenderState } from "./dropdownRenderState";
 import { ItemValue } from "./itemvalue";
-import { property } from "./jsonobject";
+import { property } from "./decorators";
 import { IMultiSelectListModel, MultiSelectListModel } from "./multiSelectListModel";
 import { Question } from "./question";
 import { settings } from "./settings";
@@ -12,12 +14,18 @@ export class DropdownMultiSelectListModel extends DropdownListModel {
   @property({ defaultValue: "" }) filterStringPlaceholder: string;
   @property({ defaultValue: true }) closeOnSelect: boolean;
 
-  public locStrsChanged(): void {
-    super.locStrsChanged();
+  protected createRenderState(): DropdownRenderState {
+    return new DropdownMultiSelectRenderState(this.question, this);
+  }
+
+  public locStrsChanged(changes?: ChangedKeys): void {
+    super.locStrsChanged(changes);
     this.syncFilterStringPlaceholder();
   }
+
   private updateListState() {
     (<MultiSelectListModel<ItemValue>>this.listModel).updateState();
+    this.updateCustomItemValue();
     this.syncFilterStringPlaceholder();
   }
 
@@ -45,7 +53,7 @@ export class DropdownMultiSelectListModel extends DropdownListModel {
     let _onSelectionChanged = this.onSelectionChanged;
     if (!_onSelectionChanged) {
       _onSelectionChanged = (item: ItemValue, status: string) => {
-        this.resetFilterString();
+        this.resetFilterString(!this.closeOnSelect);
         if (item.id === "selectall") {
           this.selectAllItems();
         } else if (status === "added" && item.value === settings.noneItemValue) {
@@ -70,14 +78,10 @@ export class DropdownMultiSelectListModel extends DropdownListModel {
     };
     const res = new MultiSelectListModel<ItemValue>(listOptions);
     this.setOnTextSearchCallbackForListModel(res);
-    res.forceShowFilter = true;
+    res.forceShowFilter = this.question.choicesLazyLoadEnabled || this.question.allowCustomChoices;
     return res;
   }
-  protected resetFilterString(): void {
-    super.resetFilterString();
-    this.inputString = null;
-    this.hintString = "";
-  }
+
   @property() previousValue: any;
   @property({ localizable: { defaultStr: "tagboxDoneButtonCaption" } }) doneButtonCaption: string;
   private get shouldResetAfterCancel() {
@@ -86,16 +90,14 @@ export class DropdownMultiSelectListModel extends DropdownListModel {
   protected createPopup(): void {
     super.createPopup();
     this.popupModel.onFooterActionsCreated.add((_, opt) => {
-      if (this.shouldResetAfterCancel) {
-        opt.actions.push(<IAction>{
-          id: "sv-dropdown-done-button",
-          title: this.doneButtonCaption,
-          innerCss: "sv-popup__button--done",
-          needSpace: true,
-          action: () => { this.popupModel.isVisible = false; },
-          enabled: <boolean>(<any>new ComputedUpdater(() => !this.isTwoValueEquals(this.question.renderedValue, this.previousValue)))
-        });
-      }
+      opt.actions.push(<IAction>{
+        id: "sv-dropdown-done-button",
+        title: this.doneButtonCaption,
+        innerCss: "sv-popup__button sv-popup__button--done",
+        needSpace: true,
+        action: () => { this.popupModel.isVisible = false; },
+        enabled: <boolean>(<any>new ComputedUpdater(() => !this.isTwoValueEquals(this.question.renderedValue, this.previousValue)))
+      });
     });
     this.popupModel.onVisibilityChanged.add((_, opt: { isVisible: boolean }) => {
       if (this.shouldResetAfterCancel && opt.isVisible) {
@@ -122,16 +124,29 @@ export class DropdownMultiSelectListModel extends DropdownListModel {
     this.updateListState();
   }
   public selectItem(id: string): void {
-    let newValue = [].concat(this.question.renderedValue || []);
-    newValue.push(id);
-    this.question.renderedValue = newValue;
-    this.updateListState();
+    let addedItem;
+
+    if (this.allowCustomChoices && id === this.customItemValue.id) {
+      const newChoice = this.createCustomItem();
+      if (!!newChoice) {
+        addedItem = newChoice.id;
+      }
+    } else {
+      addedItem = id;
+    }
+
+    if (addedItem !== undefined && addedItem !== null) {
+      let newValue = [].concat(this.question.renderedValue || []);
+      newValue.push(addedItem);
+      this.question.renderedValue = newValue;
+      this.updateListState();
+    }
   }
   public deselectItem(id: string): void {
     let newValue = [].concat(this.question.renderedValue || []);
     newValue.splice(newValue.indexOf(id), 1);
     this.question.renderedValue = newValue;
-    this.applyHintString(this.listModel.focusedItem);
+    this.applyHintString();
     this.updateListState();
   }
   public clear(): void {
@@ -172,8 +187,15 @@ export class DropdownMultiSelectListModel extends DropdownListModel {
     }
   }
 
-  protected focusItemOnClickAndPopup() {
-    return;
+  // MERGE(V3): recurring artifact - merging master (V2) tends to re-add a second copy of
+  // resetListKeyboardHighlightState/resetKeyboardPreviewState below (silent auto-merge, breaks
+  // the build with TS2393). Keep a single copy on merge.
+  protected resetListKeyboardHighlightState(): void {
+    this.listModel.resetFocusedItem();
+    this.ariaActivedescendant = undefined;
+  }
+  protected resetKeyboardPreviewState(): void {
+    this.resetListKeyboardHighlightState();
   }
   protected onEscape() {
     return;
@@ -182,13 +204,35 @@ export class DropdownMultiSelectListModel extends DropdownListModel {
     return;
   }
 
-  protected afterScrollToFocusedItem() {
+  protected afterScrollToItem() {
     if (!this.listModel.focusedItem?.selected) {
-      this.applyHintString(this.listModel.focusedItem || this.question.selectedItem);
+      this.applyHintString();
     } else {
       this.hintString = "";
     }
     this.syncFilterStringPlaceholder();
+  }
+
+  public get isEnterClearingValue(): boolean { return false; }
+  protected handleEnterWhenPopupVisible(event: any): void {
+    this.listModel.selectFocusedItem();
+    this.onFocus(event);
+  }
+  protected commitSelectionOnTab(event: any): void {
+    if (!this.popupModel.isVisible) {
+      this.handleEnterWhenPopupHidden(event);
+      return;
+    }
+    const focusedItem = this.listModel.focusedItem;
+    if (focusedItem && !this.listModel.isItemSelected(focusedItem)) {
+      this.listModel.selectFocusedItem();
+      this.onFocus(event);
+    }
+  }
+  protected handleEnterWhenPopupHidden(event: any): void {
+    const question = <Question & { tryCommitAutoAdvanceOnEnter?(event: any): boolean }>this.question;
+    if (question.tryCommitAutoAdvanceOnEnter?.(event)) return;
+    super.handleEnterWhenPopupHidden(event);
   }
 
   protected onPropertyChangedHandler(sender: any, options: any) {

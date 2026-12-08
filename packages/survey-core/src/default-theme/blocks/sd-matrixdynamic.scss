@@ -1,43 +1,14 @@
 @use "../variables.scss" as *;
-
-.sd-matrixdynamic__btn.sd-matrixdynamic__add-btn {
-  position: sticky;
-  left: calcSize(-3);
-  margin-left: calcSize(-3);
-  z-index: 12;
+.sd-matrixdynamic__toolbar {
+  flex-grow: 1;
+  --sd-action-bar-gap: var(--sjs2-layout-component-panel-footer-action-group-gap);
 }
-
-.sd-matrixdynamic__footer:first-child {
-  padding-bottom: calcSize(2);
-}
-
-.sd-matrixdynamic__footer {
-  padding-top: calcSize(2);
-}
-
-.sd-action.sd-matrixdynamic__remove-btn {
-  opacity: 0.5;
-}
-
-.sd-action.sd-matrixdynamic__remove-btn .sd-action__icon {
-  @include useEditorFontSize;
-  width: multiply(1.5, $font-editorfont-size);
-  height: multiply(1.5, $font-editorfont-size);
-}
-
-.sd-matrixdynamic__btn {
-  appearance: none;
-  background: transparent;
-  border: none;
-  line-height: calcLineHeight(1.5);
-  font-size: calcFontSize(1);
-  font-family: $font-family;
-  font-weight: 600;
-  padding: calcSize(1) 0;
+.sd-matrixdynamic__content > div:not(.sd-question__comment-area):not(.sd-question__description) {
+  display: contents;
 }
 
 .sd-matrixdynamic__drag-element {
-  padding: calcSize(2);
+  padding: var(--sjs2-spacing-x200);
 
   &:hover {
     background-color: $background;
@@ -46,12 +17,21 @@
   &:after {
     content: " ";
     display: block;
-    height: calcSize(0.5);
-    width: calcSize(2);
+    height: var(--sjs2-size-x050);
+    width: var(--sjs2-size-x200);
     border: 1px solid $border;
     box-sizing: border-box;
-    border-radius: calcSize(1.25);
+    border-radius: calc(var(--sjs2-base-unit-radius) * 1.25);
   }
+}
+
+// The row's drag handle is a keyboard stop: the focus ring of an action.
+.sd-matrixdynamic__drag-handle {
+  border-radius: var(--sjs2-radius-component-action);
+  outline: none;
+}
+.sd-matrixdynamic__drag-handle:focus-visible {
+  box-shadow: var(--sjs2-border-effect-component-action-a11y);
 }
 
 .sd-matrixdynamic__placeholder {
@@ -60,43 +40,13 @@
   }
 }
 
-.sd-table__row:hover {
-  .sd-drag-element__svg {
-    visibility: visible;
-  }
-}
-
-.sd-table__cell.sd-table__cell--drag {
-  >div {
-    display: flex;
-    justify-content: end;
-    align-items: center;
-    margin-left: calcSize(-4);
-    width: calcSize(4);
-    background-color: $question-background;
-    min-height: calcSize(6);
-  }
-}
-
 .sd-drag-element__svg {
-  width: calcSize(3);
-  height: calcSize(3);
+  width: var(--sjs2-size-x300);
+  height: var(--sjs2-size-x300);
   display: block;
   cursor: pointer;
-  visibility: hidden;
-
   use {
-    fill: $primary;
-  }
-}
-
-@keyframes borderAnimation {
-  from {
-    border-width: 0px;
-  }
-
-  to {
-    border-width: 8px;
+    fill: var(--sjs2-color-component-action-brand-tertiary-default-icon);
   }
 }
 
@@ -107,15 +57,17 @@
   }
 
   to {
-    padding-top: 24px;
-    padding-bottom: 32px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 }
 
 @keyframes empty {
-  from {}
+  from {
+  }
 
-  to {}
+  to {
+  }
 }
 
 .sd-table__row--leave,
@@ -125,15 +77,15 @@
   --fade-whole-animation-duration: calc(var(--fade-animation-duration) + var(--fade-animation-delay));
   animation-duration: max(var(--fade-whole-animation-duration), var(--move-whole-animation-duration));
 
-  &>td {
-    animation-name: borderAnimation;
+  & > td {
+    animation-name: paddingAnimation;
     animation-direction: var(--animation-direction);
     animation-timing-function: var(--animation-timing-function);
     animation-duration: var(--move-animation-duration);
     animation-fill-mode: forwards;
     animation-delay: var(--move-animation-delay);
 
-    &>div {
+    & > div {
       animation-name: fadeIn, moveInWithOverflow;
       opacity: 0;
       animation-direction: var(--animation-direction);
@@ -144,7 +96,6 @@
     }
   }
 }
-
 .sd-table__row--enter {
   --move-animation-delay: 0s;
   --move-animation-duration: #{$matrix-row-move-in-duration};
@@ -164,11 +115,10 @@
 }
 
 .sd-table__row--detail {
-
   &.sd-table__row--enter,
   &.sd-table__row--leave {
-    &>td {
-      animation-name: borderAnimation, paddingAnimation;
+    & > td {
+      animation-name: paddingAnimation;
       animation-duration: var(--move-animation-duration);
       animation-fill-mode: forwards;
       animation-direction: var(--animation-direction);
@@ -192,5 +142,61 @@
     --fade-animation-delay: 0s;
     --animation-direction: reverse;
     --animation-timing-function: #{$reverse-ease-out};
+  }
+}
+
+.sd-question--mobile {
+  .sd-table__row--leave,
+  .sd-table__row--enter {
+    animation-name: fadeIn, moveInWithOverflow;
+    opacity: 0;
+    animation-direction: var(--animation-direction);
+    animation-timing-function: var(--animation-timing-function);
+    animation-fill-mode: forwards;
+    animation-duration: var(--fade-animation-duration), var(--move-animation-duration);
+    animation-delay: var(--fade-animation-delay), var(--move-animation-delay);
+    & > td {
+      animation: none;
+      & > div {
+        animation: none;
+        opacity: 1;
+      }
+    }
+  }
+}
+
+.sd-matrixdynamic__placeholder {
+  box-sizing: border-box;
+  padding-inline: var(--sjs2-layout-component-matrix-box-padding-left)
+    var(--sjs2-layout-component-matrix-box-padding-right);
+  padding-block: var(--sjs2-layout-component-matrix-box-padding-top)
+    var(--sjs2-layout-component-matrix-box-padding-bottom);
+}
+
+.sd-matrixdynamic__placeholder {
+  .sd-matrixdynamic__toolbar {
+    flex-grow: 0;
+  }
+}
+
+.sd-question--mobile {
+  .sd-matrixdynamic__toolbar {
+    box-sizing: border-box;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    .sd-action-bar__item {
+      margin: 0;
+    }
+    .sd-action-bar__item--hidden {
+      display: none;
+    }
+    .sd-action {
+      box-sizing: border-box;
+      flex-basis: 100%;
+    }
+    .sd-action-bar__item-content {
+      width: 100%;
+    }
   }
 }

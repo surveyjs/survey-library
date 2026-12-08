@@ -1,9 +1,10 @@
-import React from "react";
+import * as React from "react";
 import { IAction, ListModel, settings } from "survey-core";
 import { ReactElementFactory } from "../../element-factory";
 import { SurveyElementBase } from "../../reactquestion_element";
 import { SvgIcon } from "../svg-icon/svg-icon";
 import { ListItem } from "./list-item";
+import "./list-loading";
 
 interface IListProps {
   model: ListModel;
@@ -33,17 +34,17 @@ export class List extends SurveyElementBase<IListProps, any> {
   }
   componentDidMount(): void {
     super.componentDidMount();
-    if(!!this.listContainerRef && !!this.listContainerRef.current) {
+    if (!!this.listContainerRef && !!this.listContainerRef.current) {
       this.model.initListContainerHtmlElement(this.listContainerRef.current);
     }
   }
   public componentDidUpdate(prevProps: any, prevState: any): void {
     super.componentDidUpdate(prevProps, prevState);
     if (this.model !== prevProps.model) {
-      if(this.model && !!this.listContainerRef?.current) {
+      if (this.model && !!this.listContainerRef?.current) {
         this.model.initListContainerHtmlElement(this.listContainerRef.current);
       }
-      if(prevProps.model) {
+      if (prevProps.model) {
         prevProps.model.initListContainerHtmlElement(undefined as any);
       }
     }
@@ -51,7 +52,7 @@ export class List extends SurveyElementBase<IListProps, any> {
 
   componentWillUnmount(): void {
     super.componentWillUnmount();
-    if(!!this.model) {
+    if (!!this.model) {
       this.model.initListContainerHtmlElement(undefined as any);
     }
   }
@@ -65,7 +66,7 @@ export class List extends SurveyElementBase<IListProps, any> {
     );
   }
   renderList() {
-    if(!this.model.renderElements) return null;
+    if (!this.model.renderElements) return null;
 
     const items = this.renderItems();
     const ulStyle = { display: this.model.isEmpty ? "none" : null };
@@ -74,7 +75,8 @@ export class List extends SurveyElementBase<IListProps, any> {
       <ul
         className={this.model.getListClass()}
         style={ulStyle as any}
-        role="listbox"
+        role={this.model.listRole}
+        aria-label={this.model.a11ya11y_input_ariaLabel}
         id={this.model.elementId}
         onMouseDown={(e) => {
           e.preventDefault();
@@ -104,8 +106,8 @@ export class List extends SurveyElementBase<IListProps, any> {
     if (!this.model.showFilter) return null;
     else {
       const onChange = (e: any) => {
-        const { root } = settings.environment;
-        if (e.target === root.activeElement) {
+        const activeElement = e.target.getRootNode()?.activeElement;
+        if (e.target === activeElement) {
           this.model.filterString = e.target.value;
         }
       };
@@ -123,30 +125,34 @@ export class List extends SurveyElementBase<IListProps, any> {
 
       return (
         <div className={this.model.cssClasses.filter}>
-          <div className={this.model.cssClasses.filterIcon}>
-            <SvgIcon
-              iconName={"icon-search"}
-              size={"auto"}
-            >
-            </SvgIcon>
+          <div className={this.model.cssClasses.filterBox}>
+            <div className={this.model.cssClasses.filterIcon}>
+              <SvgIcon
+                iconName={"icon-search"}
+                size={"auto"}
+              >
+              </SvgIcon>
+            </div>
+            <input
+              type="text"
+              className={this.model.cssClasses.filterInput}
+              aria-label={this.model.filterStringPlaceholder}
+              placeholder={this.model.filterStringPlaceholder}
+              value={this.state.filterString}
+              onKeyUp={onKeyUp}
+              onChange={onChange}
+            ></input>
+            {clearButton}
           </div>
-          <input
-            type="text"
-            className={this.model.cssClasses.filterInput}
-            aria-label={this.model.filterStringPlaceholder}
-            placeholder={this.model.filterStringPlaceholder}
-            value={this.state.filterString}
-            onKeyUp={onKeyUp}
-            onChange={onChange}
-          ></input>
-          {clearButton}
         </div>
       );
     }
   }
   emptyContent() {
+    if (this.model.loadingState === "loading") {
+      return ReactElementFactory.Instance.createElement(this.model.loadingComponent, { model: this.model });
+    }
     const style = { display: this.model.isEmpty ? null : "none" };
-
     return (<div className={this.model.cssClasses.emptyContainer} style={style as any}>
       <div className={this.model.cssClasses.emptyText} aria-label={this.model.emptyMessage}>{this.model.emptyMessage}</div>
     </div>);

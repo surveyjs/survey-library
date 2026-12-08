@@ -1,133 +1,121 @@
-import { ChangeDetectorRef, Component, DoCheck, OnChanges, OnDestroy, SimpleChange, ViewContainerRef } from "@angular/core";
-import { ArrayChanges, Base, ISurvey, SurveyModel } from "survey-core";
+import { AfterViewChecked, AfterViewInit, ChangeDetectorRef, Component, DoCheck, Inject, OnChanges, OnDestroy, Optional, SimpleChanges, ViewContainerRef } from "@angular/core";
+import { Base, IPropertyArrayValueChangedEvent, ISurvey } from "survey-core";
 import { EmbeddedViewContentComponent } from "./embedded-view-content.component";
+import { IPropertyAccessTracker, PropertyAccessTracker } from "survey-core";
+import { getUpdateManager, IUpdateTask } from "./update-manager";
+import { COMPONENT_DEPTH, SurveyBaseProviders } from "./component-depth";
 
 @Component({
-  template: ""
+  template: "",
+  providers: SurveyBaseProviders
 })
-export abstract class BaseAngular<T extends Base = Base> extends EmbeddedViewContentComponent implements DoCheck, OnDestroy {
-  constructor(protected changeDetectorRef: ChangeDetectorRef, viewContainerRef?: ViewContainerRef) {
+export class TrackingComponent extends EmbeddedViewContentComponent implements DoCheck, OnDestroy, OnChanges, AfterViewInit, AfterViewChecked {
+  protected readonly depth: number;
+  protected updateTask: IUpdateTask;
+  private propertyAccessTracker: IPropertyAccessTracker = new PropertyAccessTracker((model, options) => this.update(model, options));
+  private hasInputChanges: boolean = true;
+  constructor(protected changeDetectorRef: ChangeDetectorRef, viewContainerRef?: ViewContainerRef, @Optional() @Inject(COMPONENT_DEPTH) depth?: number | null) {
     super(viewContainerRef);
+    this.changeDetectorRef.detach();
+    this.depth = depth ?? 0;
+    this.updateTask = {
+      priority: this.depth,
+      callback: () => this.detectChanges(false)
+    };
   }
+  protected update(model?: Base, options?: IPropertyArrayValueChangedEvent): void {
+    const manger = getUpdateManager();
+    if (manger.hasTask(this.updateTask)) return;
+    manger.addTask(this.updateTask);
+  }
+  override ngOnInit() {
+    super.ngOnInit();
+    this.embeddedView?.detach();
+  }
+  protected detectChanges(isSync: boolean = true) {
+    getUpdateManager().completeTask(this.updateTask);
+    this.beforeUpdate();
+    this.propertyAccessTracker.startTracking();
+    this.embeddedView?.detectChanges();
+    this.changeDetectorRef.detectChanges();
+    this.propertyAccessTracker.stopTracking();
+    this.propertyAccessTracker.subscribe();
+    Base.runWithUpdateAccess(() => {
+      this.afterUpdate(isSync);
+    });
+  }
+  protected beforeUpdate(): void {
+  }
+  protected afterUpdate(isSync: boolean = false): void {}
+
+  ngOnChanges(changes?: SimpleChanges): void {
+    this.hasInputChanges = true;
+  }
+  public override ngDoCheck(): void {
+    if (this.hasInputChanges) {
+      this.hasInputChanges = false;
+      this.detectChanges();
+    }
+  }
+  public ngAfterViewInit(): void {
+    Base.runWithUpdateAccess(() => this.afterViewInit());
+  }
+  public override ngAfterViewChecked(): void {
+    super.ngAfterViewChecked();
+    Base.runWithUpdateAccess(() => this.afterViewChecked());
+  }
+  protected afterViewInit(): void {}
+  protected afterViewChecked(): void {}
+  ngOnDestroy() {
+    getUpdateManager().removeTask(this.updateTask);
+    this.propertyAccessTracker.unsubscribe();
+  }
+}
+
+@Component({
+  template: "",
+  providers: SurveyBaseProviders
+})
+export abstract class BaseAngular<T extends Base = Base> extends TrackingComponent {
+  protected abstract getModel(): T;
+  protected previousModel?: T;
+  private syncModel(): void {
+    const model = this.getModel();
+    if (this.previousModel === model) return;
+    this.previousModel?.disableOnElementRerenderedEvent();
+    this.getModel()?.enableOnElementRerenderedEvent();
+    this.onModelChanged();
+    this.previousModel = model;
+  }
+  protected onModelChanged() { }
   protected get surveyModel(): ISurvey {
     return this.getModel().getSurvey();
   }
-  protected abstract getModel(): T;
-  protected previousModel?: T;
-  private isModelSubsribed: boolean = false;
-
-  public ngDoCheck(): void {
-    if (this.previousModel !== this.getModel()) {
-      this.unMakeBaseElementAngular(this.previousModel);
-      this.makeBaseElementAngular(this.getModel());
-      this.onModelChanged();
-      this.previousModel = this.getModel();
-    }
-    this.setIsRendering(true);
-  }
-
-  protected onModelChanged() { }
-
-  private setIsRendering(val: boolean) {
-    const model = this.getModel();
-    if (!!model) {
-      (<any>model).isRendering = val;
-    }
-  }
-  private getIsRendering() {
-    const model = this.getModel();
-    return !!model && !!(<any>model).isRendering;
-  }
-  private isDestroyed: boolean = false;
-  ngOnDestroy() {
-    this.isDestroyed = true;
-    this.unMakeBaseElementAngular(this.getModel());
-    this.previousModel = undefined;
-  }
-
-  private makeBaseElementAngular(stateElement: T) {
-    if (!!stateElement && !(<any>stateElement).__ngImplemented) {
-      this.isModelSubsribed = true;
-      (<any>stateElement).__ngImplemented = true;
-      stateElement.iteratePropertiesHash((hash, key) => {
-        var val: any = hash[key];
-        if (Array.isArray(val)) {
-          var val: any = val;
-          val["onArrayChanged"] = (arrayChanges: ArrayChanges) => {
-            this.update(key);
-          };
-        }
-      });
-      stateElement.setPropertyValueCoreHandler = (
-        hash: any,
-        key: string,
-        val: any
-      ) => {
-        if (hash[key] !== val) {
-          hash[key] = val;
-          this.update(key);
-        }
-      };
-      stateElement.enableOnElementRerenderedEvent();
-    }
-  }
-  private unMakeBaseElementAngular(stateElement?: Base) {
-    if (!!stateElement && this.isModelSubsribed) {
-      this.isModelSubsribed = false;
-      (<any>stateElement).__ngImplemented = false;
-      stateElement.setPropertyValueCoreHandler = <any>undefined;
-      stateElement.iteratePropertiesHash((hash, key) => {
-        var val: any = hash[key];
-        if (Array.isArray(val)) {
-          var val: any = val;
-          val["onArrayChanged"] = () => { };
-        }
-      });
-      stateElement.disableOnElementRerenderedEvent();
-    }
-  }
-
-  protected update(key?: string): void {
-    if (this.getIsRendering()) return;
-    this.beforeUpdate();
-    if (key && this.getPropertiesToUpdateSync().indexOf(key) > -1) {
-      this.detectChanges();
-      this.afterUpdate(true);
-    } else {
-      queueMicrotask(() => {
-        if (!this.isDestroyed) {
-          this.setIsRendering(true);
-          this.detectChanges();
-        }
-        this.afterUpdate();
-      });
-    }
-  }
-  private getChangeDetectorRef() {
-    return this.embeddedView ? this.embeddedView : this.changeDetectorRef;
+  protected isBaseElementSubsribed(stateElement: Base) {
+    return ((<any>stateElement).__ngImplementedCount ?? 0) > 0;
   }
   protected getPropertiesToUpdateSync(): Array<string> {
     return [];
   }
-  protected detectChanges() {
-    this.getChangeDetectorRef().detectChanges();
-  }
-
-  protected getShouldReattachChangeDetector(): boolean {
-    return true;
-  }
-
-  protected beforeUpdate(): void {
-    this.setIsRendering(true);
-  }
-  protected afterUpdate(isSync: boolean = false): void {
-    this.setIsRendering(false);
-    const model = this.getModel();
-    if(model && !this.isDestroyed) {
-      model.afterRerender();
+  protected override update(model?: Base, options?: IPropertyArrayValueChangedEvent): void {
+    const manger = getUpdateManager();
+    if (manger.hasTask(this.updateTask)) return;
+    const key = options?.name;
+    if (model === this.getModel() && key && this.getPropertiesToUpdateSync().indexOf(key) > -1) {
+      this.detectChanges();
+      this.getModel()?.afterRerender();
+    } else {
+      this.updateTask.after = this.getModel()?.afterRerenderCallback;
+      manger.addTask(this.updateTask);
     }
   }
-  ngAfterViewChecked(): void {
-    this.setIsRendering(false);
+  public override ngDoCheck(): void {
+    this.syncModel();
+    super.ngDoCheck();
+  }
+  override ngOnDestroy() {
+    super.ngOnDestroy();
+    this.getModel()?.disableOnElementRerenderedEvent();
+    this.previousModel = undefined;
   }
 }

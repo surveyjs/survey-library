@@ -11,7 +11,7 @@ Question properties define a question's contents, behavior, and appearance. Pred
 
 In SurveyJS, each question type is implemented by a specific class. These classes can inherit properties from one or more base classes. You can find the inheritance chain of each class in its API reference. For example, the following image illustrates the inheritance chain of the [`QuestionTextModel`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model) class:
 
-  <img src="../images/class-inheritance-chain.png" alt="The inheritance chain of survey element classes" width="461" height="313">
+<img src="images/class-inheritance-chain.png" alt="The inheritance chain of survey element classes" width="1544" height="722">
 
 To add a custom property to an existing class, call the `addProperty(className, propMeta)` method on the `Serializer` object. This method has the following parameters:
 
@@ -35,7 +35,7 @@ Serializer.addProperty("question", {
 });
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/add-properties-to-property-grid/ (linkStyle))
+[Demo: Add Custom Properties to the Property Grid](https://surveyjs.io/survey-creator/examples/add-properties-to-property-grid/ (linkStyle))
 
 ## Define Custom Properties in a New Class
 
@@ -98,7 +98,7 @@ Serializer.addClass(
 );
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/custom-colorpicker-property-editor/ (linkStyle))
+[Demo: Integrate a Third-Party Color Picker Component](https://surveyjs.io/survey-creator/examples/custom-colorpicker-property-editor/ (linkStyle))
 
 ### Define a Custom Item Collection Property
 
@@ -118,7 +118,7 @@ export class MyCustomClass extends Question {
   get myItemCollectionProperty() {
     return this.getPropertyValue("myItemCollectionProperty");
   }
-  set itemCollectionProperty(val) {
+  set myItemCollectionProperty(val) {
     this.setPropertyValue("myItemCollectionProperty", val);
   }
 }
@@ -131,7 +131,7 @@ Serializer.addClass(
   "my-custom-class",
   [{
     name: "myItemCollectionProperty",
-    type: "itemvalue",
+    type: "itemvalues",
     category: "general",
     visibleIndex: 3
   }],
@@ -146,7 +146,7 @@ Serializer.addClass(
 
 Follow the steps below to add a custom localizable property to a new class:
 
-1. Call the `this.createLocalizableString(name, owner)` method in the class constructor to create a `LocalizableString` instance. This instance contains its own inner dictionary with translations of a particular string for different locales.
+1. Call the `this.createLocString(config)` method in the class constructor to create a `LocalizableString` instance. This instance contains its own inner dictionary with translations of a particular string for different locales.
 2. Add a getter/setter pair that returns and sets localized text and a getter that returns the `LocalizableString` instance itself.
 3. In serialization settings, set the `serializationProperty` setting to the name of the getter that returns the `LocalizableString` instance.
 
@@ -157,7 +157,7 @@ export class MyCustomClass extends Question {
   constructor() {
     super();
     // Step 1: Create a `LocalizableString` instance
-    this.createLocalizableString("myLocalizableProperty", this);
+    this.createLocString({ name: "myLocalizableProperty" });
   }
   getType() {
     return "my-custom-class";
@@ -197,17 +197,36 @@ Serializer.addClass(
 );
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/custom-descriptive-text-element/ (linkStyle))
+[Demo: Implement a Descriptive Text Element](https://surveyjs.io/survey-creator/examples/custom-descriptive-text-element/ (linkStyle))
 
 ## Override Default Property Values
 
-You can specify a different default value for a property. To do this, call `Serializer`'s `getProperty(className, propertyName)` method and change the property's `defaultValue` setting:
+To set default property values for a survey, pass [`propertyDefaults`](/form-library/documentation/api-reference/isurveyoptions#propertyDefaults) in the `SurveyModel` constructor's options. Use registered class names as keys. Unset properties inherit the nearest class defaults.
+
+The following example makes all rows required by default in Single-Select Matrix questions:
 
 ```js
-// Override the default value of the `isAllRowRequired` property for Single-Select Matrix questions
-import { Serializer } from "survey-core";
-Serializer.getProperty("matrix", "isAllRowRequired").defaultValue = true;
+import { SurveyModel } from "survey-core";
+
+const survey = new SurveyModel(surveyJson, {
+  propertyDefaults: {
+    matrix: { eachRowRequired: true }
+  }
+});
 ```
+
+If you want to override the default value of a localizable property, do it using [localization capabilities](/form-library/documentation/survey-localization#override-individual-translations). In most cases, localizable properties are those that specify UI captions: [`completeText`](/form-library/documentation/api-reference/survey-data-model#completeText), [`pageNextText`](/form-library/documentation/api-reference/survey-data-model#pageNextText), [`pagePrevText`](/form-library/documentation/api-reference/survey-data-model#pagePrevText), etc.
+
+```js
+import { getLocaleStrings } from "survey-core";
+
+const engLocale = getLocaleStrings("en");
+engLocale.pagePrevText = "Back";
+engLocale.pageNextText = "Forward";
+engLocale.completeText = "Send";
+```
+
+[Demo: Survey Localization](/form-library/examples/survey-localization/ (linkStyle))
 
 ## Survey Element Property Settings
 
@@ -222,7 +241,7 @@ A string value that specifies the property name. It is the only required propert
 A string value that specifies the property type. Accepts one of the values described in the table below. Each type produces a different property editor in Survey Creator's Property Grid.
 
 | `type` | Property Editor | Description |
-| ------ | --------------- | ----------- |
+| --- | --- | --- |
 | `"string"` (default) | Text input | Use this type for short string values. |
 | `"dropdown"` | Drop-down menu | Use this type to allow respondents to select from a set of predefined options. Requires a defined [`choices`](#choices) array. |
 | `"buttongroup"` | A group of related buttons | Use this type to allow respondents to select from a small set of predefined options (typically, no more than three). Requires a defined [`choices`](#choices) array. |
@@ -235,9 +254,9 @@ A string value that specifies the property type. Accepts one of the values descr
 | `"file"` | Text input with a button that opens a Select File dialog window | Use this type to allow respondents to select a file or enter a file URL. |
 | `"color"` | Color picker | Use this type for color values. |
 | `"html"` | Multi-line text input | Use this type for HTML markup. |
-| [`"itemvalue"`](#define-a-custom-item-collection-property) | Customized text inputs for entering value-text pairs | Use this type for arrays of objects with the following structure: `{ value: any, text: string }`. For example, Dropdown, Checkboxes, and Radio Button Group questions use this type for the [`choices`](https://surveyjs.io/form-library/documentation/api-reference/questionselectbase#choices) property. |
-| `"value"` | Button that opens a dialog window  | The dialog window displays the survey element and allows users to set the element's default value. |
-| `"multiplevalues"` | A group of checkboxes with a Select All checkbox | Use this type to allow respondents to select more than one predefined option. Requires a defined [`choices`](#choices) array. |
+| [`"itemvalues"`](#define-a-custom-item-collection-property) | Customized text inputs for entering value-text pairs | Use this type for arrays of objects with the following structure: `{ value: any, text: string }`. For example, Dropdown, Checkboxes, and Radio Button Group questions use this type for the [`choices`](https://surveyjs.io/form-library/documentation/api-reference/questionselectbase#choices) property. |
+| `"value"` | Button that opens a dialog window | The dialog window displays the survey element and allows users to set the element's default value. |
+| `"multiplevalues"` | Multi-select dropdown (tag box) | Use this type to allow respondents to select more than one predefined option. Requires a defined [`choices`](#choices) array. |
 
 `type` can also accept custom values. In this case, you need to register a property editor for the custom type in the `PropertyGridEditorCollection` and specify a standard JSON object that the custom type should produce. For example, the following code configures a `"shortname"` property that has a custom `"shorttext"` type: 
 
@@ -267,7 +286,7 @@ Serializer.addProperty("question", {
 });
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/customize-property-editors/ (linkStyle))
+[Demo: Customize Property Editors](https://surveyjs.io/survey-creator/examples/customize-property-editors/ (linkStyle))
 
 You can add the type to the `name` property after a colon character as a shortcut:
 
@@ -387,6 +406,8 @@ Serializer.addProperty("survey", {
 });
 ```
 
+[Demo: Property Dependencies](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
+
 ### `isRequired`
 
 A Boolean value that specifies whether the property must have a value. Defaults to `false`. You can add an exclamation mark before `name` as a shortcut for this setting:
@@ -451,7 +472,7 @@ Serializer.addProperty("text", {
 });
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
+[Demo: Property Dependencies](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
 
 ### `visibleIndex`
 
@@ -507,34 +528,35 @@ A string value that specifies a category in which to display the property. If `c
 
 The following table describes predefined categories:
 
-| `category`           | Category title             | Element types that have the category                  | `categoryIndex` |
-| -------------------- | -------------------------- | ----------------------------------------------------- | --------------- |
-| `"general"`          | General                    | Question, Panel, Page, Survey                         | -1              |
-| `"logo"`             | Logo in the Survey Header  | Survey                                                | 50              |
-| `"navigation"`       | Navigation                 | Survey                                                | 100             |
-| `"navigation"`       | Navigation                 | Page                                                  | 350             |
-| `"question"`         | Question Settings          | Survey                                                | 200             |
-| `"pages"`            | Pages                      | Survey                                                | 250             |
-| `"logic"`            | Conditions                 | Survey                                                | 300             |
-| `"logic"`            | Conditions                 | Question, Panel, Page                                 | 200             |
-| `"data"`             | Data                       | Survey                                                | 400             |
-| `"data"`             | Data                       | Question, Panel, Page                                 | 300             |
-| `"validation"`       | Validation                 | Survey                                                | 500             |
-| `"validation"`       | Validation                 | Question, Panel, Page                                 | 400             |
-| `"showOnCompleted"`  | "Thank You" Page           | Survey                                                | 600             |
-| `"timer"`            | Quiz Mode                  | Survey                                                | 700             |
-| `"questionSettings"` | Question Settings          | Panel, Page                                           | 100             |
-| `"layout"`           | Layout                     | Question                                              | 100             |
-| `"layout"`           | Panel Layout               | Panel                                                 | 150             |
-| `"numbering"`        | Numbering                  | Panel                                                 | 350             |
-| `"columns"`          | Columns                    | Matrices                                              | 10              |
-| `"rows"`             | Rows                       | Matrices                                              | 11              |
-| `"choices"`          | Choice Options             | Multi-Select Matrix, Dynamic Matrix                   | 12              |
-| `"cells"`            | Individual Cell Texts      | Single-Select Matrix                                  | 500             |
-| `"items"`            | Items                      | Multiple Textboxes                                    | 10              |
-| `"rateValues"`       | Rating Values              | Rating Scale                                          | 10              |
-| `"choices"`          | Choice Options             | SelectBase (Dropdown, Checkboxes, Radio Button Group) | 10              |
-| `"choicesByUrl"`     | Choices from a Web Service | SelectBase (Dropdown, Checkboxes, Radio Button Group) | 11              |
+| `category` | Category title | Element types that have the category | `categoryIndex` |
+| --- | --- | --- | --- |
+| `"general"` | General | Question, Panel, Page, Survey | -1 |
+| `"logo"` | Logo in the Survey Header | Survey | 50 |
+| `"navigation"` | Navigation | Survey | 100 |
+| `"navigation"` | Navigation | Page | 350 |
+| `"question"` | Question Settings | Survey | 200 |
+| `"pages"` | Pages | Survey | 250 |
+| `"logic"` | Conditions | Survey | 300 |
+| `"logic"` | Conditions | Question, Panel, Page | 200 |
+| `"data"` | Data | Survey | 400 |
+| `"data"` | Data | Question, Panel, Page | 300 |
+| `"validation"` | Validation | Survey | 500 |
+| `"validation"` | Validation | Question, Panel, Page | 400 |
+| `"showOnCompleted"` | "Thank You" Page | Survey | 600 |
+| `"timer"` | Quiz Mode | Survey | 700 |
+| `"questionSettings"` | Question Settings | Panel, Page | 100 |
+| `"layout"` | Layout | Question | 100 |
+| `"layout"` | Panel Layout | Panel | 150 |
+| `"numbering"` | Numbering | Panel | 350 |
+| `"mask"` | Input Mask Settings | Single-Line Input, individual items in Multiple Textboxes | 250 |
+| `"columns"` | Columns | Matrices | 10 |
+| `"rows"` | Rows | Matrices | 11 |
+| `"choices"` | Choice Options | Multi-Select Matrix, Dynamic Matrix | 12 |
+| `"cells"` | Individual Cell Texts | Single-Select Matrix | 500 |
+| `"items"` | Items | Multiple Textboxes | 10 |
+| `"rateValues"` | Rating Values | Rating Scale | 10 |
+| `"choices"` | Choice Options | SelectBase (Dropdown, Checkboxes, Radio Button Group) | 10 |
+| `"choicesByUrl"` | Choices from a Web Service | SelectBase (Dropdown, Checkboxes, Radio Button Group) | 11 |
 
 ### `categoryIndex`
 
@@ -564,6 +586,33 @@ Serializer.addProperty("rating",
   { name: "myStringProperty", availableInMatrixColumn: true }
 );
 ```
+
+### `locationInTable`
+
+A string value that specifies where to place the property editor within a table editor in Survey Creator's Property Grid. Applies only to properties added to the classes that use a table editor (for example, `itemvalue`).
+
+Accepted values:
+
+- `"column"` (default) - Displays the property editor in a table column.
+- `"detail"` - Displays the property editor in an expandable detail section within a table.
+- `"both"` - Displays the property editor in a table column and in an expandable detail section.
+
+The following code adds a numeric property `"score"` to the `itemvalue` class. The property editor will be displayed in a table column and in an expandable detail section:
+
+```js
+import { Serializer } from "survey-core";
+
+Serializer.addProperty("itemvalue", {
+  name: "score",
+  type: "number",
+  default: 0,
+  minValue: 0,
+  maxValue: 100,
+  locationInTable: "both" // or "column" | "detail"
+});
+```
+
+<img src="images/locationintable.png" width="1544" height="884" alt="SurveyJS Form Builder: locationInTable property">
 
 ### `maxLength`
 
@@ -663,7 +712,7 @@ Serializer.addProperty("survey", {
 });
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
+[Demo: Property Dependencies](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
 
 ### `overridingProperty`
 
@@ -680,28 +729,13 @@ Serializer.addProperty("question",
 
 If you specify `overridingProperty`, the Property Grid disables the current property and displays a jump link to the overriding property:
 
-<img src="../images/property-grid-overridding-properties.png" alt="Survey Creator - Property Grid with overridden properties" width="281" height="305">
+<img src="images/property-grid-overridding-properties.png" alt="Survey Creator - Property Grid with overridden properties" width="1544" height="734">
 
-### `onGetValue`
-
-A function that you can use to adjust the property value or exclude it from the survey JSON schema.
-
-```js
-import { Serializer } from "survey-core";
-
-Serializer.addProperty("question", {
-  name: "calculated-property",
-  onGetValue: (surveyElement) => {
-    // Do not serialize the property to JSON
-    return null;
-  }
-});
-```
 ### `onSetValue`
 
 A function that you can use to perform actions when the property value is set (for example, update another property value).
 
-> Do not assign a value directly to an object property because this will trigger the `onSetValue` function again. Use the object's `setPropertyValue(propertyName, newValue)` method instead.
+Do not assign a value directly to an object property because this will trigger the `onSetValue` function again. Use the object's `setPropertyValue(propertyName, newValue)` method instead:
 
 ```js
 import { Serializer } from "survey-core";
@@ -709,7 +743,7 @@ import { Serializer } from "survey-core";
 Serializer.addProperty("question", {
   name: "myStringProperty",
   onSetValue: (surveyElement, value) => {
-    // You can perform required checks or modify the `value` here
+    // You can perform required checks here
     // ...
     // Set the `value`
     surveyElement.setPropertyValue("myStringProperty", value);
@@ -718,6 +752,8 @@ Serializer.addProperty("question", {
   }
 });
 ```
+
+> Due to technical limitations, the `onSetValue` function is not triggered for [localizable properties](#islocalizable).
 
 ### `onExecuteExpression`
 
@@ -740,13 +776,18 @@ Serializer.addProperty("matrix", {
 // Usage
 const surveyJson = {
   "elements": [{
+    "type": "radiogroup",
+    "name": "question1",
+    "choices": ["item1", "item2"]
+  }, {
     "type": "matrix",
+    "name": "matrixQuestion",
     "showHeaderIf": "{question1} = 'item2'"
   }]
 }
 ```
 
-[View Demo](https://surveyjs.io/form-library/examples/add-custom-expression-property/ (linkStyle))   
+[Demo: Implement a Custom Expression Property](https://surveyjs.io/form-library/examples/add-custom-expression-property/ (linkStyle))
 
 The `onExecuteExpression` function applies only if you [add a custom property to an existing class](#add-custom-properties-to-an-existing-class). If you are adding a custom expression or condition property to a [new class](#define-custom-properties-in-a-new-class), call the `this.addExpressionProperty(name, onExecuteExpression)` method in the class constructor instead:
 

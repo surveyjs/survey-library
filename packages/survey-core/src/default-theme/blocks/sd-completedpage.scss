@@ -1,29 +1,19 @@
-@use "../variables.scss" as *;
 @use "../mixins.scss" as mixins;
 
 .sd-completedpage,
+.sd-body--loading,
 .sd-completed-before-page {
   align-items: center;
-  font-family: $font-family;
-  font-weight: bold;
   box-sizing: border-box;
   text-align: center;
   height: auto;
-  @include mixins.articleHtml;
-}
-
-.sd-completedpage:before,
-.sd-completedpage:after {
-  display: block;
-  width: calcSize(9);
-  margin-left: calc(50% - 4.5 * #{$base-unit});
-  content: "";
-}
-
-.sd-completedpage:before {
-  height: calcSize(13);
-}
-
-.sd-completedpage:after {
-  height: calcSize(2);
+  padding: calc(var(--sjs2-base-unit-spacing) * 17) 0 var(--sjs2-spacing-x600) 0;
+  
+  &:has(> *) {
+    @include mixins.articleHtml;
+  }
+  &:not(:has(> *)) {
+    @include mixins.articleLargeFont;
+    color: var(--sjs2-color-component-page-default-title);
+  }
 }

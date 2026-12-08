@@ -1,8 +1,9 @@
-import React from "react";
+import * as React from "react";
 import { Base, PopupModel, PopupBaseViewModel, PopupDropdownViewModel, createPopupViewModel, CssClassBuilder } from "survey-core";
 import { ReactElementFactory } from "../../element-factory";
 import { SurveyElementBase } from "../../reactquestion_element";
 import { SurveyActionBar } from "../action-bar/action-bar";
+import { SvgIcon } from "../svg-icon/svg-icon";
 
 interface IPopupProps {
   model: PopupModel;
@@ -50,7 +51,7 @@ export class Popup extends SurveyElementBase<IPopupProps, any> {
     }
     return isNeedUpdate;
   }
-  render(): React.JSX.Element {
+  protected renderElement(): React.JSX.Element {
     this.popup.model = this.model;
     let popupContainer;
     if (this.model.isModal) {
@@ -133,7 +134,13 @@ export class PopupContainer extends SurveyElementBase<any, any> {
   }
 
   protected renderHeaderPopup(popupModel: PopupBaseViewModel): React.JSX.Element | null {
-    return null;
+    return popupModel.showCloseButton ? <button tabIndex={-1} className="sv-popup__close-button sd-action sd-action--small sd-action--icon" aria-label={popupModel.closeButtonText} title={popupModel.closeButtonText} onClick={() => this.model.clickClose()}>
+      <SvgIcon
+        className="sv-popup__close-button-icon"
+        iconName="icon-close-24x24"
+        size={"auto"}
+      ></SvgIcon>
+    </button> : null;
   }
   protected renderFooter(popuModel: PopupBaseViewModel): React.JSX.Element | null {
     return (
@@ -142,7 +149,9 @@ export class PopupContainer extends SurveyElementBase<any, any> {
       </div>
     );
   }
-  render(): React.JSX.Element {
+  renderElement(): React.JSX.Element | null {
+    // Stays mounted and subscribed to the view model: Popup does not re-render when the popup opens.
+    if (!this.model.hasBeenShown) return null;
     const container = this.renderContainer(this.model);
     const className = new CssClassBuilder()
       .append("sv-popup")
@@ -156,6 +165,9 @@ export class PopupContainer extends SurveyElementBase<any, any> {
         style={style}
         onClick={(e: any) => {
           this.model.clickOutside(e);
+        }}
+        onBlur={(e: any) => {
+          this.model.blur(e);
         }}
         onKeyDown={this.handleKeydown}
       >
@@ -174,7 +186,9 @@ export class PopupDropdownContainer extends PopupContainer {
 
   protected renderHeaderPopup(popupModel: PopupBaseViewModel): React.JSX.Element | null {
     const popupDropdownModel = popupModel as PopupDropdownViewModel;
-    if (!popupDropdownModel) return null;
+    if (!popupDropdownModel || !popupDropdownModel.showHeader) return null;
+    // An overlay's header is its close button, not the pointer.
+    if (popupDropdownModel.isOverlay) return super.renderHeaderPopup(popupModel);
 
     return (
       <span

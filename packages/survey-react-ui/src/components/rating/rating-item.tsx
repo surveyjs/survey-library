@@ -1,8 +1,8 @@
-import React from "react";
+import * as React from "react";
 import { Base, QuestionRatingModel, RenderedRatingItem } from "survey-core";
 import { ReactElementFactory } from "../../element-factory";
 import { SurveyElementBase } from "../../reactquestion_element";
-import { attachKey2click } from "../../reactSurvey";
+import { attachKey2click } from "../../attach-key2click";
 import { SvgIcon } from "../svg-icon/svg-icon";
 
 export interface IRatingItemProps {
@@ -34,10 +34,13 @@ export class RatingItemBase extends SurveyElementBase<IRatingItemProps, any> {
   }
 }
 export class RatingItem extends RatingItemBase {
-  render(): React.JSX.Element | null {
+  protected renderElement(): React.JSX.Element | null {
     var itemText = this.renderLocString(this.item.locText);
     return (
-      <label onMouseDown={this.handleOnMouseDown} className={this.question.getItemClassByText(this.item.itemValue, this.item.text)}>
+      <label
+        className={this.item.className}
+        onMouseDown={this.handleOnMouseDown}
+      >
         <input
           type="radio"
           className="sv-visuallyhidden"
@@ -49,17 +52,11 @@ export class RatingItem extends RatingItemBase {
           checked={this.question.value == this.item.value}
           onClick={this.props.handleOnClick}
           onChange={() => { }}
-          aria-required={this.question.ariaRequired}
           aria-label={this.question.ariaLabel}
-          aria-invalid={this.question.ariaInvalid}
-          aria-errormessage={this.question.ariaErrormessage}
         />
         <span className={this.question.cssClasses.itemText} data-text={this.item.text}>{itemText}</span>
       </label>
     );
-  }
-  componentDidMount() {
-    super.componentDidMount();
   }
 }
 

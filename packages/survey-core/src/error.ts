@@ -1,6 +1,5 @@
-import { getLocaleString } from "./surveyStrings";
 import { SurveyError } from "./survey-error";
-import { ISurveyErrorOwner } from "./base-interfaces";
+import { ISurveyErrorOwner, DataIssueType } from "./base-interfaces";
 
 export class AnswerRequiredError extends SurveyError {
   constructor(
@@ -53,10 +52,11 @@ export class ExceedSizeError extends SurveyError {
     return "exceedsize";
   }
   public getDefaultText(): string {
-    return (<any>getLocaleString("exceedMaxSize"))["format"](this.getTextSize());
+    return (<any>this.getLocalizationString("exceedMaxSize"))["format"](this.getTextSize());
   }
   private getTextSize() {
-    var sizes = ["Bytes", "KB", "MB", "GB", "TB"];
+    const locSizes = this.getLocalizationString("fileSizeUnits") || "Bytes, KB, MB, GB, TB";
+    var sizes = locSizes.split(", ");
     var fixed = [0, 0, 2, 3, 3];
     if (this.maxSize === 0) {
       return "0 Byte";
@@ -64,6 +64,18 @@ export class ExceedSizeError extends SurveyError {
     var i = Math.floor(Math.log(this.maxSize) / Math.log(1024));
     var value = this.maxSize / Math.pow(1024, i);
     return value.toFixed(fixed[i]) + " " + sizes[i];
+  }
+}
+export class ExceedFilesCountError extends SurveyError {
+  constructor(private maxFiles: number, errorOwner: ISurveyErrorOwner = null) {
+    super(null, errorOwner);
+    this.locText.text = this.getText();
+  }
+  public getErrorType(): string {
+    return "exceedfilescount";
+  }
+  public getDefaultText(): string {
+    return (<any>this.getLocalizationString("exceedMaxFiles"))["format"](this.maxFiles);
   }
 }
 export class WebRequestError extends SurveyError {
@@ -102,6 +114,26 @@ export class OtherEmptyError extends SurveyError {
   }
   protected getDefaultText(): string {
     return this.getLocalizationString("otherRequiredError");
+  }
+}
+export class IncorrectValueError extends SurveyError {
+  // validate() does not raise this error: SurveyModel.setData() reports data issues and
+  // clearIncorrectValues() removes them. It is here for a consumer that turns an IDataIssue into a
+  // question error: check is the issue type, never "expressionResultMismatch", which is a diagnostic
+  // about the loading and not about the value; keys lists the unknown properties, for
+  // "unknownProperty" only, in the form the consumer chooses; the default text joins them with ", ".
+  constructor(public text: string = null, errorOwner: ISurveyErrorOwner = null,
+    public check: DataIssueType = "invalidValueType", public keys: Array<string> = []) {
+    super(text, errorOwner);
+  }
+  public getErrorType(): string {
+    return "incorrectvalue";
+  }
+  protected getDefaultText(): string {
+    if (this.check === "unknownProperty" && this.keys.length > 0) {
+      return (<any>this.getLocalizationString("incorrectValueUnknownKeysError"))["format"](this.keys.join(", "));
+    }
+    return this.getLocalizationString("incorrectValueError");
   }
 }
 export class UploadingFileError extends SurveyError {
@@ -148,7 +180,7 @@ export class MinRowCountError extends SurveyError {
     return "minrowcounterror";
   }
   protected getDefaultText(): string {
-    return (<any>getLocaleString("minRowCountError"))["format"](this.minRowCount);
+    return (<any>this.getLocalizationString("minRowCountError"))["format"](this.minRowCount);
   }
 }
 export class KeyDuplicationError extends SurveyError {
@@ -160,6 +192,20 @@ export class KeyDuplicationError extends SurveyError {
   }
   protected getDefaultText(): string {
     return this.getLocalizationString("keyDuplicationError");
+  }
+}
+export class PatternIncompleteError extends SurveyError {
+  constructor(
+    public text: string = null,
+    errorOwner: ISurveyErrorOwner = null
+  ) {
+    super(text, errorOwner);
+  }
+  public getErrorType(): string {
+    return "patternincompleteerror";
+  }
+  protected getDefaultText(): string {
+    return this.getLocalizationString("incompletePatternError");
   }
 }
 export class CustomError extends SurveyError {

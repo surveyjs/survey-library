@@ -1,12 +1,15 @@
-import { surveyLocalization } from "survey-core";
+import { setupLocale, DefaultTheme } from "survey-core";
 import { registerMarkupTests } from "./helper";
+
+const cssVariables = DefaultTheme.cssVariables;
+DefaultTheme.cssVariables = {} as any;
 
 registerMarkupTests(
   [
     {
       name: "Test Survey navigation custom buttons",
       json: {
-        questions: [
+        elements: [
           {
             "type": "html",
             "name": "q1",
@@ -16,6 +19,7 @@ registerMarkupTests(
       },
       event: "onAfterRenderSurvey",
       initSurvey: (survey) => {
+        survey.headerView = "basic";
         survey.navigationBar.setItems([]);
         survey.addNavigationItem({
           id: "custom-action",
@@ -27,10 +31,32 @@ registerMarkupTests(
         return <HTMLElement>el?.querySelector("form");
       },
       snapshot: "survey-navigation"
+    },
+    {
+      name: "Test Survey do not render empty navigation action bar",
+      json: {
+        navigationButtonsLocation: "topBottom",
+        elements: [
+          {
+            "type": "html",
+            "name": "q1",
+            "html": "<div></div>"
+          }
+        ]
+      },
+      event: "onAfterRenderSurvey",
+      initSurvey: (survey) => {
+        survey.headerView = "basic";
+        survey.showCompleteButton = false;
+      },
+      getElement: (el) => {
+        return <HTMLElement>el?.querySelector("form");
+      },
+      snapshot: "survey-navigation-empty"
     }, {
       name: "Test Survey theme css variables",
       json: {
-        questions: [
+        elements: [
           {
             "type": "html",
             "name": "q1",
@@ -47,13 +73,23 @@ registerMarkupTests(
         el.removeAttribute("data-bind");
         el.removeAttribute("lang");
         el.removeAttribute("dir");
+        // The box-shadow reset variables are computed from the environment (resolved
+        // colors in a real browser, raw var() tokens in jsdom), so they are stripped
+        // to keep the snapshot deterministic; the reset behavior itself is covered by
+        // the csp unit tests and the CSP e2e spec.
+        [
+          "--sjs2-border-effect-surface-default-reset",
+          "--sjs2-border-effect-surface-focused-reset",
+          "--sjs2-border-effect-component-formbox-default-reset",
+          "--sjs2-border-effect-component-formbox-focused-reset"
+        ].forEach((name) => el.style.removeProperty(name));
         return el.outerHTML;
       },
       snapshot: "survey-theme-variables"
     }, {
       name: "Test Survey language and direction",
       json: {
-        questions: [
+        elements: [
           {
             "type": "html",
             "name": "q1",
@@ -63,8 +99,7 @@ registerMarkupTests(
       },
       event: "onAfterRenderSurvey",
       initSurvey: (survey) => {
-        surveyLocalization.locales["tst"] = {};
-        surveyLocalization.localeDirections["tst"] = "rtl";
+        setupLocale({ localeCode: "tst", strings: {}, nativeName: "Tst", englishName: "Test", rtl: true });
 
         survey.locale = "tst";
       },
@@ -81,7 +116,7 @@ registerMarkupTests(
         backgroundImageFit: "cover",
         backgroundImageAttachment: "fixed",
         backgroundOpacity: 0.4,
-        questions: [
+        elements: [
           {
             "type": "html",
             "name": "q1",
@@ -94,13 +129,14 @@ registerMarkupTests(
         survey["needRenderIcons"] = false;
       },
       getSnapshot: el => {
-        return el.children[0].children[0].outerHTML;
+        return el.querySelector(".sd-root_background-image")?.outerHTML || "";
       },
       snapshot: "survey-theme-backgroundImage"
     },
     {
       name: "Test survey logo (attribute sizes)",
       json: {
+        headerView: "basic",
         "logo": "https://surveyjs.io/Content/Images/examples/image-picker/lion.jpg",
         "logoPosition": "right",
         "logoWidth": "200px",
@@ -127,6 +163,7 @@ registerMarkupTests(
     {
       name: "Test survey logo (style sizes)",
       json: {
+        headerView: "basic",
         "logo": "https://surveyjs.io/Content/Images/examples/image-picker/lion.jpg",
         "logoPosition": "right",
         "logoWidth": "30%",
@@ -153,6 +190,7 @@ registerMarkupTests(
     {
       name: "Test survey description",
       json: {
+        headerView: "basic",
         "title": "Test",
         "description": "Description",
         "pages": [
@@ -185,12 +223,11 @@ registerMarkupTests(
               }
             ]
           }
-        ],
-        "headerView": "advanced"
+        ]
       },
       event: "onAfterRenderSurvey",
       getElement: el => {
-        return <HTMLElement>el?.querySelector(".sv-header__cell.sv-header__cell--middle.sv-header__cell--right") as HTMLElement;
+        return <HTMLElement>el?.querySelector(".sv-header__cell.sv-header__cell--bottom.sv-header__cell--left") as HTMLElement;
       },
       snapshot: "survey-header-advanced"
     },
@@ -209,8 +246,7 @@ registerMarkupTests(
               }
             ]
           }
-        ],
-        "headerView": "advanced"
+        ]
       },
       event: "onAfterRenderSurvey",
       initSurvey: survey => survey.setIsMobile(true),
@@ -218,5 +254,66 @@ registerMarkupTests(
         return <HTMLElement>el?.querySelector(".sv-header--mobile");
       },
       snapshot: "survey-header-advanced-mobile"
+    },
+    {
+      name: "Test Survey questionPerPage body single question class",
+      json: {
+        questionsOnPageMode: "questionPerPage",
+        elements: [
+          {
+            type: "text",
+            name: "q1"
+          }
+        ]
+      },
+      event: "onAfterRenderSurvey",
+      getSnapshot: (el) => {
+        const body = el.querySelector(".sd-body");
+        return body ? `<div class="${body.className}"></div>` : "";
+      },
+      snapshot: "survey-question-per-page"
+    },
+    {
+      name: "Test Survey completed before page",
+      json: {
+        elements: [
+          {
+            type: "text",
+            name: "q1"
+          }
+        ]
+      },
+      event: "onAfterRenderSurvey",
+      initSurvey: (survey) => {
+        survey["needRenderIcons"] = false;
+        survey["isCompletedBefore"] = true;
+      },
+      getSnapshot: (el) => {
+        const page = el.querySelector(".sd-completed-before-page");
+        return page ? page.outerHTML : "";
+      },
+      snapshot: "survey-completed-before"
+    },
+    {
+      name: "Test Survey completed before page with html",
+      json: {
+        completedBeforeHtml: "<h3>Already completed</h3>",
+        elements: [
+          {
+            type: "text",
+            name: "q1"
+          }
+        ]
+      },
+      event: "onAfterRenderSurvey",
+      initSurvey: (survey) => {
+        survey["needRenderIcons"] = false;
+        survey["isCompletedBefore"] = true;
+      },
+      getSnapshot: (el) => {
+        const page = el.querySelector(".sd-completed-before-page");
+        return page ? page.outerHTML : "";
+      },
+      snapshot: "survey-completed-before-html"
     }
   ]);

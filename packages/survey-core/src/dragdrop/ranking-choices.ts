@@ -1,7 +1,7 @@
 import { ItemValue } from "../itemvalue";
 import { DragDropChoices } from "./choices";
-import { CssClassBuilder } from "../utils/cssClassBuilder";
-import { IsMobile } from "../utils/devices";
+import { toCssClasses } from "../utils/cssClassBuilder";
+import { IsMobile, IsTouch } from "../utils/devices";
 import { DomDocumentHelper } from "../global_variables_utils";
 import { QuestionRankingModel } from "../question_ranking";
 export class DragDropRankingChoices extends DragDropChoices {
@@ -15,7 +15,7 @@ export class DragDropRankingChoices extends DragDropChoices {
     event: PointerEvent
   ): HTMLElement {
     const draggedElementShortcut: any = DomDocumentHelper.createElement("div");
-    if(!draggedElementShortcut) return;
+    if (!draggedElementShortcut) return;
 
     draggedElementShortcut.className = this.shortcutClass + " sv-ranking-shortcut";
 
@@ -24,8 +24,13 @@ export class DragDropRankingChoices extends DragDropChoices {
     draggedElementShortcut.appendChild(clone);
 
     const rect = draggedElementNode.getBoundingClientRect();
+    const isRTL = DomDocumentHelper.isRtlDirection(this.survey.rootElement);
 
-    draggedElementShortcut.style.left = rect.x;
+    if (isRTL) {
+      draggedElementShortcut.style.right = rect.right;
+    } else {
+      draggedElementShortcut.style.left = rect.x;
+    }
     draggedElementShortcut.style.top = rect.y;
     this.domAdapter.rootElement.append(draggedElementShortcut);
     const shortcutHeight = draggedElementShortcut.offsetHeight;
@@ -47,10 +52,7 @@ export class DragDropRankingChoices extends DragDropChoices {
   }
 
   private get shortcutClass(): string {
-    return new CssClassBuilder()
-      .append(this.parentElement.cssClasses.root)
-      .append(this.parentElement.cssClasses.rootMobileMod, IsMobile)
-      .toString();
+    return toCssClasses(this.parentElement.cssClasses.root, IsMobile && this.parentElement.cssClasses.rootMobileMod);
   }
 
   protected getDropTargetByDataAttributeValue(dataAttributeValue: string): ItemValue {
@@ -82,7 +84,7 @@ export class DragDropRankingChoices extends DragDropChoices {
     return true;
   }
   protected calculateIsBottom(clientY: number, dropTargetNode?: HTMLElement): boolean {
-    if(this.dropTarget instanceof ItemValue && this.draggedElement !== this.dropTarget) {
+    if (this.dropTarget instanceof ItemValue && this.draggedElement !== this.dropTarget) {
       return super.calculateIsBottom(clientY, dropTargetNode);
     }
     return false;
@@ -95,18 +97,18 @@ export class DragDropRankingChoices extends DragDropChoices {
   public getIndices(model: any, fromChoicesArray: Array<ItemValue>, toChoicesArray: Array<ItemValue>) {
     let fromIndex = fromChoicesArray.indexOf(this.draggedElement);
     let toIndex = toChoicesArray.indexOf(this.dropTarget);
-    if(fromIndex < 0 && !!this.draggedElement) {
+    if (fromIndex < 0 && !!this.draggedElement) {
       this.draggedElement = ItemValue.getItemByValue(fromChoicesArray, this.draggedElement.value) || this.draggedElement;
       fromIndex = fromChoicesArray.indexOf(this.draggedElement);
     }
     if (toIndex === -1) {
       const length = model.value.length;
       toIndex = length;
-    } else if(fromChoicesArray == toChoicesArray) {
-      if(!this.isBottom && fromIndex < toIndex) toIndex--;
-      if(this.isBottom && fromIndex > toIndex) toIndex ++;
-    } else if(fromChoicesArray != toChoicesArray) {
-      if(this.isBottom) toIndex++;
+    } else if (fromChoicesArray == toChoicesArray) {
+      if (!this.isBottom && fromIndex < toIndex) toIndex--;
+      if (this.isBottom && fromIndex > toIndex) toIndex ++;
+    } else if (fromChoicesArray != toChoicesArray) {
+      if (this.isBottom) toIndex++;
     }
 
     return { fromIndex, toIndex };
@@ -118,7 +120,7 @@ export class DragDropRankingChoices extends DragDropChoices {
   }
 
   public reorderRankedItem = (questionModel: QuestionRankingModel, fromIndex: number, toIndex: number): void => {
-    if(fromIndex == toIndex) return;
+    if (fromIndex == toIndex) return;
     const rankingChoices = questionModel.rankingChoices;
     const item = rankingChoices[fromIndex];
     questionModel.isValueSetByUser = true;
@@ -127,10 +129,10 @@ export class DragDropRankingChoices extends DragDropChoices {
     rankingChoices.splice(toIndex, 0, item);
 
     this.updateDraggedElementShortcut(toIndex + 1);
-  }
+  };
 
   protected updateDraggedElementShortcut(newIndex: number) {
-    if(this.domAdapter?.draggedElementShortcut) {
+    if (this.domAdapter?.draggedElementShortcut) {
       const newIndexText = newIndex !== null ? newIndex + "" : "";
       // TODO should avoid direct DOM manipulation, do through the frameworks instead
       const indexNode: HTMLElement = this.domAdapter.draggedElementShortcut.querySelector(
@@ -153,6 +155,10 @@ export class DragDropRankingChoices extends DragDropChoices {
 
     const node = this.domAdapter.draggedElementShortcut.querySelector<HTMLElement>(".sv-ranking-item");
     node.style.cursor = "not-allowed";
+
+    if (IsTouch) {
+      this.parentElement.updateRankingChoices(true);
+    }
   };
 
   protected doDrop(): any {
@@ -161,7 +167,7 @@ export class DragDropRankingChoices extends DragDropChoices {
   }
 
   public clear(): void {
-    if(!!this.parentElement) {
+    if (!!this.parentElement) {
       this.parentElement.dropTargetNodeMove = null;
       this.parentElement.updateRankingChoices(true);
     }

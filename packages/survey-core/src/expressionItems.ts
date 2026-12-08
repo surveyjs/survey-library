@@ -1,12 +1,10 @@
 import { Serializer } from "./jsonobject";
+import { property } from "./decorators";
 import { Base } from "./base";
 import { ISurvey } from "./base-interfaces";
 import { ILocalizableOwner, LocalizableString } from "./localizablestring";
-import { ConditionRunner } from "./conditions";
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
 
-/**
- * Base class for HtmlConditionItem and UrlConditionItem classes.
- */
 export class ExpressionItem extends Base implements ILocalizableOwner {
   public locOwner: ILocalizableOwner;
   constructor(expression: string = null) {
@@ -16,27 +14,28 @@ export class ExpressionItem extends Base implements ILocalizableOwner {
   public getType(): string {
     return "expressionitem";
   }
-  public runCondition(values: any, properties: any): boolean {
-    if (!this.expression) return false;
-    return new ConditionRunner(this.expression).run(values, properties);
+  public getOwner() {
+    return this.locOwner;
+  }
+  public runCondition(properties: any): boolean {
+    let res = false;
+    this.runExpressionByProperty("expression", properties, (val: any) => {
+      res = val === true;
+    });
+    return res;
   }
   /**
    * The expression property. If this expression returns true, then survey will use html property to show on complete page.
    */
-  public get expression(): string {
-    return this.getPropertyValue("expression", "");
-  }
-  public set expression(val: string) {
-    this.setPropertyValue("expression", val);
-  }
+  @property({ returnValue: "" }) expression: string;
   get locHtml(): LocalizableString {
     return this.getLocalizableString("html");
   }
   public getLocale(): string {
     return !!this.locOwner ? this.locOwner.getLocale() : "";
   }
-  public getMarkdownHtml(text: string, name: string): string {
-    return !!this.locOwner ? this.locOwner.getMarkdownHtml(text, name) : undefined;
+  public getMarkdownHtml(text: string, name: string, item?: any): string {
+    return !!this.locOwner ? this.locOwner.getMarkdownHtml(text, name, item) : undefined;
   }
   public getRenderer(name: string): string {
     return !!this.locOwner ? this.locOwner.getRenderer(name) : null;
@@ -50,19 +49,22 @@ export class ExpressionItem extends Base implements ILocalizableOwner {
   public getSurvey(isLive: boolean = false): ISurvey {
     return <ISurvey>this.locOwner;
   }
+  // Whether the expression's result can differ after a value change with these changed names
+  public isExpressionChanged(changes: ChangedKeys): boolean {
+    const runner = this.getExpressionByProperty("expression");
+    if (!runner) return false;
+    if (changes.isUnknown || runner.hasFunction(true)) return true;
+    const vars = runner.getVariables();
+    return vars.length > 0 && changes.isAnyChanged(vars, true, runner.getVariablesInfo());
+  }
 }
 
-/**
- * A class that contains expression and html propeties. It uses in survey.completedHtmlOnCondition array.
- * If the expression returns true then html of this item uses instead of survey.completedHtml property
- * @see SurveyModel.completedHtmlOnCondition
- * @see SurveyModel.completedHtml
- */
 export class HtmlConditionItem extends ExpressionItem {
   constructor(expression: string = null, html: string = null) {
     super(expression);
-    this.createLocalizableString("html", this);
-    this.html = html;
+    if (html) {
+      this.html = html;
+    }
   }
   public getType(): string {
     return "htmlconditionitem";
@@ -71,27 +73,15 @@ export class HtmlConditionItem extends ExpressionItem {
    * The html that shows on completed ('Thank you') page. The expression should return true
    * @see expression
    */
-  public get html(): string {
-    return this.getLocalizableStringText("html");
-  }
-  public set html(value: string) {
-    this.setLocalizableStringText("html", value);
-  }
-  get locHtml(): LocalizableString {
-    return this.getLocalizableString("html");
-  }
+  @property({ localizable: { markdown: true } }) html: string;
 }
 
-/**
- * A class that contains expression and url propeties. It uses in survey.navigateToUrlOnCondition array.
- * If the expression returns true then url of this item uses instead of survey.navigateToUrl property
- * @see SurveyModel.navigateToUrl
- */
 export class UrlConditionItem extends ExpressionItem {
   constructor(expression: string = null, url: string = null) {
     super(expression);
-    this.createLocalizableString("url", this);
-    this.url = url;
+    if (url) {
+      this.url = url;
+    }
   }
   public getType(): string {
     return "urlconditionitem";
@@ -100,15 +90,7 @@ export class UrlConditionItem extends ExpressionItem {
    * The url that survey navigates to on completing the survey. The expression should return true
    * @see expression
    */
-  public get url(): string {
-    return this.getLocalizableStringText("url");
-  }
-  public set url(value: string) {
-    this.setLocalizableStringText("url", value);
-  }
-  get locUrl(): LocalizableString {
-    return this.getLocalizableString("url");
-  }
+  @property({ localizable: true }) url: string;
 }
 
 Serializer.addClass(

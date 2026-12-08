@@ -1,11 +1,9 @@
-import { Base, EventBase } from "./base";
-import { property } from "./jsonobject";
+import { Base } from "./base";
+import { EventBase } from "./event";
+import { property } from "./decorators";
 
 class SurveyTaskModel {
-  private timestamp: Date;
-  constructor(public type: string) {
-    this.timestamp = new Date();
-  }
+  constructor(public type: string) {}
 }
 
 export class SurveyTaskManagerModel extends Base {
@@ -27,7 +25,7 @@ export class SurveyTaskManagerModel extends Base {
   }
 
   public waitAndExecute(action: any): void {
-    if(!this.hasActiveTasks) {
+    if (!this.hasActiveTasks) {
       action();
       return;
     }
@@ -39,7 +37,7 @@ export class SurveyTaskManagerModel extends Base {
     if (index > -1) {
       this.taskList.splice(index, 1);
     }
-    if(this.hasActiveTasks && this.taskList.length == 0) {
+    if (this.hasActiveTasks && this.taskList.length == 0) {
       this.hasActiveTasks = false;
       this.onAllTasksCompleted.fire(this, {});
     }

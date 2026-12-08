@@ -1,333 +1,563 @@
 @use "../variables.scss" as *;
+@use "../typography-mixins.scss" as *;
 
-.sd-progress-buttons__image-button-left {
-  display: none;
+@mixin button-hover {
+  background-color: var(--sjs2-color-bg-basic-secondary-dim);
+
+  .sd-progress-buttons__dot {
+    width: var(--sjs2-size-x125);
+    height: var(--sjs2-size-x125);
+    background-color: var(--sjs2-color-fg-basic-secondary);
+  }
 }
 
-.sd-progress-buttons__image-button-right {
-  display: none;
+@mixin button-current {
+  border: 2px solid var(--sjs2-color-border-brand-primary);
+  background-color: var(--sjs2-color-bg-basic-primary);
+
+  .sd-progress-buttons__dot {
+    width: var(--sjs2-size-x125);
+    height: var(--sjs2-size-x125);
+    background-color: var(--sjs2-color-fg-brand-primary);
+  }
 }
 
-.sd-progress-buttons__image-button--hidden {
-  visibility: hidden;
+@mixin button-hover-passed {
+  background-color: var(--sjs2-color-bg-brand-primary-dim);
+  border-color: var(--sjs2-color-bg-brand-primary-dim);
 }
 
-.sd-progress-buttons__page-description {
-  display: none;
+@mixin button-current-passed {
+  background-color: var(--sjs2-color-bg-basic-primary);
+  border: 2px solid var(--sjs2-color-border-brand-primary);
+
+  .sd-progress-buttons__check-icon {
+    use {
+      fill: var(--sjs2-color-fg-brand-primary);
+    }
+  }
 }
 
 .sd-progress-buttons {
-  padding: calcSize(4) calcSize(5) calcSize(2) calcSize(5);
-  display: flex;
-  flex-direction: column;
+  padding: var(--sjs2-spacing-x300) var(--sjs2-spacing-x500);
+}
+
+.sd-progress-buttons--bottom {
+  padding-top: 0;
 }
 
 .sd-progress-buttons__list-container {
-  display: flex;
-  overflow: hidden;
-  margin: 0 calcSize(-0.75);
-}
-
-.sd-progress-buttons__connector {
-  display: none;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 10px;
 }
 
 .sd-progress-buttons__list {
-  display: inline-flex;
-  flex-direction: row;
-  flex-grow: 1;
-  margin: 0 auto;
+  --sd-progress-buttons-marker-size: var(--sjs2-size-x300);
+  --sd-progress-buttons-gap: var(--sjs2-size-x100);
+  --sd-progress-buttons-edge-title-max-width: 100%;
+
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
   padding: 0;
+  margin: 0;
+}
 
-  li {
-    display: flex;
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    position: relative;
-    flex-wrap: nowrap;
-    text-align: center;
-    flex-direction: column;
-    cursor: pointer;
+.sd-progress-buttons__list li {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: center;
+  // wider minimum per step so the row starts scrolling before the labels of adjacent
+  // steps run into each other (keeps a gap between the texts on a narrow screen)
+  min-width: var(--sjs2-size-x1200);
 
-    &:not(:first-child)>.sd-progress-buttons__connector {
-      display: block;
-      content: "";
-      height: calcSize(0.25);
-      background-color: $foreground-dim-light;
-      opacity: 0.5;
-      position: absolute;
-      bottom: calcSize(1.125);
-      // right: 50%;
-      right: calc(50% + 10px);
-      width: calc(100% - 20px);
-      pointer-events: none;
-    }
+  &::before,
+  &::after {
+    content: "";
+    display: none;
+    position: absolute;
+    /*
+      var(--sd-progress-buttons-marker-size) / 2 = top half (radius) of the button
+    */
+    bottom: calc(var(--sd-progress-buttons-marker-size) / 2);
+    height: var(--sjs2-border-width-x100);
+    background-color: var(--sjs2-color-border-basic-secondary);
+    transition: background-color var(--sjs-transition-duration, 100ms);
+  }
 
-    .sd-progress-buttons__button {
-      position: relative;
-      display: flex;
-      content: attr(data-page-number);
-      width: calcSize(0);
-      height: calcSize(0);
-      margin: calcSize(0.75);
-      border: calcSize(0.5) solid transparent;
-      border-radius: 50%;
-      align-self: center;
-      z-index: 1;
-      font-size: calcFontSize(0.75);
-      font-weight: 600;
-      line-height: calcLineHeight(1);
-      justify-content: center;
-      color: $background-dim;
-      box-sizing: content-box;
+  // Only intermediate steps carry connectors: every one of them draws the segment to its
+  // left, and the last of them also draws the segment that reaches the trailing edge step.
+  &:not(:first-child):not(:last-child)::after {
+    display: block;
+    /*
+      50% = center of the button
+      marker / 2 = left half (radius) of the button
+      gap = gap
+    */
+    right: calc(50% + var(--sd-progress-buttons-marker-size) / 2 + var(--sd-progress-buttons-gap));
+    /*
+      100% = distance from the center of the current button to the center of the previous button
+      marker = half (radius) of the current button + half (radius) of the previous button
+      gap * 2 = two gaps (left and right)
+    */
+    width: calc(100% - var(--sd-progress-buttons-marker-size) - var(--sd-progress-buttons-gap) * 2);
+  }
 
-      .sd-progress-buttons__button-background {
-        position: absolute;
-        width: calcSize(2.5);
-        height: calcSize(2);
-        top: calcSize(-0.5);
-        left: calcSize(-1.25);
-        // background-color: $background-dim;
-        z-index: -2;
-        // border: calcSize(0.5) solid $background-dim;
-        // border-radius: 50%;
-      }
+  &:nth-last-child(2):not(:first-child)::before {
+    display: block;
+    left: calc(50% + var(--sd-progress-buttons-marker-size) / 2 + var(--sd-progress-buttons-gap));
+    width: calc(100% - var(--sd-progress-buttons-marker-size) - var(--sd-progress-buttons-gap) * 2);
+  }
+}
 
-      .sd-progress-buttons__button-content {
-        position: absolute;
-        width: 100%;
-        height: 100%;
-        top: calcSize(-0.5);
-        left: calcSize(-0.5);
-        background-color: $foreground-dim-light;
-        opacity: 0.5;
-        z-index: -1;
-        border: calcSize(0.5) solid transparent;
-        border-radius: 50%;
-        box-sizing: content-box;
-      }
+.sd-progress-buttons__list li {
+  &.sd-progress-buttons__list-element--passed,
+  &.sd-progress-buttons__list-element--current {
+    &::after {
+      background-color: var(--sjs2-color-border-brand-primary);
     }
   }
 
-  li:hover .sd-progress-buttons__button {
-    color: $primary;
-    padding: calcSize(0.5);
-    margin: calcSize(0.25);
-    border: calcSize(0.5) solid $primary;
-    background-color: $primary-foreground;
-
-    .sd-progress-buttons__button-background {
-      left: calcSize(-0.75);
-    }
-
-    .sd-progress-buttons__button-content {
-      top: calcSize(-0.75);
-      left: calcSize(-0.75);
-      border: calcSize(0.75) solid $primary;
-      background-color: $primary-foreground;
-      opacity: 1;
+  &:not(.sd-progress-buttons__list-element--passed) + li {
+    &::after {
+      background-color: var(--sjs2-color-border-basic-secondary);
     }
   }
 
-  .sd-progress-buttons__list-element--passed {
-    &:not(:first-child)>.sd-progress-buttons__connector {
-      background-color: $primary;
-      opacity: 1;
-    }
+  // the trailing segment belongs to the step it leads to, so it follows the last step's state
+  &:nth-last-child(2):has(+ .sd-progress-buttons__list-element--passed)::before,
+  &:nth-last-child(2):has(+ .sd-progress-buttons__list-element--current)::before {
+    background-color: var(--sjs2-color-border-brand-primary);
+  }
 
-    .sd-progress-buttons__button {
-      background-color: $primary;
+  &:nth-last-child(2):not(.sd-progress-buttons__list-element--passed)::before {
+    background-color: var(--sjs2-color-border-basic-secondary);
+  }
+}
 
-      .sd-progress-buttons__button-content {
-        background-color: $primary;
-        opacity: 1;
-      }
+// An edge step holds its marker against the edge instead of centering it, so it needs half
+// a column plus half a marker for the distance between every pair of markers — and therefore
+// every connector between them — to come out the same.
+.sd-progress-buttons__list li {
+  &:first-child,
+  &:last-child {
+    flex: 0.5 0.5 calc(var(--sd-progress-buttons-marker-size) / 2);
+    width: auto;
+    min-width: calc(var(--sjs2-size-x1200) / 2 + var(--sd-progress-buttons-marker-size) / 2);
+
+    .sd-progress-buttons__page-title,
+    .sd-progress-buttons__page-description {
+      max-width: var(--sd-progress-buttons-edge-title-max-width);
     }
   }
 
-  .sd-progress-buttons__list-element--current {
-    &:not(:first-child)>.sd-progress-buttons__connector {
-      background-color: $primary;
-      opacity: 1;
+  &:first-child {
+    align-items: flex-start;
+
+    .sd-progress-buttons__page-title,
+    .sd-progress-buttons__page-description {
+      text-align: start;
     }
+  }
 
-    .sd-progress-buttons__button {
-      border: calcSize(0.5) solid $primary;
-      background-color: $primary-foreground;
-      color: $primary;
-      padding: calcSize(0.5);
-      margin: calcSize(0.25);
+  &:last-child {
+    align-items: flex-end;
 
-      .sd-progress-buttons__button-background {
-        left: calcSize(-0.75);
-      }
-
-      .sd-progress-buttons__button-content {
-        border: calcSize(0.5) solid $primary;
-        background-color: $primary-foreground;
-        opacity: 1;
-      }
+    .sd-progress-buttons__page-title,
+    .sd-progress-buttons__page-description {
+      text-align: end;
     }
+  }
+
+}
+
+// A two-step survey has no intermediate step to carry a connector, and neither edge step can
+// reach across the other one, so the list itself draws the single segment between the markers.
+.sd-progress-buttons__list:has(li:nth-child(2):last-child) {
+  &::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--sd-progress-buttons-marker-size) + var(--sd-progress-buttons-gap));
+    right: calc(var(--sd-progress-buttons-marker-size) + var(--sd-progress-buttons-gap));
+    bottom: calc(var(--sd-progress-buttons-marker-size) / 2);
+    height: var(--sjs2-border-width-x100);
+    background-color: var(--sjs2-color-border-basic-secondary);
+    transition: background-color var(--sjs-transition-duration, 100ms);
+  }
+
+  &:has(li:first-child.sd-progress-buttons__list-element--passed) {
+    &:has(li:last-child.sd-progress-buttons__list-element--passed)::after,
+    &:has(li:last-child.sd-progress-buttons__list-element--current)::after {
+      background-color: var(--sjs2-color-border-brand-primary);
+    }
+  }
+}
+
+.sd-progress-buttons__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  content: attr(data-page-number);
+  @include sjs2--typography--default-strong;
+  color: var(--sjs2-color-fg-basic-tertiary);
+  border-radius: var(--sjs2-radius-component-stepper-item);
+  width: var(--sjs2-size-x300);
+  height: var(--sjs2-size-x300);
+  box-sizing: border-box;
+  background-color: var(--sjs2-color-bg-basic-secondary);
+  border: 1px solid var(--sjs2-color-border-basic-secondary);
+  padding: 0;
+  margin: 0;
+  margin-top: var(--sjs2-spacing-x150);
+  cursor: pointer;
+  transition:
+    background-color var(--sjs-transition-duration, 100ms),
+    border-color var(--sjs-transition-duration, 100ms),
+    color var(--sjs-transition-duration, 100ms),
+    box-shadow $transition-duration;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--sjs2-border-effect-a11y);
+  }
+
+  &:hover {
+    @include button-hover;
+  }
+
+  &:has(+ .sd-progress-buttons__page-title:hover) {
+    @include button-hover;
+  }
+}
+
+.sd-progress-buttons__page-title,
+.sd-progress-buttons__page-description {
+  cursor: pointer;
+  // keep a gap between the labels of adjacent steps: the label never fills the whole column
+  max-width: calc(100% - var(--sjs2-size-x400));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-sizing: border-box;
+  color: var(--sjs2-color-fg-basic-primary);
+  text-align: center;
+
+  &:hover ~ .sd-progress-buttons__button {
+    @include button-hover;
   }
 }
 
 .sd-progress-buttons__page-title {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: calcFontSize(0.75);
-  font-weight: 600;
-  line-height: calcLineHeight(1);
-  flex-grow: 1;
-  text-align: center;
-  padding: 0 calcSize(2);
-  margin-bottom: calcSize(2);
+  @include sjs2--typography--small-strong;
 }
 
-.sd-progress-buttons__header {
-  .sd-progress-buttons__page-title {
-    margin-bottom: calcSize(1);
+.sd-progress-buttons__page-description {
+  @include sjs2--typography--small;
+  margin-top: var(--sjs2-spacing-x050);
+}
+
+.sd-progress-buttons__dot {
+  width: var(--sjs2-size-x100);
+  height: var(--sjs2-size-x100);
+  border-radius: var(--sjs2-radius-round);
+  background-color: var(--sjs2-color-fg-basic-tertiary);
+}
+
+.sd-progress-buttons__check-icon {
+  line-height: var(--sjs2-line-height-x200);
+  width: 1lh;
+  height: 1lh;
+
+  use {
+    fill: var(--sjs2-color-fg-brand-primary);
   }
 }
 
-.sd-progress-buttons__footer {
-  .sd-progress-buttons__page-title {
-    margin-top: calcSize(1);
-    margin-bottom: 0;
-    justify-content: flex-end;
-    padding: 0;
-    color: $foreground-dim-light;
+.sd-progress-buttons__list-element--current {
+  .sd-progress-buttons__button {
+    @include button-current;
+
+    &:hover {
+      @include button-current;
+    }
+
+    &:has(+ .sd-progress-buttons__page-title:hover) {
+      @include button-current;
+    }
+  }
+
+  .sd-progress-buttons__page-title,
+  .sd-progress-buttons__page-description {
+    &:hover ~ .sd-progress-buttons__button {
+      @include button-current;
+    }
   }
 }
 
-.sd-progress-buttons--bottom {
-  padding: calcSize(2) calcSize(5) calcSize(4) calcSize(5);
-  flex-direction: column-reverse;
+.sd-progress-buttons__list-element--passed {
+  .sd-progress-buttons__button {
+    background-color: var(--sjs2-color-bg-brand-primary);
+    border-color: var(--sjs2-color-border-brand-primary);
 
-  .sd-progress-buttons__list {
-    li {
-      flex-direction: column-reverse;
+    .sd-progress-buttons__check-icon {
+      use {
+        fill: var(--sjs2-color-fg-brand-on-primary);
+      }
+    }
 
-      &:not(:first-child)>.sd-progress-buttons__connector {
-        top: calcSize(1.125);
+    &:hover {
+      @include button-hover-passed;
+    }
+
+    &:has(+ .sd-progress-buttons__page-title:hover) {
+      @include button-hover-passed;
+    }
+  }
+
+  .sd-progress-buttons__page-title,
+  .sd-progress-buttons__page-description {
+    &:hover ~ .sd-progress-buttons__button {
+      @include button-hover-passed;
+    }
+  }
+}
+
+.sd-progress-buttons__list-element--current {
+  &.sd-progress-buttons__list-element--passed {
+    .sd-progress-buttons__button {
+      @include button-current-passed;
+
+      &:hover {
+        @include button-current-passed;
+      }
+
+      &:has(+ .sd-progress-buttons__page-title:hover) {
+        @include button-current-passed;
       }
     }
   }
 
-  .sd-progress-buttons__page-title {
-    margin-top: calcSize(2);
-    margin-bottom: 0;
-  }
-
-  .sd-progress-buttons__header {
-    .sd-progress-buttons__page-title {
-      margin-top: calcSize(1);
-      margin-bottom: 0;
-    }
-  }
-
-  .sd-progress-buttons__footer {
-    .sd-progress-buttons__page-title {
-      margin-top: 0;
-      margin-bottom: calcSize(1);
+  .sd-progress-buttons__page-title,
+  .sd-progress-buttons__page-description {
+    &:hover ~ .sd-progress-buttons__button {
+      @include button-current-passed;
     }
   }
 }
 
 .sd-progress-buttons--numbered {
-  .sd-progress-buttons__list-container {
-    margin: 0 calcSize(-1);
+  .sd-progress-buttons__list {
+    --sd-progress-buttons-marker-size: var(--sjs2-size-x400);
   }
 
-  .sd-progress-buttons__list {
-    li {
-      &:not(:first-child)>.sd-progress-buttons__connector {
-        bottom: calcSize(2.175);
-        right: calc(50% + 18px);
-        width: calc(100% - 36px);
-      }
+  .sd-progress-buttons__button {
+    width: var(--sjs2-size-x400);
+    height: var(--sjs2-size-x400);
+    padding: 0 3px 1px 2px;
+    border: 1px solid var(--sjs2-color-border-basic-secondary);
+  }
 
+  .sd-progress-buttons__list-element--current {
+    .sd-progress-buttons__button {
+      border: 2px solid var(--sjs2-color-border-brand-primary);
+      background-color: var(--sjs2-color-bg-basic-primary);
+      color: var(--sjs2-color-fg-basic-primary);
+    }
+  }
+
+  .sd-progress-buttons__list-element--passed {
+    .sd-progress-buttons__button {
+      border-color: var(--sjs2-color-border-brand-primary);
+      background-color: var(--sjs2-color-bg-brand-primary);
+      color: var(--sjs2-color-fg-brand-on-primary);
+      &:hover {
+        border-color: var(--sjs2-color-bg-brand-primary-dim);
+        background-color: var(--sjs2-color-bg-brand-primary-dim);
+      }
+    }
+  }
+
+  .sd-progress-buttons__list-element--current {
+    &.sd-progress-buttons__list-element--passed {
       .sd-progress-buttons__button {
-        width: calcSize(2);
-        height: calcSize(2);
+        color: var(--sjs2-color-fg-basic-primary);
+        border: 2px solid var(--sjs2-color-border-brand-primary);
+        background-color: var(--sjs2-color-bg-basic-primary);
 
-        .sd-progress-buttons__button-background {
-          height: calcSize(3);
-          width: calcSize(4.5);
+        &:hover {
+          border-color: var(--sjs2-color-border-brand-primary);
+          color: var(--sjs2-color-fg-basic-primary);
         }
-
-      }
-
-      &:hover .sd-progress-buttons__button {
-        padding: calcSize(0.5);
       }
     }
   }
 }
 
-.sd-progress-buttons--with-titles {
+.sd-progress-buttons--titles-bottom {
+  .sd-progress-buttons__list li {
+    flex-direction: column-reverse;
+
+    &::before,
+    &::after {
+      top: calc(var(--sd-progress-buttons-marker-size) / 2);
+      bottom: auto;
+    }
+  }
+
+  .sd-progress-buttons__list:has(li:nth-child(2):last-child)::after {
+    top: calc(var(--sd-progress-buttons-marker-size) / 2);
+    bottom: auto;
+  }
+
+  .sd-progress-buttons__button {
+    margin-top: 0;
+    margin-bottom: var(--sjs2-spacing-x150);
+  }
+
+  .sd-progress-buttons__page-description {
+    margin-top: 0;
+    margin-bottom: var(--sjs2-spacing-x050);
+  }
+
   .sd-progress-buttons__list-container {
-    margin: 0;
+    padding-top: 10px;
+    padding-bottom: 0;
   }
 }
 
-.sd-root-modern--mobile,
-.sd-progress-buttons--no-titles {
+// Inline navigation text: each step is laid out as [ marker | title over description | connector ].
+// The marker and the connector span both label rows and are centered against the label stack, so the
+// connector line sits at the vertical middle of the title/description block.
+.sd-progress-buttons--titles-inline {
+  // lay the steps out in a flex row so they stretch across the full available width
   .sd-progress-buttons__list {
-    justify-content: space-between;
-    width: 100%;
-
-    li {
-      flex-grow: 0;
-    }
+    display: flex;
+    align-items: center;
   }
-}
 
-.sd-progress-buttons--bottom.sd-progress-buttons--numbered {
-  .sd-progress-buttons__list {
-    li {
-      &:not(:first-child)>.sd-progress-buttons__connector {
-        top: calcSize(2.175);
+  .sd-progress-buttons__list li {
+    // marker column | label column (title row over description row) | connector column (fills the gap)
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: var(--sjs2-size-x100);
+    text-align: start;
+    // every step but the last grows equally; the last one is content-sized so it sits at the right edge.
+    // A definite min-width gives each step a hard floor: on a narrow screen the steps stop shrinking,
+    // the row overflows and the container (overflow-x: auto) shows a horizontal scrollbar — the label
+    // ellipsises within this floor instead of disappearing.
+    flex: 1 1 0;
+    min-width: var(--sjs2-size-x1500);
+
+    // the inline layout keeps full-width steps, so the edge sizing of the stacked layout is undone
+    &:first-child,
+    &:last-child {
+      width: auto;
+      min-width: var(--sjs2-size-x1500);
+      align-items: center;
+
+      .sd-progress-buttons__page-title,
+      .sd-progress-buttons__page-description {
+        max-width: 100%;
+        text-align: start;
       }
     }
+
+    &:first-child {
+      flex: 1 1 0;
+    }
+
+    &:last-child {
+      flex: 0 0 auto;
+      // the last step has no connector column
+      grid-template-columns: auto auto;
+    }
+
+    &::before,
+    &:nth-last-child(2)::before {
+      display: none;
+    }
+
+    // the connector: a horizontal line in the third column, vertically centered against the label stack
+    &::after,
+    &:not(:first-child):not(:last-child)::after,
+    &:nth-child(2):not(:last-child)::after,
+    &:nth-child(2):last-child::after {
+      position: static;
+      grid-column: 3;
+      grid-row: 1 / 3;
+      align-self: center;
+      width: auto;
+      height: var(--sjs2-border-width-x100);
+      margin-inline: var(--sjs2-size-x100);
+      background-color: var(--sjs2-color-border-basic-secondary);
+    }
+
+    // trailing model: the first step now shows its line, the last step has none
+    &:first-child::after {
+      display: block;
+    }
+
+    &:last-child::after {
+      display: none;
+    }
+
+    // colour the segment that follows a completed step
+    &.sd-progress-buttons__list-element--passed::after {
+      background-color: var(--sjs2-color-border-brand-primary);
+    }
+  }
+
+  // marker: first column, spans both label rows, fixed size, vertically centered
+  .sd-progress-buttons__button {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: center;
+    margin-top: 0;
+  }
+
+  // title over description in the second column
+  .sd-progress-buttons__page-title {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: start;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .sd-progress-buttons__page-description {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: start;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: 0;
   }
 }
 
-.sd-root-modern--mobile {
-  .sd-progress-buttons {
-    padding: calcSize(2) calcSize(3);
+:dir(rtl),
+[style*="direction:rtl"],
+[style*="direction: rtl"] {
+  .sd-progress-buttons__list {
+    transform: scale(-1, 1);
+    direction: ltr;
+
+    .sd-progress-buttons__button {
+      transform: scale(-1, 1);
+    }
   }
 }
 
 .sd-progress-buttons--fit-survey-width {
-  max-width: calcSize(90);
+  max-width: calc(var(--sjs2-base-unit-size) * 90);
   box-sizing: border-box;
   width: 100%;
   margin: auto;
-}
-
-[dir="rtl"],
-[style*="direction:rtl"],
-[style*="direction: rtl"] {
-
-  .sd-progress-buttons__list {
-    li {
-      &:not(:first-child)>.sd-progress-buttons__connector {
-        right: unset;
-        left: calc(50% + 10px);
-      }
-    }
-  }
-
-  .sd-progress-buttons--numbered {
-    .sd-progress-buttons__list {
-      li {
-        &:not(:first-child)>.sd-progress-buttons__connector {
-          right: unset;
-          left: calc(50% + 20px);
-        }
-      }
-    }
-  }
 }

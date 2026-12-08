@@ -201,10 +201,9 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
       info.requiredAnsweredQuestionCount +=
         childInfo.requiredAnsweredQuestionCount;
     }
-    if (isRequired && info.questionCount > 0) {
-      if (info.requiredQuestionCount == 0) info.requiredQuestionCount = 1;
-      if (info.answeredQuestionCount > 0)
-        info.requiredAnsweredQuestionCount = 1;
+    if (isRequired && info.questionCount > 0 && info.requiredQuestionCount == 0) {
+      info.requiredQuestionCount = 1;
+      info.requiredAnsweredQuestionCount = info.answeredQuestionCount > 0 ? 1 : 0;
     }
     return info;
   }

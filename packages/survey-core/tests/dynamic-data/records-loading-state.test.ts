@@ -1,4 +1,4 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
@@ -157,5 +157,85 @@ describe("Records loading: what the renderers read", () => {
       hideColumnsIfEmpty: true, columns: [{ name: "col1" }] }] });
     const question = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
     expect([question.renderedTable.showTable, question.showNoRowsPlaceholder], "#1").toEqual([false, true]);
+  });
+});
+
+/* While a page is read the records' body is inert and the buttons that move between records are disabled: the
+   browser takes the keyboard focus off the element that had it and leaves it on <body>. button.blur() does what
+   the browser does; the question gives the focus back once the read is over. */
+describe("Records loading: the keyboard focus comes back after the read", () => {
+  let wrapper: HTMLElement;
+  let button: HTMLButtonElement;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    wrapper = document.createElement("div");
+    button = document.createElement("button");
+    wrapper.appendChild(button);
+    document.body.appendChild(wrapper);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    wrapper.remove();
+  });
+  async function startReadFromButton(): Promise<{ question: QuestionMatrixDynamicModel, source: FakeServerSource }> {
+    const source = new FakeServerSource(serverRecords(12));
+    const question = createMatrixWith(source);
+    await flush();
+    question.setWrapperElement(wrapper);
+    button.focus();
+    source.auto = false;
+    question.pageIndex = 1;
+    expect(question.isDataLoading, "a read is in flight").toBe(true);
+    button.blur();
+    return { question: question, source: source };
+  }
+  test("the element focused inside the question is focused again", async () => {
+    const { question, source } = await startReadFromButton();
+    source.settleAll();
+    await flush();
+    expect(question.isDataLoading, "#1").toBe(false);
+    expect(document.activeElement === button, "#2: not before the records are rendered").toBe(false);
+    vi.advanceTimersByTime(10);
+    expect(document.activeElement === button, "#3").toBe(true);
+  });
+  test("the focus the respondent moved elsewhere stays there", async () => {
+    const { source } = await startReadFromButton();
+    const outside = document.createElement("input");
+    document.body.appendChild(outside);
+    outside.focus();
+    source.settleAll();
+    await flush();
+    vi.advanceTimersByTime(10);
+    expect(document.activeElement === outside, "#1").toBe(true);
+    outside.remove();
+  });
+  test("an element that is gone is not focused", async () => {
+    const { source } = await startReadFromButton();
+    button.remove();
+    source.settleAll();
+    await flush();
+    vi.advanceTimersByTime(10);
+    expect(document.activeElement === document.body, "#1").toBe(true);
+  });
+  test("a read that starts before the focus comes back keeps it for its own end", async () => {
+    const { question, source } = await startReadFromButton();
+    source.settleAll();
+    await flush();
+    question.pageIndex = 2;
+    expect(question.isDataLoading, "#1").toBe(true);
+    vi.advanceTimersByTime(10);
+    expect(document.activeElement === button, "#2: the body is inert again").toBe(false);
+    source.settleAll();
+    await flush();
+    vi.advanceTimersByTime(10);
+    expect(document.activeElement === button, "#3").toBe(true);
+  });
+  test("nothing is focused after the question is disposed", async () => {
+    const { question, source } = await startReadFromButton();
+    source.settleAll();
+    await flush();
+    question.dispose();
+    vi.advanceTimersByTime(10);
+    expect(document.activeElement === document.body, "#1").toBe(true);
   });
 });

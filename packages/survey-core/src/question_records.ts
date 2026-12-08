@@ -8,7 +8,7 @@ import { INestedElementInfo, IVerifyDataContext, NestedElementVisit, NestedWalkB
 import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
 import { getRuntimeSettingsOfSurvey } from "./survey-settings";
-import { isFocusInsideOrIdle } from "./utils/focus-utils";
+import { getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
 import { DynamicDataList } from "./dynamic-data/dynamic-data-list";
 import { normalizeSort } from "./dynamic-data/dynamic-data-view";
 import { ArrayDynamicDataSource, hasFixedMembership, IArrayDynamicDataSourceOptions, isLocalSource, LocalDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
@@ -3185,7 +3185,46 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
      pending writes (list.hasPendingRead). The respondent waits for both, so both show as loading. */
   private updateIsDataLoading(): void {
     const list = this._dataList;
-    this.isDataLoading = !!list && (list.isLoading || list.hasPendingRead);
+    const isLoading = !!list && (list.isLoading || list.hasPendingRead);
+    const wasLoading = this.isDataLoading;
+    // Before the renderers see the change: they make the records' body inert as it is set.
+    if (isLoading && !wasLoading) {
+      this.keepFocusForLoading();
+    }
+    this.isDataLoading = isLoading;
+    if (!isLoading && wasLoading) {
+      this.restoreFocusAfterLoading();
+    }
+  }
+  /* While a page is read the renderers make the records' body inert and disable the buttons that move between
+     records (Prev/Next, the tabs): the browser takes the keyboard focus off the element the respondent works
+     with - a column's sort button, Next, a cell left by a debounced filter write - and leaves it on <body>. The
+     element focused inside the question when the read starts is kept and focused again after it. */
+  private focusBeforeLoading: HTMLElement;
+  private keepFocusForLoading(): void {
+    const el = getFocusedElementInside(this.renderedId, this.getWrapperElement());
+    if (!!el) {
+      this.focusBeforeLoading = el;
+    }
+  }
+  /* Through the same timeout as focusItemAfterRead: the body has to be rendered without inert first. Only while
+     the focus is on nothing: a remove's refill may have focused a row (focusItemAfterRead), or the respondent
+     has moved on. A read that starts in between keeps the element for its own end. */
+  private restoreFocusAfterLoading(): void {
+    const el = this.focusBeforeLoading;
+    this.focusBeforeLoading = undefined;
+    if (!el) return;
+    setTimeout(() => {
+      if (this.isDisposed) return;
+      if (this.isDataLoading) {
+        if (!this.focusBeforeLoading) {
+          this.focusBeforeLoading = el;
+        }
+        return;
+      }
+      if (!el.isConnected || !isFocusIdle() || !isInsideRenderedElement(el, this.renderedId, this.getWrapperElement())) return;
+      el.focus(getFocusOptions(true));
+    }, 10);
   }
   // True while a data source is assigned (dataSource). The renderers wrap the records in the loading
   // container only then: a question without a source renders as before.
@@ -3836,6 +3875,7 @@ export abstract class QuestionRecordsModel extends Question implements IDynamicD
     this.cancelPendingPageMove();
     this.followRecordIndexEvent({ kind: "dispose" });
     this.owedAssignment = undefined;
+    this.focusBeforeLoading = undefined;
     super.dispose();
     this.disposeObjectsAwaitingRerender();
     this.disposeItemsLeftByWrites();

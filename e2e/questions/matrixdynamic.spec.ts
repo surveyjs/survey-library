@@ -2141,5 +2141,22 @@ frameworks.forEach((framework) => {
       await expect(firstInput).toHaveValue("v2");
       await expect(body).not.toHaveAttribute("inert");
     });
+    test("Enter on a header's sort button reads the sorted page, and the focus comes back to the button", async ({ page }) => {
+      await initSurvey(page, framework, {
+        elements: [{ type: "matrixdynamic", name: "matrix", allowSort: true, rowCount: 0, pageSize: 2, columns: [{ name: "col1", cellType: "text" }] }]
+      });
+      await assignDeferredSource(page, "matrix", 6);
+      await answerReads(page);
+      const overlay = page.locator(".sd-records__loading-overlay");
+      await expect(overlay).toHaveCount(0);
+      const sortButton = page.locator("thead th").nth(0).locator("button");
+      await sortButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(overlay, "#1: the sorted page is read").toBeVisible();
+      await expect(sortButton, "#2: the inert body has taken the focus off the button").not.toBeFocused();
+      await answerReads(page);
+      await expect(overlay).toHaveCount(0);
+      await expect(sortButton, "#3").toBeFocused();
+    });
   });
 });

@@ -948,6 +948,25 @@ frameworks.forEach((framework) => {
       await answerReads(page);
       await expect(page.getByRole("button", { name: "Add new" })).toBeEnabled();
     });
+    test("carousel: Next across a page boundary reads the page, and the focus comes back to Next", async ({ page }) => {
+      await initSurvey(page, framework, {
+        elements: [{ type: "paneldynamic", name: "panel", panelCount: 0, pageSize: 1, displayMode: "carousel",
+          templateElements: [{ type: "text", name: "col1" }] }]
+      });
+      await assignDeferredSource(page, "panel", 3);
+      await answerReads(page);
+      const overlay = page.locator(".sd-records__loading-overlay");
+      await expect(overlay).toHaveCount(0);
+      const next = page.locator(".sd-paneldynamic__footer button", { hasText: "Next" });
+      await next.focus();
+      await page.keyboard.press("Enter");
+      await expect(overlay, "#1: the next page is read").toBeVisible();
+      await expect(next, "#2: the disabled button has lost the focus").not.toBeFocused();
+      await answerReads(page);
+      await expect(overlay).toHaveCount(0);
+      await expect(page.locator("input[type='text']")).toHaveValue("v1");
+      await expect(next, "#3").toBeFocused();
+    });
     test("a nested records question hides its overlay while the outer one loads", async ({ page }) => {
       await initSurvey(page, framework, {
         elements: [{ type: "paneldynamic", name: "outer", panelCount: 0, pageSize: 1,

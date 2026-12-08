@@ -829,7 +829,7 @@
 }
 
 .sd-table > tbody > tr:hover {
-  background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+  --sjs2-color-component-matrix-row-background: color-mix(in oklab, var(--muted) 50%, transparent);
 }
 
 .sd-table__cell--actions:not(.sd-table__cell--vertical):last-child .sd-action-bar {

@@ -712,6 +712,12 @@
 .sd-action {
   transform: none;
   overflow: clip;
+}
+/* A positioning context for the ripple. :where keeps this weaker than any
+   absolute action (the dialog close button, a file question's camera buttons):
+   a plain .sd-action rule has the same specificity as those and, loaded after
+   survey-core.css, would put the button back into the flex row. */
+:where(.sd-action) {
   position: relative;
 }
 .sd-action--primary:active {
@@ -1105,6 +1111,23 @@
 
 .sd-action__title {
   text-transform: uppercase;
+}
+
+/* Filter chips use the secondary action, which here is a text button. A chip
+   keeps a filled surface and its own letter case. An active chip switches to
+   primary, so it is not matched. */
+.sd-filter .sd-action--neutral.sd-action--secondary,
+.sd-filter-modal__preset.sd-action--secondary {
+  --sd-action-background: var(--mui-palette-action-selected);
+  --sd-action-hover-background: rgba(var(--mui-palette-common-onBackgroundChannel) / 0.12);
+  --sd-action-title-color: var(--mui-palette-text-primary);
+  --sd-action-hover-title-color: var(--mui-palette-text-primary);
+  --sd-action-icon-color: var(--mui-palette-text-primary);
+  --sd-action-hover-icon-color: var(--mui-palette-text-primary);
+}
+.sd-filter .sd-action--neutral.sd-action--secondary .sd-action__title,
+.sd-filter-modal__preset .sd-action__title {
+  text-transform: none;
 }
 
 .sv-button-group__item-caption {

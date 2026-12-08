@@ -19,7 +19,7 @@ export class SurveyQuestionMatrixDynamic extends SurveyQuestionMatrixDropdownBas
   }
   protected renderElement(): React.JSX.Element {
     const cssClasses = this.question.cssClasses;
-    const mainDiv = this.question.renderedTable.showTable
+    const mainDiv = this.matrix.showRowsTable
       ? this.renderTableDiv()
       : (this.matrix.showNoRowsPlaceholder ? this.renderNoRowsContent(cssClasses) : null);
     return (

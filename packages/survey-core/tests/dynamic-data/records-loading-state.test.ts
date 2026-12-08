@@ -152,6 +152,27 @@ describe("Records loading: what the renderers read", () => {
     await flush();
     expect([question.isDataLoading, question.getShowNoEntriesPlaceholder()], "#3").toEqual([false, true]);
   });
+  test("matrix: no table while the first page loads - no header row over nothing; a reload keeps it", async () => {
+    const source = deferred(serverRecords(10));
+    const question = createMatrixWith(source);
+    expect(question.renderedTable.showTable, "#1: the rendered table would show its header").toBe(true);
+    expect([question.showRowsTable, question.showNoRowsPlaceholder], "#2: the first read shows neither").toEqual([false, false]);
+    source.settleAll();
+    await flush();
+    expect(question.showRowsTable, "#3").toBe(true);
+    question.refreshDataSource();
+    expect(question.isDataLoading, "#4").toBe(true);
+    expect(question.showRowsTable, "#5: the rows stay under the overlay").toBe(true);
+  });
+  test("matrix without a source: showRowsTable is the rendered table's showTable", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "matrixdynamic", name: "m1", rowCount: 0, columns: [{ name: "col1" }] },
+      { type: "matrixdynamic", name: "m2", rowCount: 0, hideColumnsIfEmpty: true, columns: [{ name: "col1" }] }] });
+    const m1 = <QuestionMatrixDynamicModel>survey.getQuestionByName("m1");
+    const m2 = <QuestionMatrixDynamicModel>survey.getQuestionByName("m2");
+    expect([m1.renderedTable.showTable, m1.showRowsTable], "#1").toEqual([true, true]);
+    expect([m2.renderedTable.showTable, m2.showRowsTable], "#2").toEqual([false, false]);
+  });
   test("matrix without a source: showNoRowsPlaceholder is the table's absence", () => {
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "matrix", rowCount: 0,
       hideColumnsIfEmpty: true, columns: [{ name: "col1" }] }] });

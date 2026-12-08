@@ -9,7 +9,7 @@
     <SvComponent :is="'sv-records-content'" :question="question">
       <SvComponent
         :is="'survey-matrixtable'"
-        v-if="question.renderedTable.showTable"
+        v-if="question.showRowsTable"
         :question="question"
       />
       <SvComponent

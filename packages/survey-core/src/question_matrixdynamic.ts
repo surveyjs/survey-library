@@ -1756,6 +1756,11 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   public get showNoRowsPlaceholder(): boolean {
     return !this.renderedTable?.showTable && !this.isFirstDataLoading;
   }
+  // The table the renderers show: not during the first read of a source (isFirstDataLoading) - it has no rows
+  // yet, and a header row over nothing would only stand above the spinner.
+  public get showRowsTable(): boolean {
+    return !!this.renderedTable?.showTable && !this.isFirstDataLoading;
+  }
   public getShowToolbar(location?: "top" | "bottom") {
     const showToolbar = !this.isDesignMode && this.canAddRow;
     if (!location) return showToolbar;

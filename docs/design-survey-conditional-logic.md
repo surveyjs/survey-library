@@ -400,11 +400,19 @@ survey.setVariables({}, true);
 
 Calculated values allow you to register an [expression](#expressions) under a required name. If the expression includes [questions](#question-values), [variables](#variables), or [functions](#built-in-functions), it is recalculated each time their values are changed.
 
-To configure a calculated value, define the [`calculatedValues`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#calculatedValues) array in the survey JSON schema. Each object in this array should contain the following fields:
+To configure a calculated value, define the [`calculatedValues`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#calculatedValues) array in the survey JSON schema. Each object in this array supports the following properties:
 
-- `name` - A name that identifies the calculated value.
-- `expression` - An expression that returns the calculated value.
-- `includeIntoResult` - A Boolean property that specifies whether to include the calculated value in survey results.
+- `name`: `string`\
+A name that identifies the calculated value.
+
+- `expression`: `string`\
+An expression that returns the calculated value.
+
+- `includeIntoResult`: `boolean`\
+Specifies whether to include the calculated value in survey results. Default value: `false`.
+
+- `calculateOnComplete`: `boolean`\
+Specifies whether to defer evaluation of the expression until survey completion. Default value: `false`. Set it to `true` for values needed only in the final results. Deferring these calculations can make the survey more responsive as respondents change their answers, especially in surveys with many calculated values.
 
 The following code shows how to calculate a full name value based on the first and last names:
 

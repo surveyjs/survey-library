@@ -386,6 +386,8 @@ The name of a component used to display a loading indicator in drop-down lists.
 
 > This property can only be set in JavaScript code on a `SurveyModel` instance. It cannot be specified in the survey JSON schema.
 
+Available since: v3.2.5
+
 ### `editText`
 
 **Type**: `string`
@@ -1008,6 +1010,8 @@ Possible values:
 - `"view"` - Displays answers as plain text or other non-interactive visuals.
 
 You can override this setting for individual questions, panels, and pages using their `readOnlyMode` property.
+
+Available since: v3.2.4
 
 **Related APIs:** [`readOnly`](#readOnly)
 
@@ -2814,6 +2818,30 @@ survey.onCurrentPageChanging.add(async (_, options) => {
 
 **Related APIs:** [`currentPageNo`](#currentPageNo), [`nextPage`](#nextPage), [`prevPage`](#prevPage)
 
+### `onDataSourceError`
+
+An event raised when an operation on a question's records fails. Supported by [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list), [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model), and [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model).
+
+Use this event to handle failed [data source](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#dataSource) requests, invalid record filters, or attempts to change a record outside the loaded page.
+
+Parameters:
+
+ - `sender`: `SurveyModel`  
+A survey instance that raised the event.
+- `options.question`: `Question`  
+A Question instance for which the event is raised.
+- `options.operation`: `"read" | "insert" | "update" | "remove" | "move" | "count"`  
+The operation that failed:
+
+  - `"read"` &mdash; A read failed, or SurveyJS could not apply a record filter.
+  - `"insert"`, `"update"`, or `"remove"` &mdash; A record write failed or was refused.
+  - `"reorder"` &mdash; An attempt to reorder Dynamic Matrix rows was refused.
+  - `"count"` &mdash; An attempt to change `rowCount` or `panelCount` from code was refused.
+- `options.error`: `any`  
+The error thrown by the data source or the reason its promise was rejected.
+
+Available since: v3.3.1
+
 ### `onDownloadFile`
 
 An event that is raised when a File Upload question starts to download a file. Use this event to implement file preview when your server stores only file names.
@@ -4045,6 +4073,8 @@ The matrix column that contains the cell.
 - `options.cellQuestion`: `Question`  
 The question instance for the cell. Use `options.cellQuestion.value` to read the cell's value.
 
+Available since: v3.2.8
+
 **Related APIs:** [`css`](#css), [`onUpdateMatrixRowCss`](#onUpdateMatrixRowCss)
 
 ### `onUpdateMatrixRowCss`
@@ -4064,6 +4094,8 @@ The matrix row being styled or the row that contains the cell.
 A space-separated string of default CSS classes for the cell or row. You can modify this string to apply custom CSS classes.
 
 > This event is raised only in the horizontal layout, where each rendered matrix row represents one record. When [`transposeData`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#transposeData) switches the matrix to the vertical layout, each rendered row represents a matrix column. Use [`onUpdateMatrixCellCss`](#onUpdateMatrixCellCss) to style individual matrix cells in that layout.
+
+Available since: v3.2.8
 
 **Related APIs:** [`css`](#css), [`onUpdateMatrixCellCss`](#onUpdateMatrixCellCss)
 

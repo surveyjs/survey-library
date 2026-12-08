@@ -31,7 +31,7 @@
       <div [class]="model.cssClasses.recordsBody" [attr.aria-busy]="model.isDataLoading ? 'true' : null" [attr.inert]="model.isDataLoading ? '' : null">
         <ng-container [ngTemplateOutlet]="recordsContent"></ng-container>
       </div>
-      <sv-ng-records-loading-overlay *ngIf="model.isDataLoading" [question]="model"></sv-ng-records-loading-overlay>
+      <ng-container *ngIf="model.isDataLoading"><ng-template [component]="{ name: 'sv-records-loading-overlay', data: { question: model } }"></ng-template></ng-container>
     </div>
     <ng-container *ngIf="!model.isDataSourceAssigned" [ngTemplateOutlet]="recordsContent"></ng-container>
     <ng-container [ngTemplateOutlet]="progress" *ngIf="model.showFooter"></ng-container>

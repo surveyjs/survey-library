@@ -969,7 +969,8 @@ export class DropdownListModel extends Base {
       this.resetFilterString();
     }
     this._popupModel.hide();
-    event.stopPropagation();
+    // The blur goes on to the elements around the dropdown: a popup that hides as the focus leaves it
+    // (PopupModel.hideOnFocusOut) listens for it there. Angular and Vue bind blur, which does not bubble.
   }
   onFocus(event: any): void {
     this.focused = true;

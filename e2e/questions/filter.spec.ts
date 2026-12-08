@@ -1,4 +1,4 @@
-import { frameworks, url, initSurvey, test, expect } from "../helper";
+import { frameworks, url, initSurvey, test, expect, getVisibleListItemByText } from "../helper";
 import type { Locator, Page } from "@playwright/test";
 import { assignDeferredSource, getReadRequests } from "../remoteSourceHelper";
 
@@ -183,6 +183,29 @@ frameworks.forEach((framework) => {
       await expect.poll(() => hasFocus(popup), { message: "#10: the focus is in the menu" }).toBe(true);
       await page.mouse.click(5, 795);
       await expect(popup, "#11: the same with the focus in the menu").toBeHidden();
+    });
+
+    // A dropdown in a chip's menu - the operator - lets the focus leaving it reach the menu: one click
+    // outside closes the menu whatever had the focus in it.
+    test("a chip's menu closes on a click outside it after its operator was changed", async ({ page }) => {
+      await initSurvey(page, framework, json());
+      const popup = popupWith(page, ".sd-filter-popup");
+      const changeAgeOperator = async (): Promise<void> => {
+        await chip(page, "Age").click();
+        await expect.poll(() => hasFocus(popup), { message: "the focus is in the menu" }).toBe(true);
+        await popup.locator(".sd-dropdown").click();
+        await getVisibleListItemByText(page, "Less than").click();
+        await expect(popup.locator(".sd-dropdown")).toContainText("Less than");
+      };
+      await changeAgeOperator();
+      await chip(page, "Country").click();
+      await expect(popup, "#1: one menu - the Country chip's").toHaveCount(1);
+      await expect(popup, "#2").toContainText("Germany");
+      await page.mouse.click(5, 795);
+      await expect(popup).toHaveCount(0);
+      await changeAgeOperator();
+      await page.mouse.click(5, 795);
+      await expect(popup, "#3: a click on the page's empty space").toHaveCount(0);
     });
 
     // On a phone a chip's popup is a sheet, whose list paints a selected row under the pointer or the

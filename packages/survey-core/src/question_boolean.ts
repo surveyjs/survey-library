@@ -223,10 +223,12 @@ export class QuestionBooleanModel extends Question implements ISelectQuestion {
    * When this property is `true`, only a positive answer (`true` by default, or the custom value specified by [`valueTrue`](#valueTrue)) passes validation. A negative or empty answer displays the error message specified by [`requireTrueErrorText`](#requireTrueErrorText).
    *
    * > This validation applies independently of [`isRequired`](#isRequired) and [`requiredIf`](#requiredIf). Enabling `requireTrue` does not set `isRequired`, but the question displays a [required mark](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#requiredMark) as a required question does.
+   * @since 3.2.5
    */
   @property({ defaultValue: false }) requireTrue: boolean;
   /**
    * Specifies a custom error message displayed when [`requireTrue`](#requireTrue) is enabled and the answer is negative or empty.
+   * @since 3.2.5
    */
   @property({ localizable: true }) requireTrueErrorText: string;
   declare readonly locRequireTrueErrorText: LocalizableString;

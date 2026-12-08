@@ -1023,6 +1023,7 @@ export var settings = {
    * Assigning `undefined` or calling [`clearValue()`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#clearValue) removes the key. SurveyJS also removes the key when it clears an answer automatically, such as when a question with [`clearIfInvisible`](https://surveyjs.io/form-library/documentation/api-reference/question#clearIfInvisible) set to `"onHidden"` becomes hidden or a [`choicesByUrl`](https://surveyjs.io/form-library/documentation/api-reference/questionselectbase#choicesByUrl) reload removes the selected choice.
    *
    * Default value: `false`
+   * @since 3.2.8
    */
   keepEmptyValues: false
 };

@@ -157,6 +157,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
    * ```
    *
    * [`IDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idatasource)
+   * @since 3.3.1
    */
   public get dataSource(): IDataSource {
     return this.getDataSource();

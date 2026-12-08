@@ -861,6 +861,7 @@ export class SurveyModel extends SurveyElementCore
    * An event that is raised when a cell in a [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) or [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) is prepared for rendering or when its row's data changes. Use it to override the default CSS classes applied to the cell's `<td>` element.
    * @see css
    * @see onUpdateMatrixRowCss
+   * @since 3.2.8
    */
   public onUpdateMatrixCellCss: EventBase<SurveyModel, UpdateMatrixCellCssEvent> = this.addEvent<SurveyModel, UpdateMatrixCellCssEvent>();
   /**
@@ -871,6 +872,7 @@ export class SurveyModel extends SurveyElementCore
    * > This event is raised only in the horizontal layout, where each rendered matrix row represents one record. When [`transposeData`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#transposeData) switches the matrix to the vertical layout, each rendered row represents a matrix column. Use [`onUpdateMatrixCellCss`](#onUpdateMatrixCellCss) to style individual matrix cells in that layout.
    * @see css
    * @see onUpdateMatrixCellCss
+   * @since 3.2.8
    */
   public onUpdateMatrixRowCss: EventBase<SurveyModel, UpdateMatrixRowCssEvent> = this.addEvent<SurveyModel, UpdateMatrixRowCssEvent>();
 
@@ -1103,6 +1105,7 @@ export class SurveyModel extends SurveyElementCore
    * An event raised when an operation on a question's records fails. Supported by [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list), [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model), and [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model).
    *
    * Use this event to handle failed [data source](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#dataSource) requests, invalid record filters, or attempts to change a record outside the loaded page.
+   * @since 3.3.1
    */
   public onDataSourceError: EventBase<SurveyModel, DataSourceErrorEvent> = this.addEvent<SurveyModel, DataSourceErrorEvent>();
   // Raised when a Filter Control asks the application's model for a filter (Create and Edit in the
@@ -3624,6 +3627,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * You can override this setting for individual questions, panels, and pages using their `readOnlyMode` property.
    * @see readOnly
+   * @since 3.2.4
    */
   @property({ defaultValue: "readonly" }) readOnlyMode: "readonly" | "view";
   public getReadOnlyMode(): "readonly" | "view" {
@@ -10090,6 +10094,7 @@ export class SurveyModel extends SurveyElementCore
    * The name of a component used to display a loading indicator in drop-down lists.
    *
    * > This property can only be set in JavaScript code on a `SurveyModel` instance. It cannot be specified in the survey JSON schema.
+   * @since 3.2.5
    */
   public get dropdownLoadingComponent(): string {
     return this.dropdownLoadingComponentValue;

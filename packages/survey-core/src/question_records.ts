@@ -895,6 +895,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
    *
    * A paged data source that applies filtering and sorting receives these settings in its read requests.
    * @returns An object with `filter` and `sort` properties.`.
+   * @since 3.3.0
    */
   public getDataView(): { filter: string, sort: Array<ISortCriterion> } {
     // It reads the list, not the mirror: the control filters are never mirrored.
@@ -2584,6 +2585,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
    * @see clearSort
    * @see allowSort
    * @see maxSortLevel
+   * @since 3.3.0
    */
   public get sortCriteria(): Array<ISortCriterion> { return this.paging.sortCriteria; }
   public set sortCriteria(val: Array<ISortCriterion>) { this.paging.sortCriteria = val; }
@@ -2601,6 +2603,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
    * @param direction The sort direction: `"asc"` (default) or `"desc"`. Applies when `fieldOrCriteria` is a field name.
    * @param append Pass `true` to preserve existing criteria and add the field as the last sorting level. If the field is already present, its direction is updated in place. Defaults to `false`, which replaces all existing criteria. Applies when `fieldOrCriteria` is a field name.
    * @see clearSort
+   * @since 3.3.0
    */
   public sort(fieldOrCriteria: string | Array<ISortCriterion>, direction?: SortDirection, append?: boolean): void {
     this.paging.sort(fieldOrCriteria, direction, append);
@@ -2614,6 +2617,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
    *
    * [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
    * @see sort
+   * @since 3.3.0
    */
   public clearSort(): void { this.paging.clearSort(); }
   /* What a click on a sortable header does: the field's first direction - descending for a number
@@ -2645,6 +2649,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
    * @see maxSortLevel
    * @see sortCriteria
    * @see sort
+   * @since 3.3.0
    */
   @property({ defaultValue: false }) allowSort: boolean;
   /**
@@ -2660,6 +2665,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
    *
    * [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
    * @see allowSort
+   * @since 3.3.0
    */
   public get maxSortLevel(): number {
     return this.getPropertyValue("maxSortLevel", 1);
@@ -2687,6 +2693,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
    *
    * When a [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) control targets this question, this pre-filter is combined with the control's active filters using `and`. Use [`getDataView().filter`](#getDataView) to read the combined expression. Assign an empty string to `filterExpression` if you want to clear the pre-filter.
    * @see getDataView
+   * @since 3.3.0
    */
   public get filterExpression(): string { return this.paging.filterExpression; }
   public set filterExpression(val: string) { this.paging.filterExpression = val; }

@@ -563,6 +563,7 @@ export class MatrixDropdownColumn extends Base
    * Sorting configured in code remains available regardless of this property's value.
    *
    * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
+   * @since 3.3.0
    */
   @property({ defaultValue: true }) allowSort: boolean;
   // Whether the cell's value can be sorted at all, whatever allowSort says: the designer's sort fields offer such a column.

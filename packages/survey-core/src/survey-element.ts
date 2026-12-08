@@ -724,6 +724,7 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
    *
    * To make the element read-only, set its [`readOnly`](#readOnly) property to `true` or specify an [`enableIf`](#enableIf) condition that evaluates to `false`.
    * @see isReadOnly
+   * @since 3.2.4
    */
   public get readOnlyMode(): "default" | "readonly" | "view" {
     return this.getPropertyValue("readOnlyMode");

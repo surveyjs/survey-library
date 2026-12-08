@@ -43,6 +43,7 @@ export interface IFilterField {
  *   ]
  * }
  * ```
+ * @since 3.3.0
  */
 export class FilterField extends Base implements ILocalizableOwner, IFilterField {
   private templateQuestionValue: Question;
@@ -101,6 +102,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
    * A unique name that identifies this field within the Filter control.
    *
    * To reference an existing field in the [target question](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#targetQuestion), use that field's `valueName` or `name`. For a nested field, use its full path in dot notation (for example, `"address.city"`).
+   * @since 3.3.0
    */
   public get name(): string { return this.templateQuestion.name; }
   public set name(val: string) { this.templateQuestion.name = val; }
@@ -109,6 +111,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
    * The localizable label users see for this field in the Filter control.
    *
    * If you leave this property empty, the Filter control uses the matching field's `title` from the [target question](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#targetQuestion), with the field's `name` as a fallback.
+   * @since 3.3.0
    */
   public get title(): string { return this.templateQuestion.title; }
   public set title(val: string) { this.templateQuestion.title = val; }
@@ -139,6 +142,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
    * Default value: `true`
    *
    * A field hidden from quick filters remains available in the dialog opened by the [All Filters button](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#showAllFiltersButton).
+   * @since 3.3.0
    */
   public get showInQuickFilters(): boolean { return this.getPropertyValue("showInQuickFilters"); }
   public set showInQuickFilters(val: boolean) { this.setPropertyValue("showInQuickFilters", val); }
@@ -147,6 +151,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
    * An array of [operator names](https://surveyjs.io/survey-creator/documentation/end-user-guide/expression-syntax#comparison-operators) that determines which operators users can choose when filtering by this field.
    *
    * If you omit this array, the Filter control uses the matching field's operator list from the [target question](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#targetQuestion) or falls back to all operators supported by the field type.
+   * @since 3.3.0
    */
   public get operators(): Array<string> { return this.getPropertyValue("operators"); }
   public set operators(val: Array<string>) { this.setPropertyValue("operators", val); }

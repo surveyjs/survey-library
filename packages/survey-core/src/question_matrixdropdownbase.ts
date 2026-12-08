@@ -1471,6 +1471,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
    *
    * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
    * @see maxSortLevel
+   * @since 3.3.0
    */
   public get showSortBar(): "auto" | "always" {
     return this.getPropertyValue("showSortBar", "auto");

@@ -162,6 +162,7 @@ export interface IDataSourceCapabilities {
  * Defines how SurveyJS reads records from a data source and writes changes back when supported. Dynamic Matrix and Dynamic Panel accept this interface through their [`dataSource`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#dataSource) property.
  *
  * Every source must implement the [`read`](#read) method. In addition, implement the [`insert`](#insert), [`update`](#update), and [`remove`](#remove) methods to support the corresponding write operations.
+ * @since 3.3.1
  */
 export interface IDataSource {
   /**
@@ -180,6 +181,7 @@ export interface IDataSource {
    *
    * SurveyJS reads these flags when you assign the source. If the source lacks paging or can't handle the active filter or sort, SurveyJS loads all records and processes them locally. If the filter can't run locally, SurveyJS keeps the current records and reports a read error through the [`onDataSourceError`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onDataSourceError) event.
    * @see read
+   * @since 3.3.1
    */
   capabilities?: IDataSourceCapabilities;
 
@@ -219,6 +221,7 @@ export interface IDataSource {
    * @see remove
    * @see count
    * @see capabilities
+   * @since 3.3.1
    */
   read(request: IDataSourceReadRequest):
     Array<any> | IDataSourceReadResult | Promise<Array<any> | IDataSourceReadResult>;
@@ -236,6 +239,7 @@ export interface IDataSource {
    * @see update
    * @see remove
    * @see capabilities
+   * @since 3.3.1
    */
   count?(filter: string): number | undefined | Promise<number | undefined>;
 
@@ -243,6 +247,7 @@ export interface IDataSource {
    * The name of the field that contains each record's stable, unique identifier, such as `"id"`.
    *
    * Specify `keyField` to enable writes on a custom source. In-memory sources can use storage indexes for synchronous writes.
+   * @since 3.3.1
    */
   keyField?: string;
 
@@ -258,6 +263,7 @@ export interface IDataSource {
    * @see remove
    * @see count
    * @see capabilities
+   * @since 3.3.1
    */
   insert?(record: any, insertIndex: number): any | Promise<any>;
 
@@ -274,6 +280,7 @@ export interface IDataSource {
    * @see remove
    * @see count
    * @see capabilities
+   * @since 3.3.1
    */
   update?(key: any, record: any, changedFields: Array<string>): void | Promise<void>;
 
@@ -286,6 +293,7 @@ export interface IDataSource {
    * @see update
    * @see count
    * @see capabilities
+   * @since 3.3.1
    */
   remove?(key: any): void | Promise<void>;
 

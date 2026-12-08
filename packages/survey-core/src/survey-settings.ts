@@ -52,6 +52,7 @@ export type SurveyEventHandlers = {
  * // Pass your survey JSON as the first argument
  * const survey = new SurveyModel(surveyJson, options);
  * ```
+ * @since 3.2.8
  */
 export interface ISurveyOptions {
   /**
@@ -73,6 +74,7 @@ export interface ISurveyOptions {
    *   }
    * });
    * ```
+   * @since 3.2.8
    */
   runtimeSettings?: ISurveyRuntimeSettings;
   /**
@@ -101,6 +103,7 @@ export interface ISurveyOptions {
    * ```
    *
    * > You can also attach a handler with the event's `.add()` method after creating the survey. By then, the constructor has loaded any survey JSON passed to it, and the handler runs the next time the event is raised. Use the `events` object instead if you need to handle events raised during that load.
+   * @since 3.2.8
    */
   events?: SurveyEventHandlers;
   /**
@@ -118,6 +121,7 @@ export interface ISurveyOptions {
    *   }
    * });
    * ```
+   * @since 3.2.8
    */
   propertyDefaults?: IPropertyDefaults;
 }

@@ -83,6 +83,7 @@ function toFilterObjects(val: Array<any>, className: string): Array<any> {
  * - [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list)
  * - [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model)
  * - [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model)
+ * @since 3.3.0
  */
 export class QuestionFilterModel extends QuestionNonValue {
   // The searchFields the JSON authored, taken once the JSON is read. getUIState() stores searchFields
@@ -156,6 +157,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * By default, the Filter control builds its field list from the target question's visible fields. Specify the [`fields`](#fields) array to customize that list.
    *
    * For a standalone Filter control, leave this property empty, define the `fields` array, and apply the control's [`combinedExpression`](#combinedExpression) in your application.
+   * @since 3.3.0
    */
   public get targetQuestion(): string { return this.getPropertyValue("targetQuestion", ""); }
   public set targetQuestion(val: string) { this.setPropertyValue("targetQuestion", val); }
@@ -171,6 +173,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * When [`targetQuestion`](#targetQuestion) is set, its visible fields are used by default. Specify `fields` to replace that list with your selection of target fields and any additional fields from the underlying records. Each entry can customize a target field, for example by changing its `title`.
    *
    * For a standalone Filter control, use this array to define the available fields from scratch.
+   * @since 3.3.0
    */
   public get fields(): Array<FilterField> { return this.getPropertyValue("fields"); }
   public set fields(val: Array<FilterField>) {
@@ -210,6 +213,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * An array of [filter preset objects](https://surveyjs.io/form-library/documentation/api-reference/filterpreset). Users can select a preset to apply its saved filter.
    * @see defaultPreset
    * @see showPresets
+   * @since 3.3.0
    */
   public get presets(): Array<FilterPreset> { return this.getPropertyValue("presets"); }
   public set presets(val: Array<FilterPreset>) { this.setPropertyValue("presets", toFilterObjects(val, "filterpreset")); }
@@ -220,6 +224,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Default value: `""` (no default preset)
    * @see selectedPreset
    * @see applyPreset
+   * @since 3.3.0
    */
   public get defaultPreset(): string { return this.getPropertyValue("defaultPreset", ""); }
   public set defaultPreset(val: string) { this.setPropertyValue("defaultPreset", val); }
@@ -230,6 +235,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Default value: `true`
    *
    * When this property is disabled, the [`defaultPreset`](#defaultPreset) still applies at startup.
+   * @since 3.3.0
    */
   public get showPresets(): boolean { return this.getPropertyValue("showPresets"); }
   public set showPresets(val: boolean) { this.setPropertyValue("showPresets", val); }
@@ -238,6 +244,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Specifies whether users can create [filter presets](#presets) or save the current filter as a preset. Applies when [`showPresets`](#showPresets) is `true`.
    *
    * Default value: `false`
+   * @since 3.3.0
    */
   public get allowAddPresets(): boolean { return this.getPropertyValue("allowAddPresets"); }
   public set allowAddPresets(val: boolean) { this.setPropertyValue("allowAddPresets", val); }
@@ -248,6 +255,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Default value: `false`
    *
    * To override this setting for an individual preset, set its [`allowEdit`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowEdit) property.
+   * @since 3.3.0
    */
   public get allowEditPresets(): boolean { return this.getPropertyValue("allowEditPresets"); }
   public set allowEditPresets(val: boolean) { this.setPropertyValue("allowEditPresets", val); }
@@ -258,6 +266,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Default value: `false`
    *
    * To override this setting for an individual preset, set its [`allowDelete`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowDelete) property.
+   * @since 3.3.0
    */
   public get allowDeletePresets(): boolean { return this.getPropertyValue("allowDeletePresets"); }
   public set allowDeletePresets(val: boolean) { this.setPropertyValue("allowDeletePresets", val); }
@@ -269,6 +278,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    *
    * Specify the [`searchFields`](#searchFields) array to choose the fields to search.
    * @see searchPlaceholder
+   * @since 3.3.0
    */
   public get showSearchBar(): boolean { return this.getPropertyValue("showSearchBar"); }
   public set showSearchBar(val: boolean) { this.setPropertyValue("showSearchBar", val); }
@@ -279,6 +289,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Specify each field by name, value name, or dotted path, as in `["name", "address.city"]`.
    *
    * Default value: `undefined` (searches all available filter fields)
+   * @since 3.3.0
    */
   public get searchFields(): Array<string> { return this.getPropertyValue("searchFields"); }
   public set searchFields(val: Array<string>) {
@@ -295,6 +306,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Quick filters include all available fields by default. To hide a field's chip, set its [`showInQuickFilters`](https://surveyjs.io/form-library/documentation/api-reference/filterfield#showInQuickFilters) property to `false`.
    *
    * Fields hidden from quick filters remain available in the dialog opened by the [All Filters button](#showAllFiltersButton).
+   * @since 3.3.0
    */
   public get showQuickFilters(): boolean { return this.getPropertyValue("showQuickFilters"); }
   public set showQuickFilters(val: boolean) { this.setPropertyValue("showQuickFilters", val); }
@@ -305,6 +317,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Default value: `true`
    *
    * To hide a field from the dialog and [quick filters](#showQuickFilters), specify a [`fields`](#fields) array that omits it.
+   * @since 3.3.0
    */
   public get showAllFiltersButton(): boolean { return this.getPropertyValue("showAllFiltersButton"); }
   public set showAllFiltersButton(val: boolean) { this.setPropertyValue("showAllFiltersButton", val); }
@@ -326,6 +339,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * The current search text used to generate [`searchExpression`](#searchExpression). Assign a string to search programmatically or `""` to clear the search.
    *
    * Default value: `""`
+   * @since 3.3.0
    */
   public get searchString(): string { return this.getPropertyValue("searchString", ""); }
   public set searchString(val: string) {
@@ -340,6 +354,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    *
    * The Filter control includes this expression in [`combinedExpression`](#combinedExpression). Returns an empty string (`""`) when no filter expression is active.
    * @readonly
+   * @since 3.3.0
    */
   public get filterExpression(): string { return this.getPropertyValue("filterExpression", ""); }
 
@@ -349,6 +364,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Returns an empty string (`""`) when the search text is blank or there are no fields to search.
    * @see combinedExpression
    * @readonly
+   * @since 3.3.0
    */
   public get searchExpression(): string { return this.getPropertyValue("searchExpression", ""); }
 
@@ -361,6 +377,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    *
    * For a standalone Filter control, use `combinedExpression` to filter records in your application.
    * @readonly
+   * @since 3.3.0
    */
   public get combinedExpression(): string { return this.getPropertyValue("combinedExpression", ""); }
 
@@ -509,6 +526,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * @see addPreset
    * @see updatePreset
    * @see deletePreset
+   * @since 3.3.0
    */
   public getPreset(name: string): FilterPreset {
     if (!name) return undefined;
@@ -525,6 +543,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * @see defaultPreset
    * @see applyPreset
    * @readonly
+   * @since 3.3.0
    */
   public get selectedPreset(): string { return this.getPropertyValue("selectedPreset", ""); }
   // A preset that is selected, or stops being selected, replaces the whole filter: the control's
@@ -542,6 +561,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   /**
    * Selects a preset at runtime and applies its expression as [`filterExpression`](#filterExpression).
    * @param name The name of a preset in [`presets`](#presets).
+   * @since 3.3.0
    */
   public applyPreset(name: string): void {
     if (this.isDesignMode || !this.getPreset(name)) return;
@@ -553,6 +573,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * Applying a valid expression clears the current [preset selection](#selectedPreset) and updates [`filterExpression`](#filterExpression). Expressions with invalid syntax are ignored.
    * @param expression The [filter expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to apply. Pass `""` to clear the filter expression.
    * @see clearFilter
+   * @since 3.3.0
    */
   public applyFilter(expression: string): void {
     if (this.isDesignMode) return;
@@ -585,6 +606,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    *
    * To clear the search as well, set [`searchString`](#searchString) to `""`.
    * @see applyFilter
+   * @since 3.3.0
    */
   public clearFilter(): void {
     if (this.isDesignMode) return;
@@ -739,6 +761,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * @see getPreset
    * @see updatePreset
    * @see deletePreset
+   * @since 3.3.0
    */
   public addPreset(data: IFilterPreset): FilterPreset {
     if (this.isDesignMode || !data || typeof data.name !== "string" || !data.name || this.isPresetNameUsed(data.name)) return undefined;
@@ -761,6 +784,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * @see getPreset
    * @see addPreset
    * @see deletePreset
+   * @since 3.3.0
    */
   public updatePreset(data: IFilterPreset): FilterPreset {
     const preset = !!data && typeof data.name === "string" ? this.getPreset(data.name) : undefined;
@@ -840,6 +864,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * @see getPreset
    * @see addPreset
    * @see updatePreset
+   * @since 3.3.0
    */
   public deletePreset(name: string): void {
     const preset = this.getPreset(name);
@@ -1316,6 +1341,7 @@ export class QuestionFilterModel extends QuestionNonValue {
    * The localizable placeholder text displayed when the [search bar](#showSearchBar) is empty.
    *
    * By default, the placeholder lists the titles of the [fields to search](#searchFields) (for example, `"Search by Name or City"`). If there are no fields to search, the English placeholder is `"Type to search..."`.
+   * @since 3.3.0
    */
   public get searchPlaceholder(): string {
     const locStr = this.locSearchPlaceholder;

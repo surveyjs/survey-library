@@ -466,6 +466,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
    * ```
    *
    * [`IDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idatasource)
+   * @since 3.3.1
    */
   public get dataSource(): IDataSource {
     return this.getDataSource();
@@ -952,6 +953,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
    * Default value: `"Panel {panelIndex}"` (taken from a [localization dictionary](https://github.com/surveyjs/survey-library/tree/334c618b4e6110249351a2a8cb9337e6269d1bd3/packages/survey-core/src/localization))
    * @see templateTitle
    * @see panelsState
+   * @since 3.2.5
    */
   @property({ localizable: { defaultStr: "panelDynamicTabTextFormat", markdown: true } }) templateTitlePlaceholder: string;
   declare readonly locTemplateTitlePlaceholder: LocalizableString;

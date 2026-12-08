@@ -1022,10 +1022,12 @@ export interface DataSourceErrorEvent extends QuestionEventMixin {
    *   - `"insert"`, `"update"`, or `"remove"` &mdash; A record write failed or was refused.
    *   - `"reorder"` &mdash; An attempt to reorder Dynamic Matrix rows was refused.
    *   - `"count"` &mdash; An attempt to change `rowCount` or `panelCount` from code was refused.
+   * @since 3.3.1
    */
   operation: DataSourceErrorOperation;
   /**
    * The error thrown by the data source or the reason its promise was rejected.
+   * @since 3.3.1
    */
   error: any;
 }

@@ -91,12 +91,6 @@
                   ></SvComponent>
                 </div>
               </template>
-              <SvComponent
-                :is="'sv-components-container'"
-                :survey="vueSurvey"
-                :container="'footer'"
-                :needRenderWrapper="false"
-              ></SvComponent>
               <div v-if="hasCompletedPage">
                 <div
                   v-html="getProcessedCompletedHtml()"
@@ -122,6 +116,12 @@
               <div v-if="vueSurvey.state === 'empty'" :class="css.bodyEmpty">
                 {{ vueSurvey.emptySurveyText }}
               </div>
+              <SvComponent
+                :is="'sv-components-container'"
+                :survey="vueSurvey"
+                :container="'footer'"
+                :needRenderWrapper="false"
+              ></SvComponent>
             </div>
           </SvComponent>
         </form>

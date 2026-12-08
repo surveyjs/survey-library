@@ -62,6 +62,8 @@ export interface IMatrixDropdownData extends IObjectValueContext, ILocalizableOw
   hasDetailPanel(row: MatrixDropdownRowModelBase): boolean;
   getIsDetailPanelShowing(row: MatrixDropdownRowModelBase): boolean;
   setIsDetailPanelShowing(row: MatrixDropdownRowModelBase, val: boolean): void;
+  // The first show of a row's detail panel: its writes go to the survey as one (runFirstRenderInOneWrite).
+  runDetailPanelFirstShow(func: () => void): void;
   createRowDetailPanel(row: MatrixDropdownRowModelBase): PanelModel;
   validateCell(
     row: MatrixDropdownRowModelBase,
@@ -485,9 +487,17 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   }
   private creatingDetailPanelScope: Scope = new Scope();
   public showDetailPanel() {
-    this.ensureDetailPanel();
-    if (!this.detailPanelValue) return;
-    this.setIsDetailPanelShowing(true);
+    const show = (): void => {
+      this.ensureDetailPanel();
+      if (!this.detailPanelValue) return;
+      this.setIsDetailPanelShowing(true);
+    };
+    // A panel shown before has written its values: showing it again writes nothing.
+    if (!!this.data && !this.detailPanelValue?.wasRendered) {
+      this.data.runDetailPanelFirstShow(show);
+    } else {
+      show();
+    }
   }
   public hideDetailPanel(destroyPanel: boolean = false) {
     this.setIsDetailPanelShowing(false);
@@ -3401,6 +3411,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       return res;
     }
     return this.getPropertyValue("isRowShowing" + row.id, false);
+  }
+  runDetailPanelFirstShow(func: () => void): void {
+    this.runFirstRenderInOneWrite(func);
   }
   setIsDetailPanelShowing(row: MatrixDropdownRowModelBase, val: boolean): void {
     // A hide is where a row may drop its detail panel (hideDetailPanel(true)): its states are kept first.

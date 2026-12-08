@@ -1246,6 +1246,13 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (curPanel) {
       curPanel.onHidingContent();
     }
+    if (this.canRenderPanelInOneWrite(val)) {
+      this.renderPanelInOneWrite((): void => this.selectCurrentPanel(val, visibleIndex));
+    } else {
+      this.selectCurrentPanel(val, visibleIndex);
+    }
+  }
+  private selectCurrentPanel(val: PanelModel, visibleIndex: number): void {
     if (!!val) {
       val.onFirstRendering();
     }
@@ -1264,7 +1271,39 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     this.updateFooterActions();
     this.fireCallback(this.currentIndexChangedCallback);
     if (isAnnounced) {
-      this.raiseCurrentIndexChanged(val, visibleIndex);
+      if (this.isRenderingPanelInOneWrite) {
+        this.pendingAnnouncedRecordIndex = this.announcedRecordIndex;
+      } else {
+        this.raiseCurrentIndexChanged(val, visibleIndex);
+      }
+    }
+  }
+  /* A panel selected for the first time - a tab, a carousel slide - renders outside a build: the values
+     its nested containers write on that render go to the survey as one write (runFirstRenderInOneWrite),
+     as a view build stores the panels it renders (renderPanelsOfView). A build takes them in its own
+     buffer. */
+  private canRenderPanelInOneWrite(panel: PanelModel): boolean {
+    return !!panel && !panel.wasRendered && !this.isAddingNewPanels;
+  }
+  private isRenderingPanelInOneWrite: boolean = false;
+  private pendingAnnouncedRecordIndex: number = undefined;
+  // The value change is announced before the current index change, as the render that writes as it goes does.
+  private renderPanelInOneWrite(func: () => void): void {
+    this.pendingAnnouncedRecordIndex = undefined;
+    this.isRenderingPanelInOneWrite = true;
+    try {
+      this.runFirstRenderInOneWrite(func);
+    } finally {
+      this.isRenderingPanelInOneWrite = false;
+    }
+    const recordIndex = this.pendingAnnouncedRecordIndex;
+    this.pendingAnnouncedRecordIndex = undefined;
+    /* An assignment from outside during the render may have rebuilt the page: the panel of the record is the
+       current one now, and a rebuild that selected another record has announced that one already. */
+    if (recordIndex === undefined || recordIndex !== this.announcedRecordIndex) return;
+    const panel = this.getPropertyValue("currentPanel", null);
+    if (!!panel) {
+      this.raiseCurrentIndexChanged(panel, this.getPanelVisibleIndex(panel));
     }
   }
   private raiseCurrentIndexChanged(panel: PanelModel, visibleIndex: number): void {

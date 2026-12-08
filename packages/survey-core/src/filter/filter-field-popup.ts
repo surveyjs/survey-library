@@ -26,6 +26,8 @@ export interface IFilterFieldPopupOwner extends ILocalizableOwner {
   getFieldEditorKind(name: string): FilterFieldEditorKind;
   setFieldCondition(name: string, operator: string, value?: any): void;
   clearFieldCondition(name: string): void;
+  // An edit the respondent makes: its write into a remote source may wait (QuestionFilterModel.runRespondentChange).
+  runRespondentChange(fn: () => void): void;
   createQuickFilterEditor(name: string): FilterConditionsEditor;
   canEditConditionsInUI: boolean;
   cssClasses: any;
@@ -109,7 +111,7 @@ export class FilterFieldPopup extends Base {
   public apply(): void {
     if (this.isReadOnly || this.isDisposed) return;
     if (!!this.editorValue) {
-      this.editorValue.apply();
+      this.owner.runRespondentChange((): void => { this.editorValue.apply(); });
     } else {
       this.write(getFilterSelectionCondition(this.field, this.kind, this.getCheckedValues(), this.owner.getFieldCondition(this.key)));
     }
@@ -318,13 +320,14 @@ export class FilterFieldPopup extends Base {
     if (isNeeded === this.listValue.actions.indexOf(add) > -1) return;
     this.listValue.setItems(isNeeded ? this.getValueActions().concat([add]) : this.getValueActions(), false);
   }
+  // What the popup writes is the respondent's change (runRespondentChange): its write into a remote source may wait.
   private write(condition: IFilterCondition): void {
-    writeFilterFieldCondition(this.owner, this.key, condition);
+    this.owner.runRespondentChange((): void => { writeFilterFieldCondition(this.owner, this.key, condition); });
   }
 }
-// One field's condition as an editor gives it: set, or cleared when there is none. A field that had
-// no condition and gets none is not written: clearing it would still be an edit, which turns an
-// active preset off.
+// One field's condition as an editor gives it: set, or cleared when there is none. A field that had no
+// condition and gets none is not written: clearing it would still be an edit, which turns an active preset
+// off. A call of the control's API (createQuickFilterEditor's apply): written at once.
 export function writeFilterFieldCondition(owner: IFilterFieldPopupOwner, name: string, condition: IFilterCondition): void {
   if (!!condition) {
     owner.setFieldCondition(name, condition.operator, condition.value);

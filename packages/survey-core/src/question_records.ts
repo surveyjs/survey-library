@@ -2,12 +2,13 @@ import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { Base } from "./base";
 import { IElement, IPlainDataOptions, IProgressInfo, IQuestion, ISurvey, ISurveyData, ISurveyImpl, ITextProcessor } from "./base-interfaces";
 import { property } from "./decorators";
+import { toCssClasses } from "./utils/cssClassBuilder";
 import { HashTable, Helpers } from "./helpers";
 import { INestedElementInfo, IVerifyDataContext, NestedElementVisit, NestedWalkBuild, Question, QuestionItemValueGetterContext, QuestionValueGetterContext, ValidationContext, findInNestedWalk, getNestedElementQuestions } from "./question";
 import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
 import { getRuntimeSettingsOfSurvey } from "./survey-settings";
-import { isFocusInsideOrIdle } from "./utils/focus-utils";
+import { findInsideRenderedElement, getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
 import { DataSourceRecordList } from "./data-source/data-source-record-list";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
@@ -167,6 +168,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       onDataSettled: (): void => { question.onDataSettled(); },
       onWritesStarted: (): void => { question.dataWaits.onWritesStarted(); },
       onSourceWriterChanged: (): void => { question.onSourceCapabilitiesChanged(); },
+      onPendingReadChanged: (): void => { question.updateIsDataLoading(); },
       onDataError: (error: any, operation: DataSourceErrorOperation): void => { question.onSourceError(error, operation); },
       getSurvey: (): ISurvey => question.survey,
       // IRecordsPageValidationOwner: the rules every records question shares; the rest is the question's.
@@ -417,7 +419,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     // The reset the list raises while it is being created.
     if (!list) return;
     if (change.type === "loading") {
-      this.isDataLoading = change.isLoading;
+      this.updateIsDataLoading();
       return;
     }
     if (change.type === "recordAdded" || change.type === "recordRemoved" || change.type === "reset") {
@@ -2727,6 +2729,14 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   // questions. A records question with no fields of its own offers none.
   public getFilterFields(): Array<IDataSourceFilterField> { return []; }
   public hasRecordField(name: string): boolean { return false; }
+  /* A filter write costs a request only when the list answers a change of the view with a read of the source
+     (readsSourceOnViewChange): a source that pages and has not been read whole. An in-memory source, and a remote
+     one the list reads whole and filters itself, cost none: a Filter Control writes them at once. */
+  public shouldDebounceFilter(): boolean {
+    const source = this.getDataSource();
+    const list = this._dataList;
+    return !!source && !isLocalSource(source) && !!list && list.readsSourceOnViewChange;
+  }
   public refreshView(): void { this.paging.refreshView(); }
   /* The bar the renderers show: the pager under the records and the sort bar in the header. Created on
      its first read; the question keeps it current through updateRecordsBar(). */
@@ -3259,6 +3269,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     // A source assigned while another one is being assigned (an error handler of its first read) ends
     // inside the outer assignment: the outer one settles the data.
     this.dataSourceAssignmentScope.run((): void => this.setDataSourceCore(val));
+    this.isDataSourceAssigned = !!this.getDataSource();
     this.onDataSettled();
   }
   private setDataSourceCore(val: IDataSource): void {
@@ -3357,9 +3368,93 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       this.survey.dataSourceError(this, operation, error);
     }
   }
-  // True while the data source is reading a page. The UI shows a loading state from it, and
-  // question.isReady is false for exactly as long.
+  // True while a page is asked for and not committed: read by the data source, or waiting for the pending
+  // writes (updateIsDataLoading). The UI shows a loading state from it, and question.isReady is false for exactly as long.
   @property({ defaultValue: false, onSet: (val: boolean, q: QuestionRecordsModel): void => { q.updateIsReady(); } }) isDataLoading: boolean;
+  /* A read is asked for and not committed yet: in flight (list.isLoading), or waiting in the queue behind the
+     pending writes (list.hasPendingRead). The respondent waits for both, so both show as loading. */
+  private updateIsDataLoading(): void {
+    const list = this._dataList;
+    const isLoading = !!list && (list.isLoading || list.hasPendingRead);
+    const wasLoading = this.isDataLoading;
+    // Before the renderers see the change: they make the records' body inert as it is set.
+    if (isLoading && !wasLoading) {
+      this.keepFocusForLoading();
+    }
+    this.isDataLoading = isLoading;
+    if (!isLoading && wasLoading) {
+      this.restoreFocusAfterLoading();
+    }
+  }
+  /* While a page is read the renderers make the records' body inert and disable the buttons that move between
+     records (Prev/Next, the tabs, the page dropdown, the sort bar): the browser takes the keyboard focus off the
+     element the respondent works with - a column's sort button, Next - and leaves it on <body>. The element focused
+     inside the question when the read starts is focused again after it. A read started from a popup of the records
+     bar - the page list, a sort list, the sort dialog - starts with the focus in the popup, which gives it back to
+     its button as it hides, while the read has disabled that button: the button is focused after the read. A
+     dropdown's list is rendered inside the question, so the popup is asked first. */
+  private focusAfterLoading: () => HTMLElement;
+  private keepFocusForLoading(): void {
+    const getOpener = !!this.recordsBarValue ? this.recordsBarValue.getFocusedPopupOpener() : undefined;
+    if (!!getOpener) {
+      this.focusAfterLoading = (): HTMLElement => this.getActionButton(getOpener());
+      return;
+    }
+    const el = getFocusedElementInside(this.renderedId, this.getWrapperElement());
+    if (!!el) {
+      this.focusAfterLoading = (): HTMLElement => el;
+    }
+  }
+  // Every renderer gives an action's root element its renderedId.
+  private getActionButton(action: Action): HTMLElement {
+    if (!action) return null;
+    return findInsideRenderedElement("#" + CSS.escape(action.renderedId) + " button", this.renderedId, this.getWrapperElement());
+  }
+  /* Through the same timeout as focusItemAfterRead: the body has to be rendered without inert first. Only while
+     the focus is on nothing: a remove's refill may have focused a row (focusItemAfterRead), or the respondent
+     has moved on. A read that starts in between keeps the element for its own end. */
+  private restoreFocusAfterLoading(): void {
+    const getElement = this.focusAfterLoading;
+    this.focusAfterLoading = undefined;
+    if (!getElement) return;
+    setTimeout(() => {
+      if (this.isDisposed) return;
+      if (this.isDataLoading) {
+        if (!this.focusAfterLoading) {
+          this.focusAfterLoading = getElement;
+        }
+        return;
+      }
+      const el = getElement();
+      if (!el || !el.isConnected || !isFocusIdle() || !isInsideRenderedElement(el, this.renderedId, this.getWrapperElement())) return;
+      el.focus(getFocusOptions(true));
+    }, 10);
+  }
+  // True while a data source is assigned (dataSource). The renderers wrap the records in the loading
+  // container only then: a question without a source renders as before.
+  @property({ defaultValue: false }) isDataSourceAssigned: boolean;
+  // The classes of the container that holds the records and, while a page is read, the loading overlay.
+  public getRecordsContentCss(): string {
+    return toCssClasses(this.cssClasses.recordsContent, this.isDataLoading && this.cssClasses.recordsContentLoading,
+      this.isFirstDataLoading && this.cssClasses.recordsContentFirstLoading);
+  }
+  /* The first read of a source: no window is committed yet, so there is nothing to show under the overlay - the
+     "no records" placeholders give way to it and the container keeps a height (recordsContentFirstLoading). A later
+     read keeps what is shown: the overlay dims it, and on a fast answer nothing disappears or changes size.
+     Only with a source assigned: without one there is no container and no overlay - the read of the question's
+     own records may still wait for a write of the source just removed - and the placeholders stay. */
+  protected get isFirstDataLoading(): boolean {
+    const isAssigned = this.isDataSourceAssigned;
+    const isLoading = this.isDataLoading;
+    const list = this._dataList;
+    return isAssigned && isLoading && !!list && !list.isWindowCommitted;
+  }
+  /* The text of the status region (role="status") the renderers keep next to the records while a source is
+     assigned: "Loading..." while a page is read, empty otherwise. The region is there before the text, so a screen
+     reader announces the change; the overlay itself is only a picture. */
+  public get loadingStatusText(): string {
+    return this.isDataLoading ? this.getLocalizationString("loadingData") : "";
+  }
   /* Read by SurveyModel.getRunningAsyncOperations(). Is the model still waiting for this source? A
      page that has not arrived, a page that is about to be read again once the pending edits are
      acknowledged, and an edit that has not been acknowledged are all asynchronous operations the
@@ -4021,6 +4116,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     this.cancelPendingPageMove();
     this.followRecordIndexEvent({ kind: "dispose" });
     this.owedAssignment = undefined;
+    this.focusAfterLoading = undefined;
     super.dispose();
     this.disposeObjectsAwaitingRerender();
     this.disposeItemsLeftByWrites();

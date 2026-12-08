@@ -1,4 +1,5 @@
 import { frameworks, url, initSurvey, getSurveyResult, getVisibleSelectListItemByText, test, expect, setData, getData, doDrag, doDragDrop, getButtonByText, resetFocusToBody, loadSurveyLocales } from "../helper";
+import { assignDeferredSource, answerReads } from "../remoteSourceHelper";
 
 const title = "matrixdynamic";
 
@@ -2136,6 +2137,108 @@ frameworks.forEach((framework) => {
       await expect(question).toBeVisible();
       expect(await question.evaluate(scrollState)).toEqual({ overflowX: "auto", scrolls: false });
       expect(await page.locator(".sd-table-wrapper").evaluate(scrollState)).toEqual({ overflowX: "auto", scrolls: true });
+    });
+  });
+});
+
+frameworks.forEach((framework) => {
+  test.describe(`${framework} ${title} loading overlay`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto(`${url}${framework}`);
+      await page.setViewportSize({ width: 1920, height: 1080 });
+    });
+    test("a page read shows the loading overlay and disables the pager and Add Row", async ({ page }) => {
+      await initSurvey(page, framework, {
+        elements: [{ type: "matrixdynamic", name: "matrix", rowCount: 0, pageSize: 2, columns: [{ name: "col1", cellType: "text" }] }]
+      });
+      await assignDeferredSource(page, "matrix", 6, { canInsert: true });
+      const content = page.locator(".sd-records__content");
+      const body = content.locator(".sd-records__body");
+      const overlay = content.locator(".sd-records__loading-overlay");
+      const status = content.locator(".sd-records__loading-status");
+      await expect(overlay, "#1: the first read").toBeVisible();
+      await expect(overlay).toHaveAttribute("aria-hidden", "true");
+      await expect(status, "the live region says it").toHaveText("Loading...");
+      await expect(status).toHaveAttribute("role", "status");
+      await expect(body).toHaveAttribute("inert", "");
+      // Reduced motion is on in the e2e survey: the overlay is opaque at once.
+      await expect.poll(() => overlay.evaluate(el => getComputedStyle(el).opacity), { message: "#2" }).toBe("1");
+      await answerReads(page);
+      await expect(overlay).toHaveCount(0);
+      await expect(status, "the live region stays, empty").toHaveText("");
+      const firstInput = body.locator("td[title='col1'] input").first();
+      await expect(firstInput).toHaveValue("v0");
+      const pager = page.locator(".sd-pager");
+      await pager.locator("button[title='Next']").click();
+      await expect(overlay, "#3: the next page").toBeVisible();
+      await expect(firstInput, "#4: the previous rows stay under the overlay").toHaveValue("v0");
+      await expect(body).toHaveAttribute("aria-busy", "true");
+      await expect(pager.locator("button[title='Next']")).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Add Row" })).toBeDisabled();
+      await firstInput.focus();
+      await expect(firstInput, "#5: an inert cell takes no focus").not.toBeFocused();
+      await answerReads(page);
+      await expect(overlay).toHaveCount(0);
+      await expect(firstInput).toHaveValue("v2");
+      await expect(body).not.toHaveAttribute("inert");
+    });
+    test("Enter on a header's sort button reads the sorted page, and the focus comes back to the button", async ({ page }) => {
+      await initSurvey(page, framework, {
+        elements: [{ type: "matrixdynamic", name: "matrix", allowSort: true, rowCount: 0, pageSize: 2, columns: [{ name: "col1", cellType: "text" }] }]
+      });
+      await assignDeferredSource(page, "matrix", 6);
+      await answerReads(page);
+      const overlay = page.locator(".sd-records__loading-overlay");
+      await expect(overlay).toHaveCount(0);
+      const sortButton = page.locator("thead th").nth(0).locator("button");
+      await sortButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(overlay, "#1: the sorted page is read").toBeVisible();
+      await expect(sortButton, "#2: the inert body has taken the focus off the button").not.toBeFocused();
+      await answerReads(page);
+      await expect(overlay).toHaveCount(0);
+      await expect(sortButton, "#3").toBeFocused();
+    });
+    test("a page picked from the pager's list with the keyboard: the focus comes back to the page dropdown after the read", async ({ page }) => {
+      await initSurvey(page, framework, {
+        elements: [{ type: "matrixdynamic", name: "matrix", rowCount: 0, pageSize: 2, columns: [{ name: "col1", cellType: "text" }] }]
+      });
+      await assignDeferredSource(page, "matrix", 6);
+      await answerReads(page);
+      const overlay = page.locator(".sd-records__loading-overlay");
+      await expect(overlay).toHaveCount(0);
+      const pageButton = page.locator(".sd-pager").getByRole("button", { name: "Page 1 of 3" });
+      await pageButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("menuitemradio", { name: "1", exact: true })).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await expect(overlay, "#1: the picked page is read").toBeVisible();
+      await answerReads(page);
+      await expect(overlay).toHaveCount(0);
+      await expect(page.locator("td[title='col1'] input").first()).toHaveValue("v2");
+      await expect(page.locator(".sd-pager").getByRole("button", { name: "Page 2 of 3" }), "#2").toBeFocused();
+    });
+    test("a field picked from the sort bar's list with the keyboard: the focus comes back to the field dropdown after the read", async ({ page }) => {
+      await initSurvey(page, framework, {
+        elements: [{ type: "matrixdynamic", name: "matrix", allowSort: true, showSortBar: "always", rowCount: 0, pageSize: 2,
+          columns: [{ name: "col1", title: "Col 1", cellType: "text" }, { name: "col2", title: "Col 2", cellType: "text" }] }]
+      });
+      await assignDeferredSource(page, "matrix", 6);
+      await answerReads(page);
+      const overlay = page.locator(".sd-records__loading-overlay");
+      await expect(overlay).toHaveCount(0);
+      const fieldButton = page.getByRole("button", { name: /^Sort field/ });
+      await fieldButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".sv-popup__container").filter({ visible: true }).getByRole("menuitemradio", { name: "Col 1", exact: true })).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await expect(overlay, "#1: the sorted page is read").toBeVisible();
+      await answerReads(page);
+      await expect(overlay).toHaveCount(0);
+      await expect(fieldButton.locator(".sd-action__title")).toHaveText("Col 2");
+      await expect(fieldButton, "#2").toBeFocused();
     });
   });
 });

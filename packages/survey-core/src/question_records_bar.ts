@@ -2,6 +2,8 @@ import { Base } from "./base";
 import { createRecordsPagerActions, IRecordsPagerCssClasses, IRecordsPagerOwner } from "./records/records-pager";
 import { createRecordsSortActions, getShowSort, IRecordsSortActions, IRecordsSortBarCssClasses, IRecordsSortBarOwner, RecordsSortBarContainer } from "./records/records-sort-bar";
 import type { ActionContainer } from "./actions/container";
+import type { Action } from "./actions/action";
+import { isPopupFocused } from "./records/records-sort-items";
 
 // The class names of the bar, of its pager block and of the sort bar, from the question's css, and the items' classes.
 export interface IRecordsBarCssClasses extends IRecordsPagerCssClasses, IRecordsSortBarCssClasses { root: string, sortBar: string }
@@ -79,6 +81,16 @@ export class QuestionRecordsBar extends Base {
       });
     }
     return this.sortActionsValue.container;
+  }
+  /* The action whose button takes the focus back after a read that starts from one of the bar's popups - the page
+     list, a sort list, the sort dialog. The popup has the focus as the read starts and gives it back to that button
+     as it hides, but the read has disabled the button (QuestionRecordsModel.keepFocusForLoading). A function: the
+     sort dialog's button is known once the bar is fitted again. */
+  public getFocusedPopupOpener(): () => Action {
+    const pager = this.pagerActionsValue;
+    const pageAction = !!pager ? pager.actions.filter((action: Action): boolean => isPopupFocused(action))[0] : undefined;
+    if (!!pageAction) return (): Action => pageAction;
+    return !!this.sortActionsValue ? this.sortActionsValue.getFocusedPopupOpener() : undefined;
   }
   public dispose(): void {
     if (!!this.pagerActionsValue) {

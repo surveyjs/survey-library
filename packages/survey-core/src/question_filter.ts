@@ -34,6 +34,7 @@ import { IDataSourceFilterField, getFilterFieldTitle } from "./data-source/data-
 import { IDataSourceFilterTarget } from "./data-source/data-source-interfaces";
 import { combineFilterExpressions } from "./data-source/data-source-filter";
 import { toCssClasses } from "./utils/cssClassBuilder";
+import { settings } from "./settings";
 
 // What uiState keeps of the authored presets the respondent changed, by name.
 type FilterSavedPresets = { [name: string]: IFilterSavedPresetState };
@@ -348,6 +349,11 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.setPropertyValue("searchString", val);
     this.raiseUIStateChanged();
   }
+  // The search box's input: the respondent typing (runRespondentChange). The renderers call it; searchString
+  // set by an application is written at once.
+  public onSearchInput(val: string): void {
+    this.runRespondentChange((): void => { this.searchString = val; });
+  }
 
   /**
    * The expression supplied by the [selected preset](#selectedPreset), by conditions set in the Filter control, or by the [`applyFilter()`](#applyFilter) method.
@@ -390,6 +396,12 @@ export class QuestionFilterModel extends QuestionNonValue {
   // been renamed, the lookup no longer finds the question that still carries the filter, and it
   // would stay filtered forever with nothing left to clear it.
   private attachedTarget: FilterTargetQuestion;
+  // The debounced write into a remote source (scheduleApplyToTarget) and the expression last written into the
+  // attached target: a change undone within the delay writes nothing.
+  private applyTimer: ReturnType<typeof setTimeout> = undefined;
+  private lastAppliedExpression: string = undefined;
+  // How many runRespondentChange() calls are in progress: a write made inside one is the respondent's.
+  private respondentChangeLevel: number = 0;
   // The question targetQuestion names, if it can be filtered by a control. Asked by capability, the way the
   // data list asks a target whether it has "remove": the control imports none of the records questions.
   // A control taken off its page keeps its data, so without the parent check it would still find a
@@ -1174,7 +1186,9 @@ export class QuestionFilterModel extends QuestionNonValue {
   // as applyFilter() applies one; a preset as it was is selected (the own filter goes with the one
   // before); conditions replace the filter's own the way an edit does (replaceConditions): over a
   // selected preset they unselect it and keep its order - unless they are the preset's own
-  // conditions, which is no edit.
+  // conditions, which is no edit. Apply is one deliberate change, not a burst: the dialog does not run it
+  // as the respondent's change (runRespondentChange), so it is written at once and a write still pending
+  // goes with it.
   public applyFilterState(state: IFilterState): void {
     if (!state || !this.canEditConditions) return;
     this.runBatch((): void => {
@@ -1750,6 +1764,7 @@ export class QuestionFilterModel extends QuestionNonValue {
   // the author's JSON, which an application may still hold: they are let go of, not disposed. The
   // respondent's own presets are the control's, and go with it.
   public dispose(): void {
+    this.cancelScheduledApply();
     this.detachFromTarget();
     if (!!this.toolbarsValue) {
       this.toolbarsValue.dispose();
@@ -1789,6 +1804,8 @@ export class QuestionFilterModel extends QuestionNonValue {
     // event instead of a wrong pair of them.
     this.updateFilterExpression(true);
     this.attachedTarget = target;
+    // The new target has no filter of this control yet; the write below, if any, records what it gets.
+    this.lastAppliedExpression = "";
     // Attaching is not a change of the filter by itself: with nothing composed, before or now, there
     // is nothing to write and nothing to report. A move that empties the expression is one, though:
     // a host that mirrors the filter would otherwise keep querying by the text composed for the old
@@ -1800,8 +1817,10 @@ export class QuestionFilterModel extends QuestionNonValue {
     this.updateToolbars();
   }
   private detachFromTarget(): void {
+    this.cancelScheduledApply();
     const target = this.attachedTarget;
     this.attachedTarget = undefined;
+    this.lastAppliedExpression = undefined;
     // A disposed question has no list and no controller left to write into.
     if (!!target && target.isDisposed !== true) {
       target.setControlFilter(this.controlFilterKey, "");
@@ -1809,9 +1828,49 @@ export class QuestionFilterModel extends QuestionNonValue {
   }
   // A control with no target filters nothing itself: the application reads combinedExpression.
   private applyToTarget(): void {
+    this.cancelScheduledApply();
     const target = this.attachedTarget;
     if (!!target) {
       target.setControlFilter(this.controlFilterKey, this.combinedExpression);
+      this.lastAppliedExpression = this.combinedExpression;
+    }
+  }
+  // A change the respondent makes in the control's UI - the search box, a chip, the presets' list, a field's
+  // popup. The control's UI parts and the renderers (onSearchInput) run their changes through it, so their write
+  // may wait (scheduleApplyToTarget); a call of the control's API from anywhere else is written at once.
+  public runRespondentChange(fn: () => void): void {
+    this.respondentChangeLevel++;
+    try {
+      fn();
+    } finally {
+      this.respondentChangeLevel--;
+    }
+  }
+  /* A source that reads from a server is asked again on every write, so a change the respondent makes
+     (runRespondentChange) waits for settings.filterApplyDelay: a burst of changes (typing, several clicks) is
+     one request. Anything else - a call of the control's API, the Filters dialog's Apply, a restored state -
+     is written at once. */
+  private scheduleApplyToTarget(): void {
+    const target = this.attachedTarget;
+    const delay = settings.filterApplyDelay;
+    if (this.respondentChangeLevel === 0 || !target || typeof target.shouldDebounceFilter !== "function" ||
+      !target.shouldDebounceFilter() || !(delay > 0)) {
+      this.applyToTarget();
+      return;
+    }
+    this.cancelScheduledApply();
+    this.applyTimer = setTimeout((): void => {
+      this.applyTimer = undefined;
+      // A disposed target has no list left to write into (see detachFromTarget).
+      if (this.isDisposed || this.attachedTarget !== target || target.isDisposed === true) return;
+      if (this.combinedExpression === this.lastAppliedExpression) return;
+      this.applyToTarget();
+    }, delay);
+  }
+  private cancelScheduledApply(): void {
+    if (this.applyTimer !== undefined) {
+      clearTimeout(this.applyTimer);
+      this.applyTimer = undefined;
     }
   }
   // A bound control whose target is not there (yet) has no fields to check restored conditions
@@ -2144,7 +2203,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     // own, before the write below - two writes and two events for one batch.
     this.updateFilterExpression(true);
     if (this.combinedExpression !== oldExpression) {
-      this.applyToTarget();
+      this.scheduleApplyToTarget();
     }
     if (raiseUIState && isUIStateChanged) {
       this.raiseUIStateChanged();
@@ -2362,7 +2421,7 @@ export class QuestionFilterModel extends QuestionNonValue {
     if (combined === this.combinedExpression) return;
     this.setPropertyValue("combinedExpression", combined);
     if (!skipApply) {
-      this.applyToTarget();
+      this.scheduleApplyToTarget();
     }
   }
 }

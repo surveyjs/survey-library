@@ -1314,6 +1314,30 @@ frameworks.forEach((framework) => {
       expect(await prices(page)).toEqual(["30", "20", "10"]);
     });
 
+    test("with a hidden title the bar keeps the title's inset from the question frame", async ({ page }) => {
+      await initSurvey(page, framework, {
+        showQuestionNumbers: "off",
+        elements: [
+          barJson({ titleLocation: "hidden" }).elements[0],
+          { type: "matrixdynamic", name: "titled", title: "Products", rowCount: 1, columns: [{ name: "product", title: "Product", cellType: "text" }] },
+        ],
+      });
+      // The offset of an element from the frame of its question.
+      const inset = async (name: string, selector: string) => {
+        const question = page.locator(`.sd-question[data-name='${name}']`);
+        const frame = await question.boundingBox();
+        const box = await question.locator(selector).boundingBox();
+        return { left: box.x - frame.x, top: box.y - frame.y };
+      };
+      await expect(page.locator(".sd-question__sort-bar-top .sd-question__sort-bar")).toBeVisible();
+      const bar = await inset("matrix", ".sd-question__sort-bar-top .sd-question__sort-bar");
+      const title = await inset("titled", ".sd-question__title");
+      expect(bar.left, "the bar is not flush with the frame").toBeGreaterThan(16);
+      expect(bar.top, "the bar is not flush with the frame").toBeGreaterThan(8);
+      expect(Math.abs(bar.left - title.left)).toBeLessThan(1);
+      expect(Math.abs(bar.top - title.top)).toBeLessThan(1);
+    });
+
     test("the default bar offers a detail panel question: a pick sorts the rows and the opened panel shows the value", async ({ page }) => {
       await page.setViewportSize({ width: 1024, height: 768 });
       await initSurvey(page, framework, barJson({

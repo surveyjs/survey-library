@@ -914,5 +914,40 @@ frameworks.forEach((framework) => {
       await pager.locator("button[title='Previous']").click();
       await expect.poll(shownProducts).toEqual(["a", "b"]);
     });
+    test("with a hidden title the bar keeps the title's inset from the question frame", async ({ page }) => {
+      const templateElements = [
+        { type: "text", name: "product", title: "Product" },
+        { type: "text", name: "price", title: "Price", inputType: "number" },
+      ];
+      await initSurvey(page, framework, {
+        showQuestionNumbers: "off",
+        elements: [
+          {
+            type: "paneldynamic",
+            name: "panel",
+            titleLocation: "hidden",
+            allowSort: true,
+            defaultValue: [{ product: "b", price: 20 }, { product: "a", price: 30 }, { product: "c", price: 10 }],
+            templateElements,
+          },
+          // No panels: the only title inside is the question's own.
+          { type: "paneldynamic", name: "titled", title: "Products", panelCount: 0, templateElements },
+        ],
+      });
+      // The offset of an element from the frame of its question.
+      const inset = async (name: string, selector: string) => {
+        const question = page.locator(`.sd-question[data-name='${name}']`);
+        const frame = await question.boundingBox();
+        const box = await question.locator(selector).boundingBox();
+        return { left: box.x - frame.x, top: box.y - frame.y };
+      };
+      await expect(page.locator(".sd-question__sort-bar-top .sd-question__sort-bar")).toBeVisible();
+      const bar = await inset("panel", ".sd-question__sort-bar-top .sd-question__sort-bar");
+      const title = await inset("titled", ".sd-question__title");
+      expect(bar.left, "the bar is not flush with the frame").toBeGreaterThan(16);
+      expect(bar.top, "the bar is not flush with the frame").toBeGreaterThan(8);
+      expect(Math.abs(bar.left - title.left)).toBeLessThan(1);
+      expect(Math.abs(bar.top - title.top)).toBeLessThan(1);
+    });
   });
 });

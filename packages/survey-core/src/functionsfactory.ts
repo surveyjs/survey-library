@@ -70,6 +70,7 @@ interface IFunctionInfo {
   parameters?: Array<IFunctionParameter>;
   returnType?: string;
   resultDependsOn?: "parameters" | "survey" | "elements";
+  visible?: boolean;
 }
 interface IFunctionCachedSurveyValue {
   name: string;
@@ -107,7 +108,7 @@ export class FunctionFactory {
     this.functionHash[info.name] = {
       name: info.name, func: info.func, isAsync: !!info.isAsync, useCache: !!useCacheValue, originalValueParams: info.originalValueParams,
       description: info.description, parameters: info.parameters, returnType: info.returnType,
-      resultDependsOn: info.resultDependsOn, textParams: createTextParams(info.parameters),
+      resultDependsOn: info.resultDependsOn, visible: info.visible, textParams: createTextParams(info.parameters),
     };
   }
   // Returns the indexes of the parameters that must receive the original (unfiltered) value.
@@ -160,6 +161,7 @@ export class FunctionFactory {
       if (Array.isArray(info.parameters)) res.parameters = info.parameters.map(param => ({ ...param }));
       if (info.returnType !== undefined) res.returnType = info.returnType;
       if (info.resultDependsOn !== undefined) res.resultDependsOn = info.resultDependsOn;
+      if (info.visible !== undefined) res.visible = info.visible;
       return res;
     });
   }
@@ -314,6 +316,7 @@ export interface IFunctionRegistration {
   // same pass change (visibility, readiness, visible choices, display texts). Not set means unknown,
   // and it is treated as "elements".
   resultDependsOn?: "parameters" | "survey" | "elements";
+  visible?: boolean;
 }
 export interface IFunctionParameter {
   name: string;
@@ -948,7 +951,8 @@ function getYear(params: any[]) {
 }
 FunctionFactory.Instance.register({
   name: "getYear", func: getYear,
-  description: "Returns the year of a date.",
+  visible: false,
+  description: "Obsolete. Use the year() function instead.",
   parameters: [
     { name: "date", type: "date" },
   ],
@@ -961,7 +965,8 @@ function currentYear() {
 }
 FunctionFactory.Instance.register({
   name: "currentYear", func: currentYear,
-  description: "Returns the current year.",
+  visible: false,
+  description: "Obsolete. Use the year() function instead.",
   parameters: [],
   returnType: "number",
   resultDependsOn: "survey",
@@ -978,7 +983,8 @@ function diffDays(params: any[]) {
 }
 FunctionFactory.Instance.register({
   name: "diffDays", func: diffDays,
-  description: "Returns the number of days between two dates, regardless of their order.",
+  visible: false,
+  description: "Obsolete. Use the diffDays() function instead.",
   parameters: [
     { name: "fromDate", type: "date" },
     { name: "toDate", type: "date" },
@@ -1157,6 +1163,7 @@ function getComment(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "getComment", func: getComment,
+  visible: false,
   description: "Returns the comment a respondent entered for a question: the one of a given choice, or of the 'Other' item and the question comment.",
   parameters: [
     { name: "questionName", type: "string", description: "Quoted: 'q1'" },
@@ -1207,6 +1214,7 @@ function hasValue(params: any[]): boolean {
 }
 FunctionFactory.Instance.register({
   name: "hasValue", func: hasValue,
+  visible: false,
   description: "Returns true when the survey data holds the key, even when its value is empty (\"\", null, {} or []), and false when the key is missing.",
   parameters: [
     { name: "name", type: "string", description: "A value name or a path, quoted: 'q1', 'panel.q1', 'matrix.row1.col1'" },

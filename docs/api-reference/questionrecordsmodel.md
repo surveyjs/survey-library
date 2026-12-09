@@ -34,6 +34,8 @@ In matrix questions, you can set an individual column's [`allowSort`](/form-libr
 
 [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
 
+Available since: v3.3.0
+
 **Related APIs:** [`maxSortLevel`](#maxSortLevel), [`sortCriteria`](#sortCriteria), [`sort`](#sort)
 
 ### `filterExpression`
@@ -49,6 +51,8 @@ Use [SurveyJS expression syntax](https://surveyjs.io/form-library/documentation/
 The view displays only records that match the filter, but the question's [`value`](#value) retains any nonmatching records it held before filtering.
 
 When a [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel) control targets this question, this pre-filter is combined with the control's active filters using `and`. Use [`getDataView().filter`](#getDataView) to read the combined expression. Assign an empty string to `filterExpression` if you want to clear the pre-filter.
+
+Available since: v3.3.0
 
 **Related APIs:** [`getDataView`](#getDataView)
 
@@ -67,6 +71,8 @@ This limit applies only to respondent sorting. You can specify more fields in co
 [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
 
 [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
+
+Available since: v3.3.0
 
 **Related APIs:** [`allowSort`](#allowSort)
 
@@ -139,6 +145,8 @@ Sorting changes the display order while preserving the record order in the quest
 
 [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
 
+Available since: v3.3.0
+
 **Related APIs:** [`sort`](#sort), [`clearSort`](#clearSort), [`allowSort`](#allowSort), [`maxSortLevel`](#maxSortLevel)
 
 ## Methods
@@ -153,6 +161,8 @@ Equivalent to setting [`sortCriteria`](#sortCriteria) to an empty array.
 
 [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
 
+Available since: v3.3.0
+
 **Related APIs:** [`sort`](#sort)
 
 ### `getDataView()`
@@ -165,6 +175,8 @@ The `filter` string uses `and` to combine [`filterExpression`](#filterExpression
 
 A paged data source that applies filtering and sorting receives these settings in its read requests.
 
+Available since: v3.3.0
+
 ### `sort()`
 
 Sorts data by the specified field or criteria.
@@ -176,6 +188,8 @@ When an array of sorting criteria is passed, it replaces all existing criteria, 
 [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
 
 [Demo: Sorting in Dynamic Panel](https://surveyjs.io/form-library/examples/sorting-in-dynamic-panel/ (linkStyle))
+
+Available since: v3.3.0
 
 **Parameters:**
 

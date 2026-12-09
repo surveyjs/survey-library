@@ -20,6 +20,7 @@ product: Form Library
 - [`QuestionMatrixDynamicModel`](https://surveyjs.io/form-library/documentation/api-reference/questionmatrixdynamicmodel.md) — A class that describes the Dynamic Matrix question type.
 - [`QuestionMatrixModel`](https://surveyjs.io/form-library/documentation/api-reference/questionmatrixmodel.md) — A class that describes the Single-Select Matrix question type.
 - [`QuestionFileModel`](https://surveyjs.io/form-library/documentation/api-reference/questionfilemodel.md) — A class that describes the File Upload question type.
+- [`MultipleTextItemModel`](https://surveyjs.io/form-library/documentation/api-reference/multipletextitemmodel.md) — A class that describes an item in a Multiple Textboxes question.
 - [`QuestionSliderModel`](https://surveyjs.io/form-library/documentation/api-reference/questionslidermodel.md) — A class that describes the Slider question type.
 - [`QuestionTextModel`](https://surveyjs.io/form-library/documentation/api-reference/questiontextmodel.md) — A class that describes the Single-Line Input question type, which is used to create textual, numeric, date-time, and color input fields.
 - [`QuestionRatingModel`](https://surveyjs.io/form-library/documentation/api-reference/questionratingmodel.md) — A class that describes the Rating Scale question type.
@@ -69,6 +70,7 @@ product: Form Library
 - [`IAction`](https://surveyjs.io/form-library/documentation/api-reference/iaction.md) — An action item.
 - [`IHeader`](https://surveyjs.io/form-library/documentation/api-reference/iheader.md) — A survey header configuration interface.
 - [`ITheme`](https://surveyjs.io/form-library/documentation/api-reference/itheme.md) — A theme configuration interface.
+- [`IDataSource`](https://surveyjs.io/form-library/documentation/api-reference/idatasource.md) — Defines how SurveyJS reads records from a data source and writes changes back when supported.
 - [`IDataIssue`](https://surveyjs.io/form-library/documentation/api-reference/idataissue.md) — Describes an issue reported by the `SurveyModel.setData()` method.
 - [`IDialogOptions`](https://surveyjs.io/form-library/documentation/api-reference/idialogoptions.md) — An interface used to configure the content and behavior of a modal dialog displayed via the `showDialog()` method.
 - [`IExpressionValidationResult`](https://surveyjs.io/form-library/documentation/api-reference/iexpressionvalidationresult.md) — An interface that describes the result returned by the `validateExpressions` method.
@@ -80,5 +82,4 @@ product: Form Library
 ## Variables
 
 - [`settings`](https://surveyjs.io/form-library/documentation/api-reference/settings.md) — Global settings that apply to all surveys on the page.
-- [`allEditors`](https://surveyjs.io/form-library/documentation/api-reference/alleditors.md) — A class that describes an item in a Multiple Textboxes question.
 - [`Serializer`](https://surveyjs.io/form-library/documentation/api-reference/serializer.md) — An alias for the metadata object.

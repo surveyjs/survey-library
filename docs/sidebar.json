@@ -69,6 +69,10 @@
       ]
     },
     {
+      "Name": "implement-a-data-source",
+      "Title": "Implement a Data Source"
+    },
+    {
       "Name": "handle-survey-results",
       "Title": "Handle Survey Results",
       "Items": [
@@ -362,6 +366,10 @@
             {
               "Name": "IDataIssue",
               "Title": "IDataIssue"
+            },
+            {
+              "Name": "IDataSource",
+              "Title": "IDataSource"
             },
             {
               "Name": "IExpressionValidationResult",

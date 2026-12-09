@@ -171,6 +171,8 @@ This property applies only when the survey element is read-only, including when 
 
 To make the element read-only, set its [`readOnly`](#readOnly) property to `true` or specify an [`enableIf`](#enableIf) condition that evaluates to `false`.
 
+Available since: v3.2.4
+
 **Related APIs:** [`isReadOnly`](#isReadOnly)
 
 ### `renderWidth`

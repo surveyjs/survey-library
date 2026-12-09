@@ -12,6 +12,8 @@ import { AnimationOptions, AnimationUtils } from "../../src/utils/animation";
 import { ListModel } from "../../src/list";
 import { Action, IAction } from "../../src/actions/action";
 import { activateLazyRenderingChecks } from "../../src/utils/dom-utils";
+import { SurveyModel } from "../../src/survey";
+import { QuestionDropdownModel } from "../../src/question_dropdown";
 
 import { describe, test, expect, vi, afterEach, afterAll } from "vitest";
 // const popupTemplate = require("html-loader?interpolate!val-loader!../../../../src/knockout/components/popup/popup.html");
@@ -2695,6 +2697,23 @@ describe("Popup", () => {
         expect(model.isVisible).toBe(false);
       } finally {
         other.remove();
+        cleanUp();
+      }
+    });
+    // A dropdown in the popup - the operator of a filter chip's menu - lets its blur go on to the popup.
+    // survey-js-ui binds both natively (preact/compat makes onBlur a focusout); React's onBlur is a focusout too.
+    test("the focus leaving a dropdown inside the popup hides it", () => {
+      const { model, viewModel, input1, outside, cleanUp } = setup(true);
+      const survey = new SurveyModel({ elements: [{ type: "dropdown", name: "q1", choices: ["a", "b"] }] });
+      const question = <QuestionDropdownModel>survey.getQuestionByName("q1");
+      try {
+        expect(question.dropdownListModel, "#1: made as the dropdown takes the focus").toBeTruthy();
+        input1.addEventListener("focusout", (e: FocusEvent) => { question.onBlur(e); });
+        (viewModel.container.querySelector(".sv-popup") as HTMLElement).addEventListener("focusout", (e: Event) => { viewModel.blur(e); });
+        input1.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
+        expect(model.isVisible, "#2: hidden").toBe(false);
+      } finally {
+        survey.dispose();
         cleanUp();
       }
     });

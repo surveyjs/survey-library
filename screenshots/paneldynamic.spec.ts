@@ -81,6 +81,27 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, paneldynamicRoot, "paneldynamic-list.png");
     });
 
+    // On a phone the Add button under the placeholder keeps its own width instead of stretching like the footer buttons.
+    test("Paneldynamic empty, mobile", async ({ page }) => {
+      await page.setViewportSize({ width: 420, height: 900 });
+      await initSurvey(page, framework, {
+        showQuestionNumbers: false,
+        elements: [{
+          type: "paneldynamic",
+          name: "applications",
+          title: "What application do you use?",
+          panelCount: 0,
+          noEntriesText: "You can add as many applications as you want.\nJust click the button below to start.",
+          addPanelText: "Add application",
+          templateElements: [{ type: "text", name: "application", title: "Application" }]
+        }]
+      });
+      const paneldynamicRoot = page.locator(".sd-question--paneldynamic");
+      await expect(page.locator(".sd-question--mobile.sd-question--paneldynamic")).toBeVisible();
+      await resetFocusToBody(page);
+      await compareScreenshot(page, paneldynamicRoot, "paneldynamic-empty-mobile.png");
+    });
+
     const pagerJson = (panelCount: number): any => ({
       showQuestionNumbers: false,
       elements: [{

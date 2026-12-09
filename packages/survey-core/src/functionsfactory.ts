@@ -71,6 +71,7 @@ interface IFunctionInfo {
   parameters?: Array<IFunctionParameter>;
   returnType?: string;
   resultDependsOn?: "parameters" | "survey" | "elements";
+  isObsolete?: boolean;
 }
 interface IFunctionCachedSurveyValue {
   name: string;
@@ -108,7 +109,7 @@ export class FunctionFactory {
     this.functionHash[info.name] = {
       name: info.name, func: info.func, isAsync: !!info.isAsync, useCache: !!useCacheValue, originalValueParams: info.originalValueParams,
       description: info.description, parameters: info.parameters, returnType: info.returnType,
-      resultDependsOn: info.resultDependsOn, textParams: createTextParams(info.parameters),
+      resultDependsOn: info.resultDependsOn, textParams: createTextParams(info.parameters), isObsolete: info.isObsolete,
     };
   }
   // Returns the indexes of the parameters that must receive the original (unfiltered) value.
@@ -161,6 +162,7 @@ export class FunctionFactory {
       if (Array.isArray(info.parameters)) res.parameters = info.parameters.map(param => ({ ...param }));
       if (info.returnType !== undefined) res.returnType = info.returnType;
       if (info.resultDependsOn !== undefined) res.resultDependsOn = info.resultDependsOn;
+      if (info.isObsolete) res.isObsolete = true;
       return res;
     });
   }
@@ -315,6 +317,10 @@ export interface IFunctionRegistration {
   // same pass change (visibility, readiness, visible choices, display texts). Not set means unknown,
   // and it is treated as "elements".
   resultDependsOn?: "parameters" | "survey" | "elements";
+  // The function is kept for the expressions that already call it, and it runs as before; a newer
+  // function or syntax replaces it. Tools that offer functions to write new expressions with leave it out:
+  // Survey Creator's expression editor does not list it.
+  isObsolete?: boolean;
 }
 export interface IFunctionParameter {
   name: string;
@@ -353,9 +359,9 @@ function sum(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "sum", func: sum,
-  description: "Returns the sum of the passed numbers. Arrays are flattened.",
+  description: "Adds numbers from individual arguments and arrays, including nested arrays.",
   parameters: [
-    { name: "values", type: "number|array", description: "Numbers to add", isRest: true },
+    { name: "values", type: "number|array", description: "Individual numbers or arrays of numbers to add.", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -383,9 +389,9 @@ function min(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "min", func: min,
-  description: "Returns the smallest of the passed numbers. Arrays are flattened.",
+  description: "Finds the smallest number among individual arguments and array items.",
   parameters: [
-    { name: "values", type: "number|array", description: "Numbers to compare", isRest: true },
+    { name: "values", type: "number|array", description: "Individual numbers or arrays of numbers to compare.", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -396,9 +402,9 @@ function max(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "max", func: max,
-  description: "Returns the largest of the passed numbers. Arrays are flattened.",
+  description: "Finds the largest number among individual arguments and array items.",
   parameters: [
-    { name: "values", type: "number|array", description: "Numbers to compare", isRest: true },
+    { name: "values", type: "number|array", description: "Individual numbers or arrays of numbers to compare.", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -411,9 +417,9 @@ function count(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "count", func: count,
-  description: "Returns how many values are passed. Arrays are flattened; empty values are not counted.",
+  description: "Counts individual values and array items together, including items in nested arrays. Skips `null` and `undefined`.",
   parameters: [
-    { name: "values", type: "any", description: "Values to count", isRest: true },
+    { name: "values", type: "any", description: "Individual values or arrays of values to count.", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -427,9 +433,9 @@ function avg(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "avg", func: avg,
-  description: "Returns the average of the passed numbers. Arrays are flattened.",
+  description: "Calculates the average of numbers provided individually or in arrays.",
   parameters: [
-    { name: "values", type: "number|array", description: "Numbers to average", isRest: true },
+    { name: "values", type: "number|array", description: "Individual numbers or arrays of numbers to average.", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -451,10 +457,10 @@ function round(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "round", func: round,
-  description: "Rounds a number to a given number of decimal places, or to an integer when the precision is omitted.",
+  description: "Rounds a number to the nearest value at the specified precision.",
   parameters: [
-    { name: "num", type: "number" },
-    { name: "precision", type: "number", description: "Decimal places", optional: true },
+    { name: "num", type: "number", description: "The number to round." },
+    { name: "precision", type: "number", description: "Number of decimal places. Defaults to 0 for rounding to a whole number.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -486,10 +492,10 @@ function trunc(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "trunc", func: trunc,
-  description: "Truncates a number to a given number of decimal places, or to its integer part when the precision is omitted.",
+  description: "Discards digits beyond the specified number of decimal places.",
   parameters: [
-    { name: "num", type: "number" },
-    { name: "precision", type: "number", description: "Decimal places", optional: true },
+    { name: "num", type: "number", description: "The number to truncate." },
+    { name: "precision", type: "number", description: "Number of decimal places to keep. Defaults to 0 to keep only the integer part.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -611,11 +617,11 @@ function sumInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "sumInArray", func: sumInArray,
   originalValueParams: [0],
-  description: "Returns the sum of a field over the items of an array value.",
+  description: "Adds the numbers from a specified data field in a collection of items.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "dataFieldName", type: "string", description: "The column or template question name, quoted: 'total'" },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array", description: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`." },
+    { name: "dataFieldName", type: "string", description: "The quoted name of the data field to sum, such as a matrix column or panel question named `'total'`." },
+    { name: "filter", type: "condition", description: "An expression that selects items by their field values, such as `{price} > 0`.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -655,12 +661,12 @@ function minInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "minInArray", func: minInArray,
   originalValueParams: [0],
-  description: "Returns the smallest value of a field over the items of an array value, or another field of the item that holds it.",
+  description: "Finds the smallest number in a data field. Returns that number or a value from another field in the same item.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "valueField", type: "string", description: "The field compared, quoted: 'price'" },
-    { name: "returnFieldOrFilter", type: "string|condition", description: "A field to return from the item with the smallest value, or a filter", optional: true },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array", description: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`." },
+    { name: "valueField", type: "string", description: "The quoted name of the data field to compare, such as a matrix column or panel question named `'price'`." },
+    { name: "returnFieldOrFilter", type: "string|condition", description: "A quoted data field name or a filter expression. If you pass a field name, the result comes from the item with the smallest number.", optional: true },
+    { name: "filter", type: "condition", description: "An expression that selects items by their field values, such as `{price} > 0`. Use this parameter when `returnFieldOrFilter` specifies a data field.", optional: true },
   ],
   returnType: "number|string",
   resultDependsOn: "survey",
@@ -672,12 +678,12 @@ function maxInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "maxInArray", func: maxInArray,
   originalValueParams: [0],
-  description: "Returns the largest value of a field over the items of an array value, or another field of the item that holds it.",
+  description: "Finds the largest number in a data field. Returns that number or a value from another field in the same item.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "valueField", type: "string", description: "The field compared, quoted: 'price'" },
-    { name: "returnFieldOrFilter", type: "string|condition", description: "A field to return from the item with the largest value, or a filter", optional: true },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array", description: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`." },
+    { name: "valueField", type: "string", description: "The quoted name of the data field to compare, such as a matrix column or panel question named `'price'`." },
+    { name: "returnFieldOrFilter", type: "string|condition", description: "A quoted data field name or a filter expression. If you pass a field name, the result comes from the item with the largest number.", optional: true },
+    { name: "filter", type: "condition", description: "An expression that selects items by their field values, such as `{price} > 0`. Use this parameter when `returnFieldOrFilter` specifies a data field.", optional: true },
   ],
   returnType: "number|string",
   resultDependsOn: "survey",
@@ -694,11 +700,11 @@ function countInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "countInArray", func: countInArray,
   originalValueParams: [0],
-  description: "Returns the number of items of an array value whose field has a value.",
+  description: "Counts how many items have a nonempty value in the specified data field.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "valueField", type: "string", description: "The field checked, quoted: 'quantity'" },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array", description: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`." },
+    { name: "valueField", type: "string", description: "The quoted name of the data field to check for a value, such as a matrix column or panel question named `'quantity'`." },
+    { name: "filter", type: "condition", description: "An expression that selects items by their field values, such as `{price} > 0`.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -714,11 +720,11 @@ function avgInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "avgInArray", func: avgInArray,
   originalValueParams: [0],
-  description: "Returns the average of a field over the items of an array value.",
+  description: "Calculates the average of the numbers from a specified data field in a collection of items.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "valueField", type: "string", description: "The field averaged, quoted: 'quantity'" },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array", description: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`." },
+    { name: "valueField", type: "string", description: "The quoted name of the data field to average, such as a matrix column or panel question named `'quantity'`." },
+    { name: "filter", type: "condition", description: "An expression that selects items by their field values, such as `{price} > 0`.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -731,11 +737,11 @@ function iif(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "iif", func: iif,
-  description: "Returns the second argument when the condition holds, otherwise the third.",
+  description: "Chooses between two values based on a condition.",
   parameters: [
-    { name: "condition", type: "condition" },
-    { name: "valueIfTrue", type: "any" },
-    { name: "valueIfFalse", type: "any" },
+    { name: "condition", type: "condition", description: "An expression that determines which value to return." },
+    { name: "valueIfTrue", type: "any", description: "The result when the condition is truthy." },
+    { name: "valueIfFalse", type: "any", description: "The result when the condition is falsy." },
   ],
   returnType: "any",
   resultDependsOn: "parameters",
@@ -747,9 +753,9 @@ function getDate(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "getDate", func: getDate,
-  description: "Converts a value to a date.",
+  description: "Converts a value to a JavaScript Date.",
   parameters: [
-    { name: "value", type: "any", description: "A date question or a date string" },
+    { name: "value", type: "any", description: "A date question's answer or a date string, such as '2026-01-15'." },
   ],
   returnType: "date",
   resultDependsOn: "parameters",
@@ -775,9 +781,9 @@ function age(params: any[]): number {
 }
 FunctionFactory.Instance.register({
   name: "age", func: age,
-  description: "Returns the age in full years for a birth date.",
+  description: "Calculates the number of full years since a birth date.",
   parameters: [
-    { name: "birthdate", type: "date" },
+    { name: "birthdate", type: "date", description: "The date of birth, usually read from a question such as {birthdate}." },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -798,11 +804,11 @@ function dateDiff(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "dateDiff", func: dateDiff,
-  description: "Returns the difference between two dates in a given unit.",
+  description: "Measures the difference between two dates in the requested unit.",
   parameters: [
-    { name: "fromDate", type: "date" },
-    { name: "toDate", type: "date" },
-    { name: "interval", type: "string", description: "'days' (default), 'hours', 'minutes', 'seconds', 'months' or 'years'", optional: true },
+    { name: "fromDate", type: "date", description: "The start date for the comparison." },
+    { name: "toDate", type: "date", description: "The end date for the comparison." },
+    { name: "interval", type: "string", description: "Unit of the result. Use 'days' (default), 'hours', 'minutes', 'seconds', 'months', or 'years'.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -839,11 +845,11 @@ function dateAdd(params: any[]): any {
 
 FunctionFactory.Instance.register({
   name: "dateAdd", func: dateAdd,
-  description: "Adds a number of units to a date; a negative number subtracts.",
+  description: "Shifts a date by a given number of time units.",
   parameters: [
-    { name: "date", type: "date" },
-    { name: "numberToAdd", type: "number" },
-    { name: "interval", type: "string", description: "'days' (default), 'hours', 'minutes', 'seconds', 'months' or 'years'", optional: true },
+    { name: "date", type: "date", description: "The date to shift." },
+    { name: "numberToAdd", type: "number", description: "Number of units to add. Use a negative number to subtract." },
+    { name: "interval", type: "string", description: "Unit to add or subtract. Use 'days' (default), 'hours', 'minutes', 'seconds', 'months', or 'years'.", optional: true },
   ],
   returnType: "date",
   resultDependsOn: "parameters",
@@ -888,9 +894,9 @@ function isContainerReady(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "isContainerReady", func: isContainerReady,
-  description: "Returns true when every question of a panel or a page has valid input.",
+  description: "Returns true if every question in the specified page or panel passes validation.",
   parameters: [
-    { name: "nameOfPanelOrPage", type: "string", description: "Quoted: 'page1'" },
+    { name: "nameOfPanelOrPage", type: "string", description: "The quoted name of the page or panel to validate, such as 'page1'." },
   ],
   returnType: "boolean",
   resultDependsOn: "elements",
@@ -901,7 +907,7 @@ function isDisplayMode() {
 }
 FunctionFactory.Instance.register({
   name: "isDisplayMode", func: isDisplayMode,
-  description: "Returns true when the survey is shown in display (read-only) or preview mode.",
+  description: "Returns true when the survey is in read-only display mode or preview mode.",
   parameters: [],
   returnType: "boolean",
   resultDependsOn: "survey",
@@ -935,9 +941,9 @@ function today(params: any[]) {
 }
 FunctionFactory.Instance.register({
   name: "today", func: today,
-  description: "Returns today's date at midnight, optionally shifted by a number of days.",
+  description: "Returns today's date with the time set to `00:00:00.000`. You can add or subtract days.",
   parameters: [
-    { name: "daysToAdd", type: "number", description: "today(-1) is yesterday", optional: true },
+    { name: "daysToAdd", type: "number", description: "Days to shift from today. Defaults to 0. Use -1 for yesterday.", optional: true },
   ],
   returnType: "date",
   resultDependsOn: "survey",
@@ -949,7 +955,7 @@ function getYear(params: any[]) {
 }
 FunctionFactory.Instance.register({
   name: "getYear", func: getYear,
-  description: "Returns the year of a date.",
+  description: "Obsolete. Use the year() function instead.",
   parameters: [
     { name: "date", type: "date" },
   ],
@@ -962,7 +968,7 @@ function currentYear() {
 }
 FunctionFactory.Instance.register({
   name: "currentYear", func: currentYear,
-  description: "Returns the current year.",
+  description: "Obsolete. Use the year() function instead.",
   parameters: [],
   returnType: "number",
   resultDependsOn: "survey",
@@ -979,13 +985,15 @@ function diffDays(params: any[]) {
 }
 FunctionFactory.Instance.register({
   name: "diffDays", func: diffDays,
-  description: "Returns the number of days between two dates, regardless of their order.",
+  description: "Obsolete. Use the diffDays() function instead.",
   parameters: [
     { name: "fromDate", type: "date" },
     { name: "toDate", type: "date" },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
+  // dateDiff({fromDate}, {toDate}, 'days') replaces it
+  isObsolete: true,
 });
 
 // Called through .call() so that the survey the function is running in reaches today(): a plain call
@@ -1004,9 +1012,9 @@ function year(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "year", func: year,
-  description: "Returns the year of a date, or of today when the date is omitted.",
+  description: "Extracts the calendar year from a date.",
   parameters: [
-    { name: "date", type: "date", optional: true },
+    { name: "date", type: "date", description: "A date value, such as {startDate}. Uses today's date if omitted or empty.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -1018,9 +1026,9 @@ function month(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "month", func: month,
-  description: "Returns the month of a date from 1 (January) to 12 (December), or of today when the date is omitted.",
+  description: "Extracts the month from a date as a number from 1 (January) to 12 (December).",
   parameters: [
-    { name: "date", type: "date", optional: true },
+    { name: "date", type: "date", description: "A date value, such as {startDate}. Uses today's date if omitted or empty.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -1032,9 +1040,9 @@ function day(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "day", func: day,
-  description: "Returns the day of the month (1 to 31) of a date, or of today when the date is omitted.",
+  description: "Extracts the day of the month from a date as a number from 1 to 31.",
   parameters: [
-    { name: "date", type: "date", optional: true },
+    { name: "date", type: "date", description: "A date value, such as {startDate}. Uses today's date if omitted or empty.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -1046,9 +1054,9 @@ function weekday(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "weekday", func: weekday,
-  description: "Returns the day of the week from 0 (Sunday) to 6 (Saturday) of a date, or of today when the date is omitted.",
+  description: "Extracts the day of the week from a date as a number from 0 (Sunday) to 6 (Saturday).",
   parameters: [
-    { name: "date", type: "date", optional: true },
+    { name: "date", type: "date", description: "A date value, such as {startDate}. Uses today's date if omitted or empty.", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -1103,10 +1111,10 @@ function displayValue(params: any[]): any {
 FunctionFactory.Instance.register({
   name: "displayValue", func: displayValue,
   isAsync: true, useCache: false,
-  description: "Returns the display text of a question's value, or of a given value of that question.",
+  description: "Looks up the display text for a question's answer.",
   parameters: [
-    { name: "questionName", type: "string", description: "Quoted: 'q1'" },
-    { name: "value", type: "any", optional: true },
+    { name: "questionName", type: "string", description: "The quoted name of the question, such as 'q1'." },
+    { name: "value", type: "any", description: "The answer to look up, such as a choice's stored value. Uses the current answer if omitted or empty.", optional: true },
   ],
   returnType: "any",
   resultDependsOn: "elements",
@@ -1119,13 +1127,14 @@ function propertyValue(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "propertyValue", func: propertyValue,
-  description: "Obsolete: write {$q1.visible} instead. Returns a property value of a question.",
+  description: "Obsolete. Use a property reference such as `{$q1.visible}` instead.",
   parameters: [
-    { name: "questionName", type: "string", description: "Quoted: 'q1'" },
-    { name: "propertyName", type: "string", description: "Quoted: 'visible'" },
+    { name: "questionName", type: "string", description: "The quoted name of the question, such as 'q1'." },
+    { name: "propertyName", type: "string", description: "The quoted name of the property to read, such as 'visible'." },
   ],
   returnType: "any",
   resultDependsOn: "elements",
+  isObsolete: true,
 });
 function substring_(params: any[]): any {
   if (params.length < 2) return "";
@@ -1140,11 +1149,11 @@ function substring_(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "substring", func: substring_,
-  description: "Returns the part of a text from a start index up to, not including, an end index.",
+  description: "Extracts a portion of text using zero-based character positions.",
   parameters: [
-    { name: "text", type: "string" },
-    { name: "start", type: "number" },
-    { name: "end", type: "number", optional: true },
+    { name: "text", type: "string", description: "The text to extract from. Numbers are converted to strings before characters are extracted." },
+    { name: "start", type: "number", description: "Zero-based position of the first character to include." },
+    { name: "end", type: "number", description: "Zero-based position of the first character to leave out. Defaults to the end of the text.", optional: true },
   ],
   returnType: "string",
   resultDependsOn: "parameters",

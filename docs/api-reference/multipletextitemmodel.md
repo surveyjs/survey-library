@@ -36,7 +36,7 @@ If you want to set a uniform `inputSize` for all text box items, use the [`input
 
 ### `inputTextAlignment`
 
-**Type**: `"auto" | "left" | "right"`
+**Type**: `"left" | "right" | "auto"`
 
 Specifies text alignment within the input field.
 

@@ -27,6 +27,7 @@ describe("Function metadata", () => {
     expect(reg.parameters).toBeUndefined();
     expect(reg.returnType).toBeUndefined();
     expect(Object.keys(reg).sort()).toEqual(["func", "isAsync", "name", "useCache"]);
+    expect(reg.isObsolete).toBeUndefined();
     FunctionFactory.Instance.unregister("aiexPlain");
   });
   test("every built-in function is described", () => {
@@ -57,6 +58,16 @@ describe("Function metadata", () => {
     const reg = FunctionFactory.Instance.getRegistrations().filter(r => r.name === "aiexDepends")[0];
     expect(reg.resultDependsOn).toBe("parameters");
     FunctionFactory.Instance.unregister("aiexDepends");
+  });
+  test("a registration keeps that it is obsolete; diffDays and propertyValue are", () => {
+    registerFunction({ name: "aiexObsolete", func: () => 1, isObsolete: true });
+    const reg = FunctionFactory.Instance.getRegistrations().filter(r => r.name === "aiexObsolete")[0];
+    expect(reg.isObsolete).toBe(true);
+    FunctionFactory.Instance.unregister("aiexObsolete");
+    // an obsolete function still runs
+    expect(FunctionFactory.Instance.run("diffDays", ["2026-01-01", "2026-01-11"], {}, [])).toBe(10);
+    const obsolete = FunctionFactory.Instance.getRegistrations().filter(r => r.isObsolete).map(r => r.name);
+    expect(obsolete).toEqual(["diffDays", "propertyValue"]);
   });
   test("every function survey-core registers says what its result depends on", () => {
     expect(coreFunctionNames.length > 0, "survey-core registers functions").toBe(true);

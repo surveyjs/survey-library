@@ -16,7 +16,7 @@ import { FilterConditionsEditor } from "./filter/filter-conditions-editor";
 import { FilterFieldPopup, writeFilterFieldCondition } from "./filter/filter-field-popup";
 import { FilterSaveAsPopup } from "./filter/filter-save-as-popup";
 import { FilterModal } from "./filter/filter-modal";
-import { FilterEditPresetDialog, FilterPresetDialog } from "./filter/filter-preset-dialog";
+import { FilterDesignPresetDialog, FilterEditPresetDialog, FilterPresetDialog } from "./filter/filter-preset-dialog";
 import { FilterChip, FilterToolbars, IFilterFieldState } from "./filter/filter-toolbars";
 import { FilterChipsLayout } from "./filter/filter-chips-layout";
 import { FilterAIRequest, IFilterTargetInfo } from "./filter/filter-ai";
@@ -1088,6 +1088,13 @@ export class QuestionFilterModel extends QuestionNonValue {
   // disposes it.
   public createEditPresetDialog(presetName: string): FilterEditPresetDialog {
     return new FilterEditPresetDialog(this, presetName);
+  }
+  // The Edit Preset dialog Survey Creator opens on an authored preset - see FilterDesignPresetDialog:
+  // it writes into the preset itself, which the control's own API refuses in the designer. undefined
+  // for a name that is no preset. The caller owns it and disposes it.
+  public createDesignPresetDialog(presetName: string): FilterEditPresetDialog {
+    if (!this.getPreset(presetName)) return undefined;
+    return new FilterDesignPresetDialog(this, presetName);
   }
   // Every field by the name the editors reach it back by, in the order the Filters dialog shows them -
   // the fields a preset can be made of: those the quick filters hide too, a duplicate valueName collapsed to

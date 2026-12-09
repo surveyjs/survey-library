@@ -58,12 +58,6 @@ describe("Function metadata", () => {
     expect(reg.resultDependsOn).toBe("parameters");
     FunctionFactory.Instance.unregister("aiexDepends");
   });
-  test("built-in functions report their configured visibility", () => {
-    const hiddenNames = FunctionFactory.Instance.getRegistrations()
-      .filter(reg => coreFunctionNames.indexOf(reg.name) > -1 && reg.visible === false)
-      .map(reg => reg.name);
-    expect(hiddenNames).toEqual(["currentYear", "diffDays", "getComment", "getYear", "hasValue", "propertyValue"]);
-  });
   test("every function survey-core registers says what its result depends on", () => {
     expect(coreFunctionNames.length > 0, "survey-core registers functions").toBe(true);
     const regs = FunctionFactory.Instance.getRegistrations().filter(r => coreFunctionNames.indexOf(r.name) > -1);

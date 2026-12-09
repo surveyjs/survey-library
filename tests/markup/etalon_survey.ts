@@ -344,5 +344,35 @@ registerMarkupTests(
       },
       snapshot: "survey-complete-page-layout-containers",
       etalon: "header, complete page, footer"
+    },
+    {
+      name: "Test Survey completed-before page is rendered between header and footer layout containers",
+      json: {
+        completedBeforeHtml: "<h3>Already completed</h3>",
+        elements: [
+          {
+            type: "text",
+            name: "q1"
+          }
+        ]
+      },
+      event: "onAfterRenderSurvey",
+      initSurvey: (survey) => {
+        survey["needRenderIcons"] = false;
+        survey["isCompletedBefore"] = true;
+        ["header", "footer"].forEach((container: any) => {
+          const bar = new ActionContainer();
+          bar.addAction({ id: container, title: container });
+          survey.addLayoutElement({ id: "custom-" + container, container: container, component: "sv-action-bar", data: bar });
+        });
+      },
+      getSnapshot: (el) => {
+        const parts = el.querySelectorAll(".sd-completed-before-page, .sd-action-bar");
+        return Array.prototype.map.call(parts, (part: HTMLElement) =>
+          part.classList.contains("sd-completed-before-page") ? "completed before page" : part.textContent?.trim()
+        ).join(", ");
+      },
+      snapshot: "survey-completed-before-page-layout-containers",
+      etalon: "header, completed before page, footer"
     }
   ]);

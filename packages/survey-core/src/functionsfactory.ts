@@ -70,7 +70,7 @@ interface IFunctionInfo {
   parameters?: Array<IFunctionParameter>;
   returnType?: string;
   resultDependsOn?: "parameters" | "survey" | "elements";
-  isObsolete?: boolean;
+  visible?: boolean;
 }
 interface IFunctionCachedSurveyValue {
   name: string;
@@ -108,7 +108,7 @@ export class FunctionFactory {
     this.functionHash[info.name] = {
       name: info.name, func: info.func, isAsync: !!info.isAsync, useCache: !!useCacheValue, originalValueParams: info.originalValueParams,
       description: info.description, parameters: info.parameters, returnType: info.returnType,
-      resultDependsOn: info.resultDependsOn, textParams: createTextParams(info.parameters), isObsolete: info.isObsolete,
+      resultDependsOn: info.resultDependsOn, textParams: createTextParams(info.parameters), visible: info.visible,
     };
   }
   // Returns the indexes of the parameters that must receive the original (unfiltered) value.
@@ -161,7 +161,7 @@ export class FunctionFactory {
       if (Array.isArray(info.parameters)) res.parameters = info.parameters.map(param => ({ ...param }));
       if (info.returnType !== undefined) res.returnType = info.returnType;
       if (info.resultDependsOn !== undefined) res.resultDependsOn = info.resultDependsOn;
-      if (info.isObsolete) res.isObsolete = true;
+      if (info.visible !== undefined) res.visible = info.visible;
       return res;
     });
   }
@@ -316,10 +316,10 @@ export interface IFunctionRegistration {
   // same pass change (visibility, readiness, visible choices, display texts). Not set means unknown,
   // and it is treated as "elements".
   resultDependsOn?: "parameters" | "survey" | "elements";
-  // The function is kept for the expressions that already call it, and it runs as before; a newer
-  // function or syntax replaces it. Tools that offer functions to write new expressions with leave it out:
-  // Survey Creator's expression editor does not list it.
-  isObsolete?: boolean;
+  // false: tools that offer functions to write new expressions with leave the function out (Survey
+  // Creator's expression editor does not list it), while the expressions that already call it run as
+  // before - e.g. an obsolete function that a newer function or syntax replaces. true or not set: listed.
+  visible?: boolean;
 }
 export interface IFunctionParameter {
   name: string;
@@ -992,7 +992,7 @@ FunctionFactory.Instance.register({
   returnType: "number",
   resultDependsOn: "parameters",
   // dateDiff({fromDate}, {toDate}, 'days') replaces it
-  isObsolete: true,
+  visible: false,
 });
 
 // Called through .call() so that the survey the function is running in reaches today(): a plain call
@@ -1128,7 +1128,7 @@ FunctionFactory.Instance.register({
   ],
   returnType: "any",
   resultDependsOn: "elements",
-  isObsolete: true,
+  visible: false,
 });
 function substring_(params: any[]): any {
   if (params.length < 2) return "";

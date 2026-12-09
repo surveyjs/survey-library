@@ -1,5 +1,6 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, beforeAll, afterAll } from "vitest";
 import { SurveyModel } from "../../src/survey";
+import { surveyLocalization } from "../../src/surveyStrings";
 import { QuestionFilterModel } from "../../src/question_filter";
 import { FilterEditPresetDialog } from "../../src/filter/filter-preset-dialog";
 
@@ -127,6 +128,30 @@ describe("The designer's Edit Preset dialog", () => {
     const q = designControl();
     const dialog = q.createEditPresetDialog("adults");
     expect(dialog.preset, "#1").toBeUndefined();
+    dialog.dispose();
+  });
+});
+
+// What a host other than the control's own toolbars (Survey Creator) needs to show a preset dialog
+// the way the control does: the caption of its main button and the classes of its popup.
+describe("A preset dialog's popup", () => {
+  beforeAll(() => { surveyLocalization.locales["presetdialogxx"] = { filterSaveAsSave: "Sichern" }; });
+  afterAll(() => { delete surveyLocalization.locales["presetdialogxx"]; });
+  test("the main button is Save, in the dialog's locale", () => {
+    const q = designControl();
+    const dialog = q.createDesignPresetDialog("adults");
+    expect(dialog.applyText, "#1").toBe("Save");
+    dialog.dispose();
+    q.survey.locale = "presetdialogxx";
+    const localized = q.createDesignPresetDialog("adults");
+    expect(localized.applyText, "#2").toBe("Sichern");
+    localized.dispose();
+  });
+  test("the popup's classes: the dialog's width, and the mobile frame on a phone", () => {
+    const q = designControl();
+    const dialog = q.createDesignPresetDialog("adults");
+    expect(dialog.getPopupCss(false), "#1").toBe("sd-filter-modal sd-filter-preset-dialog");
+    expect(dialog.getPopupCss(true), "#2").toBe("sd-filter-modal sd-filter-preset-dialog sd-filter-modal--mobile");
     dialog.dispose();
   });
 });

@@ -123,6 +123,14 @@ export class FilterPresetDialog extends Base {
   // The control's classes (the "filter" entry of the theme): the dialog is drawn outside the
   // control's own markup.
   public get cssClasses(): any { return this.owner.cssClasses || {}; }
+  // The caption of the main button and the classes of the popup the dialog is shown in - the
+  // dialog's width, the mobile frame on a phone: what a host shows it with (the control's toolbars,
+  // Survey Creator).
+  public get applyText(): string { return this.getString("filterSaveAsSave"); }
+  public getPopupCss(isMobile: boolean): string {
+    const css = this.cssClasses;
+    return toCssClasses(css.modal, css.presetDialog, isMobile && css.modalMobile);
+  }
   public get contentCss(): string { return toCssClasses(this.cssClasses.modalContent, this.cssClasses.presetContent); }
   public get formCss(): string { return toCssClasses(this.cssClasses.editor, this.cssClasses.presetForm); }
   public get editorCss(): string { return toCssClasses(this.cssClasses.editor, this.cssClasses.modalEditor); }

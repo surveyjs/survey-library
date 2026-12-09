@@ -303,8 +303,10 @@ export class FilterPresetDialog extends Base {
     form.onValidateQuestion.add((_: SurveyModel, options: any): void => {
       if (options.name === "presetTitle") options.error = this.getTitleError(options.value);
     });
+    // No condition: no field picked, or fields picked with no value in any of them - an error of its own.
     form.onValidatePanel.add((_: SurveyModel, options: any): void => {
-      if (options.name === "contains" && this.buffer.conditions.length === 0) options.error = this.getString("filterPresetNoConditions");
+      if (options.name !== "contains" || this.buffer.conditions.length > 0) return;
+      options.error = this.getString(this.getPickedKeys().length > 0 ? "filterPresetNoFieldValues" : "filterPresetNoConditions");
     });
     return form;
   }

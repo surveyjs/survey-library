@@ -196,6 +196,7 @@ export var englishStrings = {
   filterPresetNameRequired: "Enter a preset name.",
   filterPresetTitleExists: "A preset with this name already exists.",
   filterPresetNoConditions: "Select at least one field to filter by.",
+  filterPresetNoFieldValues: "Select at least one value for each selected field.",
   filterPresetNoExpression: "Enter an expression.",
   filterPresetInvalidExpression: "The expression is not valid.",
   filterEditAsText: "Use an Expression",

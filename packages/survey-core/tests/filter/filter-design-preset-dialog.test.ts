@@ -107,12 +107,15 @@ describe("The designer's Edit Preset dialog", () => {
   test("an error keeps the dialog open and writes nothing", () => {
     const q = designControl();
     const dialog = q.createDesignPresetDialog("adults");
+    const fieldsErrors = (): Array<string> => dialog.form.getPanelByName("contains").errors.map((e) => e.getText());
     pick(dialog, []);
-    expect(dialog.apply(), "#1: no field").toBe(false);
+    expect([dialog.apply(), fieldsErrors()], "#1: no field").toEqual([false, ["Select at least one field to filter by."]]);
     pick(dialog, ["age"]);
+    expect([dialog.apply(), fieldsErrors()], "#2: a field with no value").toEqual([false, ["Select at least one value for each selected field."]]);
+    dialog.editor.survey.getQuestionByName("f0_value").value = 21;
     setTitle(dialog, "");
-    expect(dialog.apply(), "#2: no name").toBe(false);
-    expect(presetJSON(q, "adults"), "#3").toEqual({ name: "adults", title: "Adults", expression: "{age} > 18" });
+    expect(dialog.apply(), "#3: no name").toBe(false);
+    expect(presetJSON(q, "adults"), "#4").toEqual({ name: "adults", title: "Adults", expression: "{age} > 18" });
     dialog.dispose();
   });
   test("another preset's title is an error while the presets are hidden too", () => {

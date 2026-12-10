@@ -691,6 +691,12 @@ export var settings = {
     checkbox: ["answercount"],
     imagepicker: ["answercount"],
   },
+  // The AI server of the SurveyJS AI protocol (survey-ai-server): it builds the prompts, a client sends only its
+  // context. A Filter Control asks it for a filter, and Survey Creator's AI plugin uses it unless the plugin has
+  // a serviceUrl of its own. "" - no server: a Filter Control then asks through the deprecated onAIFilterRequest.
+  ai: {
+    serviceUrl: ""
+  },
   expressionVariables: {
     survey: "survey",
     self: "self",

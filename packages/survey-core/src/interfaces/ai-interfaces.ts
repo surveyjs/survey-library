@@ -2,6 +2,7 @@ import type { Base } from "../base";
 import type { Question } from "../question";
 import type { IExpressionContext } from "../ai/expression-context";
 import type { IFilterAIContext } from "../filter/filter-ai";
+import type { AIStepRequest } from "../ai/protocol/types";
 
 // The payload types of AI request events. SurveyJS never calls a model. Each AI feature fires its
 // own event, whose payload extends AIRequestEvent; the feature is on when that event has a handler.
@@ -99,4 +100,13 @@ export interface FilterAIRequestEvent extends AIRequestEvent {
   expression: string;
   // the Filter Control that asks
   question: Question;
+}
+
+// The payload of survey.onAIRequestSending: raised before every step a Filter Control sends to
+// settings.ai.serviceUrl. Add the application's headers (authorization) to headers, or set cancel to true to
+// keep the step from being sent.
+export interface AIRequestSendingEvent {
+  request: AIStepRequest;
+  headers: { [name: string]: string };
+  cancel: boolean;
 }

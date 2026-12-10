@@ -120,7 +120,7 @@ import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
-import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
+import type { AIRequestSendingEvent, FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
 export var DefaultTheme = DefaultLightTheme;
 
@@ -1113,6 +1113,9 @@ export class SurveyModel extends SurveyElementCore
   // and messages to one and passes the answer to callback. The control offers AI only while this
   // event has a handler.
   public onAIFilterRequest: EventBase<SurveyModel, FilterAIRequestEvent> = this.addEvent<SurveyModel, FilterAIRequestEvent>();
+  // Raised before every step a Filter Control sends to settings.ai.serviceUrl (the SurveyJS AI protocol): add the
+  // application's headers to options.headers, or set options.cancel to true to keep the step from being sent.
+  public onAIRequestSending: EventBase<SurveyModel, AIRequestSendingEvent> = this.addEvent<SurveyModel, AIRequestSendingEvent>();
   /**
    * @deprecated Use the [`onDynamicPanelValueChanged`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onDynamicPanelValueChanged) event instead.
    * @hidden
@@ -6718,10 +6721,13 @@ export class SurveyModel extends SurveyElementCore
     this.doUIStateChanged("filter", question);
   }
   isAIFilterRequestAvailable(): boolean {
-    return !this.onAIFilterRequest.isEmpty;
+    return !!settings.ai.serviceUrl || !this.onAIFilterRequest.isEmpty;
   }
   aiFilterRequest(options: FilterAIRequestEvent): void {
     this.onAIFilterRequest.fire(this, options);
+  }
+  aiRequestSending(options: AIRequestSendingEvent): void {
+    this.onAIRequestSending.fire(this, options);
   }
   // ISurveyDataSourceCallbacks: the default does nothing - survey-core writes nothing to the
   // console for an error an application is expected to handle, the way onServerValidateQuestions

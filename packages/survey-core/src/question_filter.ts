@@ -20,7 +20,7 @@ import { FilterEditPresetDialog, FilterPresetDialog } from "./filter/filter-pres
 import { FilterChip, FilterToolbars, IFilterFieldState } from "./filter/filter-toolbars";
 import { FilterChipsLayout } from "./filter/filter-chips-layout";
 import { FilterAIRequest, IFilterTargetInfo } from "./filter/filter-ai";
-import { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
+import { AIRequestSendingEvent, FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 import { Action } from "./actions/action";
 import { ActionContainer } from "./actions/container";
 import { buildSearchFragment, getFieldChoiceItems } from "./filter/filter-expression";
@@ -684,15 +684,19 @@ export class QuestionFilterModel extends QuestionNonValue {
     return this.showPresets ? this.presets : [];
   }
   public get canAddPresets(): boolean { return this.showPresets && this.allowAddPresets; }
-  // Whether the application answers AI requests (survey.onAIFilterRequest has a handler): a preset
-  // dialog then offers to write or change a preset's filter with AI. Never in the designer. Read when
-  // a dialog opens.
+  // Whether a preset dialog offers to write or change a preset's filter with AI: settings.ai.serviceUrl is set,
+  // or survey.onAIFilterRequest has a handler. Never in the designer. Read when a dialog opens.
   public get canRequestAI(): boolean {
     return !this.isDesignMode && !!this.survey && this.survey.isAIFilterRequestAvailable();
   }
   public fireAIRequest(options: FilterAIRequestEvent): void {
     if (!!this.survey) {
       this.survey.aiFilterRequest(options);
+    }
+  }
+  public fireAIRequestSending(options: AIRequestSendingEvent): void {
+    if (!!this.survey) {
+      this.survey.aiRequestSending(options);
     }
   }
   // A conversation with the application's model about this control's filter - see FilterAIRequest.

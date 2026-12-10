@@ -252,6 +252,7 @@ const modifyRules = "The request may describe a problem with the current express
   "If the current expression relies on and binding tighter than or, keep that grouping and write the parentheses out. " +
   "If you change the meaning of a part the author did not mention, say so in the explanation.";
 
+// Deprecated: the prompt of the AI request events. With settings.ai.serviceUrl the AI server builds the prompt.
 export function buildExpressionInstruction(kind: string, prompt: string, expression: string,
   findings?: Array<{ severity: string, message: string }>): string {
   const emptyOption = "If the request cannot be expressed with the listed variables and functions, return an empty expression and say why in the explanation.";
@@ -322,6 +323,7 @@ function getPerEntryRule(context: IExpressionContext): string {
   return res;
 }
 
+// Deprecated: the prompt of the AI request events. With settings.ai.serviceUrl the AI server builds the prompt.
 // Same context in, byte-identical prompt out: a host may cache it.
 export function buildExpressionSystemPrompt(context: IExpressionContext, texts?: IExpressionSystemPromptTexts): string {
   const t: IExpressionSystemPromptTexts = Object.assign({}, defaultSystemPromptTexts);

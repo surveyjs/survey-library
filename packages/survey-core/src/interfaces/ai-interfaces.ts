@@ -10,6 +10,10 @@ import type { AIStepRequest } from "../ai/protocol/types";
 // ExpressionAIRequestEvent. The application's handler sends systemPrompt and messages to a model and
 // passes the answer to callback. The product reads the answer, checks it, and may send a rejected
 // answer back with the problems it found (attempt > 0, issues).
+//
+// Deprecated: these events send a prompt the client builds. The SurveyJS AI protocol (settings.ai.serviceUrl,
+// src/ai/protocol) has the AI server build it, and the client sends only its context. The events keep working
+// until the next major version; their prompt builders get bug fixes only.
 
 export interface AIMessage {
   role: "user" | "assistant";

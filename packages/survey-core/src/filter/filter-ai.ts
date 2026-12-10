@@ -216,6 +216,7 @@ function getListText(list: IFilterAIList): string {
   return lines.join("\n");
 }
 
+// Deprecated: the prompt of the AI request events. With settings.ai.serviceUrl the AI server builds the prompt.
 // Same context in, byte-identical prompt out: a host may cache it.
 export function buildFilterAISystemPrompt(context: IFilterAIContext): string {
   const list = context.list;
@@ -258,6 +259,7 @@ export function buildFilterAISystemPrompt(context: IFilterAIContext): string {
 }
 
 const emptyOption = "If the description cannot be expressed with the listed fields, return an empty expression and say why in the explanation.";
+// Deprecated: the prompt of the AI request events. With settings.ai.serviceUrl the AI server builds the prompt.
 // The last user message of a request: a new filter, a change to the current one (the prompt says what
 // to change), or a rejected answer and its problems.
 export function buildFilterAIInstruction(action: "generate" | "modify" | "fix", prompt: string, expression: string,

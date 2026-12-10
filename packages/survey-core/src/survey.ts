@@ -1108,10 +1108,10 @@ export class SurveyModel extends SurveyElementCore
    * @since 3.3.1
    */
   public onDataSourceError: EventBase<SurveyModel, DataSourceErrorEvent> = this.addEvent<SurveyModel, DataSourceErrorEvent>();
-  // Raised when a Filter Control asks the application's model for a filter (Create and Edit in the
-  // preset dialogs) - see FilterAIRequestEvent. SurveyJS never calls a model: the handler sends systemPrompt
-  // and messages to one and passes the answer to callback. The control offers AI only while this
-  // event has a handler.
+  // Deprecated: set settings.ai.serviceUrl instead - the AI server builds the prompt (onAIRequestSending adds
+  // headers). Raised when a Filter Control asks the application's model for a filter (Create and Edit in the
+  // preset dialogs) and no service URL is set - see FilterAIRequestEvent. The handler sends systemPrompt and
+  // messages to a model and passes the answer to callback.
   public onAIFilterRequest: EventBase<SurveyModel, FilterAIRequestEvent> = this.addEvent<SurveyModel, FilterAIRequestEvent>();
   // Raised before every step a Filter Control sends to settings.ai.serviceUrl (the SurveyJS AI protocol): add the
   // application's headers to options.headers, or set options.cancel to true to keep the step from being sent.

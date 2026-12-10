@@ -519,6 +519,11 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   // Bug#12147: the rows the respondent has not touched get their records when the matrix is first rendered.
   protected onFirstRenderingCore(): void {
     super.onFirstRenderingCore();
+    // The rows initDataUI deferred: inside the render of the panel, so they write with it.
+    if (this.isRowsBuildDeferredValue) {
+      this.isRowsBuildDeferredValue = false;
+      this.getVisibleRows();
+    }
     this.storeRecordsToCount();
   }
   protected canStoreRecordsToCount(): boolean {
@@ -721,10 +726,22 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       this.resetRenderedTable();
     }
   }
+  /* A panel of a Dynamic Panel calls it when it loads its record. A matrix that has not been rendered
+     yet - in a tab or a panel the survey has not rendered - builds its rows on its first rendering
+     (onFirstRenderingCore), as a nested Dynamic Panel builds its panels, or when they are read
+     (visibleRows, allRows). The values the rows write - defaults, expression cells - come with them. */
   initDataUI(): void {
-    if (!this.generatedVisibleRows) {
+    if (!!this.generatedVisibleRows) return;
+    if (this.isRecordsStoreDeferred) {
+      this.isRowsBuildDeferredValue = true;
+    } else {
       this.getVisibleRows();
     }
+  }
+  private isRowsBuildDeferredValue: boolean = false;
+  // The dynamic panel's readiness check builds no deferred row (QuestionPanelDynamicModel.getIsReadyNestedQuestions).
+  private get isRowsBuildDeferred(): boolean {
+    return this.isRowsBuildDeferredValue && !this.generatedVisibleRows;
   }
   /**
    * The number of rows in the matrix.

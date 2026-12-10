@@ -371,6 +371,16 @@ export class FilterAIFeature implements IAIFeature<IFilterAIResponse, AIRequestI
   }
 }
 
+// A checked answer as the control takes it: its conditions where it decomposes into the fields' ones, the filter
+// as text where it parses, an error otherwise. The fields may have changed while the model answered.
+export function toFilterAIAnswer(answer: IFilterAIResponse, fields: Array<IDataSourceFilterField>): FilterAIResult {
+  const expression = answer.expression;
+  const parsed = analyzeFilterExpression(expression, fields);
+  if ("conditions" in parsed) return { status: "answer", conditions: normalizeFilterConditions(parsed.conditions, fields), title: answer.title };
+  if (!canParseFilterExpression(expression)) return { status: "error", error: syntaxMessage };
+  return { status: "expression", expression: expression, title: answer.title };
+}
+
 // How many rejected answers a request sends back to the model before it gives up.
 export const filterAIFixAttempts = 2;
 // What a request ends with: the filter as the control's conditions and the title the model gave it;
@@ -441,12 +451,6 @@ export class FilterAIRequest {
     if (result.status === "empty") return { status: "empty", explanation: result.answer.explanation || "" };
     const error = result.issues.filter((issue: AIRequestIssue): boolean => issue.severity === "error")[0];
     if (!!error) return { status: "error", error: error.message };
-    const fields = this.owner.getFilterFields();
-    const expression = result.answer.expression;
-    // validate() let it through, so it parses; the fields may have changed while the model answered
-    const parsed = analyzeFilterExpression(expression, fields);
-    if ("conditions" in parsed) return { status: "answer", conditions: normalizeFilterConditions(parsed.conditions, fields), title: result.answer.title };
-    if (!canParseFilterExpression(expression)) return { status: "error", error: syntaxMessage };
-    return { status: "expression", expression: expression, title: result.answer.title };
+    return toFilterAIAnswer(result.answer, this.owner.getFilterFields());
   }
 }

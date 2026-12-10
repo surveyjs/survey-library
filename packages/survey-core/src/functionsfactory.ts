@@ -960,6 +960,7 @@ FunctionFactory.Instance.register({
   ],
   returnType: "number",
   resultDependsOn: "parameters",
+  visible: false,
 });
 
 function currentYear() {
@@ -971,6 +972,7 @@ FunctionFactory.Instance.register({
   parameters: [],
   returnType: "number",
   resultDependsOn: "survey",
+  visible: false,
 });
 
 function diffDays(params: any[]) {
@@ -1173,6 +1175,7 @@ FunctionFactory.Instance.register({
   ],
   returnType: "string",
   resultDependsOn: "survey",
+  visible: false,
 });
 
 function isRecordItemOf(obj: any, prefix: string): boolean {
@@ -1222,6 +1225,7 @@ FunctionFactory.Instance.register({
   ],
   returnType: "boolean",
   resultDependsOn: "survey",
+  visible: false,
 });
 
 export function expressionSurveyCachedValue(name: string, value: any, isVariable?: boolean): void {

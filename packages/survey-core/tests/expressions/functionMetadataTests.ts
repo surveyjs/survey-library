@@ -59,7 +59,7 @@ describe("Function metadata", () => {
     expect(reg.resultDependsOn).toBe("parameters");
     FunctionFactory.Instance.unregister("aiexDepends");
   });
-  test("a registration keeps its visibility; diffDays and propertyValue are hidden", () => {
+  test("registrations preserve visibility for custom and built-in functions", () => {
     registerFunction({ name: "aiexHidden", func: () => 1, visible: false });
     registerFunction({ name: "aiexVisible", func: () => 1, visible: true });
     const regs = FunctionFactory.Instance.getRegistrations();
@@ -70,7 +70,7 @@ describe("Function metadata", () => {
     // a hidden function still runs
     expect(FunctionFactory.Instance.run("diffDays", ["2026-01-01", "2026-01-11"], {}, [])).toBe(10);
     const hidden = FunctionFactory.Instance.getRegistrations().filter(r => r.visible === false).map(r => r.name);
-    expect(hidden).toEqual(["diffDays", "propertyValue"]);
+    expect(hidden).toEqual(["currentYear", "diffDays", "getComment", "getYear", "hasValue", "propertyValue"]);
   });
   test("every function survey-core registers says what its result depends on", () => {
     expect(coreFunctionNames.length > 0, "survey-core registers functions").toBe(true);

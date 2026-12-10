@@ -13,14 +13,26 @@ export class RecordsWalkInputs {
   private values: Array<any>;
   private records: Array<any>;
   public matches(values: Array<any>, count: number, readRecord: (index: number) => any): boolean {
+    if (!this.hasValues(values, count)) return false;
+    for (let i = 0; i < count; i++) {
+      if (this.records[i] !== readRecord(i)) return false;
+    }
+    return true;
+  }
+  // The indexes of the records that are not the kept objects, or undefined when a kept value or the record count differs.
+  public getReplacedRecords(values: Array<any>, count: number, readRecord: (index: number) => any): Array<number> {
+    if (!this.hasValues(values, count)) return undefined;
+    const res: Array<number> = [];
+    for (let i = 0; i < count; i++) {
+      if (this.records[i] !== readRecord(i)) res.push(i);
+    }
+    return res;
+  }
+  private hasValues(values: Array<any>, count: number): boolean {
     const keptValues = this.values;
-    const keptRecords = this.records;
-    if (!keptValues || keptValues.length !== values.length || keptRecords.length !== count) return false;
+    if (!keptValues || keptValues.length !== values.length || this.records.length !== count) return false;
     for (let i = 0; i < values.length; i++) {
       if (keptValues[i] !== values[i]) return false;
-    }
-    for (let i = 0; i < count; i++) {
-      if (keptRecords[i] !== readRecord(i)) return false;
     }
     return true;
   }
@@ -49,6 +61,15 @@ function getPositionVariableNames(): Array<string> {
   return [vars.visibleRowIndex, vars.visiblePanelIndex, vars.prevRow, vars.nextRow, vars.prevPanel, vars.nextPanel,
     vars.rowName, vars.rowTitle, vars.rowValue, vars.item, vars.totalRow, vars.parentPanel, vars.matrix]
     .filter((name: string): boolean => !!name).map((name: string): string => name.toLowerCase());
+}
+/* The names that read a dynamic question's value through its own context: the value ({self}), its record
+   count ({length}) and a record by its index ({0.x}). They change with another record or with the value. */
+export function readsRecordsValueByPosition(runner: ExpressionRunnerBase): boolean {
+  const self = settings.expressionVariables.self.toLowerCase();
+  return runner.getVariables().some((name: string): boolean => {
+    const first = name.split(/[.[]/)[0].toLowerCase();
+    return first === self || first === "length" || /^\d+$/.test(first);
+  });
 }
 export function readsRecordPositionVariable(runner: ExpressionRunnerBase): boolean {
   const names = getPositionVariableNames();

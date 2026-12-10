@@ -115,6 +115,58 @@ describe("Paging: the records without an object cost nothing in a pass that chan
     expect(fields(survey, "pd"), "#1").toEqual([1, 2, 30, 4, 5]);
     expect(panelKeys(q), "#2").toEqual([1, 30]);
   });
+  /* A survey value an object reacts to - a setValueIf of a template question - writes the answers of the
+     records with an object: the next pass has the key of the question value, so the walk is not skipped
+     whole. The records without an object are the objects of the last walk and nothing else their field
+     reads changed: their fields are not computed again. */
+  test("an object writes its record in a pass: the fields of the records without an object are not computed again", () => {
+    const { survey, q } = createPanelSurvey({ templateElements: [
+      { type: "text", name: "k" }, { type: "text", name: "n" },
+      { type: "text", name: "w", setValueIf: "{other} = 'go'", setValueExpression: "'set'" },
+      { type: "expression", name: "e", expression: "countExpr({panel.n})" }] });
+    expect(panelKeys(q), "#1").toEqual([1, 3]);
+    resetCounts();
+    survey.setValue("other", "go");
+    expect(survey.getValue("pd").map((r: any) => r.w), "#2: the records with an object").toEqual(["set", undefined, "set", undefined, undefined]);
+    expect(counts.expr, "#3: the expression questions of the two panels; none of the three records without an object (was 5)").toBe(2);
+    expect(fields(survey, "pd"), "#4").toEqual([1, 2, 3, 4, 5]);
+    resetCounts();
+    survey.setValue("other", "x");
+    expect(counts, "#5: an unrelated change after it").toEqual({ vis: 0, expr: 0 });
+    const records = survey.getValue("pd");
+    records[3] = Object.assign({}, records[3], { n: 40 });
+    survey.setValue("pd", records);
+    expect(fields(survey, "pd"), "#6: a record replaced from outside gets its field").toEqual([1, 2, 3, 40, 5]);
+  });
+  test("dynamic matrix: an object writes its row in a pass: the fields of the rows without an object are not computed again", () => {
+    const { survey, q } = createMatrixSurvey({ columns: [
+      { name: "k", cellType: "text" }, { name: "n", cellType: "text" },
+      { name: "w", cellType: "text", setValueIf: "{other} = 'go'", setValueExpression: "'set'" },
+      { name: "e", cellType: "expression", expression: "countExpr({row.n})" }] });
+    expect(rowKeys(q), "#1").toEqual([1, 3]);
+    resetCounts();
+    survey.setValue("other", "go");
+    expect(survey.getValue("md").map((r: any) => r.w), "#2: the rows with an object").toEqual(["set", undefined, "set", undefined, undefined]);
+    expect(counts.expr, "#3: the expression cells of the two rows; none of the three rows without an object (was 5)").toBe(2);
+    expect(fields(survey, "md"), "#4").toEqual([1, 2, 3, 4, 5]);
+  });
+  test("a field that reads the question value or another record follows an object's write in a pass", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "other" },
+      { type: "paneldynamic", name: "pd", pageSize: 10, templateVisibleIf: "{panel.k} = 'a'",
+        templateElements: [
+          { type: "text", name: "k" },
+          { type: "text", name: "n", setValueIf: "{other} = 'go'", setValueExpression: "10" },
+          { type: "expression", name: "sum", expression: "sumInArray({pd}, 'n')" },
+          { type: "expression", name: "first", expression: "{pd[0].n}" }] }
+    ] });
+    survey.data = { pd: [{ k: "a", n: 1 }, { k: "b", n: 2 }, { k: "b", n: 3 }] };
+    const q = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    expect(q.panels.length, "#1").toBe(1);
+    expect(survey.getValue("pd").map((r: any) => [r.sum, r.first]), "#2").toEqual([[6, 1], [6, 1], [6, 1]]);
+    survey.setValue("other", "go");
+    expect(survey.getValue("pd").map((r: any) => [r.n, r.sum, r.first]), "#3: the records without an object follow").toEqual([[10, 15, 10], [2, 15, 10], [3, 15, 10]]);
+  });
   test("a record that loses its object gets its field in the same pass", () => {
     const survey = new SurveyModel({ elements: [
       { type: "boolean", name: "show" },

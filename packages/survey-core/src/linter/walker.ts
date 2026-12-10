@@ -13,8 +13,8 @@ import {
 } from "./symbols";
 import { getChoicesInfo, getStaticChoiceValues } from "./value-types";
 import { annotateSharedValues, getDataKey, getFrameNames } from "./record-fields";
-import { createScope, generateContainerName, getChildScope, getContainerNestingKind, getDataNestingMode,
-  isInNestedObject, isInsideRecordScope } from "./data-nesting";
+import { createScope, generateContainerName, getChildScope, getContainerNestingKind, getContainerValueNameKey,
+  getDataNestingMode, isInNestedObject, isInsideRecordScope } from "./data-nesting";
 import { getNameScopeLabel, getRecordNameScope, isNameScopeMode } from "./name-scopes";
 
 const MAX_DEPTH = 128;
@@ -302,14 +302,14 @@ function applyDataNesting(state: WalkState, record: ElementRecord, container: Co
   const kind = getContainerNestingKind(container);
   const name = record.name || generateContainerName(kind, names);
   names.add(name);
-  const valueName = isNonEmptyString(record.json.valueName) ? record.json.valueName : "";
+  const valueNameKey = getContainerValueNameKey(record.json.valueName);
   // inside a record a panel nests by its valueName only: no by-name mode lists the kind "record"
   const keyKind: string = kind === "panel" && isInsideRecordScope(dataScope) ? "record" : kind;
-  const key = getDataNestingKey(state.index.dataNesting, keyKind, valueName, name);
+  const key = getDataNestingKey(state.index.dataNesting, keyKind, valueNameKey, name);
   // a valueName nests unless "none" switches nesting off
   if (!key) return dataScope;
   container.dataKey = key;
-  container.dataKeySource = valueName ? "valueName" : (record.name ? "name" : "generated");
+  container.dataKeySource = valueNameKey ? "valueName" : (record.name ? "name" : "generated");
   container.nestedScope = getChildScope(dataScope, key, record);
   if (!record.name) addGeneratedName(state.index, dataScope, name, record);
   return container.nestedScope;

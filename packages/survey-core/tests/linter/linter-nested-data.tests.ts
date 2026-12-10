@@ -1574,6 +1574,83 @@ describe("linter nested data: runtime parity of a path into a composite's nestin
   });
 });
 
+describe("linter nested data: a container's valueName written as a number", () => {
+  // The runtime keys a container by its valueName's text (getValueNameKey): a valueName loaded from JSON is not
+  // checked the way a set one is, so a number stays a number, and the container nests under its text.
+  const panelJson = (dataNesting: string, valueName: any): any => ({ dataNesting: dataNesting, elements: [
+    { type: "panel", name: "p", valueName: valueName, elements: [{ type: "text", name: "q" }] }] });
+  // every question filled, so the data has the shape the runtime gives it
+  const runtimeResolves = (json: any, ref: string): boolean => {
+    const survey = new SurveyModel(json);
+    survey.getAllQuestions().forEach(q => q.value = "x");
+    const res = survey.runExpression("{" + ref + "}");
+    return res !== undefined && res !== null;
+  };
+  const linterResolves = (json: any, ref: string): boolean => {
+    const lintJson = JSON.parse(JSON.stringify(json));
+    lintJson.calculatedValues = [{ name: "probe", expression: "{" + ref + "}" }];
+    return refFindings(lintJson).length === 0;
+  };
+  const expectParity = (json: any, refs: Array<string>): void => refs.forEach(ref => {
+    expect(linterResolves(json, ref), json.dataNesting + ", valueName " + JSON.stringify(json.elements[0].valueName) +
+      ": {" + ref + "}").toBe(runtimeResolves(json, ref));
+  });
+  // {p.q} only where "panel" nests the panel under its name: the linter accepts {p.q} through any panel that does
+  // not nest, with a valueName or without one
+  const refsIn = (mode: string): Array<string> =>
+    ["q", "1.5.q", "1.q", "0.q", "1.5", "1"].concat(mode === "panel" ? ["p.q"] : []);
+  test("a number keys the container's object, as at runtime", () => {
+    expect(refFindings(auto({ elements: panelJson("auto", 1.5).elements,
+      calculatedValues: [{ name: "probe", expression: "{1.5.q}" }] }))).toEqual([]);
+    [1.5, 1].forEach(valueName => ["auto", "panel", "none"].forEach(mode =>
+      expectParity(panelJson(mode, valueName), refsIn(mode))));
+  });
+  test("0 and false are no key: on the survey's data in \"auto\" the runtime does not nest under them", () => {
+    // JsonObject sets a valueName before it attaches the container only when the value is truthy, so the container
+    // attaches with no key and stays flat. The linter does not follow the runtime where the container nests anyway:
+    // in a by-name mode (by its name) and inside a record, the runtime's key is "0" or "false".
+    [0, false].forEach(valueName => ["auto", "none"].forEach(mode => expectParity(panelJson(mode, valueName), refsIn(mode))));
+  });
+  test("a blank valueName is no key, at runtime and in the linter", () => {
+    ["auto", "panel", "none"].forEach(mode => expectParity(panelJson(mode, "  "), refsIn(mode)));
+  });
+  test("a number is the container's own key: no generated-key hint for a by-name mode", () => {
+    const json = { dataNesting: "panel", elements: [
+      { type: "panel", name: "panel1", valueName: 1.5, elements: [{ type: "text", name: "q" }] }] };
+    expect(brief(findingsOf(json, "nesting/generated-key"))).toEqual([]);
+  });
+  test("a number and its text are one key", () => {
+    const conflict = (valueName: any): Array<string> => brief(findingsOf({ dataNesting: "auto", elements: [
+      { type: "panel", name: "p", valueName: valueName, elements: [{ type: "text", name: "street" }] },
+      { type: "text", name: "1" }] }, "nesting/key-conflict"));
+    expect(conflict("1")).toEqual(["nesting/key-conflict/questionKey @ elements[0].valueName"]);
+    expect(conflict(1)).toEqual(conflict("1"));
+    // two containers on one key share its object, whichever way the key is written: no conflict
+    const shared = (valueName: any): any => ({ dataNesting: "auto", elements: [
+      { type: "panel", name: "a1", valueName: valueName, elements: [{ type: "text", name: "q" }] },
+      { type: "panel", name: "a2", valueName: "1", elements: [{ type: "text", name: "q2" }] }] });
+    expect(findingsOf(shared(1), "nesting/key-conflict")).toEqual([]);
+    expect(brief(findingsOf(shared(1)))).toEqual(brief(findingsOf(shared("1"))));
+    expectParity(shared(1), ["1.q", "1.q2", "q", "q2"]);
+  });
+  test("an empty object is no key of a record panel: the template's toJSON drops it", () => {
+    const json = { dataNesting: "auto", elements: [{ type: "paneldynamic", name: "dp", panelCount: 1, templateElements: [
+      { type: "panel", name: "ip", valueName: {}, elements: [{ type: "text", name: "q" }] }] }],
+    calculatedValues: [{ name: "probe", expression: "{dp[0].q}" }] };
+    const survey = new SurveyModel(json);
+    survey.getAllQuestions(true, false, true).forEach(q => { if (q.name === "q") q.value = "x"; });
+    expect(survey.data).toEqual({ dp: [{ q: "x" }] });
+    expect(refFindings(json)).toEqual([]);
+  });
+  test("\"none\" names a numeric valueName in its hint", () => {
+    const json: any = panelJson("none", 1);
+    json.calculatedValues = [{ name: "probe", expression: "{1.q}" }];
+    const findings = refFindings(json);
+    expect(brief(findings)).toEqual(["reference/unknown/notFound @ calculatedValues[0].expression"]);
+    expect(findings[0].hint).toEqual({ reason: SurveyLintHintReasons.containerKeyNotNesting, name: "1" });
+  });
+});
+
 describe("linter nested data: two containers on one key", () => {
   // Panels a1 and a2 share the object under "shared". A site inside a1 reads a1's own keys only, as the runtime's
   // scope context does; a path from outside reads the merged object.

@@ -1,8 +1,24 @@
-import { Serializer } from "survey-core";
+import { Helpers, Serializer, getDataNestingKey } from "survey-core";
 import { CIMultiMap, ContainerRecord, DataScopeRecord, ElementRecord, SurveyIndex } from "./symbols";
 
 // Nested data (docs/design-survey-nested-data.md): a panel or a page with a valueName - or every panel
 // and/or page in a by-name dataNesting mode - stores its questions' values in an object under its key.
+
+// The key a container's valueName gives it, as the runtime reads it (getValueNameKey): a number is read as its
+// text, a blank valueName is no key. survey-core does not export getValueNameKey; getDataNestingKey returns it for a
+// kind no by-name mode lists. 0 and false are no key here: JsonObject sets a valueName before it attaches the
+// container only when the value is truthy, so on the survey's data in "auto" the runtime does not nest under them.
+// The linter does not follow the runtime where it does: inside a record, and in a by-name mode that nests the
+// container by its name, the runtime's key is "0" or "false". An empty object is no key either: a record panel
+// gets its valueName from the template's toJSON, which drops it.
+export function getContainerValueNameKey(valueName: any): string {
+  return !valueName || Helpers.isValueEmpty(valueName) ? "" : getDataNestingKey("auto", "record", valueName, "");
+}
+// A container's valueName as a finding or a hint spells it: a string as written, anything else as its key.
+export function getWrittenValueName(json: any): string {
+  const valueName = !!json ? json.valueName : undefined;
+  return typeof valueName === "string" ? valueName : getContainerValueNameKey(valueName);
+}
 
 // The kind the key rule looks a container up by: a dynamic panel's template is no container of its own.
 export function getContainerNestingKind(container: ContainerRecord): string {
@@ -121,7 +137,7 @@ export function getDataContainer(record: ElementRecord): ElementRecord | undefin
 // The property of a container that spells its key: what a finding about the key points at.
 export function getContainerKeyPath(record: ElementRecord): string {
   if (!!record.container && !!record.container.keyPath) return record.container.keyPath;
-  if (!!record.json && typeof record.json.valueName === "string" && !!record.json.valueName) return record.path + ".valueName";
+  if (!!getWrittenValueName(record.json)) return record.path + ".valueName";
   return record.name ? record.path + ".name" : record.path;
 }
 

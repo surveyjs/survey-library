@@ -12,7 +12,7 @@ import {
 } from "./symbols";
 import { getDataKey, getFrameItemFields, getFrameNames, getItemFields, getRowFields, getTotalFields, isOwnField } from "./record-fields";
 import { findContainerOfScope, getContainerNestingKind, getDataContainer, getNestedScope, getOuterScopes, getOwnerDataScope,
-  isInNestedObject, isInsideRecordScope } from "./data-nesting";
+  getWrittenValueName, isInNestedObject, isInsideRecordScope } from "./data-nesting";
 import { findFromNameScope, getNamePathFrom, getNameScopeLabel, getOwnerNameScope, isNameScopeMode } from "./name-scopes";
 import { findDefinitionFieldByKey, getDefinitionFieldPaths, isUnknownDefinitionPath } from "./definition-variables";
 import { isMatrixDropdown } from "./metadata";
@@ -1074,10 +1074,12 @@ function getItemDataPath(root: string, owner: ElementRecord | undefined, index: 
 // "dataNesting": "none" no container nests.
 function setNonNestingHint(ref: ParsedRef, root: string, index: SurveyIndex): void {
   if (index.dataNesting !== "none" || !!ref.scopeHint) return;
-  // the walker takes a blank valueName for none (isNonEmptyString)
-  const container = index.containers.find(cnt => !!getContainerNestingKind(cnt) && !!cnt.record &&
-    typeof cnt.record.json.valueName === "string" && cnt.record.json.valueName.trim() !== "" &&
-    equalsCI(cnt.record.json.valueName, root));
+  // the walker takes a blank valueName for none (getContainerValueNameKey)
+  const container = index.containers.find(cnt => {
+    if (!getContainerNestingKind(cnt) || !cnt.record) return false;
+    const valueName = getWrittenValueName(cnt.record.json);
+    return valueName.trim() !== "" && equalsCI(valueName, root);
+  });
   if (!container) return;
   ref.scopeHint = "\"" + root + "\" is the valueName of " + container.record.type + " \"" + container.record.name +
     "\", which stores no object: the survey's dataNesting is \"none\".";

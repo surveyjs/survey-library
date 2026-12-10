@@ -15,7 +15,8 @@ import { INameScope, ElementKind, findElementInNameScope, isNameScopeMode, isQue
 // the unknown-key rule), unknown-keys.ts (the walk of the keys no level knows and its report), choice-panels.ts
 // (a select question's choice panels), record-key-level.ts (the static keys of a template's records),
 // data-object-utils.ts (plain-object paths, the keep-empty rule), data-scope-contexts.ts / data-scope-metadata.ts
-// (the expression contexts, the design-time chain); this file: the runtime scopes and the survey as their host.
+// (the expression contexts, the design-time chain), composite-data-scope.ts (a composite question's content scope);
+// this file: the runtime scopes and the survey as their host.
 
 // Here, not next to IDataScopeHost: SurveyRootDataScope extends a class of this file, so importing the function from
 // survey-root-data-scope.ts would make a runtime cycle.
@@ -157,7 +158,7 @@ export abstract class DataKeysScope implements IDataKeyLevel {
 
 // The values of a group of elements kept as keys of one object: a question reads
 // object[valueName], its comment object[valueName + commentSuffix]. PanelDataScope keeps the object under its
-// key in its parent's data; a composite question keeps it as its value (CompositeDataScope, question_custom.ts); a
+// key in its parent's data; a composite question keeps it as its value (CompositeDataScope, composite-data-scope.ts); a
 // record item (a dynamic panel's item, a matrix row) keeps it as its record (QuestionRecordItem, question_records.ts).
 export abstract class ObjectDataScope extends DataKeysScope implements INameScope {
   protected abstract getObject(): any;
@@ -188,7 +189,9 @@ export abstract class ObjectDataScope extends DataKeysScope implements INameScop
   public updateValuesFrom(obj: any): void {
     this.updateValuesFromCore(obj, this);
   }
-  private updateValuesFromCore(obj: any, updater: ObjectDataScope): void {
+  // Public for QuestionCompositeModel.isValueChanging: it pushes a hook's object into a nesting panel by the
+  // composite scope's rule (updater).
+  public updateValuesFromCore(obj: any, updater: ObjectDataScope): void {
     this.getIndexElements().forEach(el => {
       const inner = getElementDataScope(el);
       if (!!inner) {

@@ -1239,7 +1239,7 @@ export class Question extends SurveyElement<Question>
   }
   // A change inside a dynamic panel or a composite question reports the container's name only.
   // Names match in any letter case
-  private isOwnOrContainerValueChanged(keys: ChangedKeys, survey: any): boolean {
+  protected isOwnOrContainerValueChanged(keys: ChangedKeys, survey: any): boolean {
     let question: Question = this;
     while(!!question) {
       const valueName = question.getValueName();

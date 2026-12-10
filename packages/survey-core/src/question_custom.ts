@@ -26,8 +26,9 @@ import { ConsoleWarnings } from "./console-warnings";
 import { settings } from "./settings";
 import { ChangedKeys, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
 import { ValidationContext } from "./question";
-import { Scope, ValueScope } from "./utils/scope";
-import { ObjectDataScope, getEmptyValuesSurvey, getActiveDataScope, getDataScopeHost } from "./nested-data/panel-data-scope";
+import { Scope } from "./utils/scope";
+import { ObjectDataScope, getEmptyValuesSurvey, getDataScopeHost } from "./nested-data/panel-data-scope";
+import { CompositeDataScope, ICompositeDataScopeOwner } from "./nested-data/composite-data-scope";
 import { setObjectKey, asScopeObject, deleteObjectPaths } from "./nested-data/data-object-utils";
 import { getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/unknown-keys";
 import { PanelDataScopeValueGetterContext } from "./nested-data/data-scope-contexts";
@@ -1218,7 +1219,7 @@ export class CompositeValueGetterContext extends QuestionValueGetterContext {
   public getContextKeys(keys?: any): { [key: string]: any } {
     const res: { [key: string]: any } = { [settings.expressionVariables.composite]: this.question };
     if (!getDataScopeHost(this.question.survey)?.isDataScopeUsed()) return res;
-    (<QuestionCompositeModel>this.question)["getNestedDataNames"](keys).forEach((name: string) => {
+    (<QuestionCompositeModel>this.question).getNestedDataNames(keys).forEach((name: string) => {
       if (!!name) {
         res[name] = this.question;
       }
@@ -1244,58 +1245,7 @@ export class CompositeValueGetterContext extends QuestionValueGetterContext {
   }
 }
 
-// The content panel's values as keys of the composite's value. The composite stays its questions' data and keeps
-// its own write pipeline (hooks, conversions, the Creator's editing object). It is no PanelDataScope but a root
-// scope over the composite's value, as a record item is: a question directly in the content keeps the survey as its
-// value scope. A panel with valueName in the content nests: its object is one key of the composite's value, and its
-// PanelDataScope has this scope as its parent.
-class CompositeDataScope extends ObjectDataScope {
-  constructor(private question: QuestionCompositeModel) {
-    super();
-  }
-  // The value being set while the composite pushes it into its questions: a nesting panel's questions read their
-  // object from it, the composite's own value is still the old one. The objects the nesting panels wrote while the
-  // composite writes go over it.
-  // In the content's form (valueFromQuestion): the nesting panels' keys are the content's. No value is not converted.
-  protected getObject(): any {
-    const setting = this.question["valueSettingScope"].value;
-    const stored = !!setting ? setting.value : this.question.value;
-    const obj = stored === undefined || stored === null ? stored : this.question["getValueForContentPanel"](stored);
-    const nested: { [key: string]: any } = this.question["nestedObjects"];
-    const keys = !!nested ? Object.keys(nested) : [];
-    if (keys.length === 0) return obj;
-    const res = Object.assign({}, asScopeObject(obj));
-    keys.forEach(key => res[key] = nested[key]);
-    return res;
-  }
-  // A key change of a nesting panel inside: the composite pushes its value, so its questions do not write it back.
-  public updateValuesFromData(): void {
-    this.question["setValuesIntoQuestions"](this.question.value);
-  }
-  protected getScopeElements(): Array<IElement> {
-    const panel = this.question.contentPanel;
-    return !!panel ? panel.elements : [];
-  }
-  // A question inside a nesting panel is a key of that panel's object: the walk takes the panel as one key.
-  protected isScopeQuestion(q: Question): boolean {
-    return !getActiveDataScope(q.data);
-  }
-  // The composite sets a value through the question's setters, so the question's own value-changed path
-  // runs. An undefined key does not clear a question that is still empty (it may hold its default value).
-  protected updateQuestionFrom(q: Question, obj: any): void {
-    const key = q.getValueName();
-    const val = !!obj ? obj[key] : undefined;
-    const commentVal = !!obj && obj[Helpers.getCommentKey(key)] || "";
-    if (!this.isScopeValueEqual(q.value, val) && (val !== undefined || !q.isEmpty())) {
-      q.value = val;
-    }
-    if (q.comment !== commentVal) {
-      q.comment = commentVal;
-    }
-  }
-}
-
-export class QuestionCompositeModel extends QuestionCustomModelBase {
+export class QuestionCompositeModel extends QuestionCustomModelBase implements ICompositeDataScopeOwner {
   private panelWrapper: PanelModel;
   private textProcessing: TextContextProcessor;
   constructor(name: string, public customQuestion: ComponentQuestionJSON) {
@@ -1502,10 +1452,11 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   // keys): every element of the content asks for them with the same changes.
   private nestedDataNames: { keys: any, names: Array<string> };
   // Only when the composite's value, or a container's that holds it, changed: no other write reaches them.
-  private getNestedDataNames(keys: any): Array<string> {
+  // Public for CompositeValueGetterContext.getContextKeys.
+  public getNestedDataNames(keys: any): Array<string> {
     const cached = this.nestedDataNames;
     if (!!keys && !!cached && cached.keys === keys) return cached.names;
-    const isChanged = !keys || this["isOwnOrContainerValueChanged"](new ChangedKeys(keys), this.getSurvey());
+    const isChanged = !keys || this.isOwnOrContainerValueChanged(new ChangedKeys(keys), this.getSurvey());
     const names = isChanged ? this.dataScope.getNestedDataNames() : [];
     this.nestedDataNames = !!keys ? { keys: keys, names: names } : undefined;
     return names;
@@ -1532,7 +1483,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     if (inner.length === 0) return super.isValueChanging(name, newValue);
     const changed = this.customQuestion.onValueChanging(this, name, newValue);
     if (this.isTwoValueEqualsInSurvey(changed, newValue)) return false;
-    inner.forEach(scope => scope["updateValuesFromCore"](asScopeObject(changed), this.dataScope));
+    inner.forEach(scope => scope.updateValuesFromCore(asScopeObject(changed), this.dataScope));
     return true;
   }
   // Created on first use: the base constructor calls onCreated, which can get here before this class's field initializers run.
@@ -1552,7 +1503,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     }
     if (this.isValueChanging(name, newValue)) return;
     const oldValue = this.getValueFromData();
-    this.runWithNestedObjects(() => {
+    this.dataScope.runWithNestedObjects(() => {
       this.setNestedObject(name, newValue);
       this.newValueSettingScope.run(() => {
         if (!this.isEditingSurveyElement && !!this.contentPanel) {
@@ -1622,7 +1573,8 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   private getStoredValue(): any {
     return !!this.data ? this.valueFromDataCore(this.data.getValue(this.getValueName())) : undefined;
   }
-  private getValueForContentPanel(val: any): any {
+  // Public for CompositeDataScope (ICompositeDataScopeOwner).
+  public getValueForContentPanel(val: any): any {
     return this.customQuestion.getValueFromQuestion(val);
   }
   private getEmptyValuesSurvey(): ISurvey {
@@ -1647,26 +1599,10 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     });
     return val;
   }
-  // The objects of the nesting panels' keys written while the composite writes or sets its value. A write inside
-  // it (a hook, a cleared hidden question) changes no question of the content, so the composite's build reads the
-  // object from here (CompositeDataScope.getObject), as it reads a content question's value from the question.
-  private nestedObjects: { [key: string]: any };
-  private runWithNestedObjects(func: () => void): void {
-    if (!!this.nestedObjects) {
-      func();
-      return;
-    }
-    this.nestedObjects = {};
-    try {
-      func();
-    } finally {
-      this.nestedObjects = undefined;
-    }
-  }
+  // The content scope keeps the nesting panels' objects written while the composite writes (CompositeDataScope);
+  // the Creator's editing object keeps none.
   private setNestedObject(name: string, newValue: any): boolean {
-    if (!this.nestedObjects || this.isEditingSurveyElement || this.dataScope.getInner(name).length === 0) return false;
-    this.nestedObjects[name] = newValue;
-    return true;
+    return !this.isEditingSurveyElement && this.dataScope.setNestedObject(name, newValue);
   }
   // The content question whose value is the key of the composite's value, not one of that name inside a nesting
   // panel: that one's value is a key of the panel's object.
@@ -1705,7 +1641,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     let val = !!this.contentPanel && !this.isEditingSurveyElement ?
       this.contentPanel.getValue() : this.getValueForContentPanel(this.value);
     // A nesting panel's object may have been written again since the write began (a hook set one of its questions).
-    const nested = this.nestedObjects;
+    const nested = this.dataScope.getNestedObjects();
     if (!!nested && Object.prototype.hasOwnProperty.call(nested, name)) newValue = nested[name];
     if (!this.isEditingSurveyElement && !(!!val && val.getType)) {
       // A whitespace-only answer is empty here (Question.isValueEmpty trims): it is no answer, not a kept "".
@@ -1725,13 +1661,13 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     return this.getContentPanelValue(val);
   }
   protected setQuestionValue(newValue: any, updateIsAnswered = true): void {
-    this.valueSettingScope.run({ value: newValue }, () => this.runWithNestedObjects(() => {
+    this.dataScope.runWhileSetting(newValue, () => {
       this.setValuesIntoQuestions(newValue);
       if (!this.isEditingSurveyElement && !!this.contentPanel) {
         // The kept empty values come from the value being set: the data still holds the old value here.
         newValue = this.getContentPanelValue(this.buildContentPanelValue(newValue));
       }
-    }));
+    });
     super.setQuestionValue(newValue, updateIsAnswered);
   }
   // A key no question knows inside a nesting panel's object is reported with its path. The composite's own keys
@@ -1753,19 +1689,11 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     deleteObjectPaths(val, paths);
     this.value = this.getContentPanelValue(val);
   }
-  private setValuesIntoQuestions(newValue: any): void {
+  // Public for CompositeDataScope (ICompositeDataScopeOwner).
+  public setValuesIntoQuestions(newValue: any): void {
     if (!this.contentPanel || this.newValueSettingScope.isActive) return;
     newValue = this.getValueForContentPanel(newValue);
     this.newValueSettingScope.run(() => this.dataScope.updateValuesFrom(newValue));
-  }
-  // The value setQuestionValue sets, as the content scope's object until it is set (CompositeDataScope.getObject).
-  // Created on first use, as newValueSettingScope.
-  private valueSettingScopeValue: ValueScope<{ value: any }>;
-  private get valueSettingScope(): ValueScope<{ value: any }> {
-    if (!this.valueSettingScopeValue) {
-      this.valueSettingScopeValue = new ValueScope<{ value: any }>();
-    }
-    return this.valueSettingScopeValue;
   }
   public getValueGetterContext(): IValueGetterContext {
     return new CompositeValueGetterContext(this);

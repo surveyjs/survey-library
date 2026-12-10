@@ -182,4 +182,35 @@ describe("FilterAIServerRequest", () => {
     expect([dialog.aiPrompt.isBusy, dialog.aiPrompt.errorText]).toEqual([false, "Not about this list."]);
     dialog.dispose();
   });
+  test("an abort the request did not make ends it as an error: the dialog stops waiting", async () => {
+    vi.stubGlobal("fetch", async () => { throw Object.assign(new Error("aborted"), { name: "AbortError" }); });
+    const q = createFilter({ allowAddPresets: true, allowEditPresets: true });
+    const dialog = q.createAddPresetDialog([]);
+    dialog.aiPrompt.prompt = "adults";
+    dialog.aiPrompt.request();
+    await flush();
+    expect([dialog.aiPrompt.isBusy, !!dialog.aiPrompt.errorText, dialog.canApply]).toEqual([false, true, true]);
+    dialog.dispose();
+  });
+  test("headers taken away by onAIRequestSending end the request as an error without sending", async () => {
+    const { requests } = server([proposalStep("p1", "{age} > 18")]);
+    const q = createFilter();
+    (<SurveyModel>q.survey).onAIRequestSending.add((_: SurveyModel, o: AIRequestSendingEvent): void => { o.headers = undefined; });
+    const res = await ask(q, "adults");
+    expect([res.status, requests.length]).toEqual(["error", 0]);
+  });
+  test("the description after the server's question answers it (answerTo); a later one does not", async () => {
+    const question = { id: "a1", name: "ask_user", args: { question: "Which age?" } };
+    const { requests } = server([[{ type: "ask_user", call: question }, signed([question]), done],
+      proposalStep("p1", "{age} > 18"), proposalStep("p2", "{age} > 21")]);
+    const request = createFilter().createAIRequest();
+    const send = (prompt: string): Promise<FilterAIResult> => new Promise(resolve => request.generate(prompt, resolve));
+    expect(await send("adults"), "#1").toEqual({ status: "empty", explanation: "Which age?" });
+    await send("over 18");
+    const second = requests[1].body.messages;
+    expect([second.map((m: any) => m.role), second[2].answerTo], "#2").toEqual([["user", "assistant", "user"], { toolCallId: "a1" }]);
+    await send("over 21");
+    const third = requests[2].body.messages;
+    expect([third.length, "answerTo" in third[third.length - 1]], "#3").toEqual([6, false]);
+  });
 });

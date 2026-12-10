@@ -88,6 +88,9 @@ export class FilterAIServerRequest extends FilterAIRequest {
   private conversation: AIConversation = new AIConversation();
   private loop: AIAgentLoop;
   private isServerRequestDisposed: boolean = false;
+  // the id of the server's ask_user the next description answers; a failed or cancelled request leaves the
+  // question in the history, so it stays pending
+  private pendingQuestionId: string;
 
   constructor(owner: IFilterAIRequestOwner & Question) {
     super(owner);
@@ -124,17 +127,23 @@ export class FilterAIServerRequest extends FilterAIRequest {
     });
     this.loop = loop;
     const locale = owner.getLocale() || surveyLocalization.defaultLocale;
+    const answerTo = !!this.pendingQuestionId ? { toolCallId: this.pendingQuestionId } : undefined;
     loop.run({ conversation: this.conversation, userText: prompt, context: buildFilterProtocolContext(owner, expression),
-      locale: { ui: locale, editing: locale } }).then((outcome: AIRequestOutcome): void => {
+      answerTo: answerTo, locale: { ui: locale, editing: locale } }).then((outcome: AIRequestOutcome): void => {
       if (this.isServerRequestDisposed || this.loop !== loop) return;
       this.loop = undefined;
-      // the application kept the step from being sent: the dialog stops waiting
-      if (outcome.kind === "cancelled" && isCancelledByApp) {
-        done({ status: "error", error: "The request was cancelled by the application." });
+      if (outcome.kind === "ask_user") {
+        this.pendingQuestionId = outcome.call.id;
+      } else if (outcome.kind !== "cancelled" && outcome.kind !== "error") {
+        this.pendingQuestionId = undefined;
+      }
+      // not stopped by this request (that outcome is ignored above): the application kept the step from being
+      // sent, or an abort came from elsewhere - the dialog stops waiting
+      if (outcome.kind === "cancelled") {
+        done({ status: "error", error: isCancelledByApp ? "The request was cancelled by the application." : "The request was stopped." });
         return;
       }
-      const res = toFilterAIResult(outcome, executor.lastProposal, owner.getFilterFields());
-      if (!!res) done(res);
+      done(toFilterAIResult(outcome, executor.lastProposal, owner.getFilterFields()));
     });
   }
   private stopLoop(): void {

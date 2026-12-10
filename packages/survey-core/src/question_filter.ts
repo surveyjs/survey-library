@@ -20,6 +20,7 @@ import { FilterEditPresetDialog, FilterPresetDialog } from "./filter/filter-pres
 import { FilterChip, FilterToolbars, IFilterFieldState } from "./filter/filter-toolbars";
 import { FilterChipsLayout } from "./filter/filter-chips-layout";
 import { FilterAIRequest, IFilterTargetInfo } from "./filter/filter-ai";
+import { FilterAIServerRequest } from "./filter/filter-ai-protocol";
 import { AIRequestSendingEvent, FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 import { Action } from "./actions/action";
 import { ActionContainer } from "./actions/container";
@@ -699,10 +700,10 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.survey.aiRequestSending(options);
     }
   }
-  // A conversation with the application's model about this control's filter - see FilterAIRequest.
-  // The caller disposes it.
+  // A conversation with a model about this control's filter: through the AI server of settings.ai.serviceUrl when
+  // one is set (it builds the prompt), else through the deprecated survey.onAIFilterRequest. The caller disposes it.
   public createAIRequest(): FilterAIRequest {
-    return new FilterAIRequest(this);
+    return !!settings.ai.serviceUrl ? new FilterAIServerRequest(this) : new FilterAIRequest(this);
   }
   // What the UI lets the respondent do to a preset: the preset's own permission where it has one, the
   // control's otherwise (getPresetPermission). A preset of the respondent's own may always be changed

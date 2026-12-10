@@ -257,7 +257,7 @@ export {
   FilterAIFeature, buildFilterAIContext, buildFilterAISystemPrompt, buildFilterAIInstruction, filterAIResponseFormat
 } from "../../src/filter/filter-ai";
 // A Filter Control's part of the SurveyJS AI protocol (Survey Creator's AI plugin writes a preset's filter with it)
-export { buildFilterProtocolContext, FilterAIToolExecutor, toFilterAIResult, filterProposeToolName } from "../../src/filter/filter-ai-protocol";
+export { buildFilterProtocolContext, FilterAIToolExecutor, toFilterAIResult, filterProposeToolName, FilterAIServerRequest } from "../../src/filter/filter-ai-protocol";
 export type { AIFilterContext } from "../../src/filter/filter-ai-protocol";
 export { FilterPresetDialog, FilterEditPresetDialog } from "../../src/filter/filter-preset-dialog";
 export type {

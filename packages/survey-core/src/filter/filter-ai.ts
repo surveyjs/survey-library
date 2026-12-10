@@ -4,7 +4,7 @@ import { surveyLocalization } from "../surveyStrings";
 import type { Question } from "../question";
 import { IDataSourceFilterField, getFilterFieldTitle } from "../data-source/data-source-filter-fields";
 import { IFilterCondition } from "../interfaces/ui-interfaces";
-import { AIRequestIssue, AIResponseFormat, FilterAIRequestEvent } from "../interfaces/ai-interfaces";
+import { AIRequestIssue, AIRequestSendingEvent, AIResponseFormat, FilterAIRequestEvent } from "../interfaces/ai-interfaces";
 import { AIRequestResult, AIRequestSession, IAIFeature, IAIRequest } from "../ai/ai-request";
 import { getAIFencedBlocks, getAIFencedText, isAIObject, parseAIObject } from "../ai/ai-response";
 import { parseExpressionResponse, readExpressionData } from "../ai/expression-response";
@@ -395,17 +395,20 @@ export type FilterAIResult =
 export interface IFilterAIRequestOwner extends IFilterAIContextOwner {
   getFilterFields(): Array<IDataSourceFilterField>;
   fireAIRequest(options: FilterAIRequestEvent): void;
+  // survey.onAIRequestSending: before every step sent to settings.ai.serviceUrl
+  fireAIRequestSending(options: AIRequestSendingEvent): void;
 }
 
-// One conversation of a dialog with the application's model (survey.onAIFilterRequest): a new
-// request aborts the running one, and an answer that comes late or after dispose() is ignored - see
-// AIRequestSession. The caller disposes it.
+// One conversation of a dialog with the application's model through the deprecated survey.onAIFilterRequest: a
+// new request aborts the running one, and an answer that comes late or after dispose() is ignored - see
+// AIRequestSession. FilterAIServerRequest asks the AI server of settings.ai.serviceUrl instead. The caller
+// disposes it.
 export class FilterAIRequest {
-  private feature: FilterAIFeature;
+  protected feature: FilterAIFeature;
   private session: AIRequestSession<IFilterAIResponse, AIRequestIssue, FilterAIRequestEvent>;
 
   // The control: the owner, and the question the event names.
-  constructor(private owner: IFilterAIRequestOwner & Question) {
+  constructor(protected owner: IFilterAIRequestOwner & Question) {
     this.feature = new FilterAIFeature((): Array<IDataSourceFilterField> => owner.getFilterFields());
     this.session = new AIRequestSession<IFilterAIResponse, AIRequestIssue, FilterAIRequestEvent>({
       fire: (options: FilterAIRequestEvent): void => { owner.fireAIRequest(options); },
@@ -431,7 +434,7 @@ export class FilterAIRequest {
     this.session.dispose();
   }
 
-  private send(action: "generate" | "modify", prompt: string, expression: string, done: (res: FilterAIResult) => void): void {
+  protected send(action: "generate" | "modify", prompt: string, expression: string, done: (res: FilterAIResult) => void): void {
     const context = buildFilterAIContext(this.owner);
     const request: IAIRequest<IFilterAIResponse, AIRequestIssue> = {
       feature: this.feature,

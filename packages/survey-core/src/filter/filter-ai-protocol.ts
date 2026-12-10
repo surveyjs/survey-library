@@ -1,9 +1,13 @@
-import { AIToolCall, AIToolResult, AIValidationResult } from "../ai/protocol/types";
-import { AIRequestOutcome, IAIToolExecutor } from "../ai/protocol/agent-loop";
-import { AIRequestIssue } from "../interfaces/ai-interfaces";
+import type { Question } from "../question";
+import { settings } from "../settings";
+import { surveyLocalization } from "../surveyStrings";
+import { AIStepRequest, AIToolCall, AIToolResult, AIValidationResult } from "../ai/protocol/types";
+import { AIAgentLoop, AIConversation, AIRequestOutcome, IAIToolExecutor } from "../ai/protocol/agent-loop";
+import { AIRequestIssue, AIRequestSendingEvent } from "../interfaces/ai-interfaces";
 import { IDataSourceFilterField } from "../data-source/data-source-filter-fields";
 import {
-  buildFilterAIContext, FilterAIFeature, FilterAIResult, IFilterAIContext, IFilterAIContextOwner, IFilterAIResponse, toFilterAIAnswer
+  buildFilterAIContext, FilterAIFeature, FilterAIRequest, filterAIFixAttempts, FilterAIResult, IFilterAIContext, IFilterAIContextOwner,
+  IFilterAIRequestOwner, IFilterAIResponse, toFilterAIAnswer
 } from "./filter-ai";
 
 // A Filter Control's part of the SurveyJS AI protocol: the "filter" context it sends, the propose_filter tool the
@@ -74,5 +78,68 @@ export function toFilterAIResult(outcome: AIRequestOutcome, proposal: IFilterAIR
       return { status: "error", error: outcome.error.message };
     default:
       return undefined;
+  }
+}
+
+// A Filter Control's conversation with the AI server of settings.ai.serviceUrl: the server builds the prompt, the
+// control sends the description and the "filter" context and checks each propose_filter. The history lives while
+// the dialog does; a new request stops the running one, and an answer after cancel() or dispose() is ignored.
+export class FilterAIServerRequest extends FilterAIRequest {
+  private conversation: AIConversation = new AIConversation();
+  private loop: AIAgentLoop;
+  private isServerRequestDisposed: boolean = false;
+
+  constructor(owner: IFilterAIRequestOwner & Question) {
+    super(owner);
+  }
+  public cancel(): void {
+    this.stopLoop();
+    super.cancel();
+  }
+  public dispose(): void {
+    this.isServerRequestDisposed = true;
+    this.stopLoop();
+    super.dispose();
+  }
+  protected send(action: "generate" | "modify", prompt: string, expression: string, done: (res: FilterAIResult) => void): void {
+    this.stopLoop();
+    if (this.isServerRequestDisposed) return;
+    const owner = this.owner;
+    const executor = new FilterAIToolExecutor(this.feature, action);
+    let isCancelledByApp = false;
+    const loop = new AIAgentLoop({
+      serviceUrl: settings.ai.serviceUrl,
+      executor: executor,
+      client: { name: "survey-core" },
+      contextType: "filter",
+      mode: "propose",
+      getFixAttempts: (): number => filterAIFixAttempts,
+      getHeaders: (request: AIStepRequest): { [name: string]: string } => {
+        const options: AIRequestSendingEvent = { request: request, headers: {}, cancel: false };
+        owner.fireAIRequestSending(options);
+        isCancelledByApp = !!options.cancel;
+        return isCancelledByApp ? undefined : options.headers;
+      },
+      onStatus: (): void => { },
+    });
+    this.loop = loop;
+    const locale = owner.getLocale() || surveyLocalization.defaultLocale;
+    loop.run({ conversation: this.conversation, userText: prompt, context: buildFilterProtocolContext(owner, expression),
+      locale: { ui: locale, editing: locale } }).then((outcome: AIRequestOutcome): void => {
+      if (this.isServerRequestDisposed || this.loop !== loop) return;
+      this.loop = undefined;
+      // the application kept the step from being sent: the dialog stops waiting
+      if (outcome.kind === "cancelled" && isCancelledByApp) {
+        done({ status: "error", error: "The request was cancelled by the application." });
+        return;
+      }
+      const res = toFilterAIResult(outcome, executor.lastProposal, owner.getFilterFields());
+      if (!!res) done(res);
+    });
+  }
+  private stopLoop(): void {
+    const loop = this.loop;
+    this.loop = undefined;
+    if (!!loop) loop.cancel();
   }
 }

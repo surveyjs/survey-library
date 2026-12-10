@@ -1,6 +1,7 @@
 import type { Base } from "../base";
 import type { IQuestion } from "../base-interfaces";
 import type { IValueGetterContext } from "../conditions/conditionProcessValue";
+import type { Question } from "../question";
 
 export interface ISurveyVariables {
   getVariable(name: string): any;
@@ -18,6 +19,17 @@ export interface ISurveyData {
   getFilteredProperties(): any;
   findQuestionByName(name: string): IQuestion;
   getValueGetterContext(): IValueGetterContext;
+}
+// One write of a survey data key, passed down the write's steps (the changing event, the validation, the
+// triggers, the notification, auto-advance). name: the key written or requested. question: the question that
+// wrote, carried by the write; onValueChanged reports it. questionName: a code write's report, the question named
+// like the key when no container owns it. writer: the question that wrote, when the survey must not look it up by
+// the key (inside a nesting container, or a question that asks to advance itself).
+export interface IValueWrite {
+  name: string;
+  question?: Question;
+  questionName?: string;
+  writer?: Question;
 }
 export interface ITextProcessorProp {
   text: string;

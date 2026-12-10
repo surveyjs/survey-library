@@ -1,6 +1,7 @@
 import type { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo } from "../conditions/conditionProcessValue";
 import type { Question } from "../question";
 import type { PanelDataScope } from "./panel-data-scope";
+import type { SurveyModel } from "../survey";
 import { PropertyGetterContext, ValueGetterContextCore, stripUnwrapPostfix } from "../conditions/conditionProcessValue";
 import { Helpers } from "../helpers";
 import type { RecordKeyLevel } from "./record-key-level";
@@ -119,4 +120,14 @@ export class RecordKeyLevelValueGetterContext extends DataLevelValueGetterContex
   public getCommentValue(owner: Question): any {
     return undefined;
   }
+}
+// The root's keys, in this order: a question by value name (the exact name first), then a container by key. A name
+// inside a container is not found from the root: outside it an expression writes the data path ({address.street}).
+export function findDataScopeValueContext(survey: SurveyModel, name: string): { obj?: Question, context?: IValueGetterContext } {
+  const q = survey.getQuestionByValueName(name, true);
+  if (!!q) return { obj: q, context: q.getValueGetterContext() };
+  if (!survey.isDataScopeUsed()) return undefined;
+  const scopes = survey.getDataKeyIndex().getScopes(name, true);
+  if (scopes.length > 0) return { context: new PanelDataScopeValueGetterContext(scopes) };
+  return undefined;
 }

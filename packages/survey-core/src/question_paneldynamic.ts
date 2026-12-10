@@ -45,7 +45,7 @@ import {
   IRecordCountNames, getRecordCountNamesOf, getRecordViewProperties, addRecordGetter, isVisibleInTemplate
 } from "./question_records";
 import { deleteObjectPaths } from "./nested-data/data-object-utils";
-import { addPlainDataWithChoicePanels } from "./nested-data/data-key-index";
+import { addPlainDataWithChoicePanels } from "./nested-data/choice-panels";
 
 export class PanelDynamicItemGetterContext extends QuestionRecordItemGetterContext {
   protected getNextName(): string {

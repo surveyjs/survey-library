@@ -29,7 +29,7 @@ import { ValidationContext } from "./question";
 import { Scope, ValueScope } from "./utils/scope";
 import { ObjectDataScope, getEmptyValuesSurvey, getActiveDataScope, getDataScopeHost } from "./nested-data/panel-data-scope";
 import { setObjectKey, asScopeObject, deleteObjectPaths } from "./nested-data/data-object-utils";
-import { getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/data-key-index";
+import { getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/unknown-keys";
 import { PanelDataScopeValueGetterContext } from "./nested-data/data-scope-contexts";
 
 /**

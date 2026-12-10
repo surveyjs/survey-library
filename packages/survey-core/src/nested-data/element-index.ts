@@ -1,7 +1,76 @@
-import type { ISurveyElement, ISurveyDataElement } from "../base-interfaces";
+import type { ISurveyElement } from "../base-interfaces";
 import type { Question } from "../question";
 import type { PanelDataScope } from "./panel-data-scope";
-import { DataKeyHash, getElementDataScope } from "./data-key-index";
+import type { ISurveyDataElement } from "./data-key-index";
+import type { HashTable } from "../helpers";
+import { getElementDataScope } from "./data-key-index";
+
+const noElements: Array<any> = Object.freeze(<Array<any>>[]) as Array<any>;
+// Elements under their keys, exact and lower-case: the names of an ElementIndex, or one kind of its keys.
+// Null-prototype hashes (Bug#11858).
+class DataKeyHash<T = ISurveyDataElement> {
+  private exact: HashTable<Array<T>> = Object.create(null);
+  private lower: HashTable<Array<T>> = Object.create(null);
+  // Whether el was not under key yet.
+  public add(key: string, el: T): boolean {
+    if (!DataKeyHash.addTo(this.exact, key, el)) return false;
+    DataKeyHash.addTo(this.lower, key.toLowerCase(), el);
+    return true;
+  }
+  // As add, at el's rank in each list: before the first element ranked after it. An undefined rank goes last.
+  public insert(key: string, el: T, rank: (el: T) => number): void {
+    if (!DataKeyHash.insertInto(this.exact, key, el, rank)) return;
+    DataKeyHash.insertInto(this.lower, key.toLowerCase(), el, rank);
+  }
+  // The lower-case list is left alone when el is not under the exact key: another key may differ in case only.
+  public remove(key: string, el: T): void {
+    if (DataKeyHash.removeFrom(this.exact, key, el)) {
+      DataKeyHash.removeFrom(this.lower, key.toLowerCase(), el);
+    }
+  }
+  // Whether no key holds an element: a key whose last element is removed is deleted.
+  public isEmpty(): boolean {
+    return Object.keys(this.exact).length === 0;
+  }
+  // The list as stored, or a shared empty one: callers only read it.
+  public get(key: string, caseInsensitive?: boolean): Array<T> {
+    if (!key) return noElements;
+    return (caseInsensitive ? this.lower[String(key).toLowerCase()] : this.exact[key]) || noElements;
+  }
+  private static addTo<T>(hash: HashTable<Array<T>>, key: string, el: T): boolean {
+    const list = hash[key];
+    if (!list) {
+      hash[key] = [el];
+      return true;
+    }
+    if (list.indexOf(el) > -1) return false;
+    list.push(el);
+    return true;
+  }
+  private static insertInto<T>(hash: HashTable<Array<T>>, key: string, el: T, rank: (el: T) => number): boolean {
+    const list = hash[key];
+    if (!list) {
+      hash[key] = [el];
+      return true;
+    }
+    if (list.indexOf(el) > -1) return false;
+    const elRank = rank(el);
+    let index = list.length;
+    if (elRank !== undefined) {
+      while(index > 0 && !(rank(list[index - 1]) <= elRank)) index--;
+    }
+    list.splice(index, 0, el);
+    return true;
+  }
+  private static removeFrom<T>(hash: HashTable<Array<T>>, key: string, el: T): boolean {
+    const list = hash[key];
+    const index = !!list ? list.indexOf(el) : -1;
+    if (index < 0) return false;
+    list.splice(index, 1);
+    if (list.length === 0) delete hash[key];
+    return true;
+  }
+}
 
 // Elements by name, or the keys of one data scope or of one level of records. By name, a name gives a list: the
 // library does not keep names unique across types (the Creator does). The index remembers the name it holds each

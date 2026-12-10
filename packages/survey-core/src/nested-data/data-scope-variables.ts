@@ -1,12 +1,10 @@
 import type { Base } from "../base";
 import type { Question } from "../question";
 import type { SurveyModel } from "../survey";
-import type { IValueGetterContext } from "../conditions/conditionProcessValue";
 import { ValueGetter, parseValuePath } from "../conditions/conditionProcessValue";
 import { settings } from "../settings";
 import { ItemValue } from "../itemvalue";
 import { SurveyValidator } from "../validator";
-import { PanelDataScopeValueGetterContext } from "./data-scope-contexts";
 import { getMetadataValueGetterContext } from "./data-scope-metadata";
 
 // SurveyModel.getExpressionScopePaths: a data path an expression resolves names in; record: the records question
@@ -127,14 +125,4 @@ export function getExpressionScopePaths(survey: SurveyModel, context: Base): Arr
   }
   const scope = typeof el.getValueScope === "function" ? el.getValueScope() : null;
   return getPathPrefixes(!!scope ? scope.getDataPath() : []).map(path => <IExpressionScopePath>{ path: path });
-}
-// The root's keys, in this order: a question by value name (the exact name first), then a container by key. A name
-// inside a container is not found from the root: outside it an expression writes the data path ({address.street}).
-export function findDataScopeValueContext(survey: SurveyModel, name: string): { obj?: Question, context?: IValueGetterContext } {
-  const q = survey.getQuestionByValueName(name, true);
-  if (!!q) return { obj: q, context: q.getValueGetterContext() };
-  if (!survey.isDataScopeUsed()) return undefined;
-  const scopes = survey.getDataKeyIndex().getScopes(name, true);
-  if (scopes.length > 0) return { context: new PanelDataScopeValueGetterContext(scopes) };
-  return undefined;
 }

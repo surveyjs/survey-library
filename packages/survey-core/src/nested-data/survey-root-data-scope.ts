@@ -6,20 +6,10 @@ import { Helpers, HashTable } from "../helpers";
 import type { PanelDataScope } from "./panel-data-scope";
 import { DataKeysScope, getActiveDataScope, getRootObjectScope, getKeyHolderScope } from "./panel-data-scope";
 import type { ISurveyDataElement, IElement, IPanel } from "../base-interfaces";
-import { IDataScope, getElementDataScope, getInnerLevels, isEmptyChoicePanel } from "./data-key-index";
+import { IDataScope, getElementDataScope, getInnerLevels } from "./data-key-index";
+import { isEmptyChoicePanel } from "./choice-panels";
 import { asScopeObject } from "./data-object-utils";
 
-// One write of a survey data key, passed down the write's steps (the changing event, the validation, the
-// triggers, the notification, auto-advance). name: the key written or requested. question: the question that
-// wrote, carried by the write; onValueChanged reports it. questionName: a code write's report, the question named
-// like the key when no container owns it. writer: the question that wrote, when the survey must not look it up by
-// the key (inside a nesting container, or a question that asks to advance itself).
-export interface IValueWrite {
-  name: string;
-  question?: Question;
-  questionName?: string;
-  writer?: Question;
-}
 /* A key change: read makes the questions read their values again (the data does not move), and a default applies
    where one of rekeyed - the questions whose key changed - now reads none. As on an attach (onSetData): asked
    before the read, not in design mode, and not for a value set or cleared directly. */

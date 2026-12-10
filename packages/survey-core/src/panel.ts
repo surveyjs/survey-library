@@ -42,7 +42,7 @@ import { ValidationContext, IVerifyDataContext } from "./question";
 import type { PanelDataScope } from "./nested-data/panel-data-scope";
 import { getDataScopeHost, getKeyHolderScope } from "./nested-data/panel-data-scope";
 import { ContainerDataNesting } from "./nested-data/container-data-nesting";
-import { isEmptyChoicePanel } from "./nested-data/data-key-index";
+import { isEmptyChoicePanel } from "./nested-data/choice-panels";
 import { Scope } from "./utils/scope";
 
 class LazyRowsObserver {

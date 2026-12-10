@@ -2,7 +2,8 @@ import type { IElement, ISurveyDataElement } from "../base-interfaces";
 import type { Question } from "../question";
 import type { PanelModelBase } from "../panel";
 import type { IDataKeyLevel } from "./data-key-index";
-import { isKnownDataKey, forEachChoicePanel, walkKeyLevel } from "./data-key-index";
+import { isKnownDataKey, walkKeyLevel } from "./data-key-index";
+import { forEachChoicePanel } from "./choice-panels";
 import { ElementIndex } from "./element-index";
 
 // The keys of one level of the records a template builds: its questions under their value names and its nesting

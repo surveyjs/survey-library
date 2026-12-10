@@ -73,10 +73,12 @@ export type {
   IParentElement,
   IPanel,
   IPage,
-  ISurveyDataElement,
   ITitleOwner,
   IProgressInfo,
 } from "./interfaces/element-interfaces";
+
+// The element that owns a key of its data scope; declared with the data scope contract.
+export type { ISurveyDataElement } from "./nested-data/data-key-index";
 
 // Survey aggregate interfaces.
 export type {

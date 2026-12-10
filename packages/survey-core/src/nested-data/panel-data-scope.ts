@@ -11,10 +11,11 @@ import { PanelDataScopeValueGetterContext } from "./data-scope-contexts";
 import { INameScope, ElementKind, findElementInNameScope, isNameScopeMode, isQuestionElement } from "./name-scope";
 
 // The nested-data module, split by what changes together: data-nesting-key.ts (the dataNesting rule),
-// element-index.ts (a scope's key index), data-key-index.ts (the key hashes, IDataScope, the unknown-key rule),
-// record-key-level.ts (the static keys of a template's records), data-object-utils.ts (plain-object paths, the
-// keep-empty rule), data-scope-contexts.ts / data-scope-metadata.ts (the expression contexts, the design-time
-// chain); this file: the runtime scopes and the survey as their host.
+// element-index.ts (a scope's key index and its key hashes), data-key-index.ts (IDataScope, the key-level contract,
+// the unknown-key rule), unknown-keys.ts (the walk of the keys no level knows and its report), choice-panels.ts
+// (a select question's choice panels), record-key-level.ts (the static keys of a template's records),
+// data-object-utils.ts (plain-object paths, the keep-empty rule), data-scope-contexts.ts / data-scope-metadata.ts
+// (the expression contexts, the design-time chain); this file: the runtime scopes and the survey as their host.
 
 export function getDataScopeHost(survey: ISurvey): SurveyModel {
   return !!survey ? <SurveyModel>survey : undefined;

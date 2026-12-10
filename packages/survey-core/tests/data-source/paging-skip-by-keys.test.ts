@@ -167,6 +167,40 @@ describe("Paging: the records without an object cost nothing in a pass that chan
     survey.setValue("other", "go");
     expect(survey.getValue("pd").map((r: any) => [r.n, r.sum, r.first]), "#3: the records without an object follow").toEqual([[10, 15, 10], [2, 15, 10], [3, 15, 10]]);
   });
+  const createPagedOfOne = (kind: "panel" | "matrix", expression: string): { survey: SurveyModel, q: any } => {
+    const question = kind === "panel" ?
+      { type: "paneldynamic", name: "q", pageSize: 1, templateElements: [{ type: "text", name: "n" }, { type: "expression", name: "e", expression: expression }] } :
+      { type: "matrixdynamic", name: "q", pageSize: 1, columns: [{ name: "n" }, { name: "e", cellType: "expression", expression: expression.replace("{panel.", "{row.") }] };
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "other" }, question] });
+    survey.data = { q: [{ n: 1 }, { n: 2 }, { n: 3 }], other: "a" };
+    const q = survey.getQuestionByName("q");
+    if (kind === "panel") q.panels; else q.visibleRows;
+    return { survey: survey, q: q };
+  };
+  (["panel", "matrix"] as Array<"panel" | "matrix">).forEach((kind) => {
+    test(kind + ": a record changed in place and assigned back gets its field", () => {
+      let { survey, q } = createPagedOfOne(kind, "{panel.n} * 2");
+      let value = q.value;
+      value[2].n = 40;
+      q.value = value;
+      expect(survey.getValue("q").map((r: any) => r.e), "#1: question.value").toEqual([2, 4, 80]);
+      ({ survey, q } = createPagedOfOne(kind, "{panel.n} * 2"));
+      value = q.value;
+      value[1].n = 20;
+      survey.setValue("q", value);
+      expect(survey.getValue("q").map((r: any) => r.e), "#2: survey.setValue").toEqual([2, 40, 6]);
+    });
+    test(kind + ": a survey.onValueChanging handler changes a record the field walk writes: the record gets its field", () => {
+      const { survey } = createPagedOfOne(kind, "{other} + {panel.n}");
+      survey.onValueChanging.add((_, options) => {
+        if (options.name === "q" && options.value[2].n !== 98) options.value[2].n = 98;
+      });
+      survey.setValue("other", "go");
+      expect(survey.getValue("q").map((r: any) => r.e), "#1").toEqual(["go1", "go2", "go98"]);
+      survey.setValue("other", "x");
+      expect(survey.getValue("q").map((r: any) => r.e), "#2").toEqual(["x1", "x2", "x98"]);
+    });
+  });
   test("a record that loses its object gets its field in the same pass", () => {
     const survey = new SurveyModel({ elements: [
       { type: "boolean", name: "show" },

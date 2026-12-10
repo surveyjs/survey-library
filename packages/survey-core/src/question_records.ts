@@ -416,6 +416,10 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   /* The changes other than a record write. A write replaces the record (RecordsWalkInputs), so the
      expression-field walk, which compares the records by identity, counts these only. */
   private dataListStructureChangeCount: number = 0;
+  /* The assignments of the value from outside (setQuestionValueCore). One made inside the expression-field
+     walk's own write - a handler of survey.onValueChanging that changed the records the walk wrote - stores
+     records the walk did not compute. */
+  private outsideValueAssignmentCount: number = 0;
   private onDataListChanged(change: IDataSourceRecordListChange): void {
     this.dataListChangeCount++;
     if (change.type !== "recordChanged") {
@@ -1815,7 +1819,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      expressions read is a key of the pass.
      Returns whether the view - the records with an object, in their order - changed. */
   private recordExpressionRunners: Map<string, ExpressionRunner> = new Map<string, ExpressionRunner>();
-  private expressionFieldsInputs: RecordsWalkInputs = new RecordsWalkInputs();
+  private expressionFieldsInputs: RecordsWalkInputs = new RecordsWalkInputs(true);
   private updateRecordsExpressionFields(properties: HashTable<any>): boolean {
     const group = this.getExpressionFieldsGroupToRun(properties);
     if (!group) {
@@ -1843,9 +1847,21 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       indexes = this.getReplacedRecordsToCompute(parts, runs);
       if (!!indexes && indexes.length === 0) return false;
     }
+    const assignments = this.getOutsideValueAssignmentCount(parts);
     const isViewChanged = this.runRecordsExpressionFields(group, parts, properties, indexes);
-    this.keepRecordsWalkInputs(this.expressionFieldsInputs, this.getExpressionFieldsInputs(parts));
+    // An assignment from outside inside the walk's own write (a handler of survey.onValueChanging) stored
+    // records the walk did not compute: nothing is kept, the next walk computes every record.
+    if (this.getOutsideValueAssignmentCount(parts) !== assignments) {
+      this.expressionFieldsInputs.reset();
+    } else {
+      this.keepRecordsWalkInputs(this.expressionFieldsInputs, this.getExpressionFieldsInputs(parts));
+    }
     return isViewChanged;
+  }
+  private getOutsideValueAssignmentCount(parts: Array<IRecordExpressionFields>): number {
+    let res = 0;
+    parts.forEach((part: IRecordExpressionFields): void => { res += part.question.outsideValueAssignmentCount; });
+    return res;
   }
   /* An answer in a record with an object writes the question value: the pass has the value's key, so
      the walk is not skipped whole (canSkipItemCondition). The records without an object that are the
@@ -1854,7 +1870,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      container's, which a field reads through {panel.x} of the question's context) nor for a value that
      is not an array (a fixed matrix: a plain name reads another row). A field that reads the value
      itself - by its name ({q}, {q[0].x}: a key of the pass), through {self}, {length} or an index - or a
-     position among the records computes them all. undefined: compute every record. */
+     position among the records computes them all. A kept record changed in place counts as replaced
+     (RecordsWalkInputs.isContentKept). undefined: compute every record. */
   private getReplacedRecordsToCompute(parts: Array<IRecordExpressionFields>, runs: Array<IRecordsWalkRun>): Array<number> {
     const keys = this.getValueChangedKeys();
     if (!keys || runs.length === 0) return undefined;
@@ -3546,6 +3563,9 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   private setQuestionValueCore(newValue: any): void {
     const oldRecords = copyRecords(this.getStoredRecords());
+    if (!this.isAssigningOwnValue) {
+      this.outsideValueAssignmentCount++;
+    }
     const assignment = this.beginValueAssignment(newValue, oldRecords);
     super.setQuestionValue(newValue, false);
     this.onRecordsValueStored();

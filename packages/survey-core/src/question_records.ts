@@ -40,6 +40,7 @@ import { ConsoleWarnings } from "./console-warnings";
 import { Scope, ValueScope } from "./utils/scope";
 import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost, getDataScopeRoot, noKeys } from "./nested-data/panel-data-scope";
 import type { ElementIndex } from "./nested-data/element-index";
+import type { SurveyModel } from "./survey";
 import { isNameScopeMode, findQuestionFromData } from "./nested-data/name-scope";
 import { getElementDataScope, getInnerLevels, getLevelsQuestion } from "./nested-data/data-key-index";
 import { getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/unknown-keys";
@@ -1018,7 +1019,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   // dynamic panel inside a nesting panel), else the value name. A records question inside a record or a composite
   // gives its value name: the outer question writes the path in front of it.
   protected getConditionObjectsPrefixName(): string {
-    const survey = getDataScopeHost(this.survey);
+    // ISurvey is implemented only by SurveyModel at runtime; the variable names under nesting are its.
+    const survey = <SurveyModel>this.survey;
     if (this.getDataPath().length < 2 || !!this.parentQuestion || !survey) {
       return this.getValueName();
     }

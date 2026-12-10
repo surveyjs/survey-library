@@ -106,6 +106,7 @@ import { forEachUnknownKey } from "./nested-data/unknown-keys";
 import { addPlainDataWithChoicePanels } from "./nested-data/choice-panels";
 import { isContainerObjectKept, setValueByPath } from "./nested-data/data-object-utils";
 import { SurveyRootDataScope, updateQuestionsFromData, getElementsInside } from "./nested-data/survey-root-data-scope";
+import type { IDataScopeHost } from "./nested-data/survey-root-data-scope";
 import type { IValueWrite } from "./interfaces/data-interfaces";
 import { ElementIndex } from "./nested-data/element-index";
 import { INameScope, findElementInNameScope, getElementNamePath as getNameScopePath, getNameScopeOwner, isNameScopeMode, isQuestionElement } from "./nested-data/name-scope";
@@ -272,7 +273,7 @@ export class SurveyModel extends SurveyElementCore
   ISurveyTriggerOwner,
   ISurveyErrorOwner,
   ISurveyTimerText,
-  IDataScope {
+  IDataScopeHost {
   public static readonly TemplateRendererComponentName: string =
     "sv-template-renderer";
   // public static get cssType(): string {
@@ -9054,10 +9055,16 @@ export class SurveyModel extends SurveyElementCore
   questionCreated(question: Question): any {
     this.onQuestionCreated.fire(this, { question: question });
   }
+  // By isPanel, as the container decides between panelAdded and questionAdded. A page is a panel only once it has
+  // a parent.
+  ensureElementName(element: IElement): void {
+    if (!!element.name) return;
+    element.name = element.isPanel
+      ? this.generateNewName(this.getAllPanels(false, true), "panel")
+      : this.generateNewName(this.getAllQuestions(false, true), "question");
+  }
   questionAdded(question: Question, index: number, parentPanel: any, rootPanel: any): void {
-    if (!question.name) {
-      question.name = this.generateNewName(this.getAllQuestions(false, true), "question");
-    }
+    this.ensureElementName(question);
     if (!!(<Question>question).page) {
       this.elementIndex.add(question);
     }
@@ -9140,12 +9147,7 @@ export class SurveyModel extends SurveyElementCore
     return inside;
   }
   panelAdded(panel: PanelModel, index: number, parentPanel: any, rootPanel: any): void {
-    if (!panel.name) {
-      panel.name = this.generateNewName(
-        this.getAllPanels(false, true),
-        "panel"
-      );
-    }
+    this.ensureElementName(panel);
     // As for a question, a panel without a page (in a dynamic panel's template or panels) is not added, the way
     // getAllPanels() does not return it. The questions inside are added either way, as released.
     const hasPage = !!panel.page;

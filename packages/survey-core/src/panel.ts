@@ -1868,9 +1868,8 @@ export class PanelModelBase extends SurveyElement<Question>
     const fireNotification = this.canFireAddRemoveNotifications(element);
     // Named before it is attached (survey.panelAdded names it otherwise): a by-name dataNesting mode nests
     // the panel's elements under the name.
-    const host = fireNotification && element.isPanel && !element.name ? getDataScopeHost(survey) : undefined;
-    if (!!host) {
-      (<any>element).name = host.getNewGeneratedName(host.getAllPanels(false, true), "panel");
+    if (fireNotification && element.isPanel) {
+      survey.ensureElementName(element);
     }
     if (!!this.surveyImpl) {
       element.setSurveyImpl(this.getElementsSurveyImpl());

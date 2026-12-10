@@ -1,7 +1,7 @@
 import { Helpers } from "../helpers";
 import { settings } from "../settings";
 import { ISurvey } from "../interfaces/survey-interfaces";
-import { getDataScopeHost } from "../nested-data/panel-data-scope";
+import type { SurveyModel } from "../survey";
 import { ConditionsParser } from "./conditionsParser";
 import { getConditionDefaultOperator } from "./conditionOperators";
 import { Operand, UnaryOperand, BinaryOperand, Variable, Const, ArrayOperand } from "../expressions/expressions";
@@ -113,7 +113,8 @@ export class SurveyConditionEditorItem extends ConditionEditorItem {
     super();
   }
   protected getVariableName(): string {
-    return getDataScopeHost(this.survey)?.getExpressionVariableName(this.questionName) || this.questionName;
+    // A Creator-facing helper on a full survey: ISurvey is implemented only by SurveyModel at runtime.
+    return (<SurveyModel>this.survey)?.getExpressionVariableName(this.questionName) || this.questionName;
   }
 }
 

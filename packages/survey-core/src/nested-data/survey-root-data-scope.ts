@@ -39,12 +39,29 @@ export function updateQuestionsFromData(questions: Array<Question>, clearData: b
   });
 }
 
+// What elements tell the survey's root scope (SurveyRootDataScope) about nesting and ask it, through IDataScopeHost.
+export interface IRootDataScope {
+  used(): void;
+  dataScopeChanged(panel?: PanelModelBase, isKeyChanged?: boolean): void;
+  dataScopeKeysChanged(panel: PanelModelBase): void;
+  elementAdded(el: IElement): void;
+  elementMoved(el: IElement): void;
+  readQuestionsSharingValue(question: Question): Array<Question>;
+}
+// The survey as the host of the data scopes, as elements reach it (getDataScopeHost): the root's data scope itself,
+// its nesting mode and its root scope. SurveyModel implements it.
+export interface IDataScopeHost extends IDataScope {
+  readonly dataNesting: string;
+  isDataScopeUsed(): boolean;
+  getRootDataScope(): IRootDataScope;
+}
+
 // The survey's part of nested data: the root's keys (top-level questions and root containers), the root containers
 // by key and by path, and the keys a write of a container key changes for triggers and conditions. It follows the
 // survey's notifications in the data scopes' instances (ElementIndex): an element appended last in a scope's
 // document order is added in place, and so is a root question's new key; any other change drops the instance,
 // which the base's walk builds again on its next read.
-export class SurveyRootDataScope extends DataKeysScope {
+export class SurveyRootDataScope extends DataKeysScope implements IRootDataScope {
   private isUsedValue: boolean = false;
   // getStoredValue: a root key's stored value, without the copy the survey's getValue makes.
   constructor(private host: SurveyModel, private getStoredValue: (key: string) => any) {

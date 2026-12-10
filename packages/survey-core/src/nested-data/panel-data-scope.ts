@@ -1,6 +1,6 @@
 import type { IQuestion, IElement, ISurvey, ISurveyImpl, ISurveyData, ISurveyDataElement, ITextProcessor } from "../base-interfaces";
 import type { PanelModelBase } from "../panel";
-import type { SurveyModel } from "../survey";
+import type { IDataScopeHost } from "./survey-root-data-scope";
 import type { IObjectValueContext, IValueGetterContext } from "../conditions/conditionProcessValue";
 import type { Question } from "../question";
 import { Helpers } from "../helpers";
@@ -17,8 +17,11 @@ import { INameScope, ElementKind, findElementInNameScope, isNameScopeMode, isQue
 // data-object-utils.ts (plain-object paths, the keep-empty rule), data-scope-contexts.ts / data-scope-metadata.ts
 // (the expression contexts, the design-time chain); this file: the runtime scopes and the survey as their host.
 
-export function getDataScopeHost(survey: ISurvey): SurveyModel {
-  return !!survey ? <SurveyModel>survey : undefined;
+// Here, not next to IDataScopeHost: SurveyRootDataScope extends a class of this file, so importing the function from
+// survey-root-data-scope.ts would make a runtime cycle.
+export function getDataScopeHost(survey: ISurvey): IDataScopeHost {
+  // ISurvey is implemented only by SurveyModel at runtime, and SurveyModel implements IDataScopeHost.
+  return !!survey ? <IDataScopeHost><any>survey : undefined;
 }
 // The nearest active scope of an element's data; null when its value is a key of the survey data or of a record.
 export function getActiveDataScope(data: any): PanelDataScope {

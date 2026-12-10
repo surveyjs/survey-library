@@ -41,6 +41,9 @@ export interface ISurveyWebProvider {
 
 export interface ISurveyElementLifecycle {
   questionCreated(question: IQuestion): any;
+  // A question or a panel without a name gets a generated one ("question1", "panel1"). questionAdded and panelAdded
+  // call it; a container calls it for a panel before attaching it.
+  ensureElementName(element: IElement): void;
   questionAdded(
     question: IQuestion,
     index: number,

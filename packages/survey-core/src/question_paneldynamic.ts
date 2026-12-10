@@ -3325,8 +3325,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      its choices do not have): a record without a panel gets it after the invisible answers are cleared,
      over its stored answers, or from a temporary panel where a question's clean-up depends on the record
      (cleanRecordsWithoutObjectsAtComplete). Cost: a pass over the template questions per record, and a
-     temporary panel per record only for a template with such a question, or for a record with an answer
-     only a built question can judge. */
+     temporary panel only for a record that holds an answer of such a question (or one it computes), or an
+     answer only a built question can judge. */
   // The survey passes "none" at completion when its own setting is "none": a question's clearIfInvisible still decides.
   private clearValueInRecordsWithoutPanelAtComplete(reason: string): void {
     if (reason !== "onComplete" && reason !== "none") return;

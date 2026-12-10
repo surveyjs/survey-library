@@ -25,12 +25,22 @@ export interface IRecordCleanupRunnerOwner {
   isRecordCleanupSkipped(question: Question): boolean;
 }
 
+// The questions whose record keys a temporary object's clean-up of a template question writes: the question and the questions in its choices.
+function getRecordCleanupQuestions(template: Question): Array<Question> {
+  return template.isDescendantOf("selectbase") ? template.getNestedQuestions(false, true, true) : [template];
+}
 // The record keys a temporary object's clean-up of a template question writes: its answer and comment, and the answers of the questions in its choices.
 function getRecordCleanupKeys(template: Question): Array<string> {
   const res: Array<string> = [];
-  const questions = template.isDescendantOf("selectbase") ? template.getNestedQuestions(false, true, true) : [template];
-  questions.forEach((q: Question): void => { res.push(q.getValueName(), Helpers.getCommentKey(q.getValueName())); });
+  getRecordCleanupQuestions(template).forEach((q: Question): void => { res.push(q.getValueName(), Helpers.getCommentKey(q.getValueName())); });
   return res;
+}
+/* A question only an object can judge needs one for a record only when the record holds one of its
+   keys, or when the object computes a value for it (defaultValueExpression): an object built for a
+   record without them has nothing of it to clear and writes nothing to it. */
+function isRecordCleanupObjectNeeded(template: Question, record: any): boolean {
+  return getRecordCleanupQuestions(template).some((q: Question): boolean => !!q.defaultValueExpression ||
+    !Helpers.isValueEmpty(record[q.getValueName()]) || !Helpers.isValueEmpty(record[Helpers.getCommentKey(q.getValueName())]));
 }
 /* The completion clean-up of a template question that only an object of the record can run: the
    choices of a select question differ by record - choicesVisibleIf, choicesEnableIf, a choice with its
@@ -93,8 +103,9 @@ export class RecordCleanupRunner {
      (container) runs it (clean): what its questions' own clearValueIfInvisibleCore adds to the invisible
      answers the value-only pass has cleared. A question whose clean-up does not depend on the record is
      judged over its stored answer (Question.getAnswerCleanupAtComplete). A temporary object is built
-     only for a record with a question it cannot judge that way (isRecordCleanupByObject, or an answer
-     only a built question can tell), and only the answers of those questions are taken from it
+     only for a record with a question it cannot judge that way (isRecordCleanupByObject, when the
+     record holds an answer of it - isRecordCleanupObjectNeeded -, or an answer only a built question
+     can tell), and only the answers of those questions are taken from it
      (getRecordCleanupKeys). The record keeps what an object adds by being built and not by its
      clean-up - its computed values and the keys no question stores: a record without an object is
      not built at completion, while the unpaged question has built each one on load. Paging leaves
@@ -108,7 +119,7 @@ export class RecordCleanupRunner {
     this.recordCleanupWalkScope.run({ json: undefined }, (): void => {
       this.cleanRecordsWithoutObjects((index: number, record: any): any => {
         let res = Object.assign({}, record);
-        const objectQuestions = [].concat(byObject);
+        const objectQuestions = byObject.filter((q: Question): boolean => isRecordCleanupObjectNeeded(q, record));
         questions.forEach((q: Question): void => {
           if (byObject.indexOf(q) > -1) return;
           const key = q.getValueName();

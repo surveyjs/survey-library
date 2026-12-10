@@ -1,6 +1,7 @@
 import { describe, test, expect, afterEach } from "vitest";
 import { getDataNestingKey as entryGetDataNestingKey } from "survey-core";
-import { SurveyModel, IExpressionVariableInfo } from "../../src/survey";
+import { SurveyModel } from "../../src/survey";
+import type { IExpressionVariableInfo } from "../../src/nested-data/data-scope-variables";
 import { Base } from "../../src/base";
 import { settings } from "../../src/settings";
 import { ValueGetter, parseValuePath } from "../../src/conditions/conditionProcessValue";

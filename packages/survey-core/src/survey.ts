@@ -109,6 +109,7 @@ import { ElementIndex } from "./nested-data/element-index";
 import { INameScope, findElementInNameScope, getElementNamePath as getNameScopePath, getNameScopeOwner, isNameScopeMode, isQuestionElement } from "./nested-data/name-scope";
 import { getQuestionByVariable, getQuestionVariableName, getExpressionVariableName, getExpressionScopePaths,
   findDataScopeValueContext } from "./nested-data/data-scope-variables";
+import type { IExpressionScopePath, IExpressionVariableInfo } from "./nested-data/data-scope-variables";
 import { ITheme, ImageFit, ImageAttachment, patchLegacyCSSVariables } from "./themes";
 import { createBaseThemeStyle, createBoxShadowResetVariables, areBaseThemeVariablesInDocument, ensureBaseThemeStyles } from "./utils/base-theme-init";
 import { registerRecordsSortDialogSurvey } from "./records/records-sort-dialog";
@@ -175,20 +176,6 @@ interface IDataAssignment {
   triggers: "none" | "computed" | undefined;
   isUpdatingQuestions: boolean;
   written: Map<string, () => void>;
-}
-
-// SurveyModel.getExpressionScopePaths: a data path an expression resolves names in; record: the records question
-// the path is relative to, none for a path from the survey data.
-export interface IExpressionScopePath {
-  path: Array<string>;
-  record?: Question;
-}
-// SurveyModel.getQuestionByVariable: the question an expression variable reads, and how the name reads it.
-export interface IExpressionVariableInfo {
-  question: Question;
-  rest: string;
-  isComment?: boolean;
-  isUnwrapped?: boolean;
 }
 
 class SurveyValueGetterContext extends ValueGetterContextCore {

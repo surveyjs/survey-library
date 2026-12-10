@@ -297,7 +297,8 @@ export { SurveyProgressModel } from "../../src/surveyProgress";
 export { ProgressButtons } from "../../src/progress-buttons";
 export * from "../../src/themes";
 export { SurveyModel, DefaultTheme, getBuiltInVariableNames } from "../../src/survey";
-export { IRunningAsyncOperation, SurveyAsyncOperationType, IExpressionVariableInfo, IExpressionScopePath } from "../../src/survey";
+export { IRunningAsyncOperation, SurveyAsyncOperationType } from "../../src/survey";
+export { IExpressionVariableInfo, IExpressionScopePath } from "../../src/nested-data/data-scope-variables";
 export { getDataNestingKey } from "../../src/nested-data/data-nesting-key";
 export * from "../../src/survey-events-api";
 export type {

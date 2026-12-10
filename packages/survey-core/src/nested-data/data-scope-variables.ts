@@ -1,6 +1,6 @@
 import type { Base } from "../base";
 import type { Question } from "../question";
-import type { SurveyModel, IExpressionScopePath, IExpressionVariableInfo } from "../survey";
+import type { SurveyModel } from "../survey";
 import type { IValueGetterContext } from "../conditions/conditionProcessValue";
 import { ValueGetter, parseValuePath } from "../conditions/conditionProcessValue";
 import { settings } from "../settings";
@@ -8,6 +8,20 @@ import { ItemValue } from "../itemvalue";
 import { SurveyValidator } from "../validator";
 import { PanelDataScopeValueGetterContext } from "./data-scope-contexts";
 import { getMetadataValueGetterContext } from "./data-scope-metadata";
+
+// SurveyModel.getExpressionScopePaths: a data path an expression resolves names in; record: the records question
+// the path is relative to, none for a path from the survey data.
+export interface IExpressionScopePath {
+  path: Array<string>;
+  record?: Question;
+}
+// SurveyModel.getQuestionByVariable: the question an expression variable reads, and how the name reads it.
+export interface IExpressionVariableInfo {
+  question: Question;
+  rest: string;
+  isComment?: boolean;
+  isUnwrapped?: boolean;
+}
 
 // ["a", "b"] -> [["a", "b"], ["a"], []]
 function getPathPrefixes(path: Array<string>): Array<Array<string>> {

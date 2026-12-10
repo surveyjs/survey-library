@@ -1,5 +1,6 @@
 import { describe, test, expect } from "vitest";
-import { SurveyModel, IExpressionVariableInfo } from "../../src/survey";
+import { SurveyModel } from "../../src/survey";
+import type { IExpressionVariableInfo } from "../../src/nested-data/data-scope-variables";
 import "../../src/question_text";
 import { questionNamed } from "../test-helpers";
 

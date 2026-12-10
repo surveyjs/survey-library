@@ -1321,10 +1321,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (this.displayMode == "auto") return super.getIsMobile();
     return this.displayMode === "list";
   }
+  // A matrix without a detail panel has no detail elements: reading them would create the panel (detailPanel).
   protected getAllChildren(): Base[] {
     return [
       ...super.getAllChildren(),
-      ...(<any>this.detailElements),
+      ...(!!this.detailPanelValue ? <Array<Base>><any>this.detailPanelValue.elements : []),
       ...this.columns,
       ...this.choices
     ];
@@ -2057,13 +2058,18 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     }
   }
   protected runItemsCondition(properties: HashTable<any>): void {
+    this.runItemsConditionCore(properties);
+  }
+  /* firstRows (runRowsCondition): the first round walks these rows only; a total they change brings
+     every row into the next round, as a cell may read {totalRow}. */
+  private runItemsConditionCore(properties: HashTable<any>, firstRows?: Array<MatrixDropdownRowModelBase>): void {
     let counter = 0;
     let prevTotalValue;
     let isRowVisiblilityChanged = false;
     this.runConditionsForColumns(properties);
     do {
       prevTotalValue = Helpers.getUnbindValue(this.totalValue);
-      isRowVisiblilityChanged = this.runCellsCondition(properties) || isRowVisiblilityChanged;
+      isRowVisiblilityChanged = this.runCellsCondition(properties, counter === 0 ? firstRows : undefined) || isRowVisiblilityChanged;
       this.runTotalsCondition(properties);
       counter++;
     } while(
@@ -2092,10 +2098,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   private isRunningCellsCondition: boolean;
   // The values the cells compute are not edits (runComputedWrites).
-  protected runCellsCondition(properties: HashTable<any>): boolean {
-    return this.runComputedWrites((): boolean => this.runCellsConditionCore(properties));
+  // onlyRows: these rows instead of all of them (runRowsCondition, never under a view).
+  protected runCellsCondition(properties: HashTable<any>, onlyRows?: Array<MatrixDropdownRowModelBase>): boolean {
+    return this.runComputedWrites((): boolean => this.runCellsConditionCore(properties, onlyRows));
   }
-  private runCellsConditionCore(properties: HashTable<any>): boolean {
+  private runCellsConditionCore(properties: HashTable<any>, onlyRows?: Array<MatrixDropdownRowModelBase>): boolean {
     if (this.isDesignMode) return false;
     /* Under paging the records decide the page (rebuildStalePage): a record that became hidden or
        visible is a row visibility change even when it has no row, so the answers it hides are
@@ -2108,7 +2115,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       // The records decide their visibility under paging (areRecordsDecidingVisibility).
       const isAlwaysVisible = this.areInvisibleElementsShowing || this.areRecordsDecidingVisibility;
       const rowsVisibleIf = this.getRowsVisibleIfForRows();
-      const rows = this.generatedVisibleRows;
+      const rows = onlyRows || this.generatedVisibleRows;
       if (!!rows) {
         for (var i = 0; i < rows.length; i++) {
           const prevVis = rows[i].isVisible;
@@ -2116,6 +2123,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
           if (prevVis !== rows[i].isVisible) {
             isRowVisiblilityChanged = true;
           }
+        }
+        if (!onlyRows) {
+          this.onBuiltItemsWalked();
         }
       }
       if (this.columnState.checkColumnsVisibility()) {
@@ -3141,6 +3151,16 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     question.setParentQuestion(this);
     question.inMatrixMode = true;
     return question;
+  }
+  protected canRunRowsCondition(): boolean {
+    return !!this.data && !this.isDesignMode;
+  }
+  /* The walk of the rows a count change built, before the store: the new rows' cells, and what follows
+     from them as after a full walk - totals, column visibility, the answers they hide - so the store's
+     handlers read them up to date. */
+  protected runRowsCondition(rows: Array<MatrixDropdownRowModelBase>): void {
+    if (rows.length === 0 || !this.canRunRowsCondition()) return;
+    this.runItemsConditionCore(this.getDataFilteredProperties(), rows);
   }
   protected deleteRowValue(
     newValue: any,

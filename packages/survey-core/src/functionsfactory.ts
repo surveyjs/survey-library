@@ -16,7 +16,11 @@ export function canFunctionReadElements(name: string): boolean {
 // pass (Bug#12284, Bug#12316). An unknown function is left out, it only warns, and so is an async one:
 // a second run sends a second request.
 export function isExpressionReadingElements(runner: ExpressionRunner): boolean {
-  if (!runner.hasFunction() || runner.isAsync) return false;
+  return !runner.isAsync && isExpressionCallingElementReader(runner);
+}
+// The expression calls a registered function that may read element state, async ones included
+export function isExpressionCallingElementReader(runner: ExpressionRunner): boolean {
+  if (!runner.hasFunction()) return false;
   const functionNames = runner.getFunctionNames();
   if (!functionNames) return false;
   for (let i = 0; i < functionNames.length; i++) {

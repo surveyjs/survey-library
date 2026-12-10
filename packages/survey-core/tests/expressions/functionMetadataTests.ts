@@ -1,5 +1,8 @@
 import { FunctionFactory, registerFunction } from "../../src/functionsfactory";
 import { coreFunctionNames } from "../test-baseline";
+import { englishStrings } from "../../src/localization/english";
+import * as fs from "fs";
+import * as path from "path";
 
 import { describe, test, expect } from "vitest";
 
@@ -38,7 +41,8 @@ describe("Function metadata", () => {
     const regs = FunctionFactory.Instance.getRegistrations().filter(r => builtIns.indexOf(r.name) > -1);
     expect(regs.map(r => r.name).sort()).toEqual(builtIns.slice().sort());
     regs.forEach(r => {
-      expect(r.description, r.name).toBeTruthy();
+      expect(FunctionFactory.Instance.getFunctionDescription(r.name), r.name).toBeTruthy();
+      expect(r.description, r.name).toBe(FunctionFactory.Instance.getFunctionDescription(r.name));
       expect(Array.isArray(r.parameters), r.name).toBe(true);
       expect(r.returnType, r.name).toBeTruthy();
       r.parameters.forEach(p => expect(p.name && p.type, r.name).toBeTruthy());
@@ -81,5 +85,40 @@ describe("Function metadata", () => {
     });
     const elements = regs.filter(r => r.resultDependsOn === "elements").map(r => r.name).sort();
     expect(elements).toEqual(["displayValue", "isContainerReady", "propertyValue"]);
+  });
+  test("the English function strings name registered functions and their parameters", () => {
+    const table = (englishStrings as any).expressionFunctions;
+    const names = Object.keys(table);
+    expect(names.length).toBe(33);
+    expect(names, "sorted by function name").toEqual(names.slice().sort());
+    const regs = FunctionFactory.Instance.getRegistrations();
+    names.forEach(name => {
+      const reg = regs.filter(r => r.name === name)[0];
+      expect(!!reg, name).toBe(true);
+      expect(coreFunctionNames.indexOf(name) > -1, name).toBe(true);
+      expect(Object.keys(table[name]).every(key => key === "description" || key === "params"), name).toBe(true);
+      const paramNames = (reg.parameters || []).map(p => p.name);
+      Object.keys(table[name].params || {}).forEach(paramName => {
+        expect(paramNames.indexOf(paramName) > -1, name + "." + paramName).toBe(true);
+      });
+    });
+  });
+  test("only english.ts has the function strings", () => {
+    const dir = path.resolve(__dirname, "../../src/localization");
+    const files = fs.readdirSync(dir).filter(f => f.endsWith(".ts") && fs.readFileSync(path.join(dir, f), "utf8").indexOf("expressionFunctions") > -1);
+    expect(files).toEqual(["english.ts"]);
+  });
+  test("a built-in description is a non-empty string or is not there", () => {
+    const regs = FunctionFactory.Instance.getRegistrations().filter(r => coreFunctionNames.indexOf(r.name) > -1);
+    let described = 0;
+    regs.forEach(r => {
+      const keys = [{ owner: r, label: r.name }].concat((r.parameters || []).map(p => ({ owner: p as any, label: r.name + "." + p.name })));
+      keys.forEach(item => {
+        if (!Object.prototype.hasOwnProperty.call(item.owner, "description")) return;
+        expect(typeof item.owner.description === "string" && item.owner.description.length > 0, item.label).toBe(true);
+        described++;
+      });
+    });
+    expect(described).toBe(33 + 52);
   });
 });

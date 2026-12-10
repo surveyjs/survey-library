@@ -1018,8 +1018,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   // dynamic panel inside a nesting panel), else the value name. A records question inside a record or a composite
   // gives its value name: the outer question writes the path in front of it.
   protected getConditionObjectsPrefixName(): string {
-    const survey: any = this.survey;
-    if (this.getDataPath().length < 2 || !!this.parentQuestion || !survey || typeof survey.getQuestionVariableName !== "function") {
+    const survey = getDataScopeHost(this.survey);
+    if (this.getDataPath().length < 2 || !!this.parentQuestion || !survey) {
       return this.getValueName();
     }
     return survey.getQuestionVariableName(this);
@@ -2228,8 +2228,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected getRecordAnswerPath(q: Question): Array<string> {
     const res = [q.getValueName()];
     const container = this.getRecordInputContainer();
-    for (let el: any = q.parent; !!el && el !== container && !el.isPage; el = el.parent) {
-      const key = typeof el.getRecordDataNestingKey === "function" ? el.getRecordDataNestingKey() : "";
+    for (let el = <PanelModelBase>q.parent; !!el && el !== container && !el.isPage; el = <PanelModelBase>el.parent) {
+      const key = el.getRecordDataNestingKey();
       if (!!key) res.unshift(key);
     }
     return res;
@@ -5059,7 +5059,7 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
         el.getDataScope()?.resetDataKeyIndex();
         reset(el.elements);
       } else {
-        el.resetDataKeyIndexes?.();
+        (<Question>el).resetDataKeyIndexes();
       }
     });
     reset(this.getScopeElements());

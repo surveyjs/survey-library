@@ -14,7 +14,7 @@ import { asScopeObject } from "./data-object-utils";
    where one of rekeyed - the questions whose key changed - now reads none. As on an attach (onSetData): asked
    before the read, not in design mode, and not for a value set or cleared directly. */
 export function readQuestionsOnKeyChange(rekeyed: Array<Question>, read: () => void): void {
-  const defaults = rekeyed.filter(q => !q.isDesignMode && !!q.survey && !q.isLoadingFromJson && q["canApplyDefaultValue"]());
+  const defaults = rekeyed.filter(q => !q.isDesignMode && !!q.survey && !q.isLoadingFromJson && q.canApplyDefaultValue());
   read();
   defaults.forEach(q => q.updateValueWithDefaults());
 }
@@ -151,7 +151,10 @@ export class SurveyRootDataScope extends DataKeysScope {
     if (!panel) {
       rekeyed = this.updateDataScopeAttachments();
       // The panels inside a record are not attached again: a records question builds its objects' instances again.
-      this.host.getAllQuestions(false, true).forEach(q => (<any>q).resetDataKeyIndexes?.());
+      // Matrix columns and multiple text items are listed there and are not questions.
+      this.host.getAllQuestions(false, true).forEach(q => {
+        if (q.isQuestion) q.resetDataKeyIndexes();
+      });
       this.resetDataKeyIndex();
     } else {
       this.dataScopeKeysChanged(panel);

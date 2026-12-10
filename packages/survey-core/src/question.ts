@@ -1394,6 +1394,19 @@ export class Question extends SurveyElement<Question>
     this.onParentChanged();
   }
   protected onParentChanged(): void { }
+  // A wrapper question (QuestionCustomModel) passes these on to the question it wraps: a subclass cannot call a
+  // protected member through another Question.
+  protected passParentChangedTo(q: Question): void {
+    q.onParentChanged();
+  }
+  protected passChoicePanelValuesUpdateTo(q: Question, clearData: boolean): void {
+    q.updateChoicePanelValues(clearData);
+  }
+  // The questions of the choice panels read their values (QuestionSelectBase overrides it). No choice panels here.
+  protected updateChoicePanelValues(clearData: boolean): void { }
+  // The survey's dataNesting changed: a question that holds data scopes of its own (QuestionRecordsModel overrides
+  // it) builds their key indexes again. None here.
+  public resetDataKeyIndexes(): void { }
   // The survey switched design mode at runtime (SurveyModel.setDesignMode).
   public onDesignModeChanged(): void { }
   //#region singleInput - delegated to singleInputBehavior
@@ -3831,7 +3844,9 @@ export class Question extends SurveyElement<Question>
   protected onChangeQuestionValue(newValue: any): void { }
   // Default values (defaultValue and defaultValueExpression) apply until the value is set or cleared directly
   // by an end user, in code, or by loading data that differs from the default.
-  private canApplyDefaultValue(): boolean {
+  // Public for nested data only: on a key change the root data scope applies a default where a question now reads
+  // none (readQuestionsOnKeyChange).
+  public canApplyDefaultValue(): boolean {
     return !this.isValueChangedDirectly;
   }
   protected setValueChangedDirectly(val: boolean): void {

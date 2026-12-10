@@ -190,7 +190,7 @@ export interface ISurveyTriggerOwner {
   focusQuestion(name: string): boolean;
   // Whether keys are only the changed keys a write of name reports when name is not a top-level key
   // (a question inside a nesting panel or page reports its container key too).
-  isOwnValueKeys?(name: string, keys: Array<string>): boolean;
+  isOwnValueKeys(name: string, keys: Array<string>): boolean;
 }
 
 export class SurveyTrigger extends Trigger {
@@ -219,7 +219,7 @@ export class SurveyTrigger extends Trigger {
   protected isOwnTargetKeys(setToName: string, keys: Array<string>): boolean {
     if (keys.length === 1 && keys[0] === setToName) return true;
     const owner = this.owner;
-    return keys.length > 1 && !!owner && typeof owner.isOwnValueKeys === "function" && owner.isOwnValueKeys(setToName, keys);
+    return keys.length > 1 && !!owner && owner.isOwnValueKeys(setToName, keys);
   }
   protected onSuccessExecuted(): void {
     if (!!this.owner && this.isRealExecution()) {

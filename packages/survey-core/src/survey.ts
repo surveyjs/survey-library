@@ -8390,7 +8390,7 @@ export class SurveyModel extends SurveyElementCore
       this.clearInvisibleQuestionValues();
     });
   }
-  // ISurvey, kept for code outside: a question asks its value scope (Question.hasVisibleValueSharer).
+  // For code outside: a question asks its value scope (Question.hasVisibleValueSharer).
   hasVisibleQuestionByValueName(question: IQuestion): boolean {
     return (<Question>question).hasVisibleValueSharer();
   }

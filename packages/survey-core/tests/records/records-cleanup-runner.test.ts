@@ -37,6 +37,7 @@ class FakeOwner implements IRecordCleanupRunnerOwner {
   public getRecordUnknownKeys(recordIndex: number, record: any, item: any): Array<string> {
     return Object.keys(record).filter((key: string): boolean => key.indexOf("unknown") === 0);
   }
+  public getRecordNestedUnknownPaths(record: any): Array<Array<string>> { return []; }
   public getRecordTemplateQuestion(key: string): any { return this.templates.filter((t: FakeTemplate) => t.name === key)[0]; }
   public createRecordCleanupObject(index: number, record: any): IRecordCleanupObject {
     this.built.push(index);

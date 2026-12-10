@@ -977,7 +977,9 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
   // (a select content question's choice panels take this question's parent, ChoiceItem.bindPanel).
   protected onParentChanged(): void {
     super.onParentChanged();
-    (<any>this.contentQuestion)?.onParentChanged();
+    if (!!this.contentQuestion) {
+      this.passParentChangedTo(this.contentQuestion);
+    }
   }
   public get ariaTitleId(): string {
     if (this.contentQuestion) {
@@ -1136,8 +1138,10 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
   // questions, keys next to this question's value (ChoiceItem.bindPanel), read theirs here.
   updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     super.updateValueFromSurvey(newValue, clearData);
-    const q: any = this.contentQuestion;
-    if (!!q && typeof q.updateValueForPanels === "function") q.updateValueForPanels(clearData);
+    const q = this.contentQuestion;
+    if (!!q) {
+      this.passChoicePanelValuesUpdateTo(q, clearData);
+    }
   }
   protected getValueCore(): any {
     if (!!this.contentQuestion) return this.getContentQuestionValue();

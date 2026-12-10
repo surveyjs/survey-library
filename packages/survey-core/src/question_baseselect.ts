@@ -2356,14 +2356,14 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
         this.isUpdatingValueFromSurvey = false;
       }
     }
-    this.updateValueForPanels(clearData);
+    this.updateChoicePanelValues(clearData);
   }
   updateCommentFromSurvey(newValue: any): any {
     super.updateCommentFromSurvey(newValue);
     this.forEachChoicePanelQuestion((q: Question): void => q.updateCommentFromSurvey(q.data.getComment(q.getValueName())));
   }
   // The choice panels' questions read their values and comments. A custom question calls it for its content question.
-  private updateValueForPanels(clearData: boolean): void {
+  protected updateChoicePanelValues(clearData: boolean): void {
     this.forEachChoicePanelQuestion((q: Question): void => q.updateFromSurvey(q.data, clearData));
   }
   // Every created panel, showing or not: the questions of a hidden panel hold their values too. Each reads its own

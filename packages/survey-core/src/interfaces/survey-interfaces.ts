@@ -117,7 +117,6 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   //#region Question lookup
   getQuestionByName(name: string): IQuestion;
   getQuestionsByValueName(valueName: string): IQuestion[];
-  hasVisibleQuestionByValueName(question: IQuestion): boolean;
   getQuestionByValueNameFromArray(
     valueName: string,
     name: string,

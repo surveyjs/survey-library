@@ -43,6 +43,9 @@ describe("Triggers", () => {
     triggerExecuted(trigger: Trigger): void {}
     setTriggerValue(name: string, value: any, isVariable: boolean) {}
     copyTriggerValue(name: string, fromName: string, copyDisplayValue: boolean): void {}
+    isOwnValueKeys(name: string, keys: Array<string>): boolean {
+      return false;
+    }
     focusQuestion(name: string): boolean {
       return true;
     }

@@ -162,6 +162,13 @@ export function buildAIPrompt(plan: AIStepPlan, request: AIStepRequest, log?: (e
   };
 }
 
+// A detached copy for every model call: the history of this step grows, a prompt already sent does not, and a host
+// that adapts the prompt for its model in place (a provider's schema, args as JSON text) touches neither the prompt
+// bundles nor the history nor the next call. The prompt is JSON data.
+function detachPrompt(prompt: AIPrompt): AIPrompt {
+  return JSON.parse(JSON.stringify(prompt));
+}
+
 export interface AIStepResult {
   calls: Array<AIToolCall>;
   // the instruction names this step loaded (the assistant turn carries them: loadedInstructions)
@@ -184,8 +191,7 @@ export async function runAIStep(plan: AIStepPlan, request: AIStepRequest, sendPr
   const usage: AIUsage = { inputTokens: 0, outputTokens: 0 };
   let retried = false;
   for (let loads = 0; ;) {
-    // a copy: the history of this step grows, a prompt already sent does not
-    const out = await sendPrompt({ system: prompt.system, messages: messages.slice(), tools: prompt.tools }, options.signal);
+    const out = await sendPrompt(detachPrompt({ system: prompt.system, messages: messages, tools: prompt.tools }), options.signal);
     const calls = !!out && Array.isArray(out.toolCalls) ? out.toolCalls : [];
     if (!!out && !!out.usage) {
       usage.inputTokens += out.usage.inputTokens || 0;

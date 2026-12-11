@@ -158,6 +158,28 @@ describe("SurveyAIPlugin with prompts: the prompt is built here and goes to onPr
     const { q: q2 } = localFilter(o => o.callback(<any>{ error: {} }));
     expect(await ask(q2, "adults"), "#4").toEqual({ status: "error", error: "The application's model failed." });
   });
+  test("a handler that adapts the prompt in place changes neither the bundle, nor the check, nor the history", async () => {
+    const tools = JSON.stringify(surveyCorePrompts.tools);
+    const question = { id: "a1", name: "ask_user", args: { question: "Which age?", options: [] } };
+    const junk = { id: "p1", name: "propose_filter", args: { value: "{age} > 18", title: "Adults", junk: 1 } };
+    const argTypes: Array<string> = [];
+    const { q, prompts } = localFilter((o, n) => {
+      // what a host does for its provider: a schema without additionalProperties, args as JSON text
+      o.prompt.tools.forEach(t => { delete t.parameters.additionalProperties; });
+      o.prompt.messages.forEach((m: any) => { (m.toolCalls || []).forEach(c => { argTypes.push(typeof c.args); c.args = JSON.stringify(c.args); }); });
+      o.callback({ toolCalls: [n === 1 ? question : n === 2 ? junk : propose("p2", "{age} > 18", "Adults")] });
+    });
+    const request = q.createAIRequest();
+    const send = (text: string): Promise<FilterAIResult> => new Promise(resolve => request.generate(text, resolve));
+    expect(await send("adults"), "#1").toEqual({ status: "empty", explanation: "Which age?" });
+    expect(await send("over 18"), "#2").toEqual(adults);
+    expect(prompts.length, "#3").toBe(3);
+    const retry: any = prompts[2].prompt.messages[prompts[2].prompt.messages.length - 1];
+    expect(retry.content, "#3a").toContain("args.junk: not allowed");
+    // the history's ask_user call, as the second and third prompts got it
+    expect(argTypes, "#4").toEqual(["object", "object"]);
+    expect(JSON.stringify(surveyCorePrompts.tools), "#5").toBe(tools);
+  });
   test("bundles with a mistake: the plugin throws at once and does not take the survey", () => {
     const q = createFilter();
     expect(() => new SurveyAIPlugin(<SurveyModel>q.survey, { prompts: [surveyCorePrompts, surveyCorePrompts] }), "#1")

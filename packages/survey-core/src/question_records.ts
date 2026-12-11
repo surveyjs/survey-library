@@ -1137,6 +1137,11 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     return 0;
   }
   protected setRecordCountCore(val: number): void { }
+  // The count write without a source: the type's count, then the records stored to it.
+  protected writeRecordCountCore(val: number): void {
+    this.setRecordCountCore(val);
+    this.storeRecordsToCount();
+  }
   /* The type's own writes of its count property (a removal that counts down, a clamp on load): while a
      source is assigned the property holds the authored count, so they leave it alone. */
   protected setRecordCountProperty(val: number): void {
@@ -1150,10 +1155,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      write (the limits, the count expression) is silent. */
   private writeRecordCount(val: number, origin: "code" | "authored" | "internal"): void {
     if (!this.isRemoteData) {
-      this.runRecordsOperation(this.recordCountScope, (): void => {
-        this.setRecordCountCore(val);
-        this.storeRecordsToCount();
-      });
+      this.runRecordsOperation(this.recordCountScope, (): void => this.writeRecordCountCore(val));
     } else if (origin === "authored") {
       this.setPropertyValue(this.getRecordCountNames().count, Helpers.getNumber(val));
     } else if (origin === "code" && Helpers.getNumber(val) !== this.recordCount) {
@@ -3513,6 +3515,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     this.onRecordsValueStored();
     this.endValueAssignment(assignment, oldRecords);
     if (!this.isAssigningOwnValue) {
+      this.markBuildStoreChanged();
       this.followRecordIndexEvent({ kind: "valueAssigned", oldRecords: asRecords(oldRecords), newRecords: asRecords(this.getStoredRecords()) });
     }
     this.onRecordsValueAssigned(oldRecords, this.clearingValueScope.isActive);
@@ -3891,6 +3894,32 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     } else {
       store();
     }
+  }
+  /* A build walks its objects' conditions before it stores what they wrote; the store's survey pass walks
+     them again. runBuildStore returns whether such a walk of all built objects ran inside the store
+     (onBuiltItemsWalked, per call: a build nested in that pass has its own); runConditionAfterBuild then
+     skips the run after the build, unless an expression may read element state: the keyed pass skips
+     such a condition (its names did not change), and the run after the build keeps what it computes. */
+  private buildStoreScope: ValueScope<{ isItemsWalked: boolean, isChanged: boolean }> = new ValueScope<{ isItemsWalked: boolean, isChanged: boolean }>();
+  protected runBuildStore(store: () => void): boolean {
+    const state = { isItemsWalked: false, isChanged: false };
+    this.buildStoreScope.run(state, store);
+    return state.isItemsWalked && !state.isChanged;
+  }
+  protected onBuiltItemsWalked(): void {
+    const state = this.buildStoreScope.value;
+    if (!!state) state.isItemsWalked = true;
+  }
+  /* A handler of the store's events assigned the value or made the question create an object: what the
+     objects compute in a walk inside that assignment is dropped with its writes, so no walk inside the
+     store counts any more and the run after the build stays. */
+  protected markBuildStoreChanged(): void {
+    const state = this.buildStoreScope.value;
+    if (!!state) state.isChanged = true;
+  }
+  protected runConditionAfterBuild(isItemsWalked: boolean, run: () => void): void {
+    if (isItemsWalked && !this.hasExpressionCallingElementReader()) return;
+    run();
   }
   protected runConditionCore(properties: HashTable<any>): void {
     super.runConditionCore(properties);

@@ -2333,6 +2333,16 @@ describe("Paged dynamic panel: clearing invisible values gives the unpaged answe
       FunctionFactory.Instance.unregister("isShownWhenYes");
     }
   });
+  test("clearInvisibleValues none: an answer whose choice a survey value hides later is cleared in every record, as unpaged", () => {
+    // The panel built for a record clears a hidden choice's answer on its conditions run, whatever clearInvisibleValues says.
+    const template = [{ type: "text", name: "key" },
+      { type: "dropdown", name: "sel", choices: [{ value: "a", visibleIf: "{top} <> 'hide'" }, "b"] },
+      { type: "text", name: "note", visibleIf: "{top} <> 'hide'", clearIfInvisible: "onHidden" }];
+    const hide = (survey: SurveyModel): void => { survey.setValue("top", "hide"); };
+    const res = expectSameAsUnpaged({ templateElements: template }, sixRecords((i: number): any => ({ key: "k" + i, sel: "a", note: "n" + i })),
+      { clearInvisibleValues: "none" }, [{ type: "text", name: "top" }], hide);
+    expect(res.pd).toEqual(sixRecords((i: number): any => ({ key: "k" + i })));
+  });
   test("page size 0: the unpaged answer is the released one", () => {
     expect(complete({ templateElements: secretIfYes }, sixRecords(showOnThree)).data.pd).toEqual(onlyThreeKeepsSecret);
   });

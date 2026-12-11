@@ -1248,14 +1248,19 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (curPanel) {
       curPanel.onHidingContent();
     }
-    if (this.canRenderPanelInOneWrite(val)) {
+    if (this.successorSelectionScope.isActive) {
+      if (!!val && !val.wasRendered) {
+        this.successorToRender = val;
+      }
+      this.selectCurrentPanel(val, visibleIndex, false);
+    } else if (this.canRenderPanelInOneWrite(val)) {
       this.renderPanelInOneWrite((): void => this.selectCurrentPanel(val, visibleIndex));
     } else {
       this.selectCurrentPanel(val, visibleIndex);
     }
   }
-  private selectCurrentPanel(val: PanelModel, visibleIndex: number): void {
-    if (!!val) {
+  private selectCurrentPanel(val: PanelModel, visibleIndex: number, render: boolean = true): void {
+    if (!!val && render) {
       val.onFirstRendering();
     }
     this.setPropertyValue("currentPanel", val);
@@ -1394,7 +1399,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     }
   }
   private panelOnFirstRendering(panel: PanelModel) {
-    if (panel) {
+    if (!!panel && !panel.wasRendered && this.successorSelectionScope.isActive) {
+      this.successorToRender = panel;
+    } else if (panel) {
       panel.onFirstRendering();
       panel.locStrsChanged();
     }
@@ -2725,6 +2732,23 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      the panels for its position: it reads and writes the record of that position, not the one of the
      panel being created (getRecordIndexOfUnknownItem). */
   private keptPanelPositionsScope: ValueScope<Map<QuestionRecordItem, number>> = new ValueScope<Map<QuestionRecordItem, number>>(undefined);
+  /* The successor of a removed current panel is selected while the panel has left the panels and its
+     record is still in the list: a write of the successor in between would go to the position of the
+     removed record. A successor never rendered renders when the record has left the list. */
+  private successorSelectionScope: Scope = new Scope();
+  private successorToRender: PanelModel = undefined;
+  protected removeResolvedRecord(removal: IRecordRemoval): void {
+    this.successorToRender = undefined;
+    try {
+      super.removeResolvedRecord(removal);
+    } finally {
+      const panel = this.successorToRender;
+      this.successorToRender = undefined;
+      if (!!panel && !panel.wasRendered && this.getPropertyValue("currentPanel", null) === panel) {
+        this.renderPanelInOneWrite((): void => this.panelOnFirstRendering(panel));
+      }
+    }
+  }
   /* The panel leaves the panels, and the successor is selected. A panel on the page is selected now;
      its record is held, and the remove renumbers it, so the rebuilds that follow - the refill of the
      page, the read of a source that pages itself - keep it. A successor on the previous page has no
@@ -2739,7 +2763,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const successor = removal.successor;
     if (!!successor) {
       if (!!successor.panel) {
-        this.currentPanel = successor.panel;
+        this.successorSelectionScope.run((): void => { this.currentPanel = successor.panel; });
       } else {
         this.currentPanel = null;
         if (successor.visibleIndex > -1)this.keepPendingVisibleIndex(successor.visibleIndex);

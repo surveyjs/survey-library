@@ -17,10 +17,13 @@ export class RecordsWalkInputs {
   private records: Array<any>;
   private texts: Array<string>;
   constructor(private isContentKept: boolean = false) { }
+  /* The records by identity only: the whole walk is skipped in a pass that has no key of the question's
+     value (canSkipItemCondition), and a record changed in place reaches the question through an assignment
+     of the value, which has that key. The text is for a walk over some of the records (getReplacedRecords). */
   public matches(values: Array<any>, count: number, readRecord: (index: number) => any): boolean {
     if (!this.hasValues(values, count)) return false;
     for (let i = 0; i < count; i++) {
-      if (this.isReplaced(i, readRecord(i))) return false;
+      if (this.records[i] !== readRecord(i)) return false;
     }
     return true;
   }

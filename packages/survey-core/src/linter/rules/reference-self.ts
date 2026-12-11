@@ -1,6 +1,6 @@
 import { ILintRule, LintContext } from "../rule";
-import { classifySiteRefs, equalsCI } from "../expression-utils";
-import { ElementRecord, ExpressionSite, ParsedRef } from "../symbols";
+import { classifySiteRefs } from "../expression-utils";
+import { ElementRecord, equalsCI, ExpressionSite, ParsedRef } from "../symbols";
 import { ILintReproduction } from "../types";
 import { ILintResolvedSettings } from "../lint-settings";
 import { SurveyLintReasons, SurveyLintReproductionReasons } from "../reasons";

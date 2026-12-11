@@ -1,5 +1,6 @@
 import { ILintRule, LintContext } from "../rule";
-import { buildTriggerSetStep, canonicalTargetSlot, classifySiteRefs, cycleSlotsOverlap, getRefCycleSlot, splitRefSegments } from "../expression-utils";
+import { buildTriggerSetStep, classifySiteRefs, splitRefSegments } from "../expression-utils";
+import { canonicalTargetSlot, cycleSlotsOverlap, getRefCycleSlot } from "../cycle-slots";
 import { reportCycles } from "../cycle-report";
 import { TriggerRecord } from "../symbols";
 import { ILintReproduction } from "../types";

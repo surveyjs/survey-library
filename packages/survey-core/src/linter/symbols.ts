@@ -61,6 +61,14 @@ export class CIMultiMap<T> {
   }
 }
 
+// Names, not values: element names and scope prefixes are matched case-insensitively by
+// the runtime resolver no matter what settings.comparator says, so this must NOT become
+// Helpers.isTwoValueEquals - that one honours caseSensitive/trimStrings and converts
+// numbers, which is right for comparing question VALUES and wrong for names.
+export function equalsCI(a: string, b: string): boolean {
+  return !!a && !!b && a.toLowerCase() === b.toLowerCase();
+}
+
 // "dataObject": the synthetic record {key} of a nesting container resolves to (DataScopeRecord.valueRecord): the
 // container's object, not the container. Its type is the container's, which a message names.
 export type ElementKind = "question" | "panel" | "page" | "column" | "multipletextitem" | "dataObject";
@@ -335,6 +343,13 @@ export interface TriggerRecord {
   setRoot?: string;
   setToName?: string;
   targets: Array<TriggerTargetRef>;
+}
+
+// The variable a trigger with isVariable sets: it writes a variable rather than a question's value.
+export function getVariableTarget(trigger: TriggerRecord): string | undefined {
+  const json = trigger.json;
+  if (!json || json.isVariable !== true) return undefined;
+  return typeof json.setToName === "string" && !!json.setToName ? json.setToName : undefined;
 }
 
 export interface CalculatedValueRecord {

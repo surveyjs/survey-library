@@ -1,17 +1,15 @@
 import { ILintRule, LintContext } from "../rule";
-import {
-  buildTriggerSetStep, classifyTargetName, equalsCI, isSuggestionAsWritten, nameCandidates, suggestForRef,
-} from "../expression-utils";
+import { buildTriggerSetStep, classifyTargetName, nameCandidates, suggestForUnknownRef } from "../expression-utils";
 import { RefSuggestion, respellRef } from "../name-fixer";
-import { ParsedRef, SegmentLevel, TriggerRecord } from "../symbols";
+import { equalsCI, getVariableTarget, ParsedRef, SegmentLevel, TriggerRecord } from "../symbols";
 import { ILintHint } from "../types";
 import { ILintReproduction } from "../types";
+import { getRefHint } from "../message-utils";
 import {
   SurveyLintFixReasons, SurveyLintHintReasons, SurveyLintReasons, SurveyLintReproductionReasons,
 } from "../reasons";
 import { setFix } from "../fix-utils";
 import { getNestedScope } from "../data-nesting";
-import { isNameScopeMode } from "../name-scopes";
 
 const reasons = SurveyLintReasons["trigger/unknown-target"];
 const fixReasons = SurveyLintFixReasons["trigger/unknown-target"];
@@ -26,13 +24,10 @@ function rootSuggestion(ctx: LintContext, ref: ParsedRef, kind: TargetKind, isVa
     return { names: [ref.suggestion], end: ref.suggestionEnd !== undefined ? ref.suggestionEnd : 0 };
   }
   const wantPage = kind === "page";
-  const res = suggestForRef(ref, nameCandidates(ctx.index, ctx.options, {
+  return suggestForUnknownRef(ref, nameCandidates(ctx.index, ctx.options, {
     accepts: record => record.kind === (wantPage ? "page" : "question"),
     values: kind === "questionvalue", namePath: kind !== "questionvalue",
-  }));
-  // a nesting mode: the name as written may be in the pool and still reach nothing from here
-  if (!!res && isNameScopeMode(ctx.index) && isSuggestionAsWritten(ref, res)) return undefined;
-  return res;
+  }), ctx.index);
 }
 
 // The property holds the name as the author wrote it, so a dotted one keeps every segment the
@@ -82,8 +77,7 @@ function isAcceptedTarget(ref: ParsedRef, kind: TargetKind): boolean {
 
 // A nesting mode: the question another name scope holds by that name (classifyRef's questionVariableName hint).
 function getScopedHint(ref: ParsedRef): ILintHint | undefined {
-  if (ref.hintReason !== SurveyLintHintReasons.questionVariableName) return undefined;
-  return { reason: ref.hintReason, name: ref.hintName, variable: ref.hintVariable };
+  return ref.hintReason === SurveyLintHintReasons.questionVariableName ? getRefHint(ref) : undefined;
 }
 
 export const triggerUnknownTargetRule: ILintRule = {
@@ -137,7 +131,7 @@ export const triggerUnknownTargetRule: ILintRule = {
           return;
         }
         // a variable trigger writes a variable of that name: a question's path would change what it sets
-        const isVariable = !!trigger.json && trigger.json.isVariable === true && target.prop === "setToName";
+        const isVariable = target.prop === "setToName" && !!getVariableTarget(trigger);
         const rootSuggestionValue = rootSuggestion(ctx, ref, target.kind, isVariable);
         const kindText = target.kind === "question" ? "question" : "question or variable";
         const hint = isVariable ? undefined : getScopedHint(ref);

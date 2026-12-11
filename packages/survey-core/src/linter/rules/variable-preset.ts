@@ -1,27 +1,13 @@
 import { ISurveyVariableError, ISurveyVariablePreset } from "survey-core";
 import { ILintRule, LintContext } from "../rule";
-import { suggestDefinitionVariable } from "../definition-variables";
+import { DEFINITION_PATH, definitionRelated, PRESETS_ROOT_PATH, suggestDefinitionVariable } from "../definition-variables";
 import { didYouMean } from "../message-utils";
-import { ILintRelated } from "../types";
 import { SurveyLintReasons } from "../reasons";
 
 const reasons = SurveyLintReasons["variable/preset"];
 
-// The presets live outside the survey JSON, so their paths are rooted at the option that carries
-// them rather than at "pages[...]". A finding's own path always addresses the linted document
-// everywhere else; here the linted document is not where the defect is.
-const ROOT_PATH = "variablePresets";
-// The definition is a document of its own, held as a model rather than as JSON, so a finding addresses it coarsely:
-// the path names the definition, elementName the element in it. A UI resolves the element by name, and a host that
-// handed in a model has no JSON document for a finer path to address.
-export const DEFINITION_PATH = ROOT_PATH + ".definition";
-
 function presetPath(index: number): string {
-  return ROOT_PATH + ".presets[" + index + "]";
-}
-
-export function definitionRelated(elementName: string): Array<ILintRelated> {
-  return [{ path: DEFINITION_PATH, elementName: elementName }];
+  return PRESETS_ROOT_PATH + ".presets[" + index + "]";
 }
 
 // The same notion of "an object" the core companion applies: a dictionary built with
@@ -183,7 +169,7 @@ export const variablePresetRule: ILintRule = {
     if (!Array.isArray(presets)) {
       ctx.report({
         message: "variablePresets.presets is not an array, so no preset is declared.",
-        path: ROOT_PATH + ".presets",
+        path: PRESETS_ROOT_PATH + ".presets",
         reason: reasons.presetsNotAnArray,
         messageData: { presetsType: isRecord(presets) ? "object" : typeof presets },
       });

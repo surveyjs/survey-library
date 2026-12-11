@@ -1,6 +1,7 @@
-import { getCheckboxItemFields, getImageMapItemFields } from "survey-core";
+import { getCheckboxItemFields, getImageMapItemFields, getNameOfSuffixedKey } from "survey-core";
 import { CapturingScopeFrame, CIMap, CIMultiMap, DataScopeRecord, ElementRecord, getEffectiveType, ITEM_FIELD_TYPE,
   MergedObjectKeys, ScopeFrame, SurveyIndex } from "./symbols";
+import { ILintResolvedSettings } from "./lint-settings";
 import { isDescendantOf } from "./metadata";
 import { isInNestedObject } from "./data-nesting";
 
@@ -21,6 +22,26 @@ import { isInNestedObject } from "./data-nesting";
 // The key a question stores its value under.
 export function getDataKey(record: ElementRecord): string {
   return record.valueName || record.name;
+}
+
+// A display-only question (html, image) holds no data key.
+export function isValueQuestion(record: ElementRecord): boolean {
+  return !record.valueType || record.valueType.shape !== "none";
+}
+
+// The runtime stores a question's comment under name + settings.commentSuffix and
+// exposes that key next to the value - in the survey data, in a matrix row and in a
+// dynamic-panel value alike. Returns the base name, or undefined when the suffix is absent.
+// Matched case-insensitively, the way an expression resolves a name.
+export function stripCommentSuffix(name: string, lintSettings: ILintResolvedSettings): string | undefined {
+  return getNameOfSuffixedKey(name, lintSettings.commentSuffix, true);
+}
+
+// A matrix writes its total row next to its value under getValueName() +
+// settings.matrix.totalsSuffix (onTotalValueChanged). Returns the base name, or undefined when
+// the suffix is absent. Matched case-insensitively, the way an expression resolves a name.
+export function stripTotalsSuffix(name: string, lintSettings: ILintResolvedSettings): string | undefined {
+  return getNameOfSuffixedKey(name, lintSettings.matrixTotalsSuffix, true);
 }
 
 // The template questions of a dynamic panel or the columns (detail-panel elements included) of a

@@ -1,6 +1,6 @@
 import { ILintRule, LintContext } from "../rule";
 import { SurveyLintReasons } from "../reasons";
-import { DEFINITION_PATH, definitionRelated } from "./variable-preset";
+import { DEFINITION_PATH, definitionRelated } from "../definition-variables";
 
 const reasons = SurveyLintReasons["variable/dotted-key"];
 

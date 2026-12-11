@@ -1,10 +1,24 @@
 import { SurveyVariablePresets } from "survey-core";
 import { ExpressionNameFixer } from "./name-fixer";
 import { ParsedRefSegment, SurveyIndex } from "./symbols";
+import { ILintRelated } from "./types";
 
 // The host's variable definition ("Host Variables" in docs/design-survey-nested-data.md). Its root variables are in
 // index.definitionVariables; every path below them is read from index.definitionPresets, matched as the runtime
 // matches a variable's object.
+
+// The presets live outside the survey JSON, so their paths are rooted at the option that carries
+// them rather than at "pages[...]". A finding's own path always addresses the linted document
+// everywhere else; here the linted document is not where the defect is.
+export const PRESETS_ROOT_PATH = "variablePresets";
+// The definition is a document of its own, held as a model rather than as JSON, so a finding addresses it coarsely:
+// the path names the definition, elementName the element in it. A UI resolves the element by name, and a host that
+// handed in a model has no JSON document for a finer path to address.
+export const DEFINITION_PATH = PRESETS_ROOT_PATH + ".definition";
+
+export function definitionRelated(elementName: string): Array<ILintRelated> {
+  return [{ path: DEFINITION_PATH, elementName: elementName }];
+}
 
 // The fields of the definition's object variables ("users.tier").
 export function getDefinitionFieldPaths(index: SurveyIndex): Array<string> {

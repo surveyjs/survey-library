@@ -7,9 +7,9 @@ import { getItemFields, getSubElementNames } from "../record-fields";
 import {
   ElementRecord, ExpressionSite, getEffectiveType, isCarvedOutSite, NameRef, ParsedRef,
 } from "../symbols";
-import { didYouMean } from "../message-utils";
+import { didYouMean, getRefHint } from "../message-utils";
 import { SurveyLintFixReasons, SurveyLintHintReasons, SurveyLintReasons } from "../reasons";
-import { ILintFix, ILintHint } from "../types";
+import { ILintFix } from "../types";
 import { setFix } from "../fix-utils";
 
 const reasons = SurveyLintReasons["reference/unknown"];
@@ -109,13 +109,6 @@ function isUnknown(ref: ParsedRef): boolean {
   return ref.status === "unknown" || ref.status === "scoped-unknown";
 }
 
-function getHint(ref: ParsedRef): ILintHint {
-  if (!ref.hintReason) return undefined;
-  const hint: ILintHint = { reason: ref.hintReason, name: ref.hintName };
-  if (!!ref.hintVariable) hint.variable = ref.hintVariable;
-  return hint;
-}
-
 // One report for both forms an unknown reference takes: inside an expression, where the
 // expression itself is named, and inside a plain name property (bindings, a choicesByUrl URL),
 // where only the context sentence differs.
@@ -127,7 +120,7 @@ function reportRef(ctx: LintContext, ref: ParsedRef, params: {
     message: buildMessage(ref, params.context),
     path: params.path,
     reason: getReason(ref),
-    hint: getHint(ref),
+    hint: getRefHint(ref),
     messageData: {
       name: ref.raw,
       segment: segmentName(ref),

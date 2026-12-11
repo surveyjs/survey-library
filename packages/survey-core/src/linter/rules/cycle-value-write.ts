@@ -1,9 +1,10 @@
 import { ILintRule, LintContext } from "../rule";
-import { canonicalTargetSlot, classifySiteRefs, equalsCI, getCycleSlot, getDependencyRefs, getRefCycleSlot,
-  isValueQuestion } from "../expression-utils";
+import { classifySiteRefs, getDependencyRefs } from "../expression-utils";
+import { canonicalTargetSlot, getCycleSlot, getRefCycleSlot } from "../cycle-slots";
+import { isValueQuestion } from "../record-fields";
 import { collectAmbiguousNames } from "../constant-env";
 import { findCycles } from "../graph";
-import { DataScopeRecord, ExpressionSite, ParsedRef, TriggerRecord } from "../symbols";
+import { DataScopeRecord, equalsCI, ExpressionSite, ParsedRef, TriggerRecord } from "../symbols";
 import { isNameScopeMode } from "../name-scopes";
 import { SurveyLintReasons } from "../reasons";
 import { classifySelfWrite, getRefSelfKind, SelfWriteKind } from "../self-write";

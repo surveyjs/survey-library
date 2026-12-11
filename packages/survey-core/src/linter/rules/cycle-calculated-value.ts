@@ -1,9 +1,9 @@
 import { ILintRule, LintContext } from "../rule";
-import { equalsCI, getDependencyRefs } from "../expression-utils";
+import { getDependencyRefs } from "../expression-utils";
 import { classifySelfWrite, getRefSelfKind } from "../self-write";
 import { reportCycles } from "../cycle-report";
 import { quoteValues } from "../message-utils";
-import { CalculatedValueRecord, ParsedRef } from "../symbols";
+import { CalculatedValueRecord, equalsCI, ParsedRef } from "../symbols";
 import { ILintReproduction } from "../types";
 import { SurveyLintReasons, SurveyLintReproductionReasons } from "../reasons";
 

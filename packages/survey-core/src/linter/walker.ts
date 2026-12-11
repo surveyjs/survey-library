@@ -779,20 +779,18 @@ export function buildIndex(json: any, options: ISurveyLintOptions, metadata: Lin
         kind: "page", path: inner.key, children: [],
       };
       index.containers.push(container);
-      // the survey puts root elements on a page it names "page1", which nests in the page modes
-      let dataScope = index.rootScope;
-      const key = getDataNestingKey(index.dataNesting, "page", "", "page1");
-      if (key) {
-        container.dataKey = key;
-        container.dataKeySource = "generated";
+      // the survey puts root elements on a page it names "page1", which nests in the page modes: an unnamed page to
+      // applyDataNesting, which generates that name
+      const pageRecord: ElementRecord = {
+        name: "", type: "page", kind: "page", path: inner.key, json: {}, scope: [],
+        isUnknownType: false, valueType: { shape: "none" }, dataScope: index.rootScope, container: container,
+      };
+      const dataScope = applyDataNesting(state, pageRecord, container, state.pageNames, index.rootScope);
+      if (!!container.nestedScope) {
+        // what differs from an unnamed page of the JSON: no property spells the key, dataNesting alone nests the page,
+        // and a finding names the page by the name the survey gives it
         container.keyPath = "dataNesting";
-        const pageRecord: ElementRecord = {
-          name: key, type: "page", kind: "page", path: inner.key, json: {}, scope: [],
-          isUnknownType: false, valueType: { shape: "none" }, dataScope: index.rootScope, container: container,
-        };
-        dataScope = getChildScope(index.rootScope, key, pageRecord);
-        container.nestedScope = dataScope;
-        addGeneratedName(index, index.rootScope, key, pageRecord);
+        pageRecord.name = container.dataKey;
       }
       walkElementsArray(state, inner.elements, inner.key, undefined, [], [], container, dataScope);
     }

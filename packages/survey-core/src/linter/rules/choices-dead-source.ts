@@ -1,12 +1,12 @@
 import { Serializer } from "survey-core";
 import { ExpressionNameFixer } from "../name-fixer";
 import { ILintRule, LintContext } from "../rule";
-import { equalsCI, nameCandidates, resolveCarryForwardSource } from "../expression-utils";
+import { nameCandidates, resolveCarryForwardSource, suggestForUnknownName } from "../expression-utils";
 import { getEffectiveType } from "../symbols";
 import { SurveyLintFixReasons, SurveyLintHintReasons, SurveyLintReasons } from "../reasons";
 import { setFix } from "../fix-utils";
 import { getItemFields } from "../record-fields";
-import { isNameScopeMode } from "../name-scopes";
+import { getRefHint } from "../message-utils";
 
 const reasons = SurveyLintReasons["choices/dead-source"];
 const fixReasons = SurveyLintFixReasons["choices/dead-source"];
@@ -27,13 +27,13 @@ export const choicesDeadSourceRule: ILintRule = {
       const resolved = resolveCarryForwardSource(sourceName, record, ctx.index);
       const source = resolved.source;
       if (!source || (source.kind !== "question" && source.kind !== "column")) {
-        const closest = resolved.suggestion || ExpressionNameFixer.getClosestNames(sourceName, resolved.candidates ||
-          nameCandidates(ctx.index, ctx.options, { accepts: rec => rec.kind === "question" }), 1)[0];
-        // a nesting mode: the name as written may be in the pool and still reach nothing from here
-        const sourceSuggestion = isNameScopeMode(ctx.index) && equalsCI(closest, sourceName) ? undefined : closest;
+        // resolveCarryForwardSource never suggests the name as written
+        const sourceSuggestion = resolved.suggestion || suggestForUnknownName(sourceName, resolved.candidates ||
+          nameCandidates(ctx.index, ctx.options, { accepts: rec => rec.kind === "question" }), ctx.index);
         // a nesting mode: the question another name scope holds by that name
-        const hint = !!resolved.suggestion
-          ? { reason: SurveyLintHintReasons.questionVariableName, name: sourceName, variable: resolved.suggestion } : undefined;
+        const hint = !!resolved.suggestion ? getRefHint({
+          hintReason: SurveyLintHintReasons.questionVariableName, hintName: sourceName, hintVariable: resolved.suggestion,
+        }) : undefined;
         ctx.report({
           message: "\"" + record.name + "\" copies its choices from \"" + sourceName +
             (!!hint ? "\", but it reaches no question by that name. " + resolved.hint

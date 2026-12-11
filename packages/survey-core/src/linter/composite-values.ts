@@ -1,5 +1,5 @@
-import { CIMultiMap, ElementRecord, getEffectiveType } from "./symbols";
-import { equalsCI, findTotalsKeyBase, isCommentKeyOf } from "./expression-utils";
+import { CIMultiMap, ElementRecord, equalsCI, getEffectiveType } from "./symbols";
+import { findTotalsKeyBase, isCommentKeyOf } from "./expression-utils";
 import { ValueDomain, ValueSetDomain } from "./value-domain";
 import { getStaticChoiceValues } from "./value-types";
 import { ILintResolvedSettings } from "./lint-settings";

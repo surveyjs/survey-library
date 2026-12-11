@@ -1,12 +1,13 @@
 import { ILintRule, LintContext } from "../rule";
+import { builtInVariableNames, isBuiltInVariable, isListedVariable } from "../expression-utils";
 import {
-  builtInVariableNames, equalsCI, isBuiltInVariable, isListedVariable, isValueQuestion, stripCommentSuffix, stripTotalsSuffix,
-} from "../expression-utils";
-import { DataScopeRecord, ElementRecord, getCapturingFrame, getEffectiveType, TriggerRecord } from "../symbols";
+  DataScopeRecord, ElementRecord, equalsCI, getCapturingFrame, getEffectiveType, getVariableTarget, TriggerRecord,
+} from "../symbols";
 import { isMatrixDropdown, isPropertyOn } from "../metadata";
 import { hasOtherItem } from "../value-types";
 import {
-  addsItemFieldsTo, getDataKey, getDataKeyRecords, getListedRows, getSharedValueShape, getSharingRecords,
+  addsItemFieldsTo, getDataKey, getDataKeyRecords, getListedRows, getSharedValueShape, getSharingRecords, isValueQuestion,
+  stripCommentSuffix, stripTotalsSuffix,
 } from "../record-fields";
 import { forEachContainerKey, getContainerKeyPath, isInNestedObject } from "../data-nesting";
 import { relatedOf } from "../message-utils";
@@ -199,13 +200,6 @@ function reportDerivedKeyCollision(ctx: LintContext, keyOwner: ElementRecord, ke
   };
   check(stripCommentSuffix(key, settings), settings.commentSuffix, reasons.commentKeyCollision, writesComment, "comment");
   check(stripTotalsSuffix(key, settings), settings.matrixTotalsSuffix, reasons.totalKeyCollision, hasTotals, "totals");
-}
-
-// The variable a trigger with isVariable sets: it writes a variable rather than a question's value.
-function getVariableTarget(trigger: TriggerRecord): string | undefined {
-  const json = trigger.json;
-  if (!json || json.isVariable !== true) return undefined;
-  return typeof json.setToName === "string" && !!json.setToName ? json.setToName : undefined;
 }
 
 // The variables hash is consulted before the survey data: the question's own answer stops answering

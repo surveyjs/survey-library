@@ -1,9 +1,8 @@
 import { ILintRule, LintContext } from "../rule";
-import { equalsCI, isValueQuestion } from "../expression-utils";
-import { CalculatedValueRecord, ElementRecord, SurveyIndex } from "../symbols";
+import { CalculatedValueRecord, ElementRecord, equalsCI, SurveyIndex } from "../symbols";
 import { SurveyLintReasons } from "../reasons";
-import { getDataKey } from "../record-fields";
-import { definitionRelated } from "./variable-preset";
+import { getDataKey, isValueQuestion } from "../record-fields";
+import { definitionRelated } from "../definition-variables";
 
 const reasons = SurveyLintReasons["variable/collision"];
 

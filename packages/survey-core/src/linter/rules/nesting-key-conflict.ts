@@ -1,8 +1,7 @@
 import { ILintRule, LintContext } from "../rule";
 import { SurveyLintReasons } from "../reasons";
-import { isValueQuestion } from "../expression-utils";
 import { forEachContainerKey, getContainerKeyPath } from "../data-nesting";
-import { getDataKeyRecords } from "../record-fields";
+import { getDataKeyRecords, isValueQuestion } from "../record-fields";
 import { relatedOf } from "../message-utils";
 
 const reasons = SurveyLintReasons["nesting/key-conflict"];

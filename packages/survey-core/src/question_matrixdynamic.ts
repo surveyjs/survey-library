@@ -2,7 +2,7 @@ import { Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { HashTable, Helpers } from "./helpers";
 import { QuestionFactory } from "./questionfactory";
-import { Question, QuestionValueType } from "./question";
+import { Question, QuestionValueType, NestedWalkBuild } from "./question";
 import {
   QuestionMatrixDropdownModelBase,
   MatrixDropdownRowModelBase,
@@ -28,7 +28,7 @@ import { ComputedUpdater } from "./base";
 import { Base } from "./base";
 import { MatrixDropdownBaseSingleInputBehavior } from "./question_matrixdropdownbase";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
-import { IRecordRemoval, IRecordTarget, QuestionRecordItem, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf, addRecordGetter } from "./question_records";
+import { IRecordRemoval, IRecordTarget, QuestionRecordItem, NestedWalkItemVisit, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf, addRecordGetter } from "./question_records";
 import { DataSourceMethod, IDataSource } from "./data-source/data-source-interfaces";
 import { ArrayDataSource, IArrayDataSourceOptions } from "./data-source/data-sources";
 import { isRecordEmpty } from "./data-source/data-source-records";
@@ -729,7 +729,8 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   /* A panel of a Dynamic Panel calls it when it loads its record. A matrix that has not been rendered
      yet - in a tab or a panel the survey has not rendered - builds its rows on its first rendering
      (onFirstRenderingCore), as a nested Dynamic Panel builds its panels, or when they are read
-     (visibleRows, allRows). The values the rows write - defaults, expression cells - come with them. */
+     (visibleRows, allRows). The values the rows write - defaults, expression cells - come with them.
+     Until then the nested walk lists no row, as a nested Dynamic Panel lists only the panels it has. */
   initDataUI(): void {
     if (!!this.generatedVisibleRows) return;
     if (this.isRecordsStoreDeferred) {
@@ -739,9 +740,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     }
   }
   private isRowsBuildDeferredValue: boolean = false;
-  // The dynamic panel's readiness check builds no deferred row (QuestionPanelDynamicModel.getIsReadyNestedQuestions).
-  private get isRowsBuildDeferred(): boolean {
-    return this.isRowsBuildDeferredValue && !this.generatedVisibleRows;
+  // "all" builds the rows, as it builds a Dynamic Panel's panels.
+  protected forEachNestedWalkItem(build: NestedWalkBuild, func: NestedWalkItemVisit): boolean | void {
+    const isDeferred = this.isRowsBuildDeferredValue && !this.generatedVisibleRows;
+    return super.forEachNestedWalkItem(build === "rows" && isDeferred ? "none" : build, func);
   }
   /**
    * The number of rows in the matrix.

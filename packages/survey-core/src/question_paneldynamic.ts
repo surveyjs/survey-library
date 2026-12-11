@@ -1619,8 +1619,11 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   }
   public themeChanged(theme: ITheme): void {
     super.themeChanged(theme);
-    // No deferred matrix rows are built here: their cells read the survey's theme when they are created.
-    this.getNestedQuestionsWithoutDeferredRows().forEach(question => question.themeChanged(theme));
+    (this.panelsCore || []).forEach(panel =>
+      panel.getQuestions(true).forEach(question => {
+        question.themeChanged(theme);
+      })
+    );
   }
 
   /**
@@ -3147,40 +3150,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (isPanelsCore) {
       this.clearHiddenAnswersWithoutObjects(properties);
     }
-  }
-  /* Listing the nested questions reads every matrix's rows and builds the ones a matrix deferred
-     (QuestionMatrixDynamicModel.initDataUI): the values they write go to the survey as one write, as on a
-     first render, not one write - one conditions pass - per matrix. */
-  protected collectNestedQuestionsCore(questions: Array<Question>, visibleOnly: boolean, includeNested: boolean, includeItSelf: boolean): void {
-    const collect = (): void => super.collectNestedQuestionsCore(questions, visibleOnly, includeNested, includeItSelf);
-    if (includeNested && this.hasDeferredRows()) {
-      this.runFirstRenderInOneWrite(collect);
-    } else {
-      collect();
-    }
-  }
-  private hasDeferredRows(): boolean {
-    return this.panelsCore.some((panel: PanelModel): boolean => panel.questions.some((q: Question): boolean => !!q["isRowsBuildDeferred"]));
-  }
-  protected getIsReadyNestedQuestions(): Array<Question> {
-    return this.getNestedQuestionsWithoutDeferredRows();
-  }
-  /* The nested questions of the existing panels, as getNestedQuestions lists them, except that no row
-     a Dynamic Matrix deferred (QuestionMatrixDynamicModel.initDataUI) is built: such a matrix gives the
-     questions it checks for its own readiness, the cells of the rows it has. A nested Dynamic Panel
-     follows the same rule. */
-  private getNestedQuestionsWithoutDeferredRows(): Array<Question> {
-    const res: Array<Question> = [];
-    this.getNestedQuestions(false, false).forEach((q: Question): void => {
-      if (q instanceof QuestionPanelDynamicModel) {
-        res.push(...q.getNestedQuestionsWithoutDeferredRows());
-      } else if (q["isRowsBuildDeferred"]) {
-        res.push(...q["getIsReadyNestedQuestions"]());
-      } else {
-        q.addNestedQuestion(res, false, true, false);
-      }
-    });
-    return res;
   }
   // QuestionRecordsModel hook of updateRecordsExpressionFields: the expression questions of the template.
   protected getRecordExpressionQuestions(): Array<QuestionExpressionModel> {

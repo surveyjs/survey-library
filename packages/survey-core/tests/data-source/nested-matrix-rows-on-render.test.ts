@@ -141,16 +141,16 @@ describe("A Dynamic Matrix in a panel of a Dynamic Panel builds its rows on the 
     expect(rowsBuilt(survey), "#1: the tabs not rendered have no rows").toEqual([true, false, false]);
     expect(reached.sort(), "#2").toEqual(["amount 1", "slot 1", "slot 2"]);
   });
-  test("listing the nested questions builds the deferred rows of every panel in one write", () => {
+  test("listing the nested questions builds no deferred rows, as it builds no panel of a nested dynamic panel", () => {
     const survey = createSurvey("tab");
     survey.data = membersData();
-    expect(rowsBuilt(survey), "#1").toEqual([true, false, false]);
     const spy = vi.spyOn(<any>survey, "runConditionsCore");
-    survey.getAllQuestions(false, false, true);
-    expect(spy.mock.calls.length, "#2: one pass, not one per matrix").toBe(1);
+    const names = survey.getAllQuestions(false, false, true).map((q: any): string => q.name);
+    expect(spy.mock.calls.length, "#1: nothing is written").toBe(0);
     spy.mockRestore();
-    expect(rowsBuilt(survey), "#3").toEqual([true, true, true]);
-    expect(survey.data, "#4").toEqual(expectedData());
+    expect(rowsBuilt(survey), "#2").toEqual([true, false, false]);
+    expect(names.filter((name: string): boolean => name === "amount").length, "#3: the cells of the rendered tab only").toBe(2);
+    expect(membersOf(survey).getNestedQuestions().length, "#4: slot x 3, fees cells of the rendered tab").toBe(3 + 4);
   });
   test("removing the current tab renders its successor after the record has left: the successor writes to its own record", () => {
     const survey = createSurvey("tab");

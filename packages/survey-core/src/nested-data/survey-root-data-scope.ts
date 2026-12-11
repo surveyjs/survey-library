@@ -1,14 +1,13 @@
 import type { Question } from "../question";
 import type { PanelModelBase } from "../panel";
 import type { SurveyModel } from "../survey";
-import { ValueGetter } from "../conditions/conditionProcessValue";
-import { Helpers, HashTable } from "../helpers";
 import type { PanelDataScope } from "./panel-data-scope";
 import { DataKeysScope, getActiveDataScope, getRootObjectScope, getKeyHolderScope } from "./panel-data-scope";
 import type { ISurveyDataElement, IElement, IPanel } from "../base-interfaces";
-import { IDataScope, getElementDataScope, getInnerLevels } from "./data-key-index";
+import type { IDataKeyLevel } from "./data-key-index";
+import { IDataScope, getInnerLevels } from "./data-key-index";
 import { isEmptyChoicePanel } from "./choice-panels";
-import { asScopeObject } from "./data-object-utils";
+import { forEachUnknownKey as walkUnknownKeys } from "./unknown-keys";
 
 /* A key change: read makes the questions read their values again (the data does not move), and a default applies
    where one of rekeyed - the questions whose key changed - now reads none. As on an attach (onSetData): asked
@@ -57,14 +56,14 @@ export interface IDataScopeHost extends IDataScope {
 }
 
 // The survey's part of nested data: the root's keys (top-level questions and root containers), the root containers
-// by key and by path, and the keys a write of a container key changes for triggers and conditions. It follows the
-// survey's notifications in the data scopes' instances (ElementIndex): an element appended last in a scope's
-// document order is added in place, and so is a root question's new key; any other change drops the instance,
-// which the base's walk builds again on its next read.
+// by key and by path, and the survey's walks over them. The keys a write of a container key changes for triggers
+// and conditions are DataScopeWrites' (data-scope-writes.ts). It follows the survey's notifications in the data
+// scopes' instances (ElementIndex): an element appended last in a scope's document order is added in place, and so
+// is a root question's new key; any other change drops the instance, which the base's walk builds again on its next
+// read.
 export class SurveyRootDataScope extends DataKeysScope implements IRootDataScope {
   private isUsedValue: boolean = false;
-  // getStoredValue: a root key's stored value, without the copy the survey's getValue makes.
-  constructor(private host: SurveyModel, private getStoredValue: (key: string) => any) {
+  constructor(private host: SurveyModel) {
     super();
   }
 
@@ -246,89 +245,58 @@ export class SurveyRootDataScope extends DataKeysScope implements IRootDataScope
     return res;
   }
 
-  // Only a writer whose data path goes below the key: a top-level writer would change the question onValueChanging
-  // reports and which questions sharing a value name are validated.
-  public getWriter(valueName: string, question: Question): Question {
-    if (!question || !this.isUsedValue) return undefined;
-    const path = question.getDataPath();
-    return path.length > 1 && path[0] === valueName ? question : undefined;
+  // Copied once a container has nested: a loop over them may change the root's index in place. Without nesting the
+  // list goes as stored, as released (SurveyModel.getQuestionsByValueName too).
+  public getKeyElementsSnapshot(key: string): Array<ISurveyDataElement> {
+    return this.getSnapshot(this.getDataKeyIndex().getElements(key));
   }
-  // A code write of a key reports the question named like it, unless the key is a container key. The survey finds
-  // by a bare name only its own questions, whose values are keys of the survey data.
-  public isCodeWriteQuestionName(name: string): boolean {
-    return !this.isUsedValue || !this.isScopeKey(name);
+  // The questions on a root key, by the same rule. caseInsensitive: asked only when the exact key finds none.
+  public getKeyQuestionsSnapshot(key: string, caseInsensitive: boolean): Array<Question> {
+    const index = this.getDataKeyIndex();
+    let res = index.getQuestions(key);
+    if (res.length === 0 && caseInsensitive) res = index.getQuestions(key, true);
+    return this.getSnapshot(res);
   }
-
-  // The changed keys below a container key, with their old and new values: the value name and the name of each
-  // inner question whose value or comment changed (and its comment key), and the key of each inner container whose
-  // object changed, so an expression reading {street} re-runs.
-  public getChangedKeys(key: string, newValue: any, oldValue: any): HashTable<{ newValue: any, oldValue: any }> {
-    const res: HashTable<{ newValue: any, oldValue: any }> = {};
-    if (!this.isUsedValue) return res;
-    const getMember = (obj: any, name: string): any => asScopeObject(obj)?.[name];
-    const add = (name: string, oldVal: any, newVal: any): void => {
-      if (!Object.prototype.hasOwnProperty.call(res, name)) res[name] = { newValue: newVal, oldValue: oldVal };
-    };
-    const isEqual = (x: any, y: any): boolean => Helpers.isTwoValueEquals(x, y, false, true, false);
-    const collect = (scope: PanelDataScope, oldObj: any, newObj: any): void => scope.getDataKeyIndex().elements.forEach(el => {
-      const inner = getElementDataScope(el);
-      if (!!inner) {
-        const oldVal = getMember(oldObj, inner.key);
-        const newVal = getMember(newObj, inner.key);
-        if (isEqual(oldVal, newVal)) return;
-        add(inner.key, oldVal, newVal);
-        collect(inner, oldVal, newVal);
-        return;
+  private getSnapshot<T>(list: Array<T>): Array<T> {
+    return this.isUsedValue ? [].concat(list) : list;
+  }
+  // Whether a nesting container with the key sits in the panel, directly or inside panels that do not nest:
+  // a container under the key in the index of the scope the panel's elements write into, inside the panel.
+  public hasContainerInside(panel: PanelModelBase, key: string): boolean {
+    if (!this.isUsedValue) return false;
+    const scope = getActiveDataScope(panel.getDataScope() || panel.data) || this;
+    return scope.getDataKeyIndex().getScopes(key).some(inner => {
+      let el: any = inner.owner;
+      while(!!el) {
+        if (el === panel) return true;
+        el = el.parent;
       }
-      const q = <Question>el;
-      const valueName = q.getValueName();
-      const oldVal = getMember(oldObj, valueName);
-      const newVal = getMember(newObj, valueName);
-      const commentKey = Helpers.getCommentKey(valueName);
-      const oldComment = getMember(oldObj, commentKey);
-      const newComment = getMember(newObj, commentKey);
-      const isCommentChanged = !isEqual(oldComment, newComment);
-      if (isEqual(oldVal, newVal) && !isCommentChanged) return;
-      add(valueName, oldVal, newVal);
-      if (q.name !== valueName) add(q.name, oldVal, newVal);
-      if (isCommentChanged) {
-        add(commentKey, oldComment, newComment);
-        if (q.name !== valueName) add(Helpers.getCommentKey(q.name), oldComment, newComment);
-      }
+      return false;
     });
-    this.getRootScopes(key).forEach(scope => collect(scope, oldValue, newValue));
-    return res;
   }
-  // Each key of the question's data path with its value, not its name: a trigger is the survey's, and the survey does
-  // not find an inner question by its name. A key already there stays. belowRoot: only a path that goes below the
-  // root (runTriggers and performNext take the root keys from the data and the question's name).
-  public addTriggerKeys(keys: any, question: Question, belowRoot?: boolean): boolean {
-    const path = question.getDataPath();
-    if (path.length === 0 || belowRoot && path.length < 2) return false;
-    const has = (name: string): boolean => Object.prototype.hasOwnProperty.call(keys, name);
-    const add = (name: string, val: any): void => {
-      if (!has(name)) keys[name] = val;
-    };
-    // A root key is read once: several questions (and containers) may share it.
-    if (!has(path[0])) keys[path[0]] = this.host.getValue(path[0]);
-    // Below the root, the stored value (not keys[path[0]]: runTriggers holds the filtered values there).
-    let val = this.getStoredValue(path[0]);
-    for (let i = 1; i < path.length; i++) {
-      val = asScopeObject(val)?.[path[i]];
-      add(path[i], val);
+  // The keys of obj (the survey data) that no element knows, at the top and at any depth of its containers' objects
+  // (forEachUnknownKey). The top level is the root's index plus the survey's calculated values (the survey's
+  // isKnownKey); below it the scopes are the levels.
+  public forEachUnknownKey(obj: any, onUnknown: (path: Array<string>, value: any, owner: any) => void,
+    onInner: (path: Array<string>, owner: any, walkInner: () => boolean) => boolean): boolean {
+    const index = this.getDataKeyIndex();
+    const top: IDataKeyLevel = { getInner: (key: string) => index.getScopes(key), isKnownKey: (key: string) => this.host.isKnownKey(key) };
+    return walkUnknownKeys([top], obj, [], onUnknown, onInner);
+  }
+  // Calls back with the inner question that wrote, and with each question of the containers on the key that shows an
+  // error, to validate it again: containers that share a key share the object, and the write may have fixed the
+  // error. Once per write, whatever the number of containers.
+  public forEachQuestionToRevalidate(key: string, writer: Question, callback: (q: Question) => void): void {
+    if (!this.isUsedValue) return;
+    const scopes = this.getRootScopes(key);
+    if (scopes.length === 0) return;
+    if (!!writer && scopes.some(s => s.containsQuestion(writer))) {
+      callback(writer);
     }
-    return true;
-  }
-  // Whether the changed keys are only the ones a write of name's question reports (its data path and its name). A
-  // top-level question's write reports one key, which the trigger checks itself.
-  public isOwnValueKeys(name: string, keys: Array<string>): boolean {
-    if (!this.isUsedValue || !name || keys.length === 0) return false;
-    const info = new ValueGetter().getValueInfo({ name: name, context: this.host.getValueGetterContext() });
-    const q = <Question>info.question;
-    const own = !!q ? q.getDataPath() : [];
-    if (own.length < 2) return false;
-    // Not the comment key: a comment change of the target runs the trigger, as it does for a top-level one.
-    own.push(q.name);
-    return keys.every(key => own.indexOf(key) > -1);
+    scopes.forEach(s => s.forEachQuestion((q: Question) => {
+      if (q !== writer && q.errors.length > 0) {
+        callback(q);
+      }
+    }));
   }
 }

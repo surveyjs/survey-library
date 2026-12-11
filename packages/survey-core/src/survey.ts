@@ -16,7 +16,6 @@ import {
   IPage,
   ISurveyErrorOwner,
   ISurveyElement,
-  ISurveyDataElement,
   IProgressInfo,
   IFindElement,
   ISurveyLayoutElement,
@@ -100,12 +99,11 @@ import { QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
 import { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
 import { QuestionFileModel } from "./question_file";
 import { QuestionMultipleTextModel } from "./question_multipletext";
-import { getActiveDataScope, getTextElementDataScope } from "./nested-data/panel-data-scope";
-import type { IDataScope, IDataKeyLevel } from "./nested-data/data-key-index";
-import { forEachUnknownKey } from "./nested-data/unknown-keys";
+import { getTextElementDataScope } from "./nested-data/panel-data-scope";
 import { addPlainDataWithChoicePanels } from "./nested-data/choice-panels";
 import { isContainerObjectKept, setValueByPath } from "./nested-data/data-object-utils";
 import { SurveyRootDataScope, updateQuestionsFromData, getElementsInside } from "./nested-data/survey-root-data-scope";
+import { DataScopeWrites } from "./nested-data/data-scope-writes";
 import type { IDataScopeHost } from "./nested-data/survey-root-data-scope";
 import type { IValueWrite } from "./interfaces/data-interfaces";
 import { ElementIndex } from "./nested-data/element-index";
@@ -2951,7 +2949,7 @@ export class SurveyModel extends SurveyElementCore
   public runTriggers(): void {
     const keys = this.getFilteredValues();
     if (this.isDataScopeUsed()) {
-      this.getAllQuestions().forEach(q => this.rootDataScope.addTriggerKeys(keys, q, true));
+      this.getAllQuestions().forEach(q => this.dataScopeWrites.addTriggerKeys(keys, q, true));
     }
     this.checkTriggers(keys, false);
   }
@@ -3988,27 +3986,13 @@ export class SurveyModel extends SurveyElementCore
       let el = panel.getElementByName(key);
       if (!!el && !el.isPanel) {
         output[key] = data[key];
-      } else if (this.hasDataNestingContainer(panel, key)) {
+      } else if (this.rootDataScope.hasContainerInside(panel, key)) {
         // A nesting container at this level: its object is one value.
         output[key] = data[key];
       } else if (!!el && !(<PanelModelBase><any>el).isDataNesting) {
         this.collectDataFromPanel(<PanelModel>el, output, data[key]);
       }
     }
-  }
-  // Whether a nesting container with the key sits in the panel, directly or inside panels that do not nest:
-  // a container under the key in the index of the scope the panel's elements write into, inside the panel.
-  private hasDataNestingContainer(panel: PanelModelBase, key: string): boolean {
-    if (!this.isDataScopeUsed()) return false;
-    const scope: IDataScope = getActiveDataScope(panel.getDataScope() || panel.data) || this;
-    return scope.getDataKeyIndex().getScopes(key).some(inner => {
-      let el: any = inner.owner;
-      while(!!el) {
-        if (el === panel) return true;
-        el = el.parent;
-      }
-      return false;
-    });
   }
   private onEditingObjPropertyChanged: (sender: Base, options: any) => void;
   public get editingObj(): Base {
@@ -5055,12 +5039,12 @@ export class SurveyModel extends SurveyElementCore
     let write: IValueWrite = undefined;
     if (q.isQuestion) {
       keys[q.name] = q.value;
-      if (this.rootDataScope.addTriggerKeys(keys, q, true)) write = { name: q.name, writer: q };
+      if (this.dataScopeWrites.addTriggerKeys(keys, q, true)) write = { name: q.name, writer: q };
     } else {
       if (q.isPanel) {
         keys = q.getValue();
         // A panel inside a nesting container, or a nesting panel: its questions' data paths are keys too.
-        (<PanelModel><any>q).questions.forEach(inner => this.rootDataScope.addTriggerKeys(keys, inner, true));
+        (<PanelModel><any>q).questions.forEach(inner => this.dataScopeWrites.addTriggerKeys(keys, inner, true));
       }
     }
     this.checkTriggers(keys, true, false, true, q.name, false, write);
@@ -5237,9 +5221,6 @@ export class SurveyModel extends SurveyElementCore
   // With a context setData() reports them by path; without one clearIncorrectValues(true) removes them, in a copy of
   // each top-level container's object, and an object that becomes empty goes too.
   private checkUnknownDataKeys(obj: any, context?: IVerifyDataContext): boolean {
-    // The top level is the survey's index plus its calculated values; below it the scopes are the levels.
-    const index = this.getDataKeyIndex();
-    const top: IDataKeyLevel = { getInner: (key: string) => index.getScopes(key), isKnownKey: (key: string) => this.isKnownKey(key) };
     const onUnknown = (path: Array<string>, value: any, owner: any): void => {
       const key = path[path.length - 1];
       if (!!context) {
@@ -5248,7 +5229,7 @@ export class SurveyModel extends SurveyElementCore
         delete owner[key];
       }
     };
-    return forEachUnknownKey([top], obj, [], onUnknown, (path: Array<string>, owner: any, walkInner: () => boolean): boolean => {
+    return this.rootDataScope.forEachUnknownKey(obj, onUnknown, (path: Array<string>, owner: any, walkInner: () => boolean): boolean => {
       const key = path[path.length - 1];
       if (!context && path.length === 1) owner[key] = Helpers.getUnbindValue(owner[key]);
       // getUnbindValue above copies only what Helpers.isValueObject accepts. A null-prototype object, or one from
@@ -7279,13 +7260,8 @@ export class SurveyModel extends SurveyElementCore
    */
   public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
     // Top-level keys only: an inner question's value name is no key of the survey data.
-    const index = this.getDataKeyIndex();
-    let res = index.getQuestions(valueName);
-    if (res.length === 0 && caseInsensitive) res = index.getQuestions(valueName, true);
-    if (res.length === 0) return null;
-    // Once a container has nested, a copy: the index edits its lists in place. Without nesting the stored list goes
-    // out, as released.
-    return this.isDataScopeUsed() ? [].concat(res) : res;
+    const res = this.rootDataScope.getKeyQuestionsSnapshot(valueName, caseInsensitive);
+    return res.length > 0 ? res : null;
   }
   public getCalculatedValueByName(name: string): CalculatedValue {
     for (var i = 0; i < this.calculatedValues.length; i++) {
@@ -7457,7 +7433,7 @@ export class SurveyModel extends SurveyElementCore
     var options = {
       name: valueName,
       // A top-level write reports the first question on the value name, as released: the writer only when it is
-      // below the key (SurveyRootDataScope.getWriter).
+      // below the key (DataScopeWrites.getWriter).
       question: write?.writer || <Question>this.getQuestionByValueName(questionValueName || valueName),
       value: this.getUnbindValue(newValue),
       oldValue: this.getValue(valueName),
@@ -7470,15 +7446,9 @@ export class SurveyModel extends SurveyElementCore
     if (loc === false && Helpers.checkIfValuesEqual(value, oldValue, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) return true;
     return loc;
   }
-  // Copied once a container has nested: a loop over them may change the root's index in place. Without nesting the
-  // list goes as stored, as released.
-  private getRootKeyElements(key: string): Array<ISurveyDataElement> {
-    const res = this.getDataKeyIndex().getElements(key);
-    return this.isDataScopeUsed() ? [].concat(res) : res;
-  }
   protected updateQuestionValue(valueName: string, newValue: any) {
     if (this.isLoadingFromJson) return;
-    const elements = this.getRootKeyElements(valueName);
+    const elements = this.rootDataScope.getKeyElementsSnapshot(valueName);
     for (let i: number = 0; i < elements.length; i++) {
       const el = elements[i];
       if (el.isQuestion) {
@@ -7552,7 +7522,7 @@ export class SurveyModel extends SurveyElementCore
     const question = write?.question || (!!questionName ? this.getQuestionByName(questionName) : undefined);
     if (!!write?.question) questionName = write.question.name;
     const writer = write?.writer;
-    const elements = this.getRootKeyElements(valueName);
+    const elements = this.rootDataScope.getKeyElementsSnapshot(valueName);
     for (let i: number = 0; i < elements.length; i++) {
       const el = elements[i];
       if (el.isQuestion) {
@@ -7560,7 +7530,7 @@ export class SurveyModel extends SurveyElementCore
       }
       el.onSurveyValueChanged(newValue);
     }
-    this.validateDataScopesOnValueChanged(valueName, writer);
+    this.rootDataScope.forEachQuestionToRevalidate(valueName, writer, q => this.validateQuestionOnValueChanged(q));
     this.updateProgressText(true);
     this.fireOnValueChanged(valueName, newValue, question);
     if (this.isDisposed) return;
@@ -7575,22 +7545,6 @@ export class SurveyModel extends SurveyElementCore
     const keys = createHash();
     keys[name] = value;
     return this.getLocStrChanges(keys);
-  }
-  // The inner question that wrote is validated, and each question of the containers on the key that shows an error
-  // is checked again: containers that share a key share the object, which may have fixed it. Once per write,
-  // whatever the number of containers.
-  private validateDataScopesOnValueChanged(key: string, writer: Question): void {
-    if (!this.isDataScopeUsed()) return;
-    const scopes = this.rootDataScope.getRootScopes(key);
-    if (scopes.length === 0) return;
-    if (!!writer && scopes.some(s => s.containsQuestion(writer))) {
-      this.validateQuestionOnValueChanged(writer);
-    }
-    scopes.forEach(s => s.forEachQuestion((q: Question) => {
-      if (q !== writer && q.errors.length > 0) {
-        this.validateQuestionOnValueChanged(q);
-      }
-    }));
   }
   private elementsBindingsScope = new Scope();
   private get isRunningElementsBindings(): boolean {
@@ -7688,7 +7642,8 @@ export class SurveyModel extends SurveyElementCore
   //#region Nested data (PanelDataScope)
   // The survey is the root data scope: an element's value is a key of its value scope's data, and getDataPath()
   // gives its keys from the survey data down. A top-level question's path has one key.
-  private rootDataScope = new SurveyRootDataScope(this, (key: string) => this.getDataValueCore(this.valuesHash, key));
+  private rootDataScope = new SurveyRootDataScope(this);
+  private dataScopeWrites = new DataScopeWrites(this.rootDataScope, this, (key: string) => this.getDataValueCore(this.valuesHash, key));
   public getRootDataScope(): SurveyRootDataScope {
     return this.rootDataScope;
   }
@@ -7731,7 +7686,7 @@ export class SurveyModel extends SurveyElementCore
   }
   // ISurveyTriggerOwner
   isOwnValueKeys(name: string, keys: Array<string>): boolean {
-    return this.rootDataScope.isOwnValueKeys(name, keys);
+    return this.dataScopeWrites.isOwnValueKeys(name, keys);
   }
   //#endregion
   private checkOnPageTriggers(isOnComplete: boolean) {
@@ -7753,7 +7708,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private getTriggerKeys(questions: Array<Question>): { [index: string]: any } {
     var values: { [index: string]: any } = {};
-    questions.forEach(q => this.rootDataScope.addTriggerKeys(values, q));
+    questions.forEach(q => this.dataScopeWrites.addTriggerKeys(values, q));
     this.addCalculatedValuesIntoFilteredValues(values);
     return values;
   }
@@ -7837,7 +7792,7 @@ export class SurveyModel extends SurveyElementCore
     triggerKeys[name] = { newValue: newValue, oldValue: oldValue };
     const conditionKeys: HashTable<any> = {};
     conditionKeys[name] = newValue;
-    const innerKeys = this.rootDataScope.getChangedKeys(name, newValue, oldValue);
+    const innerKeys = this.dataScopeWrites.getChangedKeys(name, newValue, oldValue);
     for (const key in innerKeys) {
       if (Object.prototype.hasOwnProperty.call(triggerKeys, key)) continue;
       triggerKeys[key] = innerKeys[key];
@@ -8664,7 +8619,7 @@ export class SurveyModel extends SurveyElementCore
     // A question's write carries the question (ISurveyData.setValue): it is reported, not looked up by its name.
     // An object only: the parameter took a question's name before.
     const question = !!writer && typeof writer === "object" ? <Question>writer : undefined;
-    const write: IValueWrite = { name: name, question: question, writer: this.rootDataScope.getWriter(name, question) };
+    const write: IValueWrite = { name: name, question: question, writer: this.dataScopeWrites.getWriter(name, question) };
     if (allowNotifyValueChanged) {
       newValue = this.questionOnValueChanging(name, newQuestionValue, undefined, write);
     }
@@ -8770,7 +8725,7 @@ export class SurveyModel extends SurveyElementCore
     const name = write.name;
     this.updateQuestionValue(name, newValue);
     if (locNotification === true || this.isDisposed || this.isRunningElementsBindings) return;
-    if (!write.question && !write.questionName && this.rootDataScope.isCodeWriteQuestionName(name)) {
+    if (!write.question && !write.questionName && this.dataScopeWrites.isCodeWriteQuestionName(name)) {
       write.questionName = name;
     }
     const assignment = this.dataAssignment;

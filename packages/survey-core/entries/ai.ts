@@ -20,6 +20,15 @@ export {
   buildFilterProtocolContext, FilterAIToolExecutor, toFilterAIResult, filterProposeToolName, FilterAIProtocolRequest,
 } from "../src/plugins/ai/filter/filter-ai-protocol";
 export type { AIFilterContext } from "../src/plugins/ai/filter/filter-ai-protocol";
+// The step core: the AI server (survey-ai-server) and the browser build the same prompt and check the calls the same way
+export { negotiateProtocol, toolsFor, prepareAIStep, buildAIPrompt, runAIStep, contextInstructionsSection, maxContextInstructions } from "../src/plugins/ai/service/step";
+export type { AIStepPlan, AIStepPreparation, AIStepResult } from "../src/plugins/ai/service/step";
+export { mergeAIPrompts } from "../src/plugins/ai/service/prompt-merge";
+export { validateBySchema } from "../src/plugins/ai/service/schema";
+export type {
+  AIToolSchema, AIPromptLimits, AIPromptContext, AIPromptBundle, AIMergedContext, AIPromptSet, AIProviderTool, AIProviderToolCall,
+  AIProviderMessage, AIPrompt, AIUsage, AIPromptAnswer, AISendPrompt,
+} from "../src/plugins/ai/service/prompt-types";
 
 import { checkLibraryVersion } from "survey-core";
 export let Version: string;

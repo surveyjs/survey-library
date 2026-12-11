@@ -237,7 +237,216 @@ export var englishStrings = {
   keyboardHintNextItemText: "to next option",
   keyboardHintMoveText: "to move",
   keyboardHintOpenText: "to open",
-  keyboardHintCloseText: "to close"
+  keyboardHintCloseText: "to close",
+  expressionFunctions: {
+    age: {
+      description: "Calculates the number of full years since a birth date.",
+      params: {
+        birthdate: "The date of birth, usually read from a question such as {birthdate}."
+      }
+    },
+    avg: {
+      description: "Calculates the average of numbers provided individually or in arrays.",
+      params: {
+        values: "Individual numbers or arrays of numbers to average."
+      }
+    },
+    avgInArray: {
+      description: "Calculates the average of the numbers from a specified data field in a collection of items.",
+      params: {
+        question: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`.",
+        valueField: "The quoted name of the data field to average, such as a matrix column or panel question named `'quantity'`.",
+        filter: "An expression that selects items by their field values, such as `{price} > 0`."
+      }
+    },
+    count: {
+      description: "Counts individual values and array items together, including items in nested arrays. Skips `null` and `undefined`.",
+      params: {
+        values: "Individual values or arrays of values to count."
+      }
+    },
+    countInArray: {
+      description: "Counts how many items have a nonempty value in the specified data field.",
+      params: {
+        question: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`.",
+        valueField: "The quoted name of the data field to check for a value, such as a matrix column or panel question named `'quantity'`.",
+        filter: "An expression that selects items by their field values, such as `{price} > 0`."
+      }
+    },
+    currentDate: {
+      description: "Returns the current date and time."
+    },
+    currentYear: {
+      description: "Obsolete. Use the year() function instead."
+    },
+    dateAdd: {
+      description: "Shifts a date by a given number of time units.",
+      params: {
+        date: "The date to shift.",
+        numberToAdd: "Number of units to add. Use a negative number to subtract.",
+        interval: "Unit to add or subtract. Use 'days' (default), 'hours', 'minutes', 'seconds', 'months', or 'years'."
+      }
+    },
+    dateDiff: {
+      description: "Measures the difference between two dates in the requested unit.",
+      params: {
+        fromDate: "The start date for the comparison.",
+        toDate: "The end date for the comparison.",
+        interval: "Unit of the result. Use 'days' (default), 'hours', 'minutes', 'seconds', 'months', or 'years'."
+      }
+    },
+    day: {
+      description: "Extracts the day of the month from a date as a number from 1 to 31.",
+      params: {
+        date: "A date value, such as {startDate}. Uses today's date if omitted or empty."
+      }
+    },
+    diffDays: {
+      description: "Obsolete. Use the diffDays() function instead."
+    },
+    displayValue: {
+      description: "Looks up the display text for a question's answer.",
+      params: {
+        questionName: "The quoted name of the question, such as 'q1'.",
+        value: "The answer to look up, such as a choice's stored value. Uses the current answer if omitted or empty."
+      }
+    },
+    getComment: {
+      description: "Returns the comment a respondent entered for a question: the one of a given choice, or of the 'Other' item and the question comment.",
+      params: {
+        questionName: "Quoted: 'q1'"
+      }
+    },
+    getDate: {
+      description: "Converts a value to a JavaScript Date.",
+      params: {
+        value: "A date question's answer or a date string, such as '2026-01-15'."
+      }
+    },
+    getYear: {
+      description: "Obsolete. Use the year() function instead."
+    },
+    hasValue: {
+      description: "Returns true when the survey data holds the key, even when its value is empty (\"\", null, {} or []), and false when the key is missing.",
+      params: {
+        name: "A value name or a path, quoted: 'q1', 'panel.q1', 'matrix.row1.col1'"
+      }
+    },
+    iif: {
+      description: "Chooses between two values based on a condition.",
+      params: {
+        condition: "An expression that determines which value to return.",
+        valueIfTrue: "The result when the condition is truthy.",
+        valueIfFalse: "The result when the condition is falsy."
+      }
+    },
+    isContainerReady: {
+      description: "Returns true if every question in the specified page or panel passes validation.",
+      params: {
+        nameOfPanelOrPage: "The quoted name of the page or panel to validate, such as 'page1'."
+      }
+    },
+    isDisplayMode: {
+      description: "Returns true when the survey is in read-only display mode or preview mode."
+    },
+    max: {
+      description: "Finds the largest number among individual arguments and array items.",
+      params: {
+        values: "Individual numbers or arrays of numbers to compare."
+      }
+    },
+    maxInArray: {
+      description: "Finds the largest number in a data field. Returns that number or a value from another field in the same item.",
+      params: {
+        question: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`.",
+        valueField: "The quoted name of the data field to compare, such as a matrix column or panel question named `'price'`.",
+        returnFieldOrFilter: "A quoted data field name or a filter expression. If you pass a field name, the result comes from the item with the largest number.",
+        filter: "An expression that selects items by their field values, such as `{price} > 0`. Use this parameter when `returnFieldOrFilter` specifies a data field."
+      }
+    },
+    min: {
+      description: "Finds the smallest number among individual arguments and array items.",
+      params: {
+        values: "Individual numbers or arrays of numbers to compare."
+      }
+    },
+    minInArray: {
+      description: "Finds the smallest number in a data field. Returns that number or a value from another field in the same item.",
+      params: {
+        question: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`.",
+        valueField: "The quoted name of the data field to compare, such as a matrix column or panel question named `'price'`.",
+        returnFieldOrFilter: "A quoted data field name or a filter expression. If you pass a field name, the result comes from the item with the smallest number.",
+        filter: "An expression that selects items by their field values, such as `{price} > 0`. Use this parameter when `returnFieldOrFilter` specifies a data field."
+      }
+    },
+    month: {
+      description: "Extracts the month from a date as a number from 1 (January) to 12 (December).",
+      params: {
+        date: "A date value, such as {startDate}. Uses today's date if omitted or empty."
+      }
+    },
+    propertyValue: {
+      description: "Obsolete. Use a property reference such as `{$q1.visible}` instead.",
+      params: {
+        questionName: "The quoted name of the question, such as 'q1'.",
+        propertyName: "The quoted name of the property to read, such as 'visible'."
+      }
+    },
+    round: {
+      description: "Rounds a number to the nearest value at the specified precision.",
+      params: {
+        num: "The number to round.",
+        precision: "Number of decimal places. Defaults to 0 for rounding to a whole number."
+      }
+    },
+    substring: {
+      description: "Extracts a portion of text using zero-based character positions.",
+      params: {
+        text: "The text to extract from. Numbers are converted to strings before characters are extracted.",
+        start: "Zero-based position of the first character to include.",
+        end: "Zero-based position of the first character to leave out. Defaults to the end of the text."
+      }
+    },
+    sum: {
+      description: "Adds numbers from individual arguments and arrays, including nested arrays.",
+      params: {
+        values: "Individual numbers or arrays of numbers to add."
+      }
+    },
+    sumInArray: {
+      description: "Adds the numbers from a specified data field in a collection of items.",
+      params: {
+        question: "The collection of items to read, such as a Multi-Select Matrix, Dynamic Matrix, or Dynamic Panel answer referenced as `{orders}`.",
+        dataFieldName: "The quoted name of the data field to sum, such as a matrix column or panel question named `'total'`.",
+        filter: "An expression that selects items by their field values, such as `{price} > 0`."
+      }
+    },
+    today: {
+      description: "Returns today's date with the time set to `00:00:00.000`. You can add or subtract days.",
+      params: {
+        daysToAdd: "Days to shift from today. Defaults to 0. Use -1 for yesterday."
+      }
+    },
+    trunc: {
+      description: "Discards digits beyond the specified number of decimal places.",
+      params: {
+        num: "The number to truncate.",
+        precision: "Number of decimal places to keep. Defaults to 0 to keep only the integer part."
+      }
+    },
+    weekday: {
+      description: "Extracts the day of the week from a date as a number from 0 (Sunday) to 6 (Saturday).",
+      params: {
+        date: "A date value, such as {startDate}. Uses today's date if omitted or empty."
+      }
+    },
+    year: {
+      description: "Extracts the calendar year from a date.",
+      params: {
+        date: "A date value, such as {startDate}. Uses today's date if omitted or empty."
+      }
+    }
+  }
 };
 
 /*

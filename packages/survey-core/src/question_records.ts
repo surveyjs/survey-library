@@ -60,7 +60,7 @@ import type { SurveyElement } from "./survey-element";
 import type { QuestionExpressionModel } from "./question_expression";
 import { ExpressionRunner, ExpressionRunnerBase } from "./expressions/expressionRunner";
 import { ConditionRunner } from "./conditions/conditionRunner";
-import { RecordsWalkInputs, readsRecordPositionVariable } from "./records/records-walk-inputs";
+import { RecordsWalkInputs, readsRecordPositionVariable, readsRecordsValueByPosition } from "./records/records-walk-inputs";
 
 // Why a rebuild keeps the objects of the records that stay on the page (QuestionRecordsModel.getKeepItemsReason).
 export type KeepItemsReason = "visibility" | "assignment";
@@ -428,8 +428,18 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   private hasMaterializedView: boolean = false;
   // Every change the list raises; a walk over the stored records that kept another count runs (RecordsWalkInputs).
   private dataListChangeCount: number = 0;
+  /* The changes other than a record write. A write replaces the record (RecordsWalkInputs), so the
+     expression-field walk, which compares the records by identity, counts these only. */
+  private dataListStructureChangeCount: number = 0;
+  /* The assignments of the value from outside (setQuestionValueCore). One made inside the expression-field
+     walk's own write - a handler of survey.onValueChanging that changed the records the walk wrote - stores
+     records the walk did not compute. */
+  private outsideValueAssignmentCount: number = 0;
   private onDataListChanged(change: IDataSourceRecordListChange): void {
     this.dataListChangeCount++;
+    if (change.type !== "recordChanged") {
+      this.dataListStructureChangeCount++;
+    }
     const list = this._dataList;
     // The reset the list raises while it is being created.
     if (!list) return;
@@ -1232,6 +1242,11 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     return 0;
   }
   protected setRecordCountCore(val: number): void { }
+  // The count write without a source: the type's count, then the records stored to it.
+  protected writeRecordCountCore(val: number): void {
+    this.setRecordCountCore(val);
+    this.storeRecordsToCount();
+  }
   /* The type's own writes of its count property (a removal that counts down, a clamp on load): while a
      source is assigned the property holds the authored count, so they leave it alone. */
   protected setRecordCountProperty(val: number): void {
@@ -1245,10 +1260,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      write (the limits, the count expression) is silent. */
   private writeRecordCount(val: number, origin: "code" | "authored" | "internal"): void {
     if (!this.isRemoteData) {
-      this.runRecordsOperation(this.recordCountScope, (): void => {
-        this.setRecordCountCore(val);
-        this.storeRecordsToCount();
-      });
+      this.runRecordsOperation(this.recordCountScope, (): void => this.writeRecordCountCore(val));
     } else if (origin === "authored") {
       this.setPropertyValue(this.getRecordCountNames().count, Helpers.getNumber(val));
     } else if (origin === "code" && Helpers.getNumber(val) !== this.recordCount) {
@@ -1904,7 +1916,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      expressions read is a key of the pass.
      Returns whether the view - the records with an object, in their order - changed. */
   private recordExpressionRunners: Map<string, ExpressionRunner> = new Map<string, ExpressionRunner>();
-  private expressionFieldsInputs: RecordsWalkInputs = new RecordsWalkInputs();
+  private expressionFieldsInputs: RecordsWalkInputs = new RecordsWalkInputs(true);
   private updateRecordsExpressionFields(properties: HashTable<any>): boolean {
     const group = this.getExpressionFieldsGroupToRun(properties);
     if (!group) {
@@ -1923,11 +1935,52 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         if (!!q.expression) runs.push({ question: part.question, runner: this.recordExpressionRunners.get(q.expression) });
       });
     });
+    let indexes: Array<number>;
     // Without dependency tracking an expression question runs on every pass (QuestionExpressionModel.canSkipRunningExpression): so does the walk.
-    if (settings.expressionQuestionTrackDependencies && this.canSkipRecordsWalk(this.expressionFieldsInputs, runs, (): Array<any> => this.getExpressionFieldsInputs(parts))) return false;
-    const isViewChanged = this.runRecordsExpressionFields(group, parts, properties);
-    this.keepRecordsWalkInputs(this.expressionFieldsInputs, this.getExpressionFieldsInputs(parts));
+    if (settings.expressionQuestionTrackDependencies) {
+      if (this.canSkipRecordsWalk(this.expressionFieldsInputs, runs, (): Array<any> => this.getExpressionFieldsInputs(parts))) return false;
+      indexes = this.getReplacedRecordsToCompute(parts, runs);
+      if (!!indexes && indexes.length === 0) return false;
+    }
+    const assignments = this.getOutsideValueAssignmentCount(parts);
+    const isViewChanged = this.runRecordsExpressionFields(group, parts, properties, indexes);
+    // An assignment from outside inside the walk's own write (a handler of survey.onValueChanging) stored
+    // records the walk did not compute: nothing is kept, the next walk computes every record.
+    if (this.getOutsideValueAssignmentCount(parts) !== assignments) {
+      this.expressionFieldsInputs.reset();
+    } else {
+      this.keepRecordsWalkInputs(this.expressionFieldsInputs, this.getExpressionFieldsInputs(parts));
+    }
     return isViewChanged;
+  }
+  private getOutsideValueAssignmentCount(parts: Array<IRecordExpressionFields>): number {
+    let res = 0;
+    parts.forEach((part: IRecordExpressionFields): void => { res += part.question.outsideValueAssignmentCount; });
+    return res;
+  }
+  /* An answer in a record with an object writes the question value: the pass has the value's key, so
+     the walk is not skipped whole (canSkipItemCondition). The records without an object that are the
+     kept objects compute what they computed at the last walk when nothing else a field reads changed:
+     only the replaced ones are computed. Not for a question inside a container (its key is the
+     container's, which a field reads through {panel.x} of the question's context) nor for a value that
+     is not an array (a fixed matrix: a plain name reads another row). A field that reads the value
+     itself - by its name ({q}, {q[0].x}: a key of the pass), through {self}, {length} or an index - or a
+     position among the records computes them all. A kept record changed in place counts as replaced
+     (RecordsWalkInputs.isContentKept). undefined: compute every record. */
+  private getReplacedRecordsToCompute(parts: Array<IRecordExpressionFields>, runs: Array<IRecordsWalkRun>): Array<number> {
+    const keys = this.getValueChangedKeys();
+    if (!keys || runs.length === 0) return undefined;
+    for (let i = 0; i < parts.length; i++) {
+      const question = parts[i].question;
+      if (!question.isValueArray || question.data !== <any>question.survey) return undefined;
+    }
+    for (let i = 0; i < runs.length; i++) {
+      const runner = runs[i].runner;
+      if (!runner || runner.isAsync || readsRecordPositionVariable(runner) || readsRecordsValueByPosition(runner) ||
+        !runs[i].question.canSkipExpressionByKeys(<ExpressionRunner>runner, keys, undefined, true)) return undefined;
+    }
+    return this.expressionFieldsInputs.getReplacedRecords(this.getExpressionFieldsInputs(parts), this._dataList.loadedCount,
+      (index: number): any => this.getListRecordAt(index));
   }
   // The questions the walk computes the fields of, or undefined when this question does not run it now.
   private getExpressionFieldsGroupToRun(properties: HashTable<any>): Array<QuestionRecordsModel> {
@@ -1947,7 +2000,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const res: Array<any> = [];
     parts.forEach((part: IRecordExpressionFields): void => {
       const question = part.question;
-      res.push(question, question._dataList, question.dataListChangeCount, Array.from(part.built).join(","));
+      res.push(question, question._dataList, question.dataListStructureChangeCount, Array.from(part.built).join(","));
       part.questions.forEach((q: QuestionExpressionModel): void => { res.push(q, q.expression, q.precision); });
     });
     if (this.isRecordFieldReadingElements(parts)) {
@@ -1970,8 +2023,11 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const changes = <ISurveyVisibilityChanges><any>this.survey;
     return !!changes && typeof changes.getVisibilityChangeCount === "function" ? changes.getVisibilityChangeCount() : {};
   }
-  private runRecordsExpressionFields(group: Array<QuestionRecordsModel>, parts: Array<IRecordExpressionFields>, properties: HashTable<any>): boolean {
-    const runners = new Map<string, ExpressionRunner>();
+  // indexes: the records to compute (getReplacedRecordsToCompute); every record when undefined.
+  private runRecordsExpressionFields(group: Array<QuestionRecordsModel>, parts: Array<IRecordExpressionFields>, properties: HashTable<any>,
+    indexes?: Array<number>): boolean {
+    // A walk over some of the records keeps the runners of the others: the expressions are the kept ones.
+    const runners = !!indexes ? new Map<string, ExpressionRunner>(this.recordExpressionRunners) : new Map<string, ExpressionRunner>();
     const getRunner = (text: string): ExpressionRunner => {
       if (!text) return undefined;
       let runner = runners.get(text) || this.recordExpressionRunners.get(text);
@@ -1980,8 +2036,9 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       return runner.isAsync ? undefined : runner;
     };
     const changes: Array<{ index: number, record: any }> = [];
-    const count = this._dataList.loadedCount;
-    for (let index = 0; index < count; index++) {
+    const count = !!indexes ? indexes.length : this._dataList.loadedCount;
+    for (let i = 0; i < count; i++) {
+      const index = !!indexes ? indexes[i] : i;
       const record = this.getListRecordAt(index);
       if (!Helpers.isValueObject(record, true)) continue;
       const computed = this.computeRecordExpressionFields(index, record, parts, getRunner, properties);
@@ -3619,11 +3676,15 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   private setQuestionValueCore(newValue: any): void {
     const oldRecords = copyRecords(this.getStoredRecords());
+    if (!this.isAssigningOwnValue) {
+      this.outsideValueAssignmentCount++;
+    }
     const assignment = this.beginValueAssignment(newValue, oldRecords);
     super.setQuestionValue(newValue, false);
     this.onRecordsValueStored();
     this.endValueAssignment(assignment, oldRecords);
     if (!this.isAssigningOwnValue) {
+      this.markBuildStoreChanged();
       this.followRecordIndexEvent({ kind: "valueAssigned", oldRecords: asRecords(oldRecords), newRecords: asRecords(this.getStoredRecords()) });
     }
     this.onRecordsValueAssigned(oldRecords, this.clearingValueScope.isActive);
@@ -4003,6 +4064,32 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     } else {
       store();
     }
+  }
+  /* A build walks its objects' conditions before it stores what they wrote; the store's survey pass walks
+     them again. runBuildStore returns whether such a walk of all built objects ran inside the store
+     (onBuiltItemsWalked, per call: a build nested in that pass has its own); runConditionAfterBuild then
+     skips the run after the build, unless an expression may read element state: the keyed pass skips
+     such a condition (its names did not change), and the run after the build keeps what it computes. */
+  private buildStoreScope: ValueScope<{ isItemsWalked: boolean, isChanged: boolean }> = new ValueScope<{ isItemsWalked: boolean, isChanged: boolean }>();
+  protected runBuildStore(store: () => void): boolean {
+    const state = { isItemsWalked: false, isChanged: false };
+    this.buildStoreScope.run(state, store);
+    return state.isItemsWalked && !state.isChanged;
+  }
+  protected onBuiltItemsWalked(): void {
+    const state = this.buildStoreScope.value;
+    if (!!state) state.isItemsWalked = true;
+  }
+  /* A handler of the store's events assigned the value or made the question create an object: what the
+     objects compute in a walk inside that assignment is dropped with its writes, so no walk inside the
+     store counts any more and the run after the build stays. */
+  protected markBuildStoreChanged(): void {
+    const state = this.buildStoreScope.value;
+    if (!!state) state.isChanged = true;
+  }
+  protected runConditionAfterBuild(isItemsWalked: boolean, run: () => void): void {
+    if (isItemsWalked && !this.hasExpressionCallingElementReader()) return;
+    run();
   }
   protected runConditionCore(properties: HashTable<any>): void {
     super.runConditionCore(properties);
@@ -4822,8 +4909,25 @@ export abstract class QuestionRecordsValueGetterContext extends QuestionValueGet
       }
       return { isFound: false, value: undefined, context: this };
     }
+    if (this.isNameOutsideValue(params)) return { isFound: false, value: undefined };
     if (!params.createObjects && this.question.isEmpty()) return { isFound: params.path.length === 0, value: undefined };
     return super.getValue(params);
+  }
+  /* A survey name read inside a record ({x} in a panel's or a row's expression) is not found in the
+     record and passes this context on its way to the survey. The value is an array of records, where a
+     plain name finds nothing - an array answers "length" and its indexes only - so the read is not found
+     whether the question is empty or not, and isEmpty(), a walk of the first record's keys, is not asked.
+     The names QuestionValueGetterContext answers before the value ({self}, {panel.x}, a property) and a
+     value that is not an array go on as before. */
+  private isNameOutsideValue(params: IValueGetterContextGetValueParams): boolean {
+    const path = params.path;
+    if (params.createObjects || params.isProperty || path.length === 0) return false;
+    const name = path[0].name;
+    const lowName = name.toLowerCase();
+    const vars = settings.expressionVariables;
+    if (lowName === "length" || lowName === vars.self.toLowerCase() || lowName === vars.panel.toLowerCase() || /^\d+$/.test(name)) return false;
+    const val = this.question.value;
+    return val === null || typeof val !== "object" || Array.isArray(val);
   }
   public getFieldValueConverter(name: string): (val: any) => any {
     return getRecordFieldValueConverter(<QuestionRecordsModel>this.question, name);

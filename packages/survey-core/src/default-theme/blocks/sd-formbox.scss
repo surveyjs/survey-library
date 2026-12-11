@@ -193,6 +193,25 @@
     @include slider-thumb;
 }
 
+// The chevron of the dropdown ("icon-chevron", images-v2/chevrondown-24x24.svg) as a mask, so it takes the theme color.
+$datalist-chevron-uri: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.5275 10.5275L12.5275 14.5275C12.3775 14.6775 12.1875 14.7475 11.9975 14.7475C11.8075 14.7475 11.6175 14.6775 11.4675 14.5275L7.4675 10.5275C7.1775 10.2375 7.1775 9.7575 7.4675 9.4675C7.7575 9.1775 8.2375 9.1775 8.5275 9.4675L11.9975 12.9375L15.4675 9.4675C15.7575 9.1775 16.2375 9.1775 16.5275 9.4675C16.8175 9.7575 16.8175 10.2375 16.5275 10.5275Z'/%3E%3C/svg%3E");
+
+// A text input with a dataList: Chromium draws a black triangle that ignores the theme. Show the dropdown's chevron in
+// the dropdown's icon color instead; the browser still shows it only on hover and focus. Date and time inputs use this
+// pseudo-element for their calendar icon, so they are excluded. The size is x300 (24px), not the input line-height token
+// the dropdown chevron uses: that token is unitless in some theme adapters, and 1lh doesn't follow it here.
+.sd-formbox__input[list]:not([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"])::-webkit-calendar-picker-indicator {
+    color: transparent;
+    cursor: pointer;
+    width: var(--sjs2-size-x300);
+    height: var(--sjs2-size-x300);
+    margin: 0;
+    padding: 0;
+    background: var(--sjs2-color-component-action-neutral-tertiary-default-icon);
+    -webkit-mask: $datalist-chevron-uri center / var(--sjs2-size-x300) no-repeat;
+    mask: $datalist-chevron-uri center / var(--sjs2-size-x300) no-repeat;
+}
+
 // TODO: refactor
 .sd-formbox__input[type="time"]:not(.sd-formbox__input--value-changed),
 .sd-formbox__input[type="date"]:not(.sd-formbox__input--value-changed),

@@ -204,6 +204,9 @@ export class ChoiceItem extends ItemValue {
   }
   public setIsPanelShowing(val: boolean) {
     this.setPropertyValue("isPanelShowing", val);
+    // A choice without a created panel has never shown one (showing it reads the panel first), so there is
+    // nothing to hide: do not create a panel and its animation for every choice on each value change.
+    if (!val && !this.panelValue) return;
     this.renderedIsPanelShowing = val;
   }
   public get isPanelShowing(): boolean {

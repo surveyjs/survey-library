@@ -30,18 +30,28 @@ export interface IRecordCleanupRunnerOwner {
   getRecordAnswerPath(q: Question): Array<string>;
 }
 
+// The questions whose answers a temporary object's clean-up of a template question writes: the question and the questions in its choices.
+function getRecordCleanupQuestions(template: Question): Array<Question> {
+  return template.isDescendantOf("selectbase") ? template.getNestedQuestions(false, true, true) : [template];
+}
 /* The paths in the record a temporary object's clean-up of a template question writes: its answer and comment, and
    the answers of the questions in its choices. path: the question's answer path (getRecordAnswerPath); a choice's
    question stores its answer next to it, its panel never nests. */
 function getRecordCleanupPaths(template: Question, path: Array<string>): Array<Array<string>> {
   const res: Array<Array<string>> = [];
   const parent = path.slice(0, path.length - 1);
-  const questions = template.isDescendantOf("selectbase") ? template.getNestedQuestions(false, true, true) : [template];
-  questions.forEach((q: Question): void => {
+  getRecordCleanupQuestions(template).forEach((q: Question): void => {
     const name = q === template ? path[path.length - 1] : q.getValueName();
     res.push(parent.concat(name), parent.concat(Helpers.getCommentKey(name)));
   });
   return res;
+}
+/* A question only an object can judge needs one for a record only when the record holds one of its
+   answers (getRecordCleanupPaths), or when the object computes a value for it (defaultValueExpression):
+   an object built for a record without them has nothing of it to clear and writes nothing to it. */
+function isRecordCleanupObjectNeeded(template: Question, path: Array<string>, record: any): boolean {
+  if (getRecordCleanupQuestions(template).some((q: Question): boolean => !!q.defaultValueExpression)) return true;
+  return getRecordCleanupPaths(template, path).some((p: Array<string>): boolean => !Helpers.isValueEmpty(getValueByPath(record, p)));
 }
 /* The completion clean-up of a template question that only an object of the record can run: the
    choices of a select question differ by record - choicesVisibleIf, choicesEnableIf, a choice with its
@@ -104,8 +114,9 @@ export class RecordCleanupRunner {
      (container) runs it (clean): what its questions' own clearValueIfInvisibleCore adds to the invisible
      answers the value-only pass has cleared. A question whose clean-up does not depend on the record is
      judged over its stored answer (Question.getAnswerCleanupAtComplete). A temporary object is built
-     only for a record with a question it cannot judge that way (isRecordCleanupByObject, or an answer
-     only a built question can tell), and only the answers of those questions are taken from it
+     only for a record with a question it cannot judge that way (isRecordCleanupByObject, when the
+     record holds an answer of it - isRecordCleanupObjectNeeded -, or an answer only a built question
+     can tell), and only the answers of those questions are taken from it
      (getRecordCleanupPaths). The record keeps what an object adds by being built and not by its
      clean-up - its computed values and the keys no question stores: a record without an object is
      not built at completion, while the unpaged question has built each one on load. Paging leaves
@@ -122,7 +133,7 @@ export class RecordCleanupRunner {
       this.cleanRecordsWithoutObjects((index: number, record: any): any => {
         // The objects on an answer's path are copied before a change (deleteRecordValueByPath, setValueByPath).
         const res = Object.assign({}, record);
-        const objectQuestions = [].concat(byObject);
+        const objectQuestions = byObject.filter((q: Question): boolean => isRecordCleanupObjectNeeded(q, paths.get(q), record));
         questions.forEach((q: Question): void => {
           if (byObject.indexOf(q) > -1) return;
           const path = paths.get(q);

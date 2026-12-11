@@ -4291,6 +4291,37 @@ describe("baseselect", () => {
     q1.clickItemHandler(item2, false);
     expect(item1.isPanelShowing, "item1: isPanelShowing false #5").toBe(false);
   });
+  test.each(["checkbox", "radiogroup"])("%s: a value change does not create panels for choices without elements", (type) => {
+    const survey = new SurveyModel({
+      elements: [{ type, name: "q1", choices: ["a", { value: "b", elements: [{ type: "text", name: "q1_b" }] }, "c"] }]
+    });
+    const q1 = <QuestionSelectBase>survey.getQuestionByName("q1");
+    const [a, b, c] = q1.choices;
+    const toValue = (val: string) => type === "checkbox" ? [val] : val;
+    q1.value = toValue("a");
+    q1.value = toValue("c");
+    expect(a.isPanelCreated, "a: no panel").toBe(false);
+    expect(c.isPanelCreated, "c: no panel").toBe(false);
+    expect(a.isPanelShowing, "a: isPanelShowing").toBe(false);
+    expect(a.renderedIsPanelShowing, "a: renderedIsPanelShowing").toBeFalsy();
+    expect(q1.getPanels().map(p => p.elements.map(el => el.name).join(",")), "only the panel with elements").toEqual(["q1_b"]);
+
+    q1.value = toValue("b");
+    expect(b.isPanelShowing, "b: shows its panel").toBe(true);
+    expect(b.renderedIsPanelShowing, "b: renders its panel").toBe(true);
+    q1.value = toValue("a");
+    expect(b.isPanelShowing, "b: hides its panel").toBe(false);
+    expect(b.renderedIsPanelShowing, "b: no longer renders its panel").toBe(false);
+    expect(a.isPanelCreated, "a: still no panel").toBe(false);
+
+    a.panel.addNewQuestion("text", "q1_a");
+    q1.value = toValue("c");
+    q1.value = toValue("a");
+    expect(a.isPanelShowing, "a: shows the elements added later").toBe(true);
+    expect(a.renderedIsPanelShowing, "a: renders the elements added later").toBe(true);
+    expect(a.panel.survey, "a: the panel is linked to the survey").toBe(survey);
+    expect((<any>a.panel.elements[0]).parentQuestion, "a: the inner question's parent question").toBe(q1);
+  });
 
   test("choice item elements & getAllQuestions, Issue#10384", () => {
     const survey = new SurveyModel({

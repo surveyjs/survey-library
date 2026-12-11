@@ -96,6 +96,9 @@ export class MatrixDropdownRowModel extends MatrixDropdownRowModelBase {
   public get rowName(): string {
     return this.name;
   }
+  public get isNameFixed(): boolean {
+    return true;
+  }
   public get rowTitle(): any {
     return this.text;
   }

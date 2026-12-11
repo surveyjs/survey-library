@@ -1553,6 +1553,60 @@ describe("the completion clean-up of the records without a panel builds a panel 
     expect(survey.data.m.map((record: any) => record.a), "#3").toEqual([undefined, 1, undefined, 1, undefined, 1]);
     expect(survey.data.m.map((record: any) => record.d), "#4: each temporary row reads its own record").toEqual(["d0", "d1", "d2", "d3", "d4", "d5"]);
   });
+  describe("a select whose choices differ by record forces a temporary panel only for a record that holds its answer", () => {
+    const template = [{ type: "text", name: "key" },
+      { type: "dropdown", name: "sel", choices: [{ value: "a", visibleIf: "{panel.key} <> 'x'" }, "b"] },
+      { type: "checkbox", name: "multi", choices: [{ value: "a", visibleIf: "{panel.key} <> 'x'" }, "b"] }];
+    // Records 0 and 1 get a panel (page 0); 2-5 hold the key only, except record 4, which holds answers its choices hide.
+    const data = (): Array<any> => records(6, (i: number): any => i < 2 ? { key: "k" + i, sel: "a", multi: ["a", "b"] } :
+      (i === 4 ? { key: "x", sel: "a", multi: ["a", "b"] } : { key: "k" + i }));
+    const expected = records(6, (i: number): any => i < 2 ? { key: "k" + i, sel: "a", multi: ["a", "b"] } :
+      (i === 4 ? { key: "x", multi: ["b"] } : { key: "k" + i }));
+    const complete = (surveyJson: any, panelJson: any): { data: any, temporary: number, created: number, added: number } => {
+      const survey = new SurveyModel(Object.assign({ elements: [Object.assign({ type: "paneldynamic", name: "pd", templateElements: template }, panelJson)] }, surveyJson));
+      survey.data = { pd: data() };
+      (<QuestionPanelDynamicModel>survey.getQuestionByName("pd")).panels;
+      let created = 0;
+      let added = 0;
+      survey.onQuestionCreated.add((): void => { created++; });
+      survey.onDynamicPanelAdded.add((): void => { added++; });
+      const temporary = vi.spyOn(<any>QuestionPanelDynamicModel.prototype, "createRecordCleanupObject");
+      survey.completeLastPage();
+      const res = { data: survey.data.pd, temporary: temporary.mock.calls.length, created: created, added: added };
+      temporary.mockRestore();
+      return res;
+    };
+    ["onComplete", "none"].forEach((mode: string): void => {
+      test("clearInvisibleValues " + mode + ": one temporary panel, for the record with answers", () => {
+        const paged = complete({ clearInvisibleValues: mode }, { pageSize: 2 });
+        expect(paged.data, "#1: paged").toEqual(expected);
+        /* Under none an unpaged panel keeps an answer its choices already hid when the data was loaded; the
+           temporary panel clears it, as a built panel clears an answer its choices hide later. */
+        if (mode !== "none") expect(complete({ clearInvisibleValues: mode }, {}).data, "#2: unpaged").toEqual(expected);
+        expect(paged.temporary, "#3: record 4 only, not the three records that hold the key only").toBe(1);
+        expect(paged.created, "#4: onQuestionCreated, the questions of the one temporary panel").toBe(template.length);
+        expect(paged.added, "#5: no add event").toBe(0);
+      });
+    });
+    test("a select with defaultValueExpression still gets a temporary panel in every record: the computed value is stored", () => {
+      const withDefault = [{ type: "text", name: "key" },
+        { type: "dropdown", name: "sel", choices: [{ value: "a", visibleIf: "{panel.key} <> 'x'" }, "b"], defaultValueExpression: "iif({panel.key} = 'x', 'b', 'a')" }];
+      const run = (panelJson: any): { data: any, temporary: number } => {
+        const survey = new SurveyModel({ elements: [Object.assign({ type: "paneldynamic", name: "pd", templateElements: withDefault }, panelJson)] });
+        survey.data = { pd: records(6, (i: number): any => ({ key: i === 4 ? "x" : "k" + i })) };
+        (<QuestionPanelDynamicModel>survey.getQuestionByName("pd")).panels;
+        const temporary = vi.spyOn(<any>QuestionPanelDynamicModel.prototype, "createRecordCleanupObject");
+        survey.completeLastPage();
+        const res = { data: survey.data.pd, temporary: temporary.mock.calls.length };
+        temporary.mockRestore();
+        return res;
+      };
+      const paged = run({ pageSize: 2 });
+      expect(paged.data, "#1: paged equals unpaged").toEqual(run({}).data);
+      expect(paged.data, "#2").toEqual(records(6, (i: number): any => ({ key: i === 4 ? "x" : "k" + i, sel: i === 4 ? "b" : "a" })));
+      expect(paged.temporary, "#3: every record without a panel").toBe(4);
+    });
+  });
 });
 
 describe("a record read as a value builds no page of a question bound to the same value", () => {

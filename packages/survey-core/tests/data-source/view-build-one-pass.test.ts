@@ -274,11 +274,13 @@ describe("view build runs one pass", () => {
     expect(updates, "the computed values go with the record's next update").toEqual([]);
   });
 
-  test("a template setValueExpression run for data loaded before a filtered build: one write for the walk", () => {
+  test("a template setValueIf does not run for records loaded before a filtered build: the build is one pass", () => {
+    // The condition runs on a change of what it reads. The nested matrix builds its rows on the panel's first
+    // render inside the build, and that write changes nothing setValueIf reads.
     const extra = [{ type: "text", name: "y", setValueIf: "{panel.on} = true", setValueExpression: "{panel.k} + '!'" }];
     const { survey, passes } = enter({ view: "filter", order: "data", extra });
-    expect(passes, "the build and the walk's one write").toBe(2);
-    expect(survey.data.items.map((r: any) => r.y)).toEqual(["r0!", "r1!", "r2!", undefined, undefined]);
+    expect(passes, "the build's one write").toBe(1);
+    expect(survey.data.items.map((r: any) => r.y)).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
   test("survey.setValue from a handler during a view build is lost, as during the build without a view", () => {

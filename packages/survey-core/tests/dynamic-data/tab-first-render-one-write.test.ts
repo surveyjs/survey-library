@@ -174,7 +174,8 @@ describe("a tab's first render writes its nested values in one write", () => {
     const survey = createSurvey();
     const q = enterPage(survey);
     survey.onMatrixRowAdded.add(() => {});
-    expect(countPasses(survey, () => select(q, 1)), "onMatrixRowAdded").toBe(2);
+    // The tab's nested matrix builds its rows on this render: the handler runs for each of them.
+    expect(countPasses(survey, () => select(q, 1)), "onMatrixRowAdded").toBe(4);
   });
 
   test("a throw during the first render keeps what was written and leaves the question usable", () => {

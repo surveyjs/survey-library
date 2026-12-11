@@ -689,6 +689,58 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, qRoot, "question-text-range.png");
     });
 
+    const dataListJson = {
+      width: "900px",
+      elements: [
+        { type: "text", name: "country", title: "Country", dataList: ["Argentina", "Australia", "Austria"] }
+      ]
+    };
+
+    // Chromium draws the dataList arrow (::-webkit-calendar-picker-indicator) only on hover and focus.
+    // The browser's suggestion popup is not part of a page screenshot, so it is never opened here.
+    test("Text question with dataList: arrow states", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, dataListJson);
+      const qRoot = page.locator(".sd-question");
+      const input = page.locator(".sd-question input[list]");
+
+      await resetFocusToBody(page);
+      await page.mouse.move(0, 0);
+      await compareScreenshot(page, qRoot, "question-text-datalist-idle.png");
+
+      await input.hover();
+      await compareScreenshot(page, qRoot, "question-text-datalist-hover.png");
+
+      await input.click();
+      await page.mouse.move(0, 0);
+      await compareScreenshot(page, qRoot, "question-text-datalist-focus.png");
+    });
+
+    test("Text question with dataList: dark theme", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, dataListJson);
+      await page.evaluate(() => {
+        (window as any).survey.applyTheme((window as any).SurveyTheme.DefaultDark);
+      });
+      const qRoot = page.locator(".sd-question");
+      await page.locator(".sd-question input[list]").click();
+      await page.mouse.move(0, 0);
+      await compareScreenshot(page, qRoot, "question-text-datalist-focus-dark.png");
+    });
+
+    test("Text question with dataList: date input keeps its calendar icon", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, {
+        width: "900px",
+        elements: [
+          { type: "text", name: "d", inputType: "date", dataList: ["2024-01-01"] }
+        ]
+      });
+      const qRoot = page.locator(".sd-question");
+      await page.locator(".sd-question input[list]").hover();
+      await compareScreenshot(page, qRoot, "question-text-datalist-date.png");
+    });
+
     test("Remaining character counter", async ({ page }) => {
       await page.setViewportSize({ width: 1920, height: 1080 });
       await initSurvey(page, framework, {

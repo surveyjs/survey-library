@@ -709,8 +709,8 @@ describe("forEachNestedElement(): the instances every container yields", () => {
       "choicePanel panel(cbShown) undefined root visible", "choicePanel panel(cbHidden) undefined root hidden",
       "choicePanel panel() undefined root hidden", "choicePanel panel() undefined root hidden"
     ]);
-    expect(yielded(get("rg"), "none"), "showing a choice reads its panel, which creates it").toEqual([
-      "choicePanel panel(rgInner) undefined root visible", "choicePanel panel() undefined root hidden"
+    expect(yielded(get("rg"), "none"), "a value set does not create a panel for a choice without elements").toEqual([
+      "choicePanel panel(rgInner) undefined root visible"
     ]);
     expect(yielded(get("root"), "all"), "a question without nested instances yields nothing").toEqual([]);
   });

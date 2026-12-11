@@ -1,4 +1,4 @@
-import { Helpers, Question, QuestionMatrixDynamicModel, SurveyModel } from "survey-core";
+import { Helpers, Question, QuestionCompositeModel, QuestionMatrixDynamicModel, SurveyModel } from "survey-core";
 import { getContainerQuestions, getValueAt, setValueAt } from "./container-values";
 
 // Pads a matrixdynamic value with empty row objects up to the question's rowCount.
@@ -19,7 +19,7 @@ import { getContainerQuestions, getValueAt, setValueAt } from "./container-value
 // where they sit - see padContainerRows.
 export function normalizeOutgoingValue(survey: SurveyModel, name: string, value: any): any {
   const question = survey.getQuestionByValueName(name);
-  if (!question) return padContainerRows(survey, name, value);
+  if (!question) return survey.isDataScopeKey(name) ? padContainerRows(survey, name, value) : value;
   if (question.getType() === "matrixdynamic") return padRows(question as QuestionMatrixDynamicModel, value);
   return padNestedRows(question, value);
 }
@@ -30,7 +30,7 @@ function isMatrixDynamic(question: Question): boolean {
 // Only a composite is walked one level in inside a container: getNestedQuestions of a matrix builds its rows, and
 // no other value holds a matrixdynamic under a key.
 function isComposite(question: Question): boolean {
-  return !!(question as any).contentPanel;
+  return question instanceof QuestionCompositeModel;
 }
 function holdsRows(question: Question): boolean {
   return isMatrixDynamic(question) || isComposite(question);
@@ -134,6 +134,7 @@ function setNestedRows(value: any, path: Array<string>, matrix: QuestionMatrixDy
 export function syncMatrixRowCount(survey: SurveyModel, name: string, value: any): void {
   const question = survey.getQuestionByValueName(name);
   if (!question) {
+    if (!survey.isDataScopeKey(name)) return;
     // A container key: the same, for each matrix and composite inside its object.
     getContainerQuestions(survey, name, holdsRows).forEach((item) => {
       if (isMatrixDynamic(item.question)) {

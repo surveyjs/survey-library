@@ -7664,8 +7664,15 @@ export class SurveyModel extends SurveyElementCore
   public getQuestionsSharingValue(question: Question): Array<Question> {
     return this.rootDataScope.getQuestionsSharingValue(question);
   }
-  private isDataScopeKey(key: string): boolean {
+  // Whether the key of survey.data holds a nesting container's object: the values of the questions inside the
+  // container live in it. A question outside the container may have the same value name.
+  public isDataScopeKey(key: string): boolean {
     return this.rootDataScope.isScopeKey(key);
+  }
+  // The questions inside the object under a container key, with the keys from that object down to each value.
+  // filter: asked before a question's data path is built.
+  public getDataKeyQuestions(key: string, filter?: (question: Question) => boolean): Array<{ question: Question, path: Array<string> }> {
+    return this.rootDataScope.getKeyQuestions(key, filter);
   }
   public getQuestionByVariable(name: string, context?: Base): IExpressionVariableInfo {
     return getQuestionByVariable(this, name, context);

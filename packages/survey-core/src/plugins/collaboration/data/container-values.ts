@@ -1,4 +1,4 @@
-import { Question, SurveyModel } from "survey-core";
+import { isPlainObject, Question, SurveyModel } from "survey-core";
 
 // In a nesting mode a container's key is a key of survey.data that no question owns: the questions inside the
 // container keep their values in its object (dataNesting, a panel or page valueName). The wire carries that object
@@ -11,35 +11,27 @@ export interface IContainerQuestion {
   path: Array<string>;
 }
 
-function getRootScopes(survey: SurveyModel, key: string): Array<any> {
-  if (!key || !survey.isDataScopeUsed()) return [];
-  return survey.getRootDataScope().getRootScopes(key);
-}
-
-// The questions whose values live inside the object under a container key, nested containers included. Two
-// containers on one key share the object, so both are walked. In the page modes a container is a whole page and
-// this runs per keystroke: filter is asked first, and the data path is built only for the questions it keeps.
+// The questions whose values live inside the object under a container key, nested containers included. filter is
+// asked first: in the page modes a container is a whole page and this runs per keystroke.
 export function getContainerQuestions(survey: SurveyModel, key: string, filter?: (question: Question) => boolean): Array<IContainerQuestion> {
-  const res: Array<IContainerQuestion> = [];
-  const seen = new Set<Question>();
-  getRootScopes(survey, key).forEach((scope) => scope.forEachQuestion((question: Question) => {
-    if (seen.has(question) || (!!filter && !filter(question))) return;
-    seen.add(question);
-    const path = question.getDataPath();
-    if (path.length > 1 && path[0] === key) res.push({ question, path: path.slice(1) });
-  }));
-  return res;
+  return survey.getDataKeyQuestions(key, filter);
 }
 
 // Whether a question's value lives inside the object under a container key.
 export function isInContainer(survey: SurveyModel, key: string, question: Question): boolean {
-  return getRootScopes(survey, key).some((scope) => scope.containsQuestion(question));
+  return survey.getDataKeyQuestions(key, (item: Question) => item === question).length > 0;
 }
 
-export function isPlainObject(value: any): boolean {
-  return !!value && typeof value === "object" && !Array.isArray(value);
+// The key a question's value travels under, and the keys from the value under it down to the question's own value.
+// Data path element 0 is the wire key: inside a nesting container it is the container's key, otherwise the
+// question's value name, and the path is [].
+export function getWireKeyAndPath(question: Question): { key: string, path: Array<string> } {
+  const dataPath = question.getDataPath();
+  if (dataPath.length > 1) return { key: dataPath[0], path: dataPath.slice(1) };
+  return { key: question.getValueName(), path: [] };
 }
 
+// Core's getValueByPath (nested-data/data-object-utils.ts) is not exported from "survey-core": this is its copy.
 export function getValueAt(value: any, path: Array<string>): any {
   let res = value;
   for (let i = 0; i < path.length; i++) {

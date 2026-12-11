@@ -1,9 +1,9 @@
-import { EventBase, Question, QuestionMatrixDynamicModel, settings, SurveyModel } from "survey-core";
+import { EventBase, isPlainObject, Question, QuestionMatrixDynamicModel, settings, SurveyModel } from "survey-core";
 import { IInitMessage, IValueMessage } from "../collab-messages";
 import { decodeSurveyName, decodeValueKey, encodeValueKey, IDecodedKey } from "./value-record";
 import { normalizeOutgoingValue, syncMatrixRowCount, withNestedMatrixRows } from "./value-normalize";
 import { commitFocusedEditor, ICommittedEditor, writeEditorText } from "./editor-commit";
-import { getValueAt, isInContainer, isPlainObject } from "./container-values";
+import { getValueAt, getWireKeyAndPath, isInContainer } from "./container-values";
 
 // Answer synchronisation: local edits out, peer edits in.
 //
@@ -37,14 +37,12 @@ export class ValueSyncController {
       const owner = matrix.rootParentQuestion;
       // Inside a nesting container the owner's value is a key of the container's object, and the container's key is
       // what travels.
-      const ownerPath = owner.getDataPath();
-      if (ownerPath.length > 1) {
-        const key = ownerPath[0];
-        if (!isInContainer(this.survey, key, owner)) return;
-        this.emitName(key, withNestedMatrixRows(this.survey.getValue(key), matrix as QuestionMatrixDynamicModel, ownerPath.slice(1)));
+      const { key: name, path: ownerPath } = getWireKeyAndPath(owner);
+      if (ownerPath.length > 0) {
+        if (!isInContainer(this.survey, name, owner)) return;
+        this.emitName(name, withNestedMatrixRows(this.survey.getValue(name), matrix as QuestionMatrixDynamicModel, ownerPath));
         return;
       }
-      const name = owner.getValueName();
       // Silence rather than a phantom key: a container that does not reach survey.data
       // under this name (a single-question custom type nests its content WITHOUT a
       // parentQuestion, so the climb stops short) would otherwise put a key nobody can

@@ -321,16 +321,13 @@ export function getSurveyNames(survey: any): Array<string> {
 
 // The context the runtime evaluates the owner's expressions in: a question inside a nesting container reads
 // {street} from the container's object. It has no getObj, so a run here adds no property dependency to the owner.
+// Every other member, present or added later, comes from the owner's context through the prototype. The runtime
+// treats an undefined getObj as a missing one.
 function getTraceContext(survey: any, owner: any): any {
   const context: any = !!survey && !!owner && typeof owner.getValueGetterContext === "function"
     ? owner.getValueGetterContext() : undefined;
   if (!context) return new VariableGetterContext(!!survey ? survey.getFilteredValues() : {});
-  return {
-    getValue: (params: any): any => context.getValue(params),
-    getRootObj: !!context.getRootObj ? (): any => context.getRootObj() : undefined,
-    getContextKeys: !!context.getContextKeys ? (keys: any): any => context.getContextKeys(keys) : undefined,
-    getFieldValueConverter: !!context.getFieldValueConverter ? (name: string): any => context.getFieldValueConverter(name) : undefined,
-  };
+  return Object.assign(Object.create(context), { getObj: undefined });
 }
 
 export function getExpressionTrace(owner: any, expression: string): ISurveyTestExpressionTrace {

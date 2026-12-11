@@ -1,7 +1,7 @@
-import { EventBase, Helpers, Question, SurveyModel } from "survey-core";
+import { EventBase, Helpers, isPlainObject, Question, SurveyModel } from "survey-core";
 import { IPresencePeer } from "../presence/presence-envelope";
 import { decodeValueKey } from "../data/value-record";
-import { getContainerQuestions, getValueAt, isPlainObject } from "../data/container-values";
+import { getContainerQuestions, getValueAt } from "../data/container-values";
 import { describeValue, hasSameContent, IHistoryEntry } from "./history-entry";
 
 export interface IHistoryOptions {
@@ -61,7 +61,8 @@ export class HistoryController {
     if (this.disposed || typeof key !== "string") return;
     const decoded = decodeValueKey(key);
     const question = this.survey.getQuestionByValueName(decoded.name);
-    const changed = !question && !decoded.isComment ? this.getChangedContainerQuestions(decoded.name, value, oldValue) : [];
+    const isContainerKey = !question && !decoded.isComment && this.survey.isDataScopeKey(decoded.name);
+    const changed = isContainerKey ? this.getChangedContainerQuestions(decoded.name, value, oldValue) : [];
     if (changed.length > 0) {
       changed.forEach((item) => this.add(author, item.question, this.survey.getElementNamePath(item.question),
         item.isComment, describeValue(item.question, item.value, item.isComment)));

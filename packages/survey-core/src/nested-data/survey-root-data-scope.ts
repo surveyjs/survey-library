@@ -204,6 +204,22 @@ export class SurveyRootDataScope extends DataKeysScope implements IRootDataScope
   public isScopeKey(key: string): boolean {
     return this.getRootScopes(key).length > 0;
   }
+  // The questions whose values live inside the object under a container key, nested containers included, with the
+  // keys from that object down to each value: ["street"], ["inner", "street"]. Two containers on one key share the
+  // object, so both are walked. In the page modes a container is a whole page: filter is asked first, and the data
+  // path is built only for the questions it keeps.
+  public getKeyQuestions(key: string, filter?: (question: Question) => boolean): Array<{ question: Question, path: Array<string> }> {
+    const res: Array<{ question: Question, path: Array<string> }> = [];
+    if (!key || !this.isUsedValue) return res;
+    const seen = new Set<Question>();
+    this.getRootScopes(key).forEach(scope => scope.forEachQuestion((question: Question) => {
+      if (seen.has(question) || (!!filter && !filter(question))) return;
+      seen.add(question);
+      const path = question.getDataPath();
+      if (path.length > 1 && path[0] === key) res.push({ question, path: path.slice(1) });
+    }));
+    return res;
+  }
   // The scopes whose object is at the data path: [] gives the survey, ["page1", "address"] the containers with the
   // key "address" inside the root containers with the key "page1" (each may be more than one).
   public getScopesByPath(path: Array<string>): Array<IDataScope> {

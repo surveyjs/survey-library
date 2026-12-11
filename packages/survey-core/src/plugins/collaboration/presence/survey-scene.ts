@@ -2,7 +2,7 @@ import { DomDocumentHelper, SurveyModel } from "survey-core";
 import { IPresencePeer } from "./presence-envelope";
 import { IDecoration, IPeerColors, IPresenceCursorSample, IPresenceScene } from "./presence-scene";
 import { IPresenceState, PRESENCE_SELECTORS } from "./presence-state";
-import { findQuestionOfNode } from "../data/editor-commit";
+import { findQuestionOfNode } from "../question-node";
 
 // The form's half of the presence seam: which node a peer focus points at, and
 // where their cursor is.

@@ -94,14 +94,15 @@ export class SurveyAIPlugin implements ISurveyAIPlugin, IAIRequestHost {
         signal.removeEventListener("abort", onAbort);
         action();
       };
-      const fail = (e: any): void => settle(() => reject(e instanceof Error ? e : new Error(String(e))));
+      const fail = (e: any): void => settle(() => reject(e instanceof Error ? e : new Error(readErrorText(e))));
       signal.addEventListener("abort", onAbort);
       const options: AIPromptEvent = {
         prompt: prompt, contextType: request.contextType, request: request, signal: signal,
         callback: (answer: AIPromptCallbackAnswer): void => {
           if (!answer || typeof answer !== "object") {
             fail("The application's model gave no answer.");
-          } else if ((<any>answer).error !== undefined) {
+          } else if (!!(<any>answer).error) {
+            // an endpoint's envelope passed through as is ({ toolCalls, error: null }) is an answer
             fail((<any>answer).error);
           } else {
             settle(() => resolve(readPromptAnswer(<any>answer)));
@@ -137,6 +138,12 @@ function readArgs(args: any): any {
   } catch{
     return undefined;
   }
+}
+// the text the user sees for an error the application gave: a text, an Error or a { message }
+function readErrorText(error: any): string {
+  if (typeof error === "string" && !!error) return error;
+  if (!!error && typeof error === "object" && typeof error.message === "string" && !!error.message) return error.message;
+  return "The application's model failed.";
 }
 function createAbortError(): Error {
   return Object.assign(new Error("The request was stopped."), { name: "AbortError" });

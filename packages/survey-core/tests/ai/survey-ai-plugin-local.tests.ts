@@ -149,6 +149,15 @@ describe("SurveyAIPlugin with prompts: the prompt is built here and goes to onPr
       .toEqual(["Grown-ups", [{ field: "age", operator: "greater", value: 18 }]]);
     dialog.dispose();
   });
+  test("an answer passed through with error null or empty is an answer; an error object gives its message", async () => {
+    const answer = (error: any) => localFilter(o => o.callback(<any>{ toolCalls: [propose("p1", "{age} > 18", "Adults")], error: error })).q;
+    expect(await ask(answer(null), "adults"), "#1").toEqual(adults);
+    expect(await ask(answer(""), "adults"), "#2").toEqual(adults);
+    const { q } = localFilter(o => o.callback(<any>{ error: { message: "Quota exceeded." } }));
+    expect(await ask(q, "adults"), "#3").toEqual({ status: "error", error: "Quota exceeded." });
+    const { q: q2 } = localFilter(o => o.callback(<any>{ error: {} }));
+    expect(await ask(q2, "adults"), "#4").toEqual({ status: "error", error: "The application's model failed." });
+  });
   test("bundles with a mistake: the plugin throws at once and does not take the survey", () => {
     const q = createFilter();
     expect(() => new SurveyAIPlugin(<SurveyModel>q.survey, { prompts: [surveyCorePrompts, surveyCorePrompts] }), "#1")

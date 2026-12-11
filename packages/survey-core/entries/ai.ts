@@ -15,6 +15,8 @@ export type { IAIToolExecutor, IAIAgentLoopOptions, AIRequestOutcome } from "../
 export { SurveyAIPlugin } from "../src/plugins/ai/survey-ai-plugin";
 export type { ISurveyAIPluginOptions } from "../src/plugins/ai/survey-ai-plugin";
 export type { AIRequestSendingEvent, AIPromptEvent, AIPromptCallbackAnswer, IAIRequestHost } from "../src/plugins/ai/ai-events";
+// onPrompt as a promise: Survey Creator's AI plugin raises its own onPrompt with it
+export { AIPromptEventBase } from "../src/plugins/ai/ai-prompt-event";
 // A Filter Control's part of the protocol (Survey Creator's AI plugin writes a preset's filter with it)
 export {
   buildFilterProtocolContext, FilterAIToolExecutor, toFilterAIResult, filterProposeToolName, FilterAIProtocolRequest,

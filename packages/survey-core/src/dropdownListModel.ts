@@ -23,6 +23,27 @@ import { classesToSelector } from "./utils/dom-utils";
 import { doKey2ClickBlur, doKey2ClickUp } from "./utils/key2click";
 import { Scope, ValueScope } from "./utils/scope";
 
+// The popup list draws the question's rendered choices, the same array a radio or checkbox
+// group draws. A drag reorders that array, so these rows move with it. A filter or a lazy
+// page keeps the list's own item set.
+export function getQuestionChoiceActions(list: ListModel<ItemValue>, getQuestionChoices: () => Array<ItemValue>, fallback: () => Array<ItemValue>): Array<ItemValue> {
+  if (!getQuestionChoices || list.filterString || list.disableSearch) return fallback();
+  const choices = getQuestionChoices();
+  if (!choices) return fallback();
+  return choices.filter(item => item.visible !== false);
+}
+
+class DropdownChoiceListModel extends ListModel<ItemValue> {
+  private getQuestionChoices: () => Array<ItemValue>;
+  // Set after super(): the base constructor reads the rows before this field exists.
+  public setQuestionChoices(getQuestionChoices: () => Array<ItemValue>): void {
+    this.getQuestionChoices = getQuestionChoices;
+  }
+  protected getRenderedActions(): Array<ItemValue> {
+    return getQuestionChoiceActions(this, this.getQuestionChoices, () => super.getRenderedActions());
+  }
+}
+
 export class DropdownListModel extends Base {
   readonly minPageSize = 25;
   readonly loadingItemHeight = 40;
@@ -89,10 +110,25 @@ export class DropdownListModel extends Base {
     this.itemsSettings.items = [];
   }
   private setItems(items: Array<any>, totalCount: number) {
+    const append = this.itemsSettings.items.length > 0;
     this.itemsSettings.items = [].concat(this.itemsSettings.items, items);
     this.itemsSettings.totalCount = totalCount;
     this.listModel.isAllDataLoaded = this.choicesLazyLoadEnabled && this.itemsSettings.items.length == this.itemsSettings.totalCount;
-    this.question.choices = this.itemsSettings.items;
+    this.applyLoadedChoices(items, append);
+  }
+  // A later page is appended. Assigning the whole list would build new choice items for the rows
+  // already on screen. The list keys those rows by the choice item, and the loading row keeps its
+  // key, so the new page is inserted above it and the scroll position jumps to keep it in view.
+  private applyLoadedChoices(items: Array<any>, append: boolean): void {
+    const question = <QuestionSelectBase>this.question;
+    if (!append) {
+      question.choices = this.itemsSettings.items;
+      return;
+    }
+    const itemType = (<any>question).getItemValueType();
+    const loaded = items.map(item => item instanceof ItemValue ? item : Base.createItemValue(item, itemType));
+    if (loaded.length === 0) return;
+    question.choices.splice(question.choices.length, 0, ...loaded);
   }
   private _loadQuestionChoices(callbackAfterItemsLoaded?: () => void) {
     const _filterString = this.filterString;
@@ -291,6 +327,15 @@ export class DropdownListModel extends Base {
     this.resetKeyboardPreviewState();
   }
 
+  // Same rows a radio or checkbox group renders. A custom choice the respondent is typing
+  // is not one of them, so it stays at the end of the list.
+  protected getRenderedQuestionChoices(): Array<ItemValue> {
+    const choices = (this.question as QuestionSelectBase).renderedChoices;
+    if (this.allowCustomChoices && this.customItemValue.visible && choices.indexOf(this.customItemValue) < 0) {
+      return choices.concat(this.customItemValue);
+    }
+    return choices;
+  }
   protected getAvailableItems(): Array<ItemValue> {
     if (this.allowCustomChoices) {
       return [].concat(this.question.visibleChoices, [this.customItemValue]);
@@ -324,7 +369,8 @@ export class DropdownListModel extends Base {
       locOwner: this.question,
       elementId: this.listElementId
     };
-    const res = new ListModel<ItemValue>(listOptions as any);
+    const res = new DropdownChoiceListModel(listOptions);
+    res.setQuestionChoices(() => this.getRenderedQuestionChoices());
     this.setOnTextSearchCallbackForListModel(res);
     res.renderElements = false;
     res.forceShowFilter = this.question.choicesLazyLoadEnabled || this.question.allowCustomChoices;

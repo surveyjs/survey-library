@@ -69,7 +69,7 @@
         v-for="item in model.renderedActions"
         :item="item"
         :model="model"
-        :key="item.id"
+        :key="item.uniqueId"
       >
       </SvComponent>
     </ul>

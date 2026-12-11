@@ -4,7 +4,7 @@ import { buildFilterAIContext, FilterAIFeature } from "../../src/filter/filter-a
 import {
   buildFilterProtocolContext, FilterAIToolExecutor, filterProposeToolName, toFilterAIResult
 } from "../../src/filter/filter-ai-protocol";
-import { AIToolResult, AIValidationResult } from "../../src/ai/protocol/types";
+import { AIToolResult, AIValidationResult } from "../../src/plugins/ai/protocol/types";
 
 // What a Filter Control sends to an AI server and how it takes the server's answer: the "filter" context, the
 // propose_filter tool checked as the deprecated path checks an answer, and the result the dialogs show.

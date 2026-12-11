@@ -7,9 +7,16 @@ export function isAIAbortError(e: any): boolean {
   return !!e && (e.name === "AbortError" || e.code === 20);
 }
 
+// The transport of the agent loop's steps: AIStepClient asks an AI server, AILocalStepClient (service/) runs the
+// step in the browser. Both report the events of the server's stream (PROTOCOL.md, section 9).
+export interface IAIStepClient {
+  send(request: AIStepRequest, options: { signal?: AbortSignal, headers?: { [name: string]: string } },
+    onEvent: (e: AIStreamEvent) => void): Promise<void>;
+}
+
 // POSTs one step and reports the stream's events. An HTTP error with an error body becomes an "error" event,
 // a network failure LLM_UNAVAILABLE. An abort is rethrown, so the loop tells Stop from a failure.
-export class AIStepClient {
+export class AIStepClient implements IAIStepClient {
   constructor(private serviceUrl: string, private fetchFunc?: AIFetch) { }
   private getFetch(): AIFetch {
     if (!!this.fetchFunc) return this.fetchFunc;

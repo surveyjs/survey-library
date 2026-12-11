@@ -2,7 +2,7 @@ import {
   aiClientMaxSteps, aiProtocolVersion, AIClientInfo, AIContextType, AIErrorBody, AIMode, AIStepAssistantMessage, AIStepMessage,
   AIStepRequest, AIStepUserMessage, AIStreamEvent, AIToolCall, AIToolResult, AIValidationResult,
 } from "./types";
-import { AIStepClient, isAIAbortError } from "./step-client";
+import { AIStepClient, IAIStepClient, isAIAbortError } from "./step-client";
 
 // Runs the tools a server's model calls: reads and writes of the feature's own (a Filter Control's
 // propose_filter, Survey Creator's survey tools). A write's result carries data.validation in propose mode.
@@ -12,9 +12,10 @@ export interface IAIToolExecutor {
 }
 
 export interface IAIAgentLoopOptions {
-  serviceUrl: string;
-  // the transport; a default one POSTs to serviceUrl with fetch
-  stepClient?: AIStepClient;
+  // the AI server; not needed with a stepClient
+  serviceUrl?: string;
+  // the transport; by default an AIStepClient of serviceUrl
+  stepClient?: IAIStepClient;
   executor: IAIToolExecutor;
   client: AIClientInfo;
   contextType: AIContextType;
@@ -57,7 +58,7 @@ const setupErrors = ["PROTOCOL_UNSUPPORTED", "BUNDLE_UNAVAILABLE", "CONTEXT_TYPE
 // request leaves it as it was.
 export class AIAgentLoop {
   private controller: AbortController;
-  private stepClient: AIStepClient;
+  private stepClient: IAIStepClient;
   constructor(private options: IAIAgentLoopOptions) {
     this.stepClient = options.stepClient || new AIStepClient(options.serviceUrl);
   }

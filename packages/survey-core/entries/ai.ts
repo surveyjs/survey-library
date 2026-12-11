@@ -1,0 +1,22 @@
+// The public surface of "survey-core/ai": the SurveyJS AI protocol client. A separate entry point on purpose: AI is
+// an optional part of survey-core, and a form without it loads none of this. entries/index.ts does not reference
+// this file, and nothing under src/ outside src/plugins/ai/ imports from here.
+
+export { aiProtocolVersion, aiClientMaxSteps } from "../src/plugins/ai/protocol/types";
+export type {
+  AIContextType, AIMode, AIClientInfo, AIStepRequest, AIStepMessage, AIStepUserMessage, AIStepAssistantMessage, AIStepToolResultMessage,
+  AIToolCall, AIToolErrorCode, AIToolResult, AIErrorCode, AIErrorBody, AIServerStatusPhase, AIStreamEvent, AIValidationFinding, AIValidationResult,
+} from "../src/plugins/ai/protocol/types";
+export { parseSSE, parseSSEFrame } from "../src/plugins/ai/protocol/sse-parser";
+export { AIStepClient, isAIAbortError } from "../src/plugins/ai/protocol/step-client";
+export type { AIFetch, IAIStepClient } from "../src/plugins/ai/protocol/step-client";
+export { AIAgentLoop, AIConversation, createAIId } from "../src/plugins/ai/protocol/agent-loop";
+export type { IAIToolExecutor, IAIAgentLoopOptions, AIRequestOutcome } from "../src/plugins/ai/protocol/agent-loop";
+
+import { checkLibraryVersion } from "survey-core";
+export let Version: string;
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+//@ts-ignore
+Version = `${process.env.VERSION}`;
+// survey-core is external here, so the two halves are separate files that must match.
+checkLibraryVersion(Version, "survey-core-ai");

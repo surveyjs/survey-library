@@ -308,17 +308,6 @@ export type {
 export { isAIObject, getAIFencedText, getAIFencedBlocks, readAIJson } from "../../src/ai/ai-response";
 export { AIRequestSession } from "../../src/ai/ai-request";
 export type { IAIFeature, IAIRequest, AIRequestResult, IAIRequestOwner } from "../../src/ai/ai-request";
-// The SurveyJS AI protocol client: the AI server builds the prompt, a feature sends its context.
-export { aiProtocolVersion, aiClientMaxSteps } from "../../src/ai/protocol/types";
-export type {
-  AIContextType, AIMode, AIClientInfo, AIStepRequest, AIStepMessage, AIStepUserMessage, AIStepAssistantMessage, AIStepToolResultMessage,
-  AIToolCall, AIToolErrorCode, AIToolResult, AIErrorCode, AIErrorBody, AIServerStatusPhase, AIStreamEvent, AIValidationFinding, AIValidationResult,
-} from "../../src/ai/protocol/types";
-export { parseSSE, parseSSEFrame } from "../../src/ai/protocol/sse-parser";
-export { AIStepClient, isAIAbortError } from "../../src/ai/protocol/step-client";
-export type { AIFetch } from "../../src/ai/protocol/step-client";
-export { AIAgentLoop, AIConversation, createAIId } from "../../src/ai/protocol/agent-loop";
-export type { IAIToolExecutor, IAIAgentLoopOptions, AIRequestOutcome } from "../../src/ai/protocol/agent-loop";
 export { readExpressionData, parseExpressionResponse } from "../../src/ai/expression-response";
 export type { IExpressionResponse } from "../../src/ai/expression-response";
 export { expressionGuideVersion, expressionGuideSections, getExpressionGuideText } from "../../src/ai/expression-guide";

@@ -2,7 +2,7 @@ import type { Base } from "../base";
 import type { Question } from "../question";
 import type { IExpressionContext } from "../ai/expression-context";
 import type { IFilterAIContext } from "../filter/filter-ai";
-import type { AIStepRequest } from "../ai/protocol/types";
+import type { AIStepRequest } from "../plugins/ai/protocol/types";
 
 // The payload types of AI request events. SurveyJS never calls a model. Each AI feature fires its
 // own event, whose payload extends AIRequestEvent; the feature is on when that event has a handler.

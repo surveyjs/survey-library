@@ -1,8 +1,8 @@
 import type { Question } from "../question";
 import { settings } from "../settings";
 import { surveyLocalization } from "../surveyStrings";
-import { AIStepRequest, AIToolCall, AIToolResult, AIValidationResult } from "../ai/protocol/types";
-import { AIAgentLoop, AIConversation, AIRequestOutcome, IAIToolExecutor } from "../ai/protocol/agent-loop";
+import { AIStepRequest, AIToolCall, AIToolResult, AIValidationResult } from "../plugins/ai/protocol/types";
+import { AIAgentLoop, AIConversation, AIRequestOutcome, IAIToolExecutor } from "../plugins/ai/protocol/agent-loop";
 import { AIRequestIssue, AIRequestSendingEvent } from "../interfaces/ai-interfaces";
 import { IDataSourceFilterField } from "../data-source/data-source-filter-fields";
 import {

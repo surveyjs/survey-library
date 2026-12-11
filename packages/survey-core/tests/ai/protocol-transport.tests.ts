@@ -1,8 +1,8 @@
 import { describe, test, expect, vi } from "vitest";
-import { parseSSE, parseSSEFrame } from "../../src/ai/protocol/sse-parser";
-import { AIStepClient } from "../../src/ai/protocol/step-client";
-import { AIAgentLoop, AIConversation, IAIToolExecutor } from "../../src/ai/protocol/agent-loop";
-import { aiProtocolVersion, AIStepRequest, AIStreamEvent, AIToolCall, AIToolResult } from "../../src/ai/protocol/types";
+import { parseSSE, parseSSEFrame } from "../../src/plugins/ai/protocol/sse-parser";
+import { AIStepClient } from "../../src/plugins/ai/protocol/step-client";
+import { AIAgentLoop, AIConversation, IAIToolExecutor } from "../../src/plugins/ai/protocol/agent-loop";
+import { aiProtocolVersion, AIStepRequest, AIStreamEvent, AIToolCall, AIToolResult } from "../../src/plugins/ai/protocol/types";
 
 const enc = new TextEncoder();
 function frame(e: any): string {

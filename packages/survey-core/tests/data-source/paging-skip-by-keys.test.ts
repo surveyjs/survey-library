@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach } from "vitest";
+import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
@@ -199,6 +199,17 @@ describe("Paging: the records without an object cost nothing in a pass that chan
       expect(survey.getValue("q").map((r: any) => r.e), "#1").toEqual(["go1", "go2", "go98"]);
       survey.setValue("other", "x");
       expect(survey.getValue("q").map((r: any) => r.e), "#2").toEqual(["x1", "x2", "x98"]);
+    });
+    // The records are compared by identity when the walk is skipped whole: their text is not built.
+    test(kind + ": an unrelated change does not serialize the records", () => {
+      const { survey } = createPagedOfOne(kind, "{panel.n} * 2");
+      survey.setValue("other", "b");
+      const spy = vi.spyOn(JSON, "stringify");
+      survey.setValue("other", "c");
+      const recordCalls = spy.mock.calls.filter((args: Array<any>) => !!args[0] && args[0].n !== undefined);
+      spy.mockRestore();
+      expect(recordCalls.length, "#1").toBe(0);
+      expect(survey.getValue("q").map((r: any) => r.e), "#2").toEqual([2, 4, 6]);
     });
   });
   test("a record that loses its object gets its field in the same pass", () => {

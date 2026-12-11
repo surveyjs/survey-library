@@ -14,7 +14,7 @@ export { AIAgentLoop, AIConversation, createAIId } from "../src/plugins/ai/proto
 export type { IAIToolExecutor, IAIAgentLoopOptions, AIRequestOutcome } from "../src/plugins/ai/protocol/agent-loop";
 export { SurveyAIPlugin } from "../src/plugins/ai/survey-ai-plugin";
 export type { ISurveyAIPluginOptions } from "../src/plugins/ai/survey-ai-plugin";
-export type { AIRequestSendingEvent, IAIRequestHost } from "../src/plugins/ai/ai-events";
+export type { AIRequestSendingEvent, AIPromptEvent, AIPromptCallbackAnswer, IAIRequestHost } from "../src/plugins/ai/ai-events";
 // A Filter Control's part of the protocol (Survey Creator's AI plugin writes a preset's filter with it)
 export {
   buildFilterProtocolContext, FilterAIToolExecutor, toFilterAIResult, filterProposeToolName, FilterAIProtocolRequest,
@@ -24,6 +24,8 @@ export type { AIFilterContext } from "../src/plugins/ai/filter/filter-ai-protoco
 export { negotiateProtocol, toolsFor, prepareAIStep, buildAIPrompt, runAIStep, contextInstructionsSection, maxContextInstructions } from "../src/plugins/ai/service/step";
 export type { AIStepPlan, AIStepPreparation, AIStepResult } from "../src/plugins/ai/service/step";
 export { mergeAIPrompts } from "../src/plugins/ai/service/prompt-merge";
+export { AILocalStepClient } from "../src/plugins/ai/service/local-step-client";
+export type { AILocalSendPrompt } from "../src/plugins/ai/service/local-step-client";
 export { validateBySchema } from "../src/plugins/ai/service/schema";
 export type {
   AIToolSchema, AIPromptLimits, AIPromptContext, AIPromptBundle, AIMergedContext, AIPromptSet, AIProviderTool, AIProviderToolCall,

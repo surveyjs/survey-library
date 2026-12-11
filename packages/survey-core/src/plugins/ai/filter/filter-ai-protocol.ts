@@ -116,7 +116,7 @@ export class FilterAIProtocolRequest extends FilterAIRequest {
       contextType: "filter",
       mode: "propose",
       getFixAttempts: (): number => filterAIFixAttempts,
-      getHeaders: (request: AIStepRequest): { [name: string]: string } => {
+      getHeaders: this.host.isLocal ? undefined : (request: AIStepRequest): { [name: string]: string } => {
         const options: AIRequestSendingEvent = { request: request, headers: {}, cancel: false };
         this.host.fireRequestSending(options);
         isCancelledByApp = !!options.cancel;

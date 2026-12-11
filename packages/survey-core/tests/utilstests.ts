@@ -3,7 +3,7 @@ import { defaultListCss } from "../src/list";
 import { doKey2ClickDown, doKey2ClickUp } from "../src/utils/key2click";
 import { sanitizeEditableContent, getSafeUrl, isBase64URL } from "../src/utils/dom-utils";
 import { configConfirmDialog } from "../src/utils/confirm-dialog";
-import { compareArrays, mulberry32, mergeValues, mergeObjects, isProtoKey } from "../src/utils/utils";
+import { compareArrays, mulberry32, mergeValues, mergeObjects, isProtoKey, isPlainObject, copyPlainValue } from "../src/utils/utils";
 import { setPropertiesOnElementForAnimation, cleanHtmlElementAfterAnimation } from "../src/utils/animation-dom";
 import { getRootNode, getActiveElement } from "../src/utils/dom-utils";
 import { mouseInfo, detectMouseSupport, MatchMediaMethod, calculateIsTablet } from "../src/utils/devices";
@@ -13,6 +13,7 @@ import { AnimationBoolean, AnimationGroup, AnimationGroupUtils, AnimationPropert
 import { createBoxShadow, parseBoxShadow } from "../src/utils/shadow-effects";
 import { Base } from "../src/base";
 import { EventBase } from "../src/event";
+import { getValueByPath, setValueByPath } from "../src/nested-data/data-object-utils";
 
 import { describe, test, expect, vi, afterEach } from "vitest";
 function checkSanitizer(element, text, selectionNodeIndex, selectionStart, cleanLineBreaks = true) {
@@ -1321,5 +1322,86 @@ describe("mergeValues and prototype keys", () => {
     expect(isProtoKey("prototype")).toBe(false);
     expect(isProtoKey("toString")).toBe(false);
     expect(isProtoKey("")).toBe(false);
+  });
+});
+
+describe("the value at a data path of a plain object", () => {
+  test("getValueByPath reads through the objects on the way", () => {
+    const obj = { address: { geo: { lat: 1 }, list: [{ a: 1 }] }, q1: "v" };
+    expect(getValueByPath(obj, ["address", "geo", "lat"]), "#1").toBe(1);
+    expect(getValueByPath(obj, ["address", "geo"]), "#2").toBe(obj.address.geo);
+    expect(getValueByPath(obj, ["q1"]), "#3").toBe("v");
+    expect(getValueByPath(obj, []), "#4: an empty path").toBe(obj);
+    expect(getValueByPath(obj, ["address", "zip", "x"]), "#5: a missing key on the way").toBeUndefined();
+    expect(getValueByPath(obj, ["q1", "length"]), "#6: a string on the way").toBeUndefined();
+    expect(getValueByPath(obj, ["address", "list", "0"]), "#7: an array on the way").toBeUndefined();
+    expect(getValueByPath(undefined, ["a"]), "#8").toBeUndefined();
+  });
+  test("setValueByPath writes into copies of the objects on the way, unless they are the caller's own", () => {
+    const stored = { geo: { lat: 1 } };
+    const obj: any = { address: stored };
+    setValueByPath(obj, ["address", "geo", "lng"], 2);
+    expect(obj, "#1").toEqual({ address: { geo: { lat: 1, lng: 2 } } });
+    expect(stored, "#2: the stored objects are not changed").toEqual({ geo: { lat: 1 } });
+    setValueByPath(obj, ["address", "list", "x"], 3);
+    expect(obj.address.list, "#3: a missing object is created").toEqual({ x: 3 });
+    const own: any = { address: { street: "a" } };
+    const inner = own.address;
+    setValueByPath(own, ["address", "zip"], "z", true);
+    expect(own.address, "#4: isOwnObj writes in place").toBe(inner);
+    expect(inner, "#5").toEqual({ street: "a", zip: "z" });
+  });
+});
+
+describe("isPlainObject and copyPlainValue", () => {
+  test("isPlainObject is true for an object literal and a null-prototype object only", () => {
+    class Custom { public a = 1; }
+    expect(isPlainObject({}), "an object literal").toBe(true);
+    expect(isPlainObject({ a: { b: 1 } }), "a nested object literal").toBe(true);
+    expect(isPlainObject(Object.create(null)), "a null-prototype object").toBe(true);
+    expect(isPlainObject([]), "an array").toBe(false);
+    expect(isPlainObject(new Date()), "a Date").toBe(false);
+    expect(isPlainObject(new Custom()), "a class instance").toBe(false);
+    expect(isPlainObject(null), "null").toBe(false);
+    expect(isPlainObject(undefined), "undefined").toBe(false);
+    expect(isPlainObject("a"), "a string").toBe(false);
+    expect(isPlainObject(1), "a number").toBe(false);
+  });
+  test("copyPlainValue copies plain objects and arrays and keeps any other value by reference", () => {
+    class Custom { public a = 1; }
+    const date = new Date(2020, 1, 1);
+    const custom = new Custom();
+    const fn = (): number => 1;
+    const nullProto = Object.create(null);
+    nullProto.x = { y: 1 };
+    const src = { a: { b: [1, { c: 2 }] }, date: date, custom: custom, fn: fn, nullProto: nullProto, s: "s" };
+    const res = copyPlainValue(src);
+    expect(res, "the same content").toStrictEqual({ a: { b: [1, { c: 2 }] }, date: date, custom: custom, fn: fn, nullProto: { x: { y: 1 } }, s: "s" });
+    expect(res !== src, "the root is copied").toBe(true);
+    expect(res.a !== src.a, "a nested object is copied").toBe(true);
+    expect(res.a.b !== src.a.b, "a nested array is copied").toBe(true);
+    expect(res.a.b[1] !== src.a.b[1], "an object in an array is copied").toBe(true);
+    expect(res.nullProto !== nullProto, "a null-prototype object is copied").toBe(true);
+    expect(res.nullProto.x !== nullProto.x, "an object inside a null-prototype object is copied").toBe(true);
+    expect(res.date, "a Date is kept by reference").toBe(date);
+    expect(res.custom, "a class instance is kept by reference").toBe(custom);
+    expect(res.fn, "a function is kept by reference").toBe(fn);
+    const arr = [{ a: 1 }, date];
+    const resArr = copyPlainValue(arr);
+    expect(resArr !== arr && resArr[0] !== arr[0], "a root array and its objects are copied").toBe(true);
+    expect(resArr[1], "a Date in a root array is kept").toBe(date);
+    expect(copyPlainValue(5), "a number").toBe(5);
+    expect(copyPlainValue(null), "null").toBe(null);
+    expect(copyPlainValue(undefined), "undefined").toBeUndefined();
+  });
+  test("copyPlainValue skips a __proto__ key and keeps the copy's prototype", () => {
+    const src = JSON.parse("{ \"__proto__\": { \"polluted\": 1 }, \"a\": { \"__proto__\": { \"b\": 2 }, \"c\": 3 } }");
+    const res = copyPlainValue(src);
+    expect(Object.keys(res), "the root keys").toStrictEqual(["a"]);
+    expect(Object.getPrototypeOf(res), "the root prototype").toBe(Object.prototype);
+    expect(res.polluted, "nothing comes from the skipped key").toBeUndefined();
+    expect(Object.keys(res.a), "the nested keys").toStrictEqual(["c"]);
+    expect(Object.getPrototypeOf(res.a), "the nested prototype").toBe(Object.prototype);
+    expect(({} as any).polluted, "Object.prototype is untouched").toBeUndefined();
   });
 });

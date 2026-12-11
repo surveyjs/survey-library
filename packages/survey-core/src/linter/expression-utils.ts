@@ -1,16 +1,24 @@
-import { ArrayOperand, BinaryOperand, ConditionsParser, Const, findNameByPath, FunctionFactory, FunctionOperand, getBuiltInVariableNames, IExpressionError, IQuestionValueTypeInfo, isReturnColumnParam, Operand, parseValuePath, UnaryOperand, Variable } from "survey-core";
-import { FUNCTION_NAME_ARGS, FunctionArgNameScope } from "./catalog";
+import { ArrayOperand, BinaryOperand, ConditionsParser, Const, FunctionFactory, FunctionOperand, getBuiltInVariableNames, IExpressionError, IQuestionValueTypeInfo, isReturnColumnParam, Operand, parseValuePath, UnaryOperand, Variable } from "survey-core";
+import { FUNCTION_NAME_ARGS, FunctionArgDef } from "./catalog";
 import { ISurveyLintOptions, LintReproductionStep } from "./types";
 import { SurveyLintHintReasons, SurveyLintReasons } from "./reasons";
 import { ILintResolvedSettings } from "./lint-settings";
 import { ExpressionNameFixer, parseReference, RefSuggestion, suggestForSegments } from "./name-fixer";
 import {
-  ElementRecord, ExpressionSite, getEffectiveType, NameRef, ParsedRef, ParsedRefSegment, ScopeFrame,
+  ElementRecord, equalsCI, ExpressionSite, getEffectiveType, NameRef, ParsedRef, ParsedRefSegment, ScopeFrame,
   ScopeFrameArrayItem, ScopeFrameComposite, ScopeFrameItemValue, ScopeFrameMatrixRow, ScopeFramePanelDynamic,
-  SegmentLevel, SurveyIndex, CIMap, CIMultiMap, TriggerRecord,
+  SurveyIndex, CIMap, CIMultiMap, TriggerRecord,
   ITEM_FIELD_TYPE, SCOPE_INDEX_VARIABLE_TYPE, SCOPE_ROW_VALUE_TYPE,
 } from "./symbols";
-import { getFrameItemFields, getFrameNames, getItemFields, getRowFields, getTotalFields, isOwnField } from "./record-fields";
+import { getDataKey, getFrameItemFields, getFrameNames, getItemFields, getRowFields, getTotalFields, isOwnField,
+  isValueQuestion, stripCommentSuffix, stripTotalsSuffix } from "./record-fields";
+import { findContainerOfScope, getDataContainer, getNestedScope, isInNestedObject } from "./data-nesting";
+import { findDottedName, findScopedTarget, foldRootSegments, getItemDataPath, getOnlyQuestionNamed, getRecordObjectPathRecord,
+  getSiteSurveyScopes, getSurveyDataPath, isMatrixWithTotals, isUnknownName, joinSegments, markUnknownSegment,
+  resolveInDataScope, resolveInRecordObject, resolveInSiteDataScopes, setNonNestingHint, setSuggestion,
+  validateElementSubPath } from "./data-scope-refs";
+import { findFromNameScope, getNamePathFrom, getNameScopeLabel, getOwnerNameScope, isNameScopeMode } from "./name-scopes";
+import { findDefinitionFieldByKey, getDefinitionFieldPaths, isUnknownDefinitionPath } from "./definition-variables";
 
 export interface ParseOutcome {
   ast?: Operand;
@@ -95,16 +103,6 @@ export function splitRefSegments(name: string): Array<ParsedRefSegment> {
   return parseValuePath(name);
 }
 
-// Element, row, column and item names may contain dots ("address.city"), so a name is found
-// through the runtime's own walk over the segments, longest name first - the order the survey
-// resolves a root name in. The order a container uses only decides between two names that both
-// exist; whether a name is found does not depend on it. Answers the index of the last segment
-// the found name spans, or -1.
-function findDottedName(segments: Array<ParsedRefSegment>, start: number,
-  isKnown: (name: string) => boolean): number {
-  return findNameByPath(segments, start, true, isKnown);
-}
-
 function findFrame<T extends ScopeFrame>(scope: Array<ScopeFrame>, kind: T["kind"]): T | undefined {
   for (let i = scope.length - 1; i >= 0; i--) {
     if (scope[i].kind === kind) return <T>scope[i];
@@ -113,6 +111,8 @@ function findFrame<T extends ScopeFrame>(scope: Array<ScopeFrame>, kind: T["kind
 }
 
 function getStaticPanelAncestor(owner: ElementRecord): ElementRecord | undefined {
+  // a multiple text item's expressions run in the survey data, outside every panel (walkMultipleTextItems)
+  if (!!owner && owner.kind === "multipletextitem") return undefined;
   let current = owner ? owner.parent : undefined;
   while(current) {
     if (current.kind === "panel") return current;
@@ -121,46 +121,12 @@ function getStaticPanelAncestor(owner: ElementRecord): ElementRecord | undefined
   return undefined;
 }
 
-// Names, not values: element names and scope prefixes are matched case-insensitively by
-// the runtime resolver no matter what settings.comparator says, so this must NOT become
-// Helpers.isTwoValueEquals - that one honours caseSensitive/trimStrings and converts
-// numbers, which is right for comparing question VALUES and wrong for names.
-export function equalsCI(a: string, b: string): boolean {
-  return !!a && !!b && a.toLowerCase() === b.toLowerCase();
-}
-
-// The comment and totals keys are matched case-insensitively, the way an expression resolves a
-// name, so stripCommentSuffix / stripTotalsSuffix do not call the core's case-sensitive
-// Helpers.getNameOfCommentKey. The rest of the rule is the core's: a name that is only the
-// suffix is not a key.
-function endsWithCI(text: string, suffix: string): boolean {
-  return !!suffix && text.length > suffix.length && text.toLowerCase().endsWith(suffix.toLowerCase());
-}
-
-// The runtime stores a question's comment under name + settings.commentSuffix and
-// exposes that key next to the value - in the survey data, in a matrix row and in a
-// dynamic-panel value alike. Returns the base name, or undefined when the suffix is absent.
-export function stripCommentSuffix(name: string, lintSettings: ILintResolvedSettings): string | undefined {
-  const suffix = lintSettings.commentSuffix;
-  if (!endsWithCI(name, suffix)) return undefined;
-  return name.substring(0, name.length - suffix.length);
-}
-
 // Whether a name is the comment key of an element of a row/panel object. The comment lives next
 // to a question's or column's value; an item field a checkbox or an image map keeps in the object
 // of a selected item has none (a choice comment is that object's "comment").
 export function isCommentKeyOf(name: string, map: CIMultiMap<ElementRecord>, lintSettings: ILintResolvedSettings): boolean {
   const base = stripCommentSuffix(name, lintSettings);
   return base !== undefined && map.get(base).some(record => record.type !== ITEM_FIELD_TYPE);
-}
-
-// A matrix writes its total row next to its value under getValueName() +
-// settings.matrix.totalsSuffix (onTotalValueChanged). Returns the base name, or undefined when
-// the suffix is absent.
-export function stripTotalsSuffix(name: string, lintSettings: ILintResolvedSettings): string | undefined {
-  const suffix = lintSettings.matrixTotalsSuffix;
-  if (!endsWithCI(name, suffix)) return undefined;
-  return name.substring(0, name.length - suffix.length);
 }
 
 // The element of a row/panel object a totals key names ({panel.matrix1-total.col1}). The record
@@ -178,9 +144,23 @@ export function findTotalsKeyBase(name: string, map: CIMultiMap<ElementRecord>, 
 // a name twice is not a defect.
 function isKnownVariable(name: string, index: SurveyIndex, options: ISurveyLintOptions): boolean {
   if (index.definitionVariables.has(name)) return true;
+  return isListedVariable(name, options);
+}
+
+export function isListedVariable(name: string, options: ISurveyLintOptions): boolean {
   const vars = options.knownVariables;
   if (!Array.isArray(vars)) return false;
-  return vars.some(v => equalsCI(v, name));
+  return vars.some(v => typeof v === "string" && equalsCI(v, name));
+}
+
+// {users.nope}: a path below an object variable of the definition that names none of its fields. A
+// variable also listed in knownVariables has a shape the host did not describe, so it is not checked.
+function validateDefinitionObjectPath(ref: ParsedRef, index: SurveyIndex, options: ISurveyLintOptions): void {
+  if (!isUnknownDefinitionPath(ref.segments, index) || isListedVariable(ref.segments[0].name, options)) return;
+  ref.status = "unknown";
+  ref.resolvedKind = undefined;
+  ref.unknownSegmentIndex = 0;
+  setSuggestion(ref, suggestForRef(ref, getDefinitionFieldPaths(index)));
 }
 
 // {pageno}, {locale} and the quiz counters: the survey answers these itself, so they
@@ -202,19 +182,85 @@ function isRootRecordVisible(record: ElementRecord, nameOnly: boolean): boolean 
   return nameOnly || record.kind !== "page";
 }
 
-function findRootRecord(root: string, index: SurveyIndex, nameOnly: boolean): ElementRecord | undefined {
+// "none": an element that answers a reference before a valueName - a question that stores a value, a panel, a
+// page. A display-only question (html, image) holds no data key and answers last.
+function isTopLevelNamed(record: ElementRecord): boolean {
+  return record.kind !== "question" || isValueQuestion(record);
+}
+
+// "none": the root stage. A runtime name of one segment (a gotoName, a function argument: not ordered) is an element
+// name first - isContainerReady('page1') names the page. Nothing nests in "none", so no container key comes between.
+function findRootRecord(root: string, index: SurveyIndex, nameOnly: boolean, ordered: boolean): ElementRecord | undefined {
   // byName is a multimap: a page and a question may share a name, and only the
   // question answers an expression reference
-  const named = index.byName.get(root);
-  for (let i = 0; i < named.length; i++) {
-    if (isRootRecordVisible(named[i], nameOnly)) return named[i];
+  const named = index.byName.get(root).filter(record => isRootRecordVisible(record, nameOnly));
+  if (!ordered) return named[0] || index.byValueName.first(root);
+  return named.filter(record => isTopLevelNamed(record))[0] || index.byValueName.first(root) || named[0];
+}
+
+// A nesting mode: an element the survey data answers by its key, never by its name.
+function isKeyedRecord(record: ElementRecord): boolean {
+  return record.kind === "question" ? isValueQuestion(record) : !!getNestedScope(record);
+}
+
+interface ScopedSuggestion {
+  // what to write, in place of the segments 0..end of the reference
+  name: string;
+  end: number;
+  // the name the reference was written with (a dotted one spans several segments)
+  written: string;
+  hint: string;
+}
+
+// A nesting mode: what an unknown name meant, when one question of the survey carries it, and how to write it from
+// here. A data path (a reference, a setToName or a fromName) gets the variable getQuestionVariableName gives: the
+// rest of the question's data path after the innermost scope around the site that still resolves to it, else its
+// path from the survey data. A name property (gotoName, a function argument) gets the shortest path of names.
+function getScopedSuggestion(ref: ParsedRef, site: { owner?: ElementRecord, scope: Array<ScopeFrame> }, index: SurveyIndex,
+  options: ISurveyLintOptions, flags: ClassifyFlags): ScopedSuggestion | undefined {
+  const found = findScopedTarget(ref, index, flags.target === "namePath");
+  if (!found) return undefined;
+  const { target, end, written, suffix } = found;
+  if (flags.target === "namePath") {
+    const path = getNamePathFrom(target, getOwnerNameScope(flags.from, index), index);
+    if (equalsCI(path, written)) return undefined;
+    return { name: path, end: end, written: written, hint: scopedQuestionHint(written, target, "write its path \"" + path + "\".") };
   }
-  return index.byValueName.first(root);
+  const container = getDataContainer(target);
+  const path = getSurveyDataPath(target);
+  if (!path) return undefined;
+  const scopes = getSiteSurveyScopes(site, index);
+  for (let i = 0; i < scopes.length; i++) {
+    const scope = scopes[i];
+    if (scope.path.length >= path.length || scope.path.some((key, k) => key !== path[k])) continue;
+    const name = path.slice(scope.path.length).join(".") + suffix;
+    const probe = classifyRefCore(name, site, index, options, { nameOnly: flags.nameOnly, target: flags.target, probe: true });
+    if (probe.status !== "resolved" || probe.unknownSegmentIndex !== undefined) continue;
+    // a -Comment key resolves to no element, a -total key to its matrix
+    if (probe.resolvedTo !== target && !(suffix && probe.resolvedKind === "comment")) continue;
+    if (equalsCI(name, written)) continue;
+    const reached = scopes.indexOf(target.dataScope) > -1 && (!container || findContainerOfScope(site.owner, target.dataScope) === container);
+    return { name: name, end: end, written: written, hint: reached
+      ? "\"" + written + "\" is the name of a question whose data key is \"" + getDataKey(target) + "\" - reference it as {" + name + "}."
+      : scopedQuestionHint(written, target, "reference it as {" + name + "}.") };
+  }
+  return undefined;
+}
+
+// A nesting mode: the hint for a name that reaches no question from here but is the name of target in another name
+// scope. Of the containers sharing an object, it names the one that holds target.
+function scopedQuestionHint(written: string, target: ElementRecord, howToWrite: string): string {
+  const scope = target.dataScope;
+  const owner = scope.kind === "survey" ? "the survey" : getNameScopeLabel(scope, getDataContainer(target));
+  return "\"" + written + "\" is a question of " + owner + " - from here, " + howToWrite;
 }
 
 export interface NameCandidateFilter {
   // which indexed elements answer the name being suggested for
   accepts: (record: ElementRecord) => boolean;
+  // a nesting mode, a name property (gotoName, a function argument): an element answers by its name only, so no
+  // valueName joins the pool; otherwise a question with a valueName answers by that key only
+  namePath?: boolean;
   // add the names that answer as data without being elements: valueNames, calculated
   // values, the host variables (options.knownVariables and the variable definition) and
   // the built-in variables
@@ -227,11 +273,22 @@ export interface NameCandidateFilter {
 export function nameCandidates(index: SurveyIndex, options: ISurveyLintOptions,
   filter: NameCandidateFilter): Array<string> {
   const res: Array<string> = [];
+  const scoped = isNameScopeMode(index);
+  const answersByName = (record: ElementRecord): boolean =>
+    !scoped || !!filter.namePath || record.kind !== "question" || getDataKey(record) === record.name;
   index.byName.forEach((records, name) => {
-    if (records.some(filter.accepts)) res.push(name);
+    if (records.some(record => filter.accepts(record) && answersByName(record))) res.push(name);
   });
   if (!filter.values) return res;
+  if (scoped && !!filter.namePath) {
+    index.calculatedValues.forEach((_, name) => res.push(name));
+    if (Array.isArray(options.knownVariables)) res.push(...options.knownVariables);
+    res.push(...index.definitionVariables.names());
+    res.push(...builtInVariableNames());
+    return res;
+  }
   index.byValueName.forEach((_, name) => res.push(name));
+  index.rootScope.children.forEach((_, name) => res.push(name));
   index.calculatedValues.forEach((_, name) => res.push(name));
   if (Array.isArray(options.knownVariables)) res.push(...options.knownVariables);
   res.push(...index.definitionVariables.names());
@@ -239,13 +296,26 @@ export function nameCandidates(index: SurveyIndex, options: ISurveyLintOptions,
   return res;
 }
 
-export function suggestForRef(ref: ParsedRef, pool: Array<string>): RefSuggestion | undefined {
+function suggestForRef(ref: ParsedRef, pool: Array<string>): RefSuggestion | undefined {
   return suggestForSegments(ref.segments, 0, pool, 1);
 }
 
-function setSuggestion(ref: ParsedRef, suggestion: RefSuggestion | undefined): void {
-  ref.suggestion = suggestion ? suggestion.names[0] : undefined;
-  ref.suggestionEnd = suggestion ? suggestion.end : undefined;
+// The typo suggestion for a name that reaches nothing from here. In a nesting mode the name as written may be in the
+// pool and still reach nothing from here, so a suggestion that spells it is dropped. A reference is matched by its
+// segments, longest dotted name first; a name property read as one whole name (choicesFromQuestion) by that name
+// (suggestForUnknownName).
+export function suggestForUnknownRef(ref: ParsedRef, pool: Array<string>, index: SurveyIndex): RefSuggestion | undefined {
+  const res = suggestForRef(ref, pool);
+  return !!res && isScopedAsWritten(res.names[0], joinSegments(ref.segments, res.end), index) ? undefined : res;
+}
+
+export function suggestForUnknownName(name: string, pool: Array<string>, index: SurveyIndex): string | undefined {
+  const res = ExpressionNameFixer.getClosestNames(name, pool, 1)[0];
+  return isScopedAsWritten(res, name, index) ? undefined : res;
+}
+
+function isScopedAsWritten(suggestion: string, written: string, index: SurveyIndex): boolean {
+  return isNameScopeMode(index) && equalsCI(suggestion, written);
 }
 
 // What a scope prefix made of the reference: "handled" means the root was one and "ref" is
@@ -281,11 +351,13 @@ function scopedResolved(ref: ParsedRef, prefix: string): ParsedRef {
   return ref;
 }
 
-function scopedUnknown(ref: ParsedRef, prefix: string, segmentIndex: number, candidates: Array<string>): ParsedRef {
+// suggestion: the typo suggestion, when the caller has it already; else it is drawn from candidates
+function scopedUnknown(ref: ParsedRef, prefix: string, segmentIndex: number, candidates: Array<string>,
+  suggestion?: RefSuggestion): ParsedRef {
   ref.status = "scoped-unknown";
   ref.scopePrefix = prefix;
   ref.unknownSegmentIndex = segmentIndex;
-  setSuggestion(ref, suggestForSegments(ref.segments, segmentIndex, candidates, 1));
+  setSuggestion(ref, suggestion || suggestForSegments(ref.segments, segmentIndex, candidates, 1));
   return ref;
 }
 
@@ -294,13 +366,19 @@ function validateInnerName(ref: ParsedRef, prefix: string, map: CIMultiMap<Eleme
   if (ref.segments.length < 2) return scopedResolved(ref, prefix);
   // inner names may contain dots too ({row.col.a} for a column named "col.a")
   let record: ElementRecord | undefined;
+  let recordName = "";
   const found = findDottedName(ref.segments, 1, name => {
     record = map.first(name);
+    recordName = name;
     return !!record;
   });
   if (found > -1) {
     scopedResolved(ref, prefix);
     ref.resolvedTo = record;
+    // a nesting panel's object inside the record: the path continues inside it ({panel.address.street}), and
+    // in the objects whose keys differ from it in letter case only, which the runtime merges with it
+    const unknown = record.kind === "dataObject" ? resolveInRecordObject(ref, found + 1, map.get(recordName), lintSettings) : undefined;
+    if (!!unknown) return scopedUnknown(ref, prefix, unknown.index, [], unknown.suggestion);
     return ref;
   }
   // a comment lives next to its value inside the row/panel too ({row.col1-Comment}):
@@ -312,7 +390,9 @@ function validateInnerName(ref: ParsedRef, prefix: string, map: CIMultiMap<Eleme
   }
   // so does the total row of a matrix of a dynamic panel ({panel.matrix1-total.col1}): resolvedTo stays
   // unset, nothing types a total, but a column below it is checked as for {matrix1-total.col1}. A
-  // matrix of a detail panel never writes its total row into the matrix row, so a row has none.
+  // matrix placed directly in a detail panel never writes its total row into the matrix row, so a row has
+  // none. A matrix inside a nesting panel of the detail panel writes it into that panel's object
+  // ({row.home.m-total.c}), which resolveInRecordObjects answers.
   const totalsBase = withTotals ? findTotalsKeyBase(ref.segments[1].name, map, lintSettings, record => !!getTotalFields(record)) : undefined;
   if (!!totalsBase) {
     const totals = getTotalFields(totalsBase);
@@ -322,6 +402,24 @@ function validateInnerName(ref: ParsedRef, prefix: string, map: CIMultiMap<Eleme
     return scopedResolved(ref, prefix);
   }
   return scopedUnknown(ref, prefix, 1, map.names());
+}
+
+// {panel.street} where street is inside a nesting panel of the template: no field of the record, but the
+// runtime's {panel.x} also finds a panel question by its name at any depth (panel.questions), and reads
+// its value. A matrix row has no such lookup: {row.street} stays unknown there.
+function resolvePanelInnerQuestion(ref: ParsedRef, frame: ScopeFramePanelDynamic): ParsedRef {
+  if (ref.status !== "scoped-unknown" || ref.unknownSegmentIndex !== 1) return ref;
+  let question: ElementRecord;
+  const end = findDottedName(ref.segments, 1, name => {
+    question = frame.templateNames.get(name).filter(rec => rec.kind === "question" && isInNestedObject(rec))[0];
+    return !!question;
+  });
+  if (end < 0) return ref;
+  ref.unknownSegmentIndex = undefined;
+  setSuggestion(ref, undefined);
+  scopedResolved(ref, ref.scopePrefix);
+  ref.resolvedTo = question;
+  return ref;
 }
 
 // The synthetic element behind a standalone scope variable, memoized on the matrix/panel it
@@ -393,7 +491,7 @@ function tryResolveScopePrefix(ref: ParsedRef, site: { owner?: ElementRecord, sc
   }
   if (equalsCI(root, vars.panel)) {
     if (inFilter) return inFilterScope(vars.panel, true);
-    if (panelFrame) return { handled: true, ref: validateInnerName(ref, vars.panel, getFrameItemFields(panelFrame), lintSettings, true) };
+    if (panelFrame) return { handled: true, ref: resolvePanelInnerQuestion(validateInnerName(ref, vars.panel, getFrameItemFields(panelFrame), lintSettings, true), panelFrame) };
     const staticPanel = getStaticPanelAncestor(site.owner);
     if (staticPanel && staticPanel.panelDescendantNames) {
       if (ref.segments.length < 2) return { handled: true, ref: scopedResolved(ref, vars.panel) };
@@ -460,99 +558,6 @@ function tryResolveScopePrefix(ref: ParsedRef, site: { owner?: ElementRecord, sc
   return NOT_A_SCOPE;
 }
 
-// The segment at index does not name anything inside the container the segment before it
-// resolved to; level is what it was meant to name there. Candidates are the names that
-// container does hold, for the typo suggestion.
-function markUnknownSegment(ref: ParsedRef, index: number, candidates: Array<string>,
-  level: SegmentLevel): void {
-  ref.status = "unknown";
-  ref.unknownSegmentIndex = index;
-  ref.unknownSegmentLevel = level;
-  setSuggestion(ref, suggestForSegments(ref.segments, index, candidates, 1));
-}
-
-// The segments from start name nothing the container holds, not even joined into a dotted
-// name. The segments stay as written: a found dotted name is not collapsed into one.
-function isUnknownName(ref: ParsedRef, start: number, map: { has(name: string): boolean }): boolean {
-  return findDottedName(ref.segments, start, name => map.has(name)) < 0;
-}
-
-// An object value several questions share holds the keys of all of them: a key is a multiple-text
-// item or a matrix row of one of them, and below a matrixdropdown row come the columns of the
-// matrixdropdowns listing that row.
-function validateMergedObjectPath(ref: ParsedRef, record: ElementRecord, type: string): void {
-  const merged = record.mergedObject;
-  let key = "";
-  const keyEnd = findDottedName(ref.segments, 1, name => {
-    key = name;
-    return merged.keys.some(k => equalsCI(k, name));
-  });
-  if (keyEnd < 0) {
-    markUnknownSegment(ref, 1, merged.keys, type === "multipletext" ? "item" : "row");
-    return;
-  }
-  const columnStart = keyEnd + 1;
-  const fields = getRowFields(record, key);
-  if (ref.segments.length > columnStart && !!fields && isUnknownName(ref, columnStart, fields)) {
-    markUnknownSegment(ref, columnStart, fields.names(), "column");
-  }
-}
-
-function validateElementSubPath(ref: ParsedRef, record: ElementRecord): void {
-  if (ref.segments.length < 2) return;
-  const type = getEffectiveType(record);
-  if (record.mergedObject) {
-    validateMergedObjectPath(ref, record, type);
-    return;
-  }
-  if (type === "multipletext" && record.multipleTextItems) {
-    if (isUnknownName(ref, 1, record.multipleTextItems)) {
-      markUnknownSegment(ref, 1, record.multipleTextItems.names(), "item");
-    }
-    return;
-  }
-  if ((type === "matrix" || type === "matrixdropdown") && Array.isArray(record.matrixRowValues)) {
-    const rowNames = record.matrixRowValues.map(v => String(v));
-    const rowEnd = findDottedName(ref.segments, 1, name => rowNames.some(row => equalsCI(row, name)));
-    if (rowEnd < 0) {
-      markUnknownSegment(ref, 1, rowNames, "row");
-      return;
-    }
-    const columnStart = rowEnd + 1;
-    const fields = getItemFields(record);
-    if (type === "matrixdropdown" && ref.segments.length > columnStart && fields) {
-      if (isUnknownName(ref, columnStart, fields)) {
-        markUnknownSegment(ref, columnStart, fields.names(), "column");
-      }
-    }
-    return;
-  }
-  if (type === "matrixdynamic" && record.matrixColumns) {
-    // {mdyn[0].col} - the index is attached to the root segment
-    if (ref.segments[0].index === undefined) return;
-    const fields = getItemFields(record);
-    if (isUnknownName(ref, 1, fields)) {
-      markUnknownSegment(ref, 1, fields.names(), "column");
-    }
-    return;
-  }
-  if (type === "paneldynamic" && record.templateNames) {
-    if (ref.segments[0].index === undefined) return;
-    const fields = getItemFields(record);
-    if (isUnknownName(ref, 1, fields)) {
-      markUnknownSegment(ref, 1, fields.names(), "templateQuestion");
-    }
-    return;
-  }
-  if (record.componentFieldNames && record.componentFieldNames.size > 0) {
-    if (isUnknownName(ref, 1, record.componentFieldNames)) {
-      markUnknownSegment(ref, 1, record.componentFieldNames.names(), "field");
-    }
-    return;
-  }
-  // every other type (custom/unknown, expression, checkbox indexes, ...): stay lenient
-}
-
 // Element/calculated-value names may themselves contain dots ("address.city"), and the
 // survey prefers the longest registered name (findNameByPath, longest first), so it must
 // win over "first segment plus sub-path". When a prefix of 2+ segments matches a
@@ -562,24 +567,11 @@ function collapseLongestRootName(ref: ParsedRef, index: SurveyIndex, options: IS
   let joined = "";
   const last = findDottedName(ref.segments, 0, name => {
     joined = name;
-    return index.byName.has(name) || index.byValueName.has(name) ||
+    return index.byName.has(name) || index.byValueName.has(name) || index.rootScope.children.has(name) ||
       index.calculatedValues.has(name) || isKnownVariable(name, index, options);
   });
   if (last < 1) return;
   foldRootSegments(ref, last, joined);
-}
-
-// Segments 0..last become the one dotted root name they spell, at the position they span and
-// with the index the last of them carries.
-function foldRootSegments(ref: ParsedRef, last: number, name: string): void {
-  const end = ref.segments[last];
-  const root: ParsedRefSegment = { name: name };
-  if (end.index !== undefined) root.index = end.index;
-  if (ref.segments[0].from !== undefined) {
-    root.from = ref.segments[0].from;
-    root.to = end.to;
-  }
-  ref.segments = [root].concat(ref.segments.slice(last + 1));
 }
 
 // The total-row data key of a matrixdropdown/matrixdynamic ({matrix1-total.col1}
@@ -589,7 +581,9 @@ function tryResolveMatrixTotal(ref: ParsedRef, root: string, index: SurveyIndex)
   const base = stripTotalsSuffix(root, index.settings);
   if (base === undefined) return false;
   const record = index.findByDataName(base);
-  if (!record || (record.type !== "matrixdropdown" && record.type !== "matrixdynamic")) return false;
+  if (!record || !isMatrixWithTotals(record)) return false;
+  // the total of a matrix inside a nesting container is stored inside the container's object
+  if (isInNestedObject(record)) return false;
   ref.status = "resolved";
   ref.resolvedTo = record;
   ref.resolvedKind = "element";
@@ -629,7 +623,7 @@ function tryResolveArrayItem(ref: ParsedRef, scope: Array<ScopeFrame>, settings:
     foldRootSegments(ref, last, joined);
     scopedResolved(ref, "");
     ref.resolvedTo = record;
-    validateElementSubPath(ref, record);
+    validateElementSubPath(ref, record, settings);
     return true;
   }
   if (ref.segments.length === 1 && isCommentKeyOf(ref.segments[0].name, frame.names, settings)) {
@@ -644,8 +638,16 @@ function tryResolveArrayItem(ref: ParsedRef, scope: Array<ScopeFrame>, settings:
 // reference, so none of the expression-only sugar applies - no ":"/property-prefix
 // skipping, no conversion-char or unwrap-postfix stripping, no trailing ".length",
 // and no scope prefixes (a question may legitimately be named "survey").
+// target: what such a name is (classifyTargetName); from: the element whose name property it is.
+// probe: a check of a suggestion, which suggests nothing itself.
+interface ClassifyFlags {
+  nameOnly?: boolean;
+  target?: TargetNameKind;
+  from?: ElementRecord;
+  probe?: boolean;
+}
 function classifyRefCore(raw: string, site: { owner?: ElementRecord, scope: Array<ScopeFrame> },
-  index: SurveyIndex, options: ISurveyLintOptions, flags: { nameOnly?: boolean }): ParsedRef {
+  index: SurveyIndex, options: ISurveyLintOptions, flags: ClassifyFlags): ParsedRef {
   const ref: ParsedRef = { raw: raw, segments: [], status: "skipped" };
   const nameOnly = flags.nameOnly === true;
   // a {"key": 1}-style JSON object literal and an element property reference ({$q1.isVisible},
@@ -665,15 +667,37 @@ function classifyRefCore(raw: string, site: { owner?: ElementRecord, scope: Arra
     if (scopeRes.handled) return scopeRes.ref;
   }
 
+  if (resolveInSiteDataScopes(ref, site, index)) return ref;
+
   collapseLongestRootName(ref, index, options);
   const root = ref.segments[0].name;
 
-  const record = findRootRecord(root, index, nameOnly);
+  const scoped = isNameScopeMode(index);
+  let record: ElementRecord;
+  if (scoped && flags.target === "namePath") {
+    // a name or a path of names, from the owner's name scope outwards; a trigger is the survey's
+    record = findFromNameScope(getOwnerNameScope(flags.from, index), raw, index, rec => isRootRecordVisible(rec, true));
+    if (!!record) {
+      ref.status = "resolved";
+      ref.resolvedTo = record;
+      ref.resolvedKind = record.kind === "page" ? "page" : "element";
+      ref.byNamePath = true;
+      return ref;
+    }
+  } else if (scoped) {
+    // the survey data by its keys; then an element of the survey's own scope that holds no key (a panel that
+    // holds no data, a display-only question)
+    if (resolveInDataScope(ref, 0, [index.rootScope], index, { fromRoot: true })) return ref;
+    record = index.byName.get(root).filter(rec => isRootRecordVisible(rec, nameOnly) && !isKeyedRecord(rec))[0];
+  } else {
+    // a runtime name of one segment keeps the plain order (findRootRecord)
+    record = findRootRecord(root, index, nameOnly, !nameOnly || ref.segments.length > 1 || flags.target === "dataPath");
+  }
   if (record) {
     ref.status = "resolved";
     ref.resolvedTo = record;
     ref.resolvedKind = record.kind === "page" ? "page" : "element";
-    if (record.kind !== "page") validateElementSubPath(ref, record);
+    if (record.kind !== "page") validateElementSubPath(ref, record, index.settings);
     return ref;
   }
   if (index.calculatedValues.has(root)) {
@@ -684,6 +708,8 @@ function classifyRefCore(raw: string, site: { owner?: ElementRecord, scope: Arra
   if (isKnownVariable(root, index, options)) {
     ref.status = "resolved";
     ref.resolvedKind = "knownVariable";
+    // a runtime name (a trigger target) is a variable name of its own, never a path into one
+    if (!nameOnly) validateDefinitionObjectPath(ref, index, options);
     return ref;
   }
   // A one-segment path only: the runtime answers a built-in for a single name, so
@@ -696,8 +722,9 @@ function classifyRefCore(raw: string, site: { owner?: ElementRecord, scope: Arra
     ref.resolvedKind = "builtInVariable";
     return ref;
   }
-  if (tryResolveMatrixTotal(ref, root, index)) return ref;
-  if (tryResolveCommentSuffix(ref, root, index)) return ref;
+  // a nesting mode read the totals and comment keys of the survey data by their keys above
+  if (!scoped && tryResolveMatrixTotal(ref, root, index)) return ref;
+  if (!scoped && tryResolveCommentSuffix(ref, root, index)) return ref;
 
   ref.status = "unknown";
   ref.unknownSegmentIndex = 0;
@@ -706,6 +733,7 @@ function classifyRefCore(raw: string, site: { owner?: ElementRecord, scope: Arra
     ref.hintReason = scopeRes.inactiveHintReason;
     ref.hintName = scopeRes.inactiveHintName;
   }
+  setNonNestingHint(ref, root, index);
   // a bare name that exists in the enclosing template/matrix scope needs its prefix
   const panelFrame = findFrame<ScopeFramePanelDynamic>(site.scope || [], "panelDynamic");
   const matrixFrame = findFrame<ScopeFrameMatrixRow>(site.scope || [], "matrixRow");
@@ -727,9 +755,27 @@ function classifyRefCore(raw: string, site: { owner?: ElementRecord, scope: Arra
     ref.hintReason = SurveyLintHintReasons.panelQuestion;
     ref.hintName = root;
   } else {
-    setSuggestion(ref, suggestForRef(ref, nameCandidates(index, options, {
-      accepts: record => isRootRecordVisible(record, nameOnly), values: true,
-    })));
+    const itemPath = getItemDataPath(root, site.owner, index);
+    const field = !nameOnly && ref.segments.length === 1 ? findDefinitionFieldByKey(root, index) : undefined;
+    const scopedName = !itemPath && !field && scoped && !flags.probe ? getScopedSuggestion(ref, site, index, options, flags) : undefined;
+    if (!!itemPath) {
+      setSuggestion(ref, { names: [itemPath], end: 0 });
+    } else if (!!field) {
+      setSuggestion(ref, { names: [field], end: 0 });
+    } else if (!!scopedName) {
+      setSuggestion(ref, { names: [scopedName.name], end: scopedName.end });
+      if (!ref.hintReason) {
+        ref.scopeHint = scopedName.hint;
+        ref.hintReason = SurveyLintHintReasons.questionVariableName;
+        ref.hintName = scopedName.written;
+        ref.hintVariable = scopedName.name;
+      }
+    } else {
+      const pool = nameCandidates(index, options, { accepts: record => isRootRecordVisible(record, nameOnly), values: true,
+        namePath: flags.target === "namePath" });
+      if (!nameOnly) pool.push(...getDefinitionFieldPaths(index));
+      setSuggestion(ref, suggestForUnknownRef(ref, pool, index));
+    }
   }
   return ref;
 }
@@ -739,10 +785,17 @@ export function classifyRef(raw: string, site: { owner?: ElementRecord, scope: A
   return classifyRefCore(raw, site, index, options, {});
 }
 
+// What a runtime name is. "dataPath": a trigger's setToName / fromName addresses a value, which the runtime looks
+// up as an expression reads it (setTriggerValue). "namePath": a gotoName or a function argument names an
+// element - in a nesting mode by a path of names, from its owner's scope outwards.
+export type TargetNameKind = "dataPath" | "namePath";
+
 // Resolves a runtime name (a trigger target) through the same chain as expression
-// references, so both stay consistent by construction.
-export function classifyTargetName(raw: string, index: SurveyIndex, options: ISurveyLintOptions): ParsedRef {
-  return classifyRefCore(raw, { scope: [] }, index, options, { nameOnly: true });
+// references, so both stay consistent by construction. from: the element the name property belongs to; a
+// trigger's is the survey.
+export function classifyTargetName(raw: string, index: SurveyIndex, options: ISurveyLintOptions,
+  target: TargetNameKind = "namePath", from?: ElementRecord): ParsedRef {
+  return classifyRefCore(raw, { scope: [] }, index, options, { nameOnly: true, target: target, from: from });
 }
 
 export function classifySiteRefs(site: ExpressionSite, index: SurveyIndex, options: ISurveyLintOptions): Array<ParsedRef> {
@@ -803,6 +856,9 @@ export function getSubPathRecord(ref: ParsedRef | undefined): ElementRecord | un
     if (segments.length !== 3 || segments.some(seg => seg.index !== undefined)) return undefined;
     const fields = getRowFields(record, segments[1].name);
     return !!fields ? fields.first(segments[2].name) : undefined;
+  }
+  if ((type === "matrixdynamic" && record.matrixColumns || type === "paneldynamic" && record.templateNames) && segments.length > 2) {
+    return getRecordObjectPathRecord(record, segments);
   }
   if (type === "matrixdynamic" && record.matrixColumns) {
     if (segments.length !== 2 || segments[0].index === undefined ||
@@ -871,12 +927,22 @@ interface ArrayItemSource {
   record: ElementRecord;
   map: CIMultiMap<ElementRecord>;
 }
-function getArrayItemSource(operand: Operand | undefined, index: SurveyIndex): ArrayItemSource | undefined {
+function getArrayItemSource(operand: Operand | undefined, index: SurveyIndex, site: { owner?: ElementRecord, scope: Array<ScopeFrame> },
+  options: ISurveyLintOptions): ArrayItemSource | undefined {
   if (!operand || !(operand instanceof Variable)) return undefined;
-  const record = index.findByDataName(operand.variable);
+  const record = isNameScopeMode(index) ? findArrayVariable(operand.variable, site, index, options) : index.findByDataName(operand.variable);
   const map = !!record ? getItemFields(record) : undefined;
   if (!map) return undefined;
   return { record: record, map: map };
+}
+
+// A nesting mode: the element an inArray function's first argument reads, as the reference resolves at the site -
+// a sibling's bare name inside a container, a data path from outside it. A path into an entry ({dp[0]}) is none.
+function findArrayVariable(variable: string, site: { owner?: ElementRecord, scope: Array<ScopeFrame> }, index: SurveyIndex,
+  options: ISurveyLintOptions): ElementRecord | undefined {
+  const ref = classifyRef(variable, site, index, options);
+  if (ref.status !== "resolved" || ref.resolvedKind !== "element" || ref.unknownSegmentIndex !== undefined) return undefined;
+  return ref.segments.length === 1 && ref.segments[0].index === undefined ? ref.resolvedTo : undefined;
 }
 
 function classifyArrayItemName(name: string, map: CIMultiMap<ElementRecord>): ParsedRef {
@@ -896,7 +962,7 @@ function classifyArrayItemName(name: string, map: CIMultiMap<ElementRecord>): Pa
 // getQuestionValueByContext walks up from the question the expression belongs to before it
 // asks the survey, so a sibling column or a template question answers its bare name here.
 // It is a question lookup (getQuestionByName), so the sub-elements by name, not the record's fields.
-function classifyContainerName(name: string, site: { scope: Array<ScopeFrame> },
+function classifyContainerName(name: string, site: { owner?: ElementRecord, scope: Array<ScopeFrame> },
   index: SurveyIndex, options: ISurveyLintOptions): ParsedRef {
   const scope = site.scope || [];
   const panelFrame = findFrame<ScopeFramePanelDynamic>(scope, "panelDynamic");
@@ -904,20 +970,56 @@ function classifyContainerName(name: string, site: { scope: Array<ScopeFrame> },
   const local = matrixFrame && getFrameNames(matrixFrame).has(name) ? getFrameNames(matrixFrame)
     : panelFrame && getFrameNames(panelFrame).has(name) ? getFrameNames(panelFrame) : undefined;
   if (local) return classifyArrayItemName(name, local);
-  return classifyTargetName(name, index, options);
+  if (isNameScopeMode(index)) {
+    const question = findInOwnerContainers(name, site.owner, index);
+    if (!!question) {
+      const ref: ParsedRef = { raw: name, segments: [{ name: name }], status: "resolved", resolvedTo: question, resolvedKind: "element" };
+      return ref;
+    }
+  }
+  // then the survey, which in a nesting mode asks from the owner outwards (findQuestionFromOwner)
+  return classifyTargetName(name, index, options, "namePath", site.owner);
 }
 
-function classifyFunctionArgName(name: string, scope: FunctionArgNameScope, fn: FunctionOperand,
-  site: { scope: Array<ScopeFrame> }, index: SurveyIndex, options: ISurveyLintOptions):
+// A nesting mode: getQuestionValueByContext asks the owner's parent container for a question by its name, among all
+// the questions inside it whatever their scopes, then the container of each dynamic panel or matrix around it.
+function findInOwnerContainers(name: string, owner: ElementRecord | undefined, index: SurveyIndex): ElementRecord | undefined {
+  const candidates = index.allElements.filter(record => record.kind === "question" && equalsCI(record.name, name));
+  if (candidates.length === 0) return undefined;
+  // under container, not inside a dynamic panel or a matrix of its own
+  const isUnder = (record: ElementRecord, container: ElementRecord): boolean => {
+    let current = record.parent;
+    while(!!current && current !== container) {
+      if (current.kind === "question") return false;
+      current = current.parent;
+    }
+    return current === container;
+  };
+  let current = owner;
+  // a survey's root elements have no page record: the page the survey creates holds them all
+  while(!!current && current.kind !== "page") {
+    const container = current.parent;
+    const found = candidates.filter(record => isUnder(record, container))[0];
+    if (!!found || !container) return found;
+    // q.parentQuestion: the dynamic panel, matrix or select question around the container
+    current = container;
+    while(!!current && current.kind !== "question") current = current.parent;
+  }
+  return undefined;
+}
+
+function classifyFunctionArgName(name: string, def: FunctionArgDef, fn: FunctionOperand,
+  site: { owner?: ElementRecord, scope: Array<ScopeFrame> }, index: SurveyIndex, options: ISurveyLintOptions):
   { ref: ParsedRef, container?: ElementRecord } | undefined {
+  const scope = def.scope;
   if (scope === "arrayItem") {
-    const source = getArrayItemSource(fn.paramValues[0], index);
+    const source = getArrayItemSource(fn.paramValues[0], index, site, options);
     // an unresolved first argument is reported on its own; what it holds is unknown here
     if (!source) return undefined;
     return { ref: classifyArrayItemName(name, source.map), container: source.record };
   }
   if (scope === "container") return { ref: classifyContainerName(name, site, index, options) };
-  return { ref: classifyTargetName(name, index, options) };
+  return { ref: classifyTargetName(name, index, options, "namePath", def.fromOwner ? site.owner : undefined) };
 }
 
 export function classifyFunctionArgRefs(site: ExpressionSite, index: SurveyIndex,
@@ -936,7 +1038,7 @@ export function classifyFunctionArgRefs(site: ExpressionSite, index: SurveyIndex
         // condition, which the runtime decides with this very function
         if (def.scope === "arrayItem" && argIndex > 1 &&
           !isReturnColumnParam(name, params[argIndex])) return;
-        const arg = classifyFunctionArgName(name, def.scope, fn, site, index, options);
+        const arg = classifyFunctionArgName(name, def, fn, site, index, options);
         if (!arg) return;
         res.push({
           ref: arg.ref, functionName: fn.functionName, argIndex: argIndex, container: arg.container,
@@ -1067,7 +1169,7 @@ export function takeInArrayConditions(site: ExpressionSite, index: SurveyIndex,
     let conditionIndex = 2;
     const third = getConstString(params[2]);
     if (!!third && isReturnColumnParam(third, params[2])) conditionIndex = 3;
-    const source = getArrayItemSource(params[0], index);
+    const source = getArrayItemSource(params[0], index, site, options);
     getFilterParts(params[conditionIndex], source, ctx).forEach(part => {
       if (!!part.operand) {
         itemFilterOperands.set(part.operand, !!source && !part.skip ? "site" : "unknownItems");
@@ -1103,6 +1205,9 @@ export function classifyNameRef(nameRef: NameRef, index: SurveyIndex, options: I
 
 export interface CarryForwardSource {
   source?: ElementRecord;
+  // a nesting mode, no source: the path of names that finds the one question of that name, and the hint saying so
+  suggestion?: string;
+  hint?: string;
   // set when the name carried a row./panel. prefix; candidates are then the names
   // reachable through that prefix, not the survey-level question names
   scopePrefix?: string;
@@ -1138,7 +1243,17 @@ export function resolveCarryForwardSource(sourceName: string, owner: ElementReco
       candidates: frame ? getFrameNames(frame).names().map(name => panelPrefix + name) : [],
     };
   }
-  return { source: index.findByDataName(sourceName) };
+  if (!isNameScopeMode(index)) return { source: index.findByDataName(sourceName) };
+  // a nesting mode: a name or a path of names, from the owner's name scope outwards
+  const from = getOwnerNameScope(owner, index);
+  const source = findFromNameScope(from, sourceName, index, record => record.kind === "question");
+  if (!!source) return { source: source };
+  const tail = sourceName.substring(sourceName.lastIndexOf(".") + 1);
+  const target = getOnlyQuestionNamed(sourceName, index) || getOnlyQuestionNamed(tail, index);
+  if (!target) return {};
+  const path = getNamePathFrom(target, from, index);
+  if (equalsCI(path, sourceName)) return {};
+  return { suggestion: path, hint: scopedQuestionHint(target.name, target, "write its path \"" + path + "\".") };
 }
 
 export interface VariableComparison {

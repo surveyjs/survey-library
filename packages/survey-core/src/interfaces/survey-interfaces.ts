@@ -101,6 +101,9 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   getOwnPropertyDefaults?(): PropertyDefaultsLayer;
   // A system clear: an empty value set while func runs removes the key even with keepEmptyValues on
   runDeletingEmptyValues<T>(func: () => T): T;
+  // keepEmptyValues: whether an empty value written now stays in the data (not undefined, the key on, no
+  // system clear running).
+  isEmptyValueKept(value: any): boolean;
   //#endregion
 
   //#region Locale
@@ -114,17 +117,10 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   //#region Question lookup
   getQuestionByName(name: string): IQuestion;
   getQuestionsByValueName(valueName: string): IQuestion[];
-  questionsByValueName(valueName: string): Array<IQuestion>;
-  hasVisibleQuestionByValueName(question: IQuestion): boolean;
   getQuestionByValueNameFromArray(
     valueName: string,
     name: string,
     index: number
-  ): IQuestion;
-  getQuestionByValueNameFromRecord(
-    valueName: string,
-    name: string,
-    recordIndex: number
   ): IQuestion;
   focusQuestionByInstance(question: IQuestion, onError: boolean): boolean;
   //#endregion

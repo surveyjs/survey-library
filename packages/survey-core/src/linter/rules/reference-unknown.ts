@@ -7,9 +7,9 @@ import { getItemFields, getSubElementNames } from "../record-fields";
 import {
   ElementRecord, ExpressionSite, getEffectiveType, isCarvedOutSite, NameRef, ParsedRef,
 } from "../symbols";
-import { didYouMean } from "../message-utils";
-import { SurveyLintFixReasons, SurveyLintReasons } from "../reasons";
-import { ILintFix, ILintHint } from "../types";
+import { didYouMean, getRefHint } from "../message-utils";
+import { SurveyLintFixReasons, SurveyLintHintReasons, SurveyLintReasons } from "../reasons";
+import { ILintFix } from "../types";
 import { setFix } from "../fix-utils";
 
 const reasons = SurveyLintReasons["reference/unknown"];
@@ -44,8 +44,14 @@ function buildMessage(ref: ParsedRef, context: string): string {
   const reason = getReason(ref);
   if (reason === reasons.scopedUnknown) {
     message = "\"" + segmentName(ref) + "\" is not found in the \"" + ref.scopePrefix + "\" scope of {" + ref.raw + "}.";
+  } else if (reason === reasons.inContainer && ref.resolvedTo.kind === "dataObject") {
+    message = "\"" + segmentName(ref) + "\" is not found in \"" + ref.segments[0].name + "\", the object a " +
+      ref.resolvedTo.type + " stores its questions' values in ({" + ref.raw + "}).";
   } else if (reason === reasons.inContainer) {
     message = "\"" + segmentName(ref) + "\" is not found in " + ref.resolvedTo.type + " \"" + ref.segments[0].name + "\" ({" + ref.raw + "}).";
+  } else if (ref.hintReason === SurveyLintHintReasons.questionVariableName) {
+    // a nesting mode: the question exists, the reference does not reach it by that name (the hint says how)
+    message = "\"" + ref.raw + "\" is not found from here.";
   } else {
     message = "\"" + ref.raw + "\" is not found - no question, panel, page, calculated value, or variable with that name exists.";
   }
@@ -103,11 +109,6 @@ function isUnknown(ref: ParsedRef): boolean {
   return ref.status === "unknown" || ref.status === "scoped-unknown";
 }
 
-function getHint(ref: ParsedRef): ILintHint {
-  if (!ref.hintReason) return undefined;
-  return { reason: ref.hintReason, name: ref.hintName };
-}
-
 // One report for both forms an unknown reference takes: inside an expression, where the
 // expression itself is named, and inside a plain name property (bindings, a choicesByUrl URL),
 // where only the context sentence differs.
@@ -119,7 +120,7 @@ function reportRef(ctx: LintContext, ref: ParsedRef, params: {
     message: buildMessage(ref, params.context),
     path: params.path,
     reason: getReason(ref),
-    hint: getHint(ref),
+    hint: getRefHint(ref),
     messageData: {
       name: ref.raw,
       segment: segmentName(ref),

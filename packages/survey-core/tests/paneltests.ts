@@ -4970,4 +4970,28 @@ describe("PanelModelBase.getQuestionsByValueName", () => {
     expect(panel.getQuestionsByValueName("b"), "b").toEqual([q]);
     expect(panel.getQuestionsByValueName("a"), "a after the rename").toEqual([]);
   });
+  test("a nesting panel follows a value name set on its question", () => {
+    const survey = new SurveyModel({
+      dataNesting: "auto",
+      elements: [
+        { type: "panel", name: "panel1", valueName: "address", elements: [{ type: "text", name: "street" }, { type: "text", name: "city" }] },
+        { type: "text", name: "city" }
+      ]
+    });
+    const page = survey.pages[0];
+    const panel = <PanelModel>page.getElementByName("panel1");
+    const city = panel.questions[1];
+    const rootCity = page.questions[2];
+    expect(panel.getQuestionsByValueName("city"), "city in the panel").toEqual([city]);
+    expect(page.getQuestionsByValueName("city"), "city on the page: nesting ignored").toEqual([city, rootCity]);
+    city.valueName = "town";
+    expect(panel.getQuestionsByValueName("city"), "city in the panel after the value name is set").toEqual([]);
+    expect(panel.getQuestionsByValueName("town"), "town in the panel").toEqual([city]);
+    expect(panel.getQuestionsByValueName("CITY", true), "city in the panel, any case: no stale entry").toEqual([]);
+    expect(page.getQuestionsByValueName("city"), "city on the page after the value name is set").toEqual([rootCity]);
+    expect(page.getQuestionsByValueName("Town", true), "town on the page, any case").toEqual([city]);
+    city.valueName = "";
+    expect(panel.getQuestionsByValueName("city"), "city in the panel after the value name is cleared").toEqual([city]);
+    expect(panel.getQuestionsByValueName("town"), "town in the panel after the value name is cleared").toEqual([]);
+  });
 });

@@ -1,4 +1,4 @@
-import { getNameOfSuffixedKey, HashTable, Helpers, ISurveyDateProvider } from "./helpers";
+import { HashTable, Helpers, ISurveyDateProvider } from "./helpers";
 import { JsonObject, JsonError, Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { Base, ComputedUpdater } from "./base";
@@ -40,7 +40,7 @@ import { CalculatedValue } from "./calculatedValue";
 import { QuestionExpressionModel } from "./question_expression";
 import { PageModel } from "./page";
 import { TextContextProcessor, TextPreProcessorValue } from "./textPreProcessor";
-import { HashKeyIndex, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterNameInfo, PropertyGetterContext, ValueGetter, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
+import { HashKeyIndex, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, IValueGetterNameInfo, PropertyGetterContext, stripUnwrapPostfix, ValueGetter, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { ChangedKeys } from "./conditions/conditionProcessValue";
 import { getBuiltInVariableNames, getBuiltInVariableValue } from "./conditions/builtInVariables";
 import { surveyLocalization } from "./surveyStrings";
@@ -67,7 +67,7 @@ import { getClosestSurveyScroller } from "./utils/scroll-utils";
 import { FocusedQuestionScrollController } from "./focused-question-scroll-controller";
 import { isReducedMotionPreferred, subscribeReducedMotionChange } from "./utils/reduced-motion";
 import { navigateToUrl, wrapUrlForBackgroundImage } from "./utils/dom-utils";
-import { getRenderedStyleSize, getRenderedSize, mergeObjects, mergeValues, isProtoKey } from "./utils/utils";
+import { getRenderedStyleSize, getRenderedSize, mergeObjects, mergeValues, isProtoKey, isPlainObject } from "./utils/utils";
 import { chooseFiles } from "./utils/file-utils";
 import { SurveyError } from "./survey-error";
 import { IAction, Action } from "./actions/action";
@@ -99,6 +99,18 @@ import { QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
 import { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
 import { QuestionFileModel } from "./question_file";
 import { QuestionMultipleTextModel } from "./question_multipletext";
+import { getTextElementDataScope } from "./nested-data/panel-data-scope";
+import { addPlainDataWithChoicePanels } from "./nested-data/choice-panels";
+import { isContainerObjectKept, setValueByPath } from "./nested-data/data-object-utils";
+import { SurveyRootDataScope, updateQuestionsFromData, getElementsInside } from "./nested-data/survey-root-data-scope";
+import { DataScopeWrites } from "./nested-data/data-scope-writes";
+import type { IDataScopeHost } from "./nested-data/survey-root-data-scope";
+import type { IValueWrite } from "./interfaces/data-interfaces";
+import { ElementIndex } from "./nested-data/element-index";
+import { INameScope, findElementInNameScope, getElementNamePath as getNameScopePath, getNameScopeOwner, isNameScopeMode, isQuestionElement } from "./nested-data/name-scope";
+import { getQuestionByVariable, getQuestionVariableName, getExpressionVariableName, getExpressionScopePaths } from "./nested-data/data-scope-variables";
+import { findDataScopeValueContext } from "./nested-data/data-scope-contexts";
+import type { IExpressionScopePath, IExpressionVariableInfo } from "./nested-data/data-scope-variables";
 import { ITheme, ImageFit, ImageAttachment, patchLegacyCSSVariables } from "./themes";
 import { createBaseThemeStyle, createBoxShadowResetVariables, areBaseThemeVariablesInDocument, ensureBaseThemeStyles } from "./utils/base-theme-init";
 import { registerRecordsSortDialogSurvey } from "./records/records-sort-dialog";
@@ -114,7 +126,7 @@ import { SurveyNavigationLayoutModel } from "./surveyNavigationLayoutModel";
 import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
 import { initTooltips } from "./utils/tooltip";
 import { ConsoleWarnings } from "./console-warnings";
-import { ISurveyOptions, ISurveyRuntimeSettings, SurveyRuntimeSettingsValues, isPlainObject, addEventHandlersFromOptions, warnUnknownSurveyOptions } from "./survey-settings";
+import { ISurveyOptions, ISurveyRuntimeSettings, SurveyRuntimeSettingsValues, addEventHandlersFromOptions, warnUnknownSurveyOptions } from "./survey-settings";
 import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defaults";
 import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
@@ -124,10 +136,14 @@ import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
 export var DefaultTheme = DefaultLightTheme;
 
-// A hash keyed by names an author chooses (question names, value names, variable names)
+// A hash keyed by names an author chooses (value names, variable names)
 function createHash(): HashTable<any> {
   return Object.create(null);
 }
+// A page is a PageModel of survey.pages, whatever its isPage says: inside the single-page container a page has a
+// parent and reports isPage: false.
+function isPageKind(el: ISurveyElement): boolean { return el instanceof PageModel; }
+function isPanelKind(el: ISurveyElement): boolean { return !el.isQuestion && !(el instanceof PageModel); }
 // Every key of the variables hash is lower-case (setVariableCore lower-cases the names), so the one
 // key that can answer a name ignoring letter case is the name's lower-case form: no key scan
 function getVariableByName(variablesHash: HashTable<any>, name: string): any {
@@ -164,7 +180,9 @@ interface IDataAssignment {
 }
 
 class SurveyValueGetterContext extends ValueGetterContextCore {
-  constructor (private survey: SurveyModel, private valuesHash: HashTable<any>, private variablesHash: HashTable<any>, private valuesKeyIndex: HashKeyIndex) {
+  // findPageOrPanel: a page, else a panel, by a name with its letter case ignored (a property path {$page1.title})
+  constructor (private survey: SurveyModel, private valuesHash: HashTable<any>, private variablesHash: HashTable<any>, private valuesKeyIndex: HashKeyIndex,
+    private findPageOrPanel: (name: string) => Base) {
     super();
   }
   public getObj(): Base { return this.survey; }
@@ -179,13 +197,9 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
       if (firstName === settings.expressionVariables.survey) {
         return new PropertyGetterContext(this.survey).getValue({ path: path.slice(1), isRoot: false, index: -1 });
       }
-      const page = this.getPageByName(path[0].name);
-      if (!!page) {
-        return new PropertyGetterContext(page).getValue({ path: path.slice(1), isRoot: false, index: -1 });
-      }
-      const panel = this.getPanelByName(path[0].name);
-      if (!!panel) {
-        return new PropertyGetterContext(panel).getValue({ path: path.slice(1), isRoot: false, index: -1 });
+      const element = this.findPageOrPanel(path[0].name);
+      if (!!element) {
+        return new PropertyGetterContext(element).getValue({ path: path.slice(1), isRoot: false, index: -1 });
       }
     }
     // A one-part name is a key of the hash: it is read directly, with no context built over the hash
@@ -195,6 +209,10 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
     if (!!res && res.isFound) return res;
     res = super.getValue(params);
     if (!!res && res.isFound) return res;
+    if (params.isMetadata) {
+      res = this.getTopLevelCommentInfo(path);
+      if (!!res) return res;
+    }
     return isKey ? this.getKeyValue(this.valuesKeyIndex.getValue(this.valuesHash, path[0].name)) :
       createDataContext(this.valuesHash, this.valuesKeyIndex).getValue(params);
   }
@@ -202,37 +220,21 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
   private getKeyValue(value: any): IValueGetterInfo {
     return value !== undefined ? { isFound: true, value: value, context: this } : undefined;
   }
-  private getPageByName(name: string): PageModel | undefined {
-    if (!name) return undefined;
-    const nameLower = name.toLowerCase();
-    for (let i = 0; i < this.survey.pages.length; i++) {
-      if (this.survey.pages[i].name.toLowerCase() === nameLower) {
-        return this.survey.pages[i];
-      }
-    }
-    return undefined;
-  }
-  private getPanelByName(name: string): IPanel | undefined {
-    if (!name) return undefined;
-    const nameLower = name.toLowerCase();
-    const panels = this.survey.getAllPanels();
-    for (let i = 0; i < panels.length; i++) {
-      if (panels[i].name && panels[i].name.toLowerCase() === nameLower) {
-        return panels[i];
-      }
-    }
-    return undefined;
+  // The metadata mode: a top-level question's comment key ({kind-Comment}), which the runtime reads from the
+  // raw data (the step after this one). It names the question, not the stored key.
+  private getTopLevelCommentInfo(path: Array<IValueGetterItem>): IValueGetterInfo {
+    const baseName = path.length > 0 ? Helpers.getNameOfCommentKey(path[0].name, true) : undefined;
+    const q = !!baseName ? this.survey.getQuestionByValueName(baseName, true) : null;
+    return !!q ? { isFound: true, obj: q, isComment: true, restFrom: path[0].to } : undefined;
   }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    const unWrappedNameSuffix = settings.expressionVariables.unwrapPostfix;
-    if (name.endsWith(unWrappedNameSuffix)) {
-      name = name.substring(0, name.length - unWrappedNameSuffix.length);
-    }
-    const question = this.survey.getQuestionByValueName(name, true);
-    if (question) {
+    name = stripUnwrapPostfix(name, res);
+    // Before the raw data: the root data scope's key.
+    const info = findDataScopeValueContext(this.survey, name);
+    if (!!info) {
       res.isFound = true;
-      res.obj = question;
-      res.context = question.getValueGetterContext();
+      res.obj = info.obj;
+      res.context = info.context;
     }
   }
   protected isSearchNameRevert(): boolean { return true; }
@@ -268,7 +270,8 @@ export class SurveyModel extends SurveyElementCore
   ISurveyImpl,
   ISurveyTriggerOwner,
   ISurveyErrorOwner,
-  ISurveyTimerText {
+  ISurveyTimerText,
+  IDataScopeHost {
   public static readonly TemplateRendererComponentName: string =
     "sv-template-renderer";
   // public static get cssType(): string {
@@ -317,6 +320,8 @@ export class SurveyModel extends SurveyElementCore
   // the hash. Reset whenever the hash gains or loses a key or is replaced.
   private valuesKeyIndex: HashKeyIndex = new HashKeyIndex();
   private variablesHash: HashTable<any> = createHash();
+  // Questions, panels and pages by name.
+  private elementIndex = new ElementIndex();
   private editingObjValue: Base;
 
   //#region Event declarations
@@ -1287,6 +1292,7 @@ export class SurveyModel extends SurveyElementCore
       },
       (value: PageModel) => {
         // The page leaves the pages now, even when doOnPageRemoved runs later
+        this.rootDataScope.elementRemoved(this.containerRemovedFromIndex(value));
         this.questionTriggersChanged();
         if (!value.isReadyForClean) {
           value.isReadyForCleanChangedCallback = () => {
@@ -1376,6 +1382,9 @@ export class SurveyModel extends SurveyElementCore
     }
     if (name === "readOnlyMode") {
       this.pages.forEach(page => page.onReadOnlyModeChanged());
+    }
+    if (name === "dataNesting") {
+      this.rootDataScope.dataScopeChanged();
     }
     const resetVisibleIndexesProps = ["questionStartIndex", "requiredMark", "questionTitlePattern"];
     if (resetVisibleIndexesProps.indexOf(name) > -1) {
@@ -2289,27 +2298,14 @@ export class SurveyModel extends SurveyElementCore
       this.pages[i].clearIncorrectValues();
     }
     if (!removeNonExistingRootKeys) return;
-    var data = this.data;
-    var hasChanges = false;
-    for (var key in data) {
-      // isKnownRootKey() is the same test setData() runs, so the two never disagree.
-      if (this.isKnownRootKey(key)) continue;
-      hasChanges = true;
-      delete data[key];
-    }
-    if (hasChanges) {
+    const data = this.data;
+    // The same rule setData() reports by, so the two never disagree.
+    if (this.checkUnknownDataKeys(data)) {
       /* bypass the data setter: this only filters incorrect keys out of the current state
       and should not mark pages as shown the way an external data assignment does */
       this.resetValuesHash();
       this.setDataCore(data);
     }
-  }
-  private isCorrectValueWithPostPrefix(
-    key: string,
-    postPrefix: string
-  ): boolean {
-    const name = getNameOfSuffixedKey(key, postPrefix);
-    return !!name && !!this.getQuestionByValueName(name);
   }
   /**
    * Specifies whether to keep values that cannot be assigned to questions, for example, choices unlisted in the `choices` array.
@@ -2951,7 +2947,11 @@ export class SurveyModel extends SurveyElementCore
    * @see onTriggerExecuted
    */
   public runTriggers(): void {
-    this.checkTriggers(this.getFilteredValues(), false);
+    const keys = this.getFilteredValues();
+    if (this.isDataScopeUsed()) {
+      this.getAllQuestions().forEach(q => this.dataScopeWrites.addTriggerKeys(keys, q, true));
+    }
+    this.checkTriggers(keys, false);
   }
   public get renderedCompletedHtml(): string {
     // Read in any case: a render of the complete page is notified under completedHtml when what it
@@ -3150,6 +3150,13 @@ export class SurveyModel extends SurveyElementCore
   @property({ localizable: { defaultStr: true } }) editText: string;
 
   public beforeShowInplaceDescriptionEditorCallback: (element: Base, show: boolean) => boolean;
+  // Nested data: called before a question's or a container's data key (its name or valueName) changes, for a
+  // designer that rewrites the expressions that read the element: inside the callback the survey still resolves the
+  // old variables. The data does not move. Not called while the survey loads, nor when the element has no key
+  // before or after; a change of the letter case is a change. Not called for a matrix column or cell, a multiple
+  // text item, or a matrix detail panel's template (it has no survey). At runtime a dynamic panel's template change
+  // is copied to each panel, which calls it again. It runs inside the setter: an exception stops the change.
+  public onDataKeyChangingCallback: (element: Base, oldKey: string, newKey: string) => void;
   // A survey-level override of settings.designMode.showEmptyTitles / showEmptyDescriptions. Survey Creator sets it
   // on its own design surveys: its page edit mode belongs to one creator, while the setting is global.
   // undefined (the default) follows the setting. Design-time options, so not registered in Serializer (not in toJSON).
@@ -3630,6 +3637,14 @@ export class SurveyModel extends SurveyElementCore
    * @since 3.2.4
    */
   @property({ defaultValue: "readonly" }) readOnlyMode: "readonly" | "view";
+  // Read without a hard-coded default: the serializer's default applies, so an application can change it
+  // once (Serializer.findProperty("survey", "dataNesting").defaultValue = "auto").
+  public get dataNesting(): string {
+    return this.getPropertyValue("dataNesting");
+  }
+  public set dataNesting(val: string) {
+    this.setPropertyValue("dataNesting", val);
+  }
   public getReadOnlyMode(): "readonly" | "view" {
     return this.readOnlyMode === "view" ? "view" : "readonly";
   }
@@ -3774,8 +3789,10 @@ export class SurveyModel extends SurveyElementCore
    */
   public get uiState(): ISurveyUIState {
     const res: ISurveyUIState = {};
+    // In a nesting mode an element is kept under its path of names: a name is unique only in its scope.
+    const nameOf = (el: ISurveyElement): string => this.getElementNamePath(el);
     if (this.lastActiveQuestion) {
-      res.activeElementName = this.lastActiveQuestion.rootParentQuestion.name;
+      res.activeElementName = nameOf(this.lastActiveQuestion.rootParentQuestion);
     }
     const randomSeed = this.getPropertyValueWithoutDefault("randomSeed");
     if (randomSeed) {
@@ -3789,7 +3806,7 @@ export class SurveyModel extends SurveyElementCore
         const s = e.uiState;
         if (s) {
           res[type] = res[type] || {};
-          res[type][e.name] = s;
+          res[type][nameOf(e)] = s;
         }
       });
     };
@@ -3924,6 +3941,11 @@ export class SurveyModel extends SurveyElementCore
     if (level === 0) return this.data;
     const data: any = {};
     this.pages.forEach(p => {
+      // A nesting page is one value, <key>: <its stored object>, in every view.
+      if (p.isDataNesting) {
+        p.collectDataNestingValue(data);
+        return;
+      }
       if (includePages) {
         const pageValues = {};
         if (p.collectValues(pageValues, level - 1)) {
@@ -3940,14 +3962,15 @@ export class SurveyModel extends SurveyElementCore
     const res: any = {};
     for (let key in data) {
       const q = this.getQuestionByValueName(key);
-      if (q) {
+      if (q || this.isDataScopeKey(key)) {
+        // A question's value, or a nesting container's object as one value.
         res[key] = data[key];
       } else {
         let panel: PanelModelBase = this.getPageByName(key);
         if (!panel) {
           panel = this.getPanelByName(key);
         }
-        if (panel) {
+        if (panel && !panel.isDataNesting) {
           this.collectDataFromPanel(panel, res, data[key]);
         }
       }
@@ -3961,11 +3984,13 @@ export class SurveyModel extends SurveyElementCore
   private collectDataFromPanel(panel: PanelModelBase, output: any, data: any): void {
     for (let key in data) {
       let el = panel.getElementByName(key);
-      if (!el) continue;
-      if (el.isPanel) {
-        this.collectDataFromPanel(<PanelModel>el, output, data[key]);
-      } else {
+      if (!!el && !el.isPanel) {
         output[key] = data[key];
+      } else if (this.rootDataScope.hasContainerInside(panel, key)) {
+        // A nesting container at this level: its object is one value.
+        output[key] = data[key];
+      } else if (!!el && !(<PanelModelBase><any>el).isDataNesting) {
+        this.collectDataFromPanel(<PanelModel>el, output, data[key]);
       }
     }
   }
@@ -3992,7 +4017,7 @@ export class SurveyModel extends SurveyElementCore
         if (options.name === "locale") {
           this.setDataCore({});
         }
-        this.updateOnSetValue(options.name, (<any>this.editingObj)[options.name], options.oldValue);
+        this.updateOnSetValue({ name: options.name }, (<any>this.editingObj)[options.name], options.oldValue);
       };
       this.editingObj.onPropertyChanged.add(this.onEditingObjPropertyChanged);
     }
@@ -4033,17 +4058,25 @@ export class SurveyModel extends SurveyElementCore
     const result: Array<IQuestionPlainData> = [];
     const questionValueNames: Array<string> = [];
     this.getAllQuestions().forEach((question) => {
-      var resultItem = (<Question>question).getPlainData(options);
-      if (!!resultItem) {
-        result.push(resultItem);
-        questionValueNames.push(question.valueName || question.name);
+      const dataPath = question.getDataPath();
+      const count = result.length;
+      // Inside a nesting container a choice panel's values are the container's keys, not extra items: its questions
+      // are listed after their select question.
+      if (dataPath.length > 1) {
+        addPlainDataWithChoicePanels(question, options, result);
+      } else {
+        const resultItem = (<Question>question).getPlainData(options);
+        if (!!resultItem) result.push(resultItem);
       }
+      // The first key of its data path: an inner question's is its container's key, never an extra item.
+      if (result.length > count) questionValueNames.push(dataPath[0]);
     });
     if (!!options.includeValues) {
       const keys = this.getValuesKeys();
       for (var i = 0; i < keys.length; i++) {
         var key = keys[i];
-        if (questionValueNames.indexOf(key) == -1) {
+        // A nesting container's key is no extra item: its questions are listed.
+        if (questionValueNames.indexOf(key) == -1 && !this.isDataScopeKey(key)) {
           var dataValue = this.getDataValueCore(this.valuesHash, key);
           if (!!dataValue) {
             result.push({
@@ -4072,7 +4105,7 @@ export class SurveyModel extends SurveyElementCore
       }
       this.getAllQuestions().forEach(q => {
         if (q.hasFilteredValue) {
-          values[q.getValueName()] = q.getFilteredValue(true);
+          setValueByPath(values, q.getDataPath(), q.getFilteredValue(true));
         }
       });
     }
@@ -4367,7 +4400,10 @@ export class SurveyModel extends SurveyElementCore
    * @since 2.1.0
    */
   public get currentElementName(): string {
-    return this.currentElement?.name || "";
+    const el = this.currentElement;
+    if (!el) return "";
+    // In a nesting mode the path of names the setter finds the element by: a page holds its elements in "page".
+    return this.getElementNamePath(el) || "";
   }
   public set currentElementName(val: string) {
     if (!!val) {
@@ -5000,14 +5036,18 @@ export class SurveyModel extends SurveyElementCore
     const index = questions.indexOf(q);
     if (index < 0 || index === questions.length - 1) return false;
     let keys: any = {};
+    let write: IValueWrite = undefined;
     if (q.isQuestion) {
       keys[q.name] = q.value;
+      if (this.dataScopeWrites.addTriggerKeys(keys, q, true)) write = { name: q.name, writer: q };
     } else {
       if (q.isPanel) {
         keys = q.getValue();
+        // A panel inside a nesting container, or a nesting panel: its questions' data paths are keys too.
+        (<PanelModel><any>q).questions.forEach(inner => this.dataScopeWrites.addTriggerKeys(keys, inner, true));
       }
     }
-    this.checkTriggers(keys, true, false, true, q.name);
+    this.checkTriggers(keys, true, false, true, q.name, false, write);
     if (q === this.currentSingleElement) {
       this.currentSingleElement = questions[index + 1];
     }
@@ -5165,23 +5205,42 @@ export class SurveyModel extends SurveyElementCore
   }
   private verifyDataCore(context: IVerifyDataContext): void {
     if (context.checks.reportUnknownProperties) {
-      const data = this.data;
-      for (const key in data) {
-        if (this.isKnownRootKey(key)) continue;
-        context.addIssue("unknownProperty", key, data[key], undefined);
-      }
+      this.checkUnknownDataKeys(this.data, context);
     }
     this.pages.forEach(page => page.verifyDataCore(context));
   }
-  // The root keys clearIncorrectValues(true) keeps: a question found by valueName, a comment or a
-  // totals key of such a question, a calculated value that is a part of the result. Also the key of a value
-  // computed on complete: a calculated value's write deletes the key, and a flagged value writes at completion only.
-  private isKnownRootKey(key: string): boolean {
-    if (!!this.getQuestionByValueName(key)) return true;
-    if (this.isCorrectValueWithPostPrefix(key, settings.commentSuffix) ||
-      this.isCorrectValueWithPostPrefix(key, settings.matrix.totalsSuffix)) return true;
+  // IDataScope: the root keys clearIncorrectValues(true) keeps are a scope's (an element's key, a question's
+  // comment or totals key) and a calculated value that is a part of the result. Also the key of a value computed on
+  // complete: a calculated value's write deletes the key, and a flagged value writes at completion only.
+  public isKnownKey(key: string): boolean {
+    if (this.rootDataScope.isKnownKey(key)) return true;
     const calcValue = this.getCalculatedValueByName(key);
     return !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
+  }
+  // The keys of obj (the survey data) that no element knows, at the top and at any depth of its containers' objects.
+  // With a context setData() reports them by path; without one clearIncorrectValues(true) removes them, in a copy of
+  // each top-level container's object, and an object that becomes empty goes too.
+  private checkUnknownDataKeys(obj: any, context?: IVerifyDataContext): boolean {
+    const onUnknown = (path: Array<string>, value: any, owner: any): void => {
+      const key = path[path.length - 1];
+      if (!!context) {
+        context.addIssue("unknownProperty", key, value, undefined);
+      } else {
+        delete owner[key];
+      }
+    };
+    return this.rootDataScope.forEachUnknownKey(obj, onUnknown, (path: Array<string>, owner: any, walkInner: () => boolean): boolean => {
+      const key = path[path.length - 1];
+      if (!context && path.length === 1) owner[key] = Helpers.getUnbindValue(owner[key]);
+      // getUnbindValue above copies only what Helpers.isValueObject accepts. A null-prototype object, or one from
+      // another window, is still the caller's own, so the survey doesn't go into it, as it never did.
+      if (!Helpers.isValueObject(owner[key], true)) return false;
+      context?.pushSegment(key);
+      const isChanged = walkInner();
+      context?.popSegment();
+      if (isChanged && !context && Helpers.isValueEmpty(owner[key])) delete owner[key];
+      return isChanged;
+    });
   }
   // The expressionResultMismatch diagnostic. Despite the name it is not limited to expressions:
   // every difference between the response and survey.data after loading is something the model did
@@ -5239,6 +5298,8 @@ export class SurveyModel extends SurveyElementCore
       this.ensureUniqueName(element);
     }
   }
+  // A free name across the survey, in every mode, as generated names are: the flat structure answers, not a name
+  // scope.
   private ensureUniqueName(element: ISurveyElement) {
     if (element.isPage) {
       this.ensureUniquePageName(element);
@@ -5259,7 +5320,7 @@ export class SurveyModel extends SurveyElementCore
     return this.ensureUniqueElementName(
       element,
       (name: string): ISurveyElement => {
-        return this.getPageByName(name);
+        return this.elementIndex.find(name, isPageKind);
       }
     );
   }
@@ -5267,7 +5328,7 @@ export class SurveyModel extends SurveyElementCore
     return this.ensureUniqueElementName(
       element,
       (name: string): ISurveyElement => {
-        return this.getPanelByName(name);
+        return this.elementIndex.find(name, isPanelKind);
       }
     );
   }
@@ -5275,7 +5336,7 @@ export class SurveyModel extends SurveyElementCore
     return this.ensureUniqueElementName(
       element,
       (name: string): ISurveyElement => {
-        return this.getQuestionByName(name);
+        return this.elementIndex.find(name, isQuestionElement, false, true);
       }
     );
   }
@@ -6086,9 +6147,10 @@ export class SurveyModel extends SurveyElementCore
       for (var i = 0; i < questions.length; i++) {
         var question = questions[i];
         if (!question.visible) continue;
-        var value = this.getValue(question.getValueName());
-        if (!this.isValueEmpty(value))
-          options.data[question.getValueName()] = value;
+        const value = question.getValueScope().getValue(question.getValueName());
+        if (!this.isValueEmpty(value)) {
+          setValueByPath(options.data, question.getDataPath(), value, true);
+        }
       }
     }
     return options;
@@ -6583,22 +6645,6 @@ export class SurveyModel extends SurveyElementCore
     if (!questions) return;
     for (var i = 0; i < questions.length; i++) {
       var res = questions[i].getQuestionFromArray(name, index);
-      if (!!res) return res;
-    }
-    return null;
-  }
-  /* The record index is the only index two questions over one value share: each of them may create
-     its rows/panels for another set of records (a filtered list) or in another order (a sorted
-     one). A question that does not know about records answers positionally, as before. */
-  getQuestionByValueNameFromRecord(
-    valueName: string,
-    name: string,
-    recordIndex: number
-  ): IQuestion {
-    const questions = this.getQuestionsByValueName(valueName);
-    if (!questions) return;
-    for (let i = 0; i < questions.length; i++) {
-      const res = questions[i].getQuestionFromRecord(name, recordIndex);
       if (!!res) return res;
     }
     return null;
@@ -7174,9 +7220,20 @@ export class SurveyModel extends SurveyElementCore
    * @see getQuestionByValueName
    */
   public getQuestionByName(name: string, caseInsensitive: boolean = false): Question {
-    const res = this.getQuestionsFromHash(this.questionHashes.names, this.questionHashes.namesInsensitive, name, caseInsensitive);
-    return !!res ? res[0] : null;
+    return this.findElementByName(name, isQuestionElement, caseInsensitive, true);
   }
+  // In a nesting mode a name is unique in its name scope: a bare name finds only the survey's own elements, and an
+  // element inside a scope is reached by a path of names.
+  private findElementByName(name: string, isKind: (el: ISurveyElement) => boolean, caseInsensitive: boolean, exactFirst: boolean): any {
+    if (!isNameScopeMode(this)) return this.elementIndex.find(name, isKind, caseInsensitive, exactFirst);
+    return findElementInNameScope(this.ownNameScope, name, isKind, caseInsensitive, exactFirst);
+  }
+  // The flat structure without the elements inside another scope. It keeps holding every element, so a change of
+  // dataNesting, of a container's key or of an element's place rebuilds nothing here.
+  private ownNameScope: INameScope = {
+    findOwnElement: (name: string, isKind: (el: ISurveyElement) => boolean, caseInsensitive?: boolean, exactFirst?: boolean): any =>
+      this.elementIndex.find(name, (el: ISurveyElement): boolean => isKind(el) && !getNameScopeOwner(el), caseInsensitive, exactFirst)
+  };
   findQuestionByName(name: string): IQuestion {
     return this.getQuestionByName(name);
   }
@@ -7202,23 +7259,14 @@ export class SurveyModel extends SurveyElementCore
    * @see getQuestionByName
    */
   public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
-    return this.getQuestionsFromHash(this.questionHashes.valueNames, this.questionHashes.valueNamesInsensitive, valueName, caseInsensitive);
+    // Top-level keys only: an inner question's value name is no key of the survey data.
+    const res = this.rootDataScope.getKeyQuestionsSnapshot(valueName, caseInsensitive);
+    return res.length > 0 ? res : null;
   }
   public getCalculatedValueByName(name: string): CalculatedValue {
     for (var i = 0; i < this.calculatedValues.length; i++) {
       if (name == this.calculatedValues[i].name)
         return this.calculatedValues[i];
-    }
-    return null;
-  }
-  private getQuestionsFromHash(hash: HashTable<any>, hashInsensative: HashTable<any>, name: string, caseInsensitive: boolean): any {
-    if (!name) return null;
-    let res = hash[name];
-    if (!!res) return res;
-    if (caseInsensitive) {
-      name = name.toLowerCase();
-      res = hashInsensative[name];
-      if (!!res) return res;
     }
     return null;
   }
@@ -7259,10 +7307,7 @@ export class SurveyModel extends SurveyElementCore
    * @returns A page with the specified name.
    */
   public getPageByName(name: string): PageModel {
-    for (var i: number = 0; i < this.pages.length; i++) {
-      if (this.pages[i].name == name) return this.pages[i];
-    }
-    return null;
+    return this.elementIndex.find(name, isPageKind);
   }
   public getPagesByNames(names: string[]): PageModel[] {
     var result: PageModel[] = [];
@@ -7342,14 +7387,9 @@ export class SurveyModel extends SurveyElementCore
     name: string,
     caseInsensitive: boolean = false
   ): PanelModel {
-    var panels = this.getAllPanels();
-    if (caseInsensitive) name = name.toLowerCase();
-    for (var i: number = 0; i < panels.length; i++) {
-      var panelName = panels[i].name;
-      if (caseInsensitive) panelName = panelName.toLowerCase();
-      if (panelName == name) return <PanelModel>panels[i];
-    }
-    return null;
+    // Ignoring letter case, the first matching panel in the index wins, even when another one has the exact name.
+    // The index keeps document order after loading, and insertion order for panels added at runtime.
+    return this.findElementByName(name, isPanelKind, caseInsensitive, false);
   }
   /**
    * Returns a list of all [panels](https://surveyjs.io/form-library/documentation/api-reference/panel-model) in the survey.
@@ -7384,7 +7424,7 @@ export class SurveyModel extends SurveyElementCore
     if (this.isSettingValueOnExpression) return "expression";
     return this.isSettingValueFromTrigger ? "trigger" : undefined;
   }
-  protected questionOnValueChanging(valueName: string, newValue: any, questionValueName?: string): any {
+  protected questionOnValueChanging(valueName: string, newValue: any, questionValueName?: string, write?: IValueWrite): any {
     if (!!this.editingObj) {
       const prop = Serializer.findProperty(this.editingObj.getType(), valueName);
       if (!!prop) newValue = prop.settingValue(this.editingObj, newValue);
@@ -7392,7 +7432,9 @@ export class SurveyModel extends SurveyElementCore
     if (this.onValueChanging.isEmpty) return newValue;
     var options = {
       name: valueName,
-      question: <Question>this.getQuestionByValueName(questionValueName || valueName),
+      // A top-level write reports the first question on the value name, as released: the writer only when it is
+      // below the key (DataScopeWrites.getWriter).
+      question: write?.writer || <Question>this.getQuestionByValueName(questionValueName || valueName),
       value: this.getUnbindValue(newValue),
       oldValue: this.getValue(valueName),
       reason: this.getValueChangeReason()
@@ -7406,17 +7448,15 @@ export class SurveyModel extends SurveyElementCore
   }
   protected updateQuestionValue(valueName: string, newValue: any) {
     if (this.isLoadingFromJson) return;
-    var questions = this.getQuestionsByValueName(valueName);
-    if (!!questions) {
-      for (var i: number = 0; i < questions.length; i++) {
-        var qValue = questions[i].value;
-        if (
-          (qValue === newValue && Array.isArray(qValue) && !!this.editingObj) ||
-          !this.isTwoValueEquals(qValue, newValue)
-        ) {
-          questions[i].updateValueFromSurvey(newValue, false);
-        }
+    const elements = this.rootDataScope.getKeyElementsSnapshot(valueName);
+    for (let i: number = 0; i < elements.length; i++) {
+      const el = elements[i];
+      if (el.isQuestion) {
+        const qValue = (<Question>el).value;
+        const isChanged = (qValue === newValue && Array.isArray(qValue) && !!this.editingObj) || !this.isTwoValueEquals(qValue, newValue);
+        if (!isChanged) continue;
       }
+      el.updateValueFromSurvey(newValue, false);
     }
   }
   private validateQuestionOnValueChanged(question: Question) {
@@ -7448,10 +7488,14 @@ export class SurveyModel extends SurveyElementCore
     }
     return res;
   }
-  private validateOnValueChanging(valueName: string, newValue: any): boolean {
+  private validateOnValueChanging(write: IValueWrite, newValue: any): boolean {
     if (this.isLoadingFromJson) return false;
-    const questions = this.getQuestionsByValueName(valueName);
-    if (!questions) return false;
+    // A write through a data scope validates the inner question that wrote, only: an empty required
+    // sibling must not block typing into another question of the container.
+    const writer = write.writer;
+    if (!!writer) return this.validateQuestionOnValueChangedCore(writer) && writer.errors.length == 0;
+    const questions = this.getQuestionsByValueName(write.name);
+    if (!questions) return this.isDataScopeKey(write.name);
     let res = true;
     for (let i: number = 0; i < questions.length; i++) {
       const q = questions[i];
@@ -7472,21 +7516,30 @@ export class SurveyModel extends SurveyElementCore
   }
   // The value-changed step of a set: validate and notify the questions, then progress text, onValueChanged, bindings
   // and elements
-  private notifyValueChanged(valueName: string, newValue: any, questionName: string): void {
+  private notifyValueChanged(valueName: string, newValue: any, questionName: string, write?: IValueWrite): void {
     if (this.isLoadingFromJson) return;
-    var questions = this.getQuestionsByValueName(valueName);
-    if (!!questions) {
-      for (var i: number = 0; i < questions.length; i++) {
-        var question = questions[i];
-        this.validateQuestionOnValueChanged(question);
-        question.onSurveyValueChanged(newValue);
+    // A code write names its question; the elements compare the name (choicesFromQuestion).
+    const question = write?.question || (!!questionName ? this.getQuestionByName(questionName) : undefined);
+    if (!!write?.question) questionName = write.question.name;
+    const writer = write?.writer;
+    const elements = this.rootDataScope.getKeyElementsSnapshot(valueName);
+    for (let i: number = 0; i < elements.length; i++) {
+      const el = elements[i];
+      if (el.isQuestion) {
+        this.validateQuestionOnValueChanged(<Question>el);
       }
+      el.onSurveyValueChanged(newValue);
     }
+    this.rootDataScope.forEachQuestionToRevalidate(valueName, writer, q => this.validateQuestionOnValueChanged(q));
     this.updateProgressText(true);
-    this.fireOnValueChanged(valueName, newValue, !!questionName ? this.getQuestionByName(questionName) : undefined);
+    this.fireOnValueChanged(valueName, newValue, question);
     if (this.isDisposed) return;
     this.checkElementsBindings(valueName, newValue);
-    this.notifyElementsOnAnyValueOrVariableChanged(valueName, questionName, this.getLocStrChangesByName(valueName, newValue));
+    // A binding names a question's value name: an inner question's one is checked too.
+    if (!!writer && !this.isDisposed) {
+      this.checkElementsBindings(writer.getValueName(), writer.value);
+    }
+    this.notifyElementsOnAnyValueOrVariableChanged(valueName, questionName, this.getLocStrChangesByName(valueName, newValue), question);
   }
   private getLocStrChangesByName(name: string, value: any): ChangedKeys {
     const keys = createHash();
@@ -7513,7 +7566,8 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   // locStrChanges: the names the strings check (getLocStrChanges); undefined refreshes every string
-  private notifyElementsOnAnyValueOrVariableChanged(name: string, questionName?: string, locStrChanges?: ChangedKeys) {
+  // question: the question that wrote, when the write names one; a name is not unique in a nesting mode.
+  private notifyElementsOnAnyValueOrVariableChanged(name: string, questionName?: string, locStrChanges?: ChangedKeys, question?: Question) {
     if (this.isEndLoadingFromJson === "processing") return;
     if (this.isRunningConditions) {
       this.conditionNotifyElementsOnAnyValueOrVariableChanged = true;
@@ -7521,7 +7575,7 @@ export class SurveyModel extends SurveyElementCore
       return;
     }
     for (var i = 0; i < this.pages.length; i++) {
-      this.pages[i].onAnyValueChanged(name, questionName);
+      this.pages[i].onAnyValueChanged(name, questionName, question);
     }
     if (!this.isEndLoadingFromJson) {
       this.locStrsChanged(locStrChanges);
@@ -7575,19 +7629,73 @@ export class SurveyModel extends SurveyElementCore
     return res;
   }
   private updateAllQuestionsValue(clearData: boolean) {
-    var questions = this.getAllQuestions();
-    for (var i: number = 0; i < questions.length; i++) {
-      questions[i].updateFromSurvey(this, clearData);
-    }
+    updateQuestionsFromData(this.getAllQuestions(), clearData);
   }
   private notifyAllQuestionsOnValueChanged() {
     var questions = this.getAllQuestions();
     for (var i: number = 0; i < questions.length; i++) {
       questions[i].onSurveyValueChanged(
-        this.getValue(questions[i].getValueName())
+        questions[i].getValueScope().getValue(questions[i].getValueName())
       );
     }
   }
+  //#region Nested data (PanelDataScope)
+  // The survey is the root data scope: an element's value is a key of its value scope's data, and getDataPath()
+  // gives its keys from the survey data down. A top-level question's path has one key.
+  private rootDataScope = new SurveyRootDataScope(this);
+  private dataScopeWrites = new DataScopeWrites(this.rootDataScope, this, (key: string) => this.getDataValueCore(this.valuesHash, key));
+  public getRootDataScope(): SurveyRootDataScope {
+    return this.rootDataScope;
+  }
+  public isDataScopeUsed(): boolean {
+    return this.rootDataScope.isUsed;
+  }
+  // Whether a page or a panel nests now (isDataScopeUsed stays true once one has nested): the outermost nesting
+  // container is a key of the root's instance. A container inside a record nests in the records, not here.
+  public hasDataNesting(): boolean {
+    return this.isDataScopeUsed() && this.getDataKeyIndex().hasScopes();
+  }
+  public getDataKeyIndex(): ElementIndex {
+    return this.rootDataScope.getDataKeyIndex();
+  }
+  public getDataPath(): Array<string> {
+    return [];
+  }
+  public getQuestionsSharingValue(question: Question): Array<Question> {
+    return this.rootDataScope.getQuestionsSharingValue(question);
+  }
+  // Whether the key of survey.data holds a nesting container's object: the values of the questions inside the
+  // container live in it. A question outside the container may have the same value name.
+  public isDataScopeKey(key: string): boolean {
+    return this.rootDataScope.isScopeKey(key);
+  }
+  // The questions inside the object under a container key, with the keys from that object down to each value.
+  // filter: asked before a question's data path is built.
+  public getDataKeyQuestions(key: string, filter?: (question: Question) => boolean): Array<{ question: Question, path: Array<string> }> {
+    return this.rootDataScope.getKeyQuestions(key, filter);
+  }
+  public getQuestionByVariable(name: string, context?: Base): IExpressionVariableInfo {
+    return getQuestionByVariable(this, name, context);
+  }
+  public getQuestionVariableName(question: Question, context?: Base): string {
+    return getQuestionVariableName(this, question, context);
+  }
+  // The path of names getElementByName / getQuestionByName find the element by: each name scope owner's name, then
+  // the element's. Its name in "none" and for an element of the survey's own scope.
+  public getElementNamePath(element: ISurveyElement): string {
+    return isNameScopeMode(this) ? getNameScopePath(element) : element.name;
+  }
+  public getExpressionVariableName(name: string): string {
+    return getExpressionVariableName(this, name);
+  }
+  public getExpressionScopePaths(context: Base): Array<IExpressionScopePath> {
+    return getExpressionScopePaths(this, context);
+  }
+  // ISurveyTriggerOwner
+  isOwnValueKeys(name: string, keys: Array<string>): boolean {
+    return this.dataScopeWrites.isOwnValueKeys(name, keys);
+  }
+  //#endregion
   private checkOnPageTriggers(isOnComplete: boolean) {
     this.checkTriggers(this.getTriggerKeys(this.getCurrentPageQuestions(true)), true, isOnComplete);
   }
@@ -7607,12 +7715,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private getTriggerKeys(questions: Array<Question>): { [index: string]: any } {
     var values: { [index: string]: any } = {};
-    for (var i = 0; i < questions.length; i++) {
-      var question = questions[i];
-      var name = question.getValueName();
-      if (Object.prototype.hasOwnProperty.call(values, name)) continue;
-      values[name] = this.getValue(name);
-    }
+    questions.forEach(q => this.dataScopeWrites.addTriggerKeys(values, q));
     this.addCalculatedValuesIntoFilteredValues(values);
     return values;
   }
@@ -7631,7 +7734,10 @@ export class SurveyModel extends SurveyElementCore
   }
   private triggersRunScope = new Scope();
   private triggerKeys: any = null;
-  private checkTriggers(key: any, isOnNextPage: boolean, isOnComplete: boolean = false, isOnNavigation: boolean = false, name?: string, isOnSettingData: boolean = false): void {
+  // write: its writer is the question requireValidQuestion validates, when the survey must not look it up by
+  // name (an inner question: the key is a container key, no question has it as value name).
+  private checkTriggers(key: any, isOnNextPage: boolean, isOnComplete: boolean = false, isOnNavigation: boolean = false, name?: string,
+    isOnSettingData: boolean = false, write?: IValueWrite): void {
     if (this.isCompleted || this.triggers.length == 0 || this.isDisplayMode) return;
     if (this.triggersRunScope.isActive) {
       for (var k in key) {
@@ -7641,7 +7747,7 @@ export class SurveyModel extends SurveyElementCore
     }
     let isQuestionInvalid = false;
     if (!isOnComplete && name && this.hasRequiredValidQuestionTrigger) {
-      const question = <Question>this.getQuestionByValueName(name);
+      const question = write?.writer || <Question>this.getQuestionByValueName(name);
       isQuestionInvalid = question && !question.validate(false);
     }
     this.triggersRunScope.run(() => {
@@ -7674,9 +7780,8 @@ export class SurveyModel extends SurveyElementCore
       trigger.checkExpression(options);
     }
   }
-  private checkTriggersAndRunConditions(name: string, newValue: any, oldValue: any, relatedName?: string): void {
-    var triggerKeys: { [index: string]: any } = {};
-    triggerKeys[name] = { newValue: newValue, oldValue: oldValue };
+  private checkTriggersAndRunConditions(name: string, newValue: any, oldValue: any, relatedName?: string, write?: IValueWrite): void {
+    const { triggerKeys, conditionKeys } = this.getWriteChangedKeys(name, newValue, oldValue);
     if (relatedName) {
       // A comment change can affect expressions that reference the main question value
       // ('other' choice workflows), so include the related name into the changed keys
@@ -7684,8 +7789,23 @@ export class SurveyModel extends SurveyElementCore
       triggerKeys[relatedName] = { newValue: relatedValue, oldValue: relatedValue };
       this.addValueChangedKey(relatedName, relatedValue);
     }
-    this.runConditionOnValueChanged(name, newValue);
-    this.checkTriggers(triggerKeys, false, false, false, relatedName || name);
+    this.runConditionOnValuesChanged(conditionKeys, name);
+    this.checkTriggers(triggerKeys, false, false, false, relatedName || name, false, write);
+  }
+  // The names a write of name changes: for the triggers with their new and old values, for the conditions with the
+  // new ones. A container key: the inner names whose values changed are keys too, so {street} re-runs.
+  private getWriteChangedKeys(name: string, newValue: any, oldValue: any): { triggerKeys: { [index: string]: any }, conditionKeys: HashTable<any> } {
+    const triggerKeys: { [index: string]: any } = {};
+    triggerKeys[name] = { newValue: newValue, oldValue: oldValue };
+    const conditionKeys: HashTable<any> = {};
+    conditionKeys[name] = newValue;
+    const innerKeys = this.dataScopeWrites.getChangedKeys(name, newValue, oldValue);
+    for (const key in innerKeys) {
+      if (Object.prototype.hasOwnProperty.call(triggerKeys, key)) continue;
+      triggerKeys[key] = innerKeys[key];
+      conditionKeys[key] = innerKeys[key].newValue;
+    }
+    return { triggerKeys, conditionKeys };
   }
   private get hasRequiredValidQuestionTrigger(): boolean {
     for (let i = 0; i < this.triggers.length; i++) {
@@ -7811,11 +7931,6 @@ export class SurveyModel extends SurveyElementCore
       this.variableNamesInfo = new Map<string, IValueGetterNameInfo>();
     }
     return this.variableNamesInfo;
-  }
-  private runConditionOnValueChanged(name: string, value: any) {
-    const values: HashTable<any> = {};
-    values[name] = value;
-    this.runConditionOnValuesChanged(values, name);
   }
   // One conditions pass for all the changed names at once. The optional name is the value that
   // changed first-hand: the question-level triggers (resetValueIf/setValueIf) use it to skip the
@@ -8079,7 +8194,13 @@ export class SurveyModel extends SurveyElementCore
     if (!json) return;
     this.resetHasLogo();
     this.resetPropertyValue("titleIsEmpty");
-    this.questionHashesClear();
+    this.elementIndex.clear();
+    // A JSON without pages keeps the pages: they and their panels stay found and their questions do not, as
+    // released. A JSON with pages removes them.
+    this.pages.forEach(page => {
+      this.elementIndex.add(page);
+      this.innerPanelsAdded(page);
+    });
     this.jsonErrors = null;
     this.sjsVersion = undefined;
     const jsonConverter = new JsonObject();
@@ -8147,6 +8268,11 @@ export class SurveyModel extends SurveyElementCore
     if (json && json.locale) {
       this.locale = json.locale;
     }
+    // Applied before the pages load (toJSON writes it after them): a container decides whether it nests
+    // when it is attached, and re-attaching after the load would create its questions again.
+    if (json && json.dataNesting !== undefined) {
+      this.dataNesting = json.dataNesting;
+    }
     // only a survey that already has questions can hold a mask with a resolved format
     this.regionalFormatBeforeLoad = { json: this.getRegionalFormatJSON(), hadPages: this.pages.length > 0 };
     if (!!json) {
@@ -8204,7 +8330,11 @@ export class SurveyModel extends SurveyElementCore
     if (["no", "require", "title"].indexOf(name) !== -1) {
       return;
     }
-    const res = new ValueGetter().getValueInfo({ name: name, context: this.getValueGetterContext(), isText: true, isDisplayValue: textValue.returnDisplayValue });
+    // Inside a nesting container a name is the container's first, then the scopes around it up to the survey:
+    // the survey's namesake must not replace an inner value.
+    const scope = getTextElementDataScope(textValue.element);
+    const context = !!scope ? scope.getValueGetterContext() : this.getValueGetterContext();
+    const res = new ValueGetter().getValueInfo({ name: name, context: context, isText: true, isDisplayValue: textValue.returnDisplayValue });
     if (res.isFound) {
       textValue.isExists = true;
       textValue.value = res.value;
@@ -8223,19 +8353,9 @@ export class SurveyModel extends SurveyElementCore
       this.clearInvisibleQuestionValues();
     });
   }
+  // For code outside: a question asks its value scope (Question.hasVisibleValueSharer).
   hasVisibleQuestionByValueName(question: IQuestion): boolean {
-    const checkQ = <Question>question;
-    var qs = this.getQuestionsByValueName(checkQ.getValueName());
-    if (!Array.isArray(qs) || qs.length < 2) return false;
-    for (var i: number = 0; i < qs.length; i++) {
-      const q = qs[i];
-      if (q !== checkQ && q.isVisible && q.isParentVisible && !q.parentQuestion && q.parentQuestion === checkQ.parentQuestion) return true;
-    }
-    return false;
-  }
-  questionsByValueName(valueName: string): Array<IQuestion> {
-    var questions = this.getQuestionsByValueName(valueName);
-    return !!questions ? questions : [];
+    return (<Question>question).hasVisibleValueSharer();
   }
   // What the completion clean-up gathers while it runs: a completed survey runs no conditions, so the names
   // whose values change and whether an element is hidden are collected here instead.
@@ -8500,13 +8620,17 @@ export class SurveyModel extends SurveyElementCore
     newQuestionValue: any,
     locNotification: boolean | "text" = false,
     allowNotifyValueChanged: boolean = true,
-    questionName?: string
+    writer?: IQuestion
   ): void {
     var newValue = newQuestionValue;
+    // A question's write carries the question (ISurveyData.setValue): it is reported, not looked up by its name.
+    // An object only: the parameter took a question's name before.
+    const question = !!writer && typeof writer === "object" ? <Question>writer : undefined;
+    const write: IValueWrite = { name: name, question: question, writer: this.dataScopeWrites.getWriter(name, question) };
     if (allowNotifyValueChanged) {
-      newValue = this.questionOnValueChanging(name, newQuestionValue);
+      newValue = this.questionOnValueChanging(name, newQuestionValue, undefined, write);
     }
-    if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue)) return;
+    if (this.isValidateOnValueChanging && !this.validateOnValueChanging(write, newValue)) return;
     if (
       !this.editingObj &&
       this.isValueEqual(name, newValue) &&
@@ -8522,18 +8646,16 @@ export class SurveyModel extends SurveyElementCore
       this.setDataValueCore(this.valuesHash, name, newValue);
     }
     locNotification = this.getLocNotification(locNotification, newValue, oldValue);
-    this.updateOnSetValue(
-      name,
-      newValue,
-      oldValue,
-      locNotification,
-      allowNotifyValueChanged,
-      questionName
-    );
+    this.updateOnSetValue(write, newValue, oldValue, locNotification, allowNotifyValueChanged);
   }
   // The dynamic panel that fires event for a value change of question: its parent, when the event has handlers.
   private getDynamicPanelFiring(question: IQuestion, event: EventBase<SurveyModel>): Question {
-    const parentQ = (<Question>question).parentQuestion;
+    let parentQ = (<Question>question).parentQuestion;
+    // A choice panel's question writes its select question's data (ChoiceItem.bindPanel): inside a dynamic panel's
+    // item that is the item, and the dynamic panel is the select question's parent question.
+    if (!!parentQ && !parentQ.isDescendantOf("paneldynamic") && !!parentQ.data && (<Question>question).data === parentQ.data) {
+      parentQ = parentQ.parentQuestion;
+    }
     return !!parentQ && parentQ.isDescendantOf("paneldynamic") && !event.isEmpty ? parentQ : undefined;
   }
   /* The one reader of the old value of questionValueChanged: onDynamicPanelValueChanged (options.oldValue).
@@ -8577,7 +8699,7 @@ export class SurveyModel extends SurveyElementCore
   }
   // keepEmptyValues: an empty value ("", null, [], {}) set outside a system clear stays in the data.
   // undefined always removes the key: it is what Question.clearValue() assigns.
-  private isEmptyValueKeptOnSetValue(val: any): boolean {
+  isEmptyValueKept(val: any): boolean {
     return val !== undefined && !this.deletingEmptyValuesScope.isActive && !!this.runtimeSettings.keepEmptyValues;
   }
   // An empty value the key kept equals undefined and null (isValueEqual), yet a system clear removes it.
@@ -8587,53 +8709,61 @@ export class SurveyModel extends SurveyElementCore
   }
   private isValueEmpyOnSetValue(name: string, val: any): boolean {
     if (!this.isValueEmpty(val, false)) return false;
-    if (!this.editingObj && this.isEmptyValueKeptOnSetValue(val)) return false;
+    if (!this.editingObj) {
+      // A root container's object is removed only when it has no keys left (with the key on); a question's own
+      // object value keeps the rule below. A question whose value name is a container key (allowed at runtime)
+      // shares the container's object and gets its rule.
+      const isContainerKept = isContainerObjectKept(this, val);
+      if (isContainerKept !== undefined && this.isDataScopeKey(name)) return !isContainerKept;
+      if (this.isEmptyValueKept(val)) return false;
+    }
     if (!this.editingObj || val === null || val === undefined) return true;
     return this.editingObj.getDefaultPropertyValue(name) === val;
   }
   // A nested set of the same name notifies first and clears the key; the outer call then skips its notification
   private pendingValueNotifications: any = {};
   private updateOnSetValue(
-    name: string,
+    write: IValueWrite,
     newValue: any,
     oldValue: any,
     locNotification: any = false,
-    allowNotifyValueChanged: boolean = true,
-    questionName?: string
+    allowNotifyValueChanged: boolean = true
   ) {
+    const name = write.name;
     this.updateQuestionValue(name, newValue);
     if (locNotification === true || this.isDisposed || this.isRunningElementsBindings) return;
-    questionName = questionName || name;
+    if (!write.question && !write.questionName && this.dataScopeWrites.isCodeWriteQuestionName(name)) {
+      write.questionName = name;
+    }
     const assignment = this.dataAssignment;
     // One held notification for a name written several times, also again in the pass: the first old value and the
     // value after the pass
     const isHeld = !!assignment && (assignment.isUpdatingQuestions || !!assignment.written.get(name));
     if (!!assignment && !assignment.written.has(name)) {
       assignment.written.set(name, !isHeld ? undefined : () =>
-        this.notifyOnSetValue(name, this.getValue(name), oldValue, locNotification, allowNotifyValueChanged, questionName, false));
+        this.notifyOnSetValue(write, this.getValue(name), oldValue, locNotification, allowNotifyValueChanged, false));
     }
     if (isHeld) {
-      this.runConditionOnValueChanged(name, newValue);
+      this.runConditionOnValuesChanged(this.getWriteChangedKeys(name, newValue, oldValue).conditionKeys, name);
     } else {
-      this.notifyOnSetValue(name, newValue, oldValue, locNotification, allowNotifyValueChanged, questionName, true);
+      this.notifyOnSetValue(write, newValue, oldValue, locNotification, allowNotifyValueChanged, true);
     }
   }
-  private notifyOnSetValue(name: string, newValue: any, oldValue: any, locNotification: any,
-    allowNotifyValueChanged: boolean, questionName: string, runConditions: boolean): void {
+  private notifyOnSetValue(write: IValueWrite, newValue: any, oldValue: any, locNotification: any,
+    allowNotifyValueChanged: boolean, runConditions: boolean): void {
+    const name = write.name;
     this.pendingValueNotifications[name] = true;
     if (runConditions) {
-      this.checkTriggersAndRunConditions(name, newValue, oldValue);
+      this.checkTriggersAndRunConditions(name, newValue, oldValue, undefined, write);
     } else {
-      const triggerKeys: { [index: string]: any } = {};
-      triggerKeys[name] = { newValue: newValue, oldValue: oldValue };
-      this.checkTriggers(triggerKeys, false, false, false, name);
+      this.checkTriggers(this.getWriteChangedKeys(name, newValue, oldValue).triggerKeys, false, false, false, name, false, write);
     }
     if (this.pendingValueNotifications[name]) {
       if (allowNotifyValueChanged) {
-        this.notifyValueChanged(name, newValue, questionName);
+        this.notifyValueChanged(name, newValue, write.questionName, write);
       }
       if (locNotification !== "text") {
-        this.tryGoNextPageAutomatic(name);
+        this.tryGoNextPageAutomatic(name, write);
       }
       delete this.pendingValueNotifications[name];
     }
@@ -8647,9 +8777,12 @@ export class SurveyModel extends SurveyElementCore
     return this.isTwoValueEquals(newValue, oldValue);
   }
   protected doOnPageAdded(page: PageModel): void {
-    page.setSurveyImpl(this);
+    // Named before it is attached: a by-name dataNesting mode nests the page's elements under the name.
     if (!page.name) page.name = this.generateNewName(this.pages, "page");
-    this.questionHashesPanelAdded(page);
+    page.setSurveyImpl(this);
+    this.elementIndex.add(page);
+    this.containerContentAdded(page, true);
+    this.rootDataScope.elementAdded(page);
     this.updateVisibleIndexes();
     if (!!this.runningPages) return;
     if (!this.isLoadingFromJson) {
@@ -8665,7 +8798,6 @@ export class SurveyModel extends SurveyElementCore
   }
   protected doOnPageRemoved(page: PageModel): void {
     page.setSurveyImpl(null);
-    this.questionHashesPanelRemoved(page);
     if (!!this.runningPages) return;
     if (page === this.currentPage) {
       this.updateCurrentPage();
@@ -8683,9 +8815,10 @@ export class SurveyModel extends SurveyElementCore
     return this.generateNewName(elements, baseName);
   }
   // Returns true when navigation is scheduled.
-  public tryGoNextPageAutomatic(name: string): boolean {
+  // write: its writer is the question that asks, when the survey must not look it up by name.
+  public tryGoNextPageAutomatic(name: string, write?: IValueWrite): boolean {
     if (!!this.isEndLoadingFromJson || !this.autoAdvanceEnabled || !this.currentPage) return false;
-    const question = <Question>this.getQuestionByValueName(name);
+    const question = write?.writer || <Question>this.getQuestionByValueName(name);
     if (!question || (!!question && (!question.visible || !question.supportAutoAdvance()))) return false;
     if (!question.validate(false) && !question.supportGoNextPageError()) return false;
     if (!!this.currentSingleElement) return this.tryGoNextSingleElementAutomatic(question);
@@ -8713,7 +8846,8 @@ export class SurveyModel extends SurveyElementCore
     const questions: Array<Question> = element.isPanel ? element.visibleQuestions : [element];
     // The value's first holder may be off screen: a shared valueName, or a nested inputPerPage step.
     const isOnScreen = (q: Question) => questions.indexOf(q) > -1 || q === element.singleInputQuestion;
-    if (!this.getQuestionsByValueName(question.getValueName()).some(isOnScreen)) return false;
+    const holders = this.rootDataScope.getQuestionsSharingValue(question);
+    if (!holders.some(isOnScreen)) return false;
     // A question as the element has no empty check: multipletext and inputPerPage decide through supportAutoAdvance.
     if (element.isPanel) {
       for (let i = 0; i < questions.length; i++) {
@@ -8883,13 +9017,20 @@ export class SurveyModel extends SurveyElementCore
   questionCreated(question: Question): any {
     this.onQuestionCreated.fire(this, { question: question });
   }
+  // By isPanel, as the container decides between panelAdded and questionAdded. A page is a panel only once it has
+  // a parent.
+  ensureElementName(element: IElement): void {
+    if (!!element.name) return;
+    element.name = element.isPanel
+      ? this.generateNewName(this.getAllPanels(false, true), "panel")
+      : this.generateNewName(this.getAllQuestions(false, true), "question");
+  }
   questionAdded(question: Question, index: number, parentPanel: any, rootPanel: any): void {
-    if (!question.name) {
-      question.name = this.generateNewName(this.getAllQuestions(false, true), "question");
-    }
+    this.ensureElementName(question);
     if (!!(<Question>question).page) {
-      this.questionHashesAdded(<Question>question);
+      this.elementIndex.add(question);
     }
+    this.rootDataScope.elementAdded(question);
     this.questionTriggersChanged();
     if (!this.isLoadingFromJson) {
       if (!this.currentPage) {
@@ -8915,11 +9056,8 @@ export class SurveyModel extends SurveyElementCore
   }
   questionRemoved(question: Question): void {
     this.dropRemovedQuestionsWithPendingWrites();
-    this.questionHashesRemoved(
-      <Question>question,
-      question.name,
-      question.getValueName()
-    );
+    this.elementIndex.remove(question);
+    this.rootDataScope.elementRemoved([question]);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(question.page);
     this.onQuestionRemoved.fire(this, {
@@ -8932,114 +9070,54 @@ export class SurveyModel extends SurveyElementCore
     oldName: string,
     oldValueName: string
   ): any {
-    this.questionHashesRemoved(<Question>question, oldName, oldValueName);
-    this.questionHashesAdded(<Question>question);
+    // Taken out and added again (the index knows the names it holds the question under): a question it does not
+    // hold yet (one inside a dynamic panel) is added, and the question goes after the others of its name, as released.
+    this.elementIndex.remove(question);
+    this.elementIndex.add(question);
+    this.rootDataScope.questionRenamed(<Question>question);
   }
-  // Null-prototype hashes: the keys are question names, and "constructor", "toString" or "valueOf"
-  // must not resolve to an Object.prototype member (Bug#11858)
-  private questionHashes = {
-    names: createHash(),
-    namesInsensitive: createHash(),
-    valueNames: createHash(),
-    valueNamesInsensitive: createHash(),
-  };
-  private questionHashesClear() {
-    this.questionHashes.names = createHash();
-    this.questionHashes.namesInsensitive = createHash();
-    this.questionHashes.valueNames = createHash();
-    this.questionHashes.valueNamesInsensitive = createHash();
-  }
-  private questionHashesPanelAdded(panel: PanelModelBase) {
-    var questions = panel.questions;
-    for (var i = 0; i < questions.length; i++) {
-      this.questionHashesAdded(questions[i]);
+  // A name set while the JSON loads sends no notification, so a panel reports at its load end too. Only an element
+  // the index holds moves: a panel of a dynamic panel's template is not added by its rename.
+  elementRenamed(element: ISurveyElement): void {
+    this.elementIndex.renamed(element);
+    if (!(<any>element).isQuestion) {
+      this.rootDataScope.panelRenamed(<PanelModelBase><any>element);
     }
   }
-  private questionHashesPanelRemoved(panel: PanelModelBase) {
-    const questions = panel.questions;
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      this.questionHashesRemoved(q, q.name, q.getValueName());
+  // Which elements enter elementIndex is the survey's decision, made in the helpers below and the callbacks
+  // that call them: survey.pages, the panels getAllPanels() returns, the questions questionAdded reports with a
+  // page, the questions of a panel panelAdded reports (with a page or not), and any question questionRenamed
+  // reports. It is asked by name only: the root data scope walks the pages for its keys.
+
+  // The panels and questions inside a panel or a page. Also while the survey loads: a panel or a page removed
+  // and added back during a load sends no notification for its content. add() skips an element already held.
+  private containerContentAdded(container: PanelModelBase, addPanels: boolean): void {
+    if (addPanels) {
+      this.innerPanelsAdded(container);
     }
+    container.questions.forEach(q => this.elementIndex.add(q));
   }
-  private questionHashesAdded(question: Question) {
-    this.questionHashAddedCore(
-      this.questionHashes.names,
-      question,
-      question.name
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.namesInsensitive,
-      question,
-      question.name.toLowerCase()
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.valueNames,
-      question,
-      question.getValueName()
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.valueNamesInsensitive,
-      question,
-      question.getValueName().toLowerCase()
-    );
+  private innerPanelsAdded(container: PanelModelBase): void {
+    const panels: Array<IPanel> = [];
+    container.addPanelsIntoList(panels);
+    panels.forEach(panel => this.elementIndex.add(panel));
   }
-  private questionHashesRemoved(
-    question: Question,
-    name: string,
-    valueName: string
-  ) {
-    if (!!name) {
-      this.questionHashRemovedCore(this.questionHashes.names, question, name);
-      this.questionHashRemovedCore(
-        this.questionHashes.namesInsensitive,
-        question,
-        name.toLowerCase()
-      );
-    }
-    if (!!valueName) {
-      this.questionHashRemovedCore(
-        this.questionHashes.valueNames,
-        question,
-        valueName
-      );
-      this.questionHashRemovedCore(
-        this.questionHashes.valueNamesInsensitive,
-        question,
-        valueName.toLowerCase()
-      );
-    }
-  }
-  private questionHashAddedCore(hash: any, question: Question, name: string) {
-    var res = hash[name];
-    if (!!res) {
-      var res = hash[name];
-      if (res.indexOf(question) < 0) {
-        res.push(question);
-      }
-    } else {
-      hash[name] = [question];
-    }
-  }
-  private questionHashRemovedCore(hash: any, question: Question, name: string) {
-    var res = hash[name];
-    if (!res) return;
-    var index = res.indexOf(question);
-    if (index > -1) {
-      res.splice(index, 1);
-    }
-    if (res.length == 0) {
-      delete hash[name];
-    }
+  // The container and every element inside it leave the index; they are returned for the root data scope.
+  private containerRemovedFromIndex(container: PanelModelBase): Array<IElement> {
+    const inside = getElementsInside(<IElement><any>container);
+    inside.forEach(el => this.elementIndex.remove(el));
+    return inside;
   }
   panelAdded(panel: PanelModel, index: number, parentPanel: any, rootPanel: any): void {
-    if (!panel.name) {
-      panel.name = this.generateNewName(
-        this.getAllPanels(false, true),
-        "panel"
-      );
+    this.ensureElementName(panel);
+    // As for a question, a panel without a page (in a dynamic panel's template or panels) is not added, the way
+    // getAllPanels() does not return it. The questions inside are added either way, as released.
+    const hasPage = !!panel.page;
+    if (hasPage) {
+      this.elementIndex.add(panel);
     }
-    this.questionHashesPanelAdded(<PanelModelBase>(<any>panel));
+    this.containerContentAdded(<PanelModelBase>(<any>panel), hasPage);
+    this.rootDataScope.elementAdded(panel);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);
     if (this.canFireAddElement()) {
@@ -9055,8 +9133,8 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   panelRemoved(panel: PanelModel): void {
+    this.rootDataScope.elementRemoved(this.containerRemovedFromIndex(<PanelModelBase>(<any>panel)));
     this.dropRemovedQuestionsWithPendingWrites();
-    this.questionHashesPanelRemoved(<PanelModelBase>(<any>panel));
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);
     this.onPanelRemoved.fire(this, { panel: panel, name: panel.name });
@@ -9103,7 +9181,16 @@ export class SurveyModel extends SurveyElementCore
     return this.processText(options.html, true);
   }
   public getValueGetterContext(): IValueGetterContext {
-    return new SurveyValueGetterContext(this, this.valuesHash, this.variablesHash, this.valuesKeyIndex);
+    return new SurveyValueGetterContext(this, this.valuesHash, this.variablesHash, this.valuesKeyIndex,
+      (name: string): Base => this.findOwnPageOrPanel(name));
+  }
+  // A property path's first name ({panel1.isVisible}): a page, else a panel, letter case ignored. In a nesting mode
+  // one of the survey's own: the path is a property path, not a path of names.
+  private findOwnPageOrPanel(name: string): Base {
+    if (!isNameScopeMode(this)) {
+      return this.elementIndex.find(name, isPageKind, true, false) || this.elementIndex.find(name, isPanelKind, true, false);
+    }
+    return this.ownNameScope.findOwnElement(name, isPageKind, true, false) || this.ownNameScope.findOwnElement(name, isPanelKind, true, false);
   }
   // The stored data alone: no question, variable or calculated value answers a name, so a key that
   // holds an empty value is found and a missing key is not. The hasValue('name') expression function reads it.
@@ -10454,6 +10541,7 @@ Serializer.addClass("survey", [
     default: "standard",
     choices: ["standard", "singlePage", "questionPerPage", "inputPerPage"],
   },
+  { name: "dataNesting", default: "none", choices: ["auto", "none", "panel", "page", "panelAndPage"] },
   {
     name: "showPreviewBeforeComplete:boolean",
     default: false,

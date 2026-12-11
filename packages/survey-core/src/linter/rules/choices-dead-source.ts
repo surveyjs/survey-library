@@ -1,11 +1,12 @@
 import { Serializer } from "survey-core";
 import { ExpressionNameFixer } from "../name-fixer";
 import { ILintRule, LintContext } from "../rule";
-import { nameCandidates, resolveCarryForwardSource } from "../expression-utils";
+import { nameCandidates, resolveCarryForwardSource, suggestForUnknownName } from "../expression-utils";
 import { getEffectiveType } from "../symbols";
-import { SurveyLintFixReasons, SurveyLintReasons } from "../reasons";
+import { SurveyLintFixReasons, SurveyLintHintReasons, SurveyLintReasons } from "../reasons";
 import { setFix } from "../fix-utils";
 import { getItemFields } from "../record-fields";
+import { getRefHint } from "../message-utils";
 
 const reasons = SurveyLintReasons["choices/dead-source"];
 const fixReasons = SurveyLintFixReasons["choices/dead-source"];
@@ -26,17 +27,24 @@ export const choicesDeadSourceRule: ILintRule = {
       const resolved = resolveCarryForwardSource(sourceName, record, ctx.index);
       const source = resolved.source;
       if (!source || (source.kind !== "question" && source.kind !== "column")) {
-        const sourceSuggestion = ExpressionNameFixer.getClosestNames(sourceName, resolved.candidates ||
-          nameCandidates(ctx.index, ctx.options, { accepts: rec => rec.kind === "question" }), 1)[0];
+        // resolveCarryForwardSource never suggests the name as written
+        const sourceSuggestion = resolved.suggestion || suggestForUnknownName(sourceName, resolved.candidates ||
+          nameCandidates(ctx.index, ctx.options, { accepts: rec => rec.kind === "question" }), ctx.index);
+        // a nesting mode: the question another name scope holds by that name
+        const hint = !!resolved.suggestion ? getRefHint({
+          hintReason: SurveyLintHintReasons.questionVariableName, hintName: sourceName, hintVariable: resolved.suggestion,
+        }) : undefined;
         ctx.report({
           message: "\"" + record.name + "\" copies its choices from \"" + sourceName +
-            "\", but no question with that name exists.",
+            (!!hint ? "\", but it reaches no question by that name. " + resolved.hint
+              : "\", but no question with that name exists."),
           path: path,
           reason: reasons.missing,
           messageData: { name: record.name, source: sourceName },
           elementName: record.name,
           elementType: record.type,
           suggestion: sourceSuggestion,
+          hint: hint,
           fix: setFix(fixReasons.setName, path, sourceSuggestion),
         });
         return;

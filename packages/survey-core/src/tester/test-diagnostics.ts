@@ -295,11 +295,13 @@ function getFirstNamePart(name: string): string {
   if (!!prefix && res.indexOf(prefix) === 0) res = res.substring(prefix.length);
   return res;
 }
-function isKnownExpressionName(survey: any, processValue: ProcessValue, name: string): boolean {
+function isKnownExpressionName(survey: any, owner: any, processValue: ProcessValue, name: string): boolean {
   if (processValue.hasValue(name)) return true;
   const first = getFirstNamePart(name);
   if (!first || isContextRootName(first)) return true;
   if (!survey) return false;
+  // A name inside a nesting container is no bare name of the survey: the owner's scopes resolve it, as at runtime.
+  if (typeof survey.getQuestionByVariable === "function" && !!survey.getQuestionByVariable(name, owner)) return true;
   if (!!survey.getQuestionByName(first) || !!survey.getPanelByName(first) || !!survey.getPageByName(first)) return true;
   if (!!survey.getCalculatedValueByName(first)) return true;
   return survey.getVariableNames().indexOf(first.toLowerCase()) > -1;
@@ -317,25 +319,36 @@ export function getSurveyNames(survey: any): Array<string> {
   return res;
 }
 
+// The context the runtime evaluates the owner's expressions in: a question inside a nesting container reads
+// {street} from the container's object. It has no getObj, so a run here adds no property dependency to the owner.
+// Every other member, present or added later, comes from the owner's context through the prototype. The runtime
+// treats an undefined getObj as a missing one.
+function getTraceContext(survey: any, owner: any): any {
+  const context: any = !!survey && !!owner && typeof owner.getValueGetterContext === "function"
+    ? owner.getValueGetterContext() : undefined;
+  if (!context) return new VariableGetterContext(!!survey ? survey.getFilteredValues() : {});
+  return Object.assign(Object.create(context), { getObj: undefined });
+}
+
 export function getExpressionTrace(owner: any, expression: string): ISurveyTestExpressionTrace {
   const res: ISurveyTestExpressionTrace = { kind: "expression", expression: expression, values: {}, result: undefined };
   if (!expression) return res;
   const survey = getSurveyOf(owner);
-  const values = !!survey ? survey.getFilteredValues() : {};
   const runner = new ExpressionRunner(expression);
   const names: Array<string> = runner.getVariables() || [];
-  const processValue = new ProcessValue(new VariableGetterContext(values));
+  const context = getTraceContext(survey, owner);
+  const processValue = new ProcessValue(context);
   const unknownNames: Array<string> = [];
   names.forEach(name => {
     res.values[name] = processValue.getValue(name);
-    if (!isKnownExpressionName(survey, processValue, name)) unknownNames.push(name);
+    if (!isKnownExpressionName(survey, owner, processValue, name)) unknownNames.push(name);
   });
   // Only an expression that calls nothing is evaluated here. Running one that calls a function would
   // call it a second time - the stub dispatcher routes by survey and its cache is off on purpose, so a
   // stub that reports a failure reports it twice and a handler the application supplied runs twice.
   // A diagnostic that changes the survey it explains is worse than no diagnostic.
   if (runner.canRun() && !runner.isAsync && !runner.hasFunction()) {
-    res.result = runner.runValues(values, !!survey ? survey.getFilteredProperties() : undefined);
+    res.result = runner.runContext(context, !!survey ? survey.getFilteredProperties() : undefined);
   }
   if (unknownNames.length > 0) {
     res.unknownNames = unknownNames;

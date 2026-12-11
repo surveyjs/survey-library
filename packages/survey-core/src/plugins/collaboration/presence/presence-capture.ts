@@ -39,7 +39,9 @@ export class PresenceCapture {
       // nested [data-name] roots whose names are not unique across the survey.
       let question: any = options.question;
       while(!!question && !!question.parentQuestion) question = question.parentQuestion;
-      const name = !!question && typeof question.name === "string" ? question.name : "";
+      // The path of names: in a nesting mode a question inside a container is found by
+      // it, and not by its bare name. Without nesting it is the name.
+      const name = !!question && typeof question.name === "string" ? this.survey.getElementNamePath(question) : "";
       if (!name) return;
       this.cancelBlur();
       this.setFocus(name);
@@ -185,22 +187,22 @@ export class PresenceCapture {
         parent = node.parentElement ? node.parentElement.closest("[data-name]") : null;
       }
       const rect = node.getBoundingClientRect();
-      const name = node.getAttribute("data-name");
+      const name = this.scene.getQuestionNodeName(node);
       if (!!name && rect.width > 0 && rect.height > 0) return { name, rect };
     }
     let best = Infinity;
-    let found: { name: string, rect: DOMRect } | null = null;
+    let found: { node: HTMLElement, rect: DOMRect } | null = null;
     this.scene.topLevelQuestionNodes().forEach((candidate) => {
       const rect = candidate.getBoundingClientRect();
-      const name = candidate.getAttribute("data-name");
-      if (!name || rect.width === 0 || rect.height === 0) return;
+      if (!candidate.getAttribute("data-name") || rect.width === 0 || rect.height === 0) return;
       const dx = Math.max(rect.left - ev.clientX, 0, ev.clientX - rect.right);
       const dy = Math.max(rect.top - ev.clientY, 0, ev.clientY - rect.bottom);
       const distance = dx * dx + dy * dy;
       if (distance >= best) return;
       best = distance;
-      found = { name, rect };
+      found = { node: candidate, rect };
     });
-    return found;
+    // Named once, for the nearest node only.
+    return !!found ? { name: this.scene.getQuestionNodeName(found.node), rect: found.rect } : null;
   }
 }

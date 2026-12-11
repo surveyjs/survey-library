@@ -1,4 +1,5 @@
-import { Helpers, Question, QuestionMatrixDynamicModel, SurveyModel } from "survey-core";
+import { Helpers, Question, QuestionCompositeModel, QuestionMatrixDynamicModel, SurveyModel } from "survey-core";
+import { getContainerQuestions, getValueAt, setValueAt } from "./container-values";
 
 // Pads a matrixdynamic value with empty row objects up to the question's rowCount.
 //
@@ -13,11 +14,44 @@ import { Helpers, Question, QuestionMatrixDynamicModel, SurveyModel } from "surv
 //
 // A matrixdynamic nested in a composite needs the same treatment one level in - see
 // padNestedRows.
+//
+// A container key of a nesting mode has no question: the matrices and composites inside its object are padded
+// where they sit - see padContainerRows.
 export function normalizeOutgoingValue(survey: SurveyModel, name: string, value: any): any {
   const question = survey.getQuestionByValueName(name);
-  if (!question) return value;
+  if (!question) return survey.isDataScopeKey(name) ? padContainerRows(survey, name, value) : value;
   if (question.getType() === "matrixdynamic") return padRows(question as QuestionMatrixDynamicModel, value);
   return padNestedRows(question, value);
+}
+
+function isMatrixDynamic(question: Question): boolean {
+  return question.getType() === "matrixdynamic";
+}
+// Only a composite is walked one level in inside a container: getNestedQuestions of a matrix builds its rows, and
+// no other value holds a matrixdynamic under a key.
+function isComposite(question: Question): boolean {
+  return question instanceof QuestionCompositeModel;
+}
+function holdsRows(question: Question): boolean {
+  return isMatrixDynamic(question) || isComposite(question);
+}
+
+// The same padding inside the object under a container key. survey-core clears the object of a matrix whose value
+// is cleared, while the sender keeps its rows: the peers would drop to rowCount = 0 as on the top level.
+function padContainerRows(survey: SurveyModel, key: string, value: any): any {
+  let res = value;
+  getContainerQuestions(survey, key, holdsRows).forEach(({ question, path }) => {
+    const current = getValueAt(res, path);
+    if (isMatrixDynamic(question)) {
+      const rows = padRows(question as QuestionMatrixDynamicModel, current);
+      if (rows.length === 0 || Helpers.isTwoValueEquals(rows, current)) return;
+      res = setValueAt(res, path, rows);
+    } else if (isComposite(question)) {
+      const padded = padNestedRows(question, current);
+      if (padded !== current) res = setValueAt(res, path, padded);
+    }
+  });
+  return res;
 }
 
 function padRows(matrix: QuestionMatrixDynamicModel, value: any): Array<any> {
@@ -61,13 +95,17 @@ function padNestedRows(question: Question, value: any): any {
 //
 // Returns the value untouched when the path cannot be attributed - a matrix inside a
 // dynamic panel or another matrix, where the value is an array indexed by position.
-export function withNestedMatrixRows(value: any, matrix: QuestionMatrixDynamicModel): any {
+//
+// ownerPath: the keys from that value down to the owner, when the owner sits inside a
+// nesting container's object ([] for a top-level question).
+export function withNestedMatrixRows(value: any, matrix: QuestionMatrixDynamicModel, ownerPath: Array<string> = []): any {
   const path: Array<string> = [];
   let current: Question = matrix;
   while(!!current.parentQuestion) {
     path.unshift(current.getValueName());
     current = current.parentQuestion;
   }
+  path.unshift(...ownerPath);
   if (path.length === 0) return value;
   return setNestedRows(value, path, matrix);
 }
@@ -95,15 +133,30 @@ function setNestedRows(value: any, path: Array<string>, matrix: QuestionMatrixDy
 // nothing.
 export function syncMatrixRowCount(survey: SurveyModel, name: string, value: any): void {
   const question = survey.getQuestionByValueName(name);
-  if (!question) return;
+  if (!question) {
+    if (!survey.isDataScopeKey(name)) return;
+    // A container key: the same, for each matrix and composite inside its object.
+    getContainerQuestions(survey, name, holdsRows).forEach((item) => {
+      if (isMatrixDynamic(item.question)) {
+        setRowCount(item.question as QuestionMatrixDynamicModel, getValueAt(value, item.path));
+      } else if (isComposite(item.question)) {
+        syncNestedRowCount(item.question, getValueAt(value, item.path));
+      }
+    });
+    return;
+  }
   if (question.getType() === "matrixdynamic") {
     setRowCount(question as QuestionMatrixDynamicModel, value);
     return;
   }
-  // A composite: same gap, one level in. Adding a row does reconcile itself - the nested
-  // matrix reads the longer array in onBeforeValueChanged - but REMOVING one does not:
-  // the shorter array is "equal" to what the question already holds, so nothing is
-  // assigned, and a truncation below the schema's own rowCount is refused outright.
+  syncNestedRowCount(question, value);
+}
+
+// A composite: same gap, one level in. Adding a row does reconcile itself - the nested
+// matrix reads the longer array in onBeforeValueChanged - but REMOVING one does not:
+// the shorter array is "equal" to what the question already holds, so nothing is
+// assigned, and a truncation below the schema's own rowCount is refused outright.
+function syncNestedRowCount(question: Question, value: any): void {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
   question.getNestedQuestions(false, false, false).forEach((child) => {
     if (child.getType() !== "matrixdynamic") return;

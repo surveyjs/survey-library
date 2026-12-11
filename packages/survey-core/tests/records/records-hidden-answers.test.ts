@@ -59,9 +59,10 @@ class FakeOwner implements IHiddenAnswerTrackerOwner {
     return changes;
   }
   public isRecordInputContainerVisible(visibility: any, q: any): boolean { return !this.containerHidden.has(visibility.index); }
-  public removeRecordAnswer(record: any, cleared: any, name: string): any {
+  public getRecordAnswerPath(q: any): Array<string> { return [q.getValueName()]; }
+  public removeRecordAnswer(record: any, cleared: any, path: Array<string>): any {
     const res = Object.assign({}, cleared || record);
-    delete res[name];
+    delete res[path[0]];
     return res;
   }
   public writeRecordChanges(changes: Array<{ index: number, record: any }>): void {

@@ -1,6 +1,6 @@
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { Base } from "./base";
-import { IElement, IPlainDataOptions, IProgressInfo, IQuestion, ISurvey, ISurveyData, ISurveyImpl, ITextProcessor } from "./base-interfaces";
+import { IElement, IPlainDataOptions, IProgressInfo, IQuestion, ISurvey, ISurveyData, ISurveyDataElement, ISurveyImpl, ITextProcessor } from "./base-interfaces";
 import { property } from "./decorators";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { HashTable, Helpers } from "./helpers";
@@ -38,6 +38,17 @@ import { Action } from "./actions/action";
 import { ILocalizableOwner, LocalizableString } from "./localizablestring";
 import { ConsoleWarnings } from "./console-warnings";
 import { Scope, ValueScope } from "./utils/scope";
+import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost, getDataScopeRoot, noKeys } from "./nested-data/panel-data-scope";
+import type { ElementIndex } from "./nested-data/element-index";
+import type { SurveyModel } from "./survey";
+import { isNameScopeMode, findQuestionFromData } from "./nested-data/name-scope";
+import { getElementDataScope, getInnerLevels, getLevelsQuestion } from "./nested-data/data-key-index";
+import { getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/unknown-keys";
+import { RecordKeyLevel, getRecordNestingKeys, hasRecordDataNesting, hasRecordKeyLevel, isInRecordNestingPanel } from "./nested-data/record-key-level";
+import { PanelDataScopeValueGetterContext, RecordKeyLevelValueGetterContext, updateValueByDataLevel } from "./nested-data/data-scope-contexts";
+import type { IDataLevelFinder } from "./nested-data/data-scope-contexts";
+import type { IRecordsOwner } from "./nested-data/records-template";
+import { asScopeObject, deleteRecordValueByPath, getValueByPath } from "./nested-data/data-object-utils";
 import { RecordsDataWaits } from "./records/records-data-waits";
 import { HiddenAnswerTracker, IHiddenAnswerTrackerOwner, isHiddenAnswerContainerVisible } from "./records/records-hidden-answers";
 import { IRecordCleanupRunnerOwner, RecordCleanupRunner } from "./records/records-cleanup-runner";
@@ -142,7 +153,7 @@ const rebindableQuestionTypes = ["text", "comment", "dropdown", "checkbox", "rad
  * A base class for questions whose answers contain collections of records. Manages shared data, paging, and validation behavior.
  * @since 3.2.2
  */
-export abstract class QuestionRecordsModel extends Question implements IDataSourceFilterTarget {
+export abstract class QuestionRecordsModel extends Question implements IDataSourceFilterTarget, IRecordsOwner {
   private _dataList: DataSourceRecordList;
   private _paging: RecordsPagingController;
   private _pageValidation: RecordsPageValidation;
@@ -218,7 +229,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         onItem?: (index: number, record: any, item: QuestionRecordItem) => void): Array<{ index: number, record: any }> =>
         question.collectRecordChangesWithoutObjects(properties, clean, onItem),
       isRecordInputContainerVisible: (visibility: IRecordElementVisibility, q: Question): boolean => question.isRecordInputContainerVisible(visibility, q),
-      removeRecordAnswer: (record: any, cleared: any, name: string): any => question.removeRecordAnswer(record, cleared, name),
+      getRecordAnswerPath: (q: Question): Array<string> => question.getRecordAnswerPath(q),
+      removeRecordAnswer: (record: any, cleared: any, path: Array<string>): any => question.removeRecordAnswer(record, cleared, path),
       writeRecordChanges: (changes: Array<{ index: number, record: any }>): void => { question.writeRecordChanges(changes); },
       keepsHiddenAnswerStates: (oldCount: number, newCount: number): boolean => question.keepsHiddenAnswerStates(oldCount, newCount),
       forEachBuiltRecordItem: (func: (key: any, item: QuestionRecordItem) => void): void => { question.forEachBuiltRecordItem(func); },
@@ -228,6 +240,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       getListRecordAt: (index: number): any => question.getListRecordAt(index),
       getRecordUnknownKeys: (recordIndex: number, record: any, item: QuestionRecordItem): Array<string> =>
         question.getRecordUnknownKeys(recordIndex, record, item),
+      getRecordNestedUnknownPaths: (record: any): Array<Array<string>> => question.getRecordNestedUnknownPaths(record),
       createRecordCleanupObject: (index: number, record: any): IRecordCleanupObject => question.createRecordCleanupObject(index, record),
       getDataFilteredProperties: (): HashTable<any> => question.getDataFilteredProperties(),
       isRecordCleanupSkipped: (q: Question): boolean => question.isRecordCleanupSkipped(q),
@@ -366,23 +379,25 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   // recordIndex, not an object position: the other question may hold its objects (rows, panels) for
   // another set of records or in another order.
   public getSharedQuestionFromArray(name: string, recordIndex: number): Question {
-    return !!this.survey && !!this.valueName ? <Question>(this.survey.getQuestionByValueNameFromRecord(this.valueName, name, recordIndex)) : null;
+    if (!this.survey || !this.valueName) return null;
+    const questions = this.getQuestionsSharingValue();
+    for (let i = 0; i < questions.length; i++) {
+      const res = <Question>questions[i].getQuestionFromRecord(name, recordIndex);
+      if (!!res) return res;
+    }
+    return null;
   }
   /* A key another records question on the same value name can store is known, whether or not that
      question built its rows or panels: its columns, its template or its detail panel decide
      (getRecordTemplateQuestion), so nothing is built for the check. */
   protected isRecordKeyStoredByAnotherQuestion(key: string): boolean {
     if (!this.survey || !this.valueName) return false;
-    return this.getQuestionsSharingValue(this.valueName).some((question: IQuestion): boolean =>
+    return this.getQuestionsSharingValue().some((question: IQuestion): boolean =>
       question !== this && question instanceof QuestionRecordsModel && !!question.getRecordTemplateQuestion(key));
   }
   public getBindedQuestions(): Array<IQuestion> {
     if (!this.survey || !this.valueName) return [];
-    return this.getQuestionsSharingValue(this.valueName);
-  }
-  // The survey hashes no question inside a dynamic panel or a matrix detail panel and answers null for it.
-  private getQuestionsSharingValue(name: string): Array<IQuestion> {
-    return this.survey.getQuestionsByValueName(name) || [];
+    return this.getQuestionsSharingValue();
   }
   /* The record fields the template questions of a dynamic panel, or the column and detail panel questions
      of a matrix, contribute to the list: one per question, under its value name, and one more for a comment,
@@ -590,8 +605,10 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // Record-aware: an object judges the record it holds, and a record without one is judged by a temporary object.
   protected clearIncorrectNestedValues(): void {
-    this.clearIncorrectValuesInObjects();
-    this.recordCleanup.clearIncorrectValuesWithoutObjects();
+    this.withRecordKeyLevels((): void => {
+      this.clearIncorrectValuesInObjects();
+      this.recordCleanup.clearIncorrectValuesWithoutObjects();
+    });
   }
   protected abstract clearIncorrectValuesInObjects(): void;
   // keepEmptyValues: the records are added and removed, never cleared by the respondent. An empty
@@ -678,7 +695,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      in-place write. */
   private isInPlaceWriteOfSibling(newValue: any, oldRecords: any): boolean {
     if (!Array.isArray(newValue) || !Array.isArray(oldRecords) || newValue.length !== oldRecords.length || !this.survey) return false;
-    return this.getQuestionsSharingValue(this.getValueName()).some((question: IQuestion): boolean => {
+    return this.getQuestionsSharingValue().some((question: IQuestion): boolean => {
       if (question === this || !(question instanceof QuestionRecordsModel)) return false;
       const write = question.inPlaceWrite;
       return !!write && write.after.length === newValue.length &&
@@ -829,19 +846,23 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      found again by a reload - keeps -1: it is being disposed. */
   protected remapBuiltItems(remap: (index: number) => number): void {
     this.forEachItem((item: QuestionRecordItem): void => {
-      if (!isRecordItem(item)) return;
       const from = this.getBuiltRecordIndex(item);
       if (from > -1) {
         this.setBuiltRecordIndex(item, remap(from));
       }
     });
   }
-  // The objects in created order, up to the first position getItem answers none for.
+  // The survey's dataNesting changed: each object built so far builds its data key instances again.
+  public resetDataKeyIndexes(): void {
+    this.forEachItem((item: QuestionRecordItem): void => item.resetDataKeyIndexes());
+  }
+  /* The objects in created order, up to the first position getItem answers none for. A position whose
+     data is no record item (the design-mode template panel, see isRecordItem) is skipped. */
   private forEachItem(func: (item: QuestionRecordItem, position: number) => void): void {
     for (let i = 0; ; i++) {
       const item = this.getItem(i);
       if (!item) return;
-      func(item, i);
+      if (isRecordItem(item)) func(item, i);
     }
   }
   // The same walk, stopped at the first object func answers true for: whether there is one.
@@ -849,7 +870,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     for (let i = 0; ; i++) {
       const item = this.getItem(i);
       if (!item) return false;
-      if (func(item)) return true;
+      if (isRecordItem(item) && func(item)) return true;
     }
   }
   /* The records of indexes, each with the object that holds it when it has one: the value-level
@@ -940,27 +961,87 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      with the object that holds it, or with the question's templates. This is a live path - text piping
      and displayValue() call it - so nothing is built for it. values is a copy the caller owns. */
   protected getRecordsDisplayValue(keysAsText: boolean, values: Array<any>): Array<any> {
-    this.forEachStoredRecord(values.length, (index: number, item: QuestionRecordItem): void => {
+    this.withRecordKeyLevels((): void => this.forEachStoredRecord(values.length, (index: number, item: QuestionRecordItem): void => {
       const record = values[index];
       if (!!record) {
         values[index] = this.getRecordDisplayValue(keysAsText, item, record, index);
       }
-    });
+    }));
     return values;
   }
   /* The keys of the value that no question of a record stores, for every loaded record, whatever hides
      it - the page, the filter, the owner's visibility: an unknown key is a property of the value, not
      of the view. A source that pages itself checks its window. */
   protected verifyRecordsUnknownKeys(val: any, context: IVerifyDataContext): void {
+    this.withRecordKeyLevels((): void => this.verifyRecordsUnknownKeysCore(val, context));
+  }
+  private verifyRecordsUnknownKeysCore(val: any, context: IVerifyDataContext): void {
     const source = this.recordsSource;
+    const level = this.getRecordKeyLevel();
     this.forEachStoredRecord(this.loadedRecordCount, (index: number, item: QuestionRecordItem): void => {
       const record = source["readRecordInAnswer"](val, index);
       const keys = this.getRecordUnknownKeys(index, record, item);
-      if (keys.length === 0) return;
+      const nested = !!level ? getNestedUnknownKeys(level, record) : [];
+      if (keys.length === 0 && nested.length === 0) return;
       context.pushSegment(source["getRecordSegment"](index));
       keys.forEach(key => context.addIssue("unknownProperty", key, record[key], this));
+      reportNestedUnknownKeys(nested, context, this);
       context.popSegment();
     });
+  }
+  /* The keys of the template's records when a panel of it nests or a choice panel holds questions; undefined for
+     flat records, whose rules stay as released. elements: one record's panel instead of the template's. */
+  protected getRecordKeyLevel(elements?: Array<IElement>): RecordKeyLevel {
+    const template = this.getRecordSortTemplate();
+    // A record's own panel may nest where its template does not (a valueName set on a built panel).
+    const own = elements || (!!template ? template.elements : undefined);
+    if (!own) return undefined;
+    const levels = this.recordKeyLevels.value;
+    if (!!levels && levels.has(own)) return levels.get(own);
+    const level = hasRecordKeyLevel(own) ? new RecordKeyLevel(own) : undefined;
+    levels?.set(own, level);
+    return level;
+  }
+  /* The question that stores a key of a record: with a key level the level's only, else the one with the key as its
+     value name. panel: one record's panel instead of the template. */
+  protected getRecordKeyQuestion(key: string, panel?: PanelModelBase): Question {
+    const level = this.getRecordKeyLevel(panel?.elements);
+    if (!!level) return level.getQuestion(key);
+    return <Question>(panel || this.getRecordSortTemplate())?.getQuestionByValueName(key) || undefined;
+  }
+  /* An operation over the records (a verification, a clean-up, a display value) reads a level for every key of
+     every record, so it builds each level once. The levels go when it ends: a template change needs no notice. */
+  private recordKeyLevels = new ValueScope<Map<Array<IElement>, RecordKeyLevel>>();
+  protected withRecordKeyLevels(run: () => void): void {
+    this.recordKeyLevels.run(this.recordKeyLevels.value || new Map(), run);
+  }
+  public getRecordNestedUnknownPaths(record: any): Array<Array<string>> {
+    const level = this.getRecordKeyLevel();
+    return !!level ? getNestedUnknownKeys(level, record).map(item => item.path) : [];
+  }
+  /* A question inside a nesting panel is a key of the panel's object, no field of the record ("Limitations" in
+     docs/design-survey-nested-data.md). */
+  protected getRecordTemplateFieldQuestions(template: PanelModelBase): Array<Question> {
+    const questions = template.questions;
+    if (!hasRecordDataNesting(template.elements)) return questions;
+    return questions.filter((q: Question): boolean => !isInRecordNestingPanel(q, template));
+  }
+  // The text condition entries name the records by: the variable a root expression reads them by (address.pd for a
+  // dynamic panel inside a nesting panel), else the value name. A records question inside a record or a composite
+  // gives its value name: the outer question writes the path in front of it.
+  protected getConditionObjectsPrefixName(): string {
+    // ISurvey is implemented only by SurveyModel at runtime; the variable names under nesting are its.
+    const survey = <SurveyModel>this.survey;
+    if (this.getDataPath().length < 2 || !!this.parentQuestion || !survey) {
+      return this.getValueName();
+    }
+    return survey.getQuestionVariableName(this);
+  }
+  // The keys of the nesting panels between a template question and the template, as the start of its entries
+  // inside a record (address. for street inside a panel with valueName "address"); "" when none nests.
+  protected getConditionObjectsKeyPrefix(question: Question, template: PanelModelBase): string {
+    const keys = getRecordNestingKeys(question, template);
+    return keys.length > 0 ? keys.join(".") + "." : "";
   }
   /* Adds one record's inputs to a progress count. inputs are what a record has questions for (the
      columns, the template questions); a question that is empty in the record and has a visibleIf is
@@ -1047,21 +1128,35 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      that formats a key - one of the record's object, of the template or a shared one - and a key
      without a question keeps its value. With keysAsText a key whose question has another title is
      renamed to the title. Returns the record. */
-  protected formatRecordDisplayValue(keysAsText: boolean, record: any, getQuestion: (key: string) => Question): any {
-    const keys = Object.keys(record);
+  protected formatRecordDisplayValue(keysAsText: boolean, record: any, getQuestion: (key: string) => Question, level?: RecordKeyLevel): any {
+    return this.formatObjectDisplayValue(keysAsText, record, getQuestion, (key: string): Array<RecordKeyLevel> => !!level ? level.getInner(key) : []);
+  }
+  /* One object of a display value, formatted in place: the record, or a copy of a nesting panel's object. A
+     nesting panel's key has its object formatted by the questions of the panels that share the key. */
+  private formatObjectDisplayValue(keysAsText: boolean, obj: any, getQuestion: (key: string) => Question,
+    getLevels: (key: string) => Array<RecordKeyLevel>): any {
+    const keys = Object.keys(obj);
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i];
       const question = getQuestion(key);
-      if (!question) continue;
-      const displayValue = question.getDisplayValue(keysAsText, record[key]);
-      if (keysAsText && !!question.title && question.title !== key) {
-        record[question.title] = displayValue;
-        delete record[key];
-      } else {
-        record[key] = displayValue;
+      if (!!question) {
+        const displayValue = question.getDisplayValue(keysAsText, obj[key]);
+        if (keysAsText && !!question.title && question.title !== key) {
+          obj[question.title] = displayValue;
+          delete obj[key];
+        } else {
+          obj[key] = displayValue;
+        }
+        continue;
+      }
+      const levels = getLevels(key);
+      if (levels.length > 0 && !!asScopeObject(obj[key])) {
+        obj[key] = this.formatObjectDisplayValue(keysAsText, Object.assign({}, obj[key]),
+          (inner: string): Question => getLevelsQuestion(levels, inner),
+          (inner: string): Array<RecordKeyLevel> => getInnerLevels(levels, inner));
       }
     }
-    return record;
+    return obj;
   }
   /* The total record count a type allows while its list does not page (settings.matrix.maxRowCount,
      settings.panel.maxPanelCount). A type without a record count of its own has no such limit. */
@@ -1831,9 +1926,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     }
     const parts = group.map((question: QuestionRecordsModel): IRecordExpressionFields => {
       const built = new Set<number>();
-      question.forEachItem((item: QuestionRecordItem): void => {
-        if (isRecordItem(item)) built.add(question.getBuiltRecordIndex(item));
-      });
+      question.forEachItem((item: QuestionRecordItem): void => { built.add(question.getBuiltRecordIndex(item)); });
       return { question: question, questions: question.getRecordExpressionFieldQuestions(), built: built };
     });
     const runs: Array<IRecordsWalkRun> = [];
@@ -2017,7 +2110,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       if (question instanceof QuestionRecordsModel && res.indexOf(question) < 0 && question.isExpressionFieldsComputed()) res.push(question);
     };
     if (!!this.survey) {
-      this.getQuestionsSharingValue(this.getValueName()).forEach(add);
+      this.getQuestionsSharingValue().forEach(add);
     }
     add(this);
     return res;
@@ -2186,24 +2279,36 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   private forEachBuiltRecordItem(func: (key: any, item: QuestionRecordItem) => void): void {
     const source = this.recordsSource;
     this.forEachItem((item: QuestionRecordItem): void => {
-      if (!isRecordItem(item)) return;
       const index = this.getBuiltRecordIndex(item);
       if (index > -1) func(source["getRecordStateKey"](index, undefined), item);
     });
   }
-  /* The record without the answer stored under name and its comment, the keys clearValue() removes.
-     cleared: the copy made so far, undefined for none; the result is that copy, made when needed. */
-  protected removeRecordAnswer(record: any, cleared: any, name: string): any {
-    getRecordAnswerKeys(name).forEach((key: string): void => {
-      if ((cleared || record)[key] === undefined) return;
+  /* Where a template input stores its answer in a record: the record keys of the nesting panels around it, up to
+     getRecordInputContainer(), then its value name. */
+  protected getRecordAnswerPath(q: Question): Array<string> {
+    const res = [q.getValueName()];
+    const container = this.getRecordInputContainer();
+    for (let el = <PanelModelBase>q.parent; !!el && el !== container && !el.isPage; el = <PanelModelBase>el.parent) {
+      const key = el.getRecordDataNestingKey();
+      if (!!key) res.unshift(key);
+    }
+    return res;
+  }
+  /* The record without the answer at path (getRecordAnswerPath) and its comment, the keys clearValue() removes; a
+     nesting panel's object left empty goes too, up to the record (deleteRecordValueByPath).
+     cleared: the copy made so far, undefined for none; the result is that copy, made when needed. The objects on
+     the way are copied, never changed. */
+  protected removeRecordAnswer(record: any, cleared: any, path: Array<string>): any {
+    getRecordAnswerPaths(path).forEach((answerPath: Array<string>): void => {
+      if (getValueByPath(cleared || record, answerPath) === undefined) return;
       if (!cleared) cleared = Object.assign({}, record);
-      delete cleared[key];
+      deleteRecordValueByPath(cleared, answerPath);
     });
     return cleared;
   }
   // The record holds an answer of the question: one of the keys removeRecordAnswer removes.
-  protected hasRecordQuestionAnswer(record: any, name: string): boolean {
-    return getRecordAnswerKeys(name).some((key: string): boolean => record[key] !== undefined);
+  protected hasRecordQuestionAnswer(record: any, path: Array<string>): boolean {
+    return getRecordAnswerPaths(path).some((answerPath: Array<string>): boolean => getValueByPath(record, answerPath) !== undefined);
   }
   // The records a clean-up pass changed, written in one batch of the list as the question's own change.
   protected writeRecordChanges(changes: Array<{ index: number, record: any }>): void {
@@ -2259,12 +2364,14 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     }
     const name = key.toLowerCase();
     const list = this.recordTemplateIndex.get(name);
-    if (!list) return undefined;
-    for (let i = 0; i < list.length; i++) {
-      const valueName = list[i].getValueName();
-      if (caseInsensitive ? valueName.toLowerCase() === name : valueName === key) return list[i];
+    if (!!list) {
+      for (let i = 0; i < list.length; i++) {
+        const valueName = list[i].getValueName();
+        if (caseInsensitive ? valueName.toLowerCase() === name : valueName === key) return list[i];
+      }
     }
-    return undefined;
+    // A question of a choice panel is a key of the record that no template question lists: the key level has it.
+    return this.getRecordKeyLevel()?.getQuestion(key, caseInsensitive);
   }
   private createRecordTemplateIndex(): Map<string, Array<Question>> {
     const res = new Map<string, Array<Question>>();
@@ -2863,8 +2970,12 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     return !!template ? this.getTemplateSortFieldCandidates(template) : [];
   }
   /* The panel whose questions fill a record and are offered by the sort bar: the template of a dynamic
-     panel, the detail panel of a matrix. */
+     panel, the detail panel of a matrix while its detail panel mode shows one. */
   protected getRecordSortTemplate(): PanelModelBase {
+    return undefined;
+  }
+  // IRecordsOwner: the panel the records are built from, whether or not it is shown (nested-data's records template).
+  public getRecordsTemplate(): PanelModelBase {
     return undefined;
   }
   /* The fields a designer can sort by (getDesignSortFields): every field whose values sort, whatever allowSort
@@ -2876,10 +2987,10 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   /* Every value-sortable question of a record template, nested panels included (their values live in
      the same record), under the value name the list knows it by (getFieldsOfQuestions). A question
      hidden in the template is left out; one a visibleIf hides in some records is not: the sort covers
-     those records too. */
+     those records too. A question inside a nesting panel is no field of the record. */
   private getTemplateSortFieldCandidates(template: PanelModelBase): Array<{ field: string, title: string }> {
     const res: Array<{ field: string, title: string }> = [];
-    template.questions.forEach((q: Question): void => {
+    this.getRecordTemplateFieldQuestions(template).forEach((q: Question): void => {
       if (!this.isTemplateQuestionSortable(q) || !isVisibleInTemplate(q, template)) return;
       res.push({ field: q.getValueName(), title: getTemplateQuestionSortTitle(q, this) });
     });
@@ -3385,11 +3496,11 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   private clearValueInSurveyData(): void {
     if (!this.data || this.isValueEmpty(this.data.getValue(this.getValueName()))) return;
     if (this.isValueStoredByAnotherQuestion()) return;
-    this.data.setValue(this.getValueName(), undefined, false, true, this.name);
+    this.data.setValue(this.getValueName(), undefined, false, true, this);
   }
   private isValueStoredByAnotherQuestion(): boolean {
     if (!this.survey) return false;
-    return this.getQuestionsSharingValue(this.getValueName()).some((question: IQuestion): boolean =>
+    return this.getQuestionsSharingValue().some((question: IQuestion): boolean =>
       question !== this && !(question instanceof QuestionRecordsModel && question.isRemoteData));
   }
   /* Detaching: the window is dropped and the question reads the survey hash again. With an answer
@@ -3794,7 +3905,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     });
   }
   private isValueSharedInSurvey(): boolean {
-    return !!this.survey && this.getQuestionsSharingValue(this.getValueName()).some((question: IQuestion): boolean => question !== this);
+    return !!this.survey && this.getQuestionsSharingValue().some((question: IQuestion): boolean => question !== this);
   }
   private isSurveySettingValueOnExpression(): boolean {
     const survey: any = this.survey;
@@ -3818,7 +3929,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected getRecordFieldQuestion(item: QuestionRecordItem, field: string): Question {
     if (!item || !field) return undefined;
     const name = Helpers.getNameOfCommentKey(field) ?? field;
-    return item.getQuestionsByValueName(name)[0] || undefined;
+    // A nesting panel's key: the question inside it that writes.
+    return item.getQuestionsByValueName(name)[0] || item.getContainerWriteQuestion(field) || undefined;
   }
   // The question's add: the records it inserts are touched as they enter the list. Nothing is created
   // for it: without a list there is no view to keep them in.
@@ -4118,16 +4230,16 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   /* The question's own dependencies first, then every created object. What depends on the object's
      own record ({row.x}, {panel.x}) is re-run by the object that wrote it (notifyRecordWritten), not
      here: this runs on every survey change. */
-  onAnyValueChanged(name: string, questionName: string): void {
-    super.onAnyValueChanged(name, questionName);
-    this.onAnyValueChangedInItems(name, questionName);
+  onAnyValueChanged(name: string, questionName: string, question?: IQuestion): void {
+    super.onAnyValueChanged(name, questionName, question);
+    this.onAnyValueChangedInItems(name, questionName, question);
   }
   // The objects' half of onAnyValueChanged, without the question's own re-validation.
-  protected onAnyValueChangedInItems(name: string, questionName: string): void {
+  protected onAnyValueChangedInItems(name: string, questionName: string, question?: IQuestion): void {
     if (!this.areObjectsBuilt() && name === this.getValueName()) {
       this.isValueChangedBeforeBuild = true;
     }
-    this.forEachItem((item: QuestionRecordItem): void => { item.onAnyValueChanged(name, questionName); });
+    this.forEachItem((item: QuestionRecordItem): void => { item.onAnyValueChanged(name, questionName, question); });
   }
   /* The error walks visit the objects that exist and create none: a record without an object has
      shown no error. Every object is cleared and asked for running validators - a hidden one may
@@ -4374,7 +4486,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      (getRecordTemplateQuestion), then a question that shares the value name and reads the record. */
   protected formatRecordWithoutObject(keysAsText: boolean, record: any, recordIndex: number): any {
     return this.formatRecordDisplayValue(keysAsText, record, (key: string): Question =>
-      this.getRecordTemplateQuestion(key) || (recordIndex > -1 ? this.getSharedQuestionFromArray(key, recordIndex) : undefined));
+      this.getRecordTemplateQuestion(key) || (recordIndex > -1 ? this.getSharedQuestionFromArray(key, recordIndex) : undefined),
+    this.getRecordKeyLevel());
   }
   /* The keys of one record that no question of the type stores - for verifyRecordsUnknownKeys and the
      clean-ups -, with or without the record's object: the walk is shared, the rule for a key
@@ -4397,7 +4510,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   private isRecordKeyOfSharedItem(key: string): boolean {
     if (!this.survey || !this.valueName) return false;
-    return this.getQuestionsSharingValue(this.valueName).some((question: IQuestion): boolean =>
+    return this.getQuestionsSharingValue().some((question: IQuestion): boolean =>
       question !== this && question instanceof Question && question.hasValueItemKey(key));
   }
   protected abstract isRecordKeyOfType(key: string, item: QuestionRecordItem): boolean;
@@ -4821,7 +4934,7 @@ export abstract class QuestionRecordsValueGetterContext extends QuestionValueGet
   }
 }
 
-export abstract class QuestionRecordItemGetterContext extends QuestionItemValueGetterContext {
+export abstract class QuestionRecordItemGetterContext extends QuestionItemValueGetterContext implements IDataLevelFinder {
   constructor(protected item: QuestionRecordItem) {
     super();
   }
@@ -4884,7 +4997,7 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
       res = this.getRecordFieldByTemplate(path, allValues, params);
       if (!!res) return res;
       if (params.isRoot) {
-        res = this.getValueFromBindedQuestions(path, allValues);
+        res = this.getValueFromBindedQuestions(path, allValues, params.isMetadata);
         if (!!res) return res;
       }
       return new VariableGetterContext(allValues).getValue(params);
@@ -4905,13 +5018,42 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
     if (!res || !res.isFound) return undefined;
     return { isFound: true, value: template.getExpressionValue(res.value, params.isOriginalValue), context: res.context, requireStrictCompare: template.requireStrictCompare };
   }
+  // The context is its own finder (nothing re-enters it during a step), so a step allocates nothing. The metadata
+  // mode also asks the template's keys: its nesting panels have no scope, and a row's detail panel is not built.
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    const qs = this.item.getQuestionsByValueName(name, true);
-    if (qs.length > 0) {
-      res.isFound = true;
-      res.obj = qs[0];
-      res.context = qs[0].getValueGetterContext();
+    // A record read as a value holds no elements: no key of it answers, and the bound questions are asked next.
+    if (!this.hasRecordKeys(!!res.isMetadata)) return;
+    this.isMetadataStep = !!res.isMetadata;
+    this.stepLevel = undefined;
+    updateValueByDataLevel(name, res, this);
+    this.stepLevel = undefined;
+  }
+  // Whether a step can find a key: the record's index holds an element, or, in the metadata mode, the template
+  // gives one. The runtime step has no comment fallback (no getCommentValue), so an empty index answers nothing.
+  private hasRecordKeys(isMetadata: boolean): boolean {
+    if (this.item.getDataKeyIndex().elements.length > 0) return true;
+    return isMetadata && this.item.getRecordKeyElements().length > 0;
+  }
+  private isMetadataStep: boolean;
+  private stepLevel: RecordKeyLevel;
+  private getStepLevel(): RecordKeyLevel {
+    if (!this.stepLevel) {
+      this.stepLevel = new RecordKeyLevel(this.item.getRecordKeyElements());
     }
+    return this.stepLevel;
+  }
+  // This finder has no getCommentValue: the runtime reads a comment key from the record's values.
+  public findQuestion(key: string): Question {
+    const qs = this.item.getQuestionsByValueName(key, true);
+    if (qs.length > 0) return qs[0];
+    return this.isMetadataStep ? this.getStepLevel().getQuestion(key, true) : null;
+  }
+  // A nesting panel's key ({panel.address.street}, {row.address}): its scope answers the rest of the path.
+  public findInnerContext(key: string): IValueGetterContext {
+    const scopes = this.item.getInner(key, true);
+    if (scopes.length > 0) return new PanelDataScopeValueGetterContext(scopes);
+    const levels = this.isMetadataStep ? this.getStepLevel().getInner(key, true) : [];
+    return levels.length > 0 ? new RecordKeyLevelValueGetterContext(levels) : undefined;
   }
   /* The neighbour comes from the view, not from the objects that exist: the first panel or row of a
      page has a previous record, it just has no object. The owner answers with the object's item or
@@ -4939,7 +5081,7 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
     let names = this.getItemVariableNames();
     if (!keys || !this.isItemDependenciesTrackable() || this.isContainerValueChanged(keys)) {
       names = names.concat([this.variableName, this.questionName, this.getPrevName(), this.getNextName()])
-        .concat(this.getRelatedItemNames());
+        .concat(this.getRelatedItemNames()).concat(this.item.getNestedDataNames());
     }
     names.forEach((name) => {
       if (name) {
@@ -4965,7 +5107,8 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
     while(!!container) {
       const valueName = typeof container.getValueName === "function" ? container.getValueName() : container.name;
       if (!!valueName && Object.prototype.hasOwnProperty.call(keys, valueName)) return true;
-      let itemData = container.data;
+      // A nesting panel's scope between them stores into the record or the composite that holds it.
+      let itemData = getDataScopeRoot(container.data);
       if (itemData instanceof QuestionRecordItem) {
         itemData = itemData.data;
       }
@@ -4977,7 +5120,11 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
   }
 }
 
-export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IObjectValueContext {
+/* The data of one record's questions: a root data scope over the record, as the survey is and a composite's
+   content is. It is no PanelDataScope and no IDataScope: a question directly in a record has the survey as its
+   value scope. A panel with valueName inside the record nests: its PanelDataScope has the item as its parent, and
+   its questions' data paths start at the record. */
+export abstract class QuestionRecordItem extends ObjectDataScope implements ISurveyData, ISurveyImpl, IObjectValueContext {
 
   private settingValueScope: Scope = new Scope();
   protected get isSettingValue(): boolean {
@@ -4985,6 +5132,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
   private textPreProcessor: TextContextProcessor;
   constructor(public data: QuestionRecordsModel) {
+    super();
     this.textPreProcessor = new TextContextProcessor(this);
   }
   // The record this object holds, and its position among the visible records of the whole view: the
@@ -5003,7 +5151,34 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     return this.textPreProcessor;
   }
 
-  public abstract getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question>;
+  // The record's questions on a value name, as the key index has them: in document order, a row's cells first.
+  // A copy: a caller may change it.
+  public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
+    return [].concat(this.getDataKeyIndex().getQuestions(name, caseInsensitive));
+  }
+  // The elements the record's keys come from, for the metadata mode: the panel's, or a row's cells and detail panel.
+  public getRecordKeyElements(): Array<IElement> {
+    return this.getScopeElements();
+  }
+  // The survey's dataNesting changed: a panel with valueName inside the record turns on or off, and no panel
+  // inside a record is attached again, so every key index inside the record is built again.
+  public resetDataKeyIndexes(): void {
+    this.resetDataKeyIndex();
+    const reset = (elements: Array<IElement>): void => elements.forEach((el: any): void => {
+      if (el.isPanel) {
+        el.getDataScope()?.resetDataKeyIndex();
+        reset(el.elements);
+      } else {
+        (<Question>el).resetDataKeyIndexes();
+      }
+    });
+    reset(this.getScopeElements());
+  }
+  // A survey where no container ever nested pays nothing: this runs on every expression check of a write.
+  public getNestedDataNames(): Array<string> {
+    if (!getDataScopeHost(this.getSurvey())?.isDataScopeUsed()) return [];
+    return super.getNestedDataNames();
+  }
   public abstract getVariableName(): string;
   protected abstract getQuestionByName(name: string): IQuestion;
 
@@ -5012,11 +5187,21 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   getSurvey(): ISurvey {
     return this.data ? this.data.getSurvey() : null;
   }
-  getValue(name: string): any {
-    return this.getAllValues()[name];
+  // The record as getAllValues() reads it: a row's includes its questions' current values.
+  protected getObject(): any {
+    return this.getAllValues();
   }
-  public setValue(name: string, newValue: any): void {
-    this.writeRecordValue(name, newValue, false);
+  // The questions whose values are keys of the record itself, not of a nesting panel's object inside it.
+  protected isScopeQuestion(q: Question): boolean {
+    return !getActiveDataScope(q.data);
+  }
+  public setValue(name: string, newValue: any, locNotification?: any, allowNotifyValueChanged?: boolean, writer?: IQuestion): void {
+    this.writeRecordValue(name, newValue, false, <Question>writer);
+  }
+  // The record pushed into the questions again from the owner's storage: a panel inside it started or
+  // stopped nesting. A row's own object composes its questions' current values, so it is not read here.
+  public updateValuesFromData(): void {
+    this.updateFromRecord(this.data.getItemData(this));
   }
 
   getAllValues(): any {
@@ -5029,7 +5214,6 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     return !!this.data ? this.data["readItemRecord"](this) : null;
   }
 
-  abstract getComment(name: string): string;
   public setComment(name: string, newValue: string, locNotification: any): void {
     this.writeRecordValue(name, newValue, true);
   }
@@ -5038,20 +5222,44 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      value first: a matrix row composes the record it proposes from its questions, and a stale twin
      would put the old value back. The item prepares the write and may refuse it; a field that would
      not change stops the write before the owner, the triggers and the notification. */
-  private writeRecordValue(name: string, newValue: any, isComment: boolean): void {
+  private writeRecordValue(name: string, newValue: any, isComment: boolean, writer?: Question): void {
     if (this.isSettingValue) return;
     if (!isComment) {
       this.updateSharedQuestionsValue(name, newValue);
     }
-    const write = this.prepareRecordWrite(name, newValue, isComment);
-    if (!write) return;
-    const fieldName = isComment ? Helpers.getCommentKey(name) : name;
-    if (!this.isValueChanged(fieldName, write.fieldValue)) return;
-    if (!this.data["writeItemValue"](this, fieldName, write.ownerValue, write.isDeleting)) return;
-    this.runTriggersOnSetValue(fieldName, newValue);
-    this.notifyRecordWritten();
-    this.onRecordWritten(name, isComment);
-    this.onRecordChanged();
+    const scopes = !isComment ? this.getDataKeyIndex().getScopes(name) : [];
+    const prevWrite = this.containerWrite;
+    this.containerWrite = scopes.length > 0 ? { scopes: scopes, writer: this.getContainerWriter(scopes, writer) } : undefined;
+    try {
+      const write = this.prepareRecordWrite(name, newValue, isComment);
+      if (!write) return;
+      const fieldName = isComment ? Helpers.getCommentKey(name) : name;
+      if (!this.isValueChanged(fieldName, write.fieldValue)) return;
+      if (!this.data["writeItemValue"](this, fieldName, write.ownerValue, write.isDeleting)) return;
+      // The nesting panels on the key read the stored object: a panel sharing it, and a value a
+      // changing event replaced. Read from the owner's storage: a row's own object composes its questions.
+      if (scopes.length > 0) {
+        const stored = this.data.getItemData(this);
+        this.runSettingValue((): void => scopes.forEach(scope => scope.updateValuesFrom(asScopeObject(!!stored ? stored[name] : undefined))));
+      }
+      this.runTriggersOnSetValue(fieldName, newValue);
+      this.notifyRecordWritten();
+      this.onRecordWritten(name, isComment);
+      this.onRecordChanged();
+    } finally {
+      this.containerWrite = prevWrite;
+    }
+  }
+  /* A write of a nesting panel's key: the scopes on the key, and the question inside one of them that
+     wrote (a write carries the question). */
+  protected containerWrite: { scopes: Array<PanelDataScope>, writer: Question };
+  private getContainerWriter(scopes: Array<PanelDataScope>, writer: Question): Question {
+    return !!writer && scopes.some(scope => scope.containsQuestion(writer)) ? writer : undefined;
+  }
+  // The inner question that writes a nesting panel's key. Public for the records question only, not public API.
+  public getContainerWriteQuestion(name: string): Question {
+    const write = this.containerWrite;
+    return !!write && write.scopes[0].key === name ? write.writer : undefined;
   }
   /* Returns undefined to refuse the write. The default hands the owner the field value, unbound: the
      owner stores it, and the question keeps its own. */
@@ -5063,10 +5271,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   /* The owner's value was assigned from outside the item: the record is pushed into the questions,
      which do not write it back. */
   public updateFromRecord(record: any): void {
-    const questions = this.questions;
-    for (let i = 0; i < questions.length; i++) {
-      this.updateQuestionFromRecord(questions[i], record);
-    }
+    this.updateValuesFrom(record);
     this.onRecordChanged();
   }
   /* The record changed: assigned from outside the item or written by one of its questions. What a survey
@@ -5074,7 +5279,8 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      is computed again. A rebind is not a change: the object is configured for its new record as a new
      one is (the creation events). */
   protected onRecordChanged(): void { }
-  protected updateQuestionFromRecord(question: Question, record: any): void {
+  // A record item sets each question, without comparing its value first.
+  protected updateQuestionFrom(question: Question, record: any): void {
     const name = question.getValueName();
     question.updateValueFromSurvey(!!record ? record[name] : undefined);
     question.updateCommentFromSurvey(!!record ? record[Helpers.getCommentKey(name)] : undefined);
@@ -5085,15 +5291,10 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      object (fillQuestionFromRecord). The questions write nothing back. */
   public rebindToRecord(record: any): void {
     this.runSettingValue((): void => {
-      const questions = this.questions;
       // Every question drops the old record before any takes the new one: a question filled first would
       // otherwise follow another that still shows the old record, and that one's reset would clear it.
-      for (let i = 0; i < questions.length; i++) {
-        questions[i]["resetForAnotherRecord"]();
-      }
-      for (let i = 0; i < questions.length; i++) {
-        this.fillQuestionFromRecord(questions[i], record);
-      }
+      this.forEachQuestion((q: Question): void => q["resetForAnotherRecord"]());
+      this.forEachQuestion((q: Question): void => this.fillQuestionFromRecord(q, record));
     });
   }
   // An async condition of the object itself (not of its questions) is still running: its result would land in another record.
@@ -5102,7 +5303,18 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
   // How a question of a new object takes its record: by its value name, with the comment.
   protected fillQuestionFromRecord(question: Question, record: any): void {
-    this.assignQuestionFromRecord(question, record, true);
+    this.assignQuestionFromRecord(question, this.getQuestionRecordObject(question, record), true);
+  }
+  /* The object of a record that holds a question's value: the record, or for a question inside a nesting
+     panel the object at its data path, which starts at the record. */
+  protected getQuestionRecordObject(question: Question, record: any): any {
+    const path = this.getRecordPath(question);
+    return path.length > 1 ? asScopeObject(getValueByPath(record, path.slice(0, path.length - 1))) : record;
+  }
+  // A question's path in its record: inside a nesting panel its data path, which starts at the record and has the
+  // panel's key and its own; else its value name.
+  protected getRecordPath(question: Question): Array<string> {
+    return !!getActiveDataScope(question.data) ? question.getDataPath() : [question.getValueName()];
   }
   /* A question takes the record's field under its value name: an empty field leaves it as it is, and the comment comes
      with a value only. The question writes nothing back while it has no data or the item sets values. */
@@ -5128,28 +5340,30 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     return { survey: this.getSurvey(), [this.getVariableName()]: this };
   }
   findQuestionByName(name: string): IQuestion {
-
     if (!name) return undefined;
     const prefix = this.getVariableName() + ".";
     if (name.indexOf(prefix) === 0) {
       return this.getQuestionByName(name.substring(prefix.length));
     }
     const survey = this.getSurvey();
-    return !!survey ? survey.getQuestionByName(name) : null;
+    // In a nesting mode a record is a name scope: its own questions first, by a bare name or a path
+    // below it, then the scopes around the records question.
+    if (isNameScopeMode(survey)) {
+      const res = this.findScopeQuestion(name);
+      if (!!res) return res;
+    }
+    return findQuestionFromData(this.data?.data, survey, name);
   }
 
   public abstract get questions(): Array<Question>;
   public runTriggers(name: string, value: any, keys?: any): void {
     if (!name && !keys) return;
-    this.questions.forEach(q => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
+    this.forEachQuestion((q: Question): void => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
   }
   /* The questions of a panel item are the panel's, nested panels included, in the order
      PanelModel.onAnyValueChanged reaches them through its elements. */
-  public onAnyValueChanged(name: string, questionName: string): void {
-    const questions = this.questions;
-    for (let i = 0; i < questions.length; i++) {
-      questions[i].onAnyValueChanged(name, questionName);
-    }
+  public onAnyValueChanged(name: string, questionName: string, question?: IQuestion): void {
+    this.forEachQuestion((q: Question): void => q.onAnyValueChanged(name, questionName, question));
   }
   /* After a write of this item reached the owner: its own questions re-run what reads the record
      through the item variable ({row.x}, {panel.x}). The other items are not told. */
@@ -5162,31 +5376,26 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      errors: the walk runs on every value change while the owner holds an error. */
   public getAllErrors(): Array<SurveyError> {
     let res: Array<SurveyError> = [];
-    const questions = this.questions;
-    for (let i = 0; i < questions.length; i++) {
-      const errors = questions[i].getAllErrors();
-      if (errors && errors.length > 0 && questions[i].isVisibleInSurvey) {
+    this.forEachQuestion((q: Question): void => {
+      const errors = q.getAllErrors();
+      if (errors && errors.length > 0 && q.isVisibleInSurvey) {
         res = res.concat(errors);
       }
-    }
+    });
     return res;
   }
   public isRunningValidators(): boolean {
-    const questions = this.questions;
-    for (let i = 0; i < questions.length; i++) {
-      if (questions[i].isRunningValidators) return true;
-    }
-    return false;
+    let res = false;
+    this.forEachQuestion((q: Question): void => {
+      res = res || q.isRunningValidators;
+    });
+    return res;
   }
   public clearErrors(): void {
-    const questions = this.questions;
-    for (let i = 0; i < questions.length; i++) {
-      questions[i].clearErrors();
-    }
+    this.forEachQuestion((q: Question): void => q.clearErrors());
   }
 
   protected runTriggersOnSetValue(name: string, newValue: any): void {
-    const questions = this.questions;
     const commentOf = Helpers.getNameOfCommentKey(name);
     if (commentOf !== undefined) {
       name = commentOf;
@@ -5196,13 +5405,12 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
       }
     }
     const triggerName = this.getVariableName() + "." + name;
-    for (var i = 0; i < questions.length; i++) {
-      const q = questions[i];
+    this.forEachQuestion((q: Question): void => {
       if (q.getValueName() !== name) {
         q.checkBindings(name, newValue);
       }
       q.runTriggers(triggerName, newValue);
-    }
+    });
     /* The record index, not the position of this item: a question bound to the same value may have
        created its objects for a different set of records or in a different order. */
     const index = this.getOwnRecordIndex();
@@ -5264,9 +5472,6 @@ class RecordValueItem extends QuestionRecordItem {
   public getValueGetterContext(): IValueGetterContext {
     return this.createContext(this);
   }
-  public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
-    return [];
-  }
   public getVariableName(): string {
     return this.variableName;
   }
@@ -5280,12 +5485,18 @@ class RecordValueItem extends QuestionRecordItem {
     return this.record || {};
   }
   public setValue(name: string, newValue: any): void { }
-  public getComment(name: string): string {
-    const res = this.getAllValues()[Helpers.getCommentKey(name)];
-    return !!res ? res : "";
-  }
   public setComment(name: string, newValue: string, locNotification: boolean): void { }
   public get questions(): Array<Question> {
+    return [];
+  }
+  protected getScopeElements(): Array<IElement> {
+    return [];
+  }
+  // No elements, so no keys: an expression's lookup asks one of these per record it reads, and builds no index.
+  public getDataKeyIndex(): ElementIndex {
+    return noKeys;
+  }
+  public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
     return [];
   }
 }
@@ -5311,9 +5522,11 @@ function copyRecords(value: any): any {
 function isRecordItem(item: QuestionRecordItem): boolean {
   return item instanceof QuestionRecordItem;
 }
-// The keys of a question's answer in a record: its value name and its comment key, the keys clearValue() removes.
-function getRecordAnswerKeys(name: string): Array<string> {
-  return [name, Helpers.getCommentKey(name)];
+// The paths of a question's answer in a record: its value name and its comment key, the keys clearValue() removes.
+function getRecordAnswerPaths(path: Array<string>): Array<Array<string>> {
+  const parent = path.slice(0, path.length - 1);
+  const name = path[path.length - 1];
+  return [parent.concat(name), parent.concat(Helpers.getCommentKey(name))];
 }
 /* The choices of such a question come from a request: they are not known here, and a temporary
    object would send it. A file question would download its files. A question that holds records of

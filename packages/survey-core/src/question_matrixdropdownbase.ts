@@ -4,7 +4,7 @@ import { property } from "./decorators";
 import { Question, IConditionObject, IQuestionPlainData, IVerifyDataContext, INestedElementInfo, NestedElementVisit, NestedWalkBuild, getNestedElementQuestions } from "./question";
 import { HashTable, Helpers } from "./helpers";
 import { Base } from "./base";
-import { IElement, IQuestion, ISurvey, ISurveyData, ISurveyImpl, IProgressInfo, IPanel, IPlainDataOptions, ISurveyMatrixCallbacks, ISurveyChoiceCallbacks } from "./base-interfaces";
+import { IElement, IQuestion, ISurvey, ISurveyData, ISurveyDataElement, ISurveyImpl, IProgressInfo, IPanel, IPlainDataOptions, ISurveyMatrixCallbacks, ISurveyChoiceCallbacks } from "./base-interfaces";
 import { SurveyElement } from "./survey-element";
 
 import { ItemValue } from "./itemvalue";
@@ -37,6 +37,9 @@ import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IData
 import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
 import type { QuestionExpressionModel } from "./question_expression";
+import { PanelDataScope } from "./nested-data/panel-data-scope";
+import { getElementDataScope } from "./nested-data/data-key-index";
+import { asScopeObject, deleteObjectPaths, setObjectKey } from "./nested-data/data-object-utils";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
    rows; the rows themselves type their matrix as QuestionMatrixDropdownModelBase. */
@@ -391,17 +394,22 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     });
   }
   /* A question takes its record the way a new row fills it: a cell as buildCells does, by its value
-     name with the comment, and a detail panel question as ensureDetailPanel does, without the comment. */
+     name with the comment, and a detail panel question as ensureDetailPanel does, without the comment and,
+     inside a nesting panel, from the panel's object. */
   protected fillQuestionFromRecord(question: Question, record: any): void {
     const cell = this.getCellByColumnName(question.name);
-    this.assignQuestionFromRecord(question, record, !!cell && cell.question === question);
+    if (!!cell && cell.question === question) {
+      this.assignQuestionFromRecord(question, record, true);
+    } else {
+      this.assignQuestionFromRecord(question, this.getQuestionRecordObject(question, record), false);
+    }
   }
   /* The row notifies each question right after updating it, and it keeps a comment the question
      typed while the record has none, unless the question's comment was the record's. A cell gets a copy
      of its value: a question may adjust the value it is given in place (a checkbox puts its other item
      in), and the record keeps the stored answer, as released. A survey element the row edits in place is
      not copied. */
-  protected updateQuestionFromRecord(question: Question, record: any): void {
+  protected updateQuestionFrom(question: Question, record: any): void {
     const cellValue = this.getRecordFieldValue(record, question.getValueName());
     const val = !this.editingObj ? Helpers.getUnbindValue(cellValue) : cellValue;
     const oldComment = question.comment;
@@ -416,42 +424,71 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   public get filteredValue(): any {
     return this.getValueCore(true);
   }
+  /* The row value: the cells first, then the rest of the index walk. A detail question or a nesting panel on a
+     cell's value name gives no key. */
   private getValueCore(isFiltered: boolean): any {
-    var result: any = {};
-    var cellValueNames: any = {};
-    for (var i = 0; i < this.cells.length; i++) {
-      var question = this.cells[i].question;
-      if (!question) continue;
-      var valueName = question.getValueName();
+    const result: any = {};
+    const cellValueNames: any = {};
+    const survey = this.getSurvey();
+    const storeComments = !!survey && survey.storeOthersAsComment;
+    const addQuestion = (question: Question, valueName: string): void => {
+      if (!question.isEmpty()) {
+        result[valueName] = isFiltered ? question.getFilteredValue() : question.value;
+      }
+      if (!!question.comment && storeComments) {
+        result[Helpers.getCommentKey(valueName)] = question.comment;
+      }
+    };
+    this.getCellQuestions().forEach((question: Question): void => {
+      const valueName = question.getValueName();
       cellValueNames[valueName] = true;
-      if (!question.isEmpty()) {
-        result[valueName] = isFiltered ? question.getFilteredValue() : question.value;
+      addQuestion(question, valueName);
+    });
+    let stored: any;
+    this.getIndexElements().forEach((el: ISurveyDataElement): void => {
+      const scope = getElementDataScope(el);
+      if (!!scope) {
+        const key = scope.key;
+        if (cellValueNames[key]) return;
+        if (stored === undefined) stored = this.getDataRowValue() || {};
+        const obj = this.composeScopeObject(scope, result[key] !== undefined ? result[key] : stored[key], isFiltered, storeComments);
+        if (!Helpers.isValueEmpty(obj)) {
+          result[key] = obj;
+        }
+        return;
       }
-      if (
-        !!question.comment &&
-        !!this.getSurvey() &&
-        this.getSurvey().storeOthersAsComment
-      ) {
-        result[Helpers.getCommentKey(valueName)] = question.comment;
-      }
-    }
-    var detailQuestions = !!this.detailPanel ? this.detailPanel.questions : [];
-    for (var i = 0; i < detailQuestions.length; i++) {
-      var question = detailQuestions[i];
-      var valueName = question.getValueName();
-      if (cellValueNames[valueName]) continue;
-      if (!question.isEmpty()) {
-        result[valueName] = isFiltered ? question.getFilteredValue() : question.value;
-      }
-      if (
-        !!question.comment &&
-        !!this.getSurvey() &&
-        this.getSurvey().storeOthersAsComment
-      ) {
-        result[Helpers.getCommentKey(valueName)] = question.comment;
-      }
-    }
+      // A cell is skipped here too: its value name is a cell's.
+      const question = <Question><any>el;
+      const valueName = question.getValueName();
+      if (cellValueNames[valueName]) return;
+      addQuestion(question, valueName);
+    });
     return result;
+  }
+  /* A nesting panel's object in the row value: a copy of the stored object, so the keys no question owns stay,
+     with the current values of the panel's questions and the objects of the panels inside it. */
+  private composeScopeObject(scope: PanelDataScope, stored: any, isFiltered: boolean, storeComments: boolean): any {
+    const res = Object.assign({}, asScopeObject(stored));
+    scope.getDataKeyIndex().elements.forEach((el: ISurveyDataElement): void => {
+      const inner = getElementDataScope(el);
+      const key = !!inner ? inner.key : el.getValueName();
+      let val: any;
+      if (!!inner) {
+        val = this.composeScopeObject(inner, res[key], isFiltered, storeComments);
+      } else {
+        const question = <Question><any>el;
+        val = question.isEmpty() ? undefined : (isFiltered ? question.getFilteredValue() : Helpers.getUnbindValue(question.value));
+        if (!!question.comment && storeComments) {
+          res[Helpers.getCommentKey(key)] = question.comment;
+        }
+      }
+      if (Helpers.isValueEmpty(val)) {
+        delete res[key];
+      } else {
+        res[key] = val;
+      }
+    });
+    return res;
   }
   public get locText(): LocalizableString {
     return null;
@@ -512,6 +549,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     if (destroyPanel) {
       const panel = this.detailPanelValue;
       this.detailPanelValue = null;
+      this.resetDataKeyIndex();
       if (!!panel && !!this.data) {
         this.data.disposeDroppedDetailPanel(panel);
       }
@@ -522,14 +560,17 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     if (!!this.detailPanelValue || !this.hasPanel || !this.data) return;
     this.creatingDetailPanelScope.run((): void => {
       this.detailPanelValue = this.data.createRowDetailPanel(this);
-      var questions = this.detailPanelValue.questions;
-      var value = this.getDataRowValue();
+      // The row's elements are its cells and its detail panel's elements: a read while the panel was built saw
+      // the cells only.
+      this.resetDataKeyIndex();
+      const value = this.getDataRowValue();
+      /* The new detail questions take the record as rebindToRecord fills them (fillQuestionFromRecord), before
+         they have data. The panel's own questions, not the index: the cells were filled when they were built. */
       if (!Helpers.isValueEmpty(value)) {
-        for (var i = 0; i < questions.length; i++) {
-          this.assignQuestionFromRecord(questions[i], value, false);
-        }
+        this.detailPanelValue.questions.forEach((q: Question): void => this.fillQuestionFromRecord(q, value));
       }
       this.detailPanelValue.setSurveyImpl(this);
+      this.resetDataKeyIndex();
     });
   }
   getAllValues(): any {
@@ -588,20 +629,23 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       this.detailPanel.updateElementVisibility();
     }
   }
-  public getNamesWithDefaultValues(): Array<string> {
-    const res: Array<string> = [];
-    this.questions.forEach(q => {
+  // The keys of the record the row's own elements store: its questions' value names and its nesting panels' keys.
+  public getOwnRecordKeys(): Array<string> {
+    return this.getIndexElements().map((el: ISurveyDataElement): string => el.getValueName());
+  }
+  // The paths in the record of the questions that hold their default values: a question inside a nesting
+  // panel has its data path, which starts at the record.
+  public getDefaultValuePaths(): Array<Array<string>> {
+    const res: Array<Array<string>> = [];
+    this.forEachQuestion((q: Question): void => {
       if (q.isValueDefault) {
-        res.push(q.getValueName());
+        res.push(this.getRecordPath(q));
       }
     });
     return res;
   }
   public clearValue(keepComment?: boolean, fromUI?: boolean): void {
-    var questions = this.questions;
-    for (var i = 0; i < questions.length; i++) {
-      questions[i].clearValue(keepComment, fromUI);
-    }
+    this.forEachQuestion((q: Question): void => q.clearValue(keepComment, fromUI));
   }
   public getDataValueCore(valuesHash: any, key: string): any {
     var survey = this.getSurvey();
@@ -619,6 +663,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
      when the matrix validates on value changing, after the cell passed. */
   protected prepareRecordWrite(name: string, newValue: any, isComment: boolean): IRecordItemWrite {
     if (this.creatingDetailPanelScope.isActive) return undefined;
+    if (!!this.containerWrite) return this.prepareContainerWrite(name, newValue, this.containerWrite.writer);
     const changedQuestion = this.getQuestionByName(name);
     const rowValue = this.onCellValueChanging(changedQuestion, this.value, isComment);
     if (this.data.isValidateOnValueChanging && !this.validateCellQuestion(changedQuestion)) return undefined;
@@ -629,11 +674,19 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       isDeleting: newValue == null && !changedQuestion || isComment && !newValue && !!changedQuestion
     };
   }
+  /* The cell-changing event reports a nesting panel's key with its whole object, as a survey-level write reports
+     a container key. A handler's object is written; only the question inside the panel that wrote is validated. */
+  private prepareContainerWrite(name: string, newValue: any, writer: Question): IRecordItemWrite {
+    let rowValue = setObjectKey(this.value, name, newValue);
+    rowValue = setObjectKey(rowValue, name, this.data.onRowChanging(this, name, rowValue));
+    if (this.data.isValidateOnValueChanging && !this.validateCellQuestion(writer)) return undefined;
+    return { fieldValue: rowValue[name], ownerValue: rowValue, isDeleting: Helpers.isValueEmpty(rowValue[name]) };
+  }
   protected onRecordChanged(): void {
     this.data.onRowRecordChanged(this);
   }
   protected onRecordWritten(name: string, isComment: boolean): void {
-    if (isComment) return;
+    if (isComment || !!this.containerWrite) return;
     const changedQuestion = this.getQuestionByName(name);
     const survey = this.getSurvey();
     if (changedQuestion && survey && survey.isValidateOnValueChanged) {
@@ -685,11 +738,11 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
   }
   public hasValueAnyQuestion(visibleOnly?: boolean): boolean {
-    const questions = visibleOnly ? this.visibleQuestions : this.questions;
-    for (let i = 0; i < questions.length; i++) {
-      if (!questions[i].isEmpty()) return true;
-    }
-    return false;
+    let res = false;
+    this.forEachQuestion((q: Question): void => {
+      res = res || (!visibleOnly || q.isVisible) && !q.isEmpty();
+    });
+    return res;
   }
   public getQuestionByColumn(column: MatrixDropdownColumn): Question {
     var cell = this.getCellByColumn(column);
@@ -746,27 +799,26 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
     return res;
   }
-  public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
-    if (caseInsensitive) {
-      name = name.toLocaleLowerCase();
-    }
-    let res = [];
-    for (var i = 0; i < this.cells.length; i++) {
-      const cell = this.cells[i];
-      const q = cell.question;
-      if (!q) continue;
-      let valueName = q.getValueName();
-      if (caseInsensitive) {
-        valueName = valueName.toLocaleLowerCase();
-      }
-      if (valueName === name) {
-        res.push(cell.question);
-      }
-    }
-    if (!!this.detailPanel) {
-      res = res.concat(this.detailPanel.getQuestionsByValueName(name, caseInsensitive));
-    }
+  private getCellQuestions(): Array<Question> {
+    const res: Array<Question> = [];
+    this.cells.forEach((cell: MatrixDropdownCell): void => {
+      if (!!cell.question) res.push(cell.question);
+    });
     return res;
+  }
+  // A row whose detail panel is not built has the keys of the matrix's detail panel template (the design row), in
+  // any detail panel mode: the template is the records' shape, shown or not.
+  public getRecordKeyElements(): Array<IElement> {
+    const template = !this.detailPanel && !!this.data ? this.data.getRecordsTemplate() : undefined;
+    return !!template ? (<Array<IElement>>this.getCellQuestions()).concat(template.elements) : super.getRecordKeyElements();
+  }
+  // A cell is no element of the row's name scope: its name is a column's, and the detail panel is the scope.
+  protected isScopeName(el: ISurveyDataElement): boolean {
+    return !!(<any>el).parent;
+  }
+  protected getScopeElements(): Array<IElement> {
+    const res: Array<IElement> = this.getCellQuestions();
+    return !!this.detailPanel ? res.concat(this.detailPanel.elements) : res;
   }
   public clearIncorrectValues(val: any): void {
     // The keys of the detail panel questions are known once the panel is created.
@@ -781,12 +833,27 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
         if (!this.isTwoValueEquals(qVal, question.value)) {
           this.setValue(key, question.value);
         }
+      } else if (this.getDataKeyIndex().getScopes(key).length > 0) {
+        this.clearIncorrectValuesInObject(key);
       } else {
         if (this.isUnknownValueKey(key)) {
           this.deleteUnknownValueKey(key);
         }
       }
     }
+  }
+  /* A nesting panel's key: the panel's questions clear their values, and the keys of its object no
+     question stores go, in one write of the object. */
+  private clearIncorrectValuesInObject(key: string): void {
+    this.getDataKeyIndex().getScopes(key).forEach((scope: PanelDataScope): void => scope.forEachQuestion((q: Question): void => q.clearIncorrectValues()));
+    const stored = this.getDataRowValue();
+    if (!stored) return;
+    const obj: any = {};
+    obj[key] = stored[key];
+    const paths = this.data.getRecordNestedUnknownPaths(obj);
+    if (paths.length === 0) return;
+    deleteObjectPaths(obj, paths);
+    this.setValue(key, obj[key]);
   }
   private deleteUnknownValueKey(key: string): void {
     // setValue() resolves a key by the question name and keeps a key that a question of the row is
@@ -925,10 +992,15 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       for (var i = 0; i < columns.length; i++) {
         var cell = this.createCell(columns[i]);
         this.cells.push(cell);
+        // A cell built next looks up the cells built so far (an expression column reads {row.qty}): an index built
+        // before this cell takes it in place.
+        this.dataKeyElementAdded(cell.question);
         // A cell reads its answer where it writes it: under the column's valueName, else the column name.
         this.assignQuestionFromRecord(cell.question, value, true);
       }
     });
+    // A cell may have read the row's instance while the cells were built: the row's elements are its cells.
+    this.resetDataKeyIndex();
   }
   protected isTwoValueEquals(val1: any, val2: any): boolean {
     return Helpers.checkIfValuesEqual(val1, val2, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
@@ -1254,6 +1326,10 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   // Without a detail panel mode nothing reads detailPanel, which would build a panel for a matrix that has none.
   protected getRecordSortTemplate(): PanelModelBase {
     return this.detailPanelMode !== "none" ? this.detailPanel : undefined;
+  }
+  // In any detail panel mode, and only a built panel: reading detailPanel would build one for a matrix that has none.
+  public getRecordsTemplate(): PanelModelBase {
+    return this.detailPanelValue;
   }
   // The points where the visible rows may have changed; the fixed matrix hides itself without rows
   // (hideIfRowsEmpty).
@@ -1977,7 +2053,10 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
      released: a key a column or a detail panel question stores under its value name - a comment key by
      the name in front of the suffix -, or a key with the totals suffix anywhere in it. */
   protected isRecordKeyOfType(key: string, row: QuestionRecordItem): boolean {
-    return !!this.getRecordTemplateQuestion(this.getRecordKeyValueName(key)) || key.indexOf(settings.matrix.totalsSuffix) > -1;
+    if (!!this.getRecordTemplateQuestion(this.getRecordKeyValueName(key)) || key.indexOf(settings.matrix.totalsSuffix) > -1) return true;
+    // A nesting panel's key of the detail panel.
+    const level = this.getRecordKeyLevel();
+    return !!level && level.getInner(key).length > 0;
   }
   protected getRecordKeyValueName(key: string): string {
     return Helpers.getNameOfCommentKey(key) ?? key;
@@ -2555,8 +2634,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       this.setRowValueCore(<MatrixDropdownRowModelBase>target.item, rowValue);
       return;
     }
-    const questions = this.columns.map(column => column.templateQuestion).filter(question => !!question);
-    this.writeRecordWithoutItem(target, (record: any): void => { this.mergeRecordFields(record, questions, rowValue); });
+    const keys = this.columns.map(column => column.templateQuestion).filter(question => !!question).map(question => question.getValueName());
+    this.writeRecordWithoutItem(target, (record: any): void => { this.mergeRecordFields(record, keys, rowValue); });
   }
   // setRowValue assigned the row before the write: a refusal puts it back as well.
   private setRowValueCore(row: MatrixDropdownRowModelBase, rowValue: any): void {
@@ -2617,8 +2696,10 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   ): any {
     if (!rowValue) return rowValue;
     if (!!row.editingObj) return rowValue;
+    // A nesting panel's object is formatted by the questions of the row's detail panel, or of the template.
+    const level = this.getRecordKeyLevel(!!row.detailPanel ? row.detailPanel.elements : undefined);
     return this.formatRecordDisplayValue(keysAsText, rowValue,
-      (key: string): Question => row.getQuestionByName(key) || this.getSharedQuestionByName(key, row));
+      (key: string): Question => row.getQuestionByName(key) || this.getSharedQuestionByName(key, row), level);
   }
   /* The display values of a record: its row's cells format them, and a record without a row - off
      the page or never built - is formatted by its columns' template questions, so nothing is built
@@ -2674,7 +2755,10 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
           q.locTitle.onGetTextCallback = (): string => this.getCellAriaLabel({}, cell.column, rowTitle);
           q.value = value[q.getValueName()];
           q.comment = value[Helpers.getCommentKey(q.getValueName())];
-          return q.getPlainData(options);
+          const res = q.getPlainData(options);
+          // The cell question is disposed below: a record without a row gives no question for its cells.
+          if (!!res) delete res.getQuestion;
+          return res;
         }), undefined, options));
     });
     (cellQuestions || []).forEach(cell => cell.question.dispose());
@@ -2702,6 +2786,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (hasContext) {
       rowsIndeces.push(-1);
     }
+    // a detail question inside a nesting panel is stored under its keys in the row ({row.address.zip})
+    const keyPrefixes = rowElements.map(el => el.isQuestion ? this.getConditionObjectsKeyPrefix(el, this.detailPanel) : "");
+    const ownName = this.getConditionObjectsPrefixName();
     for (var i = 0; i < rowsIndeces.length; i++) {
       const index = rowsIndeces[i];
       const rowName = index > -1 ? this.getConditionObjectRowName(index) : "row";
@@ -2709,13 +2796,13 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       const rowTitle = index > -1 ? this.getConditionObjectRowText(index) : "row";
       const hasQuestionPrefix = index > -1 || context === true;
       const dot = hasQuestionPrefix && index === -1 ? "." : "";
-      const prefixName = (hasQuestionPrefix ? this.getValueName() : "") + dot + rowName + ".";
+      const prefixName = (hasQuestionPrefix ? ownName : "") + dot + rowName + ".";
       const prefixTitle = (hasQuestionPrefix ? this.processedTitle : "") + dot + rowTitle + ".";
       for (var j = 0; j < rowElements.length; j++) {
         const rowElement = rowElements[j];
         if (index === -1 && context === rowElement) continue;
         const obj: IConditionObject = {
-          name: prefixName + rowElement.name,
+          name: prefixName + keyPrefixes[j] + rowElement.name,
           text: prefixTitle + rowElement.fullTitle,
           question: this
         };
@@ -2820,7 +2907,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       }
     });
     const template = this.getRecordSortTemplate();
-    return !!template ? res.concat(template.questions) : res;
+    // A question inside a nesting panel of the detail panel stores a key of the panel's object, no field of the row.
+    return !!template ? res.concat(this.getRecordTemplateFieldQuestions(template)) : res;
   }
   // A filterable column is one field, described by the column itself: its title and its opt-out are
   // the column's, not the cell question's. A cell whose value is a record of its own - a composite
@@ -2861,8 +2949,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     });
     return isRecordFieldName(name, keys);
   }
-  // The detail panel's questions whose key no column has, without the expressions: hasRecordField must
-  // not take a key getFilterFields does not offer, or a control's fields entry for it is lost.
+  // The detail panel's questions whose key no column has, without the expressions and the questions inside a
+  // nesting panel (getRecordTemplateFieldQuestions): hasRecordField must not take a key getFilterFields does not
+  // offer, or a control's fields entry for it is lost.
   private getDetailFilterQuestions(): Array<Question> {
     const template = this.getRecordSortTemplate();
     if (!template) return [];
@@ -2873,7 +2962,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
         columnKeys.push(column.templateQuestion.getValueName());
       }
     });
-    return template.questions.filter((q: Question): boolean => columnKeys.indexOf(q.getValueName()) < 0 && !this.isDetailExpression(q));
+    return this.getRecordTemplateFieldQuestions(template).filter((q: Question): boolean => columnKeys.indexOf(q.getValueName()) < 0 && !this.isDetailExpression(q));
   }
   protected refreshRenderedPage(): void {
     this.resetRenderedTable();
@@ -3180,15 +3269,15 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   private anyValueChangedScope: Scope = new Scope();
   /* The rows and the totals follow the change. A matrix does not re-validate its own validators when
      another value changes (Question.onAnyValueChanged): it never has. */
-  onAnyValueChanged(name: string, questionName: string): void {
+  onAnyValueChanged(name: string, questionName: string, question?: IQuestion): void {
     if (this.isUpdateLocked || this.anyValueChangedScope.isActive) return;
     this.anyValueChangedScope.run((): void => {
-      this.onAnyValueChangedInItems(name, questionName);
+      this.onAnyValueChangedInItems(name, questionName, question);
       // The total row is outside the record walk. It is created with the rows: before them there is
       // nothing for it to total.
       const totalRow = this.areObjectsBuilt() ? this.visibleTotalRow : null;
       if (!!totalRow) {
-        totalRow.onAnyValueChanged(name, questionName);
+        totalRow.onAnyValueChanged(name, questionName, question);
       }
     });
   }
@@ -3320,12 +3409,12 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (isDeletingValue) {
       delete rowValue[columnName];
     }
-    this.mergeRecordFields(rowValue, row.questions, newRowValue);
+    this.mergeRecordFields(rowValue, row.getOwnRecordKeys(), newRowValue);
   }
-  // The fields of the questions give way to the non-empty values of newRowValue; the other fields stay.
-  private mergeRecordFields(rowValue: any, questions: Array<Question>, newRowValue: any): void {
-    questions.forEach(q => {
-      delete rowValue[q.getValueName()];
+  // The fields of the keys give way to the non-empty values of newRowValue; the other fields stay.
+  private mergeRecordFields(rowValue: any, keys: Array<string>, newRowValue: any): void {
+    keys.forEach(key => {
+      delete rowValue[key];
     });
     if (newRowValue) {
       newRowValue = JSON.parse(JSON.stringify(newRowValue));
@@ -3571,8 +3660,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
        the survey clears invisible values - never on an ordinary edit. */
     this.decideRecordsVisibility();
     if (!this.isRowsFiltered()) return;
-    const sharedQuestions = this.survey?.questionsByValueName(this.getValueName()) || [];
-    if (sharedQuestions.length < 2) {
+    if (this.getQuestionsSharingValue().length < 2) {
       this.value = this.getDataWithoutInvisibleRows();
     }
   }

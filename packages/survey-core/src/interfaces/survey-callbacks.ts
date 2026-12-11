@@ -41,6 +41,9 @@ export interface ISurveyWebProvider {
 
 export interface ISurveyElementLifecycle {
   questionCreated(question: IQuestion): any;
+  // A question or a panel without a name gets a generated one ("question1", "panel1"). questionAdded and panelAdded
+  // call it; a container calls it for a panel before attaching it.
+  ensureElementName(element: IElement): void;
   questionAdded(
     question: IQuestion,
     index: number,
@@ -60,6 +63,9 @@ export interface ISurveyElementLifecycle {
     oldName: string,
     oldValueName: string
   ): any;
+  // A panel or a page may have a new name (a question reports questionRenamed)
+  elementRenamed(element: ISurveyElement): void;
+  onDataKeyChangingCallback?: (element: Base, oldKey: string, newKey: string) => void;
   // A trigger property of a question changed, or the question order changed without an add or a remove
   questionTriggersChanged(): void;
   pageVisibilityChanged(page: IPage, newValue: boolean): any;

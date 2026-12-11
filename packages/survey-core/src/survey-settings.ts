@@ -3,6 +3,7 @@ import type { ISurvey } from "./interfaces/survey-interfaces";
 import type { SurveyModel } from "./survey";
 import { Event } from "./event";
 import { ConsoleWarnings } from "./console-warnings";
+import { isPlainObject } from "./utils/utils";
 import type { IPropertyDefaults } from "./survey-property-defaults";
 
 // settings.comparator.normalizeTextCallback stays global only: no converter needs it per survey (decisions.md, C3)
@@ -151,12 +152,6 @@ const surveyOptionKeys: { [K in keyof ISurveyOptions]-?: true } = { runtimeSetti
 
 function hasOwn(obj: any, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
-}
-// Not Helpers.isValueObject: a DOM element passes it in a browser.
-export function isPlainObject(v: any): boolean {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
-  const proto = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
 }
 // A survey's effective value of one key: the survey's own value when it has one, else the global one.
 // runtimeSettings may be undefined (no survey: the global settings), the view of

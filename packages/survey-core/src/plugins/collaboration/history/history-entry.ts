@@ -1,4 +1,4 @@
-import { Helpers, Question, QuestionPanelDynamicModel } from "survey-core";
+import { Helpers, isPlainObject, Question, QuestionPanelDynamicModel } from "survey-core";
 import { getCollabString } from "../collaboration-strings";
 
 // One recorded edit, as the history keeps it.
@@ -39,10 +39,6 @@ export const MAX_HISTORY_TEXT = 80;
 function truncate(text: string): string {
   if (text.length <= MAX_HISTORY_TEXT) return text;
   return text.substring(0, MAX_HISTORY_TEXT - 1) + "\u2026";
-}
-
-function isPlainObject(value: any): boolean {
-  return !!value && typeof value === "object" && value.constructor === Object;
 }
 
 // What an answer holds once the parts holding nothing are dropped - empty cells, rows,

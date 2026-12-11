@@ -2,6 +2,7 @@ import { DomDocumentHelper, SurveyModel } from "survey-core";
 import { IPresencePeer } from "./presence-envelope";
 import { IDecoration, IPeerColors, IPresenceCursorSample, IPresenceScene } from "./presence-scene";
 import { IPresenceState, PRESENCE_SELECTORS } from "./presence-state";
+import { findQuestionOfNode } from "../question-node";
 
 // The form's half of the presence seam: which node a peer focus points at, and
 // where their cursor is.
@@ -103,10 +104,30 @@ export class SurveyPresenceScene implements IPresenceScene {
     this.paths.clear();
   }
 
+  // name is what a peer sent: a question's path of names, which is its name without
+  // nesting. The node's data-name is the bare name, so a question found by the path is
+  // looked up by its id first: in a nesting mode two containers may hold one bare name.
   public findQuestionNode(name: string): HTMLElement | null {
     const root = this.getRoot();
     if (!root || !name) return null;
-    return root.querySelector<HTMLElement>(PRESENCE_SELECTORS.question(name));
+    const question = this.survey.getQuestionByName(name);
+    if (!question) return root.querySelector<HTMLElement>(PRESENCE_SELECTORS.question(name));
+    const node = root.querySelector<HTMLElement>(PRESENCE_SELECTORS.id(question.renderedId));
+    if (!!node && node.matches(PRESENCE_SELECTORS.questionRoot)) return node;
+    // A node with the bare name counts only if it stands for this question: a namesake in another container may
+    // be rendered while this one is not (another page, lazy rendering).
+    const candidates = root.querySelectorAll<HTMLElement>(PRESENCE_SELECTORS.question(question.name));
+    for (let i = 0; i < candidates.length; i++) {
+      if (findQuestionOfNode(this.survey, candidates[i]) === question) return candidates[i];
+    }
+    return null;
+  }
+
+  // The name a rendered question root is sent under: its question's path of names, the
+  // name findQuestionNode reads back. Its data-name when no question is found for it.
+  public getQuestionNodeName(node: Element): string {
+    const question = findQuestionOfNode(this.survey, node);
+    return !!question ? this.survey.getElementNamePath(question) : node.getAttribute("data-name");
   }
 
   // Top-level question roots only: nested [data-name] nodes (matrix cells,

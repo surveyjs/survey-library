@@ -1,6 +1,6 @@
 import { runBinaryOperator } from "survey-core";
-import { ElementRecord, getEffectiveType, ParsedRef, SCOPE_INDEX_VARIABLE_TYPE, SurveyIndex } from "./symbols";
-import { equalsCI, getSubPathRecord } from "./expression-utils";
+import { ElementRecord, equalsCI, getEffectiveType, ParsedRef, SCOPE_INDEX_VARIABLE_TYPE, SurveyIndex } from "./symbols";
+import { getSubPathRecord } from "./expression-utils";
 import {
   getInputType, getSpecialChoiceValues, getStaticChoiceValues, isComparableRangeInputType,
 } from "./value-types";

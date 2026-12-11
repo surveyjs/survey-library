@@ -39,6 +39,7 @@ export function emptyPresenceState(): IPresenceState {
 export const PRESENCE_SELECTORS = {
   questionRoot: "[data-name]",
   question: (name: string): string => `[data-name="${escapeAttr(name)}"]`,
+  id: (id: string): string => `[id="${escapeAttr(id)}"]`,
 };
 
 // Escapes for use inside a double-quoted attribute selector. CSS.escape is not

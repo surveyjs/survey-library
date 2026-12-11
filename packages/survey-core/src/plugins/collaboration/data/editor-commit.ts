@@ -1,4 +1,6 @@
 import { DomDocumentHelper, Question, SurveyModel } from "survey-core";
+import { findQuestionOfNode } from "../question-node";
+import { getWireKeyAndPath } from "./container-values";
 
 // The DOM attribute every renderer puts on a question's root node. It is the only DOM
 // contract the collaboration feature relies on, so it lives in one place.
@@ -11,7 +13,11 @@ export interface ICommittedEditor {
   top: Question;
   // The key that question's value travels under - its value name, not its `name`: the
   // two differ as soon as a schema sets valueName, and the wire speaks value names.
+  // Inside a nesting container it is the container's key.
   topName: string;
+  // The keys from the value under topName down to the edited question's value: [] for a
+  // top-level question, ["street"] for a composite's field or a container's question.
+  path: Array<string>;
   // The answer itself, or the question's comment / "Other" box.
   field: "value" | "comment";
   text: string;
@@ -45,20 +51,19 @@ function findFocusedEditor(survey: SurveyModel): ICommittedEditor | null {
     node = parent;
     parent = node.parentElement ? node.parentElement.closest(QUESTION_ROOT_SELECTOR) : null;
   }
-  const topName = node.getAttribute("data-name");
-  if (!topName) return null;
-  const top = survey.getQuestionByName(topName);
+  const top = findQuestionOfNode(survey, node);
   if (!top) return null;
 
   const candidates = top.getNestedQuestions(false, true, true);
   for (let i = 0; i < candidates.length; i++) {
     const question: any = candidates[i];
-    if (question.inputId === el.id && question.isDescendantOf("textbase")) {
-      return { question: candidates[i], top: top, topName: top.getValueName(), field: "value", text: el.value };
-    }
-    if (question.commentId === el.id) {
-      return { question: candidates[i], top: top, topName: top.getValueName(), field: "comment", text: el.value };
-    }
+    const field = question.inputId === el.id && question.isDescendantOf("textbase") ? "value"
+      : (question.commentId === el.id ? "comment" : undefined);
+    if (!field) continue;
+    // Inside a nesting container the top question's value is a key of the container's object.
+    const { key: topName, path } = getWireKeyAndPath(top);
+    if (question !== top) path.push(question.getValueName());
+    return { question: candidates[i], top: top, topName: topName, path: path, field: field, text: el.value };
   }
   return null;
 }

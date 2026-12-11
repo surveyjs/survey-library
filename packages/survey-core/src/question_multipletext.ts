@@ -27,6 +27,7 @@ import { InputMaskBase } from "./mask/mask_base";
 import { PanelLayoutColumnModel } from "./panel-layout-column";
 import { getAvailableMaskTypeChoices } from "./mask/mask_utils";
 import { IObjectValueContext, IValueGetterContext, IValueGetterInfo, ValueGetterContextCore } from "./conditions/conditionProcessValue";
+import { findQuestionFromData } from "./nested-data/name-scope";
 
 export class MultipleTextValueGetterContext extends ValueGetterContextCore {
   constructor (protected question: QuestionMultipleTextModel) {
@@ -72,6 +73,10 @@ export class MultipleTextEditorModel extends QuestionTextModel {
 
   public get a11y_input_ariaDescribedBy(): string {
     return null;
+  }
+  // The item is renamed, and its name is a key in the question's value: the editor holds no data key of its own.
+  protected getDataKeyFor(valueName: string, name: string): string {
+    return "";
   }
 }
 
@@ -421,9 +426,9 @@ export class MultipleTextItemModel extends Base
   getFilteredProperties(): any {
     return { survey: this.getSurvey() };
   }
+  // In a nesting mode the lookup starts in the multiple text question's scope.
   findQuestionByName(name: string): IQuestion {
-    const survey = this.getSurvey();
-    return !!survey ? survey.getQuestionByName(name) : null;
+    return findQuestionFromData((<any>this.data)?.data, this.getSurvey(), name);
   }
   //IValidatorOwner
   getValidatorTitle(): string {

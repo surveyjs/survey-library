@@ -1,5 +1,6 @@
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { getNameOfSuffixedKey, HashTable, Helpers } from "./helpers";
+import { copyPlainValue } from "./utils/utils";
 import type { QuestionExpressionModel } from "./question_expression";
 import {
   IElement,
@@ -43,6 +44,8 @@ import {
   QuestionRecordsSingleInputBehavior, IRecordTarget, IRecordRemoval, IRecordElementVisibility, IRecordCleanupObject, removeRecordCleanupSkipped,
   IRecordCountNames, getRecordCountNamesOf, getRecordViewProperties, addRecordGetter, isVisibleInTemplate
 } from "./question_records";
+import { deleteObjectPaths } from "./nested-data/data-object-utils";
+import { addPlainDataWithChoicePanels } from "./nested-data/choice-panels";
 
 export class PanelDynamicItemGetterContext extends QuestionRecordItemGetterContext {
   protected getNextName(): string {
@@ -126,11 +129,11 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
   public getVariableName(): string {
     return settings.expressionVariables.panel;
   }
-  public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
-    return this.panel.getQuestionsByValueName(name, caseInsensitive);
-  }
   protected getQuestionByName(name: string): IQuestion {
     return this.panel.getQuestionByName(name);
+  }
+  protected getScopeElements(): Array<IElement> {
+    return this.panel.elements;
   }
   // The window-local RECORD index: what the owner's storage is addressed by. The number the
   // respondent sees ({panelIndex}) adds the window offset of a source that pages itself.
@@ -145,12 +148,8 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
   public get questions(): Array<Question> {
     return this.panel.questions;
   }
-  public getComment(name: string): string {
-    var result = this.getValue(Helpers.getCommentKey(name));
-    return result ? result : "";
-  }
-  protected updateQuestionFromRecord(question: Question, record: any): void {
-    super.updateQuestionFromRecord(question, record);
+  protected updateQuestionFrom(question: Question, record: any): void {
+    super.updateQuestionFrom(question, record);
     question.initDataUI();
   }
   // An onUpdatePanelCssClasses handler computes the panel's classes from its record: only the panel's own are dropped.
@@ -163,7 +162,7 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
      assigned to it: an empty field is taken as it is, a missing comment stays unset, and the value is
      not changed directly - the same update an assignment from outside gives the panel. */
   protected fillQuestionFromRecord(question: Question, record: any): void {
-    this.updateQuestionFromRecord(question, record);
+    this.updateQuestionFrom(question, this.getQuestionRecordObject(question, record));
   }
   /* The panel is kept for another record (QuestionPanelDynamicModel.rebindPanels). The base resets and
      fills its questions; what the panel and its nested panels hold themselves goes too: their errors, and
@@ -231,16 +230,6 @@ const panelCountNames = getRecordCountNamesOf("Panel");
 const panelCreationEvents = ["onQuestionCreated", "onAfterRenderQuestion", "onAfterRenderQuestionInput", "onAfterRenderPanel",
   "onGetQuestionTitleActions", "onGetPanelTitleActions", "onGetPanelFooterActions", "onUpdateQuestionCssClasses",
   "onUpdatePanelCssClasses", "onDynamicPanelAdded"];
-/* A copy of the plain objects and arrays of a JSON. Any other value - a Date or a class instance a property
-   holds - stays the same reference, as toJSON hands it to every panel: a JSON.stringify round trip would
-   turn a Date into a string. */
-function copyPlainJson(value: any): any {
-  if (Array.isArray(value)) return value.map(copyPlainJson);
-  if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return value;
-  const res: any = {};
-  Object.keys(value).forEach((key: string): void => { res[key] = copyPlainJson(value[key]); });
-  return res;
-}
 
 /**
   * A class that describes the Dynamic Panel question type.
@@ -488,24 +477,29 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   protected getNestedStateQuestions(item: QuestionRecordItem): Array<Question> {
     return item instanceof QuestionPanelDynamicItem ? item.panel.questions : undefined;
   }
+  // A question inside a nesting panel stores a key of the panel's object, no field of the record.
   protected getRecordTemplateQuestions(): Array<Question> {
-    return this.template.questions;
+    return this.getRecordTemplateFieldQuestions(this.template);
   }
   public getFilterFields(): Array<IDataSourceFilterField> {
     const template = this.template;
-    return getFilterFieldsForQuestions(template.questions, (q: Question): boolean => isVisibleInTemplate(q, template));
+    return getFilterFieldsForQuestions(this.getRecordTemplateFieldQuestions(template), (q: Question): boolean => isVisibleInTemplate(q, template));
   }
   // A template question at any depth by its name or value name, a child of its record by its path, or a
-  // path into a key the filter cannot filter by (see isRecordFieldName).
+  // path into a key the filter cannot filter by (see isRecordFieldName). A question inside a nesting panel is
+  // no field (getRecordTemplateFieldQuestions).
   public hasRecordField(name: string): boolean {
     const keys: IFilterRecordKeys = { keys: [], excluded: [] };
-    this.template.questions.forEach((q: Question): void => {
+    this.getRecordTemplateFieldQuestions(this.template).forEach((q: Question): void => {
       addFilterRecordKey(keys, q.name, isFilterRecordKeyExcluded(q));
       collectFilterRecordKeys(keys, q, "");
     });
     return isRecordFieldName(name, keys);
   }
   protected getRecordSortTemplate(): PanelModelBase {
+    return this.template;
+  }
+  public getRecordsTemplate(): PanelModelBase {
     return this.template;
   }
   protected refreshRenderedPage(): void {
@@ -2852,10 +2846,13 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   }
   /* QuestionRecordsModel hook of isRecordKeyUnknown, as released: a key a question of the record's panel
      - of the template for a record without a panel - stores under its value name, or a comment or
-     totals key of such a question by its name, the suffix at the end. */
+     totals key of such a question by its name, the suffix at the end. With a nesting panel a key of
+     the record is one of the panel's level: a question's value name or comment key, or a nesting panel's key. */
   protected isRecordKeyOfType(key: string, item: QuestionRecordItem): boolean {
     const panel = !!item ? (<QuestionPanelDynamicItem>item).panel : this.template;
-    return !!panel.getQuestionByValueName(key) || this.isCorrectValueWithPostPrefix(panel, key, settings.commentSuffix) ||
+    const level = this.getRecordKeyLevel(panel.elements);
+    const isKnown = !!level ? level.isKnownKey(key) : !!panel.getQuestionByValueName(key);
+    return isKnown || this.isCorrectValueWithPostPrefix(panel, key, settings.commentSuffix) ||
       this.isCorrectValueWithPostPrefix(panel, key, settings.matrix.totalsSuffix);
   }
   // "none" and "rows": the panels that exist; "all": panels, which builds them.
@@ -2931,8 +2928,13 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const record = index < 0 ? undefined : this.getListRecordAt(index);
     if (!record) return;
     const keys = this.getRecordUnknownKeys(index, record, <QuestionPanelDynamicItem>panel.data);
-    if (keys.length === 0) return;
-    this.writeRecordAt(index, (values: any): void => { keys.forEach((key: string): void => { delete values[key]; }); });
+    // The unknown keys inside a nesting panel's object go in the same write.
+    const paths = this.getRecordNestedUnknownPaths(record);
+    if (keys.length === 0 && paths.length === 0) return;
+    this.writeRecordAt(index, (values: any): void => {
+      keys.forEach((key: string): void => { delete values[key]; });
+      deleteObjectPaths(values, paths);
+    });
   }
   private isCorrectValueWithPostPrefix(
     panel: PanelModel,
@@ -2946,20 +2948,25 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const contextQ = !!context?.isValidator ? context.errorOwner : context;
     const hasContext = !!context && (context === true || this.template.questions.indexOf(contextQ) > -1);
     const panelObjs = new Array<IConditionObject>();
+    // the keys of the nesting panels around each entry's question: a record stores it under them
+    const keyPrefixes = new Array<string>();
     const questions = this.template.questions;
     for (var i = 0; i < questions.length; i++) {
       questions[i].addConditionObjectsByContext(panelObjs, context);
+      const keyPrefix = this.getConditionObjectsKeyPrefix(questions[i], this.template);
+      while(keyPrefixes.length < panelObjs.length) keyPrefixes.push(keyPrefix);
     }
+    const ownName = this.getConditionObjectsPrefixName();
     for (var index = 0; index < settings.panel.maxPanelCountInCondition; index++) {
       const indexStr = "[" + index + "].";
-      const prefixName = this.getValueName() + indexStr;
+      const prefixName = ownName + indexStr;
       const prefixText = this.processedTitle + indexStr;
       for (var i = 0; i < panelObjs.length; i++) {
         if (!!panelObjs[i].context) {
           objects.push(panelObjs[i]);
         } else {
           objects.push({
-            name: prefixName + panelObjs[i].name,
+            name: prefixName + keyPrefixes[i] + panelObjs[i].name,
             text: prefixText + panelObjs[i].text,
             question: panelObjs[i].question,
           });
@@ -2967,8 +2974,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       }
     }
     if (hasContext) {
-      const prefixName = context === true ? this.getValueName() + "." : "";
+      const prefixName = context === true ? ownName + "." : "";
       const prefixText = context === true ? this.processedTitle + "." : "";
+      // {panel.street} reads a question inside the record's nesting panel by its name: no key in front of it
       const panelPrefix = settings.expressionVariables.panel + ".";
       for (var i = 0; i < panelObjs.length; i++) {
         if (panelObjs[i].question == context) continue;
@@ -3323,6 +3331,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
        panels around it pass over the record (isRecordInputContainerVisible); the question and the record are its
        parents too (onHiddenContainer).
      - Clearing removes the value name and its comment key, the keys clearValue() removes. A question
+       inside a nesting panel has them inside the panel's object (getRecordAnswerPath). A question
        without an answer is not judged: no condition runs for it.
      - A question that holds records or panels of its own is one question here: cleared whole when it
        is invisible, left as it is otherwise - its own clean-up does not run in a record without an
@@ -3334,22 +3343,22 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     this.decideRecordsVisibility();
     const questions = this.template.questions.filter((q: Question): boolean => this.canRecordQuestionBeCleared(q, reason));
     if (questions.length === 0) return;
-    const survey = this.survey;
+    const paths = questions.map((q: Question): Array<string> => this.getRecordAnswerPath(q));
     const list = this.dataList;
     const isStartPage = !!this.page && this.page.isStartPage;
     const changes = this.collectRecordChangesWithoutObjects(properties, (index: number, record: any, visibility: IRecordElementVisibility): any => {
       // The parents every question of the record has: the question that owns the records and the record.
       const areQuestionAndRecordVisible = this.isVisible && list.isRecordVisible(index);
       let cleared: any;
-      questions.forEach((q: Question): void => {
-        if (!this.hasRecordQuestionAnswer(cleared || record, q.getValueName())) return;
+      questions.forEach((q: Question, i: number): void => {
+        if (!this.hasRecordQuestionAnswer(cleared || record, paths[i])) return;
         const isSelfVisible = visibility.isVisible(q);
         if (isSelfVisible && !list.isRecordVisible(index)) return;
         const isParentVisible = areQuestionAndRecordVisible && this.isRecordInputContainerVisible(visibility, q);
         const canClear = reason === "onHiddenContainer" && !isParentVisible ||
-          !(isSelfVisible && isParentVisible) && !isStartPage && !survey.hasVisibleQuestionByValueName(q);
+          !(isSelfVisible && isParentVisible) && !isStartPage && !q.hasVisibleValueSharer();
         if (!canClear) return;
-        cleared = this.removeRecordAnswer(record, cleared, q.getValueName());
+        cleared = this.removeRecordAnswer(record, cleared, paths[i]);
       });
       return cleared;
     });
@@ -3387,8 +3396,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     // Without a view a record without a panel is shown as it is stored, as released.
     if (!item) return this.hasDataListView ? this.formatRecordWithoutObject(keysAsText, record, recordIndex) : record;
     const panel = (<QuestionPanelDynamicItem>item).panel;
-    return this.formatRecordDisplayValue(keysAsText, record,
-      (key: string): Question => <Question>panel.getQuestionByValueName(key) || this.getSharedQuestionFromArray(key, recordIndex));
+    // With a nesting panel the panel's own questions format its keys, and a nesting panel's object.
+    return this.formatRecordDisplayValue(keysAsText, record, (key: string): Question =>
+      this.getRecordKeyQuestion(key, panel) || this.getSharedQuestionFromArray(key, recordIndex), this.getRecordKeyLevel(panel.elements));
   }
   /* The panels are validated before the duplicate check: a panel's validation resets the errors of its
      key question, and the check adds them. The focus goes where the first error is: the first panel
@@ -3435,10 +3445,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private getNewPanelJson(): any {
     const batch = this.newPanelsJsonScope.value;
     if (!batch) return this.template.toJSON();
-    if (batch.json !== undefined && batch.fireCount === Event.getHandledFireCount()) return copyPlainJson(batch.json);
+    if (batch.json !== undefined && batch.fireCount === Event.getHandledFireCount()) return copyPlainValue(batch.json);
     const json = this.template.toJSON();
     // Copied before the panel loads it.
-    batch.json = copyPlainJson(json);
+    batch.json = copyPlainValue(json);
     batch.fireCount = Event.getHandledFireCount();
     return json;
   }
@@ -3760,9 +3770,13 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       /* The panels of the page, as decided: the matrix gives every visible record (createRecordPlainData is
          shared). Kept per type: a panel record off the page would need its panel built to give the plain
          data of its questions, and the decision was not to build one for it. */
-      questionPlainData.data = this.panels.map((panel: PanelModel, index: number) =>
-        this.createRecordPlainData(panel.name || index, panel.title || "Panel", panel.getValue(), panel.getValue(),
-          panel.questions.map((question: Question) => question.getPlainData(options)), panel, options));
+      questionPlainData.data = this.panels.map((panel: PanelModel, index: number) => {
+        // A choice panel's values are keys of the record: its questions are listed after their select question.
+        const data: Array<IQuestionPlainData> = [];
+        panel.questions.forEach((question: Question) => addPlainDataWithChoicePanels(question, options, data));
+        return this.createRecordPlainData(panel.name || index, panel.title || "Panel", panel.getValue(), panel.getValue(),
+          data, panel, options);
+      });
       questionPlainData.data = questionPlainData.data.concat(prevData);
     }
     return questionPlainData;

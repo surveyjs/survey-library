@@ -6,6 +6,7 @@ import type { PanelModelBase } from "../panel";
 import type { ItemValue } from "../itemvalue";
 import type { DataSourceRecordList } from "../data-source/data-source-record-list";
 import type { IRecordCleanupObject, QuestionRecordItem } from "../question_records";
+import { deleteObjectPaths, deleteRecordValueByPath, getValueByPath, setValueByPath } from "../nested-data/data-object-utils";
 
 // What the records clean-up reads from the records question.
 export interface IRecordCleanupRunnerOwner {
@@ -18,29 +19,39 @@ export interface IRecordCleanupRunnerOwner {
   // The records a clean-up pass changed, written in one batch of the list as the question's own change.
   writeRecordChanges(changes: Array<{ index: number, record: any }>): void;
   getRecordUnknownKeys(recordIndex: number, record: any, item: QuestionRecordItem): Array<string>;
+  // The unknown keys inside a record's nesting panels' objects, by path.
+  getRecordNestedUnknownPaths(record: any): Array<Array<string>>;
   getRecordTemplateQuestion(key: string): Question;
   createRecordCleanupObject(index: number, record: any): IRecordCleanupObject;
   getDataFilteredProperties(): HashTable<any>;
   // A template question the clean-up does not judge.
   isRecordCleanupSkipped(question: Question): boolean;
+  // Where a template question stores its answer in a record: inside the objects of the nesting panels around it.
+  getRecordAnswerPath(q: Question): Array<string>;
 }
 
-// The questions whose record keys a temporary object's clean-up of a template question writes: the question and the questions in its choices.
+// The questions whose answers a temporary object's clean-up of a template question writes: the question and the questions in its choices.
 function getRecordCleanupQuestions(template: Question): Array<Question> {
   return template.isDescendantOf("selectbase") ? template.getNestedQuestions(false, true, true) : [template];
 }
-// The record keys a temporary object's clean-up of a template question writes: its answer and comment, and the answers of the questions in its choices.
-function getRecordCleanupKeys(template: Question): Array<string> {
-  const res: Array<string> = [];
-  getRecordCleanupQuestions(template).forEach((q: Question): void => { res.push(q.getValueName(), Helpers.getCommentKey(q.getValueName())); });
+/* The paths in the record a temporary object's clean-up of a template question writes: its answer and comment, and
+   the answers of the questions in its choices. path: the question's answer path (getRecordAnswerPath); a choice's
+   question stores its answer next to it, its panel never nests. */
+function getRecordCleanupPaths(template: Question, path: Array<string>): Array<Array<string>> {
+  const res: Array<Array<string>> = [];
+  const parent = path.slice(0, path.length - 1);
+  getRecordCleanupQuestions(template).forEach((q: Question): void => {
+    const name = q === template ? path[path.length - 1] : q.getValueName();
+    res.push(parent.concat(name), parent.concat(Helpers.getCommentKey(name)));
+  });
   return res;
 }
 /* A question only an object can judge needs one for a record only when the record holds one of its
-   keys, or when the object computes a value for it (defaultValueExpression): an object built for a
-   record without them has nothing of it to clear and writes nothing to it. */
-function isRecordCleanupObjectNeeded(template: Question, record: any): boolean {
-  return getRecordCleanupQuestions(template).some((q: Question): boolean => !!q.defaultValueExpression ||
-    !Helpers.isValueEmpty(record[q.getValueName()]) || !Helpers.isValueEmpty(record[Helpers.getCommentKey(q.getValueName())]));
+   answers (getRecordCleanupPaths), or when the object computes a value for it (defaultValueExpression):
+   an object built for a record without them has nothing of it to clear and writes nothing to it. */
+function isRecordCleanupObjectNeeded(template: Question, path: Array<string>, record: any): boolean {
+  if (getRecordCleanupQuestions(template).some((q: Question): boolean => !!q.defaultValueExpression)) return true;
+  return getRecordCleanupPaths(template, path).some((p: Array<string>): boolean => !Helpers.isValueEmpty(getValueByPath(record, p)));
 }
 /* The completion clean-up of a template question that only an object of the record can run: the
    choices of a select question differ by record - choicesVisibleIf, choicesEnableIf, a choice with its
@@ -106,7 +117,7 @@ export class RecordCleanupRunner {
      only for a record with a question it cannot judge that way (isRecordCleanupByObject, when the
      record holds an answer of it - isRecordCleanupObjectNeeded -, or an answer only a built question
      can tell), and only the answers of those questions are taken from it
-     (getRecordCleanupKeys). The record keeps what an object adds by being built and not by its
+     (getRecordCleanupPaths). The record keeps what an object adds by being built and not by its
      clean-up - its computed values and the keys no question stores: a record without an object is
      not built at completion, while the unpaged question has built each one on load. Paging leaves
      the validation and the computed values of a page never opened undone; this clean-up is not
@@ -116,25 +127,29 @@ export class RecordCleanupRunner {
     if (!owner.isPagedByList || owner.isRemoteData || owner.isEmpty()) return;
     const questions = container.questions.filter((q: Question): boolean => !owner.isRecordCleanupSkipped(q));
     const byObject = questions.filter((q: Question): boolean => isRecordCleanupByObject(q, container));
+    const paths = new Map<Question, Array<string>>();
+    questions.forEach((q: Question): void => { paths.set(q, owner.getRecordAnswerPath(q)); });
     this.recordCleanupWalkScope.run({ json: undefined }, (): void => {
       this.cleanRecordsWithoutObjects((index: number, record: any): any => {
-        let res = Object.assign({}, record);
-        const objectQuestions = byObject.filter((q: Question): boolean => isRecordCleanupObjectNeeded(q, record));
+        // The objects on an answer's path are copied before a change (deleteRecordValueByPath, setValueByPath).
+        const res = Object.assign({}, record);
+        const objectQuestions = byObject.filter((q: Question): boolean => isRecordCleanupObjectNeeded(q, paths.get(q), record));
         questions.forEach((q: Question): void => {
           if (byObject.indexOf(q) > -1) return;
-          const key = q.getValueName();
-          const cleanup = q["getAnswerCleanupAtComplete"](record[key]);
+          const path = paths.get(q);
+          const cleanup = q["getAnswerCleanupAtComplete"](getValueByPath(record, path));
           if (cleanup === undefined) objectQuestions.push(q);
-          if (cleanup === "clear") delete res[key];
+          if (cleanup === "clear") deleteRecordValueByPath(res, path);
         });
         if (objectQuestions.length === 0) return res;
         const cleaned = this.cleanRecordWithObject(index, record, clean);
         objectQuestions.forEach((q: Question): void => {
-          getRecordCleanupKeys(q).forEach((key: string): void => {
-            if (cleaned[key] === undefined) {
-              delete res[key];
+          getRecordCleanupPaths(q, paths.get(q)).forEach((path: Array<string>): void => {
+            const val = getValueByPath(cleaned, path);
+            if (val === undefined) {
+              if (getValueByPath(res, path) !== undefined) deleteRecordValueByPath(res, path);
             } else {
-              res[key] = cleaned[key];
+              setValueByPath(res, path, val);
             }
           });
         });
@@ -195,6 +210,7 @@ export class RecordCleanupRunner {
     const owner = this.owner;
     const copy = Object.assign({}, record);
     owner.getRecordUnknownKeys(index, record, undefined).forEach((key: string): void => { delete copy[key]; });
+    deleteObjectPaths(copy, owner.getRecordNestedUnknownPaths(record));
     const cleanup = { index: index, copy: copy, item: <ISurveyData>undefined, isBuilding: true };
     let cleanupObject: IRecordCleanupObject = undefined;
     try {

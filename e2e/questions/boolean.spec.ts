@@ -370,6 +370,32 @@ frameworks.forEach((framework) => {
       expect(names[0]).not.toBe(names[2]);
     });
 
+    [
+      { dir: "ltr", swapOrder: false, falseEdge: "left", trueEdge: "right" },
+      { dir: "ltr", swapOrder: true, falseEdge: "right", trueEdge: "left" },
+      { dir: "rtl", swapOrder: false, falseEdge: "right", trueEdge: "left" },
+      { dir: "rtl", swapOrder: true, falseEdge: "left", trueEdge: "right" },
+    ].forEach(({ dir, swapOrder, falseEdge, trueEdge }) => {
+      test(`thumb is flush with the switch edge when labels differ in width, dir: ${dir}, swapOrder: ${swapOrder} #12534`, async ({ page }) => {
+        await page.evaluate((dir) => { document.documentElement.setAttribute("dir", dir); }, dir);
+        await initSurvey(page, framework, {
+          elements: [{ type: "boolean", name: "q", labelFalse: "No", labelTrue: "Yes, I agree", swapOrder }],
+        });
+        const getGap = async (edge: string) => {
+          const root = (await page.locator(".sd-boolean").boundingBox())!;
+          const thumb = (await page.locator(".sd-boolean__thumb").boundingBox())!;
+          return Math.round(edge === "left" ? thumb.x - root.x : root.x + root.width - thumb.x - thumb.width);
+        };
+        const padding = await page.locator(".sd-boolean").evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+
+        await page.evaluate(() => { (window as any).survey.getQuestionByName("q").value = false; });
+        await expect.poll(() => getGap(falseEdge)).toBe(padding);
+
+        await page.evaluate(() => { (window as any).survey.getQuestionByName("q").value = true; });
+        await expect.poll(() => getGap(trueEdge)).toBe(padding);
+      });
+    });
+
     test("check arrow keydowns with swapOrder", async ({ page }) => {
       await initSurvey(page, framework, {
         elements: [

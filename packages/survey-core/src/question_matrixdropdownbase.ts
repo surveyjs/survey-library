@@ -253,9 +253,13 @@ export class MatrixRowGetterContext extends QuestionRecordItemGetterContext {
   protected get questionName(): string {
     return settings.expressionVariables.matrix;
   }
+  /* The names a value change counts as changed. A row whose name is fixed (isNameFixed) answers {item},
+     {rowName} and {rowValue} with it: they change with the row object only, which runs its conditions when
+     it is built. {rowTitle} follows the row text, which a locale or a text change changes without a key. */
   protected getItemVariableNames(): Array<string> {
     const v = settings.expressionVariables;
-    return [v.rowIndex, v.visibleRowIndex, v.item, v.rowName, v.rowValue, v.rowTitle];
+    const names = [v.rowIndex, v.visibleRowIndex, v.rowTitle];
+    return this.row instanceof MatrixDropdownRowModelBase && this.row.isNameFixed ? names : names.concat([v.item, v.rowName, v.rowValue]);
   }
   protected getRelatedItemNames(): Array<string> {
     return [settings.expressionVariables.totalRow];
@@ -336,6 +340,10 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   }
   public get rowName(): any {
     return null;
+  }
+  // The row answers rowName with the same value for as long as it exists (a fixed matrix row).
+  public get isNameFixed(): boolean {
+    return false;
   }
   public get rowTitle(): any {
     return this.rowName;

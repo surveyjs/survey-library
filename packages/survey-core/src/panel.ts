@@ -42,6 +42,7 @@ import { ValidationContext, IVerifyDataContext } from "./question";
 import type { PanelDataScope } from "./nested-data/panel-data-scope";
 import { getDataScopeHost, getKeyHolderScope } from "./nested-data/panel-data-scope";
 import { ContainerDataNesting } from "./nested-data/container-data-nesting";
+import { getRecordsOwner, isRecordTemplate } from "./nested-data/records-template";
 import { isEmptyChoicePanel } from "./nested-data/choice-panels";
 import { Scope } from "./utils/scope";
 
@@ -610,12 +611,12 @@ export class PanelModelBase extends SurveyElement<Question>
     return this.getDataScope() || this.surveyImpl;
   }
   public isRecordTemplatePanel(): boolean {
-    return ContainerDataNesting.isRecordTemplate(this);
+    return isRecordTemplate(this);
   }
   // The records question this panel is the record panel of: a dynamic panel's template or one of its panels,
   // a matrix's detail panel template or a row's detail panel. null for another panel.
   public getRecordsOwner(): Question {
-    return ContainerDataNesting.getRecordsOwner(this);
+    return getRecordsOwner(this);
   }
   // The valueName property's visibleIf asks this: it is hidden in "none", on a record panel itself (its object is
   // the record) and inside a composite (the component owns the shape of its value).

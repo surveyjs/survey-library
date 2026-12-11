@@ -14,6 +14,7 @@ import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
 import { QuestionMatrixDropdownModel } from "../../src/question_matrixdropdown";
 import "../../src/question_matrix";
 import "../../src/question_multipletext";
+import { ComponentCollection } from "../../src/question_custom";
 import { questionNamed, panelNamed } from "../test-helpers";
 
 // Decisions L1-L6: survey.getQuestionByVariable(name, context) names the question an expression
@@ -433,6 +434,44 @@ describe("nested data: records (L5)", () => {
     expect(show(runtimeS.getQuestionByVariable("q3", rQ4))).toBe("q3|");
     expect(show(runtimeS.getQuestionByVariable("dp3", rQ4))).toBe("dp3|");
     expect(show(runtimeS.getQuestionByVariable("street", rDp2.panels[0].getQuestionByName("q2")))).toBe("street|");
+  });
+  // The detail panel template is the records' shape in any detailPanelMode (getRecordsTemplate): its names and
+  // its row's keys do not depend on whether the mode shows it.
+  test.each(["runtime", "design"])("a detail panel template under detailPanelMode \"none\" names its row's keys, %s", (view) => {
+    const survey = new SurveyModel();
+    if (view === "design") survey.setDesignMode(true);
+    survey.fromJSON({ dataNesting: "auto", elements: [
+      { type: "matrixdropdown", name: "md", rows: ["r1"], columns: [{ name: "c1" }], detailPanelMode: "none",
+        detailElements: [{ type: "text", name: "dq" },
+          { type: "panel", name: "dAddr", valueName: "addr", elements: [{ type: "text", name: "ds" }] }] }
+    ] });
+    const md = <QuestionMatrixDropdownModel>survey.getQuestionByName("md");
+    const dq = md.detailPanel.getQuestionByName("dq");
+    const ds = md.detailPanel.getQuestionByName("ds");
+    expect(show(survey.getQuestionByVariable("row.dq", ds))).toBe("dq|");
+    expect(show(survey.getQuestionByVariable("row.addr.ds", dq))).toBe("ds|");
+  });
+  // A multiple text item's editor and a single-question component's content question have a question as their
+  // parent: the walk of the containers around them stops there.
+  test("the scope paths of a question whose parent is a question", () => {
+    ComponentCollection.Instance.add({ name: "mytext", questionJSON: { type: "text", name: "inner" } });
+    try {
+      const survey = new SurveyModel({ dataNesting: "auto", elements: [
+        { type: "panel", name: "p", valueName: "pv", elements: [
+          { type: "multipletext", name: "mt", items: [{ name: "i1", validators: [{ type: "expression", expression: "{i1} > 1" }] }] },
+          { type: "mytext", name: "c" }] }
+      ] });
+      const mt = <any>survey.getQuestionByName("p.mt");
+      const editor = mt.items[0].editor;
+      const content = (<any>survey.getQuestionByName("p.c")).contentQuestion;
+      const paths = (context: any): Array<string> => survey.getExpressionScopePaths(context).map(item => item.path.join("."));
+      expect(paths(editor), "an item editor").toEqual([""]);
+      expect(paths(mt.items[0].validators[0]), "an item's validator").toEqual([""]);
+      expect(paths(content), "a component's content question").toEqual([""]);
+      expect(survey.getQuestionVariableName(mt, editor)).toBe("pv.mt");
+    } finally {
+      ComponentCollection.Instance.clear();
+    }
   });
   test("a detail panel template under none does not nest", () => {
     const survey = designSurvey("none");

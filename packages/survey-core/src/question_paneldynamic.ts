@@ -496,7 +496,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     });
     return isRecordFieldName(name, keys);
   }
-  public getRecordSortTemplate(): PanelModelBase {
+  protected getRecordSortTemplate(): PanelModelBase {
+    return this.template;
+  }
+  public getRecordsTemplate(): PanelModelBase {
     return this.template;
   }
   protected refreshRenderedPage(): void {

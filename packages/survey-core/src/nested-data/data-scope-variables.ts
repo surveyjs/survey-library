@@ -1,4 +1,5 @@
 import type { Base } from "../base";
+import type { PanelModelBase } from "../panel";
 import type { Question } from "../question";
 import type { SurveyModel } from "../survey";
 import { ValueGetter, parseValuePath } from "../conditions/conditionProcessValue";
@@ -6,6 +7,7 @@ import { settings } from "../settings";
 import { ItemValue } from "../itemvalue";
 import { SurveyValidator } from "../validator";
 import { getMetadataValueGetterContext } from "./data-scope-metadata";
+import { getRecordsOwner } from "./records-template";
 
 // SurveyModel.getExpressionScopePaths: a data path an expression resolves names in; record: the records question
 // the path is relative to, none for a path from the survey data.
@@ -27,10 +29,14 @@ function getPathPrefixes(path: Array<string>): Array<Array<string>> {
   for (let i = path.length; i >= 0; i--) res.push(path.slice(0, i));
   return res;
 }
+// A panel or a page: a multiple text item editor's and a single-question component's content question's parent is
+// a question.
+function isContainer(el: any): boolean {
+  return !!el && (el.isPanel || el.isPage);
+}
 // An element of a panel or a page, not a matrix cell or a multiple text item editor (their parent is no container).
 function isElementQuestion(q: Question): boolean {
-  const parent: any = q.parent;
-  return !!parent && (parent.isPanel || parent.isPage);
+  return isContainer(q.parent);
 }
 // The owner a choice's or a validator's expression resolves as, or null. A matrix column's template question has no
 // parent, so its choices and validators resolve as the column, as a cell's do at runtime.
@@ -109,12 +115,12 @@ export function getExpressionScopePaths(survey: SurveyModel, context: Base): Arr
   if (!!owner) return getExpressionScopePaths(survey, owner);
   if (!!el.colOwner) return [<IExpressionScopePath>{ path: [], record: el.colOwner }].concat(getExpressionScopePaths(survey, el.colOwner));
   // A record panel's and a template's own expressions run in the record.
-  const own = typeof el.getRecordsOwner === "function" ? el.getRecordsOwner() : null;
+  const own = getRecordsOwner(el);
   if (!!own) return [<IExpressionScopePath>{ path: [], record: own }].concat(getExpressionScopePaths(survey, own));
   const keys: Array<string> = [];
-  let panel: any = el.parent;
-  while(!!panel && typeof panel.getRecordsOwner === "function") {
-    const records = panel.getRecordsOwner();
+  let panel: PanelModelBase = el.parent;
+  while(isContainer(panel)) {
+    const records = getRecordsOwner(panel);
     if (!!records) {
       const res = getPathPrefixes(keys).map(path => <IExpressionScopePath>{ path: path, record: records });
       return res.concat(getExpressionScopePaths(survey, records));

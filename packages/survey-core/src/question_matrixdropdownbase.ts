@@ -798,9 +798,10 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     });
     return res;
   }
-  // A row whose detail panel is not built has the keys of the matrix's detail panel template (the design row).
+  // A row whose detail panel is not built has the keys of the matrix's detail panel template (the design row), in
+  // any detail panel mode: the template is the records' shape, shown or not.
   public getRecordKeyElements(): Array<IElement> {
-    const template = !this.detailPanel && !!this.data ? this.data.getRecordSortTemplate() : undefined;
+    const template = !this.detailPanel && !!this.data ? this.data.getRecordsTemplate() : undefined;
     return !!template ? (<Array<IElement>>this.getCellQuestions()).concat(template.elements) : super.getRecordKeyElements();
   }
   // A cell is no element of the row's name scope: its name is a column's, and the detail panel is the scope.
@@ -1315,8 +1316,12 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return ((<any>q).contentQuestion || q).getType() === "expression";
   }
   // Without a detail panel mode nothing reads detailPanel, which would build a panel for a matrix that has none.
-  public getRecordSortTemplate(): PanelModelBase {
+  protected getRecordSortTemplate(): PanelModelBase {
     return this.detailPanelMode !== "none" ? this.detailPanel : undefined;
+  }
+  // In any detail panel mode, and only a built panel: reading detailPanel would build one for a matrix that has none.
+  public getRecordsTemplate(): PanelModelBase {
+    return this.detailPanelValue;
   }
   // The points where the visible rows may have changed; the fixed matrix hides itself without rows
   // (hideIfRowsEmpty).

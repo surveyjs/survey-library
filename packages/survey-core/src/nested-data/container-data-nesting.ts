@@ -1,10 +1,10 @@
-import type { ISurvey, ISurveyImpl } from "../base-interfaces";
+import type { ISurveyImpl } from "../base-interfaces";
 import type { PanelModelBase } from "../panel";
-import type { Question } from "../question";
 import { Helpers } from "../helpers";
 import { getDataNestingKey, getValueNameKey } from "./data-nesting-key";
 import { PanelDataScope, getDataScopeHost, getRootObjectScope } from "./panel-data-scope";
 import { readQuestionsOnKeyChange } from "./survey-root-data-scope";
+import { getTemplateOwnerSurvey, isRecordItem, isRecordTemplate } from "./records-template";
 
 // Where a container is for nested data: "survey" - on the survey's data; "record" - inside a dynamic panel's or a
 // detail panel's record, at any depth; "template" - inside a records template, where the key applies to the records
@@ -12,14 +12,11 @@ import { readQuestionsOnKeyChange } from "./survey-root-data-scope";
 // template itself (it is the record, or the records' shape), a composite's content panel (it is the composite's value).
 type DataNestingPlace = "survey" | "record" | "template" | "composite" | "";
 
-// A record item (a dynamic panel's item, a matrix row), told by a member only QuestionRecordItem has: an
-// ObjectDataScope check would match a composite's scope too.
-const isRecordItem = (data: any): boolean => typeof data?.getVariableName === "function";
 // A composite question is its content panel's data.
 const isCompositeData = (data: any): boolean => data?.isQuestion === true && typeof data.getContentDataScope === "function";
 // Only a dynamic panel gives a panel a parent question.
 function getTopPanelPlace(top: any): DataNestingPlace {
-  if (ContainerDataNesting.isRecordTemplate(top)) return "template";
+  if (isRecordTemplate(top)) return "template";
   if (!!top.parentQuestion || isRecordItem(top.data)) return "record";
   if (isCompositeData(top.data)) return "composite";
   if (top.isContentElement) return "";
@@ -48,7 +45,7 @@ export class ContainerDataNesting {
   }
   private getMode(): string {
     const container = this.container;
-    return getDataScopeHost(container.survey || ContainerDataNesting.getTemplateOwnerSurvey(container))?.dataNesting;
+    return getDataScopeHost(container.survey || getTemplateOwnerSurvey(container))?.dataNesting;
   }
   // Inside a record or a template the kind is "record", which no by-name mode lists: a by-name mode never changes a
   // record's shape. Inside a composite a valueName nests in every mode, "none" included: the component's author owns
@@ -147,29 +144,5 @@ export class ContainerDataNesting {
     while(!!top.parent) top = top.parent;
     const place = getTopPanelPlace(top);
     return top === panel && place !== "survey" ? "" : place;
-  }
-  // A dynamic panel's template, or a matrix's detail panel template.
-  public static isRecordTemplate(panel: PanelModelBase): boolean {
-    const pq: any = panel.parentQuestion;
-    return !!pq && pq.template === panel || !!(<any>panel.selectedElementInDesign)?.isDetailPanelTemplate?.(panel);
-  }
-  // A template's records question is its design owner; a record panel's is its record item's (a dynamic panel's
-  // new panel has none before its item is created).
-  public static getRecordsOwner(panel: PanelModelBase): Question {
-    if (ContainerDataNesting.isRecordTemplate(panel)) return <Question><any>panel.selectedElementInDesign;
-    const data: any = !panel.parent ? panel.data : null;
-    return isRecordItem(data) ? data.data : null;
-  }
-  // A detail panel template has no survey, nor has a template inside one: the walk climbs the design owners to
-  // one that has. It follows the design owner, so a choice panel in a detail panel template finds it too.
-  private static getTemplateOwnerSurvey(panel: PanelModelBase): ISurvey {
-    let el: any = panel;
-    for (;;) {
-      while(!!el.parent) el = el.parent;
-      const owner: any = el.selectedElementInDesign;
-      if (!owner || owner === el) return undefined;
-      if (!!owner.survey) return owner.survey;
-      el = owner;
-    }
   }
 }

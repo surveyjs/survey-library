@@ -366,6 +366,20 @@ describe("scoped names: getElementNamePath, the path the survey finds an element
     checkPath(survey, dp.template.getQuestionByName("q"), "dp.q");
     checkPath(survey, m.detailPanel.getQuestionByName("q"), "m.q");
   });
+  // The detail panel is a records template in any detailPanelMode (getRecordsTemplate): the matrix opens its name
+  // scope whether or not the mode shows the panel, so the path the survey gives is found again.
+  test.each(["runtime", "design"])("a detail panel's question under detailPanelMode \"none\" is found by its path, %s", (view) => {
+    const survey = new SurveyModel();
+    if (view === "design") survey.setDesignMode(true);
+    survey.fromJSON({ dataNesting: "auto", elements: [
+      { type: "matrixdynamic", name: "m", rowCount: 1, detailPanelMode: "none", columns: [{ name: "c1" }],
+        detailElements: [{ type: "text", name: "q" }] }
+    ] });
+    const m = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    const q = m.detailPanel.getQuestionByName("q");
+    const path = survey.getElementNamePath(q);
+    expect(survey.getElementByName(path), "found again: " + path).toBe(q);
+  });
   test("the current element's path is currentElementName", () => {
     const survey = new SurveyModel({ dataNesting: "page", questionsOnPageMode: "questionPerPage", pages: [
       { name: "p1", elements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] }] });

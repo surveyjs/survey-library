@@ -47,6 +47,7 @@ import { getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/unk
 import { RecordKeyLevel, getRecordNestingKeys, hasRecordDataNesting, hasRecordKeyLevel, isInRecordNestingPanel } from "./nested-data/record-key-level";
 import { PanelDataScopeValueGetterContext, RecordKeyLevelValueGetterContext, updateValueByDataLevel } from "./nested-data/data-scope-contexts";
 import type { IDataLevelFinder } from "./nested-data/data-scope-contexts";
+import type { IRecordsOwner } from "./nested-data/records-template";
 import { asScopeObject, deleteRecordValueByPath, getValueByPath } from "./nested-data/data-object-utils";
 import { RecordsDataWaits } from "./records/records-data-waits";
 import { HiddenAnswerTracker, IHiddenAnswerTrackerOwner, isHiddenAnswerContainerVisible } from "./records/records-hidden-answers";
@@ -152,7 +153,7 @@ const rebindableQuestionTypes = ["text", "comment", "dropdown", "checkbox", "rad
  * A base class for questions whose answers contain collections of records. Manages shared data, paging, and validation behavior.
  * @since 3.2.2
  */
-export abstract class QuestionRecordsModel extends Question implements IDataSourceFilterTarget {
+export abstract class QuestionRecordsModel extends Question implements IDataSourceFilterTarget, IRecordsOwner {
   private _dataList: DataSourceRecordList;
   private _paging: RecordsPagingController;
   private _pageValidation: RecordsPageValidation;
@@ -2912,9 +2913,12 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     return !!template ? this.getTemplateSortFieldCandidates(template) : [];
   }
   /* The panel whose questions fill a record and are offered by the sort bar: the template of a dynamic
-     panel, the detail panel of a matrix. Public for the matrix row (getRecordKeyElements); name-scope.ts reads it
-     duck-typed. Not public API. */
-  public getRecordSortTemplate(): PanelModelBase {
+     panel, the detail panel of a matrix while its detail panel mode shows one. */
+  protected getRecordSortTemplate(): PanelModelBase {
+    return undefined;
+  }
+  // IRecordsOwner: the panel the records are built from, whether or not it is shown (nested-data's records template).
+  public getRecordsTemplate(): PanelModelBase {
     return undefined;
   }
   /* The fields a designer can sort by (getDesignSortFields): every field whose values sort, whatever allowSort

@@ -1,5 +1,6 @@
 import type { IQuestion, ISurvey, ISurveyElement } from "../base-interfaces";
 import { walkKeyLevel } from "./data-key-index";
+import { getRecordsOwner, getRecordsTemplate, isRecordTemplate } from "./records-template";
 
 // See "Names Inside a Nesting Container" in docs/design-survey-nested-data.md.
 // Where each scope holds its elements by name: the survey in its flat elementIndex, read through a filter (in a
@@ -23,13 +24,8 @@ export function findQuestionFromData(data: any, survey: ISurvey, name: string): 
   if (!!data && typeof data.findQuestionByName === "function" && isNameScopeMode(survey)) return data.findQuestionByName(name);
   return !!survey ? survey.getQuestionByName(name) : null;
 }
-// The records template a question opens as a name scope: a dynamic panel's template, a matrix's detail panel (when
-// its detail panel mode shows one); undefined for another question.
-function getRecordsTemplate(el: any): any {
-  return !!el && el.isQuestion && typeof el.getRecordSortTemplate === "function" ? el.getRecordSortTemplate() : undefined;
-}
 export function isTemplatePanel(panel: any): boolean {
-  return !!panel && typeof panel.isRecordTemplatePanel === "function" && panel.isRecordTemplatePanel();
+  return !!panel && !!panel.isPanel && isRecordTemplate(panel);
 }
 export function getRecordTemplatePanel(el: any): any {
   let panel = el.parent;
@@ -54,8 +50,8 @@ export function getNameScopeOwner(el: ISurveyElement): any {
     top = cur;
     cur = cur.parent;
   }
-  if (top === el || top.isPage || typeof top.getRecordsOwner !== "function") return null;
-  return top.getRecordsOwner() || null;
+  if (top === el || top.isPage) return null;
+  return getRecordsOwner(top);
 }
 function isScopeOwner(el: any): boolean {
   return el.isQuestion ? !!getRecordsTemplate(el) : holdsData(el);

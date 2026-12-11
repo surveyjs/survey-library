@@ -1,0 +1,36 @@
+{
+  "name": "propose_filter",
+  "description": "Proposes the filter: value is the whole SurveyJS filter expression over context.fields (not a change), title names it. The client checks it and shows it to the person, who accepts or rejects it; nothing changes before that. The result contains validation: when validation.ok is false, fix the findings and call propose_filter again.",
+  "side": "client",
+  "kind": "write",
+  "modes": [
+    "propose"
+  ],
+  "contextTypes": [
+    "filter"
+  ],
+  "parseArg": "value",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "value"
+    ],
+    "properties": {
+      "value": {
+        "type": "string",
+        "maxLength": 4000,
+        "description": "The whole filter, a SurveyJS expression."
+      },
+      "title": {
+        "type": "string",
+        "maxLength": 100,
+        "description": "The filter's name, at most 32 characters, in the language of context.locales.survey."
+      }
+    }
+  },
+  "caps": {
+    "value": 4000,
+    "title": 100
+  }
+}

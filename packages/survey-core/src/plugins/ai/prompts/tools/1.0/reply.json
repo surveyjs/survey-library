@@ -1,0 +1,43 @@
+{
+  "name": "reply",
+  "description": "Shows text to the author: an explanation, short info, a refusal or a failure note. A refusal answers an off-topic message; info also says that a request needs a change you are not allowed to make here. Plain text, in the UI locale.",
+  "side": "client",
+  "kind": "conversation",
+  "modes": [
+    "propose",
+    "apply"
+  ],
+  "contextTypes": [
+    "expression",
+    "survey",
+    "property",
+    "element",
+    "filter"
+  ],
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "text",
+      "kind"
+    ],
+    "properties": {
+      "text": {
+        "type": "string",
+        "maxLength": 3000
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "explanation",
+          "info",
+          "refusal",
+          "failure"
+        ]
+      }
+    }
+  },
+  "caps": {
+    "text": 3000
+  }
+}

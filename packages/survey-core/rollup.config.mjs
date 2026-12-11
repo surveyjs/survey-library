@@ -73,6 +73,11 @@ const buildPlatformJson = {
       "import": "./fesm/ai/index.mjs",
       "require": "./ai/index.js"
     },
+    "./ai-prompts": {
+      "types": "./typings/entries/ai-prompts.d.ts",
+      "import": "./fesm/ai-prompts/index.mjs",
+      "require": "./ai-prompts/index.js"
+    },
     "./*.css": "./*.css",
     "./filter-tree.schema.json": "./filter-tree.schema.json",
     "./survey.i18n": {

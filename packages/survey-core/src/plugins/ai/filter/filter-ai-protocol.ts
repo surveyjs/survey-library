@@ -1,17 +1,15 @@
-import type { Question } from "../question";
-import { settings } from "../settings";
-import { surveyLocalization } from "../surveyStrings";
-import { AIStepRequest, AIToolCall, AIToolResult, AIValidationResult } from "../plugins/ai/protocol/types";
-import { AIAgentLoop, AIConversation, AIRequestOutcome, IAIToolExecutor } from "../plugins/ai/protocol/agent-loop";
-import { AIRequestIssue, AIRequestSendingEvent } from "../interfaces/ai-interfaces";
-import { IDataSourceFilterField } from "../data-source/data-source-filter-fields";
-import {
-  buildFilterAIContext, FilterAIFeature, FilterAIRequest, filterAIFixAttempts, FilterAIResult, IFilterAIContext, IFilterAIContextOwner,
-  IFilterAIRequestOwner, IFilterAIResponse, toFilterAIAnswer
-} from "./filter-ai";
+import { buildFilterAIContext, FilterAIRequest, filterAIFixAttempts, surveyLocalization, toFilterAIAnswer } from "survey-core";
+import type {
+  AIRequestIssue, FilterAIFeature, FilterAIResult, IDataSourceFilterField, IFilterAIContext, IFilterAIContextOwner, IFilterAIRequestOwner,
+  IFilterAIResponse, Question,
+} from "survey-core";
+import { AIStepRequest, AIToolCall, AIToolResult, AIValidationResult } from "../protocol/types";
+import { AIAgentLoop, AIConversation, AIRequestOutcome, IAIToolExecutor } from "../protocol/agent-loop";
+import { AIRequestSendingEvent, IAIRequestHost } from "../ai-events";
 
 // A Filter Control's part of the SurveyJS AI protocol: the "filter" context it sends, the propose_filter tool the
-// server's model answers with, and the result the preset dialogs show. The prompt is the AI server's.
+// model answers with, and the result the preset dialogs show. The prompt is the AI server's, or SurveyAIPlugin
+// builds it from survey-core/ai-prompts.
 
 export const filterProposeToolName = "propose_filter";
 
@@ -81,18 +79,19 @@ export function toFilterAIResult(outcome: AIRequestOutcome, proposal: IFilterAIR
   }
 }
 
-// A Filter Control's conversation with the AI server of settings.ai.serviceUrl: the server builds the prompt, the
-// control sends the description and the "filter" context and checks each propose_filter. The history lives while
-// the dialog does; a new request stops the running one, and an answer after cancel() or dispose() is ignored.
-export class FilterAIServerRequest extends FilterAIRequest {
+// A Filter Control's conversation through the SurveyJS AI protocol: the plugin's step client asks the AI server or
+// builds the prompt in the browser; the control sends the description and the "filter" context and checks each
+// propose_filter. The history lives while the dialog does; a new request stops the running one, and an answer after
+// cancel() or dispose() is ignored.
+export class FilterAIProtocolRequest extends FilterAIRequest {
   private conversation: AIConversation = new AIConversation();
   private loop: AIAgentLoop;
-  private isServerRequestDisposed: boolean = false;
-  // the id of the server's ask_user the next description answers; a failed or cancelled request leaves the
+  private isProtocolRequestDisposed: boolean = false;
+  // the id of the model's ask_user the next description answers; a failed or cancelled request leaves the
   // question in the history, so it stays pending
   private pendingQuestionId: string;
 
-  constructor(owner: IFilterAIRequestOwner & Question) {
+  constructor(owner: IFilterAIRequestOwner & Question, private host: IAIRequestHost) {
     super(owner);
   }
   public cancel(): void {
@@ -100,18 +99,18 @@ export class FilterAIServerRequest extends FilterAIRequest {
     super.cancel();
   }
   public dispose(): void {
-    this.isServerRequestDisposed = true;
+    this.isProtocolRequestDisposed = true;
     this.stopLoop();
     super.dispose();
   }
   protected send(action: "generate" | "modify", prompt: string, expression: string, done: (res: FilterAIResult) => void): void {
     this.stopLoop();
-    if (this.isServerRequestDisposed) return;
+    if (this.isProtocolRequestDisposed) return;
     const owner = this.owner;
     const executor = new FilterAIToolExecutor(this.feature, action);
     let isCancelledByApp = false;
     const loop = new AIAgentLoop({
-      serviceUrl: settings.ai.serviceUrl,
+      stepClient: this.host.createStepClient(),
       executor: executor,
       client: { name: "survey-core" },
       contextType: "filter",
@@ -119,7 +118,7 @@ export class FilterAIServerRequest extends FilterAIRequest {
       getFixAttempts: (): number => filterAIFixAttempts,
       getHeaders: (request: AIStepRequest): { [name: string]: string } => {
         const options: AIRequestSendingEvent = { request: request, headers: {}, cancel: false };
-        owner.fireAIRequestSending(options);
+        this.host.fireRequestSending(options);
         isCancelledByApp = !!options.cancel;
         return isCancelledByApp ? undefined : options.headers;
       },
@@ -130,7 +129,7 @@ export class FilterAIServerRequest extends FilterAIRequest {
     const answerTo = !!this.pendingQuestionId ? { toolCallId: this.pendingQuestionId } : undefined;
     loop.run({ conversation: this.conversation, userText: prompt, context: buildFilterProtocolContext(owner, expression),
       answerTo: answerTo, locale: { ui: locale, editing: locale } }).then((outcome: AIRequestOutcome): void => {
-      if (this.isServerRequestDisposed || this.loop !== loop) return;
+      if (this.isProtocolRequestDisposed || this.loop !== loop) return;
       this.loop = undefined;
       if (outcome.kind === "ask_user") {
         this.pendingQuestionId = outcome.call.id;

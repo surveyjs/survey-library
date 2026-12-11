@@ -2,7 +2,9 @@ import type { Base } from "../base";
 import type { SurveyError } from "../survey-error";
 import type { CreateCustomChoiceItemEvent } from "../survey-events-api";
 import type { DataSourceErrorOperation } from "../data-source/data-source-interfaces";
-import type { AIRequestSendingEvent, FilterAIRequestEvent } from "./ai-interfaces";
+import type { FilterAIRequestEvent } from "./ai-interfaces";
+import type { FilterAIRequest, IFilterAIRequestOwner } from "../filter/filter-ai";
+import type { Question } from "../question";
 import type {
   IElement,
   IPage,
@@ -155,11 +157,11 @@ export interface ISurveyVisibilityChanges {
 // onUIStateChanged with the "filter" reason and a host that persists uiState knows it has to save.
 export interface ISurveyFilterCallbacks {
   filterStateChanged(question: IQuestion): void;
-  // Whether a Filter Control may ask AI: settings.ai.serviceUrl is set, or onAIFilterRequest has a handler.
+  // Whether a Filter Control may ask AI: survey-core/ai's SurveyAIPlugin can, or onAIFilterRequest has a handler.
   isAIFilterRequestAvailable(): boolean;
   aiFilterRequest(options: FilterAIRequestEvent): void;
-  // onAIRequestSending: before every step sent to settings.ai.serviceUrl
-  aiRequestSending(options: AIRequestSendingEvent): void;
+  // SurveyAIPlugin's request; undefined without the plugin: the control then asks through onAIFilterRequest
+  createFilterAIRequest(owner: IFilterAIRequestOwner & Question): FilterAIRequest;
 }
 export interface ISurveyChoiceCallbacks {
   storeOthersAsComment: boolean;

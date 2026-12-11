@@ -1,13 +1,11 @@
-import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
-import { createFilter } from "./filter-test-helpers";
+import { describe, test, expect, afterEach, vi } from "vitest";
+import { createFilter as createBaseFilter } from "../filter/filter-test-helpers";
 import { SurveyModel } from "../../src/survey";
-import { settings } from "../../src/settings";
 import { FilterAIResult, FilterAIRequest } from "../../src/filter/filter-ai";
-import { FilterAIServerRequest } from "../../src/filter/filter-ai-protocol";
 import { QuestionFilterModel } from "../../src/question_filter";
-import { AIRequestSendingEvent } from "../../src/interfaces/ai-interfaces";
+import { AIRequestSendingEvent, FilterAIProtocolRequest, SurveyAIPlugin } from "survey-core/ai";
 
-// With settings.ai.serviceUrl a Filter Control asks the AI server (the SurveyJS AI protocol): it sends the
+// With SurveyAIPlugin({ serviceUrl }) a Filter Control asks the AI server (the SurveyJS AI protocol): it sends the
 // description and the "filter" context, the server's model answers with propose_filter, and the control checks it.
 const enc = new TextEncoder();
 const frame = (e: any): string => {
@@ -33,6 +31,13 @@ function server(steps: Array<Array<any>>): { requests: Array<any> } {
   });
   return { requests: requests };
 }
+// a Filter Control of a survey with the AI plugin of a server
+function createFilter(over?: any): QuestionFilterModel {
+  const q = createBaseFilter(over);
+  new SurveyAIPlugin(<SurveyModel>q.survey, { serviceUrl: "http://ai.test/api/ai" });
+  return q;
+}
+const pluginOf = (q: QuestionFilterModel): SurveyAIPlugin => <SurveyAIPlugin>(<SurveyModel>q.survey).aiPlugin;
 function ask(q: QuestionFilterModel, prompt: string, expression?: string): Promise<FilterAIResult> {
   return new Promise(resolve => {
     const request = q.createAIRequest();
@@ -40,16 +45,13 @@ function ask(q: QuestionFilterModel, prompt: string, expression?: string): Promi
   });
 }
 
-describe("FilterAIServerRequest", () => {
-  beforeEach(() => { settings.ai.serviceUrl = "http://ai.test/api/ai"; });
-  afterEach(() => { settings.ai.serviceUrl = ""; vi.unstubAllGlobals(); });
+describe("FilterAIProtocolRequest: a Filter Control asks the AI server of its SurveyAIPlugin", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
 
-  test("createAIRequest asks the server with a service URL, the deprecated event without one", () => {
-    const q = createFilter();
-    expect(q.createAIRequest() instanceof FilterAIServerRequest, "#1").toBe(true);
-    settings.ai.serviceUrl = "";
-    const request = q.createAIRequest();
-    expect([request instanceof FilterAIRequest, request instanceof FilterAIServerRequest], "#2").toEqual([true, false]);
+  test("createAIRequest asks the server with the plugin, the deprecated event without it", () => {
+    expect(createFilter().createAIRequest() instanceof FilterAIProtocolRequest, "#1").toBe(true);
+    const request = createBaseFilter().createAIRequest();
+    expect([request instanceof FilterAIRequest, request instanceof FilterAIProtocolRequest], "#2").toEqual([true, false]);
   });
   test("generate: one step with the description and the filter context, no prompt text; the proposal as conditions", async () => {
     const { requests } = server([proposalStep("p1", "{age} > 18", "Adults")]);
@@ -106,14 +108,14 @@ describe("FilterAIServerRequest", () => {
     vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
     expect(await ask(createFilter(), "adults"), "#2").toEqual({ status: "error", error: "Network error: Failed to fetch" });
   });
-  test("onAIRequestSending: its headers go with the step; cancel ends the request as an error without sending", async () => {
+  test("onRequestSending: its headers go with the step; cancel ends the request as an error without sending", async () => {
     const { requests } = server([proposalStep("p1", "{age} > 18")]);
     const q = createFilter();
-    (<SurveyModel>q.survey).onAIRequestSending.add((_: SurveyModel, o: AIRequestSendingEvent): void => { o.headers["Authorization"] = "Bearer t"; });
+    pluginOf(q).onRequestSending.add((_: SurveyAIPlugin, o: AIRequestSendingEvent): void => { o.headers["Authorization"] = "Bearer t"; });
     await ask(q, "adults");
     expect(requests[0].headers.Authorization, "#1").toBe("Bearer t");
     const q2 = createFilter();
-    (<SurveyModel>q2.survey).onAIRequestSending.add((_: SurveyModel, o: AIRequestSendingEvent): void => { o.cancel = true; });
+    pluginOf(q2).onRequestSending.add((_: SurveyAIPlugin, o: AIRequestSendingEvent): void => { o.cancel = true; });
     const res = await ask(q2, "adults");
     expect([res.status, requests.length], "#2").toEqual(["error", 1]);
   });
@@ -192,10 +194,10 @@ describe("FilterAIServerRequest", () => {
     expect([dialog.aiPrompt.isBusy, !!dialog.aiPrompt.errorText, dialog.canApply]).toEqual([false, true, true]);
     dialog.dispose();
   });
-  test("headers taken away by onAIRequestSending end the request as an error without sending", async () => {
+  test("headers taken away by onRequestSending end the request as an error without sending", async () => {
     const { requests } = server([proposalStep("p1", "{age} > 18")]);
     const q = createFilter();
-    (<SurveyModel>q.survey).onAIRequestSending.add((_: SurveyModel, o: AIRequestSendingEvent): void => { o.headers = undefined; });
+    pluginOf(q).onRequestSending.add((_: SurveyAIPlugin, o: AIRequestSendingEvent): void => { o.headers = undefined; });
     const res = await ask(q, "adults");
     expect([res.status, requests.length]).toEqual(["error", 0]);
   });

@@ -12,6 +12,14 @@ export { AIStepClient, isAIAbortError } from "../src/plugins/ai/protocol/step-cl
 export type { AIFetch, IAIStepClient } from "../src/plugins/ai/protocol/step-client";
 export { AIAgentLoop, AIConversation, createAIId } from "../src/plugins/ai/protocol/agent-loop";
 export type { IAIToolExecutor, IAIAgentLoopOptions, AIRequestOutcome } from "../src/plugins/ai/protocol/agent-loop";
+export { SurveyAIPlugin } from "../src/plugins/ai/survey-ai-plugin";
+export type { ISurveyAIPluginOptions } from "../src/plugins/ai/survey-ai-plugin";
+export type { AIRequestSendingEvent, IAIRequestHost } from "../src/plugins/ai/ai-events";
+// A Filter Control's part of the protocol (Survey Creator's AI plugin writes a preset's filter with it)
+export {
+  buildFilterProtocolContext, FilterAIToolExecutor, toFilterAIResult, filterProposeToolName, FilterAIProtocolRequest,
+} from "../src/plugins/ai/filter/filter-ai-protocol";
+export type { AIFilterContext } from "../src/plugins/ai/filter/filter-ai-protocol";
 
 import { checkLibraryVersion } from "survey-core";
 export let Version: string;

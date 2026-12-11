@@ -1,8 +1,7 @@
 import type { Base } from "../base";
 import type { Question } from "../question";
 import type { IExpressionContext } from "../ai/expression-context";
-import type { IFilterAIContext } from "../filter/filter-ai";
-import type { AIStepRequest } from "../plugins/ai/protocol/types";
+import type { FilterAIRequest, IFilterAIContext, IFilterAIRequestOwner } from "../filter/filter-ai";
 
 // The payload types of AI request events. SurveyJS never calls a model. Each AI feature fires its
 // own event, whose payload extends AIRequestEvent; the feature is on when that event has a handler.
@@ -11,9 +10,10 @@ import type { AIStepRequest } from "../plugins/ai/protocol/types";
 // passes the answer to callback. The product reads the answer, checks it, and may send a rejected
 // answer back with the problems it found (attempt > 0, issues).
 //
-// Deprecated: these events send a prompt the client builds. The SurveyJS AI protocol (settings.ai.serviceUrl,
-// src/ai/protocol) has the AI server build it, and the client sends only its context. The events keep working
-// until the next major version; their prompt builders get bug fixes only.
+// Deprecated: these events send a prompt the client builds. The SurveyJS AI protocol (survey-core/ai:
+// SurveyAIPlugin; survey-creator-core/ai: CreatorAIPlugin) builds it on the AI server or for the application's
+// onPrompt, and the client sends only its context. The events keep working until the next major version; their
+// prompt builders get bug fixes only.
 
 export interface AIMessage {
   role: "user" | "assistant";
@@ -106,11 +106,9 @@ export interface FilterAIRequestEvent extends AIRequestEvent {
   question: Question;
 }
 
-// The payload of survey.onAIRequestSending: raised before every step a Filter Control sends to
-// settings.ai.serviceUrl. Add the application's headers (authorization) to headers, or set cancel to true to
-// keep the step from being sent.
-export interface AIRequestSendingEvent {
-  request: AIStepRequest;
-  headers: { [name: string]: string };
-  cancel: boolean;
+// What survey-core/ai's SurveyAIPlugin puts on a survey (survey.aiPlugin): the main bundle asks it for a Filter
+// Control's AI request, so the protocol code stays out of a form that does not use AI.
+export interface ISurveyAIPlugin {
+  isFilterAIAvailable(): boolean;
+  createFilterAIRequest(owner: IFilterAIRequestOwner & Question): FilterAIRequest;
 }

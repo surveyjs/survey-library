@@ -4,7 +4,7 @@ import { surveyLocalization } from "../surveyStrings";
 import type { Question } from "../question";
 import { IDataSourceFilterField, getFilterFieldTitle } from "../data-source/data-source-filter-fields";
 import { IFilterCondition } from "../interfaces/ui-interfaces";
-import { AIRequestIssue, AIRequestSendingEvent, AIResponseFormat, FilterAIRequestEvent } from "../interfaces/ai-interfaces";
+import { AIRequestIssue, AIResponseFormat, FilterAIRequestEvent } from "../interfaces/ai-interfaces";
 import { AIRequestResult, AIRequestSession, IAIFeature, IAIRequest } from "../ai/ai-request";
 import { getAIFencedBlocks, getAIFencedText, isAIObject, parseAIObject } from "../ai/ai-response";
 import { parseExpressionResponse, readExpressionData } from "../ai/expression-response";
@@ -216,7 +216,7 @@ function getListText(list: IFilterAIList): string {
   return lines.join("\n");
 }
 
-// Deprecated: the prompt of the AI request events. With settings.ai.serviceUrl the AI server builds the prompt.
+// Deprecated: the prompt of the AI request events. The SurveyJS AI protocol (survey-core/ai) builds it from the libraries' prompts.
 // Same context in, byte-identical prompt out: a host may cache it.
 export function buildFilterAISystemPrompt(context: IFilterAIContext): string {
   const list = context.list;
@@ -259,7 +259,7 @@ export function buildFilterAISystemPrompt(context: IFilterAIContext): string {
 }
 
 const emptyOption = "If the description cannot be expressed with the listed fields, return an empty expression and say why in the explanation.";
-// Deprecated: the prompt of the AI request events. With settings.ai.serviceUrl the AI server builds the prompt.
+// Deprecated: the prompt of the AI request events. The SurveyJS AI protocol (survey-core/ai) builds it from the libraries' prompts.
 // The last user message of a request: a new filter, a change to the current one (the prompt says what
 // to change), or a rejected answer and its problems.
 export function buildFilterAIInstruction(action: "generate" | "modify" | "fix", prompt: string, expression: string,
@@ -397,13 +397,11 @@ export type FilterAIResult =
 export interface IFilterAIRequestOwner extends IFilterAIContextOwner {
   getFilterFields(): Array<IDataSourceFilterField>;
   fireAIRequest(options: FilterAIRequestEvent): void;
-  // survey.onAIRequestSending: before every step sent to settings.ai.serviceUrl
-  fireAIRequestSending(options: AIRequestSendingEvent): void;
 }
 
 // One conversation of a dialog with the application's model through the deprecated survey.onAIFilterRequest: a
 // new request aborts the running one, and an answer that comes late or after dispose() is ignored - see
-// AIRequestSession. FilterAIServerRequest asks the AI server of settings.ai.serviceUrl instead. The caller
+// AIRequestSession. survey-core/ai's FilterAIProtocolRequest speaks the SurveyJS AI protocol instead. The caller
 // disposes it.
 export class FilterAIRequest {
   protected feature: FilterAIFeature;

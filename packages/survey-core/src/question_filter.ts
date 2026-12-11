@@ -20,8 +20,7 @@ import { FilterEditPresetDialog, FilterPresetDialog } from "./filter/filter-pres
 import { FilterChip, FilterToolbars, IFilterFieldState } from "./filter/filter-toolbars";
 import { FilterChipsLayout } from "./filter/filter-chips-layout";
 import { FilterAIRequest, IFilterTargetInfo } from "./filter/filter-ai";
-import { FilterAIServerRequest } from "./filter/filter-ai-protocol";
-import { AIRequestSendingEvent, FilterAIRequestEvent } from "./interfaces/ai-interfaces";
+import { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 import { Action } from "./actions/action";
 import { ActionContainer } from "./actions/container";
 import { buildSearchFragment, getFieldChoiceItems } from "./filter/filter-expression";
@@ -685,8 +684,8 @@ export class QuestionFilterModel extends QuestionNonValue {
     return this.showPresets ? this.presets : [];
   }
   public get canAddPresets(): boolean { return this.showPresets && this.allowAddPresets; }
-  // Whether a preset dialog offers to write or change a preset's filter with AI: settings.ai.serviceUrl is set,
-  // or survey.onAIFilterRequest has a handler. Never in the designer. Read when a dialog opens.
+  // Whether a preset dialog offers to write or change a preset's filter with AI: survey-core/ai's SurveyAIPlugin
+  // can, or survey.onAIFilterRequest has a handler. Never in the designer. Read when a dialog opens.
   public get canRequestAI(): boolean {
     return !this.isDesignMode && !!this.survey && this.survey.isAIFilterRequestAvailable();
   }
@@ -695,15 +694,11 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.survey.aiFilterRequest(options);
     }
   }
-  public fireAIRequestSending(options: AIRequestSendingEvent): void {
-    if (!!this.survey) {
-      this.survey.aiRequestSending(options);
-    }
-  }
-  // A conversation with a model about this control's filter: through the AI server of settings.ai.serviceUrl when
-  // one is set (it builds the prompt), else through the deprecated survey.onAIFilterRequest. The caller disposes it.
+  // A conversation with a model about this control's filter: SurveyAIPlugin's (the SurveyJS AI protocol) when the
+  // survey has one that offers AI, else the deprecated survey.onAIFilterRequest. The caller disposes it.
   public createAIRequest(): FilterAIRequest {
-    return !!settings.ai.serviceUrl ? new FilterAIServerRequest(this) : new FilterAIRequest(this);
+    const request = !!this.survey ? this.survey.createFilterAIRequest(this) : undefined;
+    return request || new FilterAIRequest(this);
   }
   // What the UI lets the respondent do to a preset: the preset's own permission where it has one, the
   // control's otherwise (getPresetPermission). A preset of the respondent's own may always be changed

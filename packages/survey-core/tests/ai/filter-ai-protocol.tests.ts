@@ -1,9 +1,9 @@
 import { describe, test, expect } from "vitest";
-import { createFilter } from "./filter-test-helpers";
+import { createFilter } from "../filter/filter-test-helpers";
 import { buildFilterAIContext, FilterAIFeature } from "../../src/filter/filter-ai";
 import {
   buildFilterProtocolContext, FilterAIToolExecutor, filterProposeToolName, toFilterAIResult
-} from "../../src/filter/filter-ai-protocol";
+} from "../../src/plugins/ai/filter/filter-ai-protocol";
 import { AIToolResult, AIValidationResult } from "../../src/plugins/ai/protocol/types";
 
 // What a Filter Control sends to an AI server and how it takes the server's answer: the "filter" context, the

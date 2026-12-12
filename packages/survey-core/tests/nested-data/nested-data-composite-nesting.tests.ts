@@ -283,7 +283,7 @@ describe("a panel with valueName inside a composite question nests", () => {
     const top = content(survey, "top");
     const w = content(survey, "w");
     const inner: any = q.contentPanel.elements[1];
-    expect(top.getValueScope()).toBe(survey);
+    expect(top.getValueScope(), "the content's scope").toBe(q.getDataScope());
     expect(top.getDataPath()).toEqual(["top"]);
     expect(w.getValueScope()).toBe(inner.getDataScope());
     expect(w.getDataPath()).toEqual(["box", "w"]);

@@ -7,8 +7,9 @@ import { getNameOfSuffixedKey } from "../helpers";
 import { settings } from "../settings";
 import { forEachChoicePanel } from "./choice-panels";
 
-// A data scope: the survey, the root, or an active PanelDataScope. Its elements' values are
-// keys of its data, found through its index; getDataPath() gives the keys from the survey data down to it.
+// A data scope: the survey's root, an active PanelDataScope, a record item (a dynamic panel's item, a matrix row) or
+// a composite's content. Its elements' values are keys of its data, found through its index. The scopes are a chain
+// (getParentScope): getDataPath() gives the keys from the end of the chain down to the scope.
 export interface IDataScope {
   getDataKeyIndex(): ElementIndex;
   getDataPath(): Array<string>;
@@ -16,9 +17,14 @@ export interface IDataScope {
   getComment(name: string): string;
   // The unknown-key rule: clearIncorrectValues(true) keeps a known key, setData() reports another.
   isKnownKey(key: string): boolean;
-  // The questions that hold the same value as question, question included: a scope that holds no data passes
-  // the call on, in the end to the survey.
+  // The questions that hold the same value as question, question included: a nesting scope asks the end of its
+  // chain. Inside a record or a composite they are the survey root's questions on the value name.
   getQuestionsSharingValue(question: Question): Array<Question>;
+  // The same list without a copy: read it, do not change it.
+  readQuestionsSharingValue(question: Question): Array<Question>;
+  // The scope whose object holds this scope's key; null where data paths start: the survey's root, a record item and
+  // a composite's content.
+  getParentScope(): IDataScope;
 }
 // An element that owns a key of its data scope (the survey data, or a nesting container's object): a
 // question under its value name, a nesting panel or page under its key. The survey

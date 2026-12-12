@@ -1,24 +1,23 @@
-import type { IElement } from "../base-interfaces";
+import type { IElement, ISurvey } from "../base-interfaces";
 import type { PanelModel } from "../panel";
 import type { Question } from "../question";
 import { Helpers } from "../helpers";
 import { ValueScope } from "../utils/scope";
-import { ObjectDataScope, getActiveDataScope } from "./panel-data-scope";
+import { DataKeysScope, ObjectDataScope, getDataHolder } from "./panel-data-scope";
 import { asScopeObject } from "./data-object-utils";
 
 // What CompositeDataScope reads from its composite question (QuestionCompositeModel, question_custom.ts).
-export interface ICompositeDataScopeOwner {
+export interface ICompositeDataScopeOwner extends Question {
   readonly contentPanel: PanelModel;
-  readonly value: any;
   getValueForContentPanel(val: any): any;
   setValuesIntoQuestions(val: any): void;
 }
 
 // The content panel's values as keys of the composite's value. The composite stays its questions' data and keeps
-// its own write pipeline (hooks, conversions, the Creator's editing object). It is no PanelDataScope but a root
-// scope over the composite's value, as a record item is: a question directly in the content keeps the survey as its
-// value scope. A panel with valueName in the content nests: its object is one key of the composite's value, and its
-// PanelDataScope has this scope as its parent.
+// its own write pipeline (hooks, conversions, the Creator's editing object). It is no PanelDataScope but the end of a
+// scope chain over the composite's value, as a record item is: a question directly in the content has it as its value
+// scope, with a data path from the composite's value. A panel with valueName in the content nests: its object is one
+// key of the composite's value, and its PanelDataScope has this scope as its parent.
 export class CompositeDataScope extends ObjectDataScope {
   constructor(private owner: ICompositeDataScopeOwner) {
     super();
@@ -86,7 +85,29 @@ export class CompositeDataScope extends ObjectDataScope {
   }
   // A question inside a nesting panel is a key of that panel's object: the walk takes the panel as one key.
   protected isScopeQuestion(q: Question): boolean {
-    return !getActiveDataScope(q.data);
+    return q.getValueScope() === this;
+  }
+  public getParentScope(): DataKeysScope {
+    return null;
+  }
+  public getDataPath(): Array<string> {
+    return [];
+  }
+  public getSurvey(): ISurvey {
+    return this.owner.survey;
+  }
+  public getValueOwner(): Question {
+    return this.owner;
+  }
+  // The composite's own holder decides: inside a record a composite keeps no empty value either. A custom question
+  // that wraps the composite is its data but holds no scope: the walk goes on to the custom question's data.
+  public getEmptyValuesSurvey(): ISurvey {
+    let data: any = this.owner.data;
+    while(!!data && data.isQuestion === true && typeof data.getDataScope !== "function") {
+      data = data.data;
+    }
+    const holder = getDataHolder(data);
+    return !!holder ? holder.getChainEnd().getEmptyValuesSurvey() : this.owner.survey;
   }
   // The composite sets a value through the question's setters, so the question's own value-changed path
   // runs. An undefined key does not clear a question that is still empty (it may hold its default value).

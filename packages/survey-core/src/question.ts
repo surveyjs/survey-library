@@ -34,7 +34,7 @@ import { Scope, ValueScope } from "./utils/scope";
 import { IKeyboardHintData, KeyboardHintModel } from "./keyboard-hints";
 import { IsTouch } from "./utils/devices";
 import { isNameScopeMode } from "./nested-data/name-scope";
-import { getDataScopeHost, getDataScopeRoot, getActiveDataScope } from "./nested-data/panel-data-scope";
+import { getDataHolder } from "./nested-data/panel-data-scope";
 
 export const readOnlyViewEmptyText = "\u2014";
 
@@ -160,14 +160,14 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
       // value in the panel's object (a composite's content panel lists them too).
       const qs = (<PanelModel>q.parent).getQuestionsByValueName(q.getValueName());
       hasNamesakes = qs.some(question => question !== q);
-      const scope = getActiveDataScope(q.data);
-      this.fillQuestions(qs, q, res, (question: Question): boolean => getActiveDataScope(question.data) === scope);
+      const scope = q.getValueScope();
+      this.fillQuestions(qs, q, res, (question: Question): boolean => question.getValueScope() === scope);
     }
     // Not when the parent listed only questions of other scopes: the root's list then holds no question of this
     // value either (for a composite's or a record's question, it holds the survey's questions of that name).
     if (!hasNamesakes && !!q.survey) {
-      // The value scope's getQuestionsSharingValue ends at the root's; this read makes no copy (fillQuestions does).
-      this.fillQuestions(getDataScopeHost(q.survey).getRootDataScope().readQuestionsSharingValue(q), q, res);
+      // This read makes no copy (fillQuestions does).
+      this.fillQuestions(q.getValueScope().readQuestionsSharingValue(q), q, res);
     }
     return res;
   }
@@ -1244,11 +1244,13 @@ export class Question extends SurveyElement<Question>
     while(!!question) {
       const valueName = question.getValueName();
       if (!!valueName && keys.hasKey(valueName)) return true;
-      // Inside nesting containers the walk goes on from the record item or the composite the containers are in (the
-      // scopes write that record's or composite's key); at the survey's root the survey reports the inner names itself
-      let data: any = getDataScopeRoot(question.data);
-      // A dynamic panel item or a matrix row hands over to the question that holds it. The walk stops
-      // at the survey: its data getter builds the whole result object.
+      // Inside nesting containers the walk goes on from the question that holds the end of the scope chain: a record's
+      // records question or the composite (the scopes write that record's or composite's key). At the survey's root
+      // the survey reports the inner names itself. Data that is no scope (a custom question) goes on as itself.
+      const holder = getDataHolder(question.data);
+      let data: any = !!holder ? holder.getChainEnd().getValueOwner() : question.data;
+      // A multiple text item hands over to the question that holds it. The walk stops at the survey: its data getter
+      // builds the whole result object.
       if (!!data && data !== survey && !(data instanceof Question) && data.data instanceof Question) {
         data = data.data;
       }

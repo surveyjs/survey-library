@@ -24,9 +24,16 @@ export function getDataScopeHost(survey: ISurvey): IDataScopeHost {
   // ISurvey is implemented only by SurveyModel at runtime, and SurveyModel implements IDataScopeHost.
   return !!survey ? <IDataScopeHost><any>survey : undefined;
 }
-// The nearest active scope of an element's data; null when its value is a key of the survey data or of a record.
-export function getActiveDataScope(data: any): PanelDataScope {
-  return data instanceof PanelDataScope ? data.getActiveScope() : null;
+// The scope that holds the values written through data (ISurveyData.getDataScope); undefined for data that does not
+// tell (a multiple text item, a custom question, no data): the survey's root holds those values.
+export function getDataHolder(data: ISurveyData): DataKeysScope {
+  return !!data && typeof data.getDataScope === "function" ? <DataKeysScope>data.getDataScope() : undefined;
+}
+// The holder below the survey's root, whose key index an element's change drops; null at the root: its index keeps
+// its own rules (the in-place append, reKey).
+export function getObjectHolder(data: ISurveyData): ObjectDataScope {
+  const res = getDataHolder(data);
+  return res instanceof ObjectDataScope ? res : null;
 }
 // The nearest active scope of the element a text is processed for. A column or a choice answers with the question
 // that owns it.
@@ -34,46 +41,38 @@ export function getTextElementDataScope(el: any): PanelDataScope {
   while(!!el && !el.isSurvey && !el.isQuestion && !el.isPanel && !el.isPage) {
     el = el.colOwner || el.locOwner;
   }
-  return !!el && !el.isSurvey ? getActiveDataScope(el.data) : null;
-}
-// The data an element's data ends at below the nesting scopes: the survey, a record item, or a composite question.
-export function getDataScopeRoot(data: any): any {
-  while(data instanceof PanelDataScope) {
-    data = data.parentData;
-  }
-  return data;
-}
-// A composite question is its content's data; its content scope holds the keys of its value.
-function getCompositeContentScope(data: any): ObjectDataScope {
-  return !!data && data.isQuestion === true && typeof data.getContentDataScope === "function" ? data.getContentDataScope() : null;
-}
-// The root scope of an object value an element's data ends at: a record item, or a composite's content scope;
-// null for the survey data.
-export function getRootObjectScope(data: any): ObjectDataScope {
-  const root = getDataScopeRoot(data);
-  return root instanceof ObjectDataScope ? root : getCompositeContentScope(root);
-}
-// The scope whose instance holds an element with this data: the nearest active scope, the record item it is
-// inside, or a composite's content scope; null for the root.
-export function getKeyHolderScope(data: any): ObjectDataScope {
-  return getActiveDataScope(data) || getRootObjectScope(data);
-}
-// The survey whose keepEmptyValues decides for a value written through data; null inside a record: a record item
-// removes every empty value, so a nesting container or a composite inside one keeps none either.
-export function getEmptyValuesSurvey(data: any, survey: ISurvey): ISurvey {
-  while(data instanceof PanelDataScope || !!data && data.isQuestion === true) {
-    data = data instanceof PanelDataScope ? data.parentData : data.data;
-  }
-  return data instanceof ObjectDataScope ? null : survey;
+  const res = !!el && !el.isSurvey ? getDataHolder(el.data) : null;
+  return res instanceof PanelDataScope ? res : null;
 }
 
-// The instance half of a data scope: the index of its keys (ElementIndex), built on the first read. ObjectDataScope
-// adds the object half: the values as keys of one object. The survey's root (SurveyRootDataScope) keeps the root's
-// keys, and the survey stays the root IDataScope.
-export abstract class DataKeysScope implements IDataKeyLevel {
+// A data scope (IDataScope). The instance half: the index of its keys (ElementIndex), built on the first read.
+// ObjectDataScope adds the object half: the values as keys of one object. The survey's root (SurveyRootDataScope)
+// keeps the root's keys and reads the values through the survey.
+export abstract class DataKeysScope implements IDataKeyLevel, IDataScope {
   protected abstract getScopeElements(): Array<IElement>;
   // Whether the scope holds this question's value (the walk reached it through panels that do not nest).
   protected abstract isScopeQuestion(q: Question): boolean;
+  public abstract getParentScope(): DataKeysScope;
+  public abstract getDataPath(): Array<string>;
+  public abstract getValue(name: string): any;
+  public abstract getComment(name: string): string;
+  public abstract getQuestionsSharingValue(question: Question): Array<Question>;
+  public abstract readQuestionsSharingValue(question: Question): Array<Question>;
+  // The survey's root, a record item or a composite's content.
+  public getChainEnd(): DataKeysScope {
+    const parent = this.getParentScope();
+    return !!parent ? parent.getChainEnd() : this;
+  }
+  // The end of a chain answers: the question whose value its object is (a record item's records question, a
+  // composite); null for the survey's root.
+  public getValueOwner(): Question {
+    return null;
+  }
+  // The end of a chain answers: the survey whose keepEmptyValues decides for an empty value written inside it; null
+  // inside a record: a record item removes every empty value, so a scope inside one keeps none either.
+  public getEmptyValuesSurvey(): ISurvey {
+    return null;
+  }
   // The index of this scope's keys: its questions and the active containers directly inside it. An element appended
   // last is added in place; any other change of the scope's elements drops it, and the next read builds it again.
   private keyIndex: ElementIndex;
@@ -118,9 +117,9 @@ export abstract class DataKeysScope implements IDataKeyLevel {
       if (el.isQuestion || !!key) index.addKeyed(el, key);
     }, (q: Question): boolean => this.isScopeQuestion(q));
   }
-  // Whether an active scope the walk reaches is one of this scope's keys: its parent active scope is this one.
+  // Whether an active scope the walk reaches is one of this scope's keys: its parent scope is this one.
   protected isOwnDataScope(scope: PanelDataScope): boolean {
-    return scope.getParentActiveScope() === <any>this;
+    return scope.getParentScope() === this;
   }
   // A matrix row holds its cells by key, not by name: only its detail panel is a name scope.
   protected isScopeName(el: ISurveyDataElement): boolean {
@@ -162,11 +161,23 @@ export abstract class DataKeysScope implements IDataKeyLevel {
 // record item (a dynamic panel's item, a matrix row) keeps it as its record (QuestionRecordItem, question_records.ts).
 export abstract class ObjectDataScope extends DataKeysScope implements INameScope {
   protected abstract getObject(): any;
+  public abstract getSurvey(): ISurvey;
   getValue(name: string): any {
     return this.getObjectKey(this.getObject(), name);
   }
   getComment(name: string): string {
     return this.getValue(Helpers.getCommentKey(name)) || "";
+  }
+  // A nesting scope asks the end of its chain. At a record item or a composite's content the questions are the survey
+  // root's on the value name, as they have always been for a question there.
+  public getQuestionsSharingValue(question: Question): Array<Question> {
+    const parent = this.getParentScope();
+    return !!parent ? parent.getQuestionsSharingValue(question) : [].concat(this.readQuestionsSharingValue(question));
+  }
+  public readQuestionsSharingValue(question: Question): Array<Question> {
+    const parent = this.getParentScope();
+    if (!!parent) return parent.readQuestionsSharingValue(question);
+    return getDataScopeHost(this.getSurvey())?.getRootDataScope().getRootQuestions(question) || [];
   }
   // The key as stored, not a copy: a record item's getValue has always read it so, and a composite's content
   // question may share it (the Creator binds Base values). Never null: a dynamic panel tells an undefined value apart.
@@ -288,26 +299,17 @@ export class PanelDataScope extends ObjectDataScope implements ISurveyImpl, ISur
   public get parentData(): ISurveyData {
     return !!this.parentImpl ? this.parentImpl.getSurveyData() : null;
   }
-  // The scope whose object holds this scope's key: the nearest active scope above it, the record item it is
-  // inside, or the content scope of the composite it is in; null in the survey data.
-  public getParentActiveScope(): ObjectDataScope {
-    const data: any = this.parentData;
-    if (data instanceof PanelDataScope) return data.isActive ? data : data.getParentActiveScope();
-    return data instanceof ObjectDataScope ? data : getCompositeContentScope(data);
-  }
-  // The scope whose object holds the values of this scope's questions: this one, or the nearest
-  // active one above it. Null when the values are keys of the survey data or of a record.
-  public getActiveScope(): PanelDataScope {
-    if (this.isActive) return this;
-    const parent = this.getParentActiveScope();
-    return parent instanceof PanelDataScope ? parent : null;
+  // The holder of the parent data: the nearest active scope above, the survey's root, the record item the scope is
+  // inside, or the content scope of the composite it is in.
+  public getParentScope(): DataKeysScope {
+    return getDataHolder(this.parentData) || null;
   }
   // ["page1", "address"]; inside a record from the record (["address"]): a survey path would need the record's
   // index, which a sort, a filter or a page changes. Inside a composite from the composite's value: a write goes
   // through the composite question.
   public getDataPath(): Array<string> {
-    const parent = this.getParentActiveScope();
-    const res = parent instanceof PanelDataScope ? parent.getDataPath() : [];
+    const parent = this.getParentScope();
+    const res = !!parent ? parent.getDataPath() : [];
     if (this.isActive) res.push(this.key);
     return res;
   }
@@ -323,6 +325,10 @@ export class PanelDataScope extends ObjectDataScope implements ISurveyImpl, ISur
   //ISurveyImpl
   getSurveyData(): ISurveyData {
     return this;
+  }
+  // An inactive scope passes the call on, as it passes everything else.
+  getDataScope(): DataKeysScope {
+    return this.isActive ? this : this.getParentScope();
   }
   getSurvey(): ISurvey {
     return !!this.parentImpl ? this.parentImpl.getSurvey() : null;
@@ -349,7 +355,7 @@ export class PanelDataScope extends ObjectDataScope implements ISurveyImpl, ISur
     if (!data) return;
     // A copy of the stored object with one key changed: the scope never rebuilds it from its questions, so keys no
     // question owns (and another container's on the key) are kept. An empty object goes as is: the parent removes it.
-    const survey = Helpers.isValueEmpty(newValue) ? getEmptyValuesSurvey(this, this.getSurvey()) : null;
+    const survey = Helpers.isValueEmpty(newValue) ? this.getChainEnd().getEmptyValuesSurvey() : null;
     data.setValue(this.key, setObjectKey(this.getObject(), name, newValue, survey, kind), locNotification, allowNotifyValueChanged, writer);
   }
   getComment(name: string): string {
@@ -394,10 +400,6 @@ export class PanelDataScope extends ObjectDataScope implements ISurveyImpl, ISur
     const data = this.parentData;
     return !!data ? data.getValue(this.key) : undefined;
   }
-  // The root answers from the question's data path: two containers on one key share their object.
-  public getQuestionsSharingValue(question: Question): Array<Question> {
-    return getDataScopeHost(this.getSurvey())?.getQuestionsSharingValue(question) || [];
-  }
   // An inactive scope holds no keys and keeps no instance: its elements are its active parent's. The shared empty
   // instance is only read.
   public getDataKeyIndex(): ElementIndex {
@@ -413,10 +415,10 @@ export class PanelDataScope extends ObjectDataScope implements ISurveyImpl, ISur
   }
   // Whether the question's value is in this scope's object, directly or in the object of a scope inside it.
   public containsQuestion(question: Question): boolean {
-    let scope: ObjectDataScope = getActiveDataScope(question.data);
-    while(scope instanceof PanelDataScope) {
+    let scope = getDataHolder(question.data);
+    while(!!scope) {
       if (scope === this) return true;
-      scope = scope.getParentActiveScope();
+      scope = scope.getParentScope();
     }
     return false;
   }

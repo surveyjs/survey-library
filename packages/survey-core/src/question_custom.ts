@@ -27,7 +27,7 @@ import { settings } from "./settings";
 import { ChangedKeys, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
 import { ValidationContext } from "./question";
 import { Scope } from "./utils/scope";
-import { ObjectDataScope, getEmptyValuesSurvey, getDataScopeHost } from "./nested-data/panel-data-scope";
+import { getDataScopeHost } from "./nested-data/panel-data-scope";
 import { CompositeDataScope, ICompositeDataScopeOwner } from "./nested-data/composite-data-scope";
 import { setObjectKey, asScopeObject, deleteObjectPaths } from "./nested-data/data-object-utils";
 import { getNestedUnknownKeys, reportNestedUnknownKeys } from "./nested-data/unknown-keys";
@@ -1237,7 +1237,7 @@ export class CompositeValueGetterContext extends QuestionValueGetterContext {
       params.isRoot = false;
       if (params.isProperty) return new PropertyGetterContext(cq.contentPanel).getValue(params);
       // A path into a nesting panel's object ({box.w}, {composite.box.w}) goes on in the panel's scope.
-      const inner = path.length > 1 ? cq.getContentDataScope().getInner(path[0].name, true) : [];
+      const inner = path.length > 1 ? cq.getDataScope().getInner(path[0].name, true) : [];
       if (inner.length > 0) return new PanelDataScopeValueGetterContext(inner).getValue({ ...params, path: path.slice(1) });
       return new QuestionArrayGetterContext(cq.contentPanel.questions).getValue(params);
     }
@@ -1463,8 +1463,9 @@ export class QuestionCompositeModel extends QuestionCustomModelBase implements I
   }
   // Created on first use, as newValueSettingScope below.
   private dataScopeValue: CompositeDataScope;
-  // The scope that holds the content questions' keys: an element added to the content goes into its instance.
-  public getContentDataScope(): ObjectDataScope {
+  // ISurveyData: the scope that holds the content questions' keys; an element added to the content goes into its
+  // instance.
+  public getDataScope(): CompositeDataScope {
     return this.dataScope;
   }
   private get dataScope(): CompositeDataScope {
@@ -1578,7 +1579,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase implements I
     return this.customQuestion.getValueFromQuestion(val);
   }
   private getEmptyValuesSurvey(): ISurvey {
-    return getEmptyValuesSurvey(this.data, this.survey);
+    return this.dataScope.getEmptyValuesSurvey();
   }
   // The answers come from the content panel's build, not the stored value: a content question can change while
   // the composite writes (an onValueChanged hook sets a sibling, which newValueSettingScope keeps out of the data),

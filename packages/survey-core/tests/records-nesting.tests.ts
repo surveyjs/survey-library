@@ -75,7 +75,7 @@ describe("records nesting: a dynamic panel", () => {
     expect(street.getValueScope(), "#3 the panel's scope").toBe(p1.getDataScope());
     expect(street.getDataPath(), "#4 relative to the record").toEqual(["address", "street"]);
     expect(p1.getDataPath(), "#5").toEqual(["address"]);
-    expect(title.getValueScope(), "#6 a question directly in a record answers the survey").toBe(survey);
+    expect(title.getValueScope(), "#6 a question directly in a record answers its record item").toBe(panel.data);
     expect(pdOf(survey).template.getDataScope(), "#7 the record panel itself never nests (RN6)").toBeFalsy();
     expect(panel.getDataScope(), "#8").toBeFalsy();
   });
@@ -365,14 +365,14 @@ describe("records nesting: a matrix detail panel", () => {
       expect(survey.data, "#7 the empty object is removed").toEqual(type === "matrixdynamic" ? { rows: [{}] } : {});
     });
   });
-  test("the detail question's data path is relative to the row (RN4); a cell keeps the survey", () => {
+  test("the detail question's data path is relative to the row (RN4); a cell's value scope is its row", () => {
     const survey = new SurveyModel(matrixJson());
     const matrix = matrixOf(survey);
     matrix.addRow();
     const row = matrix.visibleRows[0];
     const street = detailOf(row, "street");
     expect(street.getDataPath()).toEqual(["address", "street"]);
-    expect(row.getQuestionByColumnName("col1").getValueScope()).toBe(survey);
+    expect(row.getQuestionByColumnName("col1").getValueScope()).toBe(row);
     expect(row.detailPanel.getDataScope(), "the detail panel itself never nests (RN6)").toBeFalsy();
   });
   test("events: one onMatrixCellValueChanged and one onValueChanged per inner write", () => {

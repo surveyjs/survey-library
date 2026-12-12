@@ -5209,14 +5209,6 @@ export class SurveyModel extends SurveyElementCore
     }
     this.pages.forEach(page => page.verifyDataCore(context));
   }
-  // IDataScope: the root keys clearIncorrectValues(true) keeps are a scope's (an element's key, a question's
-  // comment or totals key) and a calculated value that is a part of the result. Also the key of a value computed on
-  // complete: a calculated value's write deletes the key, and a flagged value writes at completion only.
-  public isKnownKey(key: string): boolean {
-    if (this.rootDataScope.isKnownKey(key)) return true;
-    const calcValue = this.getCalculatedValueByName(key);
-    return !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
-  }
   // The keys of obj (the survey data) that no element knows, at the top and at any depth of its containers' objects.
   // With a context setData() reports them by path; without one clearIncorrectValues(true) removes them, in a copy of
   // each top-level container's object, and an object that becomes empty goes too.
@@ -7640,11 +7632,15 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   //#region Nested data (PanelDataScope)
-  // The survey is the root data scope: an element's value is a key of its value scope's data, and getDataPath()
-  // gives its keys from the survey data down. A top-level question's path has one key.
+  // The survey's root scope is the root of the scope chain: an element's value is a key of its value scope's data,
+  // and getDataPath() gives its keys from the survey data down. A top-level question's path has one key.
   private rootDataScope = new SurveyRootDataScope(this);
   private dataScopeWrites = new DataScopeWrites(this.rootDataScope, this, (key: string) => this.getDataValueCore(this.valuesHash, key));
   public getRootDataScope(): SurveyRootDataScope {
+    return this.rootDataScope;
+  }
+  // ISurveyData: the survey's own elements' values are the root's keys.
+  public getDataScope(): SurveyRootDataScope {
     return this.rootDataScope;
   }
   public isDataScopeUsed(): boolean {
@@ -7653,16 +7649,7 @@ export class SurveyModel extends SurveyElementCore
   // Whether a page or a panel nests now (isDataScopeUsed stays true once one has nested): the outermost nesting
   // container is a key of the root's instance. A container inside a record nests in the records, not here.
   public hasDataNesting(): boolean {
-    return this.isDataScopeUsed() && this.getDataKeyIndex().hasScopes();
-  }
-  public getDataKeyIndex(): ElementIndex {
-    return this.rootDataScope.getDataKeyIndex();
-  }
-  public getDataPath(): Array<string> {
-    return [];
-  }
-  public getQuestionsSharingValue(question: Question): Array<Question> {
-    return this.rootDataScope.getQuestionsSharingValue(question);
+    return this.isDataScopeUsed() && this.rootDataScope.getDataKeyIndex().hasScopes();
   }
   // Whether the key of survey.data holds a nesting container's object: the values of the questions inside the
   // container live in it. A question outside the container may have the same value name.
@@ -8846,7 +8833,7 @@ export class SurveyModel extends SurveyElementCore
     const questions: Array<Question> = element.isPanel ? element.visibleQuestions : [element];
     // The value's first holder may be off screen: a shared valueName, or a nested inputPerPage step.
     const isOnScreen = (q: Question) => questions.indexOf(q) > -1 || q === element.singleInputQuestion;
-    const holders = this.rootDataScope.getQuestionsSharingValue(question);
+    const holders = question.getValueScope().getQuestionsSharingValue(question);
     if (!holders.some(isOnScreen)) return false;
     // A question as the element has no empty check: multipletext and inputPerPage decide through supportAutoAdvance.
     if (element.isPanel) {

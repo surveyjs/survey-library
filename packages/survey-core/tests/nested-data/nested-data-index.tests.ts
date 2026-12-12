@@ -470,9 +470,9 @@ describe("nested data index: a record's questions after a change", () => {
 
 // Probes of the changes a walk on every read saw live: each expectation is the walk's answer.
 describe("nested data index: changes with a scope read on the way", () => {
-  // A question at the root, and whether the survey itself is its value scope.
+  // A question at the root, and whether the survey's root scope is its value scope.
   const rootInfo = (survey: SurveyModel, key: string): Array<string> =>
-    (survey.getQuestionsByValueName(key) || []).map(q => q.name + (q.getValueScope() === <any>survey ? "@root" : "@other"));
+    (survey.getQuestionsByValueName(key) || []).map(q => q.name + (q.getValueScope() === <any>survey.getRootDataScope() ? "@root" : "@other"));
   test("a key cleared in place (panel.fromJSON) on a panel that a page scope held", () => {
     const survey = new SurveyModel({ dataNesting: "page", pages: [{ name: "page1", elements: [
       { type: "panel", name: "pa", valueName: "a", elements: [{ type: "text", name: "q1" }] }] }] });
@@ -788,17 +788,17 @@ describe("the root's keys after an element moves", () => {
     const street = survey.getQuestionByName("p1.panel1.street");
     street.value = "a";
     expect(street.getDataPath()).toEqual(["obj", "addr", "street"]);
-    expect(survey.getDataKeyIndex().getScopes("addr")).toHaveLength(0);
+    expect(survey.getRootDataScope().getDataKeyIndex().getScopes("addr")).toHaveLength(0);
     panel.page = survey.pages[1];
     expect(street.getDataPath(), "out of the nesting page").toEqual(["addr", "street"]);
-    expect(survey.getDataKeyIndex().getScopes("addr"), "a root container").toHaveLength(1);
+    expect(survey.getRootDataScope().getDataKeyIndex().getScopes("addr"), "a root container").toHaveLength(1);
     expect(survey.getQuestionByValueName("street"), "inside addr (D9)").toBeNull();
     expect(survey.data, "the data does not move (D8)").toEqual({ obj: { addr: { street: "a" } } });
     survey.setValue("addr", { street: "b" });
     expect(street.value).toBe("b");
     panel.page = survey.pages[0];
     expect(street.getDataPath(), "back into the nesting page").toEqual(["obj", "addr", "street"]);
-    expect(survey.getDataKeyIndex().getScopes("addr"), "not a root container").toHaveLength(0);
+    expect(survey.getRootDataScope().getDataKeyIndex().getScopes("addr"), "not a root container").toHaveLength(0);
     expect(survey.data, "the data does not move (D8)").toEqual({ obj: { addr: { street: "a" } }, addr: { street: "b" } });
     survey.setValue("addr", { street: "c" });
     expect(street.value, "a top-level write does not reach it").toBe("a");
@@ -918,17 +918,17 @@ describe("nested data index: an empty choice panel created on a read", () => {
   test("the root's and the container's indexes are kept", () => {
     const survey = new SurveyModel(json());
     const scope = panelNamed(survey, "pa").getDataScope();
-    const rootIndex = survey.getDataKeyIndex();
+    const rootIndex = survey.getRootDataScope().getDataKeyIndex();
     const scopeIndex = scope.getDataKeyIndex();
     [survey.getQuestionByName("r1"), panelNamed(survey, "pa").getQuestionByName("c1")].forEach((q: any) => q.choices.forEach((c: any) => c.panel));
     // Compared as booleans: a failed toBe would print the indexes, which hold the survey.
-    expect(survey.getDataKeyIndex() === rootIndex, "the root's").toBe(true);
+    expect(survey.getRootDataScope().getDataKeyIndex() === rootIndex, "the root's").toBe(true);
     expect(scope.getDataKeyIndex() === scopeIndex, "the container's").toBe(true);
   });
   test("a question added to the choice panel afterwards is a key of the select question's scope", () => {
     const survey = new SurveyModel(json());
     const scope = panelNamed(survey, "pa").getDataScope();
-    survey.getDataKeyIndex();
+    survey.getRootDataScope().getDataKeyIndex();
     scope.getDataKeyIndex();
     const rootPanel = (<any>survey.getQuestionByName("r1")).choices[0].panel;
     const innerPanel = (<any>panelNamed(survey, "pa").getQuestionByName("c1")).choices[0].panel;

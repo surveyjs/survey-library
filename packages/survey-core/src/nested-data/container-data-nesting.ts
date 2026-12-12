@@ -2,7 +2,8 @@ import type { ISurveyImpl } from "../base-interfaces";
 import type { PanelModelBase } from "../panel";
 import { Helpers } from "../helpers";
 import { getDataNestingKey, getValueNameKey } from "./data-nesting-key";
-import { PanelDataScope, getDataScopeHost, getRootObjectScope } from "./panel-data-scope";
+import { ObjectDataScope, PanelDataScope, getDataHolder, getDataScopeHost } from "./panel-data-scope";
+import { CompositeDataScope } from "./composite-data-scope";
 import { readQuestionsOnKeyChange } from "./survey-root-data-scope";
 import { getTemplateOwnerSurvey, isRecordItem, isRecordTemplate } from "./records-template";
 
@@ -12,13 +13,11 @@ import { getTemplateOwnerSurvey, isRecordItem, isRecordTemplate } from "./record
 // template itself (it is the record, or the records' shape), a composite's content panel (it is the composite's value).
 type DataNestingPlace = "survey" | "record" | "template" | "composite" | "";
 
-// A composite question is its content panel's data.
-const isCompositeData = (data: any): boolean => data?.isQuestion === true && typeof data.getContentDataScope === "function";
-// Only a dynamic panel gives a panel a parent question.
+// Only a dynamic panel gives a panel a parent question. A composite question is its content panel's data.
 function getTopPanelPlace(top: any): DataNestingPlace {
   if (isRecordTemplate(top)) return "template";
   if (!!top.parentQuestion || isRecordItem(top.data)) return "record";
-  if (isCompositeData(top.data)) return "composite";
+  if (getDataHolder(top.data) instanceof CompositeDataScope) return "composite";
   if (top.isContentElement) return "";
   // Another data than the survey or a nesting scope is not a survey place.
   return !top.data || top.data === top.survey || top.data instanceof PanelDataScope ? "survey" : "";
@@ -104,7 +103,9 @@ export class ContainerDataNesting {
     this.updateAttachment(impl);
     if (!this.isUsed) return;
     const root = getDataScopeHost(this.container.survey)?.getRootDataScope();
-    const record = this.place === "record" || this.place === "composite" ? getRootObjectScope(this.container.data) : null;
+    // The end of the chain: a record item or a composite's content scope, not the survey's root.
+    const end = getDataHolder(this.container.data)?.getChainEnd();
+    const record = end instanceof ObjectDataScope ? end : null;
     if (!record) {
       root?.dataScopeChanged(this.container, prevKey !== this.attachedKey);
       return;

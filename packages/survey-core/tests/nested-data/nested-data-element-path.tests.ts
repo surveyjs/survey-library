@@ -51,12 +51,12 @@ describe("nested data path: the element members", () => {
     const outer = <PanelModel>survey.getPanelByName("outerPanel");
     const inner = <PanelModel>survey.getPanelByName("outerPanel.innerPanel");
     expect(survey.getQuestionByName("q0").getDataPath(), "a value name").toEqual(["v0"]);
-    expect(survey.getQuestionByName("q0").getValueScope()).toBe(survey);
+    expect(survey.getQuestionByName("q0").getValueScope()).toBe(survey.getRootDataScope());
     expect(survey.getQuestionByName("q1").getDataPath(), "a panel that does not nest is transparent").toEqual(["q1"]);
     expect(survey.getQuestionByName("outerPanel.innerPanel.q2").getDataPath()).toEqual(["outer", "inner", "v2"]);
     expect(survey.getQuestionByName("outerPanel.innerPanel.q2").getValueScope()).toBe(inner.getDataScope());
     expect(outer.getDataPath(), "a container: its key").toEqual(["outer"]);
-    expect(outer.getValueScope()).toBe(survey);
+    expect(outer.getValueScope()).toBe(survey.getRootDataScope());
     expect(inner.getDataPath()).toEqual(["outer", "inner"]);
     expect(inner.getValueScope()).toBe(outer.getDataScope());
     expect(survey.getPanelByName("flat").getDataPath(), "a container that does not nest").toEqual([]);

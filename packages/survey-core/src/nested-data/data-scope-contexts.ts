@@ -127,7 +127,7 @@ export function findDataScopeValueContext(survey: SurveyModel, name: string): { 
   const q = survey.getQuestionByValueName(name, true);
   if (!!q) return { obj: q, context: q.getValueGetterContext() };
   if (!survey.isDataScopeUsed()) return undefined;
-  const scopes = survey.getDataKeyIndex().getScopes(name, true);
+  const scopes = survey.getRootDataScope().getDataKeyIndex().getScopes(name, true);
   if (scopes.length > 0) return { context: new PanelDataScopeValueGetterContext(scopes) };
   return undefined;
 }

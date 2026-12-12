@@ -38,7 +38,7 @@ import { PanelModel } from "./panel";
 import { IValueGetterContext } from "./conditions/conditionProcessValue";
 import { ItemValue } from "./itemvalue";
 import type { IDataScope } from "./nested-data/data-key-index";
-import { getActiveDataScope, getDataScopeHost } from "./nested-data/panel-data-scope";
+import { getDataHolder, getDataScopeHost } from "./nested-data/panel-data-scope";
 
 // The readOnlyMode serializer property shared by questions and panels; a new object per class.
 export function getReadOnlyModePropertyInfo(): any {
@@ -626,10 +626,10 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
   public get data(): ISurveyData {
     return this.surveyDataValue;
   }
-  // Nested data. The data scope this element's own value is a key of: the survey, or the nearest active
-  // PanelDataScope above it. A question directly in a record answers the survey.
+  // Nested data. The data scope that holds this element's own value, as its data tells (ISurveyData.getDataScope):
+  // the survey's root, the nearest active PanelDataScope above it, its record item or its composite's content.
   public getValueScope(): IDataScope {
-    return getActiveDataScope(this.data) || getDataScopeHost(this.survey);
+    return getDataHolder(this.data) || getDataScopeHost(this.survey)?.getRootDataScope();
   }
   // The keys from the survey data down to this element's value: ["q1"], ["page1", "address", "street"].
   // Empty for an element with no key of its own (a container that does not nest).

@@ -38,7 +38,7 @@ import { Action } from "./actions/action";
 import { ILocalizableOwner, LocalizableString } from "./localizablestring";
 import { ConsoleWarnings } from "./console-warnings";
 import { Scope, ValueScope } from "./utils/scope";
-import { ObjectDataScope, PanelDataScope, getActiveDataScope, getDataScopeHost, getDataScopeRoot, noKeys } from "./nested-data/panel-data-scope";
+import { DataKeysScope, ObjectDataScope, PanelDataScope, getDataHolder, getDataScopeHost, noKeys } from "./nested-data/panel-data-scope";
 import type { ElementIndex } from "./nested-data/element-index";
 import type { SurveyModel } from "./survey";
 import { isNameScopeMode, findQuestionFromData } from "./nested-data/name-scope";
@@ -5107,22 +5107,20 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
     while(!!container) {
       const valueName = typeof container.getValueName === "function" ? container.getValueName() : container.name;
       if (!!valueName && Object.prototype.hasOwnProperty.call(keys, valueName)) return true;
-      // A nesting panel's scope between them stores into the record or the composite that holds it.
-      let itemData = getDataScopeRoot(container.data);
-      if (itemData instanceof QuestionRecordItem) {
-        itemData = itemData.data;
-      }
       /* Walk up through container questions that store the data (nested matrices/panels via
-         their item, custom questions directly) until the survey level is reached */
+         their item, composites through the nesting panels' scopes: the question that holds the end of the scope
+         chain; custom questions directly) until the survey level is reached */
+      const holder = getDataHolder(container.data);
+      const itemData: any = !!holder ? holder.getChainEnd().getValueOwner() : container.data;
       container = !!itemData && itemData !== container && typeof itemData.getValueName === "function" ? itemData : undefined;
     }
     return false;
   }
 }
 
-/* The data of one record's questions: a root data scope over the record, as the survey is and a composite's
-   content is. It is no PanelDataScope and no IDataScope: a question directly in a record has the survey as its
-   value scope. A panel with valueName inside the record nests: its PanelDataScope has the item as its parent, and
+/* The data of one record's questions: the end of a scope chain over the record, as the survey's root is and a
+   composite's content is. A question directly in a record has the item as its value scope, with a data path from
+   the record. A panel with valueName inside the record nests: its PanelDataScope has the item as its parent, and
    its questions' data paths start at the record. */
 export abstract class QuestionRecordItem extends ObjectDataScope implements ISurveyData, ISurveyImpl, IObjectValueContext {
 
@@ -5149,6 +5147,18 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
   }
   getTextProcessor(): ITextProcessor {
     return this.textPreProcessor;
+  }
+  getDataScope(): DataKeysScope {
+    return this;
+  }
+  public getParentScope(): DataKeysScope {
+    return null;
+  }
+  public getDataPath(): Array<string> {
+    return [];
+  }
+  public getValueOwner(): Question {
+    return this.data;
   }
 
   // The record's questions on a value name, as the key index has them: in document order, a row's cells first.
@@ -5193,7 +5203,7 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
   }
   // The questions whose values are keys of the record itself, not of a nesting panel's object inside it.
   protected isScopeQuestion(q: Question): boolean {
-    return !getActiveDataScope(q.data);
+    return q.getValueScope() === this;
   }
   public setValue(name: string, newValue: any, locNotification?: any, allowNotifyValueChanged?: boolean, writer?: IQuestion): void {
     this.writeRecordValue(name, newValue, false, <Question>writer);
@@ -5311,10 +5321,9 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
     const path = this.getRecordPath(question);
     return path.length > 1 ? asScopeObject(getValueByPath(record, path.slice(0, path.length - 1))) : record;
   }
-  // A question's path in its record: inside a nesting panel its data path, which starts at the record and has the
-  // panel's key and its own; else its value name.
+  // A question's path in its record: its data path, which starts at the record.
   protected getRecordPath(question: Question): Array<string> {
-    return !!getActiveDataScope(question.data) ? question.getDataPath() : [question.getValueName()];
+    return question.getDataPath();
   }
   /* A question takes the record's field under its value name: an empty field leaves it as it is, and the comment comes
      with a value only. The question writes nothing back while it has no data or the item sets values. */

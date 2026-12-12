@@ -40,7 +40,7 @@ import { getScrollBehavior } from "./utils/reduced-motion";
 import { PanelLayoutColumnModel } from "./panel-layout-column";
 import { ValidationContext, IVerifyDataContext } from "./question";
 import type { PanelDataScope } from "./nested-data/panel-data-scope";
-import { getDataScopeHost, getKeyHolderScope } from "./nested-data/panel-data-scope";
+import { getDataScopeHost, getObjectHolder } from "./nested-data/panel-data-scope";
 import { ContainerDataNesting } from "./nested-data/container-data-nesting";
 import { getRecordsOwner, isRecordTemplate } from "./nested-data/records-template";
 import { isEmptyChoicePanel } from "./nested-data/choice-panels";
@@ -534,7 +534,7 @@ export class PanelModelBase extends SurveyElement<Question>
       // A key index the holding scope built during the attach saw only some of the elements: drop it (one never
       // built costs nothing). The survey may be gone already (a page taken out of the pages). An empty choice
       // panel has no elements to see.
-      if (!isEmptyChoicePanel(<IElement><any>this)) getKeyHolderScope(this.data)?.resetDataKeyIndex();
+      if (!isEmptyChoicePanel(<IElement><any>this)) getObjectHolder(this.data)?.resetDataKeyIndex();
       // An attach can start or stop the nesting (a panel attached before its parent is set does not nest, and nests
       // once attached again): the instances it touches are dropped, as at a key change.
       if (this.getDataScopeKey() !== prevKey) {
@@ -1912,7 +1912,7 @@ export class PanelModelBase extends SurveyElement<Question>
     if (this.isRandomizing) return;
     // The instance of the scope that holds this container's elements is dropped, with a notification or without
     // one (setPage). Not from the element's data: an add to another container gives it its new data first.
-    getKeyHolderScope(this.getElementsSurveyImpl()?.getSurveyData())?.resetDataKeyIndex();
+    getObjectHolder(this.getElementsSurveyImpl()?.getSurveyData())?.resetDataKeyIndex();
     this.onRemoveElementNotifySurvey(element);
     if (!!this.removeElementCallback)this.removeElementCallback(element);
     this.onElementVisibilityChanged(this);

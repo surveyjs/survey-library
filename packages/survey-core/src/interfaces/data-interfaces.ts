@@ -2,6 +2,7 @@ import type { Base } from "../base";
 import type { IQuestion } from "../base-interfaces";
 import type { IValueGetterContext } from "../conditions/conditionProcessValue";
 import type { Question } from "../question";
+import type { IDataScope } from "../nested-data/data-key-index";
 
 export interface ISurveyVariables {
   getVariable(name: string): any;
@@ -19,6 +20,8 @@ export interface ISurveyData {
   getFilteredProperties(): any;
   findQuestionByName(name: string): IQuestion;
   getValueGetterContext(): IValueGetterContext;
+  // Nested data: the scope that holds the values written here. Optional: without it the survey's root holds them.
+  getDataScope?(): IDataScope;
 }
 // One write of a survey data key, passed down the write's steps (the changing event, the validation, the
 // triggers, the notification, auto-advance). name: the key written or requested. question: the question that

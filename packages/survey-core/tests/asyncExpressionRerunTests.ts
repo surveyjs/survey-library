@@ -16,7 +16,8 @@ class AsyncLookup {
     const lookup = this;
     FunctionFactory.Instance.register({
       name, isAsync: true, useCache: options.useCache,
-      func: function (params: any[]) {
+      // An async function gets returnResult on this
+      func: function (this: { returnResult: (result: any) => void }, params: any[]) {
         const returnResult = this.returnResult;
         lookup.calls.push(params[0]);
         lookup.pending.push(() => returnResult(getResult(params[0])));
@@ -28,7 +29,9 @@ class AsyncLookup {
     return this.pending.length;
   }
   public resolveNext(): void {
-    this.pending.shift()();
+    const resolve = this.pending.shift();
+    if (!resolve) throw new Error("No pending call of " + this.name);
+    resolve();
   }
   // Resolves the calls the resolved ones start as well
   public resolveAll(): void {

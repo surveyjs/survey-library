@@ -1468,7 +1468,15 @@ export class Base implements IObjectValueContext {
       const info = this.getExpressionInfoByProperty(propName, expression);
       info.ranExpression = this[propName];
       const runner = info.runner;
-      if (!info.isRunning && (!canRun || canRun(runner))) {
+      if (info.isRunning) {
+        // A run requested while an async run is in flight is not dropped: it runs once that run ends,
+        // and the result computed from the old values is discarded. A request made while the run is
+        // synchronous (its own result changing a value it reads), or for an expression that reads no
+        // value, or when none of the values it reads changed, is still ignored
+        if (info.isAsyncInFlight && (runner.getVariables() || []).length > 0 && (!canRun || canRun(runner)) && !this.canSkipRunningExpression(propName)) {
+          info.rerun = () => { this.runExpressionByProperty(propName, properties, onExecute); };
+        }
+      } else if (!canRun || canRun(runner)) {
         const doRun = () => runner.runContext(this.getValueGetterContext(), this.getPropertiesCopy(properties, propName));
         if (!runner.canRun()) {
           doRun();
@@ -1476,6 +1484,14 @@ export class Base implements IObjectValueContext {
         }
         info.isRunning = true;
         runner.onRunComplete = (value: any) => {
+          const rerun = info.rerun;
+          info.rerun = undefined;
+          info.isAsyncInFlight = false;
+          if (!!rerun) {
+            info.isRunning = false;
+            rerun();
+            return;
+          }
           try {
             onExecute(value);
           } finally {
@@ -1489,6 +1505,7 @@ export class Base implements IObjectValueContext {
           info.isRunning = false;
           throw e;
         }
+        info.isAsyncInFlight = info.isRunning;
       }
     }
     return true;

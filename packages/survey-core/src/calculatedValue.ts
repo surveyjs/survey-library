@@ -20,6 +20,9 @@ function getFirstPathSegment(name: string): string {
 export class CalculatedValue extends Base {
   private data: ISurveyVariables;
   private expressionIsRunning: boolean = false;
+  // Set while an async run is in flight, and the properties of a run requested meanwhile
+  private isAsyncInFlight: boolean = false;
+  private rerunProperties: HashTable<any>;
   private expressionRunner: ExpressionRunner;
   // The name and the result of the last completed run, whatever started it
   private lastRun: { name: string, value: any };
@@ -169,13 +172,22 @@ export class CalculatedValue extends Base {
     );
   }
   private rerunExpression() {
-    if (!this.canRunExpression) return;
+    if (!this.isAsyncInFlight && !this.canRunExpression) return;
     this.runExpression({ survey: this.getSurvey() });
   }
   protected override onDependencyValueChanged(obj: Base, propertyName: string): void {
     this.rerunExpression();
   }
   private runExpressionCore(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, canSkip?: boolean, positionsByName?: Map<string, Array<number>>) {
+    if (this.isAsyncInFlight) {
+      // The run in flight reads the old values: run again once it ends, unless it reads no value or
+      // nothing it reads changed
+      const readsValues = (this.expressionRunner.getVariables() || []).length > 0;
+      if (readsValues && (!canSkip || !this.canSkipCalculation())) {
+        this.rerunProperties = properties;
+      }
+      return;
+    }
     if (!this.canRunExpression || !this.ensureExpression()) return;
     this.locCalculation();
     try {
@@ -194,6 +206,7 @@ export class CalculatedValue extends Base {
       this.unlocCalculation();
       throw e;
     }
+    this.isAsyncInFlight = this.expressionIsRunning;
   }
   // A run in the survey's conditions pass is skipped, the way a strict-dependency visibleIf is,
   // when no variable the expression uses changed. The value's own state must also be what the
@@ -354,6 +367,15 @@ export class CalculatedValue extends Base {
     } else {
       this.expressionRunner = this.createExpressionRunner(expression);
       this.expressionRunner.onRunComplete = newValue => {
+        const rerunProperties = this.rerunProperties;
+        this.rerunProperties = undefined;
+        this.isAsyncInFlight = false;
+        if (!!rerunProperties) {
+          // The result is stale: a value the expression reads changed while it ran
+          this.unlocCalculation();
+          this.runExpression(rerunProperties);
+          return;
+        }
         try {
           if (!Helpers.checkIfValuesEqual(newValue, this.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) {
             this.setValue(newValue);

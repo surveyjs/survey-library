@@ -463,7 +463,7 @@ describe("setData: the same assignment as survey.data =", () => {
     const data = { q1: "z", m: [{ c: "a" }], dp: [{ t: "x" }] };
     const copy = JSON.parse(JSON.stringify(data));
     survey.setData(data, { reportExpressionResultMismatches: true });
-    expect(survey.data.m, "the model applied the default").toEqual([{ c: "a", c2: "cv" }]);
+    expect(survey.data.m, "a stored row takes no default (RD2)").toEqual([{ c: "a" }]);
     expect(data, "nested objects included").toEqual(copy);
   });
 });
@@ -545,9 +545,8 @@ describe("setData: initialization", () => {
       .toEqual(withResult(createSurvey(nestedJson).setData(nestedData, options)));
   });
   test("A second assignment on the same model does what survey.data = does, the cell default included", () => {
-    // The data setter applies a cell defaultValue when the row is created only: a second assignment
-    // on a model that already holds the row does not add it again. setData() is that assignment, so
-    // its data and its mismatches follow.
+    // A stored row takes no cell defaultValue (RD2), in the first assignment and in a second one on a model that
+    // already holds the row. setData() is that assignment, so its data and its mismatches follow.
     const byAssignment = createSurvey(nestedJson);
     [1, 2].forEach(() => {
       byAssignment.data = JSON.parse(JSON.stringify(nestedData));
@@ -557,7 +556,7 @@ describe("setData: initialization", () => {
     const survey = createSurvey(nestedJson);
     const options = { reportExpressionResultMismatches: true };
     expect(survey.setData(nestedData, options).map(issue => issue.path), "the first call")
-      .toEqual(["matrix[0].zzz", "matrix[0].c2", "panel[0].q2"]);
+      .toEqual(["matrix[0].zzz", "panel[0].q2"]);
     expect(survey.setData(nestedData, options).map(issue => issue.path), "the second call")
       .toEqual(["matrix[0].zzz", "panel[0].q2"]);
     expect(survey.data, "the same data as the setter").toEqual(byAssignment.data);
@@ -601,7 +600,8 @@ describe("setData: the expressionResultMismatch diagnostic", () => {
       elements: [
         {
           type: "matrixdynamic", name: "matrix",
-          columns: [{ name: "c1", cellType: "text" }, { name: "c2", cellType: "text", defaultValue: "cv" }]
+          // A defaultValueExpression: a stored row takes no static defaultValue (RD2).
+          columns: [{ name: "c1", cellType: "text" }, { name: "c2", cellType: "text", defaultValueExpression: "'cv'" }]
         },
         {
           type: "paneldynamic", name: "panel",

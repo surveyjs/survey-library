@@ -358,10 +358,10 @@ describe("nested data: records (L5)", () => {
       expect(runtime(<string>name, ctx).value, "runtime " + name).toBe(value);
       const rtRes = runtimeS.getQuestionByVariable(<string>name, ctx);
       expect(show(rtRes), "built " + name).toBe(expected);
-      // The built record's own question: a dynamic panel's loads its comment from the record; a detail panel's
-      // question does not load it from the row (outside this lookup), so it is compared by identity.
+      // The built record's own question. A text question shows no comment area, so it loads no comment from the
+      // record, as in the survey (RD8); a detail panel's question is compared by identity.
       if (index === 1) expect(rtRes.question, "built question " + name).toBe(ctx);
-      else expect(rtRes.question.comment, "built comment " + name).toBe(value);
+      else expect(rtRes.question.comment, "built comment " + name).toBe("");
       expect(show(designS.getQuestionByVariable(<string>name, dsContexts[<number>index])), "template " + name).toBe(expected);
     }
   });

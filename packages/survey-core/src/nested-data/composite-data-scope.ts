@@ -1,10 +1,10 @@
 import type { IElement, ISurvey } from "../base-interfaces";
 import type { PanelModel } from "../panel";
 import type { Question } from "../question";
-import { Helpers } from "../helpers";
 import { ValueScope } from "../utils/scope";
 import { DataKeysScope, ObjectDataScope, getDataHolder } from "./panel-data-scope";
 import { asScopeObject } from "./data-object-utils";
+import type { DataScopeKind } from "./data-key-index";
 
 // What CompositeDataScope reads from its composite question (QuestionCompositeModel, question_custom.ts).
 export interface ICompositeDataScopeOwner extends Question {
@@ -21,6 +21,9 @@ export interface ICompositeDataScopeOwner extends Question {
 export class CompositeDataScope extends ObjectDataScope {
   constructor(private owner: ICompositeDataScopeOwner) {
     super();
+  }
+  public get scopeKind(): DataScopeKind {
+    return "composite";
   }
   // The value QuestionCompositeModel.setQuestionValue sets (runWhileSetting): the content scope's object until it
   // is set (getObject).
@@ -109,17 +112,20 @@ export class CompositeDataScope extends ObjectDataScope {
     const holder = getDataHolder(data);
     return !!holder ? holder.getChainEnd().getEmptyValuesSurvey() : this.owner.survey;
   }
-  // The composite sets a value through the question's setters, so the question's own value-changed path
-  // runs. An undefined key does not clear a question that is still empty (it may hold its default value).
-  protected updateQuestionFrom(q: Question, obj: any): void {
-    const key = q.getValueName();
-    const val = !!obj ? obj[key] : undefined;
-    const commentVal = !!obj && obj[Helpers.getCommentKey(key)] || "";
-    if (!this.isScopeValueEqual(q.value, val) && (val !== undefined || !q.isEmpty())) {
+  /* Through the question's setters, so the question's own value-changed path runs: a hook's object written into a
+     nesting panel comes back as the questions' writes. An undefined key does not set a question that is still empty
+     (it may hold its default value). */
+  protected setQuestionValue(q: Question, val: any): void {
+    if (val !== undefined || !q.isEmpty()) {
       q.value = val;
     }
-    if (q.comment !== commentVal) {
-      q.comment = commentVal;
-    }
+  }
+  protected setQuestionComment(q: Question, comment: string): void {
+    q.comment = comment;
+  }
+  // Public for QuestionCompositeModel.isValueChanging: a hook's object goes into a nesting panel's questions by this
+  // scope's rule.
+  public updateInnerValuesFrom(scope: ObjectDataScope, obj: any): void {
+    scope.walk(obj, (q: Question, qObj: any): void => this.updateQuestionFrom(q, qObj));
   }
 }

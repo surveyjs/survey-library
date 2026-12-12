@@ -2,8 +2,8 @@ import type { ISurveyImpl } from "../base-interfaces";
 import type { PanelModelBase } from "../panel";
 import { Helpers } from "../helpers";
 import { getDataNestingKey, getValueNameKey } from "./data-nesting-key";
-import { ObjectDataScope, PanelDataScope, getDataHolder, getDataScopeHost } from "./panel-data-scope";
-import { CompositeDataScope } from "./composite-data-scope";
+import type { ObjectDataScope } from "./panel-data-scope";
+import { PanelDataScope, getDataHolder, getDataScopeHost } from "./panel-data-scope";
 import { readQuestionsOnKeyChange } from "./survey-root-data-scope";
 import { getTemplateOwnerSurvey, isRecordItem, isRecordTemplate } from "./records-template";
 
@@ -17,10 +17,12 @@ type DataNestingPlace = "survey" | "record" | "template" | "composite" | "";
 function getTopPanelPlace(top: any): DataNestingPlace {
   if (isRecordTemplate(top)) return "template";
   if (!!top.parentQuestion || isRecordItem(top.data)) return "record";
-  if (getDataHolder(top.data) instanceof CompositeDataScope) return "composite";
+  if (getDataHolder(top.data)?.scopeKind === "composite") return "composite";
   if (top.isContentElement) return "";
-  // Another data than the survey or a nesting scope is not a survey place.
-  return !top.data || top.data === top.survey || top.data instanceof PanelDataScope ? "survey" : "";
+  // Data that holds no scope (a custom question) is not a survey place. A panel attached before its parent is set
+  // is its own top: its data is a nesting scope, which passes on to the holder above when it is inactive, inside a
+  // record too, and the place is still the survey's.
+  return !top.data || !!getDataHolder(top.data) ? "survey" : "";
 }
 
 // A container's nested data: where it is attached, its key, its scope, and its elements attached again when the
@@ -105,7 +107,7 @@ export class ContainerDataNesting {
     const root = getDataScopeHost(this.container.survey)?.getRootDataScope();
     // The end of the chain: a record item or a composite's content scope, not the survey's root.
     const end = getDataHolder(this.container.data)?.getChainEnd();
-    const record = end instanceof ObjectDataScope ? end : null;
+    const record = !!end && end.scopeKind !== "root" ? <ObjectDataScope>end : null;
     if (!record) {
       root?.dataScopeChanged(this.container, prevKey !== this.attachedKey);
       return;

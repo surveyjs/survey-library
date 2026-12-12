@@ -148,8 +148,7 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
   public get questions(): Array<Question> {
     return this.panel.questions;
   }
-  protected updateQuestionFrom(question: Question, record: any): void {
-    super.updateQuestionFrom(question, record);
+  protected onQuestionPushed(question: Question, val: any): void {
     question.initDataUI();
   }
   // An onUpdatePanelCssClasses handler computes the panel's classes from its record: only the panel's own are dropped.
@@ -157,12 +156,6 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
     if (!!this.panel && this.data["hasSurveyHandlers"](["onUpdatePanelCssClasses"])) {
       this.panel["clearCssClasses"]();
     }
-  }
-  /* A question of a new panel takes its record from the survey data (setSurveyImpl), not as a value
-     assigned to it: an empty field is taken as it is, a missing comment stays unset, and the value is
-     not changed directly - the same update an assignment from outside gives the panel. */
-  protected fillQuestionFromRecord(question: Question, record: any): void {
-    this.updateQuestionFrom(question, this.getQuestionRecordObject(question, record));
   }
   /* The panel is kept for another record (QuestionPanelDynamicModel.rebindPanels). The base resets and
      fills its questions; what the panel and its nested panels hold themselves goes too: their errors, and
@@ -683,18 +676,13 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     return this.rebuildingPanelsScope.isActive;
   }
   /* The panels of the view are built for records the value holds: without a view the same records got
-     their panels while the survey loaded its data, which writes no static default into them and
-     clears no answer a first condition run hides. Their questions ask it (Question). */
-  private storedRecordsBuildScope: ValueScope<boolean> = new ValueScope<boolean>(false);
-  protected isBuildingChildrenForStoredRecords(): boolean {
-    return this.storedRecordsBuildScope.value;
-  }
+     their panels while the survey loaded its data (runBuildForStoredRecords). */
   /* The panels func creates are stored with the values they wrote and their first conditions run. The
      records of a data source are shown with what the panels compute, defaults included, and it goes
      with their next update (runShowingRecords). */
   private buildPanels(func: () => void, areRecordsStored: boolean): boolean {
     try {
-      return this.storedRecordsBuildScope.run(areRecordsStored && !this.isRemoteData, (): boolean => {
+      return this.runBuildForStoredRecords(areRecordsStored && !this.isRemoteData, (): boolean => {
         this.prepareValueForPanelCreating();
         this.panelsBeforeCreating = [].concat(this.panelsCore);
         func();
@@ -3351,14 +3339,14 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       const areQuestionAndRecordVisible = this.isVisible && list.isRecordVisible(index);
       let cleared: any;
       questions.forEach((q: Question, i: number): void => {
-        if (!this.hasRecordQuestionAnswer(cleared || record, paths[i])) return;
+        if (!this.hasRecordQuestionAnswer(cleared || record, paths[i], q.requireUpdateCommentValue)) return;
         const isSelfVisible = visibility.isVisible(q);
         if (isSelfVisible && !list.isRecordVisible(index)) return;
         const isParentVisible = areQuestionAndRecordVisible && this.isRecordInputContainerVisible(visibility, q);
         const canClear = reason === "onHiddenContainer" && !isParentVisible ||
           !(isSelfVisible && isParentVisible) && !isStartPage && !q.hasVisibleValueSharer();
         if (!canClear) return;
-        cleared = this.removeRecordAnswer(record, cleared, paths[i]);
+        cleared = this.removeRecordAnswer(record, cleared, paths[i], q.requireUpdateCommentValue);
       });
       return cleared;
     });
@@ -3590,7 +3578,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const oldPanels = this.panelsCore.splice(0, this.panelsCore.length);
     this.markPanelsLeft(oldPanels);
     this.hasPanelBuildFirstTime = false;
-    const build = (): void => this.storedRecordsBuildScope.run(!isCleared, (): void => this.buildPanelsFirstTime(true));
+    const build = (): void => this.runBuildForStoredRecords(!isCleared, (): void => this.buildPanelsFirstTime(true));
     this.panelCountByValueScope.run(true, (): void => {
       if (isCleared) {
         this.clearedBuildScope.run(build);

@@ -934,8 +934,8 @@ describe("nested data: by-name modes and records (N5)", () => {
     expect(survey.data).toEqual({ page1: { items: [{ q0: "a", street: "x" }] } });
     survey.data = { page1: { items: [{ q0: "b", street: "y" }] } };
     expect(dp.panels[0].getQuestionByName("street").value).toBe("y");
-    expect(dp.template.getDataScope(), "template").toBeFalsy();
-    expect(dp.panels[0].getDataScope(), "panel").toBeFalsy();
+    expect(dp.template.getNestingScope(), "template").toBeFalsy();
+    expect(dp.panels[0].getNestingScope(), "panel").toBeFalsy();
   });
   test("\"panelAndPage\": the designer's dynamic panel template does not nest", () => {
     const survey = new SurveyModel();
@@ -946,8 +946,8 @@ describe("nested data: by-name modes and records (N5)", () => {
       ] }
     ] }] });
     const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("page1.items");
-    expect(dp.template.getDataScope(), "template").toBeFalsy();
-    expect((<PanelModel>dp.template.elements[0]).getDataScope(), "inner panel").toBeFalsy();
+    expect(dp.template.getNestingScope(), "template").toBeFalsy();
+    expect((<PanelModel>dp.template.elements[0]).getNestingScope(), "inner panel").toBeFalsy();
   });
   test("\"panelAndPage\": a matrix detail panel and a panel inside it do not nest", () => {
     const survey = new SurveyModel({ dataNesting: "panelAndPage", pages: [{ name: "page1", elements: [

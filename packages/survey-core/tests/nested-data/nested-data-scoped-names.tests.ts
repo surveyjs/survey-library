@@ -23,7 +23,7 @@ const example = (mode: string): any => ({
 const panelOf = (q: Question): string => (<any>q?.parent)?.name;
 const topOf = (q: Question): string => {
   let p: any = q?.parent;
-  while(!!p && !p.getDataScope()?.isActive) p = p.parent;
+  while(!!p && !p.getNestingScope()?.isActive) p = p.parent;
   return p?.name;
 };
 

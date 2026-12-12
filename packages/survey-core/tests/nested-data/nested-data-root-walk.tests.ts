@@ -298,7 +298,7 @@ describe("a choice panel's questions are keys of the select question's scope", (
     pp.addElement(cb);
     expect(survey.getQuestionsByValueName("inner"), "added below a container: no longer the root's").toBeNull();
     const inner = (<QuestionCheckboxModel>cb).choices[0].panel.getQuestionByName("inner");
-    expect(pp.getDataScope().getDataKeyIndex().getQuestions("inner"), "the container's").toEqual([inner]);
+    expect(pp.getNestingScope().getDataKeyIndex().getQuestions("inner"), "the container's").toEqual([inner]);
     inner.value = "w";
     expect(survey.data).toEqual({ obj: { inner: "w" } });
     survey.setValue("obj", { inner: "v" });

@@ -261,8 +261,9 @@ describe("A throw from user code leaves the survey working", () => {
     throwOnce.arm();
     expect(() => survey.setValue("q1", [{ r: "unknownText" }]), "#1").toThrow("throwOnChoiceComment");
     const r = q1.panels[0].getQuestionByName("r");
-    // The handler throws at the panel's one write, after the assignment: the comment is what the assignment leaves without a throw.
-    expect(r.comment, "#2").toBeUndefined();
+    // The handler throws at the panel's one write, after the assignment: the comment is what the assignment leaves
+    // without a throw, the one the question derived from the value, as in the survey (RD7).
+    expect(r.comment, "#2").toBe("unknownText");
     let changes = 0;
     survey.onDynamicPanelValueChanged.add(() => { changes++; });
     r.comment = "c";

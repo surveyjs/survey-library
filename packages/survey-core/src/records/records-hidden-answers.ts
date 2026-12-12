@@ -31,7 +31,7 @@ export interface IHiddenAnswerTrackerOwner {
   isRecordInputContainerVisible(visibility: IRecordElementVisibility, q: Question): boolean;
   // Where a template input stores its answer in a record: inside the objects of the nesting panels around it.
   getRecordAnswerPath(q: Question): Array<string>;
-  removeRecordAnswer(record: any, cleared: any, path: Array<string>): any;
+  removeRecordAnswer(record: any, cleared: any, path: Array<string>, withComment: boolean): any;
   writeRecordChanges(changes: Array<{ index: number, record: any }>): void;
   keepsHiddenAnswerStates(oldCount: number, newCount: number): boolean;
   // The built objects with the key their record's hidden-answer state is kept under.
@@ -176,7 +176,7 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
         const flags = this.getRecordInputFlags(visibility, q);
         state[name] = flags;
         if (!prevState || !this.isHiddenAnswerCleared(q, prevState[name], flags)) return;
-        cleared = owner.removeRecordAnswer(record, cleared, paths[i]);
+        cleared = owner.removeRecordAnswer(record, cleared, paths[i], q.requireUpdateCommentValue);
       });
       states.set(key, state);
       return cleared;

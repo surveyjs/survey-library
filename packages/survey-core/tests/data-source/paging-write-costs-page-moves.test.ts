@@ -541,7 +541,7 @@ describe("the completion pass judges only the questions a record answers", () =>
       if (record.q1 !== undefined) judged += 2;
       if (record.q3 !== undefined) { judged++; q3Judged++; }
       if (record.q4 !== undefined) judged++;
-      if (record["q5-Comment"] !== undefined) judged++;
+      // q5 is a text question: showCommentArea does not apply to it, so its comment key is no answer of it (RD8).
     }
     const expectedRuns = judged - q3Judged + 1;
     let isInPass = false;

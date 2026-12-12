@@ -4,7 +4,7 @@ import type { SurveyModel } from "../survey";
 import type { PanelDataScope } from "./panel-data-scope";
 import { DataKeysScope, getDataHolder, getObjectHolder } from "./panel-data-scope";
 import type { ISurveyDataElement, IElement, IPanel } from "../base-interfaces";
-import type { IDataKeyLevel } from "./data-key-index";
+import type { DataScopeKind, IDataKeyLevel } from "./data-key-index";
 import { IDataScope, getInnerLevels } from "./data-key-index";
 import { isEmptyChoicePanel } from "./choice-panels";
 import { forEachUnknownKey as walkUnknownKeys } from "./unknown-keys";
@@ -66,6 +66,9 @@ export class SurveyRootDataScope extends DataKeysScope implements IRootDataScope
   private isUsedValue: boolean = false;
   constructor(private host: SurveyModel) {
     super();
+  }
+  public get scopeKind(): DataScopeKind {
+    return "root";
   }
 
   // Whether a container of this survey has nested once: the records skip their nesting walks until then.
@@ -157,14 +160,14 @@ export class SurveyRootDataScope extends DataKeysScope implements IRootDataScope
   }
   // Not for a panel that has a scope: its key change drops the instance that holds it by name, once.
   public panelRenamed(panel: PanelModelBase): void {
-    if (!panel.getDataScope()) {
+    if (!panel.getNestingScope()) {
       getObjectHolder(panel.data)?.resetDataKeyIndex();
     }
   }
   // The root's instance is dropped as a whole: a question whose data is the container's scope can be outside the
   // container (a template question moved onto a page), and its value scope follows that scope.
   public dataScopeKeysChanged(panel: PanelModelBase): void {
-    panel.getDataScope()?.resetDataKeyIndex();
+    panel.getNestingScope()?.resetDataKeyIndex();
     getObjectHolder(panel.data)?.resetDataKeyIndex();
     this.resetDataKeyIndex();
   }
@@ -172,7 +175,7 @@ export class SurveyRootDataScope extends DataKeysScope implements IRootDataScope
   private dropScopes(elements: Array<IElement>): void {
     elements.forEach(el => {
       if (!el.isQuestion) {
-        (<PanelModelBase><any>el).getDataScope()?.resetDataKeyIndex();
+        (<PanelModelBase><any>el).getNestingScope()?.resetDataKeyIndex();
       }
     });
   }
@@ -207,7 +210,7 @@ export class SurveyRootDataScope extends DataKeysScope implements IRootDataScope
     const rekeyed: Array<PanelModelBase> = [];
     this.forEachPagePanel(panel => { if (panel.updateDataScopeAttachment()) rekeyed.push(panel); });
     // Built again after the whole walk: a read while it went down saw a panel deeper in that was not attached yet.
-    this.forEachPagePanel(panel => panel.getDataScope()?.resetDataKeyIndex());
+    this.forEachPagePanel(panel => panel.getNestingScope()?.resetDataKeyIndex());
     return rekeyed;
   }
   // The pages and every panel inside them, a container before the panels inside it.
@@ -298,7 +301,7 @@ export class SurveyRootDataScope extends DataKeysScope implements IRootDataScope
   // a container under the key in the index of the scope the panel's elements write into, inside the panel.
   public hasContainerInside(panel: PanelModelBase, key: string): boolean {
     if (!this.isUsedValue) return false;
-    const scope = getDataHolder(panel.getDataScope() || panel.data) || this;
+    const scope = getDataHolder(panel.getNestingScope() || panel.data) || this;
     return scope.getDataKeyIndex().getScopes(key).some(inner => {
       let el: any = inner.owner;
       while(!!el) {

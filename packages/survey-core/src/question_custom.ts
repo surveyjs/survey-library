@@ -1484,7 +1484,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase implements I
     if (inner.length === 0) return super.isValueChanging(name, newValue);
     const changed = this.customQuestion.onValueChanging(this, name, newValue);
     if (this.isTwoValueEqualsInSurvey(changed, newValue)) return false;
-    inner.forEach(scope => scope.updateValuesFromCore(asScopeObject(changed), this.dataScope));
+    inner.forEach(scope => this.dataScope.updateInnerValuesFrom(scope, asScopeObject(changed)));
     return true;
   }
   // Created on first use: the base constructor calls onCreated, which can get here before this class's field initializers run.

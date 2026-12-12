@@ -42,7 +42,7 @@ describe("nested data: a scope's read of an object key", () => {
   test("a nesting container's scope gives a copy, and the caller's change stays out of the data", () => {
     const survey = new SurveyModel({ dataNesting: "auto", elements: [{ type: "panel", name: "box", valueName: "box", elements: [mt] }] });
     survey.data = { box: { mt: { a: "1" } } };
-    const scope: any = (<PanelModel>survey.getPanelByName("box")).getDataScope();
+    const scope: any = (<PanelModel>survey.getPanelByName("box")).getNestingScope();
     const val = scope.getValue("mt");
     expect(val).toEqual({ a: "1" });
     val.a = "2";

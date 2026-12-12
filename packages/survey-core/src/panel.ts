@@ -558,7 +558,8 @@ export class PanelModelBase extends SurveyElement<Question>
     }
     return this.containerNestingValue;
   }
-  public getDataScope(): PanelDataScope {
+  // The scope the container creates, active or not; its elements' data. ISurveyData.getDataScope gives the holder.
+  public getNestingScope(): PanelDataScope {
     return this.containerNesting.getScope();
   }
   public getDataScopeKey(): string {
@@ -588,13 +589,13 @@ export class PanelModelBase extends SurveyElement<Question>
     return this.getDataScopeKey();
   }
   public onSurveyValueChanged(newValue: any): void {
-    const scope = this.getDataScope();
+    const scope = this.getNestingScope();
     if (!scope || !scope.isActive) return;
     scope.notifyValueChanged();
   }
   // The questions read the stored object: newValue is its copy. clearData does not apply to a container.
   public updateValueFromSurvey(newValue: any, clearData: boolean): void {
-    const scope = this.getDataScope();
+    const scope = this.getNestingScope();
     if (!!scope && scope.isActive) {
       scope.updateValuesFromData();
     }
@@ -608,7 +609,7 @@ export class PanelModelBase extends SurveyElement<Question>
     return "panel";
   }
   protected getElementsSurveyImpl(): ISurveyImpl {
-    return this.getDataScope() || this.surveyImpl;
+    return this.getNestingScope() || this.surveyImpl;
   }
   public isRecordTemplatePanel(): boolean {
     return isRecordTemplate(this);
@@ -645,7 +646,7 @@ export class PanelModelBase extends SurveyElement<Question>
     // loaded in place (fromJSON): a panel that has a scope is treated as a changed key.
     if (!!this.survey) {
       this.lifecycleCallbacks.elementRenamed(this);
-      if (!!this.getDataScope()) {
+      if (!!this.getNestingScope()) {
         getDataScopeHost(this.survey)?.getRootDataScope().dataScopeKeysChanged(this);
       }
     }
@@ -1060,7 +1061,7 @@ export class PanelModelBase extends SurveyElement<Question>
   public getValue(): any {
     // See "Structured Data Views" in docs/design-survey-nested-data.md.
     if (this.isDataNesting) {
-      const val = this.getDataScope().getObjectValue();
+      const val = this.getNestingScope().getObjectValue();
       return Helpers.isValueObject(val, true) ? Helpers.getUnbindValue(val) : {};
     }
     var data: any = {};

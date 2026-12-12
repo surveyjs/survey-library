@@ -54,11 +54,11 @@ describe("nested data path: the element members", () => {
     expect(survey.getQuestionByName("q0").getValueScope()).toBe(survey.getRootDataScope());
     expect(survey.getQuestionByName("q1").getDataPath(), "a panel that does not nest is transparent").toEqual(["q1"]);
     expect(survey.getQuestionByName("outerPanel.innerPanel.q2").getDataPath()).toEqual(["outer", "inner", "v2"]);
-    expect(survey.getQuestionByName("outerPanel.innerPanel.q2").getValueScope()).toBe(inner.getDataScope());
+    expect(survey.getQuestionByName("outerPanel.innerPanel.q2").getValueScope()).toBe(inner.getNestingScope());
     expect(outer.getDataPath(), "a container: its key").toEqual(["outer"]);
     expect(outer.getValueScope()).toBe(survey.getRootDataScope());
     expect(inner.getDataPath()).toEqual(["outer", "inner"]);
-    expect(inner.getValueScope()).toBe(outer.getDataScope());
+    expect(inner.getValueScope()).toBe(outer.getNestingScope());
     expect(survey.getPanelByName("flat").getDataPath(), "a container that does not nest").toEqual([]);
     expect(survey.pages[0].getDataPath(), "a page that does not nest").toEqual([]);
     survey.dataNesting = "page";
@@ -450,7 +450,7 @@ describe("nested data path: performance", () => {
   test("a survey without nesting: adding 100 questions and writing 100 values walks the panels once", () => {
     const survey = new SurveyModel({ elements: [{ type: "panel", name: "p1", elements: [{ type: "text", name: "q0" }] }] });
     const panel = <PanelModel>survey.getPanelByName("p1");
-    const spy = vi.spyOn(PanelModelBase.prototype, "getDataScope");
+    const spy = vi.spyOn(PanelModelBase.prototype, "getNestingScope");
     for (let i = 1; i <= 100; i++) {
       panel.addNewQuestion("text", "q" + i);
     }

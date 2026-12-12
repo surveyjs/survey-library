@@ -7,10 +7,15 @@ import { getNameOfSuffixedKey } from "../helpers";
 import { settings } from "../settings";
 import { forEachChoicePanel } from "./choice-panels";
 
+// What a data scope holds the values of: the survey's root, an active PanelDataScope ("nesting"), a record item
+// (a dynamic panel's item, a matrix row) or a composite's content.
+export type DataScopeKind = "root" | "nesting" | "record" | "composite";
 // A data scope: the survey's root, an active PanelDataScope, a record item (a dynamic panel's item, a matrix row) or
 // a composite's content. Its elements' values are keys of its data, found through its index. The scopes are a chain
 // (getParentScope): getDataPath() gives the keys from the end of the chain down to the scope.
 export interface IDataScope {
+  // The holder's kind: code that needs it asks this, never the class.
+  readonly scopeKind: DataScopeKind;
   getDataKeyIndex(): ElementIndex;
   getDataPath(): Array<string>;
   getValue(name: string): any;
@@ -68,7 +73,7 @@ export function getLevelsQuestion(levels: Array<{ getQuestion(key: string, caseI
   return undefined;
 }
 export function getElementDataScope(el: ISurveyDataElement): PanelDataScope {
-  return !el.isQuestion ? (<PanelModelBase>el).getDataScope() : null;
+  return !el.isQuestion ? (<PanelModelBase>el).getNestingScope() : null;
 }
 /* The one walk of a level of keys, in document order: visit gets each element it reaches with its key, a question's
    value name or panelKey(panel). A panel without a key holds no data of its own: the walk goes through it. A

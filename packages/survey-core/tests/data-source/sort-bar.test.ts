@@ -1087,7 +1087,7 @@ describe("Sort bar: the fields of the detail panel", () => {
     matrix.refreshView();
     expect(productsOf(matrix), "#3").toEqual(["c", "a", "b"]);
   });
-  test("a defaultValue the record does not store sorts as empty, and by its value once an edit in the row stored it", () => {
+  test("a defaultValue the record does not store sorts as empty, also after an edit in the row: a stored row takes no default (RD2)", () => {
     const rows = [{ product: "a", qty: 1 }, { product: "b" }, { product: "c", qty: 9 }];
     const matrix = createDetailMatrix({ detailElements: [
       { type: "text", name: "qty", title: "Quantity", inputType: "number", defaultValue: 5 },
@@ -1099,7 +1099,7 @@ describe("Sort bar: the fields of the detail panel", () => {
     row.showDetailPanel();
     row.detailPanel.getQuestionByName("note").value = "x";
     matrix.refreshView();
-    expect(productsOf(matrix), "#2: 5 sits between 9 and 1").toEqual(["c", "b", "a"]);
+    expect(productsOf(matrix), "#2: still empty").toEqual(["c", "a", "b"]);
   });
   test("sortCriteria from JSON on a detail field: the rows, the bar's level and the title after load, and one setView", () => {
     const setView = vi.spyOn(DataSourceRecordList.prototype, "setView");

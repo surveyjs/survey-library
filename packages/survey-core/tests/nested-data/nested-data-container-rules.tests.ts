@@ -150,22 +150,18 @@ describe("nested data, container rules: the container's value set from code", ()
       checkWithValues(container, pushed);
     });
   });
-  // A matrix row builds its cells, and later its detail panel, from the stored record by another rule.
-  const builtCases: Array<{ name: ContainerName, outcome: IPushOutcome }> = [
-    { name: "matrixCell", outcome: { keepsDefault: true, commentAlone: false, commentWithValue: true } },
-    { name: "matrixDetail", outcome: { keepsDefault: true, commentAlone: false, commentWithValue: false } }
-  ];
-  builtCases.forEach(item => {
-    test(titles[item.name] + ", built from the value: " + outcomeText(item.outcome), () => {
-      const container = containers[item.name](inner);
+  // A matrix row builds its cells, and later its detail panel, from the stored record by the same rule.
+  (<Array<ContainerName>>["matrixCell", "matrixDetail"]).forEach(name => {
+    test(titles[name] + ", built from the value: " + outcomeText(pushed), () => {
+      const container = containers[name](inner);
       container.setValue(withoutValues);
-      checkWithoutValues(container, item.outcome);
-      const other = containers[item.name](inner);
+      checkWithoutValues(container, pushed);
+      const other = containers[name](inner);
       other.setValue(withValues);
-      checkWithValues(other, item.outcome);
+      checkWithValues(other, pushed);
     });
   });
-  test("a matrix row's detail panel built after a push into the built row: the cell drops its default, the detail question keeps it", () => {
+  test("a matrix row's detail panel built after a push into the built row: the cell and the detail question drop their defaults", () => {
     const survey = createSurvey([{ type: "matrixdynamic", name: "m", rowCount: 1, detailPanelMode: "underRow",
       columns: [{ name: "cd", cellType: "text", defaultValue: "def" }], detailElements: inner }]);
     const row = (<QuestionMatrixDynamicModel>survey.getQuestionByName("m")).visibleRows[0];
@@ -174,9 +170,9 @@ describe("nested data, container rules: the container's value set from code", ()
     expect(row.getQuestionByColumnName("cd").value, "#2: the cell").toBeUndefined();
     row.showDetailPanel();
     const detail = (name: string): Question => <Question>row.detailPanel.getQuestionByName(name);
-    expect(detail("d").value, "#3: the detail question").toBe("def");
-    expect(detail("c").comment, "#4").toBe("");
-    expect(detail("s").comment, "#5").toBe("");
+    expect(detail("d").value, "#3: the detail question").toBeUndefined();
+    expect(detail("c").comment, "#4").toBe("note");
+    expect(detail("s").comment, "#5").toBe("other text");
   });
 });
 

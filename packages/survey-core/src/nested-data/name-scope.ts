@@ -35,8 +35,8 @@ export function getRecordTemplatePanel(el: any): any {
 // Whether a panel or a page inside its top panel holds data: its scope is active, or, inside a records template
 // (which has no scopes at design time), the records built from it nest it.
 function holdsData(panel: any): boolean {
-  if (typeof panel.getDataScope !== "function") return false;
-  const scope = panel.getDataScope();
+  if (typeof panel.getNestingScope !== "function") return false;
+  const scope = panel.getNestingScope();
   if (!!scope) return scope.isActive;
   return !!panel.parent && !!getRecordTemplatePanel(panel) && !!panel.getRecordDataNestingKey();
 }
@@ -61,7 +61,7 @@ function getOwnerNameScope(owner: any): INameScope {
     const template = getRecordsTemplate(owner);
     return !!template ? new ElementsNameScope(template.elements) : null;
   }
-  const scope = owner.getDataScope();
+  const scope = owner.getNestingScope();
   if (!!scope && scope.isActive) return scope;
   return holdsData(owner) ? new ElementsNameScope(owner.elements) : null;
 }

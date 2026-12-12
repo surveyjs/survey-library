@@ -183,7 +183,7 @@ describe("nested data: a select question that moves takes its choice panels alon
     expect(inner(cb).getDataPath()).toEqual(["two", "inner"]);
     inner(cb).value = "y";
     expect(survey.data, "the data does not move; the new write is the new scope's").toEqual({ one: { inner: "x" }, two: { inner: "y" } });
-    expect(p2.getDataScope().getDataKeyIndex().getQuestions("inner")).toEqual([inner(cb)]);
+    expect(p2.getNestingScope().getDataKeyIndex().getQuestions("inner")).toEqual([inner(cb)]);
   });
   test("from the root into a dynamic panel's template: the items it builds hold its choice panels' keys", () => {
     const survey = new SurveyModel({ dataNesting: "auto", elements: [choice(),

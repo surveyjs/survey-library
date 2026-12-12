@@ -917,7 +917,7 @@ describe("nested data index: an empty choice panel created on a read", () => {
     { type: "text", name: "t2" }] });
   test("the root's and the container's indexes are kept", () => {
     const survey = new SurveyModel(json());
-    const scope = panelNamed(survey, "pa").getDataScope();
+    const scope = panelNamed(survey, "pa").getNestingScope();
     const rootIndex = survey.getRootDataScope().getDataKeyIndex();
     const scopeIndex = scope.getDataKeyIndex();
     [survey.getQuestionByName("r1"), panelNamed(survey, "pa").getQuestionByName("c1")].forEach((q: any) => q.choices.forEach((c: any) => c.panel));
@@ -927,7 +927,7 @@ describe("nested data index: an empty choice panel created on a read", () => {
   });
   test("a question added to the choice panel afterwards is a key of the select question's scope", () => {
     const survey = new SurveyModel(json());
-    const scope = panelNamed(survey, "pa").getDataScope();
+    const scope = panelNamed(survey, "pa").getNestingScope();
     survey.getRootDataScope().getDataKeyIndex();
     scope.getDataKeyIndex();
     const rootPanel = (<any>survey.getQuestionByName("r1")).choices[0].panel;

@@ -4,7 +4,7 @@ import type { IDataScopeHost } from "./survey-root-data-scope";
 import type { IObjectValueContext, IValueGetterContext } from "../conditions/conditionProcessValue";
 import type { Question } from "../question";
 import { Helpers } from "../helpers";
-import { IDataScope, IDataKeyLevel, getElementDataScope, isKnownDataKey, walkKeyLevel } from "./data-key-index";
+import { DataScopeKind, IDataScope, IDataKeyLevel, getElementDataScope, isKnownDataKey, walkKeyLevel } from "./data-key-index";
 import { ElementIndex } from "./element-index";
 import { ObjectKeyKind, asScopeObject, setObjectKey } from "./data-object-utils";
 import { PanelDataScopeValueGetterContext } from "./data-scope-contexts";
@@ -31,9 +31,9 @@ export function getDataHolder(data: ISurveyData): DataKeysScope {
 }
 // The holder below the survey's root, whose key index an element's change drops; null at the root: its index keeps
 // its own rules (the in-place append, reKey).
-export function getObjectHolder(data: ISurveyData): ObjectDataScope {
+export function getObjectHolder(data: ISurveyData): DataKeysScope {
   const res = getDataHolder(data);
-  return res instanceof ObjectDataScope ? res : null;
+  return !!res && res.scopeKind !== "root" ? res : null;
 }
 // The nearest active scope of the element a text is processed for. A column or a choice answers with the question
 // that owns it.
@@ -42,13 +42,14 @@ export function getTextElementDataScope(el: any): PanelDataScope {
     el = el.colOwner || el.locOwner;
   }
   const res = !!el && !el.isSurvey ? getDataHolder(el.data) : null;
-  return res instanceof PanelDataScope ? res : null;
+  return !!res && res.scopeKind === "nesting" ? <PanelDataScope>res : null;
 }
 
 // A data scope (IDataScope). The instance half: the index of its keys (ElementIndex), built on the first read.
 // ObjectDataScope adds the object half: the values as keys of one object. The survey's root (SurveyRootDataScope)
 // keeps the root's keys and reads the values through the survey.
 export abstract class DataKeysScope implements IDataKeyLevel, IDataScope {
+  public abstract get scopeKind(): DataScopeKind;
   protected abstract getScopeElements(): Array<IElement>;
   // Whether the scope holds this question's value (the walk reached it through panels that do not nest).
   protected abstract isScopeQuestion(q: Question): boolean;
@@ -109,7 +110,7 @@ export abstract class DataKeysScope implements IDataKeyLevel, IDataScope {
   // select question's choice panels' questions are keys of the scope that holds the select question.
   protected walkScope(index: ElementIndex, elements: Array<IElement>): void {
     const panelKey = (panel: PanelModelBase): string => {
-      const scope = panel.getDataScope();
+      const scope = panel.getNestingScope();
       return !!scope && scope.isActive && this.isOwnDataScope(scope) ? scope.key : "";
     };
     walkKeyLevel(elements, panelKey, (el: any, key: string): void => {
@@ -195,48 +196,70 @@ export abstract class ObjectDataScope extends DataKeysScope implements INameScop
   public updateValuesFromData(): void {
     this.updateValuesFrom(this.getObject());
   }
-  // The questions read their values from obj; the scopes inside read theirs from obj's key, by this scope's
+  // The questions read their values from obj, a question inside a nesting panel from obj's key, by this scope's
   // rule (updateQuestionFrom): a record pushed into its questions reaches the questions of its nesting panels.
   public updateValuesFrom(obj: any): void {
-    this.updateValuesFromCore(obj, this);
+    this.walk(obj, (q: Question, qObj: any): void => this.updateQuestionFrom(q, qObj));
   }
-  // Public for QuestionCompositeModel.isValueChanging: it pushes a hook's object into a nesting panel by the
-  // composite scope's rule (updater).
-  public updateValuesFromCore(obj: any, updater: ObjectDataScope): void {
+  // The one walk of the scope's questions, at any depth: each comes with the object that holds its key and the
+  // scope that holds it. An inner scope's object is obj's key.
+  public walk(obj: any, onQuestion: (q: Question, obj: any, scope: ObjectDataScope) => void): void {
     this.getIndexElements().forEach(el => {
       const inner = getElementDataScope(el);
       if (!!inner) {
-        inner.updateValuesFromCore(asScopeObject(!!obj ? obj[inner.key] : undefined), updater);
+        inner.walk(asScopeObject(!!obj ? obj[inner.key] : undefined), onQuestion);
       } else {
-        updater.updateQuestionFrom(<Question>el, obj);
+        onQuestion(<Question>el, obj, this);
       }
     });
   }
-  protected updateQuestionFrom(q: Question, obj: any): void {
-    const valueName = q.getValueName();
-    const val = this.getObjectKey(obj, valueName);
-    if (!this.isScopeValueEqual(q.value, val)) {
-      q.updateValueFromSurvey(val, false);
+  /* The one rule that puts a stored object into a question, in every container and in a push and a build alike:
+     the key as stored (no key, no value) and the comment as stored. Through updateValueFromSurvey, not the setters:
+     the question writes nothing back and its value counts as not changed directly. A nesting panel and a composite
+     compare first (isPushCompared). The comment goes in after the value, as in the survey (RD7, RD8): only into a
+     question that shows one (requireUpdateCommentValue), and a comment the question derived from the value (a value
+     that is no choice goes into the other comment) stays when the object has none. */
+  protected updateQuestionFrom(q: Question, obj: any, isFill?: boolean): void {
+    const name = q.getValueName();
+    const val = this.getPushedValue(obj, name);
+    // Read before the value: the value may derive a comment (RD7). Only for a question that takes one (RD8).
+    const takesComment = q.requireUpdateCommentValue;
+    const oldComment = takesComment ? q.comment : undefined;
+    if (!this.isPushCompared() || !this.isScopeValueEqual(q.value, val)) {
+      this.setQuestionValue(q, val, isFill);
     }
-    if (q.requireUpdateCommentValue) {
-      const comment = this.getObjectKey(obj, Helpers.getCommentKey(valueName)) || "";
-      if (!this.isScopeValueEqual(q.comment, comment)) {
-        q.updateCommentFromSurvey(comment);
+    if (takesComment) {
+      const comment = this.getObjectKey(obj, Helpers.getCommentKey(name)) || "";
+      if ((!!comment || this.isScopeValueEqual(oldComment, q.comment)) && q.comment !== comment) {
+        this.setQuestionComment(q, comment, isFill);
       }
     }
+    this.onQuestionPushed(q, val, isFill);
   }
+  // How a question takes a pushed value and comment. A composite and a matrix row's fill go through the setters.
+  protected setQuestionValue(q: Question, val: any, isFill?: boolean): void {
+    q.updateValueFromSurvey(val, false);
+  }
+  protected setQuestionComment(q: Question, comment: string, isFill?: boolean): void {
+    q.updateCommentFromSurvey(comment);
+  }
+  /* Whether a question that already shows the pushed value is left as it is: a nesting panel is pushed into on every
+     write of its object, and an empty value set again into a records question inside it would write it back. A record
+     sets each question (QuestionRecordItem): a stored "" reaches the question. */
+  protected isPushCompared(): boolean {
+    return true;
+  }
+  // The value a question takes from obj: a matrix row's cell takes a copy.
+  protected getPushedValue(obj: any, name: string): any {
+    return this.getObjectKey(obj, name);
+  }
+  // After a question took its value: a dynamic panel's question refreshes its UI, a matrix row's cell is told.
+  protected onQuestionPushed(q: Question, val: any, isFill?: boolean): void { }
   public notifyValueChanged(): void {
     this.notifyValueChangedFrom(this.getObject());
   }
   public notifyValueChangedFrom(obj: any): void {
-    this.getIndexElements().forEach(el => {
-      const inner = getElementDataScope(el);
-      if (!!inner) {
-        inner.notifyValueChanged();
-      } else {
-        el.onSurveyValueChanged(this.getObjectKey(obj, el.getValueName()));
-      }
-    });
+    this.walk(obj, (q: Question, qObj: any, scope: ObjectDataScope): void => q.onSurveyValueChanged(scope.getObjectKey(qObj, q.getValueName())));
   }
   // The names an expression inside a nesting panel reads this scope's objects by ({street}, {address},
   // {address.street}), at any depth: a write of the scope's object may change any of them.
@@ -260,14 +283,7 @@ export abstract class ObjectDataScope extends DataKeysScope implements INameScop
     return res;
   }
   public forEachQuestion(callback: (q: Question) => void): void {
-    this.getIndexElements().forEach(el => {
-      const inner = getElementDataScope(el);
-      if (!!inner) {
-        inner.forEachQuestion(callback);
-      } else {
-        callback(<Question>el);
-      }
-    });
+    this.walk(undefined, callback);
   }
   // Not isTwoValueEquals: a matrix row (a record item, question_records.ts) has its own rule under that name.
   protected isScopeValueEqual(x: any, y: any): boolean {
@@ -285,6 +301,9 @@ export class PanelDataScope extends ObjectDataScope implements ISurveyImpl, ISur
   private parentImpl: ISurveyImpl;
   constructor(public readonly owner: PanelModelBase) {
     super();
+  }
+  public get scopeKind(): DataScopeKind {
+    return "nesting";
   }
   // Read live: the owner's place is stored at attach, the rest is a property read.
   public get key(): string {

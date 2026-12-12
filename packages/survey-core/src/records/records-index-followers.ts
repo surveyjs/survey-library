@@ -12,8 +12,8 @@ import { getRecordRemap } from "../data-source/data-source-record-remap";
 // An index: where the record is now. -1: it is gone. undefined: the remap could not place it.
 export type RecordRemap = (index: number) => number | undefined;
 
-// The list's own insert, remove or move: the remap is total.
-export type RecordListChangeEvent = { kind: "insert" | "remove" | "move", remap: RecordRemap };
+// The list's own insert, remove or move: the remap is total. index: where an insert put its record.
+export type RecordListChangeEvent = { kind: "insert" | "remove" | "move", remap: RecordRemap, index?: number };
 export type RecordIndexEvent = RecordListChangeEvent
   /* A read that committed again, an assignment from outside that replaced records. getRemap builds the
      remap on its first call (getReplacedRecordsRemap): a follower with nothing to renumber never asks. */
@@ -36,7 +36,8 @@ export function isRecordListChange(event: RecordIndexEvent): event is RecordList
 export function getRecordListChangeEvent(change: IDataSourceRecordListChange): RecordListChangeEvent {
   const remap = getRecordRemap(change);
   if (!remap) return undefined;
-  return { kind: change.type === "recordAdded" ? "insert" : (change.type === "recordRemoved" ? "remove" : "move"), remap: remap };
+  if (change.type === "recordAdded") return { kind: "insert", remap: remap, index: change.index };
+  return { kind: change.type === "recordRemoved" ? "remove" : "move", remap: remap };
 }
 // For a follower that treats a record the remap cannot place as gone.
 export function toKnownRemap(remap: RecordRemap): (index: number) => number {

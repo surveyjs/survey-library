@@ -72,12 +72,12 @@ describe("records nesting: a dynamic panel", () => {
     const title = inPanel(panel, "title");
     expect(p1.isDataNesting, "#1").toBe(true);
     expect(street.data instanceof PanelDataScope, "#2").toBe(true);
-    expect(street.getValueScope(), "#3 the panel's scope").toBe(p1.getDataScope());
+    expect(street.getValueScope(), "#3 the panel's scope").toBe(p1.getNestingScope());
     expect(street.getDataPath(), "#4 relative to the record").toEqual(["address", "street"]);
     expect(p1.getDataPath(), "#5").toEqual(["address"]);
     expect(title.getValueScope(), "#6 a question directly in a record answers its record item").toBe(panel.data);
-    expect(pdOf(survey).template.getDataScope(), "#7 the record panel itself never nests (RN6)").toBeFalsy();
-    expect(panel.getDataScope(), "#8").toBeFalsy();
+    expect(pdOf(survey).template.getNestingScope(), "#7 the record panel itself never nests (RN6)").toBeFalsy();
+    expect(panel.getNestingScope(), "#8").toBeFalsy();
   });
   test("a panel without valueName stays transparent, and two levels nest", () => {
     const survey = new SurveyModel(pdJson(undefined, [
@@ -373,7 +373,7 @@ describe("records nesting: a matrix detail panel", () => {
     const street = detailOf(row, "street");
     expect(street.getDataPath()).toEqual(["address", "street"]);
     expect(row.getQuestionByColumnName("col1").getValueScope()).toBe(row);
-    expect(row.detailPanel.getDataScope(), "the detail panel itself never nests (RN6)").toBeFalsy();
+    expect(row.detailPanel.getNestingScope(), "the detail panel itself never nests (RN6)").toBeFalsy();
   });
   test("events: one onMatrixCellValueChanged and one onValueChanged per inner write", () => {
     const survey = new SurveyModel(matrixJson());
@@ -658,7 +658,7 @@ describe("records nesting: where a panel may nest", () => {
     const pd = pdOf(survey);
     survey.pages[0].removeElement(panel);
     pd.template.addElement(panel);
-    expect(panel.getDataScope()).toBeNull();
+    expect(panel.getNestingScope()).toBeNull();
   });
   test("the unknown paths of a record follow a template change", () => {
     const survey = new SurveyModel(pdJson());

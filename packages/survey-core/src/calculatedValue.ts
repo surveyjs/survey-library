@@ -20,8 +20,9 @@ function getFirstPathSegment(name: string): string {
 export class CalculatedValue extends Base {
   private data: ISurveyVariables;
   private expressionIsRunning: boolean = false;
-  // Set while an async run is in flight, and the properties of a run requested meanwhile
+  // Set while an async run waits for its function results
   private isAsyncInFlight: boolean = false;
+  // The properties of a run requested while the async run was in flight: it runs instead of applying that run's result
   private rerunProperties: HashTable<any>;
   private expressionRunner: ExpressionRunner;
   // The name and the result of the last completed run, whatever started it
@@ -171,8 +172,8 @@ export class CalculatedValue extends Base {
       (!this.calculateOnComplete || !!this.writeOnComplete)
     );
   }
+  // runExpressionCore decides whether the value runs now, later, or not at all
   private rerunExpression() {
-    if (!this.isAsyncInFlight && !this.canRunExpression) return;
     this.runExpression({ survey: this.getSurvey() });
   }
   protected override onDependencyValueChanged(obj: Base, propertyName: string): void {
@@ -180,10 +181,7 @@ export class CalculatedValue extends Base {
   }
   private runExpressionCore(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, canSkip?: boolean, positionsByName?: Map<string, Array<number>>) {
     if (this.isAsyncInFlight) {
-      // The run in flight reads the old values: run again once it ends, unless it reads no value or
-      // nothing it reads changed
-      const readsValues = (this.expressionRunner.getVariables() || []).length > 0;
-      if (readsValues && (!canSkip || !this.canSkipCalculation())) {
+      if (this.isAsyncRunStale(this.expressionRunner, () => !!canSkip && this.canSkipCalculation())) {
         this.rerunProperties = properties;
       }
       return;
@@ -370,8 +368,9 @@ export class CalculatedValue extends Base {
         const rerunProperties = this.rerunProperties;
         this.rerunProperties = undefined;
         this.isAsyncInFlight = false;
-        if (!!rerunProperties) {
-          // The result is stale: a value the expression reads changed while it ran
+        if (rerunProperties) {
+          // The result is computed from the old values: the cache of an async function keeps it,
+          // the variable does not get it
           this.unlocCalculation();
           this.runExpression(rerunProperties);
           return;

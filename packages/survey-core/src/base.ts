@@ -42,6 +42,18 @@ interface IExpressionRunnerInfo {
   useStrictDependencies?: boolean;
   onReset?: (obj: Base) => void;
 }
+// The runner of an expression property and the state of its runs
+interface IExpressionRunState {
+  runner: ExpressionRunner;
+  // The property value of the last run, to tell a changed expression from one that has run
+  ranExpression?: string;
+  // Set from the start of a run until its result is applied
+  isRunning?: boolean;
+  // Set while an async run waits for its function results
+  isAsyncInFlight?: boolean;
+  // A run requested while the async run was in flight: it runs instead of applying that run's result
+  rerun?: () => void;
+}
 
 export interface IExpressionValidationOptions {
   variables: boolean;
@@ -1453,7 +1465,7 @@ export class Base implements IObjectValueContext {
     res.onAfterAsyncRun = (id: number): void => { this.doAfterAsynRun(id); };
     return res;
   }
-  private runExpressionHash: HashTable<any>;
+  private runExpressionHash: HashTable<IExpressionRunState>;
   protected getExpressionFromSurvey(propName: string): string {
     let expression = this[propName];
     if (!expression) return "";
@@ -1469,11 +1481,8 @@ export class Base implements IObjectValueContext {
       info.ranExpression = this[propName];
       const runner = info.runner;
       if (info.isRunning) {
-        // A run requested while an async run is in flight is not dropped: it runs once that run ends,
-        // and the result computed from the old values is discarded. A request made while the run is
-        // synchronous (its own result changing a value it reads), or for an expression that reads no
-        // value, or when none of the values it reads changed, is still ignored
-        if (info.isAsyncInFlight && (runner.getVariables() || []).length > 0 && (!canRun || canRun(runner)) && !this.canSkipRunningExpression(propName)) {
+        // A request made while the run is synchronous (its own result changing a value it reads) is ignored
+        if (info.isAsyncInFlight && (!canRun || canRun(runner)) && this.isAsyncRunStale(runner, () => this.canSkipRunningExpression(propName))) {
           info.rerun = () => { this.runExpressionByProperty(propName, properties, onExecute); };
         }
       } else if (!canRun || canRun(runner)) {
@@ -1487,7 +1496,9 @@ export class Base implements IObjectValueContext {
           const rerun = info.rerun;
           info.rerun = undefined;
           info.isAsyncInFlight = false;
-          if (!!rerun) {
+          if (rerun) {
+            // The result is computed from the old values: the cache of an async function keeps it,
+            // the property does not get it
             info.isRunning = false;
             rerun();
             return;
@@ -1505,6 +1516,7 @@ export class Base implements IObjectValueContext {
           info.isRunning = false;
           throw e;
         }
+        // A run that has not ended by now waits for its async functions
         info.isAsyncInFlight = info.isRunning;
       }
     }
@@ -1529,7 +1541,14 @@ export class Base implements IObjectValueContext {
     if (!expression) return null;
     return this.getExpressionInfoByProperty(propName, expression).runner;
   }
-  private getExpressionInfoByProperty(propName: string, expression: string): any {
+  // A run requested while an async run of the same expression is in flight replaces that run's result:
+  // the function reads the values at the start. It is not needed when the expression reads no value,
+  // or when none of the values it reads changed (canSkip)
+  protected isAsyncRunStale(runner: ExpressionRunner, canSkip: () => boolean): boolean {
+    const variables = runner.getVariables();
+    return Array.isArray(variables) && variables.length > 0 && !canSkip();
+  }
+  private getExpressionInfoByProperty(propName: string, expression: string): IExpressionRunState {
     if (!this.runExpressionHash) {
       this.runExpressionHash = {};
     }

@@ -553,7 +553,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     if (this.creatingDetailPanelScope.isActive) return;
     if (!!this.detailPanelValue || !this.hasPanel || !this.data) return;
     // The questions of a stored record's detail panel take no default (QuestionRecordsModel.runBuildForStoredRecords).
-    this.creatingDetailPanelScope.run((): void => this.data["runBuildForStoredRecords"](!this.isNewRecord, (): void => {
+    this.creatingDetailPanelScope.run((): void => this.data["runBuildForStoredRecords"](this.isRecordStored(), (): void => {
       this.detailPanelValue = this.data.createRowDetailPanel(this);
       // The row's elements are its cells and its detail panel's elements: a read while the panel was built saw
       // the cells only.
@@ -1314,6 +1314,13 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   // The same holds for the filter (getFilterFields).
   private isDetailExpression(q: Question): boolean {
     return ((<any>q).contentQuestion || q).getType() === "expression";
+  }
+  // The columns first, under the key a cell writes (the valueName, else the column name), then the detail panel.
+  protected forEachRecordTemplateQuestion(callback: (question: Question, path: Array<string>) => void): void {
+    this.columns.forEach((column: MatrixDropdownColumn): void => {
+      if (!!column.templateQuestion) callback(column.templateQuestion, [column.sortField]);
+    });
+    super.forEachRecordTemplateQuestion(callback);
   }
   // Without a detail panel mode nothing reads detailPanel, which would build a panel for a matrix that has none.
   protected getRecordSortTemplate(): PanelModelBase {
@@ -3422,7 +3429,12 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   private getNewValueOnRowChanged(row: MatrixDropdownRowModelBase,
     columnName: string, newRowValue: any, isDeletingValue: boolean, newValue: any): any {
+    const isCreated = !this.getRowValueCore(row, newValue);
     const rowValue = this.getRowValueCore(row, newValue, true);
+    // A record created here holds the template's defaults (a fixed matrix row with nothing stored).
+    if (isCreated) {
+      Object.assign(rowValue, this.composeNewRecord(this.getDefaultRecordValue()));
+    }
     this.mergeRowValue(rowValue, row, columnName, newRowValue, isDeletingValue);
     if (this.isObject(rowValue) && Object.keys(rowValue).length === 0) {
       newValue = this.deleteRowValue(newValue, row);

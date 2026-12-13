@@ -530,8 +530,8 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     return super.canStoreRecordsToCount() && !this.isEditingObjectValue;
   }
   /* The padded records reach question.value. The padding stays virtual otherwise: a value assigned
-     shorter than rowCount and a cleared value keep it. A built row gives its record - its cell defaults
-     and expressions -, a record without a row is the default row record. */
+     shorter than rowCount and a cleared value keep it. A record is the default row record; a built row
+     writes its values into it - its cell defaults and expressions - as a write merges them. */
   protected storeRecordsToCountCore(): void {
     const val = this.value;
     const storedCount = Array.isArray(val) ? val.length : 0;
@@ -540,7 +540,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     for (let i = storedCount; i < records.length; i++) {
       const row = <MatrixDropdownRowModelBase>this.getItemByRecordIndex(i);
       if (!!row && !row.isEmpty) {
-        records[i] = row.value;
+        this.mergeRowValue(records[i], row, "", row.value, false);
       }
     }
     this.writeRecords((): void => this.setOwnRecordsValue(records));
@@ -549,7 +549,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   protected correctValueForMinMaxRows(val: any): any {
     if (this.isRemoteData) return val;
     if (!Array.isArray(val)) val = [];
-    for (var i = val.length; i < this.minRowCount; i++) val.push({});
+    for (var i = val.length; i < this.minRowCount; i++) val.push(this.getDefaultRowValue(false) || {});
     return val;
   }
   /* Both numbers are created positions; under paging of the whole view, clamped to the records shown as
@@ -1185,14 +1185,12 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     }
     return row;
   }
-  /* The record a new row starts with, null when nothing applies. A column default goes under the key its
-     cell writes (the valueName, else the column name), as defaultRowValue is keyed. */
+  // The record a new row starts with (composeNewRecord), null when nothing applies.
   private getDefaultRowValue(isRowAdded: boolean): any {
     /* The local add runs after rowCount was already grown, so the count before the add is rowCount - 1; the
        remote add builds the record before the insert. */
     const copyFrom = isRowAdded && this.copyDefaultValueFromLastEntry ? this.getLastEntryRecord(this.rowCount - 1) : undefined;
-    const res = this.composeNewRecord(this.columns, (column: MatrixDropdownColumn): Question => column.templateQuestion,
-      (column: MatrixDropdownColumn): string => column.sortField, this.defaultRowValue, copyFrom);
+    const res = this.composeNewRecord(this.defaultRowValue, copyFrom);
     return Object.keys(res).length > 0 ? res : null;
   }
   public focusAddBUtton(): void {
@@ -1677,7 +1675,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
             if (isEditingEl) {
               this.getValueForNewRow();
             } else {
-              newValue.push(Helpers.createCopy(this.defaultRowValue));
+              newValue.push(this.getDefaultRowValue(false));
             }
           }
         }

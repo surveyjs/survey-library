@@ -48,7 +48,7 @@ import { RecordKeyLevel, getRecordNestingKeys, hasRecordDataNesting, hasRecordKe
 import { PanelDataScopeValueGetterContext, RecordKeyLevelValueGetterContext, updateValueByDataLevel } from "./nested-data/data-scope-contexts";
 import type { IDataLevelFinder } from "./nested-data/data-scope-contexts";
 import type { IRecordsOwner } from "./nested-data/records-template";
-import { asScopeObject, deleteRecordValueByPath, getValueByPath } from "./nested-data/data-object-utils";
+import { asScopeObject, deleteRecordValueByPath, getValueByPath, setValueByPath } from "./nested-data/data-object-utils";
 import { RecordsDataWaits } from "./records/records-data-waits";
 import { HiddenAnswerTracker, IHiddenAnswerTrackerOwner, isHiddenAnswerContainerVisible } from "./records/records-hidden-answers";
 import { IRecordCleanupRunnerOwner, RecordCleanupRunner } from "./records/records-cleanup-runner";
@@ -545,9 +545,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     this.recordIndexFollowers.forEach((follower: IRecordIndexFollower): void => { follower.follow(event); });
   }
   private createRecordIndexFollowers(): Array<IRecordIndexFollower> {
-    // The created records first: an object rebuilt or rebound for an event decides whether its record is new.
-    const res: Array<IRecordIndexFollower> = [{ follow: (event: RecordIndexEvent): void => { this.followCreatedRecords(event); } },
-      { follow: (event: RecordIndexEvent): void => { this.followBuiltItems(event); } }];
+    const res: Array<IRecordIndexFollower> = [{ follow: (event: RecordIndexEvent): void => { this.followBuiltItems(event); } }];
     const current = this.createCurrentRecordFollower();
     if (!!current) res.push(current);
     res.push(this.hiddenAnswers, this.recordTargets,
@@ -649,7 +647,6 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       this.warnOutsideAssignment();
       return;
     }
-    this.markCreatedRecords(newValue, isOwn);
     this.ownAssignmentKindScope.run(isOwn, (): void => { super.setNewValue(newValue); });
   }
   /* An own record write copies the old records only for a handler that reads them. The survey is asked by
@@ -1424,8 +1421,18 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const recordCount = this.recordCount;
     if (!this.isEmpty() || recordCount == 0) return;
     const newValue: Array<any> = [];
-    for (let i = 0; i < recordCount; i++) newValue.push(defaultRecordValue);
+    for (let i = 0; i < recordCount; i++) newValue.push(this.composeNewRecord(defaultRecordValue));
     this.value = newValue;
+  }
+  protected setDefaultIntoValue(val: any): void {
+    super.setDefaultIntoValue(this.composeDefaultRecords(val));
+  }
+  // The default value the question takes: its records composed (composeDefaultRecords), as a record created around it holds it.
+  public getDefaultValue(): any {
+    return this.composeDefaultRecords(super.getDefaultValue());
+  }
+  public get isValueDefault(): boolean {
+    return super.isValueDefault || !this.isEmpty() && this.isEqualToValue(this.getDefaultValue());
   }
   // With confirmDelete on, a removal asks for a confirmation unless the record is empty or equals the default record.
   protected isRecordToConfirmOnDelete(record: any): boolean {
@@ -2626,20 +2633,46 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected runAddedRecordWrite(write: () => void): void {
     write();
   }
-  /* A new record: the default values of the questions a record has (inputs: the columns, the template
-     questions; getKey names the key a value is stored under), then defaultRecord, then copyFrom - a
-     later one wins. Everything is unbound: the record shares no object with the defaults or with the
-     record it copies. */
-  protected composeNewRecord<T>(inputs: Array<T>, getQuestion: (input: T) => Question, getKey: (input: T) => string,
-    defaultRecord: any, copyFrom?: any): any {
-    const record: any = {};
-    for (let i = 0; i < inputs.length; i++) {
-      const question = getQuestion(inputs[i]);
-      const val = !!question ? question.getDefaultValue() : undefined;
-      if (!this.isValueEmpty(val)) {
-        record[getKey(inputs[i])] = Helpers.getUnbindValue(val);
+  /* A record the question creates: defaultRecord, then copyFrom - a later one wins -, then the static default of
+     every question a record has under its data path (forEachRecordTemplateQuestion) where they give none, inside a
+     nesting key they give too; the first question of a path wins (a column before the detail panel). Everything
+     is unbound: the record shares no object with the defaults or with the record it copies. A
+     defaultValueExpression needs the question's context: the built question computes it. */
+  protected composeNewRecord(defaultRecord: any, copyFrom?: any): any {
+    const record = this.applyNewRecordValues({}, defaultRecord, copyFrom);
+    this.forEachRecordTemplateQuestion((question: Question, path: Array<string>): void => {
+      const val = question.getDefaultValue();
+      if (!this.isValueEmpty(val) && getValueByPath(record, path) === undefined) {
+        setValueByPath(record, path, Helpers.getUnbindValue(val), true);
       }
-    }
+    });
+    return this.cleanCreatedRecord(record);
+  }
+  /* A created record holds no answer of a question its conditions hide when the question clears a hidden answer
+     (clearIfInvisible "onHidden"): its object is built for a stored record and clears nothing on its first condition
+     run, so the record is cleaned as that run cleans the question of an object built for no record
+     (Question.notifySurveyVisibilityChanged). The visibility is run over the record, as for a record without an
+     object (createRecordElementVisibility), at the index the record is added at. The questions of the template
+     panel only: a matrix cell keeps its default in a column its condition hides, as a new row keeps it. */
+  private cleanCreatedRecord(record: any): any {
+    if (!this.survey || this.isDesignMode) return record;
+    let visibility: IRecordElementVisibility;
+    let cleared: any;
+    this.forEachTemplatePanelQuestion((question: Question, path: Array<string>): void => {
+      if (question.visible && !question.visibleIf || !this.canRecordQuestionBeCleared(question, "onHidden")) return;
+      if (!this.hasRecordQuestionAnswer(cleared || record, path, question.requireUpdateCommentValue)) return;
+      if (!visibility) {
+        visibility = this.createRecordElementVisibility(this.getDataFilteredProperties());
+        visibility.reset(this.getListRecordCount(), record);
+      }
+      if (!visibility.isVisible(question)) {
+        cleared = this.removeRecordAnswer(record, cleared, path, question.requireUpdateCommentValue);
+      }
+    });
+    return cleared || record;
+  }
+  // defaultRecord, then copyFrom, over a record.
+  protected applyNewRecordValues(record: any, defaultRecord: any, copyFrom?: any): any {
     if (!this.isValueEmpty(defaultRecord)) {
       QuestionRecordsModel.copyRecordValues(record, defaultRecord);
     }
@@ -2647,6 +2680,34 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       QuestionRecordsModel.copyRecordValues(record, copyFrom);
     }
     return record;
+  }
+  /* The questions of a record's template, each with its data path in the record: the nesting panels' keys, then
+     its value name. The matrix gives its columns first. */
+  protected forEachRecordTemplateQuestion(callback: (question: Question, path: Array<string>) => void): void {
+    this.forEachTemplatePanelQuestion(callback);
+  }
+  // The questions of the record's template panel (the detail panel, the Dynamic Panel's template), with their data paths.
+  private forEachTemplatePanelQuestion(callback: (question: Question, path: Array<string>) => void): void {
+    const template = this.getRecordSortTemplate();
+    if (!template) return;
+    template.questions.forEach((question: Question): void => {
+      callback(question, getRecordNestingKeys(question, template).concat([question.getValueName()]));
+    });
+  }
+  /* The records of the question's own default value are created by the question: each holds the template's
+     defaults, then its own values (composeNewRecord). A value without records is kept as it is. */
+  private composeDefaultRecords(val: any): any {
+    if (!Helpers.isValueObject(val)) return val;
+    const source = this.recordsSource;
+    const res = Array.isArray(val) ? [].concat(val) : Object.assign({}, val);
+    const count = Array.isArray(val) ? val.length : source.recordCount;
+    for (let i = 0; i < count; i++) {
+      const record = source["readRecordInAnswer"](val, i);
+      if (Helpers.isValueObject(record, true)) {
+        res[source["getRecordSegment"](i)] = this.composeNewRecord(undefined, record);
+      }
+    }
+    return res;
   }
   private static copyRecordValues(dest: any, src: any): void {
     for (const key in src) {
@@ -3253,12 +3314,13 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      one is never mutated - and written as the question's own change when it differs. A change is
      marked for the page validation: by default the record (markRecordEdited), or as markEdited says
      (the matrix marks the field a row touched). A stored record that is not an object - a string, a
-     number, an array - is replaced: the write starts from an empty record. Returns the record written,
-     undefined when nothing changed. */
-  protected writeRecordAt(index: number, merge: (record: any) => void, markEdited?: () => void): any {
+     number, an array - is replaced: the write starts from an empty record, and where nothing is stored, from
+     createRecord's when given. Returns the record written, undefined when nothing changed. */
+  protected writeRecordAt(index: number, merge: (record: any) => void, markEdited?: () => void, createRecord?: () => any): any {
     const list = this.dataList;
     const oldRecord = list.getRecord(index);
-    const record = Helpers.isValueObject(oldRecord, true) ? Object.assign({}, oldRecord) : {};
+    const isStored = oldRecord !== undefined && oldRecord !== null;
+    const record = Helpers.isValueObject(oldRecord, true) ? Object.assign({}, oldRecord) : (!isStored && !!createRecord ? createRecord() : {});
     merge(record);
     if (!DataSourceRecordList.isValueChanged(record, oldRecord)) return undefined;
     if (!!markEdited) {
@@ -3674,7 +3736,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected setValueCore(newValue: any): void {
     this.runOneDataWrite((): void => super.setValueCore(newValue));
   }
-  /* Objects built for records the value holds (a dynamic panel's panels, a matrix row's detail panel): their
+  /* Objects built for stored records (a dynamic panel's panels, a matrix row's detail panel; isRecordStoredAt): their
      questions write no static default into a record and clear no answer a first condition run hides, as the
      objects built while the survey loads its data. Their questions ask it (Question). A record item calls it. */
   private storedRecordsBuildScope: ValueScope<boolean> = new ValueScope<boolean>(false);
@@ -3684,94 +3746,15 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected runBuildForStoredRecords<T>(isStored: boolean, func: () => T): T {
     return this.storedRecordsBuildScope.run(isStored, func);
   }
-  /* Whether an item's record is new (RD2): nothing is stored at its index, or the question created the record itself
-     (createdRecordKeys). A source that pages itself shows its records with the defaults the objects compute, as a
-     dynamic panel's does (buildPanels). A record item calls it. */
-  protected isItemRecordNew(item: QuestionRecordItem): boolean {
-    if (this.isRemoteData) return true;
-    const index = this.getItemReadIndex(item);
-    const record = index < 0 ? undefined : this.getListRecordAt(index, null);
-    if (record === undefined || record === null) return true;
-    return !!this.createdRecordKeys && this.createdRecordKeys.has(this.recordsSource["getRecordStateKey"](index, record));
+  /* Whether an item's record is stored: the list holds one at the item's read index. A created record holds its
+     defaults (composeNewRecord). Remote data shows its records with the defaults the objects compute: not stored. */
+  protected isItemRecordStored(item: QuestionRecordItem): boolean {
+    return this.isRecordStoredAt(this.getItemReadIndex(item));
   }
-  /* The records the question created itself (RD2, Andrew 2026-12-12): its own default value (every record of it),
-     the ones it pads its count with (Bug#12147) and the one an add inserts (defaultRowValue, defaultPanelValue, the
-     column defaults). Kept per record as the hidden-answer flags are (the source's getRecordStateKey): by record
-     index for the array types, renumbered by the question's own insert, remove and move, and by row for the fixed
-     matrix. Not by identity: the question's own writes store copies of the records. A record given from outside -
-     an assignment, a read - is stored: the marks go (followCreatedRecords). */
-  private createdRecordKeys: Set<any>;
-  // The records the list's inserts marked that no write has stored yet.
-  private insertedRecordsToStore: number = 0;
-  /* Marks the records a write creates; isOwn: the question's own write (setOwnRecordsValue).
-     - The question's own default value (not the padding, which runs as one): every record of it, before it is
-       stored, as the objects it builds decide when they fill.
-     - The padding and an add: only an own write. Any other write - user code that assigns the value inside an add
-       included - gives records from outside and drops the marks. A write that grows the records appends them (the add moves its record afterwards,
-       which renumbers the marks). The list's insert tells the followers before it stores its record, and marks
-       it there (followCreatedRecords): the write that stores it then grows by records already marked. */
-  private markCreatedRecords(newValue: any, isOwn: boolean): void {
-    const inserted = this.insertedRecordsToStore;
-    this.insertedRecordsToStore = 0;
-    if (this.isCreatingRecordsByOperation) {
-      if (!isOwn || !Array.isArray(newValue)) return;
-      const oldCount = asRecords(this.getStoredRecords()).length;
-      for (let i = oldCount + inserted; i < newValue.length; i++) {
-        this.markCreatedRecord(i, newValue[i]);
-      }
-    } else if (this.isChangingOwnDefaultValue) {
-      this.createdRecordKeys = undefined;
-      // The fixed matrix's records are its rows.
-      const count = Array.isArray(newValue) ? newValue.length : this.recordsSource.recordCount;
-      for (let i = 0; i < count; i++) {
-        this.markCreatedRecord(i, Array.isArray(newValue) ? newValue[i] : undefined);
-      }
-    }
-  }
-  private markCreatedRecord(index: number, record: any): void {
-    if (!this.createdRecordKeys) {
-      this.createdRecordKeys = new Set<any>();
-    }
-    this.createdRecordKeys.add(this.recordsSource["getRecordStateKey"](index, record));
-  }
-  // The padding to the count and an add.
-  private get isCreatingRecordsByOperation(): boolean {
-    return this.storeRecordsScope.isActive || this.recordAddScope.isActive;
-  }
-  private get isChangingOwnDefaultValue(): boolean {
-    return this["isChangingViaDefaultValue"] && !this.isCreatingRecordsByOperation;
-  }
-  /* The marks follow the records: an insert, remove or move renumbers them (an insert of an add marks its record),
-     a change of the rows renumbers what is kept by index, and records from outside - an assignment that is not the
-     question's own default value, a read, another source - drop them. */
-  private followCreatedRecords(event: RecordIndexEvent): void {
-    const keys = this.createdRecordKeys;
-    if (isRecordListChange(event)) {
-      if (!!keys && keys.size > 0) {
-        this.remapCreatedRecordKeys(toKnownRemap(event.remap));
-      }
-      if (event.kind === "insert" && event.index !== undefined && this.recordAddScope.isActive) {
-        this.markCreatedRecord(event.index, undefined);
-        this.insertedRecordsToStore++;
-      }
-    } else if (event.kind === "redefined") {
-      if (!!keys && keys.size > 0) {
-        this.remapCreatedRecordKeys(toKnownRemap(event.getRemap()));
-      }
-    } else if (event.kind === "assignment" || event.kind === "valueAssigned" || event.kind === "reload" ||
-      event.kind === "source" || event.kind === "dispose") {
-      if (!this.isChangingOwnDefaultValue) {
-        this.createdRecordKeys = undefined;
-      }
-    }
-  }
-  private remapCreatedRecordKeys(remap: (index: number) => number): void {
-    const res = new Set<any>();
-    this.createdRecordKeys.forEach((key: any): void => {
-      const newKey = typeof key === "number" ? remap(key) : key;
-      if (newKey !== -1) res.add(newKey);
-    });
-    this.createdRecordKeys = res;
+  protected isRecordStoredAt(index: number): boolean {
+    if (this.isRemoteData || index < 0) return false;
+    const record = this.getListRecordAt(index, null);
+    return record !== undefined && record !== null;
   }
   // The record index an item reads: a matrix row being built reads the record it is built for.
   protected getItemReadIndex(item: QuestionRecordItem): number {
@@ -3786,10 +3769,6 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const oldRecords = copyRecords(this.getStoredRecords());
     if (!this.isAssigningOwnValue) {
       this.outsideValueAssignmentCount++;
-      // Records from outside: the objects the assignment rebuilds decide before the followers hear of it.
-      if (!this.isChangingOwnDefaultValue) {
-        this.createdRecordKeys = undefined;
-      }
     }
     const assignment = this.beginValueAssignment(newValue, oldRecords);
     super.setQuestionValue(newValue, false);
@@ -3903,7 +3882,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
            for a page the held run then finds stale, and the page is built twice. An own write needs no
            decision here: the condition run that follows it decides the flags. */
         this.decideRecordsVisibility();
-        this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex, true); });
+        this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex); });
       }
       if (!this.isPagedByList) return;
       // The page is rebuilt when it names other records than its objects hold now - unless the type
@@ -4725,14 +4704,16 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const question = position < 0 ? undefined : this.getRecordFieldQuestion(item, name);
     const isDefault = this.isAddingNewItems || this.firstRenderScope.isActive;
     let oldValue: any;
+    // A record the write creates (a fixed matrix row with nothing stored) holds the template's defaults.
     const write = (): any => this.writeRecordAt(recordIndex, (record: any): void => {
-      oldValue = record[name];
+      const stored = this.dataList.getRecord(recordIndex);
+      oldValue = Helpers.isValueObject(stored, true) ? stored[name] : undefined;
       this.mergeItemWrite(record, item, name, val, isDeleting);
     }, (): void => {
       if (!isDefault) {
         this.markRecordTouchedBy(recordIndex, question);
       }
-    });
+    }, (): any => this.composeNewRecord(this.getDefaultRecordValue()));
     let record: any;
     // A question that clears its answer is checked for required on a value change while it writes
     // (isAnsweredBeforeValueChange): that write goes to the survey at once (setValueToData) when the survey
@@ -4994,8 +4975,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   /* One object for the record at the end of the objects (followInsertedRecord): the objects before
      it keep their state. The default rebuilds them, which is correct for a question without an
-     incremental path. isStoredRecord: the record came with the value (an assignment), not with an add. */
-  protected appendItemForRecord(recordIndex: number, isStoredRecord: boolean = false): void {
+     incremental path. */
+  protected appendItemForRecord(recordIndex: number): void {
     this.rebuildFromDataList(false);
   }
 }
@@ -5400,7 +5381,6 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
   /* The owner's value was assigned from outside the item: the record is pushed into the questions,
      which do not write it back. */
   public updateFromRecord(record: any): void {
-    this.decideIsNewRecord();
     this.updateValuesFrom(record);
     this.onRecordChanged();
   }
@@ -5414,7 +5394,6 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
      (Question.resetForAnotherRecord) and takes the new one as a built object fills its questions
      (fillQuestionFrom). The questions write nothing back. */
   public rebindToRecord(record: any): void {
-    this.decideIsNewRecord();
     this.runSettingValue((): void => {
       // Every question drops the old record before any takes the new one: a question filled first would
       // otherwise follow another that still shows the old record, and that one's reset would clear it.
@@ -5426,31 +5405,23 @@ export abstract class QuestionRecordItem extends ObjectDataScope implements ISur
   public isAsyncConditionRunning(): boolean {
     return false;
   }
-  /* Whether the item's record is new (QuestionRecordsModel.isItemRecordNew): decided when the item first fills a
-     question, and again at once when a push from outside or a rebind gives it its record (a fixed matrix row is
-     pushed undefined when nothing is stored for it). */
-  private isNewRecordValue: boolean;
-  protected get isNewRecord(): boolean {
-    if (this.isNewRecordValue === undefined) {
-      this.decideIsNewRecord();
-    }
-    return this.isNewRecordValue;
-  }
-  private decideIsNewRecord(): void {
-    this.isNewRecordValue = !!this.data && this.data["isItemRecordNew"](this);
+  // Whether the source holds the item's record (QuestionRecordsModel.isItemRecordStored), asked each time.
+  protected isRecordStored(): boolean {
+    return !!this.data && this.data["isItemRecordStored"](this);
   }
   // How a built object's question takes its record (obj: the object that holds its key): the push rule.
   protected fillQuestionFrom(question: Question, obj: any): void {
     this.updateQuestionFrom(question, obj, true);
   }
-  /* A stored record wins (RD2): a missing key clears a default. It leaves the question as it is in a new record,
-     which keeps its defaults, and where the question holds a value that is no default: code set it while the object
-     was built (onCreateDetailPanelCallback). A missing key into an empty question changes nothing: a page move
-     fills every question of a page, and most records miss most keys. A stored empty value ("", null) still goes in,
-     as a built object reads it. */
+  /* A stored record wins: a missing key clears a default. A missing key into an empty question changes nothing:
+     a page move fills every question of a page, and most records miss most keys. It leaves the question as it is
+     where the question holds a value that is no static default - code set it while the object was built
+     (onCreateDetailPanelCallback), or its defaultValueExpression computed it, as for every record -, and where
+     nothing is stored: the questions keep the defaults they were built with. A stored empty value ("", null) still
+     goes in, as a built object reads it. */
   protected setQuestionValue(question: Question, val: any, isFill?: boolean): void {
     if (isFill && Helpers.isValueEmpty(val) &&
-      (this.isNewRecord || val === undefined && question.isEmpty() || !question.isEmpty() && !question.isValueDefault)) return;
+      (val === undefined && question.isEmpty() || !question.isEmpty() && (!question.isValueDefault || !!question.defaultValueExpression) || !this.isRecordStored())) return;
     super.setQuestionValue(question, val, isFill);
   }
   // The questions receive values the item does not write back; the flag nests.

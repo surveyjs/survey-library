@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { SurveyModel } from "../../src/survey";
+import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { IContainer, ContainerName, containerNames, fixedNames, titles, prefixes, createContainer, clearContainers, blurText, plain,
   keepEmptyOn } from "./container-kit";
 
@@ -43,16 +44,110 @@ describe("container empty values: a text the respondent clears to \"\"", () => {
   const offOnlyKey: Expectations = { survey: {}, dynamicPanel: {}, matrixCell: {}, matrixDetail: {},
     composite: undefined, fixedCell: undefined, fixedDetail: undefined };
   forEachContainer(all, offOnlyKey, "keepEmptyValues off, the only key: the key is removed", name => run(name, undefined, true));
-  // keepEmptyValues on: only the survey keeps "".
-  const onNextToValue: Expectations = { survey: { u: "keep", t: "" }, dynamicPanel: { u: "keep" }, matrixCell: { u: "keep" }, matrixDetail: { u: "keep" },
-    composite: { u: "keep" }, fixedCell: { u: "keep" }, fixedDetail: { u: "keep" } };
-  forEachContainer(all, onNextToValue, "keepEmptyValues on, next to another value: the survey keeps \"\", the others remove the key",
+  // keepEmptyValues on: every container keeps "".
+  const onNextToValue: Expectations = { survey: { u: "keep", t: "" }, dynamicPanel: { u: "keep", t: "" }, matrixCell: { u: "keep", t: "" },
+    matrixDetail: { u: "keep", t: "" }, composite: { u: "keep", t: "" }, fixedCell: { u: "keep", t: "" }, fixedDetail: { u: "keep", t: "" } };
+  forEachContainer(all, onNextToValue, "keepEmptyValues on, next to another value: every container keeps \"\"",
     name => run(name, keepEmptyOn, false));
-  // The composite keeps an empty object, a matrixdropdown row goes.
-  const onOnlyKey: Expectations = { survey: { t: "" }, dynamicPanel: {}, matrixCell: {}, matrixDetail: {},
-    composite: {}, fixedCell: undefined, fixedDetail: undefined };
-  forEachContainer(all, onOnlyKey, "keepEmptyValues on, the only key: the survey keeps \"\", the others remove the key",
+  const onOnlyKey: Expectations = { survey: { t: "" }, dynamicPanel: { t: "" }, matrixCell: { t: "" }, matrixDetail: { t: "" },
+    composite: { t: "" }, fixedCell: { t: "" }, fixedDetail: { t: "" } };
+  forEachContainer(all, onOnlyKey, "keepEmptyValues on, the only key: every container keeps \"\"",
     name => run(name, keepEmptyOn, true));
+});
+
+describe("container empty values: a kept empty value with keepEmptyValues on", () => {
+  afterEach(() => { clearContainers(); });
+  const inner = [{ type: "text", name: "t" }, { type: "text", name: "u" }, { type: "text", name: "v" }];
+  const keptThenWritten: Expectations = { survey: { u: "keep", t: "", v: "y" }, dynamicPanel: { u: "keep", t: "", v: "y" },
+    matrixCell: { u: "keep", t: "", v: "y" }, matrixDetail: { u: "keep", t: "", v: "y" }, fixedCell: { u: "keep", t: "", v: "y" },
+    fixedDetail: { u: "keep", t: "", v: "y" },
+    // The composite rebuilds its value from the content panel, which skips an empty question (step 03).
+    composite: { u: "keep", v: "y" } };
+  forEachContainer(all, keptThenWritten, "a kept \"\", then another question of the container written: the key stays", name => {
+    const container = createContainer(name, inner, { surveyOptions: keepEmptyOn });
+    blurText(container.q("u"), "keep");
+    blurText(container.q("t"), "x");
+    blurText(container.q("t"), "");
+    blurText(container.q("v"), "y");
+    return container;
+  });
+  const keptThenCleared: Expectations = { survey: { u: "keep" }, dynamicPanel: { u: "keep" }, matrixCell: { u: "keep" }, matrixDetail: { u: "keep" },
+    fixedCell: { u: "keep" }, fixedDetail: { u: "keep" },
+    // The composite's own value is rebuilt from the content panel without the kept "": clearValue() finds nothing to remove (step 03).
+    composite: { u: "keep", t: "" } };
+  forEachContainer(all, keptThenCleared, "a kept \"\", then clearValue(): the key goes (the composite: step 03)", name => {
+    const container = createContainer(name, inner, { surveyOptions: keepEmptyOn });
+    blurText(container.q("u"), "keep");
+    blurText(container.q("t"), "x");
+    blurText(container.q("t"), "");
+    container.q("t").clearValue();
+    return container;
+  });
+  const selects = [{ type: "dropdown", name: "d", choices: ["a", "b"] }, { type: "checkbox", name: "c", choices: ["a", "b"] }];
+  const selectsCleared: Expectations = { survey: { d: null, c: [] }, dynamicPanel: { d: null, c: [] }, matrixCell: { d: null, c: [] },
+    matrixDetail: { d: null, c: [] }, fixedCell: { d: null, c: [] }, fixedDetail: { d: null, c: [] },
+    // The checkbox's write rebuilds the value from the content panel, which skips the dropdown's kept null (step 03).
+    composite: { c: [] } };
+  forEachContainer(all, selectsCleared, "a dropdown and a checkbox cleared by the respondent: null and [] are kept", name => {
+    const container = createContainer(name, selects, { surveyOptions: keepEmptyOn });
+    container.q("d").value = "a";
+    container.q("c").value = ["a"];
+    container.q("d").clearValueFromUI();
+    container.q("c").clearValueFromUI();
+    return container;
+  });
+  // The survey deletes an emptied comment whatever the setting (setComment).
+  const commentCleared: Expectations = { survey: { u: "keep", d: "a" }, dynamicPanel: { u: "keep", d: "a" }, matrixCell: { u: "keep", d: "a" },
+    matrixDetail: { u: "keep", d: "a" }, composite: { u: "keep", d: "a" }, fixedCell: { u: "keep", d: "a" }, fixedDetail: { u: "keep", d: "a" } };
+  forEachContainer(all, commentCleared, "a comment cleared: the comment key goes", name => {
+    const container = createContainer(name, [{ type: "dropdown", name: "d", choices: ["a"], showCommentArea: true }, { type: "text", name: "u" }],
+      { surveyOptions: keepEmptyOn });
+    container.q("u").value = "keep";
+    container.q("d").value = "a";
+    container.q("d").comment = "note";
+    container.q("d").comment = "";
+    return container;
+  });
+  /* A kept "" is the last value left when a system clear removes another key. A matrixdropdown's value { r1: { t: "" } }
+     is an empty value by the survey's rule (an object of empty values) and its owner writes it inside the clear, so
+     the survey removes m; the other containers keep t: "". */
+  const keptLeft: Expectations = { survey: { t: "" }, dynamicPanel: { t: "" }, matrixCell: { t: "" }, matrixDetail: { t: "" },
+    fixedCell: undefined, fixedDetail: undefined,
+    // The composite's own value is rebuilt from the content panel without the kept "" (step 03).
+    composite: undefined };
+  forEachContainer(all, keptLeft, "a kept \"\", then another question cleared by clearValue()", name => {
+    const container = createContainer(name, inner, { surveyOptions: keepEmptyOn });
+    blurText(container.q("t"), "x");
+    blurText(container.q("t"), "");
+    blurText(container.q("u"), "y");
+    container.q("u").clearValue();
+    return container;
+  });
+  const records: Array<ContainerName> = ["dynamicPanel", "matrixCell", "matrixDetail", "fixedCell", "fixedDetail"];
+  const loaded: Expectations = { dynamicPanel: { t: "", u: "keep" }, matrixCell: { t: "", u: "keep" }, matrixDetail: { t: "", u: "keep" },
+    fixedCell: { t: "", u: "keep" }, fixedDetail: { t: "", u: "keep" } };
+  [{ text: "on", options: keepEmptyOn }, { text: "off", options: undefined }].forEach(setting => {
+    forEachContainer(records, loaded, "loaded data with {t: \"\"} in a record, once the rows or panels are built, keepEmptyValues " +
+      setting.text + ": kept", name => {
+      const container = createContainer(name, inner, { surveyOptions: setting.options });
+      container.survey.data = container.wrap({ t: "", u: "keep" });
+      expect(container.q("t").isEmpty(), "t is built").toBe(true);
+      return container;
+    });
+  });
+});
+
+describe("container empty values: a whitespace-only answer is a value", () => {
+  afterEach(() => { clearContainers(); });
+  const spaces: Expectations = { survey: { t: "  " }, dynamicPanel: { t: "  " }, matrixCell: { t: "  " }, matrixDetail: { t: "  " },
+    composite: { t: "  " }, fixedCell: { t: "  " }, fixedDetail: { t: "  " } };
+  [{ text: "on", options: keepEmptyOn }, { text: "off", options: undefined }].forEach(setting => {
+    forEachContainer(all, spaces, "keepEmptyValues " + setting.text + ": \"  \" typed into an empty text is stored", name => {
+      const container = createContainer(name, [{ type: "text", name: "t" }], { surveyOptions: setting.options });
+      blurText(container.q("t"), "  ");
+      return container;
+    });
+  });
 });
 
 describe("container empty values: a system clear with keepEmptyValues on removes the key", () => {
@@ -194,6 +289,20 @@ describe("container empty values: a whole record hidden by its owner", () => {
         survey.doComplete();
         expect(plain(survey.data.m), "after complete").toStrictEqual(mode.after(item));
       });
+    });
+  });
+});
+
+describe("container empty values: a matrix row that edits a survey element (Survey Creator)", () => {
+  test("a cleared cell removes the property, it does not write \"\" into the element", () => {
+    [undefined, keepEmptyOn].forEach(options => {
+      const element = new SurveyModel({ elements: [{ type: "dropdown", name: "q1", choices: [{ value: "a", text: "A text" }, "b"] }] }).getQuestionByName("q1");
+      const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "choices",
+        columns: [{ cellType: "text", name: "value" }, { cellType: "text", name: "text" }] }] }, options);
+      survey.editingObj = element;
+      const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("choices");
+      matrix.visibleRows[0].getQuestionByColumnName("text").value = "";
+      expect(element.toJSON().choices, JSON.stringify(options)).toEqual(["a", "b"]);
     });
   });
 });

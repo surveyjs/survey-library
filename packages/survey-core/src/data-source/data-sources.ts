@@ -414,8 +414,8 @@ export class RowsDataSource<T extends IDataSourceRow = IDataSourceRow> extends L
   /* The list hands the whole array back, and only the positions whose record instance changed are
      written: a write replaces one element of the array it read and keeps every other one, so the stale
      record of another row on the same key never overwrites it. The answer is copied first, which keeps
-     the keys that are not rows - a question sharing the value name, an unknown key -, and an empty
-     record deletes its key. */
+     the keys that are not rows - a question sharing the value name, an unknown key -, and a record with
+     no key left deletes its key: an empty value a record keeps ({ t: "" }) keeps it. */
   private writeRecords(records: Array<any>): void {
     const composed = this.getRecords();
     if (!Array.isArray(records) || records.length !== composed.length) return;
@@ -433,10 +433,11 @@ export class RowsDataSource<T extends IDataSourceRow = IDataSourceRow> extends L
     const newValue = isObject(value) ? Object.assign({}, value) : {};
     changed.forEach((index: number): void => {
       const key = items[index].value;
-      if (isRecordEmpty(records[index])) {
+      const record = records[index];
+      if (!record || Object.keys(record).every((field: string): boolean => record[field] === undefined)) {
         delete newValue[key];
       } else {
-        newValue[key] = records[index];
+        newValue[key] = record;
       }
     });
     this.storeValue(newValue, changed);

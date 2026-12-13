@@ -3624,7 +3624,7 @@ export class Question extends SurveyElement<Question>
   // The write of the value to the data (the survey, or the record item that holds the question). A records question
   // defers it to the end of its operation (QuestionRecordsModel.runOneDataWrite).
   protected setValueToData(newValue: any): void {
-    if (!this.canKeepEmptyValue() && this.isValueEmpty(newValue)) {
+    if (!this.canKeepEmptyValue(newValue) && this.isValueEmpty(newValue)) {
       this.runDeletingEmptyValues((): void => this.setValueToDataCore(newValue));
     } else {
       this.setValueToDataCore(newValue);
@@ -3634,7 +3634,7 @@ export class Question extends SurveyElement<Question>
     this.data.setValue(this.getValueName(), newValue, this.getDataLocNotification(), this.allowNotifyValueChanged, this.name);
   }
   // keepEmptyValues: false for a question whose empty value is never the respondent's own clear.
-  protected canKeepEmptyValue(): boolean {
+  protected canKeepEmptyValue(val?: any): boolean {
     return true;
   }
   protected canSetValueToSurvey(): boolean {

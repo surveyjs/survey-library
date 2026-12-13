@@ -9,7 +9,7 @@ import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
 import { findInsideRenderedElement, getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
 import { DataSourceRecordList } from "./data-source/data-source-record-list";
-import { isDataValueEqual } from "./data/data-compare";
+import { isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, VariableGetterContext } from "./conditions/conditionProcessValue";
@@ -595,9 +595,10 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   protected abstract clearIncorrectValuesInObjects(): void;
   // keepEmptyValues: the records are added and removed, never cleared by the respondent. An empty
-  // list (the last row or panel removed, the records cleaned) removes the key, as without the setting.
-  protected canKeepEmptyValue(): boolean {
-    return false;
+  // list (the last row or panel removed, the records cleaned) removes the key, as without the setting;
+  // records that hold only kept empty values ({ r1: { t: "" } }) are no empty list.
+  protected canKeepEmptyValue(val?: any): boolean {
+    return !!val && (Array.isArray(val) ? val : Object.keys(val)).length > 0;
   }
   public clearValue(keepComment?: boolean, fromUI?: boolean): void {
     if (this.isRemoteData) {
@@ -4522,10 +4523,9 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     }));
     return record !== undefined ? { record: record, oldValue: oldValue } : undefined;
   }
-  /* The write of one field into a copy of the record. An empty value removes the key; the emptiness
-     rule (a whitespace-only string is empty) is the question rule. */
+  // The write of one field into a copy of the record.
   protected mergeItemWrite(record: any, item: QuestionRecordItem, name: string, val: any, isDeleting: boolean): void {
-    if (isDeleting || this.isValueEmpty(val)) {
+    if (isDeleting || isEmptyDataValueRemoved(val, this.survey)) {
       delete record[name];
     } else {
       record[name] = val;
@@ -5058,7 +5058,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   /* Returns undefined to refuse the write. The default hands the owner the field value, unbound: the
      owner stores it, and the question keeps its own. */
   protected prepareRecordWrite(name: string, newValue: any, isComment: boolean): IRecordItemWrite {
-    return { fieldValue: newValue, ownerValue: Helpers.getUnbindValue(newValue), isDeleting: false };
+    return { fieldValue: newValue, ownerValue: Helpers.getUnbindValue(newValue), isDeleting: isComment && !newValue };
   }
   // After a write that reached the owner.
   protected onRecordWritten(name: string, isComment: boolean): void { }
@@ -5234,7 +5234,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   protected isValueChanged(name: string, newValue: any): boolean {
     const oldItemData = this.data.getItemData(this);
     const oldValue = !!oldItemData ? oldItemData[name] : undefined;
-    return !isDataValueEqual(newValue, oldValue);
+    return !isDataValueEqual(newValue, oldValue) || isKeptEmptyValueRemoved(oldValue, newValue, this.getSurvey());
   }
 
   // The 0-based number the respondent sees for this object's record (getRecordNumberOf).

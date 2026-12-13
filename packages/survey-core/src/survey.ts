@@ -119,7 +119,7 @@ import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defa
 import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
-import { isDataValueEqual } from "./data/data-compare";
+import { isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
@@ -8509,11 +8509,12 @@ export class SurveyModel extends SurveyElementCore
     }
     if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue)) return;
     // Compared only: the stored value is read without the copy getValue makes.
+    const storedValue = !this.editingObj && !!name ? this.getDataValueCore(this.valuesHash, name) : undefined;
     if (
       !this.editingObj &&
-      isDataValueEqual(newValue, !name ? null : this.getDataValueCore(this.valuesHash, name)) &&
+      isDataValueEqual(newValue, storedValue) &&
       this.isTwoValueEquals(newValue, newQuestionValue) &&
-      !this.isKeptEmptyValueRemoved(name, newValue)
+      !isKeptEmptyValueRemoved(storedValue, newValue, this)
     )
       return;
     var oldValue = this.getValue(name);
@@ -8577,21 +8578,14 @@ export class SurveyModel extends SurveyElementCore
   runDeletingEmptyValues<T>(func: () => T): T {
     return this.deletingEmptyValuesScope.run(func);
   }
-  // keepEmptyValues: an empty value ("", null, [], {}) set outside a system clear stays in the data.
-  // undefined always removes the key: it is what Question.clearValue() assigns.
-  private isEmptyValueKeptOnSetValue(val: any): boolean {
-    return val !== undefined && !this.deletingEmptyValuesScope.isActive && !!this.runtimeSettings.keepEmptyValues;
+  get isDeletingEmptyValues(): boolean {
+    return this.deletingEmptyValuesScope.isActive;
   }
-  // An empty value the key kept equals undefined and null (isDataValueEqual), yet a system clear removes it.
-  private isKeptEmptyValueRemoved(name: string, newValue: any): boolean {
-    if (!name || !this.runtimeSettings.keepEmptyValues) return false;
-    return this.getDataValueCore(this.valuesHash, name) !== undefined && this.isValueEmpyOnSetValue(name, newValue);
-  }
+  // Under editingObj an empty value is removed when it is the property's default.
   private isValueEmpyOnSetValue(name: string, val: any): boolean {
+    if (!this.editingObj) return isEmptyDataValueRemoved(val, this);
     if (!this.isValueEmpty(val, false)) return false;
-    if (!this.editingObj && this.isEmptyValueKeptOnSetValue(val)) return false;
-    if (!this.editingObj || val === null || val === undefined) return true;
-    return this.editingObj.getDefaultPropertyValue(name) === val;
+    return val === null || val === undefined || this.editingObj.getDefaultPropertyValue(name) === val;
   }
   // A nested set of the same name notifies first and clears the key; the outer call then skips its notification
   private pendingValueNotifications: any = {};

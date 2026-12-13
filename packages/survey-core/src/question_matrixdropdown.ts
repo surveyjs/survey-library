@@ -290,41 +290,6 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     this.setOwnRecordsValue(Object.keys(newValue).length > 0 ? newValue : null);
     this.refreshRowsOfSameKeys(changedIndexes);
   }
-  /* Generating the rows cleans the record of every row, built or not - a matrix that pages builds only
-     the rows of its page -, as released, in the one write the generation makes (getRecordCleanedByRow).
-     A later write keeps the records of the other rows as they are stored. */
-  protected getValueCleanedOnRowsGeneration(): any {
-    const value = this.value;
-    if (!this.isObject(value)) return undefined;
-    let res: any;
-    this.rowsSource.items.forEach((item: ItemValue): void => {
-      const key = item.value;
-      if (!value.hasOwnProperty(key)) return;
-      const record = this.getRecordCleanedByRow(value[key]);
-      if (record === value[key]) return;
-      if (!res) res = Object.assign({}, value);
-      if (record === undefined) {
-        delete res[key];
-      } else {
-        res[key] = record;
-      }
-    });
-    return res;
-  }
-  /* A record as a built row cleans it: a falsy value (null, 0, false, "") is no record (undefined), a
-     column key holding an empty value goes, and so does the record when that leaves it with no key. An
-     empty record, a value that is not an object and a key that is not a column stay. Returns the record
-     itself when nothing is cleaned. */
-  private getRecordCleanedByRow(record: any): any {
-    if (!record) return undefined;
-    if (!this.isObject(record)) return record;
-    const emptyKeys = this.columns.map(column => column.name)
-      .filter((name: string): boolean => record.hasOwnProperty(name) && this.isValueEmpty(record[name]));
-    if (emptyKeys.length === 0) return record;
-    const rest = Object.assign({}, record);
-    emptyKeys.forEach((name: string): void => { delete rest[name]; });
-    return Object.keys(rest).length > 0 ? rest : undefined;
-  }
   /* A cell write of one row reaches the other rows on the same key here: they show the record that was
      just written. Any other write is an assignment that refreshes the rows whose record changed
      (QuestionRecordsModel.onRecordsValueAssigned). */

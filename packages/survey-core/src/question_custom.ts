@@ -28,6 +28,7 @@ import { settings } from "./settings";
 import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
 import { ValidationContext } from "./question";
 import { Scope } from "./utils/scope";
+import { isEmptyDataValueRemoved } from "./data/data-compare";
 
 /**
  * An interface used to create custom question types.
@@ -1535,7 +1536,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     if (!val.getType) {
       val = Helpers.getUnbindValue(val);
     }
-    if (this.isValueEmpty(newValue) && !this.isEditingSurveyElement) {
+    if (isEmptyDataValueRemoved(newValue, this.survey) && !this.isEditingSurveyElement) {
       delete val[name];
     } else {
       val[name] = newValue;

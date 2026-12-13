@@ -78,7 +78,7 @@ describe("A Dynamic Matrix in a panel of a Dynamic Panel builds its rows on the 
     expect(survey.tryComplete(), "#2: the empty cell of the second tab is required").toBe(false);
     expect(question.currentPanel, "#3: the tab with the error is selected").toBe(question.panels[1]);
     expect(matrixOf(question.panels[1]).visibleRows[0].cells[0].question.errors.length, "#4").toBe(1);
-    expect(survey.data, "#5").toEqual({ members: [{ slot: "s1", fees: [{ amount: 1, fee_slot: "s1" }] }, { slot: "s2", fees: [{ fee_slot: "s2" }] }] });
+    expect(survey.data, "#5").toEqual({ members: [{ slot: "s1", fees: [{ amount: 1, fee_slot: "s1" }] }, { slot: "s2", fees: [{ amount: "", fee_slot: "s2" }] }] });
   });
   test("a matrix of a tab not rendered that a condition hides is cleared and stays cleared (clearInvisibleValues: onHidden)", () => {
     const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [

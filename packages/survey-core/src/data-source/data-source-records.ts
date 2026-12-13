@@ -6,18 +6,16 @@ import { IDataSourceReadResult } from "./data-source-interfaces";
    answer of a source is read, and when a record is empty. They hold no state and know no list,
    channel or question. */
 
-// The survey's compare (isDataValueEqual) decides which fields of a record changed.
+// The survey's compare (isDataValueEqual) decides which fields of a record changed; a key added or removed
+// changed, as the record compare sees it ({ a: "" } is not {}).
 export function getChangedFields(oldRecord: any, newRecord: any): Array<string> {
   const res: Array<string> = [];
+  const oldRec = oldRecord || {}, newRec = newRecord || {};
   const add = (key: string): void => {
-    if (res.indexOf(key) < 0) res.push(key);
+    if (res.indexOf(key) < 0 && (!isDataValueEqual(newRec[key], oldRec[key]) || (key in newRec) !== (key in oldRec))) res.push(key);
   };
-  for (const key in oldRecord || {}) {
-    if (!isDataValueEqual((newRecord || {})[key], (oldRecord || {})[key])) add(key);
-  }
-  for (const key in newRecord || {}) {
-    if (!isDataValueEqual((newRecord || {})[key], (oldRecord || {})[key])) add(key);
-  }
+  for (const key in oldRec) add(key);
+  for (const key in newRec) add(key);
   return res;
 }
 /* The one place an answer is read: a bare array is { records: array }, and an answer that is neither

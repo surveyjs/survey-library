@@ -36,7 +36,7 @@ import { IDataSourceField } from "./data-source/data-source-interfaces";
 import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
 import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
-import { isDataValueEqual } from "./data/data-compare";
+import { isDataValueEqual, isEmptyDataValueRemoved } from "./data/data-compare";
 import type { QuestionExpressionModel } from "./question_expression";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
@@ -433,11 +433,15 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
     return result;
   }
-  // The comment is the one the question writes into its data: a select's other text kept in its value is not.
+  /* The comment is the one the question writes into its data: a select's other text kept in its value is not.
+     A whitespace-only string is a value, as the survey stores it. An empty value comes when the record holds the key:
+     one keepEmptyValues kept, or the value it replaces. */
   private addQuestionValue(result: any, question: Question, isFiltered: boolean): void {
     const valueName = question.getValueName();
-    if (!question.isEmpty()) {
-      result[valueName] = isFiltered ? question.getFilteredValue() : question.value;
+    const val = question.value;
+    if (!question.isEmpty() || typeof val === "string" && !!val ||
+      val !== undefined && !this.editingObj && this.getDataRowValue()?.[valueName] !== undefined) {
+      result[valueName] = isFiltered ? question.getFilteredValue() : val;
     }
     const comment = question.getPropertyValue("comment");
     if (!!comment) {
@@ -636,9 +640,9 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     const name = question.getValueName();
     const changedName = isComment ? Helpers.getCommentKey(name) : name;
     const changingValue = this.data.onRowChanging(this, changedName, newValue);
-    /* The row value leaves an empty question out, so an empty changing value is what the question
-       holds already: written back, it would replace the question's own empty value - a dynamic
-       panel's empty records - with nothing. */
+    /* The row value leaves out an empty question its record holds no key for, so an empty changing value
+       is what the question holds already: written back, it would replace the question's own empty
+       value - a dynamic panel's empty records - with nothing. */
     const isEmptyAlready = !isComment && question.isEmpty() && Helpers.isValueEmpty(changingValue);
     if (!isEmptyAlready && !isDataValueEqual(changingValue, question.value)) {
       this.runSettingValue((): void => {
@@ -2379,10 +2383,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
         changedRows.push(row);
       }
     }
-    const cleanedValue = this.getValueCleanedOnRowsGeneration();
-    if (changedRows.length === 0 && cleanedValue === undefined) return;
+    if (changedRows.length === 0) return;
     var oldValue = this.createNewValue(true);
-    var newValue = cleanedValue !== undefined ? cleanedValue : this.createNewValue();
+    var newValue = this.createNewValue();
     for (var i = 0; i < changedRows.length; i++) {
       newValue = this.getNewValueOnRowChanged(changedRows[i], "", changedRows[i].value, false, newValue)
         .value;
@@ -2393,11 +2396,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   // A row whose build writes the value even when it holds nothing new (see the Dynamic Matrix).
   protected isRowWrittenOnBuild(row: MatrixDropdownRowModelBase): boolean {
     return false;
-  }
-  /* A copy of the value with the records the generated rows clean up cleaned, written together with
-     the rows' own values; undefined when nothing is to clean (the default). */
-  protected getValueCleanedOnRowsGeneration(): any {
-    return undefined;
   }
   /* Would the row's value, merged into its record as a write merges it, change the record? A record
      may hold fields no column shows - the key of a data source - which the row neither holds nor
@@ -3304,15 +3302,18 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (isDeletingValue) {
       delete rowValue[columnName];
     }
-    this.mergeRecordFields(rowValue, row.questions, newRowValue);
+    this.mergeRecordFields(rowValue, row.questions, newRowValue, columnName);
   }
-  // The fields of the questions give way to the non-empty values of newRowValue; the other fields stay.
-  private mergeRecordFields(rowValue: any, questions: Array<Question>, newRowValue: any): void {
+  /* The fields of the questions give way to newRowValue; the other fields stay, and so does a stored empty value
+     of a column not written, which an empty field leaves out of its question. The empty value of the written
+     column keeps its key by the survey's rule; any other empty value but undefined is stored as given. */
+  private mergeRecordFields(rowValue: any, questions: Array<Question>, newRowValue: any, columnName?: string): void {
     questions.forEach(q => {
-      delete rowValue[q.getValueName()];
+      const key = q.getValueName();
+      if (key === columnName || !Helpers.isValueEmpty(rowValue[key])) delete rowValue[key];
     });
     for (var key in newRowValue) {
-      if (!this.isValueEmpty(newRowValue[key])) {
+      if (key !== columnName && newRowValue[key] !== undefined || !isEmptyDataValueRemoved(newRowValue[key], this.survey)) {
         rowValue[key] = Helpers.getUnbindValue(newRowValue[key]);
       }
     }

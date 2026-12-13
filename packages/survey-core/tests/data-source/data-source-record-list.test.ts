@@ -354,6 +354,15 @@ describe("DataSourceRecordList: values", () => {
     expect(list.setValue(0, "s", "A"), "the same value is not").toBe(false);
     expect(list.setRecord(0, { n: 5, s: "A" }), "a record with a type-only change").toBe(true);
   });
+  test("a record that changes lists the field that changed, an empty one too", () => {
+    const source = new FakeRangeSource([{ id: 0 }]);
+    const list = new DataSourceRecordList(source);
+    list.load();
+    expect(list.setValue(0, "a", ""), "a field write of \"\" over a missing key").toBe(false);
+    expect(list.setRecord(0, { id: 0, a: "" }), "a record with \"\" over a missing key").toBe(true);
+    expect(list.getRecord(0), "stored as given").toEqual({ id: 0, a: "" });
+    expect(source.ops).toEqual(["update:0:a"]);
+  });
 });
 
 describe("DataSourceRecordList: add, remove, move", () => {

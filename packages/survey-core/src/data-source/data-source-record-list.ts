@@ -484,7 +484,7 @@ export class DataSourceRecordList {
     if (!record) return false;
     if (isDataValueEqual(value, record[field])) return false;
     const newRecord = this.copyRecord(record);
-    // Mirrors QuestionRecordsModel.mergeItemWrite: an empty value deletes the key.
+    // No survey, so no keepEmptyValues: an empty value deletes the key.
     if (Helpers.isValueEmpty(value)) {
       delete newRecord[field];
     } else {

@@ -1,0 +1,169 @@
+import { describe, expect, test, afterEach } from "vitest";
+import { ContainerName, IContainer, containerNames, fixedNames, recordNames, titles, createContainer, clearContainers, plain } from "./container-kit";
+
+// What each container keeps of a stored value through an inner write, and what its owner reads as its value.
+// The survey's column is the reference: a value that differs from it is marked with "differs" in the tables.
+
+const allNames = containerNames.concat(fixedNames);
+type Expected = { [name in ContainerName]?: any };
+// The survey's value for every container, then the containers that differ.
+const table = (surveyValue: any, differs: Expected = {}): Expected => {
+  const res: Expected = {};
+  allNames.forEach(name => { res[name] = name in differs ? differs[name] : surveyValue; });
+  return res;
+};
+const inner = [
+  { type: "text", name: "t" },
+  { type: "dropdown", name: "c", choices: ["a"], showCommentArea: true },
+  { type: "dropdown", name: "k", valueName: "kv", choices: ["a"] }
+];
+// One test per container: run() returns what the test reads, compared with the container's row of the table.
+const pinEach = (title: string, expected: Expected, run: (c: IContainer) => any): void => {
+  allNames.forEach(name => {
+    test(titles[name] + ": " + title, () => {
+      const res = run(createContainer(name, inner));
+      expect(plain(res)).toStrictEqual(expected[name]);
+    });
+  });
+};
+// Reading a question builds the record; a matrix detail panel opens.
+const build = (c: IContainer): void => { c.q("t"); };
+
+describe("a key no question owns, set from code, through an inner write", () => {
+  afterEach(() => { clearContainers(); });
+  // data loss: the composite rebuilds its value from its questions, so the unowned key and the comment typed
+  // without a value go on the first inner write.
+  pinEach("the stored value after a question's value changes", table({ t: "y", raw: 1, "c-Comment": "note" }, {
+    composite: { t: "y" }
+  }), c => {
+    build(c);
+    c.setValue({ t: "x", raw: 1, "c-Comment": "note" });
+    c.q("t").value = "y";
+    return c.stored();
+  });
+  pinEach("the stored value after a question's value changes, the record built after the set", table({ t: "y", raw: 1, "c-Comment": "note" }, {
+    composite: { t: "y" }
+  }), c => {
+    c.setValue({ t: "x", raw: 1, "c-Comment": "note" });
+    c.q("t").value = "y";
+    return c.stored();
+  });
+  // data loss: the composite's unowned key goes with the comment change.
+  pinEach("the stored value after a question's comment changes", table({ c: "a", "c-Comment": "n2", raw: 1 }, {
+    composite: { c: "a", "c-Comment": "n2" }
+  }), c => {
+    build(c);
+    c.setValue({ c: "a", "c-Comment": "note", raw: 1 });
+    c.q("c").comment = "n2";
+    return c.stored();
+  });
+  // data loss: once its last question is cleared, the composite removes its whole value, the unowned key included.
+  pinEach("survey.data after the only answered question is cleared", table(undefined, {
+    survey: { raw: { x: 1 } },
+    dynamicPanel: { pd: [{ raw: { x: 1 } }] },
+    matrixCell: { m: [{ raw: { x: 1 } }] },
+    matrixDetail: { m: [{ raw: { x: 1 } }] },
+    fixedCell: { m: { r1: { raw: { x: 1 } } } },
+    fixedDetail: { m: { r1: { raw: { x: 1 } } } },
+    composite: {}
+  }), c => {
+    build(c);
+    c.setValue({ raw: { x: 1 } });
+    c.q("t").value = "y";
+    expect(plain(c.stored()), "#1: the key stays next to the value").toStrictEqual(c.name === "composite" ? { t: "y" } : { raw: { x: 1 }, t: "y" });
+    c.q("t").clearValue();
+    return c.survey.data;
+  });
+});
+
+describe("the container's value read through its owner (paneldynamic.value, row.value, composite.value)", () => {
+  afterEach(() => { clearContainers(); });
+  const value = { t: "x", raw: 1, "c-Comment": "note", kv: "a" };
+  // The Dynamic Panel's value holds the stored record. A matrix row and the composite compose their value from
+  // their questions: an unowned key is never there. The composite skips a comment without a value; a matrix row
+  // keeps the comment its question shows.
+  pinEach("a value set into the built container", table(value, {
+    matrixCell: { t: "x", "c-Comment": "note", kv: "a" },
+    matrixDetail: { t: "x", "c-Comment": "note", kv: "a" },
+    fixedCell: { t: "x", "c-Comment": "note", kv: "a" },
+    fixedDetail: { t: "x", "c-Comment": "note", kv: "a" },
+    composite: { t: "x", kv: "a" }
+  }), c => {
+    build(c);
+    c.setValue(value);
+    expect(plain(c.stored()), "#1: the stored value").toStrictEqual(value);
+    return c.ownerValue();
+  });
+  // A matrix row built from the stored record gives its question no comment without a value, and a detail
+  // question is not in the row's value until its panel opens.
+  pinEach("a value set before the container is built", table(value, {
+    matrixCell: { t: "x", kv: "a" },
+    matrixDetail: {},
+    fixedCell: { t: "x", kv: "a" },
+    fixedDetail: {},
+    composite: { t: "x", kv: "a" }
+  }), c => {
+    c.setValue(value);
+    return c.ownerValue();
+  });
+  // A detail panel opened from a stored record gives its question no comment, even next to a value.
+  pinEach("a comment next to a value, set before the container is built, read once its questions are", table({ c: "a", "c-Comment": "note", raw: 1 }, {
+    matrixCell: { c: "a", "c-Comment": "note" },
+    matrixDetail: { c: "a" },
+    fixedCell: { c: "a", "c-Comment": "note" },
+    fixedDetail: { c: "a" },
+    composite: { c: "a", "c-Comment": "note" }
+  }), c => {
+    c.setValue({ c: "a", "c-Comment": "note", raw: 1 });
+    c.q("c");
+    return c.ownerValue();
+  });
+  // data loss: the composite does not store a comment typed without a value.
+  pinEach("a comment typed without a value: the stored value", table({ t: "x", "c-Comment": "alone" }, {
+    composite: { t: "x" }
+  }), c => {
+    c.q("c").comment = "alone";
+    c.q("t").value = "x";
+    return c.stored();
+  });
+  pinEach("a comment typed without a value: the owner's value", table({ t: "x", "c-Comment": "alone" }, {
+    composite: { t: "x" }
+  }), c => {
+    c.q("c").comment = "alone";
+    c.q("t").value = "x";
+    return c.ownerValue();
+  });
+});
+
+describe("a panel's getValue() is composed from its questions", () => {
+  afterEach(() => { clearContainers(); });
+  // The survey's page and a Dynamic Panel record's panel read the same way: an unowned key and a comment without
+  // a value are in the stored value, not in getValue().
+  (<Array<ContainerName>>["survey", "dynamicPanel"]).forEach(name => {
+    test(titles[name] + ": the panel's getValue() against the stored value", () => {
+      const c = createContainer(name, inner);
+      build(c);
+      c.setValue({ t: "x", raw: 1, kv: "a" });
+      c.q("c").comment = "alone";
+      expect(plain(c.stored()), "#1: the stored value").toStrictEqual({ t: "x", raw: 1, kv: "a", "c-Comment": "alone" });
+      const panel = name === "survey" ? c.survey.pages[0] : (<any>c.owner).panels[0];
+      expect(plain(panel.getValue()), "#2: getValue()").toStrictEqual({ t: "x", kv: "a" });
+    });
+  });
+});
+
+describe("a record's item reads the stored record", () => {
+  afterEach(() => { clearContainers(); });
+  const value = { t: "x", raw: 1, "c-Comment": "note" };
+  recordNames.concat(fixedNames).forEach(name => {
+    test(titles[name] + ": getAllValues(), getRecord() and getValue() hold every stored key", () => {
+      const c = createContainer(name, inner);
+      build(c);
+      c.setValue(value);
+      const item: any = name === "dynamicPanel" ? (<any>c.owner).panels[0].data : (<any>c.owner).visibleRows[0];
+      expect(plain(item.getAllValues()), "#1").toStrictEqual(value);
+      expect(plain(item.getRecord()), "#2").toStrictEqual(value);
+      expect(item.getValue("raw"), "#3").toBe(1);
+    });
+  });
+});

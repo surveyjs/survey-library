@@ -8,7 +8,8 @@ import {
   IDataSourceReadRequest, ISortCriterion, IDataSource
 } from "./data-source-interfaces";
 import { DataSourceChannel, IDataSourceChannelHost, IDataSourcePushInfo } from "./data-source-channel";
-import { getChangedFields, isRecordValueChanged, toReadResult } from "./data-source-records";
+import { getChangedFields, toReadResult } from "./data-source-records";
+import { isDataValueEqual } from "../data/data-compare";
 import { applyFilters, combineFilterExpressions, createFilterRunner } from "./data-source-filter";
 import { IPendingInsert, getOwnedFields, getUpdatePayload, mergeInsertAnswer } from "./data-source-pending-insert";
 import { DataSourceRecordCount, IDataSourceWindowAnswer } from "./data-source-record-count";
@@ -95,11 +96,6 @@ export class DataSourceRecordList {
   constructor(source: IDataSource, public owner?: IDataSourceRecordListOwner) {
     this._source = source;
     this.readState.takeCapabilities(source);
-  }
-  // The exact comparison QuestionRecordItem.isValueChanged uses, so that the questions can
-  // delegate to it instead of keeping their own copy.
-  public static isValueChanged(newValue: any, oldValue: any): boolean {
-    return isRecordValueChanged(newValue, oldValue);
   }
   /* The list both questions use: a local source over the owner's own storage - a getter/setter
      pair, never a captured array, so that every write replaces the array instead of mutating the one
@@ -333,7 +329,7 @@ export class DataSourceRecordList {
     if (stored === written || stored.length !== written.length) return undefined;
     const res: Array<IDataSourceRecordListChange> = [];
     for (let i = 0; i < stored.length; i++) {
-      if (stored[i] !== written[i] && DataSourceRecordList.isValueChanged(stored[i], written[i])) {
+      if (stored[i] !== written[i] && !isDataValueEqual(stored[i], written[i])) {
         res.push({ type: "recordChanged", index: i, field: undefined });
       }
     }
@@ -486,7 +482,7 @@ export class DataSourceRecordList {
   private setValueCore(index: number, field: string, value: any): boolean {
     const record = this.getRecord(index);
     if (!record) return false;
-    if (!DataSourceRecordList.isValueChanged(value, record[field])) return false;
+    if (isDataValueEqual(value, record[field])) return false;
     const newRecord = this.copyRecord(record);
     // Mirrors QuestionRecordsModel.mergeItemWrite: an empty value deletes the key.
     if (Helpers.isValueEmpty(value)) {
@@ -522,7 +518,7 @@ export class DataSourceRecordList {
   private setRecordCore(index: number, record: any, force: boolean): boolean {
     const oldRecord = this.getRecord(index);
     if (index < 0 || index >= this.recordCount) return false;
-    if (!force && !DataSourceRecordList.isValueChanged(record, oldRecord)) return false;
+    if (!force && isDataValueEqual(record, oldRecord)) return false;
     const changedFields = this.channel.takeUnsentFields(oldRecord, getChangedFields(oldRecord, record));
     // As in setValue: the key belongs to the record being replaced, not to the one replacing it.
     const key = this.getRecordKey(index);

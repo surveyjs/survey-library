@@ -26,9 +26,8 @@ const dataOf = (q: Question): any => (<any>q).data;
 
 describe("container comments: a comment read through the container's data", () => {
   afterEach(() => { clearContainers(); });
-  // The record and the survey read the stored key; the matrix row and the composite ask the question, so a key no
-  // question owns reads as "".
-  const orphan: Table<string> = Object.assign({ survey: "orphan", composite: "" }, forMatrices(""));
+  // Every container reads the stored key, a key no question owns included.
+  const orphan: Table<string> = { survey: "orphan" };
   all.forEach(name => {
     test(titles[name] + ": a stored comment with a value, without one, and of a key no question owns", () => {
       const c = createContainer(name, inner);
@@ -103,16 +102,12 @@ describe("container comments: the compare before a write", () => {
       return step(events.count("onValueChanging"), events.count("onValueChanged"), !!stored ? stored.n : undefined, q.value);
     });
   };
-  /* Through the question. The survey and the composite store "5" over 5 without onValueChanged; the records keep 5,
-     as their compare converts numbers, so the question holds "5" while the record holds 5. The composite writes
-     twice where the others write once. */
+  /* Through the question. Every container stores "5" over 5 without onValueChanged. The composite writes twice where
+     the others write once. */
   const byQuestion: Table<Array<IStep>> = {
     survey: [step(1, 1, undefined, ""), step(0, 0, undefined, ""), step(0, 0, undefined, ""), step(1, 1, 5, 5), step(1, 0, "5", "5")],
     composite: [step(2, 2, undefined, ""), step(0, 0, undefined, ""), step(0, 0, undefined, ""), step(2, 1, 5, 5), step(2, 0, "5", "5")]
   };
-  const recordsByQuestion = [step(1, 1, undefined, ""), step(0, 0, undefined, ""), step(0, 0, undefined, ""), step(1, 1, 5, 5), step(0, 0, 5, "5")];
-  byQuestion.dynamicPanel = recordsByQuestion;
-  matrices.forEach(name => { byQuestion[name] = recordsByQuestion; });
   all.forEach(name => {
     test(titles[name] + ": \"\", undefined, null, 5, \"5\" assigned to the question", () => {
       const c = createContainer(name, inner);
@@ -121,11 +116,11 @@ describe("container comments: the compare before a write", () => {
   });
   /* The question's data callback called directly (ISurveyData.setValue, the call a question makes on its own write):
      not an API for code. The survey takes "", undefined and null as one empty value; the Dynamic Panel record does not
-     push the write into its question; a matrix row ignores the given value and writes the row composed from its
-     questions, which hold nothing new, so each call is a no-op. */
+     push the write into its question, and stores "5" over 5 as the survey does; a matrix row ignores the given value
+     and writes the row composed from its questions, which hold nothing new, so each call is a no-op. */
   const byData: Table<Array<IStep>> = {
     survey: [step(1, 1, undefined, ""), step(1, 0, undefined, ""), step(1, 0, undefined, ""), step(1, 1, 5, 5), step(1, 0, "5", "5")],
-    dynamicPanel: [step(1, 1, undefined, "x"), step(0, 0, undefined, "x"), step(0, 0, undefined, "x"), step(1, 1, 5, "x"), step(0, 0, 5, "x")],
+    dynamicPanel: [step(1, 1, undefined, "x"), step(0, 0, undefined, "x"), step(0, 0, undefined, "x"), step(1, 1, 5, "x"), step(1, 0, "5", "x")],
     composite: [step(1, 1, undefined, ""), step(1, 1, undefined, ""), step(1, 1, undefined, ""), step(1, 1, 5, 5), step(1, 0, "5", "5")]
   };
   matrices.forEach(name => { byData[name] = writes.map(() => step(0, 0, "x", "x")); });
@@ -138,9 +133,8 @@ describe("container comments: the compare before a write", () => {
   /* The container's value pushed from code over a stored { n: 5 }: { n: "5" }, { n: "x" }, { n: "" }, {} and
      { n: null } in turn (survey.data for the survey, survey.setValue of the owner for the others).
      survey.data raises no event and stores the value as given; the records and the composite raise onValueChanging
-     for every push, and onValueChanged except for "5" over 5. The records store "5" but their question keeps the
-     number 5; the composite drops an empty key; a matrixdropdown row drops "" and null where a matrixdynamic row
-     keeps them. */
+     for every push, and onValueChanged except for "5" over 5. The composite drops an empty key; a matrixdropdown row
+     drops "" and null where a matrixdynamic row keeps them. */
   const pushes: Array<any> = [{ n: "5" }, { n: "x" }, { n: "" }, {}, { n: null }];
   const runPush = (c: IContainer, push: (rec: any) => void): Array<IStep> => {
     const q = c.q("n");
@@ -153,8 +147,8 @@ describe("container comments: the compare before a write", () => {
       return step(events.count("onValueChanging"), events.count("onValueChanged"), !!stored ? stored.n : undefined, q.value);
     });
   };
-  const recordsPushed = [step(1, 0, "5", 5), step(1, 1, "x", "x"), step(1, 1, "", ""), step(1, 1, undefined, undefined), step(1, 1, null, null)];
-  const fixedPushed = [step(1, 0, "5", 5), step(1, 1, "x", "x"), step(1, 1, undefined, ""), step(1, 1, undefined, undefined), step(1, 1, undefined, null)];
+  const recordsPushed = [step(1, 0, "5", "5"), step(1, 1, "x", "x"), step(1, 1, "", ""), step(1, 1, undefined, undefined), step(1, 1, null, null)];
+  const fixedPushed = [step(1, 0, "5", "5"), step(1, 1, "x", "x"), step(1, 1, undefined, ""), step(1, 1, undefined, undefined), step(1, 1, undefined, null)];
   const byPush: Table<Array<IStep>> = {
     survey: [step(0, 0, "5", "5"), step(0, 0, "x", "x"), step(0, 0, "", ""), step(0, 0, undefined, undefined), step(0, 0, null, null)],
     dynamicPanel: recordsPushed,
@@ -178,17 +172,32 @@ describe("container comments: the compare before a write", () => {
   });
 });
 
+describe("container comments: the compare of a write pushed to a question on the same value name", () => {
+  afterEach(() => { clearContainers(); });
+  // The composite pushes a write into the question of that name only, so the other question gets no value.
+  const shared = [{ type: "text", name: "a" }, { type: "text", name: "b", valueName: "a" }];
+  const sharedRes: Table<any> = { survey: { stored: "x", other: "x" }, composite: { stored: "x", other: undefined } };
+  all.forEach(name => {
+    test(titles[name] + ": a case-only change and the other question", () => {
+      const c = createContainer(name, shared);
+      c.q("a").value = "X";
+      c.q("a").value = "x";
+      expect({ stored: c.stored().a, other: c.q("b").value }).toStrictEqual(pick(sharedRes, name));
+    });
+  });
+});
+
 describe("container comments: the copy of a Date set into a question", () => {
   afterEach(() => { clearContainers(); });
   /* stored: what the record holds under d ("date" for the same Date, "string" for its JSON text); question: the same
-     for the question's value. The survey keeps the Date the question was given; the records and the composite store
-     the record through a JSON copy, and the Dynamic Panel pushes the string back into its question. */
+     for the question's value. The survey keeps the Date the question was given. The survey copies the owner's value
+     through JSON, so a record stores the string and the records push it back into their question. */
   interface ICopy { stored: string, question: string }
   const copies: Table<ICopy> = Object.assign({
     survey: { stored: "date", question: "date" },
     dynamicPanel: { stored: "string", question: "string" },
     composite: { stored: "string", question: "date" }
-  }, forMatrices({ stored: "string", question: "date" }));
+  }, forMatrices({ stored: "string", question: "string" }));
   const kind = (val: any, date: Date): string => val === date ? "date" : val === date.toJSON() ? "string" : JSON.stringify(val);
   all.forEach(name => {
     test(titles[name], () => {
@@ -214,14 +223,13 @@ describe("container comments: storeOthersAsComment", () => {
     answer(c);
     expect(plain(c.survey.data)).toStrictEqual(c.wrap({ s: "other", "s-Comment": "other text", c: "a", "c-Comment": "note" }));
   });
-  /* Off: the other text is the select's value. A matrix row writes no comment key at all, so a comment area's comment
-     is not stored and the question loses it; the composite stores the other text twice. */
+  /* Off: the other text is the select's value and stays out of the comment key; a comment area's comment is stored.
+     The composite stores the other text twice: it rebuilds its value from the questions (step 03). */
   interface IOff { data: any, comment: string | undefined }
-  // data loss: a matrix row drops a comment area's comment when storeOthersAsComment is off.
-  const off: Table<IOff> = Object.assign({
+  const off: Table<IOff> = {
     survey: { data: { s: "other text", c: "a", "c-Comment": "note" }, comment: "note" },
     composite: { data: { s: "other text", "s-Comment": "other text", c: "a", "c-Comment": "note" }, comment: "note" }
-  }, forMatrices({ data: { s: "other text", c: "a" }, comment: undefined }));
+  };
   all.forEach(name => {
     test(titles[name] + ": off, a comment area's comment and an other item's text", () => {
       const c = createContainer(name, inner, { survey: { storeOthersAsComment: false } });
@@ -231,9 +239,8 @@ describe("container comments: storeOthersAsComment", () => {
       expect(c.q("c").comment, "#2: the question's comment").toBe(res.comment);
     });
   });
-  /* data loss: with storeOthersAsComment off a matrix row (cell or detail, both matrix kinds) never writes a comment
-     key, so a typed comment is dropped; the composite drops a comment typed without a value whatever the setting. */
-  const typedAlone: Table<any> = Object.assign({ survey: { t: "abc", "c-Comment": "note" }, composite: { t: "abc" } }, forMatrices({ t: "abc" }));
+  // data loss: the composite drops a comment typed without a value whatever the setting.
+  const typedAlone: Table<any> = { survey: { t: "abc", "c-Comment": "note" }, composite: { t: "abc" } };
   all.forEach(name => {
     test(titles[name] + ": off, a comment typed without a value", () => {
       const c = createContainer(name, inner, { survey: { storeOthersAsComment: false } });
@@ -242,14 +249,11 @@ describe("container comments: storeOthersAsComment", () => {
       expect(plain(c.survey.data)).toStrictEqual(c.wrap(pick(typedAlone, name)));
     });
   });
-  /* Off, a comment stored before: every container keeps it through another question's write. Typing over it,
-     a matrix row (cell or detail, both kinds) leaves the old stored comment in place and resets the question's comment
-     to undefined. */
+  // Off, a comment stored before: every container keeps it through another question's write and replaces it when typed over.
   interface IStoredOff { afterWrite: any, afterTyping: any, comment: string | undefined }
-  // data loss: a matrix row keeps the stale stored comment and drops the one typed over it.
-  const storedOff: Table<IStoredOff> = Object.assign({
+  const storedOff: Table<IStoredOff> = {
     survey: { afterWrite: { c: "a", "c-Comment": "stored", t: "abc" }, afterTyping: { c: "a", "c-Comment": "typed", t: "abc" }, comment: "typed" }
-  }, forMatrices({ afterWrite: { c: "a", "c-Comment": "stored", t: "abc" }, afterTyping: { c: "a", "c-Comment": "stored", t: "abc" }, comment: undefined }));
+  };
   all.forEach(name => {
     test(titles[name] + ": off, a stored comment through another question's write, then typed over", () => {
       const c = createContainer(name, inner, { survey: { storeOthersAsComment: false } });

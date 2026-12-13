@@ -7,9 +7,9 @@ import { HashTable, Helpers } from "./helpers";
 import { INestedElementInfo, IVerifyDataContext, NestedElementVisit, NestedWalkBuild, Question, QuestionItemValueGetterContext, QuestionValueGetterContext, ValidationContext, findInNestedWalk, getNestedElementQuestions } from "./question";
 import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
-import { getRuntimeSettingsOfSurvey } from "./survey-settings";
 import { findInsideRenderedElement, getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
 import { DataSourceRecordList } from "./data-source/data-source-record-list";
+import { isDataValueEqual } from "./data/data-compare";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, VariableGetterContext } from "./conditions/conditionProcessValue";
@@ -682,7 +682,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       if (question === this || !(question instanceof QuestionRecordsModel)) return false;
       const write = question.inPlaceWrite;
       return !!write && write.after.length === newValue.length &&
-        !DataSourceRecordList.isValueChanged(newValue, write.after) && !DataSourceRecordList.isValueChanged(oldRecords, write.before);
+        isDataValueEqual(newValue, write.after) && isDataValueEqual(oldRecords, write.before);
     });
   }
   // Once per question until its source changes.
@@ -3144,7 +3144,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const oldRecord = list.getRecord(index);
     const record = Helpers.isValueObject(oldRecord, true) ? Object.assign({}, oldRecord) : {};
     merge(record);
-    if (!DataSourceRecordList.isValueChanged(record, oldRecord)) return undefined;
+    if (isDataValueEqual(record, oldRecord)) return undefined;
     if (!!markEdited) {
       markEdited();
     } else if (this.isPagedByList) {
@@ -4100,7 +4100,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   private static isRecordChanged(oldRecord: any, newRecord: any): boolean {
     if (oldRecord === newRecord && oldRecord !== undefined) return true;
-    return DataSourceRecordList.isValueChanged(newRecord, oldRecord);
+    return !isDataValueEqual(newRecord, oldRecord);
   }
   /* The record an object shows after an assignment: the record the value holds there, read in the
      answer's shape by the own source. The dynamic matrix pads a row past the value with its default
@@ -5029,7 +5029,9 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     return !!this.data ? this.data["readItemRecord"](this) : null;
   }
 
-  abstract getComment(name: string): string;
+  public getComment(name: string): string {
+    return this.getValue(Helpers.getCommentKey(name)) || "";
+  }
   public setComment(name: string, newValue: string, locNotification: any): void {
     this.writeRecordValue(name, newValue, true);
   }
@@ -5221,9 +5223,8 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   protected updateSharedQuestionsValue(name: string, value: any): void {
     const questions = this.getQuestionsByValueName(name);
     if (questions.length > 1) {
-      const runtimeSettings = getRuntimeSettingsOfSurvey(this.getSurvey());
       for (let i = 0; i < questions.length; i ++) {
-        if (!Helpers.checkIfValuesEqual(questions[i].value, value, { ignoreOrder: false, settings: runtimeSettings })) {
+        if (!isDataValueEqual(questions[i].value, value)) {
           this.runSettingValue((): void => questions[i].updateValueFromSurvey(value));
         }
       }
@@ -5233,7 +5234,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   protected isValueChanged(name: string, newValue: any): boolean {
     const oldItemData = this.data.getItemData(this);
     const oldValue = !!oldItemData ? oldItemData[name] : undefined;
-    return DataSourceRecordList.isValueChanged(newValue, oldValue);
+    return !isDataValueEqual(newValue, oldValue);
   }
 
   // The 0-based number the respondent sees for this object's record (getRecordNumberOf).
@@ -5280,10 +5281,6 @@ class RecordValueItem extends QuestionRecordItem {
     return this.record || {};
   }
   public setValue(name: string, newValue: any): void { }
-  public getComment(name: string): string {
-    const res = this.getAllValues()[Helpers.getCommentKey(name)];
-    return !!res ? res : "";
-  }
   public setComment(name: string, newValue: string, locNotification: boolean): void { }
   public get questions(): Array<Question> {
     return [];

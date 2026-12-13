@@ -1475,10 +1475,11 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
       this.value = val;
     }
   }
+  // The rebuild from the content panel reads a question's comment before the value holds it.
   getComment(name: string): string {
     const q = <Question>this.getQuestionByName(name);
     if (!!q) return q.comment;
-    const val = this.value;
+    const val = this.data?.getValue(this.getValueName());
     return !!val && val[Helpers.getCommentKey(name)] || "";
   }
   private runPanelTriggers(name: string, value: any): void {

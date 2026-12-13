@@ -1,5 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach } from "vitest";
 import { DataSourceRecordList } from "../../src/data-source/data-source-record-list";
+import { isDataValueEqual } from "../../src/data/data-compare";
 import { ArrayDataSource, LocalDataSource } from "../../src/data-source/data-sources";
 import { FunctionFactory } from "../../src/functionsfactory";
 import {
@@ -340,11 +341,18 @@ describe("DataSourceRecordList: values", () => {
     expect(list.setRecord(0, { a: 1, c: 3 })).toBe(false);
     expect(list.setRecord(7, { a: 1 })).toBe(false);
   });
-  test("isValueChanged is the comparison the questions use", () => {
-    expect(DataSourceRecordList.isValueChanged("a", "A")).toBe(true);
-    expect(DataSourceRecordList.isValueChanged("a", "a")).toBe(false);
-    expect(DataSourceRecordList.isValueChanged(undefined, "")).toBe(false);
-    expect(DataSourceRecordList.isValueChanged(0, undefined)).toBe(true);
+  test("the list compares records with the survey's compare", () => {
+    expect(isDataValueEqual("a", "A")).toBe(false);
+    expect(isDataValueEqual("a", "a")).toBe(true);
+    expect(isDataValueEqual(undefined, "")).toBe(true);
+    expect(isDataValueEqual(0, undefined)).toBe(false);
+    expect(isDataValueEqual("5", 5)).toBe(false);
+    const list = new DataSourceRecordList(ArrayDataSource.fromArray([{ n: 5, s: "a" }]));
+    list.load();
+    expect(list.setValue(0, "n", "5"), "a type-only change is written").toBe(true);
+    expect(list.setValue(0, "s", "A"), "a case-only change is written").toBe(true);
+    expect(list.setValue(0, "s", "A"), "the same value is not").toBe(false);
+    expect(list.setRecord(0, { n: 5, s: "A" }), "a record with a type-only change").toBe(true);
   });
 });
 

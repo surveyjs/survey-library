@@ -145,10 +145,6 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
   public get questions(): Array<Question> {
     return this.panel.questions;
   }
-  public getComment(name: string): string {
-    var result = this.getValue(Helpers.getCommentKey(name));
-    return result ? result : "";
-  }
   protected updateQuestionFromRecord(question: Question, record: any): void {
     super.updateQuestionFromRecord(question, record);
     question.initDataUI();

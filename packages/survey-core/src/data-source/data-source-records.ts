@@ -1,26 +1,22 @@
 import { Helpers } from "../helpers";
+import { isDataValueEqual } from "../data/data-compare";
 import { IDataSourceReadResult } from "./data-source-interfaces";
 
 /* The record utilities of the data layer, also used by the questions: how two records compare, how an
    answer of a source is read, and when a record is empty. They hold no state and know no list,
    channel or question. */
 
-/* The one comparison of the records: case-sensitive, strings not trimmed. It decides that a record
-   changed (DataSourceRecordList.isValueChanged) and which of its fields did (getChangedFields), so a
-   record never changes with no field listed. */
-export function isRecordValueChanged(newValue: any, oldValue: any): boolean {
-  return !Helpers.checkIfValuesEqual(newValue, oldValue, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
-}
+// The survey's compare (isDataValueEqual) decides which fields of a record changed.
 export function getChangedFields(oldRecord: any, newRecord: any): Array<string> {
   const res: Array<string> = [];
   const add = (key: string): void => {
     if (res.indexOf(key) < 0) res.push(key);
   };
   for (const key in oldRecord || {}) {
-    if (isRecordValueChanged((newRecord || {})[key], (oldRecord || {})[key])) add(key);
+    if (!isDataValueEqual((newRecord || {})[key], (oldRecord || {})[key])) add(key);
   }
   for (const key in newRecord || {}) {
-    if (isRecordValueChanged((newRecord || {})[key], (oldRecord || {})[key])) add(key);
+    if (!isDataValueEqual((newRecord || {})[key], (oldRecord || {})[key])) add(key);
   }
   return res;
 }

@@ -70,9 +70,9 @@ const pins: { [name in ContainerName]: IPushPins } = {
   },
   matrixDetail: {
     ...matrixPins,
-    // The defaults are shown and not written; no comment reaches its question, with a value or without.
-    buildWithout: { stored: W, shown: { t: "x", ...statics, ...computed }, events: 0 },
-    buildWith: { stored: V, shown: { t: "x", c: "a", s: "other", o: "zz", ...statics, ...computed }, events: 0 }
+    // The defaults are shown and not written; a stored comment reaches its question, with a value or without.
+    buildWithout: { stored: W, shown: { ...W, ...statics, ...computed }, events: 0 },
+    buildWith: { stored: V, shown: { ...V, ...statics, ...computed }, events: 0 }
   },
   composite: {
     // o keeps "zz" and shows no comment.

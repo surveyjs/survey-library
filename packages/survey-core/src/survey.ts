@@ -119,6 +119,7 @@ import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defa
 import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
+import { isDataValueEqual } from "./data/data-compare";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
@@ -8507,9 +8508,10 @@ export class SurveyModel extends SurveyElementCore
       newValue = this.questionOnValueChanging(name, newQuestionValue);
     }
     if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue)) return;
+    // Compared only: the stored value is read without the copy getValue makes.
     if (
       !this.editingObj &&
-      this.isValueEqual(name, newValue) &&
+      isDataValueEqual(newValue, !name ? null : this.getDataValueCore(this.valuesHash, name)) &&
       this.isTwoValueEquals(newValue, newQuestionValue) &&
       !this.isKeptEmptyValueRemoved(name, newValue)
     )
@@ -8580,7 +8582,7 @@ export class SurveyModel extends SurveyElementCore
   private isEmptyValueKeptOnSetValue(val: any): boolean {
     return val !== undefined && !this.deletingEmptyValuesScope.isActive && !!this.runtimeSettings.keepEmptyValues;
   }
-  // An empty value the key kept equals undefined and null (isValueEqual), yet a system clear removes it.
+  // An empty value the key kept equals undefined and null (isDataValueEqual), yet a system clear removes it.
   private isKeptEmptyValueRemoved(name: string, newValue: any): boolean {
     if (!name || !this.runtimeSettings.keepEmptyValues) return false;
     return this.getDataValueCore(this.valuesHash, name) !== undefined && this.isValueEmpyOnSetValue(name, newValue);
@@ -8637,14 +8639,6 @@ export class SurveyModel extends SurveyElementCore
       }
       delete this.pendingValueNotifications[name];
     }
-  }
-  private isValueEqual(name: string, newValue: any): boolean {
-    if (newValue === "" || newValue === undefined) newValue = null;
-    // Compared only: the stored value is read without the copy getValue makes.
-    var oldValue = !name ? null : this.getDataValueCore(this.valuesHash, name);
-    if (oldValue === "" || oldValue === undefined) oldValue = null;
-    if (newValue === null || oldValue === null) return newValue === oldValue;
-    return this.isTwoValueEquals(newValue, oldValue);
   }
   protected doOnPageAdded(page: PageModel): void {
     page.setSurveyImpl(this);

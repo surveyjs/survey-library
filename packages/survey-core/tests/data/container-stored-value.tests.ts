@@ -106,12 +106,11 @@ describe("the container's value read through its owner (paneldynamic.value, row.
     c.setValue(value);
     return c.ownerValue();
   });
-  // A detail panel opened from a stored record gives its question no comment, even next to a value.
   pinEach("a comment next to a value, set before the container is built, read once its questions are", table({ c: "a", "c-Comment": "note", raw: 1 }, {
     matrixCell: { c: "a", "c-Comment": "note" },
-    matrixDetail: { c: "a" },
+    matrixDetail: { c: "a", "c-Comment": "note" },
     fixedCell: { c: "a", "c-Comment": "note" },
-    fixedDetail: { c: "a" },
+    fixedDetail: { c: "a", "c-Comment": "note" },
     composite: { c: "a", "c-Comment": "note" }
   }), c => {
     c.setValue({ c: "a", "c-Comment": "note", raw: 1 });

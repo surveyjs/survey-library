@@ -1,6 +1,6 @@
 import { Scope } from "../utils/scope";
 import { IDataSourceRecordListChange, IDataSource } from "./data-source-interfaces";
-import { isRecordValueChanged } from "./data-source-records";
+import { isDataValueEqual } from "../data/data-compare";
 import { isLocalSource } from "./data-sources";
 
 // What the write transaction reads from DataSourceRecordList. Every member answers from the list's state
@@ -126,7 +126,7 @@ export class DataSourceWriteScope {
     // A source that hands out a copy on every read (SurveyValueDataSource) is compared by content.
     if (!Array.isArray(stored) || stored.length !== records.length) return false;
     for (let i = 0; i < records.length; i++) {
-      if (stored[i] !== records[i] && isRecordValueChanged(stored[i], records[i])) return false;
+      if (stored[i] !== records[i] && !isDataValueEqual(stored[i], records[i])) return false;
     }
     return true;
   }

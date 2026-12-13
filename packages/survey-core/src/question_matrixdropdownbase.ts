@@ -36,6 +36,7 @@ import { IDataSourceField } from "./data-source/data-source-interfaces";
 import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
 import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
+import { isDataValueEqual } from "./data/data-compare";
 import type { QuestionExpressionModel } from "./question_expression";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
@@ -408,7 +409,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     let comment = !!record ? record[Helpers.getCommentKey(question.getValueName())] : "";
     if (comment == undefined) comment = "";
     question.updateValueFromSurvey(val);
-    if (!!comment || this.isTwoValueEquals(oldComment, question.comment)) {
+    if (!!comment || isDataValueEqual(oldComment, question.comment)) {
       question.updateCommentFromSurvey(comment);
     }
     question.onSurveyValueChanged(val);
@@ -422,36 +423,26 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     for (var i = 0; i < this.cells.length; i++) {
       var question = this.cells[i].question;
       if (!question) continue;
-      var valueName = question.getValueName();
-      cellValueNames[valueName] = true;
-      if (!question.isEmpty()) {
-        result[valueName] = isFiltered ? question.getFilteredValue() : question.value;
-      }
-      if (
-        !!question.comment &&
-        !!this.getSurvey() &&
-        this.getSurvey().storeOthersAsComment
-      ) {
-        result[Helpers.getCommentKey(valueName)] = question.comment;
-      }
+      cellValueNames[question.getValueName()] = true;
+      this.addQuestionValue(result, question, isFiltered);
     }
     var detailQuestions = !!this.detailPanel ? this.detailPanel.questions : [];
     for (var i = 0; i < detailQuestions.length; i++) {
-      var question = detailQuestions[i];
-      var valueName = question.getValueName();
-      if (cellValueNames[valueName]) continue;
-      if (!question.isEmpty()) {
-        result[valueName] = isFiltered ? question.getFilteredValue() : question.value;
-      }
-      if (
-        !!question.comment &&
-        !!this.getSurvey() &&
-        this.getSurvey().storeOthersAsComment
-      ) {
-        result[Helpers.getCommentKey(valueName)] = question.comment;
-      }
+      if (cellValueNames[detailQuestions[i].getValueName()]) continue;
+      this.addQuestionValue(result, detailQuestions[i], isFiltered);
     }
     return result;
+  }
+  // The comment is the one the question writes into its data: a select's other text kept in its value is not.
+  private addQuestionValue(result: any, question: Question, isFiltered: boolean): void {
+    const valueName = question.getValueName();
+    if (!question.isEmpty()) {
+      result[valueName] = isFiltered ? question.getFilteredValue() : question.value;
+    }
+    const comment = question.getPropertyValue("comment");
+    if (!!comment) {
+      result[Helpers.getCommentKey(valueName)] = comment;
+    }
   }
   public get locText(): LocalizableString {
     return null;
@@ -611,10 +602,6 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       return valuesHash[key];
     }
   }
-  public getComment(name: string): string {
-    var question = this.getQuestionByName(name);
-    return !!question ? question.comment : "";
-  }
   /* The owner receives the whole proposed row, after the cell-changing callback had its say and,
      when the matrix validates on value changing, after the cell passed. */
   protected prepareRecordWrite(name: string, newValue: any, isComment: boolean): IRecordItemWrite {
@@ -653,7 +640,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
        holds already: written back, it would replace the question's own empty value - a dynamic
        panel's empty records - with nothing. */
     const isEmptyAlready = !isComment && question.isEmpty() && Helpers.isValueEmpty(changingValue);
-    if (!isEmptyAlready && !this.isTwoValueEquals(changingValue, question.value)) {
+    if (!isEmptyAlready && !isDataValueEqual(changingValue, question.value)) {
       this.runSettingValue((): void => {
         if (isComment) {
           question.comment = changingValue;
@@ -778,7 +765,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       if (question) {
         var qVal = question.value;
         question.clearIncorrectValues();
-        if (!this.isTwoValueEquals(qVal, question.value)) {
+        if (!isDataValueEqual(qVal, question.value)) {
           this.setValue(key, question.value);
         }
       } else {
@@ -929,9 +916,6 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
         this.assignQuestionFromRecord(cell.question, value, true);
       }
     });
-  }
-  protected isTwoValueEquals(val1: any, val2: any): boolean {
-    return Helpers.checkIfValuesEqual(val1, val2, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
   }
   // A row that edits a survey element reads the element's property, not the record.
   protected getRecordFieldValue(record: any, name: string): any {
@@ -3327,12 +3311,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     questions.forEach(q => {
       delete rowValue[q.getValueName()];
     });
-    if (newRowValue) {
-      newRowValue = JSON.parse(JSON.stringify(newRowValue));
-      for (var key in newRowValue) {
-        if (!this.isValueEmpty(newRowValue[key])) {
-          rowValue[key] = newRowValue[key];
-        }
+    for (var key in newRowValue) {
+      if (!this.isValueEmpty(newRowValue[key])) {
+        rowValue[key] = Helpers.getUnbindValue(newRowValue[key]);
       }
     }
   }

@@ -23,27 +23,6 @@ import { classesToSelector } from "./utils/dom-utils";
 import { doKey2ClickBlur, doKey2ClickUp } from "./utils/key2click";
 import { Scope, ValueScope } from "./utils/scope";
 
-// The popup list draws the question's rendered choices, the same array a radio or checkbox
-// group draws. A drag reorders that array, so these rows move with it. A filter or a lazy
-// page keeps the list's own item set.
-export function getQuestionChoiceActions(list: ListModel<ItemValue>, getQuestionChoices: () => Array<ItemValue>, fallback: () => Array<ItemValue>): Array<ItemValue> {
-  if (!getQuestionChoices || list.filterString || list.disableSearch) return fallback();
-  const choices = getQuestionChoices();
-  if (!choices) return fallback();
-  return choices.filter(item => item.visible !== false);
-}
-
-class DropdownChoiceListModel extends ListModel<ItemValue> {
-  private getQuestionChoices: () => Array<ItemValue>;
-  // Set after super(): the base constructor reads the rows before this field exists.
-  public setQuestionChoices(getQuestionChoices: () => Array<ItemValue>): void {
-    this.getQuestionChoices = getQuestionChoices;
-  }
-  protected getRenderedActions(): Array<ItemValue> {
-    return getQuestionChoiceActions(this, this.getQuestionChoices, () => super.getRenderedActions());
-  }
-}
-
 export class DropdownListModel extends Base {
   readonly minPageSize = 25;
   readonly loadingItemHeight = 40;
@@ -327,8 +306,9 @@ export class DropdownListModel extends Base {
     this.resetKeyboardPreviewState();
   }
 
-  // Same rows a radio or checkbox group renders. A custom choice the respondent is typing
-  // is not one of them, so it stays at the end of the list.
+  // Same rows a radio or checkbox group renders. The popup list draws this array, so a drag
+  // that reorders it moves those rows too. A custom choice the respondent is typing is not
+  // one of them, so it stays at the end of the list.
   protected getRenderedQuestionChoices(): Array<ItemValue> {
     const choices = (this.question as QuestionSelectBase).renderedChoices;
     if (this.allowCustomChoices && this.customItemValue.visible && choices.indexOf(this.customItemValue) < 0) {
@@ -369,8 +349,8 @@ export class DropdownListModel extends Base {
       locOwner: this.question,
       elementId: this.listElementId
     };
-    const res = new DropdownChoiceListModel(listOptions);
-    res.setQuestionChoices(() => this.getRenderedQuestionChoices());
+    const res = new ListModel<ItemValue>(listOptions);
+    res.renderedActionsCallback = () => this.getRenderedQuestionChoices();
     this.setOnTextSearchCallbackForListModel(res);
     res.renderElements = false;
     res.forceShowFilter = this.question.choicesLazyLoadEnabled || this.question.allowCustomChoices;

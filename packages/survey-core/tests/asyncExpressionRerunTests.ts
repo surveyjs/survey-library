@@ -293,4 +293,72 @@ describe("An async expression and a value changed while its function runs, Bug#1
     lookup.resolveAll();
     expect(lookup.calls).toEqual(["a"]);
   });
+  test("A calculated value whose expression changes while its function runs gets the result of the new expression", () => {
+    const lookupA = new AsyncLookup("lookupA12548");
+    const lookupB = new AsyncLookup("lookupB12548", { getResult: param => "B for " + param });
+    const { survey, values } = createSurvey({
+      calculatedValues: [{ name: "calc", expression: "lookupA12548({id})" }],
+      elements: [{ type: "text", name: "id" }]
+    });
+    lookupA.resolveAll();
+    lookupA.clearCalls();
+    values.splice(0);
+
+    survey.setValue("id", "a");
+    survey.calculatedValues[0].expression = "lookupB12548({id})";
+    expect(lookupB.calls, "the new expression waits for the running call").toEqual([]);
+    lookupA.resolveNext();
+    expect(lookupB.calls, "the running call returned: the new expression runs").toEqual(["a"]);
+    lookupB.resolveAll();
+    expect(survey.getVariable("calc")).toBe("B for a");
+    expect(values, "the result of the old expression is never applied").toEqual(["calc=B for a"]);
+    expect(survey.getRunningAsyncOperations()).toEqual([]);
+  });
+  test("An expression that reads no value does not run again while its function runs", () => {
+    const lookup = new AsyncLookup("lookup12548", { useCache: false });
+    const { survey } = createSurvey({
+      elements: [{ type: "text", name: "other" }, { type: "expression", name: "expr", expression: "lookup12548('x')" }]
+    });
+    expect(lookup.calls, "the expression runs at load").toEqual(["x"]);
+    // A full pass: no changed keys tell that the expression may be skipped
+    survey.data = { other: 1 };
+    lookup.resolveAll();
+    expect(lookup.calls).toEqual(["x"]);
+    expect(survey.getValue("expr")).toBe("result for x");
+  });
+  test("A setValueExpression whose values did not change does not run again while its function runs", () => {
+    const lookup = new AsyncLookup("lookup12548", { useCache: false });
+    const { survey } = createSurvey({
+      elements: [
+        { type: "text", name: "id" }, { type: "text", name: "other" },
+        { type: "text", name: "q", setValueExpression: "lookup12548({id})" }
+      ]
+    });
+    lookup.resolveAll();
+    lookup.clearCalls();
+
+    survey.setValue("id", "a");
+    survey.setValue("other", "x");
+    lookup.resolveAll();
+    expect(lookup.calls, "the trigger keys of the second change hold 'other' only").toEqual(["a"]);
+    expect(survey.getValue("q")).toBe("result for a");
+  });
+  test("defaultValueExpression: a clear while its function runs gets the default for the cleared values", () => {
+    const lookup = new AsyncLookup("lookup12548");
+    const { survey, values } = createSurvey({
+      elements: [{ type: "text", name: "id" }, { type: "text", name: "q", defaultValueExpression: "lookup12548({id})" }]
+    });
+    lookup.resolveAll();
+    expect(survey.getValue("q")).toBe("result for undefined");
+    lookup.clearCalls();
+    values.splice(0);
+
+    survey.setValue("id", "a");
+    expect(lookup.calls).toEqual(["a"]);
+    survey.clear();
+    lookup.resolveAll();
+    expect(survey.getValue("id")).toBeUndefined();
+    expect(survey.getValue("q"), "the default for the cleared 'id'").toBe("result for undefined");
+    expect(values, "the result for 'a' is never applied").not.toContain("q=result for a");
+  });
 });

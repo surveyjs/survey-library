@@ -25,7 +25,7 @@ export interface IQueryOptions {
   // each key falls back to settings.comparator, read at the call
   comparator?: { caseSensitive?: boolean, trimStrings?: boolean };
 }
-// The read request of a paging data source (IDynamicDataReadRequest), where filter may also be a tree:
+// The read request of a paging data source (IDataSourceReadRequest), where filter may also be a tree:
 // a server that receives the tree from a client must not trust it, so it is checked as the schema describes it.
 export interface IQueryRequest {
   skip?: number;

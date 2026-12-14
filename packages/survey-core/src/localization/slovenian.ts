@@ -275,6 +275,8 @@ export var slovenianStrings = {
   modalCancelButtonText: "Prekliči",
   // "Apply"
   modalApplyButtonText: "Uporabi",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zapri",
   // "Type to search..."
   filterStringPlaceholder: "Vnesite za iskanje...",
   // "No data to display"

@@ -5,7 +5,7 @@ import { Serializer } from "../jsonobject";
 import { Helpers, normalizeTextForSearch } from "../helpers";
 import { ItemValue } from "../itemvalue";
 import { Action } from "../actions/action";
-import { IDynamicDataFilterField, getFilterFieldTitle } from "../dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField, getFilterFieldTitle } from "../data-source/data-source-filter-fields";
 import { getFilterValueText } from "./filter-expression";
 import { IFilterCondition } from "../interfaces/ui-interfaces";
 import { getLocaleString } from "../surveyStrings";
@@ -29,7 +29,7 @@ import "../question_tagbox";
 // editor holds no filter logic of its own: operators, value editors and the conditions the fields
 // start with all come from the control. QuestionFilterModel satisfies it as it is.
 export interface IFilterConditionsEditorOwner {
-  getFieldByName(name: string): IDynamicDataFilterField;
+  getFieldByName(name: string): IDataSourceFilterField;
   getFieldCondition(name: string): IFilterCondition;
   getFieldOperators(name: string): Array<string>;
   getFieldEditorKind(name: string): FilterFieldEditorKind;
@@ -375,7 +375,7 @@ export class FilterConditionsEditor {
   // the editor does not use the field kinds, for a "condition" field, and for a condition the kind's
   // list cannot show (noneof over a "multi" field, greater over a boolean) - shown as it is instead
   // of hidden.
-  private getListKind(name: string, field: IDynamicDataFilterField, condition: IFilterCondition): FilterFieldEditorKind {
+  private getListKind(name: string, field: IDataSourceFilterField, condition: IFilterCondition): FilterFieldEditorKind {
     if (!this.options.useFieldKinds) return undefined;
     const kind = this.owner.getFieldEditorKind(name);
     if (!kind || kind === "condition") return undefined;
@@ -385,7 +385,7 @@ export class FilterConditionsEditor {
   // A field the author allowed a single operator has nothing to pick, so its operator dropdown is
   // hidden - it still holds the operator - and the value editor is all there is. With useFieldKinds
   // (the Filters dialog) the two stand in one row.
-  private createConditionQuestions(index: number, name: string, field: IDynamicDataFilterField, condition: IFilterCondition): void {
+  private createConditionQuestions(index: number, name: string, field: IDataSourceFilterField, condition: IFilterCondition): void {
     const locale = this.owner.getLocale();
     const operators = this.owner.getFieldOperators(name).map((op: string): any =>
       ({ value: op, text: getConditionOperatorTitle(op, locale) }));
@@ -407,7 +407,7 @@ export class FilterConditionsEditor {
   // list or one that takes typed values, two checkboxes for a boolean, a dropdown for a single pick. A
   // value of the condition that is none of the field's (typed in, or written by hand into a preset) is
   // listed after them and checked: the filter holds nothing the editor hides.
-  private createListQuestion(index: number, field: IDynamicDataFilterField, kind: FilterFieldEditorKind, condition: IFilterCondition): void {
+  private createListQuestion(index: number, field: IDataSourceFilterField, kind: FilterFieldEditorKind, condition: IFilterCondition): void {
     const items = getFilterFieldListItems(field, this.owner.getLocale());
     const selection = getFilterFieldSelection(field, kind, condition) || [];
     const extras = selection.filter((value: any): boolean =>

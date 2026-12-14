@@ -16,6 +16,8 @@ Assign the name of the question you want to filter to the [`targetQuestion`](#ta
 - [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model)
 - [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model)
 
+Available since: v3.3.0
+
 ## Inheritance
 
 [`Base`](https://surveyjs.io/form-library/documentation/api-reference/base.md) &rarr; [`SurveyElementCore`](https://surveyjs.io/form-library/documentation/api-reference/surveyelementcore.md) &rarr; [`SurveyElement`](https://surveyjs.io/form-library/documentation/api-reference/surveyelement.md) &rarr; [`Question`](https://surveyjs.io/form-library/documentation/api-reference/question.md) &rarr; [`QuestionNonValue`](https://surveyjs.io/form-library/documentation/api-reference/questionnonvalue.md) &rarr; `QuestionFilterModel`
@@ -30,6 +32,8 @@ Specifies whether users can create [filter presets](#presets) or save the curren
 
 Default value: `false`
 
+Available since: v3.3.0
+
 ### `allowDeletePresets`
 
 **Type**: `boolean`
@@ -40,6 +44,8 @@ Default value: `false`
 
 To override this setting for an individual preset, set its [`allowDelete`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowDelete) property.
 
+Available since: v3.3.0
+
 ### `allowEditPresets`
 
 **Type**: `boolean`
@@ -49,6 +55,8 @@ Specifies whether users can edit survey-defined [filter presets](#presets). Appl
 Default value: `false`
 
 To override this setting for an individual preset, set its [`allowEdit`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowEdit) property.
+
+Available since: v3.3.0
 
 ### `combinedExpression`
 
@@ -62,6 +70,8 @@ The target question can have its own [`filterExpression`](https://surveyjs.io/fo
 
 For a standalone Filter control, use `combinedExpression` to filter records in your application.
 
+Available since: v3.3.0
+
 ### `defaultPreset`
 
 **Type**: `string`
@@ -69,6 +79,8 @@ For a standalone Filter control, use `combinedExpression` to filter records in y
 The [name](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#name) of the filter preset from [`presets`](#presets) that the Filter control applies at startup.
 
 Default value: `""` (no default preset)
+
+Available since: v3.3.0
 
 **Related APIs:** [`selectedPreset`](#selectedPreset), [`applyPreset`](#applyPreset)
 
@@ -82,6 +94,8 @@ When [`targetQuestion`](#targetQuestion) is set, its visible fields are used by 
 
 For a standalone Filter control, use this array to define the available fields from scratch.
 
+Available since: v3.3.0
+
 ### `filterExpression`
 
 **Type**: `string`
@@ -90,11 +104,15 @@ The expression supplied by the [selected preset](#selectedPreset), by conditions
 
 The Filter control includes this expression in [`combinedExpression`](#combinedExpression). Returns an empty string (`""`) when no filter expression is active.
 
+Available since: v3.3.0
+
 ### `presets`
 
 **Type**: `FilterPreset[]`
 
 An array of [filter preset objects](https://surveyjs.io/form-library/documentation/api-reference/filterpreset). Users can select a preset to apply its saved filter.
+
+Available since: v3.3.0
 
 **Related APIs:** [`defaultPreset`](#defaultPreset), [`showPresets`](#showPresets)
 
@@ -105,6 +123,8 @@ An array of [filter preset objects](https://surveyjs.io/form-library/documentati
 The expression generated from the current [search text](#searchString) and the [`searchFields`](#searchFields) configuration.
 
 Returns an empty string (`""`) when the search text is blank or there are no fields to search.
+
+Available since: v3.3.0
 
 **Related APIs:** [`combinedExpression`](#combinedExpression)
 
@@ -118,6 +138,8 @@ Specify each field by name, value name, or dotted path, as in `["name", "address
 
 Default value: `undefined` (searches all available filter fields)
 
+Available since: v3.3.0
+
 ### `searchPlaceholder`
 
 **Type**: `string`
@@ -125,6 +147,8 @@ Default value: `undefined` (searches all available filter fields)
 The localizable placeholder text displayed when the [search bar](#showSearchBar) is empty.
 
 By default, the placeholder lists the titles of the [fields to search](#searchFields) (for example, `"Search by Name or City"`). If there are no fields to search, the English placeholder is `"Type to search..."`.
+
+Available since: v3.3.0
 
 ### `searchString`
 
@@ -134,6 +158,8 @@ The current search text used to generate [`searchExpression`](#searchExpression)
 
 Default value: `""`
 
+Available since: v3.3.0
+
 ### `selectedPreset`
 
 **Type**: `string`
@@ -141,6 +167,8 @@ Default value: `""`
 The [name](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#name) of the currently selected preset.
 
 Returns an empty string (`""`) when no preset is selected.
+
+Available since: v3.3.0
 
 **Related APIs:** [`defaultPreset`](#defaultPreset), [`applyPreset`](#applyPreset)
 
@@ -154,6 +182,8 @@ Default value: `true`
 
 To hide a field from the dialog and [quick filters](#showQuickFilters), specify a [`fields`](#fields) array that omits it.
 
+Available since: v3.3.0
+
 ### `showPresets`
 
 **Type**: `boolean`
@@ -163,6 +193,8 @@ Specifies whether users can see and apply [filter presets](#presets) in the Filt
 Default value: `true`
 
 When this property is disabled, the [`defaultPreset`](#defaultPreset) still applies at startup.
+
+Available since: v3.3.0
 
 ### `showQuickFilters`
 
@@ -176,6 +208,8 @@ Quick filters include all available fields by default. To hide a field's chip, s
 
 Fields hidden from quick filters remain available in the dialog opened by the [All Filters button](#showAllFiltersButton).
 
+Available since: v3.3.0
+
 ### `showSearchBar`
 
 **Type**: `boolean`
@@ -185,6 +219,8 @@ Specifies whether the Filter control displays a search bar for finding records.
 Default value: `true`
 
 Specify the [`searchFields`](#searchFields) array to choose the fields to search.
+
+Available since: v3.3.0
 
 **Related APIs:** [`searchPlaceholder`](#searchPlaceholder)
 
@@ -204,6 +240,8 @@ By default, the Filter control builds its field list from the target question's 
 
 For a standalone Filter control, leave this property empty, define the `fields` array, and apply the control's [`combinedExpression`](#combinedExpression) in your application.
 
+Available since: v3.3.0
+
 ## Methods
 
 ### `addPreset()`
@@ -211,6 +249,8 @@ For a standalone Filter control, leave this property empty, define the `fields` 
 **Return value:** `FilterPreset` &ndash; The new [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the preset could not be added.
 
 Adds a user-created preset to [`presets`](#presets) at runtime. Use [`applyPreset()`](#applyPreset) to select and apply it.
+
+Available since: v3.3.0
 
 **Parameters:**
 
@@ -226,6 +266,8 @@ Applies a filter expression at runtime.
 
 Applying a valid expression clears the current [preset selection](#selectedPreset) and updates [`filterExpression`](#filterExpression). Expressions with invalid syntax are ignored.
 
+Available since: v3.3.0
+
 **Parameters:**
 
 | Name | Type | Description |
@@ -237,6 +279,8 @@ Applying a valid expression clears the current [preset selection](#selectedPrese
 ### `applyPreset()`
 
 Selects a preset at runtime and applies its expression as [`filterExpression`](#filterExpression).
+
+Available since: v3.3.0
 
 **Parameters:**
 
@@ -250,11 +294,15 @@ Clears [`filterExpression`](#filterExpression) and the current [preset selection
 
 To clear the search as well, set [`searchString`](#searchString) to `""`.
 
+Available since: v3.3.0
+
 **Related APIs:** [`applyFilter`](#applyFilter)
 
 ### `deletePreset()`
 
 Removes a preset from [`presets`](#presets) at runtime. Deleting the selected preset clears the [preset selection](#selectedPreset) and [`filterExpression`](#filterExpression).
+
+Available since: v3.3.0
 
 **Parameters:**
 
@@ -269,6 +317,8 @@ Removes a preset from [`presets`](#presets) at runtime. Deleting the selected pr
 **Return value:** `FilterPreset` &ndash; The matching [`FilterPreset`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset) or `undefined` if the name is empty or unknown.
 
 Returns a filter preset from the [`presets`](#presets) array.
+
+Available since: v3.3.0
 
 **Parameters:**
 
@@ -285,6 +335,8 @@ Returns a filter preset from the [`presets`](#presets) array.
 Updates an existing preset at runtime.
 
 If the preset is selected, the Filter control applies its updated expression immediately.
+
+Available since: v3.3.0
 
 **Parameters:**
 

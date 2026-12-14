@@ -32,10 +32,10 @@ import {
   QuestionRecordsSingleInputBehavior, IRecordRemoval, IRecordCleanupObject, removeRecordCleanupSkipped, getRecordViewProperties, isSortAllowed,
   addRecordGetter, isVisibleInTemplate
 } from "./question_records";
-import { IDynamicDataField } from "./dynamic-data/dynamic-data-interfaces";
-import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDynamicDataFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./dynamic-data/dynamic-data-filter-fields";
-import { LocalDynamicDataSource, RowsDynamicDataSource } from "./dynamic-data/dynamic-data-sources";
-import { createIndexes, isRecordEmpty } from "./dynamic-data/dynamic-data-records";
+import { IDataSourceField } from "./data-source/data-source-interfaces";
+import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
+import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
+import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
 import type { QuestionExpressionModel } from "./question_expression";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
@@ -62,6 +62,8 @@ export interface IMatrixDropdownData extends IObjectValueContext, ILocalizableOw
   hasDetailPanel(row: MatrixDropdownRowModelBase): boolean;
   getIsDetailPanelShowing(row: MatrixDropdownRowModelBase): boolean;
   setIsDetailPanelShowing(row: MatrixDropdownRowModelBase, val: boolean): void;
+  // The first show of a row's detail panel: its writes go to the survey as one (runFirstRenderInOneWrite).
+  runDetailPanelFirstShow(func: () => void): void;
   createRowDetailPanel(row: MatrixDropdownRowModelBase): PanelModel;
   validateCell(
     row: MatrixDropdownRowModelBase,
@@ -242,7 +244,7 @@ export class MatrixRowGetterContext extends QuestionRecordItemGetterContext {
     if (path.length > 1 && path[0].name.toLocaleLowerCase() === settings.expressionVariables.totalRow.toLocaleLowerCase()) {
       const totalRow = this.row.data.visibleTotalRow;
       if (!!totalRow) {
-        path[0].name = "row";
+        path[0] = Object.assign({}, path[0], { name: "row" });
         return totalRow.getValueGetterContext().getValue(params);
       }
     }
@@ -251,9 +253,13 @@ export class MatrixRowGetterContext extends QuestionRecordItemGetterContext {
   protected get questionName(): string {
     return settings.expressionVariables.matrix;
   }
+  /* The names a value change counts as changed. A row whose name is fixed (isNameFixed) answers {item},
+     {rowName} and {rowValue} with it: they change with the row object only, which runs its conditions when
+     it is built. {rowTitle} follows the row text, which a locale or a text change changes without a key. */
   protected getItemVariableNames(): Array<string> {
     const v = settings.expressionVariables;
-    return [v.rowIndex, v.visibleRowIndex, v.item, v.rowName, v.rowValue, v.rowTitle];
+    const names = [v.rowIndex, v.visibleRowIndex, v.rowTitle];
+    return this.row instanceof MatrixDropdownRowModelBase && this.row.isNameFixed ? names : names.concat([v.item, v.rowName, v.rowValue]);
   }
   protected getRelatedItemNames(): Array<string> {
     return [settings.expressionVariables.totalRow];
@@ -335,6 +341,10 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   public get rowName(): any {
     return null;
   }
+  // The row answers rowName with the same value for as long as it exists (a fixed matrix row).
+  public get isNameFixed(): boolean {
+    return false;
+  }
   public get rowTitle(): any {
     return this.rowName;
   }
@@ -380,16 +390,11 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       super.rebindToRecord(record);
     });
   }
-  /* A question takes its record the way a new row fills it: a cell as buildCells does, by the column
-     name - not by a column's valueName, which an update reads - and a detail panel question as
-     ensureDetailPanel does, without the comment. */
+  /* A question takes its record the way a new row fills it: a cell as buildCells does, by its value
+     name with the comment, and a detail panel question as ensureDetailPanel does, without the comment. */
   protected fillQuestionFromRecord(question: Question, record: any): void {
     const cell = this.getCellByColumnName(question.name);
-    if (!!cell && cell.question === question) {
-      this.assignQuestionFromRecord(question, cell.column.name, record, true);
-    } else {
-      this.assignQuestionFromRecord(question, question.getValueName(), record, false);
-    }
+    this.assignQuestionFromRecord(question, record, !!cell && cell.question === question);
   }
   /* The row notifies each question right after updating it, and it keeps a comment the question
      typed while the record has none, unless the question's comment was the record's. A cell gets a copy
@@ -490,9 +495,17 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   }
   private creatingDetailPanelScope: Scope = new Scope();
   public showDetailPanel() {
-    this.ensureDetailPanel();
-    if (!this.detailPanelValue) return;
-    this.setIsDetailPanelShowing(true);
+    const show = (): void => {
+      this.ensureDetailPanel();
+      if (!this.detailPanelValue) return;
+      this.setIsDetailPanelShowing(true);
+    };
+    // A panel shown before has written its values: showing it again writes nothing.
+    if (!!this.data && !this.detailPanelValue?.wasRendered) {
+      this.data.runDetailPanelFirstShow(show);
+    } else {
+      show();
+    }
   }
   public hideDetailPanel(destroyPanel: boolean = false) {
     this.setIsDetailPanelShowing(false);
@@ -513,7 +526,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       var value = this.getDataRowValue();
       if (!Helpers.isValueEmpty(value)) {
         for (var i = 0; i < questions.length; i++) {
-          this.assignQuestionFromRecord(questions[i], questions[i].getValueName(), value, false);
+          this.assignQuestionFromRecord(questions[i], value, false);
         }
       }
       this.detailPanelValue.setSurveyImpl(this);
@@ -912,7 +925,8 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       for (var i = 0; i < columns.length; i++) {
         var cell = this.createCell(columns[i]);
         this.cells.push(cell);
-        this.assignQuestionFromRecord(cell.question, cell.column.name, value, true);
+        // A cell reads its answer where it writes it: under the column's valueName, else the column name.
+        this.assignQuestionFromRecord(cell.question, value, true);
       }
     });
   }
@@ -1315,10 +1329,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (this.displayMode == "auto") return super.getIsMobile();
     return this.displayMode === "list";
   }
+  // A matrix without a detail panel has no detail elements: reading them would create the panel (detailPanel).
   protected getAllChildren(): Base[] {
     return [
       ...super.getAllChildren(),
-      ...(<any>this.detailElements),
+      ...(!!this.detailPanelValue ? <Array<Base>><any>this.detailPanelValue.elements : []),
       ...this.columns,
       ...this.choices
     ];
@@ -1465,6 +1480,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
    *
    * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
    * @see maxSortLevel
+   * @since 3.3.0
    */
   public get showSortBar(): "auto" | "always" {
     return this.getPropertyValue("showSortBar", "auto");
@@ -1677,8 +1693,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.clearDesignRow();
     if (!this.generatedVisibleRows) return;
     this.renderedTableHost.onRowsDisposed();
-    this.keepDetailPanelPageStates(this.generatedVisibleRows);
-    this.generatedVisibleRows.forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
+    const leftRows = this.generatedVisibleRows.filter((row: MatrixDropdownRowModelBase): boolean => !this.isKeptRow(row));
+    this.keepDetailPanelPageStates(leftRows);
+    leftRows.forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
     this.generatedVisibleRows = null;
   }
   // A row that leaves - replaced by a page move or a new value, removed, cut off - can still be on screen
@@ -2004,13 +2021,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       rows[i].clearIncorrectValues(this.getRowRecordValue(i));
     }
   }
-  protected getRecordTemplateQuestion(key: string): Question {
-    for (let i = 0; i < this.columns.length; i++) {
-      const question = this.columns[i].templateQuestion;
-      if (!!question && question.getValueName() === key) return question;
-    }
-    return <Question>this.getRecordSortTemplate()?.getQuestionByValueName(key) || undefined;
-  }
   // QuestionRecordsModel hook of updateRecordsExpressionFields: the cell questions of the expression columns.
   protected getRecordExpressionQuestions(): Array<QuestionExpressionModel> {
     return this.columns.map((column: MatrixDropdownColumn): Question => column.templateQuestion)
@@ -2057,13 +2067,18 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     }
   }
   protected runItemsCondition(properties: HashTable<any>): void {
+    this.runItemsConditionCore(properties);
+  }
+  /* firstRows (runRowsCondition): the first round walks these rows only; a total they change brings
+     every row into the next round, as a cell may read {totalRow}. */
+  private runItemsConditionCore(properties: HashTable<any>, firstRows?: Array<MatrixDropdownRowModelBase>): void {
     let counter = 0;
     let prevTotalValue;
     let isRowVisiblilityChanged = false;
     this.runConditionsForColumns(properties);
     do {
       prevTotalValue = Helpers.getUnbindValue(this.totalValue);
-      isRowVisiblilityChanged = this.runCellsCondition(properties) || isRowVisiblilityChanged;
+      isRowVisiblilityChanged = this.runCellsCondition(properties, counter === 0 ? firstRows : undefined) || isRowVisiblilityChanged;
       this.runTotalsCondition(properties);
       counter++;
     } while(
@@ -2092,10 +2107,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   private isRunningCellsCondition: boolean;
   // The values the cells compute are not edits (runComputedWrites).
-  protected runCellsCondition(properties: HashTable<any>): boolean {
-    return this.runComputedWrites((): boolean => this.runCellsConditionCore(properties));
+  // onlyRows: these rows instead of all of them (runRowsCondition, never under a view).
+  protected runCellsCondition(properties: HashTable<any>, onlyRows?: Array<MatrixDropdownRowModelBase>): boolean {
+    return this.runComputedWrites((): boolean => this.runCellsConditionCore(properties, onlyRows));
   }
-  private runCellsConditionCore(properties: HashTable<any>): boolean {
+  private runCellsConditionCore(properties: HashTable<any>, onlyRows?: Array<MatrixDropdownRowModelBase>): boolean {
     if (this.isDesignMode) return false;
     /* Under paging the records decide the page (rebuildStalePage): a record that became hidden or
        visible is a row visibility change even when it has no row, so the answers it hides are
@@ -2108,7 +2124,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       // The records decide their visibility under paging (areRecordsDecidingVisibility).
       const isAlwaysVisible = this.areInvisibleElementsShowing || this.areRecordsDecidingVisibility;
       const rowsVisibleIf = this.getRowsVisibleIfForRows();
-      const rows = this.generatedVisibleRows;
+      const rows = onlyRows || this.generatedVisibleRows;
       if (!!rows) {
         for (var i = 0; i < rows.length; i++) {
           const prevVis = rows[i].isVisible;
@@ -2116,6 +2132,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
           if (prevVis !== rows[i].isVisible) {
             isRowVisiblilityChanged = true;
           }
+        }
+        if (!onlyRows) {
+          this.onBuiltItemsWalked();
         }
       }
       if (this.columnState.checkColumnsVisibility()) {
@@ -2345,7 +2364,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {
       const row = this.generatedVisibleRows[i];
       this.setRowVisibleIndex(row, i);
-      this.onMatrixRowCreated(row);
+      if (!this.isKeptRow(row)) {
+        this.onMatrixRowCreated(row);
+      }
     }
     if (this.data) {
       this.runCellsCondition(this.data.getFilteredProperties());
@@ -2462,7 +2483,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (rowIndex >= rows.length) return null;
     return this.unbindRowValue(this.getRowValueByIndexCore(rowIndex));
   }
-  /* The seam for the record storage: matrix dynamic reads the record from its DynamicDataList,
+  /* The seam for the record storage: matrix dynamic reads the record from its DataSourceRecordList,
      matrix dropdown keeps reading the object keyed by rowName. The unbinding and the range checks
      stay in getRowValue, so both paths keep its public contract. */
   protected getRowValueByIndexCore(index: number): any {
@@ -2549,6 +2570,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   // The rows of the records indexes names, in that order: createRow makes one, and it is told its record.
   protected createRowsForRecords<T extends MatrixDropdownRowModelBase>(indexes: Array<number>, createRow: (index: number) => T): Array<T> {
     return indexes.map((index: number): T => {
+      const kept = !!this.keptRows ? <T>this.keptRows.get(index) : undefined;
+      if (!!kept) return kept;
       const row = this.buildRowForRecord(index, (): T => createRow(index));
       this.setBuiltRecordIndex(row, index);
       return row;
@@ -2766,10 +2789,10 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       this.updateProgressInfoByRow(res, this.getListRecordAt(i, {}) || {});
     }
   }
-  // A record is counted by its columns: the value is under the column name.
+  // A record is counted by its columns: the value is under the column's valueName, else the column name.
   protected updateProgressInfoByRow(res: IProgressInfo, rowValue: any): void {
     this.addRecordProgress(res, rowValue, this.columns, (col: MatrixDropdownColumn): Question => col.templateQuestion,
-      (col: MatrixDropdownColumn): string => col.name, (col: MatrixDropdownColumn): boolean => col.isRequired);
+      (col: MatrixDropdownColumn): string => col.sortField, (col: MatrixDropdownColumn): boolean => col.isRequired);
   }
   private getCellQuestions(): Array<Question> {
     const res: Array<Question> = [];
@@ -2788,16 +2811,16 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.updateIsAnswered();
   }
   // The QuestionRecordsModel hooks in matrix terms.
-  protected getFields(): Array<IDynamicDataField> {
-    const questions = new Array<Question>();
+  // The columns first: a key they share with the detail panel is the column's field.
+  protected getRecordTemplateQuestions(): Array<Question> {
+    const res = new Array<Question>();
     this.columns.forEach(column => {
       if (!!column.templateQuestion) {
-        questions.push(column.templateQuestion);
+        res.push(column.templateQuestion);
       }
     });
-    // The columns first: a key they share with the detail panel keeps the column's type.
     const template = this.getRecordSortTemplate();
-    return this.getFieldsOfQuestions(!!template ? questions.concat(template.questions) : questions);
+    return !!template ? res.concat(template.questions) : res;
   }
   // A filterable column is one field, described by the column itself: its title and its opt-out are
   // the column's, not the cell question's. A cell whose value is a record of its own - a composite
@@ -2808,8 +2831,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   // The detail panel's questions follow the columns: their values are in the row record too, and the
   // sort bar offers them (getRecordSortTemplate). A key a column has stays the column's, as in
   // getFields; an expression is no field, as it is no sort field (isDetailExpression).
-  public getFilterFields(): Array<IDynamicDataFilterField> {
-    const res = new Array<IDynamicDataFilterField>();
+  public getFilterFields(): Array<IDataSourceFilterField> {
+    const res = new Array<IDataSourceFilterField>();
     this.columns.forEach((column: MatrixDropdownColumn): void => {
       const field = column.getFilterField();
       if (!!field) {
@@ -2886,12 +2909,14 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   /* The rows define the records, and the base matrix has none: a rows source over no rows, which holds
      no record and has no insert, remove or move. The Multi-Select Matrix returns a rows source over its
      rows, and the Dynamic Matrix an array source. */
-  protected createRecordsSource(): LocalDynamicDataSource {
-    return new RowsDynamicDataSource((): Array<ItemValue> => [], (): any => undefined, (): void => { });
+  protected createRecordsSource(): LocalDataSource {
+    return new RowsDataSource((): Array<ItemValue> => [], (): any => undefined, (): void => { });
   }
   /* A full rebuild: the rows are re-created for the records the view now holds. It costs the
      per-row state - open detail panels, row errors, cell question state, row ids - and fires the
-     row-creation callbacks again. It is the same path a remote page change takes, so there is one.
+     row-creation callbacks again, except for a rebuild for a record shown or hidden: it keeps the rows
+     of the records that stay on the page, with their state (getRowsToKeep), and creates and announces
+     only the others. It is the same path a remote page change takes, so there is one.
      The rows' side of a list change, see QuestionRecordsModel.onDataListChanged. */
   protected rebuildFromDataList(isPageMove: boolean): void {
     if (this.isEditingObjectValue) return;
@@ -2902,8 +2927,13 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     /* One reset, in onRowsChanged, once the new rows exist: a reset before getVisibleRows too would let
        an onRenderedTableResetCallback that reads renderedTable build a table the second reset drops. */
     if (hasRows) {
-      this.clearGeneratedRows();
-      this.getVisibleRows();
+      this.keptRows = this.getRowsToKeep();
+      try {
+        this.clearGeneratedRows();
+        this.getVisibleRows();
+      } finally {
+        this.disposeKeptRowsLeftOut();
+      }
       this.onRowsChanged();
     }
     /* The totals are the totals of the rows that exist, so a view change recalculates them - and a
@@ -2914,6 +2944,43 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       }
       this.runTotalsCondition(this.getDataFilteredProperties());
     }
+  }
+  /* The rows a rebuild for a record shown or hidden keeps (getKeepItemsReason), by the record each one was
+     built for: the rows of the records that stay on the page, as the rows stay without paging. An
+     assignment from outside rebuilds them, as the rows without paging are rebuilt for any count but one
+     more record (onBeforeValueChanged). The rebuild disposes the others, builds rows for the new records
+     only, and announces only those (onMatrixRowCreated). */
+  private keptRows: Map<number, MatrixDropdownRowModelBase>;
+  private getRowsToKeep(): Map<number, MatrixDropdownRowModelBase> {
+    if (this.getKeepItemsReason() !== "visibility" || this.isEditingObjectValue) return undefined;
+    const onPage = new Set<number>(this.getRecordIndexesForRows());
+    const res = new Map<number, MatrixDropdownRowModelBase>();
+    this.generatedVisibleRows.forEach((row: MatrixDropdownRowModelBase): void => {
+      const recordIndex = this.getBuiltRecordIndex(row);
+      if (recordIndex > -1 && onPage.has(recordIndex) && !res.has(recordIndex)) {
+        res.set(recordIndex, row);
+      }
+    });
+    return res.size > 0 ? res : undefined;
+  }
+  private isKeptRow(row: MatrixDropdownRowModelBase): boolean {
+    return !!this.keptRows && this.keptRows.get(this.getBuiltRecordIndex(row)) === row;
+  }
+  // A kept row the rebuild did not take back - it builds no rows under beginUpdate - leaves as a replaced row does (clearGeneratedRows).
+  private disposeKeptRowsLeftOut(): void {
+    const kept = this.keptRows;
+    this.keptRows = undefined;
+    if (!kept) return;
+    const taken = new Set<MatrixDropdownRowModelBase>(this.generatedVisibleRows || []);
+    const left: Array<MatrixDropdownRowModelBase> = [];
+    kept.forEach((row: MatrixDropdownRowModelBase): void => {
+      if (!taken.has(row)) {
+        left.push(row);
+      }
+    });
+    if (left.length === 0) return;
+    this.keepDetailPanelPageStates(left);
+    left.forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
   }
   /* The rows follow a view change by rebinding (rebindItems), for the changes the Dynamic Matrix allows
      it for (getRebindRecordIndexes), the way a row move keeps them (followRecordMove). The rendered table
@@ -3093,6 +3160,16 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     question.setParentQuestion(this);
     question.inMatrixMode = true;
     return question;
+  }
+  protected canRunRowsCondition(): boolean {
+    return !!this.data && !this.isDesignMode;
+  }
+  /* The walk of the rows a count change built, before the store: the new rows' cells, and what follows
+     from them as after a full walk - totals, column visibility, the answers they hide - so the store's
+     handlers read them up to date. */
+  protected runRowsCondition(rows: Array<MatrixDropdownRowModelBase>): void {
+    if (rows.length === 0 || !this.canRunRowsCondition()) return;
+    this.runItemsConditionCore(this.getDataFilteredProperties(), rows);
   }
   protected deleteRowValue(
     newValue: any,
@@ -3363,6 +3440,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       return res;
     }
     return this.getPropertyValue("isRowShowing" + row.id, false);
+  }
+  runDetailPanelFirstShow(func: () => void): void {
+    this.runFirstRenderInOneWrite(func);
   }
   setIsDetailPanelShowing(row: MatrixDropdownRowModelBase, val: boolean): void {
     // A hide is where a row may drop its detail panel (hideDetailPanel(true)): its states are kept first.

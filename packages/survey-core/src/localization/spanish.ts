@@ -275,6 +275,8 @@ export var spanishSurveyStrings = {
   modalCancelButtonText: "Anular",
   // "Apply"
   modalApplyButtonText: "Aplicar",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Cerrar",
   // "Type to search..."
   filterStringPlaceholder: "Escribe para buscar...",
   // [Auto-translated] "No data to display"

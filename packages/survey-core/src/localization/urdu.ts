@@ -275,6 +275,8 @@ export var urduSurveyStrings = {
   modalCancelButtonText: "منسوخ کریں",
   // "Apply"
   modalApplyButtonText: "درخواست دیں",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "بند کریں",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "تلاش کرنے کے لئے ٹائپ کریں...",
   // [Auto-translated] "No data to display"

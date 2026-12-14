@@ -275,6 +275,8 @@ export var danishSurveyStrings = {
   modalCancelButtonText: "Aflyse",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Anvende",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Luk",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Skriv for at søge...",
   // [Auto-translated] "No data to display"

@@ -1,6 +1,6 @@
 # SurveyJS survey JSON: an authoring guide
 
-Generated from survey-core 3.2.9 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
+Generated from survey-core 3.3.1 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
 
 ## Output rules
 
@@ -15,7 +15,7 @@ When you are asked for a survey, reply with **one JSON object and nothing else**
 - Give every question a `name` that is unique in the document; it is the key in the result data.
 - An expression may only reference the `name` of a question that exists in the document.
 
-Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.2.9/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
+Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.3.1/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
 
 ## The shape of a survey
 
@@ -767,7 +767,6 @@ A class that describes the Dynamic Panel question type. Inherits the properties 
 | `templateVisibleIf` | `expression` |  | A Boolean expression that is evaluated against each panel. |
 | `displayMode` | `list, carousel, tab` | `"list"` | Specifies how to display panels. |
 | `newPanelPosition` | `next, last` | `"last"` | Specifies the position of newly added panels. |
-| `panelCount` | `0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10` | `0` | The number of panels in Dynamic Panel. |
 | `panelsState` | `default, collapsed, expanded, firstExpanded` | `"default"` | Specifies whether users can expand and collapse panels. |
 | `progressBarLocation` | `top, bottom, topBottom` | `"top"` | Specifies the alignment of the progress bar relative to the currently displayed panel. |
 | `removePanelButtonLocation` | `bottom, right` | `"bottom"` | Specifies the location of the Remove Panel button relative to panel content. |
@@ -791,6 +790,7 @@ A class that describes the Dynamic Panel question type. Inherits the properties 
 | `nextPanelText` *(loc)* | `string` |  | A caption for the Next button. |
 | `noEntriesText` *(loc)* | `string` |  | A text displayed when Dynamic Panel contains no entries. |
 | `pageSize` | `number` | `0` | Specifies the number of rows or panels per data page. |
+| `panelCount` | `number` | `0` | The number of panels in Dynamic Panel. |
 | `prevPanelText` *(loc)* | `string` |  | A caption for the Previous button. |
 | `questionStartIndex` | `string` |  | Specifies a number or letter used to start numbering of elements inside the dynamic panel. |
 | `removePanelText` *(loc)* | `string` |  | A caption for the Remove Panel button. |
@@ -1465,6 +1465,7 @@ Required: `name`.
 | --- | --- | --- | --- |
 | `name` | `string` |  | Unique. |
 | `expression` | `expression` |  |  |
+| `calculateOnComplete` | `boolean` |  |  |
 | `includeIntoResult` | `boolean` |  |  |
 
 ### `checkboxitem`
@@ -1619,25 +1620,27 @@ An auxiliary class that describes a column in a Multi-Select Matrix or Dynamic M
 
 ### `multipletextitem`
 
-Required: `name`.
+A class that describes an item in a Multiple Textboxes question. Required: `name`.
+
+[API](https://surveyjs.io/form-library/documentation/api-reference/multipletextitemmodel.md)
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | `string` |  | Unique. |
-| `maskSettings` | `masksettings` |  |  |
-| `validators` | `array` of `surveyvalidator` |  |  |
-| `defaultValueExpression` | `expression` |  |  |
-| `maxValueExpression` | `expression` |  |  |
-| `minValueExpression` | `expression` |  |  |
-| `inputTextAlignment` | `left, right, auto` | `"auto"` |  |
-| `inputType` | `color, date, datetime-local, email, month, number, password, range, tel, text, time, url, week` | `"text"` |  |
-| `maskType` | `none, pattern, datetime, numeric, currency` | `"none"` |  |
-| `inputSize` | `number` |  |  |
-| `isRequired` | `boolean` |  |  |
-| `maxLength` | `number` | `-1` |  |
-| `placeholder` *(loc)* | `string` |  |  |
-| `requiredErrorText` *(loc)* | `string` |  |  |
-| `title` *(loc)* | `string` |  |  |
+| `name` | `string` |  | An item ID that is not visible to respondents. Unique. |
+| `maskSettings` | `masksettings` |  | An object with properties that configure the mask applied to the input. |
+| `validators` | `array` of `surveyvalidator` |  | Item validators. |
+| `defaultValueExpression` | `expression` |  | An expression used to calculate the default item value. |
+| `maxValueExpression` | `expression` |  | An expression used to calculate the maximum item value. |
+| `minValueExpression` | `expression` |  | An expression used to calculate the minimum item value. |
+| `inputTextAlignment` | `left, right, auto` | `"auto"` | Specifies text alignment within the input field. |
+| `inputType` | `color, date, datetime-local, email, month, number, password, range, tel, text, time, url, week` | `"text"` | A value passed on to the `type` attribute of the underlying `<input>` element. |
+| `maskType` | `none, pattern, datetime, numeric, currency` | `"none"` | Specifies the type of a mask applied to the input. |
+| `inputSize` | `number` |  | A value passed on to the `size` attribute of the underlying `<input>` element. |
+| `isRequired` | `boolean` |  | Marks the item as required. |
+| `maxLength` | `number` | `-1` | The maximum text length measured in characters. |
+| `placeholder` *(loc)* | `string` |  | A placeholder for the input field. |
+| `requiredErrorText` *(loc)* | `string` |  | Specifies a custom error message for a required item. |
+| `title` *(loc)* | `string` |  | A user-friendly item label to display. |
 
 ### `panellayoutcolumn`
 

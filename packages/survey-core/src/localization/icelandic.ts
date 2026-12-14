@@ -275,6 +275,8 @@ export var icelandicSurveyStrings = {
   modalCancelButtonText: "Afturkalla",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Nota",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Loka",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Sláðu inn til að leita...",
   // [Auto-translated] "No data to display"

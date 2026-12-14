@@ -15,7 +15,7 @@ import { ItemValue } from "./itemvalue";
 import { IElement, IFindElement, IProgressInfo, ISurvey, ILoadFromJSONOptions, ISaveToJSONOptions } from "./base-interfaces";
 import { ExpressionRunner } from "./expressions/expressionRunner";
 import { IExpressionError } from "./expressions/expressionError";
-import { expressionObjectCachedValue, isExpressionObjectCacheCollecting } from "./functionsfactory";
+import { expressionObjectCachedValue, isExpressionCallingElementReader, isExpressionObjectCacheCollecting } from "./functionsfactory";
 import { getLocaleString } from "./surveyStrings";
 import { ConsoleWarnings } from "./console-warnings";
 import { IObjectValueContext, IValueGetterContext, IValueGetterNameInfo, VariableGetterContext } from "./conditions/conditionProcessValue";
@@ -684,7 +684,7 @@ export class Base implements IObjectValueContext {
     this.isLoadingFromJsonValue = false;
   }
   // The matrix and the dynamic panel call it on their inner panels by element access: the compiler
-  // checks the signature; tests/dynamic-data/internal-access.test.ts checks that the member exists.
+  // checks the signature; tests/data-source/internal-access.test.ts checks that the member exists.
   protected mergeLocalizationObj(obj: Base, locales?: Array<string>): void {
     this.mergeLocalizationInObjectCore(obj, locales);
     this.mergeLocalizationInArrays(obj, locales);
@@ -1342,6 +1342,18 @@ export class Base implements IObjectValueContext {
   }
   protected getAllChildren(): Base[] {
     return [];
+  }
+  /* An expression of the object or of its children (the ones validateExpressions walks) calls a registered
+     function that may read element state, async ones included. The runners are the object's own: each
+     expression is parsed once and follows its text. */
+  protected hasExpressionCallingElementReader(): boolean {
+    const props = Serializer.getPropertiesByObj(this);
+    for (let i = 0; i < props.length; i++) {
+      if (!props[i].isExpression) continue;
+      const runner = this.getExpressionByProperty(props[i].name);
+      if (!!runner && isExpressionCallingElementReader(runner)) return true;
+    }
+    return this.getAllChildren().some((child: Base): boolean => child.hasExpressionCallingElementReader());
   }
   public getDataFilteredProperties(): any {
     return {};

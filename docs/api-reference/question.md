@@ -26,6 +26,8 @@ The button appears in the question title and stays hidden when the [title is hid
 
 Default value: `false`
 
+Available since: v3.2.3
+
 ### `clearIfInvisible`
 
 **Type**: `string`

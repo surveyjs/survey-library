@@ -3396,4 +3396,112 @@ describe("Input Per Page Tests", () => {
     expect(matrix1.singleInputQuestion.name, "the second revealed row, #4").toBe("b");
     expect(matrix1.value, "matrix1.value").toEqual({ a: "z" });
   });
+  describe("Bug#12514: a nested dynamic question walks the panels or rows it gets after load", () => {
+    const innerPanel = (json: any = {}): any => ({ type: "paneldynamic", name: "inner", templateElements: [{ type: "text", name: "r" }], ...json });
+    const innerMatrix = { type: "matrixdynamic", name: "inner", rowCount: 0, columns: [{ cellType: "text", name: "r" }] };
+    const createSurvey = (inner: any, outerPanelCount: number = 1): SurveyModel => new SurveyModel({
+      questionsOnPageMode: "inputPerPage",
+      elements: [
+        { type: "paneldynamic", name: "outer", panelCount: outerPanelCount, templateElements: [{ type: "text", name: "a" }, inner] },
+        { type: "text", name: "last" }
+      ]
+    });
+    const getChain = (root: Question): string => {
+      const chain = [root.name];
+      let q: Question = root;
+      let input = q.singleInputQuestion;
+      while(!!input && input !== q) {
+        chain.push(input.name);
+        q = input;
+        input = q.singleInputQuestion;
+      }
+      return chain.join(">");
+    };
+    const walk = (survey: SurveyModel, root: Question): string => {
+      const steps: Array<string> = [];
+      for (let i = 0; i < 10 && survey.currentSingleQuestion === root; i++) {
+        steps.push(getChain(root));
+        survey.performNext();
+      }
+      return steps.join(" | ");
+    };
+    // Goes Next `forward` times, then Prev `back` times, and lists the steps shown on the way back.
+    const walkBack = (survey: SurveyModel, root: Question, forward: number, back: number): string => {
+      for (let i = 0; i < forward; i++) survey.performNext();
+      const steps: Array<string> = [getChain(root)];
+      for (let i = 0; i < back; i++) {
+        survey.performPrevious();
+        steps.push(getChain(root));
+      }
+      return steps.join(" | ");
+    };
+    const getInner = (survey: SurveyModel, panelIndex: number = 0): any =>
+      (<QuestionPanelDynamicModel>survey.getQuestionByName("outer")).panels[panelIndex].getQuestionByName("inner");
+    const expectedWalk = "outer>a | outer>inner>r | outer>inner>r | outer>inner | outer";
+
+    test("panelCount, value and survey.data set after load", () => {
+      let survey = createSurvey(innerPanel({ panelCount: 2 }));
+      const outer = survey.getQuestionByName("outer");
+      const stepCount = outer.getProgressStepCount();
+      expect(walk(survey, outer), "panelCount in JSON").toBe(expectedWalk);
+
+      survey = createSurvey(innerPanel());
+      getInner(survey).panelCount = 2;
+      expect(survey.getQuestionByName("outer").getProgressStepCount(), "progress step count").toBe(stepCount);
+      expect(walk(survey, survey.getQuestionByName("outer")), "panelCount after load").toBe(expectedWalk);
+
+      survey = createSurvey(innerPanel());
+      getInner(survey).value = [{}, {}];
+      expect(walk(survey, survey.getQuestionByName("outer")), "value after load").toBe(expectedWalk);
+
+      survey = createSurvey(innerPanel());
+      survey.data = { outer: [{ inner: [{}, {}] }] };
+      expect(walk(survey, survey.getQuestionByName("outer")), "survey.data after load").toBe(expectedWalk);
+    });
+    test("matrixdynamic rowCount set after load", () => {
+      const survey = createSurvey(innerMatrix);
+      getInner(survey).rowCount = 2;
+      expect(walk(survey, survey.getQuestionByName("outer"))).toBe(expectedWalk);
+    });
+    test("only the inner question of the second outer panel gets panels", () => {
+      const survey = createSurvey(innerPanel(), 2);
+      getInner(survey, 1).panelCount = 2;
+      expect(walk(survey, survey.getQuestionByName("outer"))).toBe("outer>a | outer>inner | " + expectedWalk);
+    });
+    test("an early read of hasTitle and singleInputQuestion does not store the step", () => {
+      const survey = createSurvey(innerPanel());
+      const inner = getInner(survey);
+      expect(inner.hasTitle, "hasTitle").toBe(true);
+      expect(inner.singleInputQuestion, "inner is not on the current chain yet").toBeUndefined();
+      inner.panelCount = 2;
+      expect(walk(survey, survey.getQuestionByName("outer"))).toBe(expectedWalk);
+    });
+    test("Prev walks back as for panels created on load", () => {
+      let survey = createSurvey(innerPanel({ panelCount: 2 }));
+      const expectedInner = walkBack(survey, survey.getQuestionByName("outer"), 3, 3);
+      survey = createSurvey(innerPanel({ panelCount: 2 }));
+      const expectedSummary = walkBack(survey, survey.getQuestionByName("outer"), 4, 2);
+
+      survey = createSurvey(innerPanel());
+      getInner(survey).panelCount = 2;
+      expect(walkBack(survey, survey.getQuestionByName("outer"), 3, 3), "from inner's summary").toBe(expectedInner);
+      survey = createSurvey(innerPanel());
+      getInner(survey).panelCount = 2;
+      expect(walkBack(survey, survey.getQuestionByName("outer"), 4, 2), "from outer's summary").toBe(expectedSummary);
+    });
+    test("guards: one panel added, no panels, a top-level dynamic panel", () => {
+      let survey = createSurvey(innerPanel());
+      getInner(survey).panelCount = 1;
+      expect(walk(survey, survey.getQuestionByName("outer")), "one panel").toBe("outer>a | outer>inner>r | outer>inner | outer");
+
+      survey = createSurvey(innerPanel());
+      expect(walk(survey, survey.getQuestionByName("outer")), "no panels").toBe("outer>a | outer>inner | outer");
+
+      survey = new SurveyModel({ questionsOnPageMode: "inputPerPage", elements: [{ type: "text", name: "first" }, innerPanel(), { type: "text", name: "last" }] });
+      const top = survey.getQuestionByName("inner");
+      top.panelCount = 2;
+      survey.performNext();
+      expect(walk(survey, top), "top-level").toBe("inner>r | inner>r | inner");
+    });
+  });
 });

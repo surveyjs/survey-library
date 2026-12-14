@@ -367,7 +367,7 @@ describe("Filter control: the control filter entrance of the records questions",
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 3,
       columns: [{ name: "c1" }], filterExpression: "{c1} != 'z'" }] });
     const errors: Array<string> = [];
-    survey.onDynamicDataError.add((_, options) => { errors.push(options.operation); });
+    survey.onDataSourceError.add((_, options) => { errors.push(options.operation); });
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
     matrix.value = [{ c1: "a" }, { c1: "b" }, { c1: "z" }];
     matrix.setControlFilter("control", "{c1} = ");

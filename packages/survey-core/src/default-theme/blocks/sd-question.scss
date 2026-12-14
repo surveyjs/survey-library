@@ -391,6 +391,10 @@
 
 .sd-question__sort-bar-top {
   display: flex;
+  box-sizing: border-box;
+  padding-block: var(--sd-question-header-padding-block);
+  padding-block-end: 0;
+  padding-inline: var(--sd-question-header-padding-inline);
   margin-block-end: var(--sjs2-layout-component-question-header-action-group-gap);
 
   & > .sd-action-bar {

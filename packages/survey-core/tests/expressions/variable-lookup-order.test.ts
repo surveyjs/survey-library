@@ -5,6 +5,8 @@ import { QuestionSelectBase } from "../../src/question_baseselect";
 import { QuestionMatrixDropdownModel } from "../../src/question_matrixdropdown";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
+import { ComponentCollection, QuestionCompositeModel } from "../../src/question_custom";
+import { ExpressionRunner } from "../../src/expressions/expressionRunner";
 
 /* Which context answers a variable name. A lookup asks its own context first (a choice, a question,
    a matrix row, a dynamic panel), then each root up to the survey; the first one that finds the
@@ -159,6 +161,105 @@ describe("variable lookup: a name that a context rewrites and does not find reac
     q2.value = [1];
     expect(q2.visibleChoices.map(c => c.value), "#1").toEqual([1]);
     expect(read(q2.choices[0].getValueGetterContext(), "$q1.isVisible"), "#2").toEqual({ isFound: true, value: false });
+    survey.dispose();
+  });
+  test("{totalRow.x} of a matrix whose total row has no such cell is read again by the survey as totalRow.x", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrixdynamic", name: "m", rowCount: 2, columns: [{ name: "col1", cellType: "text", totalType: "sum" }] }
+      ]
+    });
+    survey.setVariable("totalRow", { x: "from-totalRow-variable" });
+    survey.setVariable("row", { x: "from-row-variable" });
+    const m = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    expect(read(cellContext(m, 0, "col1"), "totalRow.x"), "#1").toEqual({ isFound: true, value: "from-totalRow-variable" });
+    survey.dispose();
+  });
+  test("{parentPanel.x} of a nested dynamic panel whose parent has no such question is read again by the survey as parentPanel.x", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "paneldynamic", name: "outer", panelCount: 1, templateElements: [
+          { type: "text", name: "a" },
+          { type: "paneldynamic", name: "inner", panelCount: 1, templateElements: [{ type: "text", name: "b" }] }
+        ] }
+      ]
+    });
+    survey.setVariable("parentPanel", { x: "from-parentPanel-variable" });
+    survey.setVariable("panel", { x: "from-panel-variable" });
+    const outer = <QuestionPanelDynamicModel>survey.getQuestionByName("outer");
+    const inner = <QuestionPanelDynamicModel>outer.panels[0].getQuestionByName("inner");
+    const ctx = inner.panels[0].getQuestionByName("b").getValueGetterContext();
+    expect(read(ctx, "parentPanel.x"), "#1").toEqual({ isFound: true, value: "from-parentPanel-variable" });
+    survey.dispose();
+  });
+  test("{nextRow.x} of a matrix row that has no such cell is read again by the survey as nextRow.x", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrixdynamic", name: "m", rowCount: 2, columns: [{ name: "col1", cellType: "text" }] }
+      ]
+    });
+    survey.setVariable("nextRow", { x: "from-nextRow-variable" });
+    survey.setVariable("row", { x: "from-row-variable" });
+    const m = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    expect(read(cellContext(m, 0, "col1"), "nextRow.x"), "#1: the first row").toEqual({ isFound: true, value: "from-nextRow-variable" });
+    expect(read(cellContext(m, 1, "col1"), "nextRow.x"), "#2: the last row has no next row").toEqual({ isFound: true, value: undefined });
+    survey.dispose();
+  });
+  test("{prevPanel.x} and {nextPanel.x} of a dynamic panel that has no such question are read again by the survey", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "paneldynamic", name: "pd", panelCount: 2, templateElements: [{ type: "text", name: "a" }] }
+      ]
+    });
+    survey.setVariable("prevPanel", { x: "from-prevPanel-variable" });
+    survey.setVariable("nextPanel", { x: "from-nextPanel-variable" });
+    survey.setVariable("panel", { x: "from-panel-variable" });
+    const pd = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    expect(read(pd.panels[1].getQuestionByName("a").getValueGetterContext(), "prevPanel.x"), "#1").toEqual({ isFound: true, value: "from-prevPanel-variable" });
+    expect(read(pd.panels[0].getQuestionByName("a").getValueGetterContext(), "nextPanel.x"), "#2").toEqual({ isFound: true, value: "from-nextPanel-variable" });
+    survey.dispose();
+  });
+  test("{composite.x} of a composite question that has no such question is read again by the survey as composite.x", () => {
+    ComponentCollection.Instance.add({ name: "lookupcomposite", elementsJSON: [{ type: "text", name: "a" }] });
+    try {
+      const survey = new SurveyModel({ elements: [{ type: "lookupcomposite", name: "c" }] });
+      survey.setVariable("composite", { x: "from-composite-variable" });
+      const c = <QuestionCompositeModel>survey.getQuestionByName("c");
+      const ctx = c.contentPanel.getQuestionByName("a").getValueGetterContext();
+      expect(read(ctx, "composite.x"), "#1").toEqual({ isFound: true, value: "from-composite-variable" });
+      survey.dispose();
+    } finally {
+      ComponentCollection.Instance.clear();
+    }
+  });
+  test("{prevRow.x} + {prevRow.x}: each read starts from the name as written", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrixdynamic", name: "m", rowCount: 2, columns: [{ name: "col1", cellType: "text" }] }
+      ]
+    });
+    survey.setVariable("prevRow", { x: 2 });
+    survey.setVariable("row", { x: 100 });
+    const m = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    const runner = new ExpressionRunner("{prevRow.x} + {prevRow.x}");
+    expect(runner.runContext(cellContext(m, 1, "col1")), "#1").toBe(4);
+    expect(runner.runContext(cellContext(m, 1, "col1")), "#2: the second run").toBe(4);
+    survey.dispose();
+  });
+  test("a name that a nested record context rewrites and does not find is not read by its caller under the rewritten name", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrixdynamic", name: "m", rowCount: 2, columns: [{ name: "col1", cellType: "text" }] },
+        { type: "paneldynamic", name: "pd", panelCount: 2, templateElements: [{ type: "text", name: "a" }] }
+      ]
+    });
+    survey.setValue("m", [{ row: { x: "a" } }, { row: { x: "b" } }]);
+    survey.setValue("pd", [{ panel: { x: "p0" } }, { panel: { x: "p1" } }]);
+    const ctx = survey.getValueGetterContext();
+    expect(read(ctx, "m[1].prevRow.x"), "#1: not the asking row's own row.x").toEqual({ isFound: false, value: undefined });
+    expect(read(ctx, "m[0].nextRow.x"), "#2").toEqual({ isFound: false, value: undefined });
+    expect(read(ctx, "pd[1].prevPanel.x"), "#3: not the asking panel's own panel.x").toEqual({ isFound: false, value: undefined });
+    expect(read(ctx, "pd[1].prevPanel.panel.x"), "#4: the previous panel's value").toEqual({ isFound: true, value: "p0" });
     survey.dispose();
   });
 });

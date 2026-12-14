@@ -275,6 +275,8 @@ export var latvianSurveyStrings = {
   modalCancelButtonText: "Atcelt",
   // "Apply"
   modalApplyButtonText: "Pielietot",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Aizvērt",
   // "Type to search..."
   filterStringPlaceholder: "Ierakstiet, lai meklētu...",
   // [Auto-translated] "No data to display"

@@ -275,6 +275,8 @@ export var croatianStrings = {
   modalCancelButtonText: "Otkazati",
   // "Apply"
   modalApplyButtonText: "Primijeniti",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zatvori",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Upišite za pretraživanje...",
   // [Auto-translated] "No data to display"

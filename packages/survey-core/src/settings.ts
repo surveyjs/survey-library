@@ -528,6 +528,12 @@ export var settings = {
    * @since 2.5.10
    */
   dropdownSaveOnOutsideClick: false,
+  // The delay, in milliseconds, between the respondent's last change in a Filter Control's UI and the moment it writes
+  // its filter into a question that reads its records page by page from a data source (dataSource): the changes made
+  // within the delay are written once. 0 writes at once. Always written at once: records with no data source, an
+  // in-memory one (ArrayDataSource) or one read whole (no paging), a call of the control's API (searchString,
+  // setFieldCondition, applyPreset and the rest), the Filters dialog's Apply, and a restored state (uiState).
+  filterApplyDelay: 300,
   /**
    * A function used to display a custom confirmation dialog.
    *
@@ -1023,6 +1029,7 @@ export var settings = {
    * Assigning `undefined` or calling [`clearValue()`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#clearValue) removes the key. SurveyJS also removes the key when it clears an answer automatically, such as when a question with [`clearIfInvisible`](https://surveyjs.io/form-library/documentation/api-reference/question#clearIfInvisible) set to `"onHidden"` becomes hidden or a [`choicesByUrl`](https://surveyjs.io/form-library/documentation/api-reference/questionselectbase#choicesByUrl) reload removes the selected choice.
    *
    * Default value: `false`
+   * @since 3.2.8
    */
   keepEmptyValues: false
 };

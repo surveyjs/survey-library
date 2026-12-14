@@ -202,6 +202,9 @@ export class ChoiceItem extends ItemValue {
   }
   public setIsPanelShowing(val: boolean) {
     this.setPropertyValue("isPanelShowing", val);
+    // A choice without a created panel has never shown one (showing it reads the panel first), so there is
+    // nothing to hide: do not create a panel and its animation for every choice on each value change.
+    if (!val && !this.panelValue) return;
     this.renderedIsPanelShowing = val;
   }
   public get isPanelShowing(): boolean {
@@ -941,7 +944,19 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     this.runItemsEnableCondition(properties);
     return this.runItemsCondition(properties);
   }
+  /* The question's object was built inside a records question's value assignment: true from its first
+     conditions run there until its first run after it. undefined before the first run. */
+  private isBuiltInRecordsAssignment: boolean;
+  private updateIsBuiltInRecordsAssignment(): void {
+    const isInAssignment = this.isInRecordsValueAssignment();
+    if (this.isBuiltInRecordsAssignment === undefined) {
+      this.isBuiltInRecordsAssignment = isInAssignment;
+    } else if (!isInAssignment) {
+      this.isBuiltInRecordsAssignment = false;
+    }
+  }
   protected runItemsCondition(properties: HashTable<any>): boolean {
+    this.updateIsBuiltInRecordsAssignment();
     const hasChanges = this.runConditionsForItems(properties);
     if (
       !!this.filteredChoicesValue &&
@@ -951,7 +966,14 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     }
     if (hasChanges) {
       this.onVisibleChoicesChanged();
-      this.clearIncorrectOwnValue();
+      /* An object built inside a records question's value assignment decides its choices on values the
+         assignment has not recalculated yet: an answer they hide is not cleared there. The conditions pass
+         after the assignment decides, as for the objects of a question without paging, which existed before
+         it. An object that existed before the assignment clears it, as without paging: no later pass would,
+         since the choices it hides then are hidden already. */
+      if (!this.isBuiltInRecordsAssignment) {
+        this.clearIncorrectOwnValue();
+      }
     }
     return hasChanges;
   }
@@ -1259,6 +1281,9 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   }
   public getFilteredValue(isUnwrapped?: boolean): any {
     return this.getValueFromValueWithComment(this.value);
+  }
+  getExpressionValue(val: any, isOriginalValue?: boolean): any {
+    return this.getValueFromValueWithComment(val);
   }
   protected rendredValueToData(val: any): any {
     if (this.getStoreOthersAsComment()) return val;

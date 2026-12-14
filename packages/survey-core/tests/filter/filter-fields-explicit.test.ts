@@ -3,7 +3,7 @@ import { SurveyModel } from "../../src/survey";
 import { JsonObject, Serializer } from "../../src/jsonobject";
 import { QuestionFilterModel } from "../../src/question_filter";
 import { FilterField } from "../../src/filter/filter-field";
-import { getFilterFieldTitle } from "../../src/dynamic-data/dynamic-data-filter-fields";
+import { getFilterFieldTitle } from "../../src/data-source/data-source-filter-fields";
 import "../../src/question_matrixdynamic";
 import "../../src/question_paneldynamic";
 import "../../src/question_multipletext";

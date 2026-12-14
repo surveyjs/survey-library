@@ -260,11 +260,15 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
     this.createItemValues("customLabels");
     this.dragOrClickHelper = new DragOrClickHelper(null, false);
     this.addExpressionProperty("maxValueExpression", (obj: Base, res: any): void => {
-      this.max = res ?? this.renderedMax;
+      this.max = this.getNumberResult(res) ?? this.renderedMax;
     });
     this.addExpressionProperty("minValueExpression", (obj: Base, res: any): void => {
-      this.min = res ?? this.renderedMin;
+      this.min = this.getNumberResult(res) ?? this.renderedMin;
     });
+  }
+  // An expression that passes a text answer through returns its text ("10"): min and max must be numbers.
+  private getNumberResult(res: any): any {
+    return typeof res === "string" && Helpers.isNumber(res) ? Helpers.getNumber(res) : res;
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     super.onPropertyValueChanged(name, oldValue, newValue);

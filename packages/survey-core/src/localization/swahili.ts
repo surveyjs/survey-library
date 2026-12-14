@@ -275,6 +275,8 @@ export var swahiliStrings = {
   modalCancelButtonText: "Katisha",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Tekeleza",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Funga",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Andika ili kutafuta...",
   // [Auto-translated] "No data to display"

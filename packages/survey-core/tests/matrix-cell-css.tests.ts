@@ -6,7 +6,7 @@ import { QuestionMatrixDropdownModel } from "../src/question_matrixdropdown";
 import { QuestionMatrixDropdownModelBase } from "../src/question_matrixdropdownbase";
 import { QuestionMatrixDropdownRenderedCell, QuestionMatrixDropdownRenderedRow } from "../src/question_matrixdropdownrendered";
 import { UpdateMatrixRowCssEvent } from "../src/survey-events-api";
-import { FakeServerSource, createMatrix as createRemoteMatrix, flush, serverRecords } from "./dynamic-data/remote-source-integration-helpers";
+import { FakeServerSource, createMatrix as createRemoteMatrix, flush, serverRecords } from "./data-source/remote-source-integration-helpers";
 
 /* onUpdateMatrixCellCss / onUpdateMatrixRowCss: the classes of a matrix data cell's <td> and a data row's
    <tr>, computed from the row's record when the table is built and again when the record changes. */

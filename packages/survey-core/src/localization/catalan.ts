@@ -275,6 +275,8 @@ export var catalanSurveyStrings = {
   modalCancelButtonText: "Cancel·lar",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Aplicar",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Tancar",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Escriviu per cercar...",
   // [Auto-translated] "No data to display"

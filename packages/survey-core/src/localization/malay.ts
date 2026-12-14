@@ -275,6 +275,8 @@ export var malaySurveyStrings = {
   modalCancelButtonText: "Batal",
   // "Apply"
   modalApplyButtonText: "Guna",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Tutup",
   // "Type to search..."
   filterStringPlaceholder: "Taip untuk membuat carian...",
   // [Auto-translated] "No data to display"

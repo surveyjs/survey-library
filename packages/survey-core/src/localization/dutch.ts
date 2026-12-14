@@ -275,6 +275,8 @@ export var dutchSurveyStrings = {
   modalCancelButtonText: "Annuleren",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Toepassen",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Sluit",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Typ om te zoeken...",
   // [Auto-translated] "No data to display"

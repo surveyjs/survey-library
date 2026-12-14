@@ -275,6 +275,8 @@ export var hungarianSurveyStrings = {
   modalCancelButtonText: "Érvénytelenít",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Alkalmaz",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Bezárás",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Írja be a kereséshez...",
   // [Auto-translated] "No data to display"

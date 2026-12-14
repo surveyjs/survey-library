@@ -275,6 +275,8 @@ export var czechSurveyStrings = {
   modalCancelButtonText: "Zrušit",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Použít",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zavřít",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Zadejte hledaný text...",
   // [Auto-translated] "No data to display"

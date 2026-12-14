@@ -275,6 +275,8 @@ export var italianSurveyStrings = {
   modalCancelButtonText: "Annulla",
   // "Apply"
   modalApplyButtonText: "Applicare",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Chiudi",
   // "Type to search..."
   filterStringPlaceholder: "Digita per cercare...",
   // [Auto-translated] "No data to display"

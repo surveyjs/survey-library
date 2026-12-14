@@ -10,7 +10,7 @@ import { setUpDialogSurvey } from "../utils/dialog-survey";
 import { IFilterCondition, IFilterPresetEdit } from "../interfaces/ui-interfaces";
 import { FilterPreset, filterPresetTitleMaxLength, getFilterPresetTitleError } from "./filter-preset";
 import { FilterConditionsEditor, IFilterConditionsEditorOwner, createFilterEditorOwner } from "./filter-conditions-editor";
-import { getFilterFieldTitle } from "../dynamic-data/dynamic-data-filter-fields";
+import { getFilterFieldTitle } from "../data-source/data-source-filter-fields";
 import { ExpressionRunner } from "../expressions/expressionRunner";
 import { makeFilterAITitle } from "./filter-ai";
 import type { FilterAIRequest } from "./filter-ai";

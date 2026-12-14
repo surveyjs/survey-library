@@ -275,6 +275,8 @@ export var lithuaniaSurveyStrings = {
   modalCancelButtonText: "Atšaukti",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Vartoti",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Uždaryti",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Įveskite, kad ieškotumėte...",
   // [Auto-translated] "No data to display"

@@ -27,6 +27,8 @@ The following example defines a **Unit price** filter field for a Dynamic Matrix
 }
 ```
 
+Available since: v3.3.0
+
 ## Inheritance
 
 [`Base`](https://surveyjs.io/form-library/documentation/api-reference/base.md) &rarr; `FilterField`
@@ -41,6 +43,8 @@ A unique name that identifies this field within the Filter control.
 
 To reference an existing field in the [target question](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#targetQuestion), use that field's `valueName` or `name`. For a nested field, use its full path in dot notation (for example, `"address.city"`).
 
+Available since: v3.3.0
+
 ### `operators`
 
 **Type**: `string[]`
@@ -48,6 +52,8 @@ To reference an existing field in the [target question](https://surveyjs.io/form
 An array of [operator names](https://surveyjs.io/survey-creator/documentation/end-user-guide/expression-syntax#comparison-operators) that determines which operators users can choose when filtering by this field.
 
 If you omit this array, the Filter control uses the matching field's operator list from the [target question](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#targetQuestion) or falls back to all operators supported by the field type.
+
+Available since: v3.3.0
 
 ### `showInQuickFilters`
 
@@ -59,6 +65,8 @@ Default value: `true`
 
 A field hidden from quick filters remains available in the dialog opened by the [All Filters button](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#showAllFiltersButton).
 
+Available since: v3.3.0
+
 ### `title`
 
 **Type**: `string`
@@ -66,3 +74,5 @@ A field hidden from quick filters remains available in the dialog opened by the 
 The localizable label users see for this field in the Filter control.
 
 If you leave this property empty, the Filter control uses the matching field's `title` from the [target question](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#targetQuestion), with the field's `name` as a fallback.
+
+Available since: v3.3.0

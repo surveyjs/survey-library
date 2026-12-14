@@ -5,30 +5,30 @@ export var koreanStrings = {
   pagePrevText: "이전",
   // "Next"
   pageNextText: "다음",
-  // [Auto-translated] "First"
-  pageFirstText: "첫째",
-  // [Auto-translated] "Last"
-  pageLastText: "마지막입니다",
-  // [Auto-translated] "of {0}"
-  pagerTotalText: "{0}",
-  // [Auto-translated] "Select Page"
-  pagerSelectPageTitle: "선택 페이지",
-  // [Auto-translated] "Sort by {0}"
-  sortByColumnText: "{0}로 정렬하기",
-  // [Auto-translated] "High - Low"
-  sortHighLowText: "높은 - 낮은",
-  // [Auto-translated] "Low - High"
-  sortLowHighText: "낮은 - 높은",
+  // "First"
+  pageFirstText: "처음",
+  // "Last"
+  pageLastText: "마지막",
+  // "of {0}"
+  pagerTotalText: "/ {0}",
+  // "Select Page"
+  pagerSelectPageTitle: "페이지 선택",
+  // "Sort by {0}"
+  sortByColumnText: "{0}(으)로 정렬",
+  // "High - Low"
+  sortHighLowText: "높은 순",
+  // "Low - High"
+  sortLowHighText: "낮은 순",
   // [Auto-translated] "Alphabet, A - Z"
   sortAZText: "알파벳, A - Z",
   // [Auto-translated] "Alphabet, Z - A"
   sortZAText: "알파벳, Z - A",
-  // [Auto-translated] "Newest first"
-  sortNewestFirstText: "최신 사태가 먼저",
-  // [Auto-translated] "Oldest first"
-  sortOldestFirstText: "가장 오래된 첫 번째",
-  // [Auto-translated] "Sorted by {0}"
-  sortOrderText: "{0} 정렬",
+  // "Newest first"
+  sortNewestFirstText: "최신순",
+  // "Oldest first"
+  sortOldestFirstText: "오래된 순",
+  // "Sorted by {0}"
+  sortOrderText: "{0} 기준 정렬",
   // [Auto-translated] "{0} ({1})"
   sortOrderLevelText: "{0} ({1})",
   // [Auto-translated] "{0}, then by {1}"
@@ -43,18 +43,18 @@ export var koreanStrings = {
   sortDirectionAriaLabel: "정렬 순서",
   // [Auto-translated] "Add sort level"
   sortAddLevelText: "정렬 단계 추가",
-  // [Auto-translated] "Remove sort level {0}"
-  sortRemoveLevelText: "정렬 수준 {0} 제거",
+  // "Remove sort level {0}"
+  sortRemoveLevelText: "정렬 단계 {0} 제거",
   // [Auto-translated] "Sort field {0}"
   sortLevelFieldAriaLabel: "정렬 필드 {0}",
   // [Auto-translated] "Sort order {0}"
   sortLevelDirectionAriaLabel: "정렬 순서 {0}",
-  // [Auto-translated] "Show all sort levels"
-  sortMoreAriaLabel: "모든 종류의 레벨 표시",
+  // "Show all sort levels"
+  sortMoreAriaLabel: "모든 정렬 단계 표시",
   // [Auto-translated] "Add New"
   sortAddNewText: "새 항목 추가하기",
-  // [Auto-translated] "Move sort level {0}"
-  sortMoveLevelAriaLabel: "이동 정렬 레벨 {0}",
+  // "Move sort level {0}"
+  sortMoveLevelAriaLabel: "정렬 단계 {0} 이동",
   // "Complete"
   completeText: "완료",
   // "Preview"
@@ -69,16 +69,16 @@ export var koreanStrings = {
   otherItemText: "기타 (설명)",
   // "None"
   noneItemText: "없음",
-  // [Auto-translated] "Refuse to answer"
-  refuseItemText: "대답 거부",
-  // [Auto-translated] "Don't know"
-  dontKnowItemText: "모르다",
+  // "Refuse to answer"
+  refuseItemText: "응답 거부",
+  // "Don't know"
+  dontKnowItemText: "모름",
   // "Select All"
   selectAllItemText: "모두 선택",
   // [Auto-translated] "Deselect all"
   deselectAllItemText: "모두 선택 해제",
   // "Page {0} of {1}"
-  progressText: "페이지 {1} / {0}",
+  progressText: "페이지 {0} / {1}",
   // "{0} of {1}"
   indexText: "{0} / {1}",
   // "{0} of {1}"
@@ -87,8 +87,8 @@ export var koreanStrings = {
   panelDynamicTabTextFormat: "패널 {panelIndex}",
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0} / {1} 개의 질문에 답변함",
-  // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "{1} 질문 {0}",
+  // "Question {0} of {1}"
+  questionPositionProgressText: "질문 {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "설문지에 보여지는 페이지나 질문이 없습니다.",
   // "Thank you for completing the survey"
@@ -96,17 +96,17 @@ export var koreanStrings = {
   // "You have already completed this survey."
   completingSurveyBefore: "기록에 따르면 이미 설문 조사를 마치셨습니다.",
   // "Loading Survey..."
-  loadingSurvey: "설문조사가 로드중입니다...",
+  loadingSurvey: "설문조사를 불러오는 중입니다...",
   // "Select..."
   placeholder: "선택...",
   // "Select..."
-  ratingOptionsCaption: "등급을 매기려면 누르세요.",
-  // [Auto-translated] "Select..."
-  buttongroupOptionsCaption: "고르다...",
+  ratingOptionsCaption: "선택...",
+  // "Select..."
+  buttongroupOptionsCaption: "선택...",
   // "value"
   value: "값",
   // "Response required."
-  requiredError: "질문에 답하시오.",
+  requiredError: "응답이 필요합니다.",
   // [Auto-translated] "You must select Yes to continue."
   requireTrueError: "계속하려면 '예'를 선택해야 합니다.",
   // [Auto-translated] "The value is incorrect."
@@ -134,7 +134,7 @@ export var koreanStrings = {
   // [Auto-translated] "Please complete the value to match the required format."
   incompletePatternError: "필요한 형식에 맞게 값을 작성해 주세요.",
   // "Please enter at least {0} character(s)."
-  textMinLength: "답변의 길이는 최소 {0}자여야 입니다.",
+  textMinLength: "최소 {0}자 이상 입력하세요.",
   // "Please enter no more than {0} character(s)."
   textMaxLength: "답변의 길이는 {0}자를 초과 할 수 없습니다.",
   // "Please enter at least {0} and no more than {1} characters."
@@ -142,9 +142,9 @@ export var koreanStrings = {
   // "Please fill in at least {0} row(s)."
   minRowCountError: "최소 {0}개의 행을 채우십시오",
   // "Please select at least {0} option(s)."
-  minSelectError: "최소 {0}개의 변수를 선택하십시오.",
+  minSelectError: "최소 {0}개의 옵션을 선택하세요.",
   // "Please select no more than {0} option(s)."
-  maxSelectError: "최대 {0}개의 변수를 선택하십시오.",
+  maxSelectError: "최대 {0}개의 옵션까지 선택할 수 있습니다.",
   // "The '{0}' should be at least {1} and at most {2}"
   numericMinMax: "'{0}'은 {1}보다 크거나 같고 {2}보다 작거나 같아야합니다.",
   // "The '{0}' should be at least {1}"
@@ -168,13 +168,13 @@ export var koreanStrings = {
   // [Auto-translated] "Files cannot be uploaded. Please add a handler for the 'onUploadFiles' event."
   noUploadFilesHandler: "파일을 업로드할 수 없습니다. 'onUploadFiles'이벤트에 대한 핸들러를 추가하십시오.",
   // "Response required: enter another value."
-  otherRequiredError: "다른 질문을 작성하십시오.",
+  otherRequiredError: "응답이 필요합니다: 다른 값을 입력하세요.",
   // [Auto-translated] "The value '{0}' is not one of the available choices."
   variableValueNotInChoices: "값 '{0}'는 선택 가능한 옵션 중 하나가 아닙니다.",
   // "Your file is uploading. Please wait several seconds and try again."
   uploadingFile: "파일 업로드 중입니다. 잠시 후 다시 시도하십시오.",
   // "Loading..."
-  loadingFile: "로드 중...",
+  loadingFile: "불러오는 중...",
   // "Choose file(s)..."
   chooseFile: "파일 선택...",
   // "No file selected"
@@ -243,8 +243,8 @@ export var koreanStrings = {
   timerLimitSurvey: "총 {0}/{1}이 걸렸습니다.",
   // "Clear"
   clearCaption: "지우기",
-  // [Auto-translated] "Select"
-  selectCaption: "고르다",
+  // "Select"
+  selectCaption: "선택",
   // "Sign here"
   signaturePlaceHolder: "서명하세요.",
   // [Auto-translated] "No signature"
@@ -275,14 +275,16 @@ export var koreanStrings = {
   modalCancelButtonText: "취소",
   // "Apply"
   modalApplyButtonText: "적용",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "닫기",
   // "Type to search..."
-  filterStringPlaceholder: "검색 유형...",
+  filterStringPlaceholder: "검색어 입력...",
   // [Auto-translated] "No data to display"
   emptyMessage: "표시할 데이터가 없습니다.",
-  // [Auto-translated] "Loading..."
-  loadingPage: "로드...",
-  // [Auto-translated] "Loading..."
-  loadingData: "로드...",
+  // "Loading..."
+  loadingPage: "불러오는 중...",
+  // "Loading..."
+  loadingData: "불러오는 중...",
   // "No entries yet.\nClick the button below to add a new entry."
   noEntriesText: "아직 항목이 없습니다.\n새 항목을 추가하려면 아래 버튼을 클릭하세요.",
   // [Auto-translated] "No entries"
@@ -291,14 +293,14 @@ export var koreanStrings = {
   tabTitlePlaceholder: "새 패널",
   // "More"
   more: "더보기",
-  // [Auto-translated] "OK"
-  tagboxDoneButtonCaption: "그래",
+  // "OK"
+  tagboxDoneButtonCaption: "확인",
   // [Auto-translated] "All choices are selected for ranking"
   selectToRankEmptyRankedAreaText: "모든 선택 항목이 순위를 위해 선택됩니다.",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "선택 항목을 여기로 드래그하여 순위를 매깁니다",
-  // [Auto-translated] "OK"
-  ok: "그래",
+  // "OK"
+  ok: "확인",
   // [Auto-translated] "Cancel"
   cancel: "취소",
   // "Create \"{0}\" item..."
@@ -309,31 +311,31 @@ export var koreanStrings = {
   progressbar: "진행률 표시줄",
   // [Auto-translated] "Page {0}"
   progressbarPage: "페이지 {0}",
-  // [Auto-translated] "Empty"
-  conditionOperatorEmpty: "비어 있어",
-  // [Auto-translated] "Not empty"
-  conditionOperatorNotempty: "비어 있지 않아",
-  // [Auto-translated] "Equals"
-  conditionOperatorEqual: "동등한",
-  // [Auto-translated] "Does not equal"
-  conditionOperatorNotequal: "그렇지 않습니다",
+  // "Empty"
+  conditionOperatorEmpty: "비어 있음",
+  // "Not empty"
+  conditionOperatorNotempty: "비어 있지 않음",
+  // "Equals"
+  conditionOperatorEqual: "같음",
+  // "Does not equal"
+  conditionOperatorNotequal: "같지 않음",
   // [Auto-translated] "Contains"
   conditionOperatorContains: "포함",
   // [Auto-translated] "Does not contain"
   conditionOperatorNotcontains: "포함되지 않음",
-  // [Auto-translated] "Any of"
-  conditionOperatorAnyof: "어느 것이든",
-  // [Auto-translated] "None of"
-  conditionOperatorNoneof: "아무것도",
-  // [Auto-translated] "All of"
-  conditionOperatorAllof: "모두",
-  // [Auto-translated] "Greater than"
-  conditionOperatorGreater: "보다 더 크다",
-  // [Auto-translated] "Less than"
-  conditionOperatorLess: "이하",
-  // [Auto-translated] "Greater than or equal to"
-  conditionOperatorGreaterorequal: "크거나 같음",
-  // [Auto-translated] "Less than or equal to"
+  // "Any of"
+  conditionOperatorAnyof: "다음 중 하나",
+  // "None of"
+  conditionOperatorNoneof: "다음 중 해당 없음",
+  // "All of"
+  conditionOperatorAllof: "다음 모두",
+  // "Greater than"
+  conditionOperatorGreater: "초과",
+  // "Less than"
+  conditionOperatorLess: "미만",
+  // "Greater than or equal to"
+  conditionOperatorGreaterorequal: "이상",
+  // "Less than or equal to"
   conditionOperatorLessorequal: "이하",
   // [Auto-translated] "All Filters"
   filterAllFilters: "모든 필터",
@@ -343,20 +345,20 @@ export var koreanStrings = {
   filterDialogTitle: "필터",
   // [Auto-translated] "Search"
   filterSearchLabel: "검색",
-  // [Auto-translated] "Search by {0}"
-  filterSearchPlaceholder: "{0}별 검색",
+  // "Search by {0}"
+  filterSearchPlaceholder: "{0}(으)로 검색",
   // [Auto-translated] "{0} or {1}"
   filterSearchFieldsOr: "{0} 아니면 {1}",
   // [Auto-translated] "{0}, or {1}"
   filterSearchFieldsOrLast: "{0}, 혹은 {1}",
   // [Auto-translated] "Show More"
   filterShowMore: "더 보기",
-  // [Auto-translated] "Show Less"
-  filterShowLess: "덜 보기",
+  // "Show Less"
+  filterShowLess: "간략히 보기",
   // [Auto-translated] "Clear All"
   filterClearAll: "모두 지우기",
-  // [Auto-translated] "Clear {0}"
-  filterClearChip: "클리어{0}",
+  // "Clear {0}"
+  filterClearChip: "{0} 지우기",
   // [Auto-translated] "Filter Presets"
   filterPreset: "필터 프리셋",
   // [Auto-translated] "Save as..."
@@ -369,8 +371,8 @@ export var koreanStrings = {
   filterPresetsTitle: "필터 프리셋",
   // [Auto-translated] "Show {0} items"
   filterShowResultsCount: "{0} 항목 보기",
-  // [Auto-translated] "Show 1 item"
-  filterShowOneResult: "상품 1개 보기",
+  // "Show 1 item"
+  filterShowOneResult: "항목 1개 보기",
   // [Auto-translated] "Show results"
   filterShowResults: "결과 보기",
   // [Auto-translated] "New Filter Preset"
@@ -403,10 +405,10 @@ export var koreanStrings = {
   filterDeletePreset: "삭제",
   // [Auto-translated] "Add New..."
   filterAddPreset: "새 항목 추가...",
-  // [Auto-translated] "Edit Selected..."
-  filterEditSelected: "선택된 편집...",
-  // [Auto-translated] "{0} Expression"
-  filterPresetExpression: "{0} 표현",
+  // "Edit Selected..."
+  filterEditSelected: "선택 항목 편집...",
+  // "{0} Expression"
+  filterPresetExpression: "{0} 표현식",
   // [Auto-translated] "Edit..."
   filterEditExpression: "수정...",
   // [Auto-translated] "Search in filters and presets"
@@ -427,32 +429,32 @@ export var koreanStrings = {
   filterAiCreating: "생성 중...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "편집 중...",
-  // [Auto-translated] "AI could not make a filter. Try again."
-  filterAiError: "AI가 필터를 만들 수 없었다. 다시 시도해 보세요.",
-  // [Auto-translated] "AI could not make a filter of this description."
-  filterAiEmpty: "AI는 이런 설명에 해당하는 필터를 만들 수 없었다.",
+  // "AI could not make a filter. Try again."
+  filterAiError: "AI가 필터를 만들지 못했습니다. 다시 시도해 보세요.",
+  // "AI could not make a filter of this description."
+  filterAiEmpty: "AI가 이 설명에 맞는 필터를 만들지 못했습니다.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "선택하기",
   // [Auto-translated] "to toggle"
   keyboardHintToggleText: "토글하기",
-  // [Auto-translated] "to navigate"
-  keyboardHintNavigateText: "항해하기 위해",
+  // "to navigate"
+  keyboardHintNavigateText: "이동",
   // [Auto-translated] "to continue"
   keyboardHintContinueText: "계속하기",
   // [Auto-translated] "to submit"
   keyboardHintSubmitText: "제출하기",
   // [Auto-translated] "or"
   keyboardHintOrText: "또는",
-  // [Auto-translated] "for a new line"
-  keyboardHintNewLineText: "새로운 노선을 위해",
+  // "for a new line"
+  keyboardHintNewLineText: "줄 바꿈",
   // [Auto-translated] "to next option"
   keyboardHintNextItemText: "다음 옵션으로",
-  // [Auto-translated] "to move"
-  keyboardHintMoveText: "이동하기 위해",
-  // [Auto-translated] "to open"
-  keyboardHintOpenText: "개봉",
-  // [Auto-translated] "to close"
-  keyboardHintCloseText: "마무리"
+  // "to move"
+  keyboardHintMoveText: "이동",
+  // "to open"
+  keyboardHintOpenText: "열기",
+  // "to close"
+  keyboardHintCloseText: "닫기"
 };
 
 setupLocale({ localeCode: "ko", strings: koreanStrings, nativeName: "한국어", englishName: "Korean" });

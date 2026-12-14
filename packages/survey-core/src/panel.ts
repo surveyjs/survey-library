@@ -895,8 +895,13 @@ export class PanelModelBase extends SurveyElement<Question>
     return null;
   }
   public getQuestionByValueName(valueName: string, caseInsensitive: boolean = false): Question {
-    const res = this.getQuestionsByValueName(valueName, caseInsensitive);
-    return res.length > 0 ? res[0] : null;
+    const list = this.getValueNameIndex().get(valueName.toLowerCase());
+    if (!list) return null;
+    if (caseInsensitive) return list[0];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].getValueName() == valueName) return list[i];
+    }
+    return null;
   }
   public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
     const list = this.getValueNameIndex().get(valueName.toLowerCase());

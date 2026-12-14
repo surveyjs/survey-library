@@ -275,6 +275,8 @@ export var indonesianStrings = {
   modalCancelButtonText: "Membatalkan",
   // "Apply"
   modalApplyButtonText: "Terapkan",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Tutup",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Ketik untuk mencari...",
   // [Auto-translated] "No data to display"

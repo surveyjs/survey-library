@@ -275,6 +275,8 @@ export var polishSurveyStrings = {
   modalCancelButtonText: "Anulować",
   // "Apply"
   modalApplyButtonText: "Zastosować",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zamknij",
   // "Type to search..."
   filterStringPlaceholder: "Wpisz aby wyszukać...",
   // [Auto-translated] "No data to display"

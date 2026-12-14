@@ -275,6 +275,8 @@ export var finnishSurveyStrings = {
   modalCancelButtonText: "Peruuta",
   // "Apply"
   modalApplyButtonText: "Käytä",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Sulje",
   // "Type to search..."
   filterStringPlaceholder: "Hae kirjoittamalla...",
   // [Auto-translated] "No data to display"

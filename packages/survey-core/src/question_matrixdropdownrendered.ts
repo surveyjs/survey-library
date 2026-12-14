@@ -15,7 +15,7 @@ import type { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
 import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
 import { cleanHtmlElementAfterAnimation, prepareElementForVerticalAnimation } from "./utils/animation-dom";
 import { Scope } from "./utils/scope";
-import { ISortCriterion, SortDirection } from "./dynamic-data/dynamic-data-interfaces";
+import { ISortCriterion, SortDirection } from "./data-source/data-source-interfaces";
 import { getSortDirectionLocStringName } from "./records/records-sort-directions";
 import { addRecordGetter } from "./question_records";
 
@@ -1016,6 +1016,8 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     if (!this.isValueEmpty(rowActions)) {
       const cell = new QuestionMatrixDropdownRenderedCell();
       const actionContainer = this.matrix.allowAdaptiveActions ? new AdaptiveActionContainer() : new ActionContainer();
+      // The matrix is the owner, as of its other toolbars: the row actions take their ids from its survey, with its prefix.
+      actionContainer.locOwner = this.matrix;
       actionContainer.setActionsAppearance({ mode: this.matrix.isMobile ? "secondary" : "quaternary", size: "small", style: "neutral" });
       if (!!this.matrix.survey && this.matrix.survey.getCss().actionBar) {
         actionContainer.cssClasses = this.matrix.survey.getCss().actionBar;
@@ -1319,6 +1321,10 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       var rCell = this.createEditCell(cell, rChoice);
       rCell.item = rChoice;
       rCell.choiceIndex = rChoiceIndex;
+      // The same classes as a choice cell of the horizontal layout (createMutlipleEditCells): they center the choice.
+      if (!!rChoice) {
+        this.setItemCellCssClasses(rCell);
+      }
       res.cells.push(rCell);
       res.addCustomCssCell(rCell);
     }

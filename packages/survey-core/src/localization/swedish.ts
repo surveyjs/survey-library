@@ -275,6 +275,8 @@ export var swedishSurveyStrings = {
   modalCancelButtonText: "Avbryt",
   // "Apply"
   modalApplyButtonText: "Spara",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Stäng",
   // "Type to search..."
   filterStringPlaceholder: "Skriv för att söka...",
   // "No data to display"

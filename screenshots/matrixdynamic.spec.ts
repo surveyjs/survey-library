@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { frameworks, url, initSurvey, compareScreenshot, resetFocusToBody, doDrag, setData, doDragDrop, baseTest as test } from "../e2e/helper";
+import { assignDeferredSource, answerReads, stopLoadingSpinners } from "../e2e/remoteSourceHelper";
 
 const title = "Matrixdynamic Screenshot";
 
@@ -625,6 +626,33 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, matrixdynamicRoot, "matrixdynamic-show-in-multiple-columns.png");
     });
 
+    // The choices of a transposed matrix stay centered under their headers, as in the normal layout.
+    test("Check matrixdropdown with showInMultipleColumns, transposed", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 1100 });
+      await initSurvey(page, framework, {
+        "showQuestionNumbers": "off",
+        "elements": [
+          {
+            "type": "matrixdropdown",
+            "name": "matrix",
+            "transposeData": true,
+            "columns": [
+              {
+                "name": "col1",
+                "cellType": "checkbox",
+                "showInMultipleColumns": true,
+                "choices": ["Item 1", "Item 2", "Item 3", "Item 4", "Item 5"]
+              }
+            ],
+            "rows": ["Row 1", "Row 2", "Row 3", "Row 4", "Row 5"]
+          }
+        ]
+      });
+
+      const matrixdynamicRoot = page.locator(".sd-question");
+      await compareScreenshot(page, matrixdynamicRoot, "matrixdynamic-show-in-multiple-columns-transposed.png");
+    });
+
     test("Check Matrixdynamic with totals", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 1100 });
       await initSurvey(page, framework, {
@@ -935,6 +963,55 @@ frameworks.forEach(framework => {
       await expect(page.locator(".sv-matrixdynamic-dragged-row")).toBeVisible();
       await compareScreenshot(page, ".sv-popup--records-sort .sv-popup__container", "matrixdynamic-sort-dialog-drag.png");
       await page.mouse.up();
+    });
+  });
+});
+
+frameworks.forEach(framework => {
+  test.describe(`${framework} ${title} loading overlay`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto(`${url}${framework}`);
+    });
+    test("Matrixdynamic loading overlay", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, {
+        showQuestionNumbers: false,
+        width: "900px",
+        elements: [{ type: "matrixdynamic", name: "matrix", title: "Question title", rowCount: 0, pageSize: 3,
+          columns: [{ name: "col1", cellType: "text" }] }]
+      });
+      await assignDeferredSource(page, "matrix", 9);
+      const root = page.locator(".sd-question");
+      const overlay = page.locator(".sd-records__loading-overlay");
+      await expect(overlay).toBeVisible();
+      await stopLoadingSpinners(page);
+      await compareScreenshot(page, root, "matrixdynamic-loading-first.png");
+      await answerReads(page);
+      await expect(overlay).toHaveCount(0);
+      await page.locator(".sd-pager button[title='Next']").click();
+      await expect(overlay).toBeVisible();
+      await stopLoadingSpinners(page);
+      await resetFocusToBody(page);
+      await compareScreenshot(page, root, "matrixdynamic-loading-next-page.png");
+    });
+    test("Matrixdynamic loading overlay over the row actions", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, {
+        showQuestionNumbers: false,
+        width: "900px",
+        elements: [{ type: "matrixdynamic", name: "matrix", title: "Question title", rowCount: 0, pageSize: 3,
+          columns: [{ name: "col1", cellType: "text" }] }]
+      });
+      await assignDeferredSource(page, "matrix", 9, { canRemove: true });
+      const root = page.locator(".sd-question");
+      const overlay = page.locator(".sd-records__loading-overlay");
+      await answerReads(page);
+      await expect(overlay).toHaveCount(0);
+      await page.locator(".sd-pager button[title='Next']").click();
+      await expect(overlay).toBeVisible();
+      await stopLoadingSpinners(page);
+      await resetFocusToBody(page);
+      await compareScreenshot(page, root, "matrixdynamic-loading-row-actions.png");
     });
   });
 });

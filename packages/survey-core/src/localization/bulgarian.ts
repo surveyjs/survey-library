@@ -275,6 +275,8 @@ export var bulgarianStrings = {
   modalCancelButtonText: "Отмени",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Прилагам",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Затвори",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Въведете за търсене...",
   // [Auto-translated] "No data to display"

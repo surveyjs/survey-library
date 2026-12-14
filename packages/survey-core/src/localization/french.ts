@@ -275,6 +275,8 @@ export var frenchSurveyStrings = {
   modalCancelButtonText: "Annuler",
   // "Apply"
   modalApplyButtonText: "Appliquer",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Close",
   // "Type to search..."
   filterStringPlaceholder: "Tapez pour rechercher...",
   // [Auto-translated] "No data to display"

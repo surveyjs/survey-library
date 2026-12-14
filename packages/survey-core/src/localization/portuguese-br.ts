@@ -277,6 +277,8 @@ export var portugueseBrSurveyStrings = {
   modalCancelButtonText: "Cancelar",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Aplicar",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Fechar",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Digite para pesquisar...",
   // [Auto-translated] "No data to display"

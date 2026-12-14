@@ -275,6 +275,8 @@ export var traditionalChineseSurveyStrings = {
   modalCancelButtonText: "取消",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "應用",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "關閉",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "鍵入以搜尋...",
   // [Auto-translated] "No data to display"

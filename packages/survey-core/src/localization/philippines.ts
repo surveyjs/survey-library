@@ -275,6 +275,8 @@ export var philippinesStrings = {
   modalCancelButtonText: "Kanselahin",
   // "Apply"
   modalApplyButtonText: "Mag-apply",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Isara",
   // "Type to search..."
   filterStringPlaceholder: "I-type para maghanap...",
   // "No data to display"

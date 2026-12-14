@@ -275,6 +275,8 @@ export var persianSurveyStrings = {
   modalCancelButtonText: "لغو",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "درخواست",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "بستن",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "تایپ برای جستجو...",
   // [Auto-translated] "No data to display"

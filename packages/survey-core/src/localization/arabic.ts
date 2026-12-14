@@ -275,6 +275,8 @@ export var arabicSurveyStrings = {
   modalCancelButtonText: "إلغاء الأمر",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "طبق",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "إغلاق",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "اكتب للبحث...",
   // [Auto-translated] "No data to display"

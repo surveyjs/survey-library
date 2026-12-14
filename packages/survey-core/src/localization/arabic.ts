@@ -275,6 +275,8 @@ export var arabicSurveyStrings = {
   modalCancelButtonText: "إلغاء الأمر",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "طبق",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "إغلاق",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "اكتب للبحث...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var arabicSurveyStrings = {
   filterPresetTitleExists: "يوجد إعداد مسبق بهذا الاسم بالفعل.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "اختر حقلا واحدا على الأقل للتصفية به.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "اختر قيمة واحدة على الأقل لكل حقل محدد.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "أدخل تعبيرا.",
   // [Auto-translated] "The expression is not valid."

@@ -202,10 +202,9 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
       info.requiredAnsweredQuestionCount +=
         childInfo.requiredAnsweredQuestionCount;
     }
-    if (isRequired && info.questionCount > 0) {
-      if (info.requiredQuestionCount == 0) info.requiredQuestionCount = 1;
-      if (info.answeredQuestionCount > 0)
-        info.requiredAnsweredQuestionCount = 1;
+    if (isRequired && info.questionCount > 0 && info.requiredQuestionCount == 0) {
+      info.requiredQuestionCount = 1;
+      info.requiredAnsweredQuestionCount = info.answeredQuestionCount > 0 ? 1 : 0;
     }
     return info;
   }
@@ -465,10 +464,15 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
   protected createActionContainer(allowAdaptiveActions?: boolean): ActionContainer {
     return this.initActionContainer(allowAdaptiveActions ? new AdaptiveActionContainer() : new ActionContainer());
   }
-  // Gives a container the survey's action bar classes.
+  // Gives a container the survey's action bar classes, and this element as its owner when it has none.
+  // The owner is how its actions reach the survey: without it an action's renderedId comes from the
+  // shared fallback generator, which differs between the server and the client and breaks SSR hydration.
   protected initActionContainer<T extends ActionContainer>(actionContainer: T): T {
     if (this.survey && !!this.survey.getCss().actionBar) {
       actionContainer.cssClasses = this.survey.getCss().actionBar;
+    }
+    if (!actionContainer.locOwner) {
+      actionContainer.locOwner = this;
     }
     return actionContainer;
   }
@@ -721,6 +725,7 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
    *
    * To make the element read-only, set its [`readOnly`](#readOnly) property to `true` or specify an [`enableIf`](#enableIf) condition that evaluates to `false`.
    * @see isReadOnly
+   * @since 3.2.4
    */
   public get readOnlyMode(): "default" | "readonly" | "view" {
     return this.getPropertyValue("readOnlyMode");
@@ -1526,7 +1531,10 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
 export class RenderingCompletedAwaiter {
   constructor(private _elements: Array<SurveyElement>, private _renderedHandler: () => void, waitingTimeout = 100) {
     this._elements.forEach(element => {
-      if (element.onAfterRenderElement) {
+      // An element that is in the DOM already won't fire onAfterRenderElement again: waiting for it would only
+      // delay the handler until the timeout. A renderer may unmount an element without beforeDestroy, so check
+      // that its root element is still connected.
+      if (element.onAfterRenderElement && !element["rootElement"]?.isConnected) {
         element.onAfterRenderElement.add(this._elementRenderedHandler);
         this._elementsToRenderCount++;
       }

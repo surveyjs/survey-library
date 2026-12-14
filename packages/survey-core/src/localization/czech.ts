@@ -275,6 +275,8 @@ export var czechSurveyStrings = {
   modalCancelButtonText: "Zrušit",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Použít",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zavřít",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Zadejte hledaný text...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var czechSurveyStrings = {
   filterPresetTitleExists: "Přednastavení s tímto názvem již existuje.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Vyberte alespoň jedno pole, podle kterého chcete filtrovat.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Vyberte alespoň jednu hodnotu pro každé vybrané pole.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Zadejte výraz.",
   // [Auto-translated] "The expression is not valid."

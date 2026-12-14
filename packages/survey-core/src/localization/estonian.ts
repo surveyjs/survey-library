@@ -275,6 +275,8 @@ export var estonianSurveyStrings = {
   modalCancelButtonText: "Tühistama",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Kohaldata",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Sulge",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Tippige otsimiseks...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var estonianSurveyStrings = {
   filterPresetTitleExists: "Selle nimega eelseadistus on juba olemas.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Vali vähemalt üks väli, mille järgi filtreerida.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Valige iga valitud välja kohta vähemalt üks väärtus.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Sisestage avaldis.",
   // [Auto-translated] "The expression is not valid."

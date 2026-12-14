@@ -2,8 +2,8 @@ import { describe, test, expect } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { Serializer } from "../../src/jsonobject";
 import { QuestionFilterModel } from "../../src/question_filter";
-import { ArrayDynamicDataSource } from "../../src/dynamic-data/dynamic-data-sources";
-import { getFilterFieldTitle } from "../../src/dynamic-data/dynamic-data-filter-fields";
+import { ArrayDataSource } from "../../src/data-source/data-sources";
+import { getFilterFieldTitle } from "../../src/data-source/data-source-filter-fields";
 import { ComponentCollection } from "../../src/question_custom";
 import "../../src/question_matrixdynamic";
 import "../../src/question_paneldynamic";
@@ -18,7 +18,7 @@ function create(fields: Array<any>, columns: Array<any> = [{ name: "country" }, 
     { type: "matrixdynamic", name: "m", columns: columns },
     { type: "filter", name: "f1", targetQuestion: "m", fields: fields }] });
   const matrix: any = survey.getQuestionByName("m");
-  matrix.dataSource = ArrayDynamicDataSource.fromArray(data);
+  matrix.dataSource = ArrayDataSource.fromArray(data);
   return { q: <QuestionFilterModel>survey.getQuestionByName("f1"), matrix };
 }
 const names = (q: QuestionFilterModel): Array<string> => q.getFilterFields().map(f => f.name);

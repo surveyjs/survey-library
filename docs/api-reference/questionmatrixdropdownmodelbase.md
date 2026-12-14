@@ -291,6 +291,8 @@ Displays the sort bar even when column headers support sorting.
 
 [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
 
+Available since: v3.3.0
+
 **Related APIs:** [`maxSortLevel`](#maxSortLevel)
 
 ### `singleInputTitleTemplate`

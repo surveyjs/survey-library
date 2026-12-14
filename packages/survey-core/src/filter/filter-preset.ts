@@ -39,15 +39,18 @@ export function getFilterPresetTitleError(value: any, otherTitles: Array<string>
 
 /**
  * Optional permission overrides for a [filter preset](https://surveyjs.io/form-library/documentation/api-reference/filterpreset). A survey-defined preset inherits the Filter control's setting for each permission left unset.
+ * @since 3.3.0
  */
 export interface IFilterPresetPermissions {
   /**
    * The preset's [edit permission](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowEdit).
+   * @since 3.3.0
    */
   allowEdit?: boolean;
 
   /**
    * The preset's [delete permission](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowDelete).
+   * @since 3.3.0
    */
   allowDelete?: boolean;
   allowCopy?: boolean;
@@ -68,10 +71,12 @@ export function copyFilterPresetPermissions(dest: IFilterPresetPermissions, src:
  * The configuration for a [filter preset](https://surveyjs.io/form-library/documentation/api-reference/filterpreset). Pass an object of this type to [`addPreset()`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#addPreset) or [`updatePreset()`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#updatePreset).
  *
  * When updating a survey-defined preset, use [`allowEdit`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowEdit) and [`allowDelete`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowDelete) to override the Filter control's permissions.
+ * @since 3.3.0
  */
 export interface IFilterPreset extends IFilterPresetPermissions {
   /**
    * A unique name that identifies this preset within the Filter control. Use this name when updating the preset.
+   * @since 3.3.0
    */
   name: string;
 
@@ -79,11 +84,13 @@ export interface IFilterPreset extends IFilterPresetPermissions {
    * The label users see for this preset in the Filter control.
    *
    * Default value: `""` (uses the preset's [`name`](#name) as the label)
+   * @since 3.3.0
    */
   title: string;
 
   /**
    * The [filter expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that determines which records match this preset.
+   * @since 3.3.0
    */
   expression: string;
 }
@@ -106,6 +113,7 @@ export interface IFilterPreset extends IFilterPresetPermissions {
  *   ]
  * }
  * ```
+ * @since 3.3.0
  */
 export class FilterPreset extends Base implements IFilterPreset {
   constructor(name: string) {
@@ -133,6 +141,7 @@ export class FilterPreset extends Base implements IFilterPreset {
    * A unique name that identifies this preset within the Filter control.
    *
    * Set the control's [`defaultPreset`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#defaultPreset) to this name to apply the preset at startup.
+   * @since 3.3.0
    */
   public get name(): string { return this.getPropertyValue("name"); }
   public set name(val: string) { this.setPropertyValue("name", val); }
@@ -141,6 +150,7 @@ export class FilterPreset extends Base implements IFilterPreset {
    * The localizable label users see for this preset in the Filter control.
    *
    * If you leave this property empty, the label defaults to the preset's [`name`](#name).
+   * @since 3.3.0
    */
   public get title(): string {
     const locStr = this.locTitle;
@@ -152,6 +162,7 @@ export class FilterPreset extends Base implements IFilterPreset {
 
   /**
    * The [filter expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that determines which records match this preset.
+   * @since 3.3.0
    */
   public get expression(): string { return this.getPropertyValue("expression"); }
   public set expression(val: string) { this.setPropertyValue("expression", val); }
@@ -160,6 +171,7 @@ export class FilterPreset extends Base implements IFilterPreset {
    * Specifies whether users can edit this survey-defined preset. Applies when [`showPresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#showPresets) is `true`. User-created presets can be edited regardless of this setting.
    *
    * Default value: `undefined` (inherits the Filter control's [`allowEditPresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#allowEditPresets) setting)
+   * @since 3.3.0
    */
   public get allowEdit(): boolean { return this.getPropertyValue("allowEdit"); }
   public set allowEdit(val: boolean) { this.setPropertyValue("allowEdit", val); }
@@ -168,6 +180,7 @@ export class FilterPreset extends Base implements IFilterPreset {
    * Specifies whether users can delete this survey-defined preset. Applies when [`showPresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#showPresets) is `true`. User-created presets can be deleted regardless of this setting.
    *
    * Default value: `undefined` (inherits the Filter control's [`allowDeletePresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#allowDeletePresets) setting)
+   * @since 3.3.0
    */
   public get allowDelete(): boolean { return this.getPropertyValue("allowDelete"); }
   public set allowDelete(val: boolean) { this.setPropertyValue("allowDelete", val); }

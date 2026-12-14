@@ -699,6 +699,26 @@ describe("reference/unknown reference fix", () => {
       { op: "set", path: "elements[1].title", value: "Hello {fruit}!" },
     ]);
   });
+  test("piped text has no string literals: a reference after an apostrophe or inside an html attribute is respelled", () => {
+    const json = {
+      elements: [
+        { type: "dropdown", name: "fruit", choices: ["a", "b"] },
+        { type: "text", name: "q2", title: "Don't miss {frut}!" },
+        { type: "html", name: "q3", html: "<a href=\"{frut}\">it's {frut}</a>" },
+      ],
+    };
+    expect(refFinding(json, "elements[1].title").fix.edits[0].value).toBe("Don't miss {fruit}!");
+    expect(refFinding(json, "elements[2].html").fix.edits[0].value).toBe("<a href=\"{fruit}\">it's {fruit}</a>");
+  });
+  test("a reference inside an expression's string literal is a value and stays", () => {
+    const json = {
+      elements: [
+        { type: "dropdown", name: "fruit", choices: ["a", "b"] },
+        { type: "text", name: "q2", visibleIf: "{frut} = 'x {frut}'" },
+      ],
+    };
+    expect(refFinding(json, "elements[1].visibleIf").fix.edits[0].value).toBe("{fruit} = 'x {frut}'");
+  });
   test("a reference nothing is close to gets no fix", () => {
     const json = { elements: [{ type: "text", name: "q1", visibleIf: "{zzzzzzzzzz} = 1" }] };
     const finding = refFinding(json, "elements[0].visibleIf");

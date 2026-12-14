@@ -331,6 +331,8 @@ Assigning `undefined` or calling [`clearValue()`](https://surveyjs.io/form-libra
 
 Default value: `false`
 
+Available since: v3.2.8
+
 ### `keyboardInputTimeout`
 
 **Type**: `number`

@@ -275,6 +275,8 @@ export var frenchSurveyStrings = {
   modalCancelButtonText: "Annuler",
   // "Apply"
   modalApplyButtonText: "Appliquer",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Close",
   // "Type to search..."
   filterStringPlaceholder: "Tapez pour rechercher...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var frenchSurveyStrings = {
   filterPresetTitleExists: "Un préréglage portant ce nom existe déjà.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Sélectionnez au moins un champ par lequel filtrer.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Sélectionnez au moins une valeur pour chaque champ sélectionné.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Entrez une expression.",
   // [Auto-translated] "The expression is not valid."

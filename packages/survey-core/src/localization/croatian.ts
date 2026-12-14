@@ -275,6 +275,8 @@ export var croatianStrings = {
   modalCancelButtonText: "Otkazati",
   // "Apply"
   modalApplyButtonText: "Primijeniti",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zatvori",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Upišite za pretraživanje...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var croatianStrings = {
   filterPresetTitleExists: "Predložak s ovim imenom već postoji.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Odaberite barem jedno polje po kojem želite filtrirati.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Odaberite barem jednu vrijednost za svako odabrano polje.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Unesite izraz.",
   // [Auto-translated] "The expression is not valid."

@@ -275,6 +275,8 @@ export var basqueSurveyStrings = {
   modalCancelButtonText: "Ezeztatu",
   // "Apply"
   modalApplyButtonText: "Ezarri",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Itxi",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Idatzi bila...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var basqueSurveyStrings = {
   filterPresetTitleExists: "Izen horrekin aurrezarpen bat dagoeneko existitzen da.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Hautatu gutxienez iragazi nahi duzun eremu bat.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Hautatutako eremu bakoitzerako gutxienez balio bat hautatu.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Sartu adierazpen bat.",
   // [Auto-translated] "The expression is not valid."

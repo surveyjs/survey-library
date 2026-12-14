@@ -1,5 +1,5 @@
 import { Serializer } from "survey-core";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { ILintRule, LintContext } from "../rule";
 import { nameCandidates, resolveCarryForwardSource } from "../expression-utils";
 import { getEffectiveType } from "../symbols";
@@ -26,8 +26,8 @@ export const choicesDeadSourceRule: ILintRule = {
       const resolved = resolveCarryForwardSource(sourceName, record, ctx.index);
       const source = resolved.source;
       if (!source || (source.kind !== "question" && source.kind !== "column")) {
-        const sourceSuggestion = closestMatch(sourceName, resolved.candidates ||
-          nameCandidates(ctx.index, ctx.options, { accepts: rec => rec.kind === "question" }));
+        const sourceSuggestion = ExpressionNameFixer.getClosestNames(sourceName, resolved.candidates ||
+          nameCandidates(ctx.index, ctx.options, { accepts: rec => rec.kind === "question" }), 1)[0];
         ctx.report({
           message: "\"" + record.name + "\" copies its choices from \"" + sourceName +
             "\", but no question with that name exists.",
@@ -77,7 +77,7 @@ export const choicesDeadSourceRule: ILintRule = {
         const checkField = (fieldValue: string, fieldPath: string, prop: string) => {
           if (!fieldValue) return;
           if (fields.has(fieldValue)) return;
-          const fieldSuggestion = closestMatch(fieldValue, fields.names());
+          const fieldSuggestion = ExpressionNameFixer.getClosestNames(fieldValue, fields.names(), 1)[0];
           ctx.report({
             message: "\"" + record.name + "\" reads " + prop + " \"" + fieldValue + "\" from \"" + sourceName +
               "\", but " + sourceType + " \"" + sourceName + "\" has no such " +

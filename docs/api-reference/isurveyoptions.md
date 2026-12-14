@@ -29,6 +29,8 @@ const options: ISurveyOptions = {
 const survey = new SurveyModel(surveyJson, options);
 ```
 
+Available since: v3.2.8
+
 ## Properties
 
 ### `events`
@@ -61,6 +63,8 @@ survey.onQuestionCreated.remove(logQuestionName);
 
 > You can also attach a handler with the event's `.add()` method after creating the survey. By then, the constructor has loaded any survey JSON passed to it, and the handler runs the next time the event is raised. Use the `events` object instead if you need to handle events raised during that load.
 
+Available since: v3.2.8
+
 ### `propertyDefaults`
 
 **Type**: `IPropertyDefaults`
@@ -79,6 +83,8 @@ const survey = new SurveyModel(surveyJson, {
   }
 });
 ```
+
+Available since: v3.2.8
 
 ### `runtimeSettings`
 
@@ -102,3 +108,5 @@ const survey = new SurveyModel(surveyJson, {
   }
 });
 ```
+
+Available since: v3.2.8

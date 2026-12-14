@@ -101,6 +101,9 @@ export class PopupModel<T = any> extends Base implements IPopupOptionsBase {
   // dropdown's list hides when its input loses the focus: for a popup whose layer lets the clicks
   // outside it reach the page, so one click both closes it and works.
   @property({ defaultValue: false }) hideOnFocusOut: boolean;
+  // A scroll of the page or a parent moves the popup instead of closing it. Dropdown questions
+  // set this from the survey's updateDropdownPopupPositionOnScroll.
+  public shouldUpdatePositionOnScroll: () => boolean = () => false;
   @property({ defaultValue: "" }) cssClass: string;
   @property({ defaultValue: "" }) title: string;
   @property({ defaultValue: "auto" }) overlayDisplayMode: "auto" | "tablet-dropdown-overlay" | "dropdown-overlay" | "plain";
@@ -148,8 +151,8 @@ export class PopupModel<T = any> extends Base implements IPopupOptionsBase {
     if (this.isVisible)
       this.isVisible = false;
   }
-  public recalculatePosition(isResetHeight: boolean): void {
-    this.onRecalculatePosition.fire(this, { isResetHeight: isResetHeight });
+  public recalculatePosition(isResetHeight: boolean, closeIfTopOutOfView = false): void {
+    this.onRecalculatePosition.fire(this, { isResetHeight: isResetHeight, closeIfTopOutOfView: closeIfTopOutOfView });
   }
   // Content that changes while the popup opens (items built or loaded on show, a filter applied) is rendered
   // after the popup has measured itself: measure it again once the renderer has caught up.

@@ -275,6 +275,8 @@ export var spanishSurveyStrings = {
   modalCancelButtonText: "Anular",
   // "Apply"
   modalApplyButtonText: "Aplicar",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Cerrar",
   // "Type to search..."
   filterStringPlaceholder: "Escribe para buscar...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var spanishSurveyStrings = {
   filterPresetTitleExists: "Ya existe un ajuste preestablecido con este nombre.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Seleccione al menos un campo por el que filtrar.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Seleccione al menos un valor para cada campo seleccionado.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Introduce una expresión.",
   // [Auto-translated] "The expression is not valid."

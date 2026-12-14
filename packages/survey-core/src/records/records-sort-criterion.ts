@@ -1,7 +1,7 @@
 import { Base } from "../base";
 import { ISurvey } from "../base-interfaces";
 import { Serializer } from "../jsonobject";
-import { ISortCriterion, SortDirection } from "../dynamic-data/dynamic-data-interfaces";
+import { ISortCriterion, SortDirection } from "../data-source/data-source-interfaces";
 
 /* The sort that holds the criterion: it hears of every change of its field or direction, and it serves what
    Creator's property grid reads from an item - the survey (undo/redo, the modified state) and the fields the

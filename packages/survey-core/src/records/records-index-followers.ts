@@ -1,5 +1,5 @@
-import { IDynamicDataListChange } from "../dynamic-data/dynamic-data-interfaces";
-import { getRecordRemap } from "../dynamic-data/dynamic-data-record-remap";
+import { IDataSourceRecordListChange } from "../data-source/data-source-interfaces";
+import { getRecordRemap } from "../data-source/data-source-record-remap";
 
 /* A record index a records question keeps besides its records - the record an object was built for,
    the current record, a held remove target, the edited set - names a record only until the records
@@ -33,7 +33,7 @@ export function isRecordListChange(event: RecordIndexEvent): event is RecordList
   return event.kind === "insert" || event.kind === "remove" || event.kind === "move";
 }
 // The list change as an event; undefined for a change that renumbers nothing (see getRecordRemap).
-export function getRecordListChangeEvent(change: IDynamicDataListChange): RecordListChangeEvent {
+export function getRecordListChangeEvent(change: IDataSourceRecordListChange): RecordListChangeEvent {
   const remap = getRecordRemap(change);
   if (!remap) return undefined;
   return { kind: change.type === "recordAdded" ? "insert" : (change.type === "recordRemoved" ? "remove" : "move"), remap: remap };

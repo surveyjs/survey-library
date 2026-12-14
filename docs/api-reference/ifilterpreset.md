@@ -12,6 +12,8 @@ The configuration for a [filter preset](https://surveyjs.io/form-library/documen
 
 When updating a survey-defined preset, use [`allowEdit`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowEdit) and [`allowDelete`](https://surveyjs.io/form-library/documentation/api-reference/filterpreset#allowDelete) to override the Filter control's permissions.
 
+Available since: v3.3.0
+
 ## Inheritance
 
 [`IFilterPresetPermissions`](https://surveyjs.io/form-library/documentation/api-reference/ifilterpresetpermissions.md) &rarr; `IFilterPreset`
@@ -24,11 +26,15 @@ When updating a survey-defined preset, use [`allowEdit`](https://surveyjs.io/for
 
 The [filter expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that determines which records match this preset.
 
+Available since: v3.3.0
+
 ### `name`
 
 **Type**: `string`
 
 A unique name that identifies this preset within the Filter control. Use this name when updating the preset.
+
+Available since: v3.3.0
 
 ### `title`
 
@@ -37,3 +43,5 @@ A unique name that identifies this preset within the Filter control. Use this na
 The label users see for this preset in the Filter control.
 
 Default value: `""` (uses the preset's [`name`](#name) as the label)
+
+Available since: v3.3.0

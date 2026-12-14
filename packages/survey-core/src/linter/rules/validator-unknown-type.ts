@@ -1,6 +1,6 @@
 import { ILintRule, LintContext } from "../rule";
 import { forEachValidator } from "../validator-utils";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { didYouMean } from "../message-utils";
 import { SurveyLintFixReasons, SurveyLintReasons } from "../reasons";
 import { setFix } from "../fix-utils";
@@ -15,7 +15,7 @@ export const validatorUnknownTypeRule: ILintRule = {
     const knownTypes = ctx.metadata.getValidatorTypes();
     forEachValidator(ctx, entry => {
       if (!!ctx.metadata.getValidatorClass(entry.type)) return;
-      const suggestion = entry.type ? closestMatch(entry.type, knownTypes) : undefined;
+      const suggestion = entry.type ? ExpressionNameFixer.getClosestNames(entry.type, knownTypes, 1)[0] : undefined;
       const message = entry.type
         ? "The validator type \"" + entry.type + "\" of \"" + entry.owner.name + "\" is not known."
         : "A validator of \"" + entry.owner.name + "\" has no type.";

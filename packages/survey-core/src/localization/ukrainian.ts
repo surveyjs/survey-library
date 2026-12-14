@@ -275,6 +275,8 @@ export var ukrainianSurveyStrings = {
   modalCancelButtonText: "Скасувати",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Застосовувати",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Закрити",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Введіть для пошуку...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var ukrainianSurveyStrings = {
   filterPresetTitleExists: "Пресет із такою назвою вже існує.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Виберіть принаймні одне поле для фільтрації.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Виберіть принаймні одне значення для кожного вибраного поля.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Вводьте вираз.",
   // [Auto-translated] "The expression is not valid."

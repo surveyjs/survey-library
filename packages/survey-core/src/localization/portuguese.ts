@@ -275,6 +275,8 @@ export var portugueseSurveyStrings = {
   modalCancelButtonText: "Cancelar",
   // "Apply"
   modalApplyButtonText: "Aplicar",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Fechar",
   // "Type to search..."
   filterStringPlaceholder: "Digite para pesquisar...",
   // "No data to display"
@@ -387,6 +389,8 @@ export var portugueseSurveyStrings = {
   filterPresetTitleExists: "Um preset com esse nome já existe.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Selecione pelo menos um campo pelo qual você deseja filtrar.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Selecione pelo menos um valor para cada campo selecionado.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Insira uma expressão.",
   // [Auto-translated] "The expression is not valid."

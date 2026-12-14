@@ -251,7 +251,7 @@ describe("an object value several questions share holds the keys of all of them"
     }).findings.filter(f => f.ruleId === "reference/unknown");
     expect(res.map(f => f.reason + " @" + f.path)).toEqual(["inContainer @elements[2].expression"]);
   });
-  // a matrixdropdown row reads the record of its own row only (RowsDynamicDataSource.readStoredAt),
+  // a matrixdropdown row reads the record of its own row only (RowsDataSource.readStoredAt),
   // so it holds the columns of every matrixdropdown on the data key that lists that row
   describe("a matrixdropdown row holds the columns of every matrixdropdown listing that row", () => {
     const json = (md2Rows: Array<string>): any => ({

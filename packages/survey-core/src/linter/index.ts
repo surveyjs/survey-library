@@ -11,6 +11,7 @@ export * from "./types";
 export * from "./reasons";
 export { renderFindings } from "./renderer";
 export { applyFix } from "./fix-apply";
+export { ExpressionNameFixer, IExpressionNameFix, IExpressionNameFixerSettings } from "./name-fixer";
 
 export function getRules(): Array<ILintRuleInfo> {
   return allRules.map(rule => ({ id: rule.id, defaultSeverity: rule.defaultSeverity }));

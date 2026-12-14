@@ -32,6 +32,8 @@ Sorting configured in code remains available regardless of this property's value
 
 [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
 
+Available since: v3.3.0
+
 ### `cellType`
 
 **Type**: `string`

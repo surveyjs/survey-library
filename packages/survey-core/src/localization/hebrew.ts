@@ -275,6 +275,8 @@ export var hebrewSurveyStrings = {
   modalCancelButtonText: "ביטל",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "החל",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "סגור",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "הקלד כדי לחפש...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var hebrewSurveyStrings = {
   filterPresetTitleExists: "פריסט בשם זה כבר קיים.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "בחר לפחות שדה אחד לסינון לפיו.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "בחר לפחות ערך אחד עבור כל שדה שנבחר.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "הזן ביטוי.",
   // [Auto-translated] "The expression is not valid."

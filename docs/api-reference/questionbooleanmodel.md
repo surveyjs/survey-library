@@ -82,11 +82,15 @@ When this property is `true`, only a positive answer (`true` by default, or the 
 
 > This validation applies independently of [`isRequired`](#isRequired) and [`requiredIf`](#requiredIf). Enabling `requireTrue` does not set `isRequired`, but the question displays a [required mark](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#requiredMark) as a required question does.
 
+Available since: v3.2.5
+
 ### `requireTrueErrorText`
 
 **Type**: `string`
 
 Specifies a custom error message displayed when [`requireTrue`](#requireTrue) is enabled and the answer is negative or empty.
+
+Available since: v3.2.5
 
 ### `swapOrder`
 

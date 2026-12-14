@@ -15,7 +15,7 @@ import { ItemValue } from "./itemvalue";
 import { IElement, IFindElement, IProgressInfo, ISurvey, ILoadFromJSONOptions, ISaveToJSONOptions } from "./base-interfaces";
 import { ExpressionRunner } from "./expressions/expressionRunner";
 import { IExpressionError } from "./expressions/expressionError";
-import { expressionObjectCachedValue, isExpressionObjectCacheCollecting } from "./functionsfactory";
+import { expressionObjectCachedValue, isExpressionCallingElementReader, isExpressionObjectCacheCollecting } from "./functionsfactory";
 import { getLocaleString } from "./surveyStrings";
 import { ConsoleWarnings } from "./console-warnings";
 import { IObjectValueContext, IValueGetterContext, IValueGetterNameInfo, VariableGetterContext } from "./conditions/conditionProcessValue";
@@ -41,6 +41,18 @@ interface IExpressionRunnerInfo {
   canRun?: (obj: Base) => boolean;
   useStrictDependencies?: boolean;
   onReset?: (obj: Base) => void;
+}
+// The runner of an expression property and the state of its runs
+interface IExpressionRunState {
+  runner: ExpressionRunner;
+  // The property value of the last run, to tell a changed expression from one that has run
+  ranExpression?: string;
+  // Set from the start of a run until its result is applied
+  isRunning?: boolean;
+  // Set while an async run waits for its function results
+  isAsyncInFlight?: boolean;
+  // A run requested while the async run was in flight: it runs instead of applying that run's result
+  rerun?: () => void;
 }
 
 export interface IExpressionValidationOptions {
@@ -684,7 +696,7 @@ export class Base implements IObjectValueContext {
     this.isLoadingFromJsonValue = false;
   }
   // The matrix and the dynamic panel call it on their inner panels by element access: the compiler
-  // checks the signature; tests/dynamic-data/internal-access.test.ts checks that the member exists.
+  // checks the signature; tests/data-source/internal-access.test.ts checks that the member exists.
   protected mergeLocalizationObj(obj: Base, locales?: Array<string>): void {
     this.mergeLocalizationInObjectCore(obj, locales);
     this.mergeLocalizationInArrays(obj, locales);
@@ -1343,6 +1355,18 @@ export class Base implements IObjectValueContext {
   protected getAllChildren(): Base[] {
     return [];
   }
+  /* An expression of the object or of its children (the ones validateExpressions walks) calls a registered
+     function that may read element state, async ones included. The runners are the object's own: each
+     expression is parsed once and follows its text. */
+  protected hasExpressionCallingElementReader(): boolean {
+    const props = Serializer.getPropertiesByObj(this);
+    for (let i = 0; i < props.length; i++) {
+      if (!props[i].isExpression) continue;
+      const runner = this.getExpressionByProperty(props[i].name);
+      if (!!runner && isExpressionCallingElementReader(runner)) return true;
+    }
+    return this.getAllChildren().some((child: Base): boolean => child.hasExpressionCallingElementReader());
+  }
   public getDataFilteredProperties(): any {
     return {};
   }
@@ -1441,7 +1465,7 @@ export class Base implements IObjectValueContext {
     res.onAfterAsyncRun = (id: number): void => { this.doAfterAsynRun(id); };
     return res;
   }
-  private runExpressionHash: HashTable<any>;
+  private runExpressionHash: HashTable<IExpressionRunState>;
   protected getExpressionFromSurvey(propName: string): string {
     let expression = this[propName];
     if (!expression) return "";
@@ -1456,7 +1480,12 @@ export class Base implements IObjectValueContext {
       const info = this.getExpressionInfoByProperty(propName, expression);
       info.ranExpression = this[propName];
       const runner = info.runner;
-      if (!info.isRunning && (!canRun || canRun(runner))) {
+      if (info.isRunning) {
+        // A request made while the run is synchronous (its own result changing a value it reads) is ignored
+        if (info.isAsyncInFlight && (!canRun || canRun(runner)) && this.isAsyncRunStale(runner, () => this.canSkipRunningExpression(propName))) {
+          info.rerun = () => { this.runExpressionByProperty(propName, properties, onExecute); };
+        }
+      } else if (!canRun || canRun(runner)) {
         const doRun = () => runner.runContext(this.getValueGetterContext(), this.getPropertiesCopy(properties, propName));
         if (!runner.canRun()) {
           doRun();
@@ -1464,6 +1493,16 @@ export class Base implements IObjectValueContext {
         }
         info.isRunning = true;
         runner.onRunComplete = (value: any) => {
+          const rerun = info.rerun;
+          info.rerun = undefined;
+          info.isAsyncInFlight = false;
+          if (rerun) {
+            // The result is computed from the old values: the cache of an async function keeps it,
+            // the property does not get it
+            info.isRunning = false;
+            rerun();
+            return;
+          }
           try {
             onExecute(value);
           } finally {
@@ -1477,6 +1516,8 @@ export class Base implements IObjectValueContext {
           info.isRunning = false;
           throw e;
         }
+        // A run that has not ended by now waits for its async functions
+        info.isAsyncInFlight = info.isRunning;
       }
     }
     return true;
@@ -1500,7 +1541,14 @@ export class Base implements IObjectValueContext {
     if (!expression) return null;
     return this.getExpressionInfoByProperty(propName, expression).runner;
   }
-  private getExpressionInfoByProperty(propName: string, expression: string): any {
+  // A run requested while an async run of the same expression is in flight replaces that run's result:
+  // the function reads the values at the start. It is not needed when the expression reads no value,
+  // or when none of the values it reads changed (canSkip)
+  protected isAsyncRunStale(runner: ExpressionRunner, canSkip: () => boolean): boolean {
+    const variables = runner.getVariables();
+    return Array.isArray(variables) && variables.length > 0 && !canSkip();
+  }
+  private getExpressionInfoByProperty(propName: string, expression: string): IExpressionRunState {
     if (!this.runExpressionHash) {
       this.runExpressionHash = {};
     }

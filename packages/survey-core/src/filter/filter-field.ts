@@ -6,7 +6,7 @@ import { JsonObject, JsonObjectProperty, Serializer } from "../jsonobject";
 import { ILocalizableOwner, LocalizableString } from "../localizablestring";
 import { Question, QuestionValueType } from "../question";
 import { QuestionFactory } from "../questionfactory";
-import { IDynamicDataFilterField } from "../dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField } from "../data-source/data-source-filter-fields";
 import { getFilterOperatorChoices } from "./filter-field-properties";
 
 // What a Filter Control gives its fields: the locale chain for the template question's strings and
@@ -43,6 +43,7 @@ export interface IFilterField {
  *   ]
  * }
  * ```
+ * @since 3.3.0
  */
 export class FilterField extends Base implements ILocalizableOwner, IFilterField {
   private templateQuestionValue: Question;
@@ -101,6 +102,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
    * A unique name that identifies this field within the Filter control.
    *
    * To reference an existing field in the [target question](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#targetQuestion), use that field's `valueName` or `name`. For a nested field, use its full path in dot notation (for example, `"address.city"`).
+   * @since 3.3.0
    */
   public get name(): string { return this.templateQuestion.name; }
   public set name(val: string) { this.templateQuestion.name = val; }
@@ -109,6 +111,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
    * The localizable label users see for this field in the Filter control.
    *
    * If you leave this property empty, the Filter control uses the matching field's `title` from the [target question](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#targetQuestion), with the field's `name` as a fallback.
+   * @since 3.3.0
    */
   public get title(): string { return this.templateQuestion.title; }
   public set title(val: string) { this.templateQuestion.title = val; }
@@ -139,6 +142,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
    * Default value: `true`
    *
    * A field hidden from quick filters remains available in the dialog opened by the [All Filters button](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#showAllFiltersButton).
+   * @since 3.3.0
    */
   public get showInQuickFilters(): boolean { return this.getPropertyValue("showInQuickFilters"); }
   public set showInQuickFilters(val: boolean) { this.setPropertyValue("showInQuickFilters", val); }
@@ -147,6 +151,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
    * An array of [operator names](https://surveyjs.io/survey-creator/documentation/end-user-guide/expression-syntax#comparison-operators) that determines which operators users can choose when filtering by this field.
    *
    * If you omit this array, the Filter control uses the matching field's operator list from the [target question](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#targetQuestion) or falls back to all operators supported by the field type.
+   * @since 3.3.0
    */
   public get operators(): Array<string> { return this.getPropertyValue("operators"); }
   public set operators(val: Array<string>) { this.setPropertyValue("operators", val); }
@@ -173,7 +178,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
   // A field of the target as this entry overrides it: the entry's title when it has one, its operators
   // when it names any, and whether the field shows in the quick filters. The type, the choices and the
   // variable stay the target's.
-  public applyTo(field: IDynamicDataFilterField): IDynamicDataFilterField {
+  public applyTo(field: IDataSourceFilterField): IDataSourceFilterField {
     const operators = this.operators;
     return Object.assign({}, field, {
       locTitle: this.locTitle.isEmpty ? field.locTitle : this.locTitle,
@@ -184,10 +189,10 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
 
   // fieldType is the RESOLVED type and not the authored one: a field with no fieldType runs on a
   // text question, so "text" is what supplies its editor. The bound path reports the resolved type
-  // too (dynamic-data/dynamic-data-filter-fields.ts, collectFilterFields), and a renderer that switches on fieldType
+  // too (data-source/data-source-filter-fields.ts, collectFilterFields), and a renderer that switches on fieldType
   // must see one contract from both of them. getDynamicType() keeps answering "" - that one decides
   // which properties the field borrows, which is a different question.
-  public getFilterField(): IDynamicDataFilterField {
+  public getFilterField(): IDataSourceFilterField {
     const q = this.templateQuestion;
     return {
       name: this.name, valueName: this.getValueName(), locTitle: this.locTitle,

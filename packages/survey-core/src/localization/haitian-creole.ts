@@ -277,6 +277,8 @@ export var haitianCreoleStrings = {
   modalCancelButtonText: "Anile",
   // "Apply"
   modalApplyButtonText: "Aplike",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Fèmen",
   // "Type to search..."
   filterStringPlaceholder: "Tape pou chèche...",
   // "No data to display"
@@ -389,6 +391,8 @@ export var haitianCreoleStrings = {
   filterPresetTitleExists: "Yon preset ak non sa a deja egziste.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Chwazi omwen yon chan pou filtre pa li.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Chwazi omwen yon valè pou chak chan chwazi.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Antre yon ekspresyon.",
   // [Auto-translated] "The expression is not valid."

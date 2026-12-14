@@ -275,6 +275,8 @@ export var germanSurveyStrings = {
   modalCancelButtonText: "Abbrechen",
   // "Apply"
   modalApplyButtonText: "Anwenden",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Schließen",
   // "Type to search..."
   filterStringPlaceholder: "Tippen Sie, um zu suchen...",
   // "No data to display"
@@ -387,6 +389,8 @@ export var germanSurveyStrings = {
   filterPresetTitleExists: "Ein Preset mit diesem Namen existiert bereits.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Wählen Sie mindestens ein Feld zum Filtern aus.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Wählen Sie mindestens einen Wert für jedes ausgewählte Feld aus.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Geben Sie einen Ausdruck ein.",
   // [Auto-translated] "The expression is not valid."

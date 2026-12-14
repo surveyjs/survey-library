@@ -27,6 +27,8 @@ Define filter presets in the control's [`presets`](https://surveyjs.io/form-libr
 }
 ```
 
+Available since: v3.3.0
+
 ## Inheritance
 
 [`Base`](https://surveyjs.io/form-library/documentation/api-reference/base.md) &rarr; `FilterPreset`
@@ -41,6 +43,8 @@ Specifies whether users can delete this survey-defined preset. Applies when [`sh
 
 Default value: `undefined` (inherits the Filter control's [`allowDeletePresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#allowDeletePresets) setting)
 
+Available since: v3.3.0
+
 ### `allowEdit`
 
 **Type**: `boolean`
@@ -49,11 +53,15 @@ Specifies whether users can edit this survey-defined preset. Applies when [`show
 
 Default value: `undefined` (inherits the Filter control's [`allowEditPresets`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#allowEditPresets) setting)
 
+Available since: v3.3.0
+
 ### `expression`
 
 **Type**: `string`
 
 The [filter expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that determines which records match this preset.
+
+Available since: v3.3.0
 
 ### `name`
 
@@ -63,6 +71,8 @@ A unique name that identifies this preset within the Filter control.
 
 Set the control's [`defaultPreset`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel#defaultPreset) to this name to apply the preset at startup.
 
+Available since: v3.3.0
+
 ### `title`
 
 **Type**: `string`
@@ -70,3 +80,5 @@ Set the control's [`defaultPreset`](https://surveyjs.io/form-library/documentati
 The localizable label users see for this preset in the Filter control.
 
 If you leave this property empty, the label defaults to the preset's [`name`](#name).
+
+Available since: v3.3.0

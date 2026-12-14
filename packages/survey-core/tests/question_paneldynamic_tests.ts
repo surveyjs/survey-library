@@ -10112,7 +10112,7 @@ describe("Survey_QuestionPanelDynamic", () => {
   });
 });
 
-describe("DynamicDataList integration", () => {
+describe("DataSourceRecordList integration", () => {
   const createQuestion = (panelCount: number = 0): QuestionPanelDynamicModel => {
     const survey = new SurveyModel({
       elements: [

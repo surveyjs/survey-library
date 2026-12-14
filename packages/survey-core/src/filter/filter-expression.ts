@@ -1,5 +1,5 @@
 import { settings } from "../settings";
-import { IDynamicDataFilterField } from "../dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField } from "../data-source/data-source-filter-fields";
 
 // The grammar knows exactly two escapes, \' and \" (grammar.pegjs, AnyCharacters), and none for the
 // backslash itself: '\\' is two backslashes, so a backslash is never doubled here - that would change
@@ -23,7 +23,7 @@ export function toExpressionConst(value: any): string {
 export function getFilterValueText(value: any): string {
   return value === undefined || value === null ? "" : value.toString();
 }
-export function buildSearchFragment(field: IDynamicDataFilterField, text: string): string {
+export function buildSearchFragment(field: IDataSourceFilterField, text: string): string {
   const variable = "{" + field.valueName + "}";
   const items = getFieldChoiceItems(field);
   if (items.length > 0) {
@@ -55,7 +55,7 @@ function containsText(value: string, text: string): boolean {
 // they are gestures over the value set and not values a record holds, so an anyof over one of them
 // matches nothing, and counting one as a match would also take the "false" answer away from a field
 // whose real choices have nothing to offer.
-export function getFieldChoiceItems(field: IDynamicDataFilterField): Array<any> {
+export function getFieldChoiceItems(field: IDataSourceFilterField): Array<any> {
   const q: any = field.templateQuestion;
   const choices: Array<any> = Array.isArray(field.choices) ? field.choices : (!!q ? q.visibleChoices : undefined);
   if (!Array.isArray(choices)) return [];

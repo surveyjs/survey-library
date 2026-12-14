@@ -1,6 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { createFilter, records } from "./filter-test-helpers";
-import { applyFilter } from "../../src/dynamic-data/dynamic-data-filter";
+import { applyFilter } from "../../src/data-source/data-source-filter";
 import { FilterPreset } from "../../src/filter/filter-preset";
 import { FilterField } from "../../src/filter/filter-field";
 import { SurveyModel } from "../../src/survey";

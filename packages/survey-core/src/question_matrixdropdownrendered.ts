@@ -14,7 +14,8 @@ import { ActionContainer } from "./actions/container";
 import type { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
 import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
 import { cleanHtmlElementAfterAnimation, prepareElementForVerticalAnimation } from "./utils/animation-dom";
-import { ISortCriterion, SortDirection } from "./dynamic-data/dynamic-data-interfaces";
+import { Scope } from "./utils/scope";
+import { ISortCriterion, SortDirection } from "./data-source/data-source-interfaces";
 import { getSortDirectionLocStringName } from "./records/records-sort-directions";
 import { addRecordGetter } from "./question_records";
 
@@ -500,14 +501,20 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
   private cssClasses: any;
   @propertyArray({
     onPush: (_: any, i: number, target: QuestionMatrixDropdownRenderedTable) => {
-      target.updateRenderedRows();
-      target.updateAlternateMarks();
+      target.onRowsChanged();
     },
     onRemove: (_: any, i: number, target: QuestionMatrixDropdownRenderedTable) => {
-      target.updateRenderedRows();
-      target.updateAlternateMarks();
+      target.onRowsChanged();
     }
   }) rows: Array<QuestionMatrixDropdownRenderedRow>;
+  /* buildRows assigns every row in one splice, and the array calls onPush once per row after it: each call
+     would walk the whole table. The build updates the rendered rows and the marks once, after the assignment. */
+  private buildRowsScope = new Scope();
+  private onRowsChanged(): void {
+    if (this.buildRowsScope.isActive) return;
+    this.updateRenderedRows();
+    this.updateAlternateMarks();
+  }
   protected getIsAnimationAllowed(): boolean {
     return super.getIsAnimationAllowed() && this.matrix.animationAllowed;
   }
@@ -906,7 +913,8 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       var rows = this.matrix.isColumnLayoutHorizontal
         ? this.buildHorizontalRows()
         : this.buildVerticalRows();
-      this.rows = rows;
+      this.buildRowsScope.run(() => { this.rows = rows; });
+      this.updateRenderedRows();
       this.updateAlternateMarks();
     });
   }
@@ -950,11 +958,12 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     dataRow.syncVisibleError(errorRow.visible && placeInTable);
   }
   private updateAlternateMarks(): void {
-    if (!this.rows) return;
+    const rows = this.rows;
+    if (!rows) return;
     const useAlternateRows = this.getAlternateRows();
     let dataIndex = 0;
-    for (let i = 0; i < this.rows.length; i++) {
-      const row = this.rows[i];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
       if (row.isErrorsRow || row.isDetailRow || row instanceof QuestionMatrixDropdownRenderedEmptyRow) continue;
       const alternate = useAlternateRows && dataIndex % 2 === 0;
       row.isAlternate = alternate;
@@ -1007,6 +1016,8 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     if (!this.isValueEmpty(rowActions)) {
       const cell = new QuestionMatrixDropdownRenderedCell();
       const actionContainer = this.matrix.allowAdaptiveActions ? new AdaptiveActionContainer() : new ActionContainer();
+      // The matrix is the owner, as of its other toolbars: the row actions take their ids from its survey, with its prefix.
+      actionContainer.locOwner = this.matrix;
       actionContainer.setActionsAppearance({ mode: this.matrix.isMobile ? "secondary" : "quaternary", size: "small", style: "neutral" });
       if (!!this.matrix.survey && this.matrix.survey.getCss().actionBar) {
         actionContainer.cssClasses = this.matrix.survey.getCss().actionBar;
@@ -1310,6 +1321,10 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       var rCell = this.createEditCell(cell, rChoice);
       rCell.item = rChoice;
       rCell.choiceIndex = rChoiceIndex;
+      // The same classes as a choice cell of the horizontal layout (createMutlipleEditCells): they center the choice.
+      if (!!rChoice) {
+        this.setItemCellCssClasses(rCell);
+      }
       res.cells.push(rCell);
       res.addCustomCssCell(rCell);
     }

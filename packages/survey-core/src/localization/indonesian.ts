@@ -275,6 +275,8 @@ export var indonesianStrings = {
   modalCancelButtonText: "Membatalkan",
   // "Apply"
   modalApplyButtonText: "Terapkan",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Tutup",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Ketik untuk mencari...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var indonesianStrings = {
   filterPresetTitleExists: "Preset dengan nama ini sudah ada.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Pilih setidaknya satu bidang untuk difilter.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Pilih setidaknya satu nilai untuk setiap bidang yang dipilih.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Masukkan sebuah ekspresi.",
   // [Auto-translated] "The expression is not valid."

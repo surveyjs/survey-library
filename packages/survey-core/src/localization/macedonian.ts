@@ -275,6 +275,8 @@ export var macedonianSurveyStrings = {
   modalCancelButtonText: "Откажи",
   // "Apply"
   modalApplyButtonText: "Аплицирај",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Затвори",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Тип за пребарување...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var macedonianSurveyStrings = {
   filterPresetTitleExists: "Претходно поставена конфигурација со ова име веќе постои.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Изберете барем едно поле за филтрирање.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Изберете барем една вредност за секое избрано поле.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Внесете израз.",
   // [Auto-translated] "The expression is not valid."

@@ -37,6 +37,8 @@ export function createTOCListModel(survey: SurveyModel, onAction?: () => void): 
   return bindTOCListModel(survey, onAction).listModel;
 }
 
+const previewItemDependencies = ["showPreviewInNavigation", "showPreviewBeforeComplete", "readOnly"];
+
 // unbind removes the survey listeners that keep the list up to date; TOCModel calls it on dispose
 function bindTOCListModel(survey: SurveyModel, onAction?: () => void): { listModel: ListModel<Action>, unbind: () => void } {
   var items: Action[] = getTOCItems(survey, onAction);
@@ -60,12 +62,17 @@ function bindTOCListModel(survey: SurveyModel, onAction?: () => void): { listMod
   };
   survey.registerFunctionOnPropertyValueChanged("tocItemComponent", updateTocItemComponent, "toc");
   const updateSelectedItem = (currentPage: PageModel, defaultSelection?: IAction) => {
+    if (survey.state === "preview" && survey.isPreviewInNavigation) {
+      listModel.selectedItem = listModel.actions.filter(i => i.id === TOCModel.PreviewItemId)[0];
+      return;
+    }
     listModel.selectedItem = !!currentPage && listModel.actions.filter(i => i.id === currentPage.name)[0] || defaultSelection;
   };
   updateSelectedItem(survey.currentPage, items[0]);
   const onCurrentPageChanged = () => {
     updateSelectedItem(survey.currentPage);
   };
+  survey.registerFunctionOnPropertyValueChanged("isShowingPreview", onCurrentPageChanged, "toc");
   const onFocusInQuestion = (s: SurveyModel, o: { question: Question }) => {
     updateSelectedItem(getPage(o.question));
   };
@@ -74,12 +81,19 @@ function bindTOCListModel(survey: SurveyModel, onAction?: () => void): { listMod
   const updatePagesFunc = () => {
     listModel.setItems(getTOCItems(survey, onAction));
   };
+  const updatePreviewItemFunc = () => {
+    updatePagesFunc();
+    updateSelectedItem(survey.currentPage);
+  };
   survey.registerFunctionOnPropertyValueChanged("pages", updatePagesFunc, "toc");
+  survey.registerFunctionOnPropertiesValueChanged(previewItemDependencies, updatePreviewItemFunc, "toc");
   survey.onEndLoadingFromJson.add(updatePagesFunc);
   const unbind = () => {
     // The "toc" key is shared: another TOC model of the same survey may have already unregistered it
     survey.unRegisterFunctionOnPropertyValueChanged("tocItemComponent", "toc");
     survey.unRegisterFunctionOnPropertyValueChanged("pages", "toc");
+    survey.unRegisterFunctionOnPropertyValueChanged("isShowingPreview", "toc");
+    survey.unRegisterFunctionOnPropertiesValueChanged(previewItemDependencies, "toc");
     survey.onCurrentPageChanged.remove(onCurrentPageChanged);
     survey.onFocusInQuestion.remove(onFocusInQuestion);
     survey.onEndLoadingFromJson.remove(updatePagesFunc);
@@ -97,6 +111,13 @@ function getTOCItems(survey: SurveyModel, onAction: () => void) {
       action: () => {
         DomDocumentHelper.activeElementBlur();
         !!onAction && onAction();
+        // During preview every page is a panel inside the preview container, so it is checked before isPanel
+        if (survey.state === "preview") {
+          if (!survey.isPreviewInNavigation) return false;
+          survey.cancelPreview(page);
+          if (survey.isSinglePage) tryFocusPage(survey, page);
+          return true;
+        }
         if (page.isPage) {
           return survey.tryNavigateToPage(page as PageModel);
         } else if (page.isPanel) {
@@ -108,6 +129,18 @@ function getTOCItems(survey: SurveyModel, onAction: () => void) {
       })
     });
   });
+  if (survey.isPreviewInNavigation) {
+    items.push(new Action({
+      id: TOCModel.PreviewItemId,
+      locTitle: survey.locPreviewNavigationTitle,
+      data: { survey: survey },
+      action: () => {
+        DomDocumentHelper.activeElementBlur();
+        !!onAction && onAction();
+        return survey.showPreviewFromNavigation();
+      }
+    }));
+  }
   return items;
 }
 
@@ -125,6 +158,7 @@ export function getTocRootCss(survey: SurveyModel, isMobile = false): string {
 
 export class TOCModel implements ILayoutElementModel {
   public static RootStyle = "sv_progress-toc";
+  public static PreviewItemId = "sv-nav-preview-step";
   public static StickyPosition = true;
   constructor(public survey: SurveyModel) {
     const binding = bindTOCListModel(survey, () => { this.popupModel.isVisible = false; });
@@ -165,7 +199,9 @@ export class TOCModel implements ILayoutElementModel {
   }
 
   private isTocNavigationInContainer(container: LayoutElementContainer): boolean {
-    if (this.survey.state !== "running" || !this.survey.showTOC) return false;
+    if (!this.survey.showTOC) return false;
+    const isPreviewInToc = this.survey.state === "preview" && this.survey.isPreviewInNavigation;
+    if (this.survey.state !== "running" && !isPreviewInToc) return false;
     if (container === "left") return ["left", "both"].indexOf(this.survey.tocLocation) !== -1;
     if (container === "right") return ["right", "both"].indexOf(this.survey.tocLocation) !== -1;
     return false;

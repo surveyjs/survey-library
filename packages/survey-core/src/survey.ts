@@ -1402,7 +1402,7 @@ export class SurveyModel extends SurveyElementCore
     if (bgProps.indexOf(name) > -1) {
       this.resetPropertyValue("backgroundImageStyle");
     }
-    if (name === "showPrevButton" || name === "showCompleteButton") {
+    if (name === "showPrevButton" || name === "showCompleteButton" || name === "showPreviewInNavigation") {
       this.updateButtonsVisibility();
     }
   }
@@ -3538,7 +3538,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private canShowProgressBar(): boolean {
     return (
-      !this.isShowingPreview ||
+      !this.isShowingPreview || this.isPreviewStepAvailableInProgressBar ||
       !this.showPreviewBeforeComplete || this.previewMode != "allQuestions"
     );
   }
@@ -4414,6 +4414,11 @@ export class SurveyModel extends SurveyElementCore
     return this.getPageByName(name) || this.getPanelByName(name) || this.getQuestionByName(name);
   }
   public tryNavigateToPage(page: PageModel/*, serverValidationRes?: (res: boolean)=> void*/): boolean {
+    if (this.isShowingPreview) {
+      if (!this.isPreviewInNavigation || this.navigationPages.indexOf(page) < 0) return false;
+      this.cancelPreview(page);
+      return true;
+    }
     if (!this.performValidationOnPageChanging(page)) return false;
     const index = this.visiblePages.indexOf(page);
     const res = index < this.currentPageNo || !this.doServerValidation(false, false, page);
@@ -4431,12 +4436,36 @@ export class SurveyModel extends SurveyElementCore
     if (index < this.currentPageNo || this.canLeavePageWithErrors)
       return true;
     if (!this.validateCurrentPage()) return false;
-    for (let i = this.currentPageNo + 1; i < index; i++) {
+    return this.validatePagesAfterCurrent(index);
+  }
+  private validatePagesAfterCurrent(endIndex: number): boolean {
+    for (let i = this.currentPageNo + 1; i < endIndex; i++) {
       const page = this.visiblePages[i];
       if (!page.validate(true, this.autoFocusFirstError)) return false;
       page.passed = true;
     }
     return true;
+  }
+  public get navigationPages(): Array<PageModel> {
+    return this.pages.filter(page => this.isPageInVisibleList(page));
+  }
+  public showPreviewFromNavigation(): boolean {
+    if (this.isShowingPreview || !this.isPreviewInNavigation) return false;
+    if (!this.canGoTroughValidation() && !this.canLeavePageWithErrors && !this.validationAllowComplete) {
+      if (!this.validateCurrentPage()) return false;
+      // In single-page mode the current page contains all pages
+      if (!this.isSinglePage && !this.validatePagesAfterCurrent(this.visiblePageCount)) return false;
+    }
+    this.resetNavigationButton();
+    if (!this.isValidateOnComplete && this.doServerValidation(true, true)) return false;
+    this.showPreviewCore();
+    return this.isShowingPreview;
+  }
+  public get wasPreviewShown(): boolean {
+    return this.getPropertyValue("wasPreviewShown", false);
+  }
+  public get isPreviewStepAvailableInProgressBar(): boolean {
+    return this.isPreviewInNavigation && this.getEffectiveProgressBarType() === "pages";
   }
 
   private updateCurrentPage(): void {
@@ -4605,6 +4634,9 @@ export class SurveyModel extends SurveyElementCore
   }
   private set isShowingPreview(val: boolean) {
     if (this.isShowingPreview == val) return;
+    if (val) {
+      this.setPropertyValue("wasPreviewShown", true);
+    }
     this.setPropertyValue("isShowingPreview", val);
     this.onShowingPreviewChanged();
   }
@@ -5013,6 +5045,10 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   public performPrevious(): boolean {
+    if (this.isShowingPreview && this.isPreviewInNavigation) {
+      this.cancelPreview();
+      return true;
+    }
     return this.prevPage();
   }
   private validateOnNavigate(doComplete: boolean, isPreview?: boolean): boolean {
@@ -5577,6 +5613,14 @@ export class SurveyModel extends SurveyElementCore
    * @since 2.0.0
    */
   @property() previewMode: string;
+  @property() showPreviewInNavigation: boolean;
+  // An empty title falls back to previewText, so the fallback is not serialized
+  @property({ localizable: { onCreate: (obj: SurveyModel, locStr: LocalizableString) => {
+    locStr.onGetTextCallback = (str: string): string => str || obj.locPreviewText.renderedHtml;
+  } } }) previewNavigationTitle: string;
+  public get isPreviewInNavigation(): boolean {
+    return !!this.showPreviewBeforeComplete && !!this.showPreviewInNavigation && this.isEditMode && !this.isDesignMode;
+  }
   protected onFirstPageIsStartedChanged(): void {
     this.isStartedState = this.firstPageIsStartPage && this.pages.length > 1;
     this.pageVisibilityChanged(this.pages[0], !this.isStartedState);
@@ -5888,6 +5932,7 @@ export class SurveyModel extends SurveyElementCore
     return this.isFirstElement !== undefined ? this.isFirstElement : this.isFirstPage;
   }
   private calcIsShowPrevButton(): boolean {
+    if (this.state === "preview") return this.isPreviewInNavigation && !!this.showPrevButton;
     if (this.isFirstPageOrElement || !this.showPrevButton || this.state !== "running") return false;
     if (this.isFirstElement !== undefined) return true;
     const page = this.visiblePages[this.currentPageNo - 1];
@@ -10420,6 +10465,15 @@ Serializer.addClass("survey", [
     name: "editText",
     serializationProperty: "locEditText",
     visibleIf: (obj: any) => { return obj.showPreviewBeforeComplete; }
+  },
+  {
+    name: "showPreviewInNavigation:boolean",
+    visibleIf: (obj: any) => { return obj.showPreviewBeforeComplete; }
+  },
+  {
+    name: "previewNavigationTitle",
+    serializationProperty: "locPreviewNavigationTitle",
+    visibleIf: (obj: any) => { return obj.showPreviewBeforeComplete && obj.showPreviewInNavigation; }
   },
   { name: "requiredMark", default: "*", alternativeName: "requiredText" },
   {

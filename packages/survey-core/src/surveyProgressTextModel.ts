@@ -199,6 +199,7 @@ export class SurveyProgressTextModel extends Base implements ILayoutElementModel
   }
 
   private isProgressBarAvailable(): boolean {
+    if (this.survey.state === "preview") return this.survey.isPreviewStepAvailableInProgressBar;
     if (this.survey.state !== "running") return false;
     // singlePage has no screen sequence. questionPerPage and inputPerPage share the
     // screen-position bar, so inputPerPage is not hidden here.

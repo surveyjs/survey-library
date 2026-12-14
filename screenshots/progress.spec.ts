@@ -915,6 +915,27 @@ frameworks.forEach(framework => {
       await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-numbered-without-titles.png");
     });
 
+    test("Check survey with progress top buttons - preview step", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, {
+        ...json,
+        showPreviewBeforeComplete: true,
+        showPreviewInNavigation: true,
+        previewNavigationTitle: "Review",
+        progressBarShowPageNumbers: true,
+        progressBarShowNavigationText: true
+      });
+      await applyHeaderAccentBackgroundColor(page);
+      await page.evaluate(() => {
+        (<any>window).survey.currentPageNo = 1;
+      });
+      await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-preview-step.png");
+
+      await page.getByRole("tab", { name: "Review" }).click();
+      await expect(page.locator(".sd-progress-buttons__list-element--current")).toContainText("Review");
+      await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-preview-step-current.png");
+    });
+
     test("Check survey with progress top buttons - unnumbered with titles and descriptions", async ({ page }) => {
       await page.setViewportSize({ width: 1920, height: 1080 });
       await initSurvey(page, framework, json);

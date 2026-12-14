@@ -34,7 +34,7 @@
    checkbox, radio-group, switch, label, card, table, combobox, badge) for the selected style.
 
    Out of scope (belongs to the host app, not here): anything that imitates markup the APP
-   defines rather than the registry — widgets shadcn has no component for (e.g. a wizard
+   defines rather than the registry - widgets shadcn has no component for (e.g. a wizard
    stepper), extra Tailwind utilities the app puts on components, and the app's own layout
    choices (container padding, at which breakpoint its `sm:grid-cols-2` rows collapse). Those
    live in the app's own stylesheet; in the demo app that is /survey-overrides/shadcn.css and
@@ -357,8 +357,8 @@
   --sjs2-shadcn-card-spacing: calc(var(--spacing) * 6);
   /* gap-2, the spacing the registry puts between the buttons of a <CardAction> / <CardFooter> */
   --sjs2-shadcn-card-action-gap: calc(var(--spacing) * 2);
-  /* <Card> is outlined with ring-1 ring-foreground/10 — a ring is drawn outside the card box, so
-     the card paddings stay exactly the card spacing — and carries no shadow. The styles that add a
+  /* <Card> is outlined with ring-1 ring-foreground/10 - a ring is drawn outside the card box, so
+     the card paddings stay exactly the card spacing - and carries no shadow. The styles that add a
      shadow, tint the ring differently or replace it with a real border override these. */
   --sjs2-shadcn-card-ring: 0 0 0 1px;
   --sjs2-shadcn-card-shadow: 0 0 #0000;

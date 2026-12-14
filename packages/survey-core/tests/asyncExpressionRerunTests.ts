@@ -193,7 +193,8 @@ describe("An async expression and a value changed while its function runs, Bug#1
     expect(values.sort()).toEqual(["calc=result for b", "expr=result for b"]);
   });
   test("A change of a value the expression does not read does not run it again", () => {
-    const lookup = new AsyncLookup("lookup12548");
+    // Without the cache: a cached result would hide an extra run with the same value
+    const lookup = new AsyncLookup("lookup12548", { useCache: false });
     const { survey } = createSurvey({
       calculatedValues: [{ name: "calc", expression: "lookup12548({id})" }],
       elements: [

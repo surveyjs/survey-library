@@ -17,6 +17,7 @@ import RadiogroupItem from "./RadiogroupItem.vue";
 import Signaturepad from "./Signaturepad.vue";
 import Html from "./Html.vue";
 import Image from "./Image.vue";
+import QrCode from "./QrCode.vue";
 import Expression from "./Expression.vue";
 import QuestionView from "./QuestionView.vue";
 import File from "./File.vue";
@@ -200,6 +201,7 @@ function registerComponents(
   registerComponent("survey-signaturepad", Signaturepad);
   registerComponent("survey-html", Html);
   registerComponent("survey-image", Image);
+  registerComponent("survey-qrcode", QrCode);
   registerComponent("survey-expression", Expression);
   registerComponent("survey-question-view", QuestionView);
   registerComponent("survey-file", File);

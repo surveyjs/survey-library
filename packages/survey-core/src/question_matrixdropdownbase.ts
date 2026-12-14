@@ -2014,7 +2014,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return this.columns.map((column: MatrixDropdownColumn): Question => column.templateQuestion)
       .filter((q: Question): boolean => !!q && q.getType() === "expression") as Array<QuestionExpressionModel>;
   }
-  // QuestionRecordsModel hook of clearHiddenAnswersWithoutObjects: the cell questions a column condition hides.
+  // Hook of the hidden answers in records without an object (HiddenAnswerTracker): the cell questions a column condition hides.
   protected getRecordConditionalInputs(): Array<Question> {
     return this.columns.filter((column: MatrixDropdownColumn): boolean => !!column.visibleIf).map((column: MatrixDropdownColumn): Question => column.templateQuestion);
   }
@@ -2076,10 +2076,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (isRowVisiblilityChanged) {
       this.resetSurveyProgressTotal();
     }
-    if (isRowVisiblilityChanged && this.isClearValueOnHidden) {
-      this.clearInvisibleValuesInRows();
-    }
-    this.clearHiddenAnswersWithoutObjects(properties);
+    this.clearHiddenAfterItemsRun(isRowVisiblilityChanged, properties);
     this.updateVisibilityBasedOnRows();
   }
   protected runTriggersInObjects(name: string, value: any, keys: any): void {
@@ -3541,46 +3538,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     }, { build: "none", visibleOnly: false });
     return res;
   }
-  protected clearValueIfInvisibleCore(reason: string): void {
-    super.clearValueIfInvisibleCore(reason);
-    this.clearInvisibleValuesInRows();
-  }
-  protected clearInvisibleValuesInRows(): void {
-    if (this.isRemoteData) return;
-    if (this.isEmpty()) return;
-    /* Under paging the records rowsVisibleIf hides have no row, on whatever page they are: their
-       visibility is decided over the stored values, for every record (one expression run each), when
-       the survey clears invisible values - never on an ordinary edit. */
-    this.decideRecordsVisibility();
-    if (!this.isRowsFiltered()) return;
-    const sharedQuestions = this.survey?.questionsByValueName(this.getValueName()) || [];
-    if (sharedQuestions.length < 2) {
-      this.value = this.getDataWithoutInvisibleRows();
-    }
-  }
-  /* What stays in the value when the owner-hidden rows are cleared. It is not getFilteredData():
-     that one answers for the view - the rows that exist - and a record the list filter excluded has
-     no row at all, so taking it from there would erase it. */
-  /* Clearing the values of invisible rows may only touch the records that HAVE a row: a record the
-     list filter excluded is not invisible, it is unrepresented, and dropping it here would delete
-     it from question.value. */
-  protected getDataWithoutInvisibleRows(): any {
-    if (!this.hasDataListView) return this.getFilteredData();
-    // loadedCount, not count: with a data source that pages, count is the server total and only the
-    // records of the loaded window can be looked at. Equal for every local source.
-    const indexes = this.getLoadedRecordIndexes();
-    return this.collectRecordValues((func: (index: number, item: QuestionRecordItem) => void): void => this.forEachRecordItem(indexes, func),
-      (index: number, item: QuestionRecordItem, add: (value: any) => void): void => {
-        const row = <MatrixDropdownRowModelBase>item;
-        if (!row) {
-          // A row's filteredValue holds the keys its questions store: a record without a row loses the others too.
-          if (this.isRecordKeptWithoutRow(index)) add(this.getRecordWithoutUnknownKeys(index));
-        } else if (row.isVisible && !row.isEmpty) {
-          add(row.filteredValue);
-        }
-      });
-  }
-  private getRecordWithoutUnknownKeys(index: number): any {
+  // A row's filteredValue holds the keys its questions store: a record without a row loses the others too.
+  protected getRecordKeptWithoutObject(index: number): any {
     const record = this.getListRecordAt(index);
     if (!Helpers.isValueObject(record, true)) return record;
     const keys = this.getRecordUnknownKeys(index, record, undefined);
@@ -3588,22 +3547,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     const res = Object.assign({}, record);
     keys.forEach((key: string): void => { delete res[key]; });
     return res;
-  }
-  /* A record without a row keeps its answer when invisible values are cleared - one the list filter
-     excludes is unrepresented, not invisible - except a record rowsVisibleIf hides in a list that
-     pages in memory: its row is never built, and its answer goes as a hidden row's does. A source that
-     pages itself holds one window, and its records are not removed. */
-  protected isRecordKeptWithoutRow(index: number): boolean {
-    return !this.isPagedByList || this.dataList.isRecordVisible(index);
-  }
-  /* An identity test: getVisibleFromGenerated returns the very array it was given when no row is
-     owner-hidden. A list filter alone therefore reads as "not filtered", which is what it has to be
-     - the rows that exist are all visible and there is nothing to clear. Under paging in memory a
-     hidden record has no row, so the list's flags say it. */
-  protected isRowsFiltered(): boolean {
-    if (this.visibleRows !== this.generatedVisibleRows) return true;
-    const list = this.dataListValue;
-    return this.isPagedByList && list.getVisibleIndexes().length !== list.getCreatedIndexes().length;
   }
   /* index is a VISIBLE position - what it has always been for this method; under paging a visible
      position of the whole view. A record without a row on the page answers null: nothing is built and

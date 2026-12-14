@@ -821,9 +821,9 @@ describe("the clearing pass of invisible values over records without an object",
         matrix.visibleRows[0].getQuestionByName("b").value = 10;
         const created = vi.spyOn(<any>QuestionMatrixDynamicModel.prototype, "createMatrixRow");
         const proto = <any>QuestionMatrixDynamicModel.prototype;
-        const clear = proto.clearInvisibleValuesInRows;
+        const clear = proto.clearInvisibleRecords;
         let clearRuns = -1;
-        const spy = vi.spyOn(proto, "clearInvisibleValuesInRows").mockImplementation(function (this: any): void {
+        const spy = vi.spyOn(proto, "clearInvisibleRecords").mockImplementation(function (this: any): void {
           const before = runs;
           clear.call(this);
           clearRuns = runs - before;
@@ -844,7 +844,7 @@ describe("the clearing pass of invisible values over records without an object",
   });
   test("panel: an edit, a page move and a hide under onHidden do not run the complete-time pass", () => {
     const proto = <any>QuestionPanelDynamicModel.prototype;
-    const walk = vi.spyOn(proto, "clearValueInRecordsWithoutPanel");
+    const walk = vi.spyOn(proto, "clearValueInRecordsWithoutObject");
     const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [
       { type: "paneldynamic", name: "pd", pageSize: 2, templateElements: [{ type: "text", name: "show" },
         { type: "text", name: "secret", visibleIf: "{panel.show} = 'yes'" }] }] });
@@ -862,7 +862,7 @@ describe("the clearing pass of invisible values over records without an object",
     const template = [{ type: "text", name: "show" }, { type: "text", name: "secret", visibleIf: "countedShow({panel.show})" },
       { type: "text", name: "other", visibleIf: "countedShow({panel.show})" }];
     const proto = <any>QuestionPanelDynamicModel.prototype;
-    const clear = proto.clearValueInRecordsWithoutPanel;
+    const clear = proto.clearValueInRecordsWithoutObject;
     try {
       const run = (count: number): { created: number, runs: number, runners: number } => {
         const survey = new SurveyModel({ clearInvisibleValues: "onComplete", elements: [
@@ -875,7 +875,7 @@ describe("the clearing pass of invisible values over records without an object",
         const runContext = ConditionRunner.prototype.runContext;
         const runnerSpy = vi.spyOn(ConditionRunner.prototype, "runContext");
         let passRuns = -1;
-        const spy = vi.spyOn(proto, "clearValueInRecordsWithoutPanel").mockImplementation(function (this: any, reason: string): void {
+        const spy = vi.spyOn(proto, "clearValueInRecordsWithoutObject").mockImplementation(function (this: any, reason: string): void {
           runnerSpy.mockImplementation(function (this: ConditionRunner, ...args: Array<any>): any {
             if (runners.indexOf(this) < 0) runners.push(this);
             return runContext.apply(this, <any>args);
@@ -911,7 +911,7 @@ describe("the clearing pass of invisible values over records without an object",
       update: (key: any, record: any): Promise<void> => { owned[indexOfKey(key)] = Object.assign({}, record); return Promise.resolve(); },
       remove: (key: any): Promise<void> => { owned.splice(indexOfKey(key), 1); return Promise.resolve(); }
     };
-    const walk = vi.spyOn(<any>QuestionPanelDynamicModel.prototype, "clearValueInRecordsWithoutPanel");
+    const walk = vi.spyOn(<any>QuestionPanelDynamicModel.prototype, "clearValueInRecordsWithoutObject");
     const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "panel", panelCount: 0, pageSize: 5,
       templateElements: [{ type: "text", name: "col1" }, { type: "text", name: "col2" }, { type: "text", name: "hidden1", visibleIf: "false" }] }] });
     const question = <QuestionPanelDynamicModel>survey.getQuestionByName("panel");

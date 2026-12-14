@@ -503,15 +503,15 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
           newVal[key] = val[key];
         }
       }
-      /* The records decide, as when invisible rows are cleared (getDataWithoutInvisibleRows): a record
+      /* The records decide, as when invisible records are cleared (getValueWithoutHiddenRecords): a record
          with a row keeps its answer when the row is visible, one without a row - off the page or
-         filtered out - by isRecordKeptWithoutRow. Rows on one value share the answer: a visible one keeps it. */
+         filtered out - by isRecordKeptWithoutObject. Rows on one value share the answer: a visible one keeps it. */
       const items = this.getRecordItems();
       this.forEachStoredRecord(this.loadedRecordCount, (index: number, item: QuestionRecordItem): void => {
         const key = items[index].value;
         if (!val.hasOwnProperty(key) || !this.isRowValueCorrect(val[key])) return;
         const row = <MatrixDropdownRowModelBase>item;
-        if (!!row ? row.isVisible : this.isRecordKeptWithoutRow(index)) {
+        if (!!row ? row.isVisible : this.isRecordKeptWithoutObject(index)) {
           newVal[key] = val[key];
         }
       });

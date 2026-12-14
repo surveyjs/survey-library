@@ -2899,7 +2899,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       },
       clearIncorrectValues: (): void => { panel.clearIncorrectValues(); },
       validate: (): boolean => this.validateRecordObjectQuietly((context: ValidationContext): boolean => panel.validateElement(context)),
-      clearValueIfInvisible: (reason: string): void => { this.clearValueInPanelIfInvisible(panel, reason); },
       dispose: (): void => { panel.dispose(); }
     };
   }
@@ -3110,9 +3109,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   protected runItemsCondition(properties: HashTable<any>): void {
     // One paging sync and one render for the whole run, a page rebuild included.
     this.runWithOneRender((): void => {
-      if (!this.rebuildStalePage(properties).isRebuilt) {
-        this.runPanelsCondition(this.panelsCore, properties);
-      }
+      const stalePage = this.rebuildStalePage(properties);
+      const isChanged = stalePage.isRebuilt || this.runPanelsCondition(this.panelsCore, properties) || stalePage.isChanged;
+      this.clearHiddenAfterItemsRun(isChanged, properties);
     });
   }
   protected getRecordVisibleIfPropertyName(): string {
@@ -3127,7 +3126,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (!this.data) return;
     this.runCondition(this.getDataFilteredProperties());
   }
-  protected runPanelsCondition(panels: PanelModel[], properties: HashTable<any>): void {
+  // Returns whether a panel was shown or hidden.
+  protected runPanelsCondition(panels: PanelModel[], properties: HashTable<any>): boolean {
     /* Every paging sync and page render requested during the run - by the "visible" handler, which
        fires inside panel.runCondition(), by the call below, by anything a condition reaches - collapses
        into one after the loop. */
@@ -3135,33 +3135,30 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (isPanelsCore) {
       this.onBuiltItemsWalked();
     }
-    let visibleIndex = 0;
+    let isChanged = false;
     this.runWithOneRender((): void => this.runInternalValueChange((): void => this.runComputedWrites((): void => {
       for (var i = 0; i < panels.length; i++) {
         const panel = panels[i];
         const panelName = settings.expressionVariables.panel;
         const newProps = Helpers.createCopy(properties);
         newProps[panelName] = panel;
+        const wasVisible = panel.visible;
         panel.runCondition(newProps);
+        isChanged = isChanged || wasVisible !== panel.visible;
         // The owner-visibility layer of the list: visiblePanels stays incrementally maintained by the
         // "visible" property-changed handler, this only keeps the list flags in step with it - for
         // the panels of the question at once after the loop (setItemRecordsVisible, as the matrix's rows).
         if (!isPanelsCore)this.setPanelRecordVisible(panel);
-        if (panel.isVisible) {
-          visibleIndex++;
-        }
       }
       if (isPanelsCore)this.setItemRecordsVisible(panels.length, (position: number): boolean => panels[position].visible);
     })));
-    if (isPanelsCore) {
-      this.clearHiddenAnswersWithoutObjects(properties);
-    }
+    return isChanged;
   }
   // QuestionRecordsModel hook of updateRecordsExpressionFields: the expression questions of the template.
   protected getRecordExpressionQuestions(): Array<QuestionExpressionModel> {
     return this.template.questions.filter((q: Question): boolean => q.getType() === "expression") as Array<QuestionExpressionModel>;
   }
-  // QuestionRecordsModel hooks of clearHiddenAnswersWithoutObjects: the template questions and the panels around them.
+  // Hooks of the hidden answers in records without an object (HiddenAnswerTracker): the template questions and the panels around them.
   protected getRecordConditionalInputs(): Array<Question> {
     const template = this.template;
     return template.questions.filter((q: Question): boolean => {
@@ -3278,89 +3275,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       }
     }
     return true;
-  }
-  protected clearValueOnHidding(isClearOnHidden: boolean): void {
-    if (this.isRemoteData) return;
-    if (!isClearOnHidden) {
-      if (!!this.survey && this.survey.getQuestionClearIfInvisible("onHidden") === "none") return;
-      this.clearValueInPanelsIfInvisible("onHiddenContainer");
-    }
-    super.clearValueOnHidding(isClearOnHidden);
-  }
-  // The questions of the panels are cleared as the elements of a hidden container.
-  protected clearObjectsIfInvisible(reason: string): void {
-    this.clearValueInPanelsIfInvisible(reason === "onHidden" ? "onHiddenContainer" : reason);
-  }
-  private clearValueInPanelsIfInvisible(reason: string): void {
-    for (var i = 0; i < this.panelsCore.length; i++) {
-      this.clearValueInPanelIfInvisible(this.panelsCore[i], reason);
-    }
-    this.clearValueInRecordsWithoutPanel(reason);
-    this.clearValueInRecordsWithoutPanelAtComplete(reason);
-  }
-  private clearValueInPanelIfInvisible(panel: PanelModel, reason: string): void {
-    panel.questions.forEach((q: Question): void => {
-      if (q.visible && !panel.isVisible) return;
-      q.clearValueIfInvisible(reason);
-    });
-  }
-  /* Under paging in memory only the page has panels: the invisible answers of the records without one
-     are cleared over the stored records, the way a panel clears its own questions
-     (Question.clearValueIfInvisible), by the walk of QuestionRecordsModel
-     (collectRecordChangesWithoutObjects), and the changes are written once, as one of the question's
-     own changes. The template holds the questions of a record and the panels around them. The matrix
-     has no such walk at clear time - its cells clear their answers only when they are hidden under
-     onHidden (clearHiddenAnswersWithoutObjects follows that for the records without a row), and it
-     drops a hidden row whole (clearInvisibleValuesInRows).
-     - A record the list filter excludes has no object without paging either and keeps its answers.
-     - A record the visibility condition hides keeps the answers of its questions that are visible
-       themselves; the others go, as in a hidden panel.
-     - A question is visible in a record when its visible / visibleIf and those of the template
-       panels around it pass over the record (isRecordInputContainerVisible); the question and the record are its
-       parents too (onHiddenContainer).
-     - Clearing removes the value name and its comment key, the keys clearValue() removes. A question
-       without an answer is not judged: no condition runs for it.
-     - A question that holds records or panels of its own is one question here: cleared whole when it
-       is invisible, left as it is otherwise - its own clean-up does not run in a record without an
-       object (a paging limitation). The same holds for any other clean-up inside one question.
-     Cost: the walk's, only when the survey clears invisible values. */
-  private clearValueInRecordsWithoutPanel(reason: string): void {
-    if (!this.canCleanRecordsWithoutObjects() || this.isEmpty()) return;
-    const properties = this.getDataFilteredProperties();
-    this.decideRecordsVisibility();
-    const questions = this.template.questions.filter((q: Question): boolean => this.canRecordQuestionBeCleared(q, reason));
-    if (questions.length === 0) return;
-    const survey = this.survey;
-    const list = this.dataList;
-    const isStartPage = !!this.page && this.page.isStartPage;
-    const changes = this.collectRecordChangesWithoutObjects(properties, (index: number, record: any, visibility: IRecordElementVisibility): any => {
-      // The parents every question of the record has: the question that owns the records and the record.
-      const areQuestionAndRecordVisible = this.isVisible && list.isRecordVisible(index);
-      let cleared: any;
-      questions.forEach((q: Question): void => {
-        if (!this.hasRecordQuestionAnswer(cleared || record, q.getValueName())) return;
-        const isSelfVisible = visibility.isVisible(q);
-        if (isSelfVisible && !list.isRecordVisible(index)) return;
-        const isParentVisible = areQuestionAndRecordVisible && this.isRecordInputContainerVisible(visibility, q);
-        const canClear = reason === "onHiddenContainer" && !isParentVisible ||
-          !(isSelfVisible && isParentVisible) && !isStartPage && !survey.hasVisibleQuestionByValueName(q);
-        if (!canClear) return;
-        cleared = this.removeRecordAnswer(record, cleared, q.getValueName());
-      });
-      return cleared;
-    });
-    this.runInternalValueChange((): void => this.writeRecordChanges(changes));
-  }
-  /* At complete a built panel's questions run their own clean-up (a select question drops an answer
-     its choices do not have): a record without a panel gets it after the invisible answers are cleared,
-     over its stored answers, or from a temporary panel where a question's clean-up depends on the record
-     (cleanRecordsWithoutObjectsAtComplete). Cost: a pass over the template questions per record, and a
-     temporary panel only for a record that holds an answer of such a question (or one it computes), or an
-     answer only a built question can judge. */
-  // The survey passes "none" at completion when its own setting is "none": a question's clearIfInvisible still decides.
-  private clearValueInRecordsWithoutPanelAtComplete(reason: string): void {
-    if (reason !== "onComplete" && reason !== "none") return;
-    this.cleanRecordsWithoutObjectsAtComplete(this.template, (cleanupObject: IRecordCleanupObject): void => cleanupObject.clearValueIfInvisible(reason));
   }
   // What puts a panel into visiblePanels.
   protected isItemVisible(item: QuestionRecordItem): boolean {

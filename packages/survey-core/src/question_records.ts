@@ -561,7 +561,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      pages is isPagedByList.
      It also decides who owns the records. While it is set, the survey's clean-ups return before any
      record or value work: clearValueIfInvisible (complete, a container hide, the question's own hide),
-     clearValueOnHidding, the matrix's rowsVisibleIf pass under onHidden (clearInvisibleValuesInRows)
+     clearValueOnHidding, the hidden-record pass under onHidden (clearInvisibleRecords)
      and clearIncorrectValues. Record validation validates without clearing (validateRecordObjects),
      and an assignment of the value from outside is not made (setNewValue, clearValue). The reactions
      inside one record - a question hidden by an edit of its own record under onHidden, the
@@ -573,11 +573,68 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   public clearValueIfInvisible(reason: string = "onHidden"): void {
     if (this.isRemoteData) return;
-    this.clearObjectsIfInvisible(reason);
+    this.clearObjectsIfInvisible(reason === "onHidden" ? "onHiddenContainer" : reason);
     super.clearValueIfInvisible(reason);
   }
-  // What a type clears inside its objects before the question clears itself (the panel's questions).
-  protected clearObjectsIfInvisible(reason: string): void { }
+  protected clearValueOnHidding(isClearOnHidden: boolean): void {
+    if (!isClearOnHidden && !this.isRemoteData && this.survey?.getQuestionClearIfInvisible("onHidden") !== "none") {
+      this.clearObjectsIfInvisible("onHiddenContainer");
+    }
+    super.clearValueOnHidding(isClearOnHidden);
+  }
+  // The records' questions, by their own clearIfInvisible; in a hidden record only those hidden on their own (the record is clearInvisibleRecords').
+  private clearObjectsIfInvisible(reason: string): void {
+    if (this.isEmpty()) return;
+    this.forEachNestedElement((info: INestedElementInfo): void => {
+      if (info.role === "total") return;
+      getNestedElementQuestions(info).forEach((q: Question): void => { if (info.visible || !q.visible) q.clearValueIfInvisible(reason); });
+    }, { build: reason === "onHiddenContainer" ? "none" : "rows", visibleOnly: false });
+    this.clearValueInRecordsWithoutObject(reason);
+    // The survey passes "none" at completion when its own setting is "none": a question's clearIfInvisible still decides.
+    if (reason === "onComplete" || reason === "none") {
+      this.recordCleanup.cleanRecordsWithoutObjectsAtComplete(this.getRecordTemplateQuestions(), (cleanupObject: IRecordCleanupObject): void =>
+        cleanupObject.item.questions.forEach((q: Question): void => q.clearValueIfInvisible(reason)));
+    }
+  }
+  protected clearValueIfInvisibleCore(reason: string): void {
+    super.clearValueIfInvisibleCore(reason);
+    this.clearInvisibleRecords();
+  }
+  // A record its owner hides goes, as a hidden panel is cleared; a value another question shares stays.
+  private clearInvisibleRecords(): void {
+    if (this.isRemoteData || this.areInvisibleElementsShowing || this.isEmpty()) return;
+    this.decideRecordsVisibility();
+    const list = this.dataListValue;
+    const isPagedHidden = this.isPagedByList && list.getVisibleIndexes().length !== list.getCreatedIndexes().length;
+    if (!isPagedHidden && !this.someItem((item: QuestionRecordItem): boolean => !this.isItemVisible(item))) return;
+    if ((this.survey?.questionsByValueName(this.getValueName()) || []).length < 2) {
+      this.value = this.getValueWithoutHiddenRecords();
+    }
+  }
+  // A visible record as the filtered data gives it; one without an object is kept unless paging in memory hides it.
+  private getValueWithoutHiddenRecords(): any {
+    const indexes = this.hasDataListView ? this.getLoadedRecordIndexes() : undefined;
+    return this.collectRecordValues((func: (index: number, item: QuestionRecordItem) => void): void => !!indexes ? this.forEachRecordItem(indexes, func) :
+      this.forEachItem((item: QuestionRecordItem): void => func(this.getBuiltRecordIndex(item), item)),
+    (index: number, item: QuestionRecordItem, add: (value: any) => void): void => {
+      if (!!item) {
+        if (this.isItemVisible(item))this.addFilteredRecordValue(index, item, add);
+      } else if (this.isRecordKeptWithoutObject(index)) {
+        add(this.getRecordKeptWithoutObject(index));
+      }
+    });
+  }
+  protected isRecordKeptWithoutObject(index: number): boolean {
+    return !this.isPagedByList || this.dataList.isRecordVisible(index);
+  }
+  protected getRecordKeptWithoutObject(index: number): any {
+    return this.getListRecordAt(index);
+  }
+  // After a condition run of the objects: under onHidden the records it hid go; the answers it hid in the records without an object.
+  protected clearHiddenAfterItemsRun(isRecordVisibilityChanged: boolean, properties: HashTable<any>): void {
+    if (isRecordVisibilityChanged && this.isClearValueOnHidden)this.clearInvisibleRecords();
+    this.hiddenAnswers.clearHiddenAnswersWithoutObjects(properties);
+  }
   /* The survey's clean-up of incorrect answers: nothing for a source-owned question; the answer as a
      whole, then the objects (clearIncorrectValuesInObjects), then the records without one
      (RecordCleanupRunner.clearIncorrectValuesWithoutObjects). */
@@ -2136,9 +2193,28 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     if (reason === "onHidden" && clearIf === "onComplete") return false;
     return reason !== "onHiddenContainer" || clearIf === reason;
   }
-  // clearIfInvisible "onHidden" / "onHiddenContainer" over the records without an object (HiddenAnswerTracker).
-  protected clearHiddenAnswersWithoutObjects(properties: HashTable<any>): void {
-    this.hiddenAnswers.clearHiddenAnswersWithoutObjects(properties);
+  // Paging in memory: the invisible answers of the visible records without an object, cleared over the stored records and written once.
+  private clearValueInRecordsWithoutObject(reason: string): void {
+    if (!this.canCleanRecordsWithoutObjects()) return;
+    this.decideRecordsVisibility();
+    const questions = this.getRecordTemplateQuestions().filter((q: Question): boolean => this.canRecordQuestionBeCleared(q, reason));
+    if (questions.length === 0) return;
+    const isStartPage = !!this.page && this.page.isStartPage;
+    const changes = this.collectRecordChangesWithoutObjects(this.getDataFilteredProperties(), (index: number, record: any, visibility: IRecordElementVisibility): any => {
+      const isRecordVisible = this.dataList.isRecordVisible(index);
+      let cleared: any;
+      questions.forEach((q: Question): void => {
+        if (!this.hasRecordQuestionAnswer(cleared || record, q.getValueName())) return;
+        const isSelfVisible = visibility.isVisible(q);
+        if (isSelfVisible && !isRecordVisible) return;
+        const isParentVisible = this.isVisible && isRecordVisible && this.isRecordInputContainerVisible(visibility, q);
+        const canClear = reason === "onHiddenContainer" && !isParentVisible ||
+          !(isSelfVisible && isParentVisible) && !isStartPage && !this.survey.hasVisibleQuestionByValueName(q);
+        if (canClear) cleared = this.removeRecordAnswer(record, cleared, q.getValueName());
+      });
+      return cleared;
+    });
+    this.writeRecordChanges(changes);
   }
   /* The records that have no object under paging in memory - the records of the pages never opened or
      visited and left, and the records the visibility condition hides - walked by the clean-ups that work
@@ -2243,10 +2319,6 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     return { item: item, properties: newProps };
   }
 
-  // The completion clean-up of the records without an object (RecordCleanupRunner).
-  protected cleanRecordsWithoutObjectsAtComplete(container: PanelModelBase, clean: (cleanupObject: IRecordCleanupObject) => void): void {
-    this.recordCleanup.cleanRecordsWithoutObjectsAtComplete(container, clean);
-  }
   /* The question of a record's template that stores key: for the value-only clean-ups, and for a record
      field read or converted without the object's question (getRecordFieldByTemplate,
      getRecordFieldValueConverter). caseInsensitive: {row.x} and {panel.x} are. The first template
@@ -4054,6 +4126,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         this.decideViewAgain(owed.created, owed.oldRecords, owed.isTouchedSetDropped, true, owed.isUpdatedInPlace);
       }
     });
+    // The survey ran the conditions while the objects showed the records before: they run on the ones they show now.
+    if (!this.isDisposed && !!this.data)this.runItemsCondition(this.getDataFilteredProperties());
   }
   /* What an assignment does around the list-side pair, run again with every suppression gone: the
      count follows the stored value, the view is decided again (decideView), and every object is
@@ -5396,13 +5470,11 @@ export function getRecordCountNamesOf(entity: string): IRecordCountNames {
 }
 // A temporary row or panel of the records clean-up (createRecordCleanupObject).
 export interface IRecordCleanupObject {
-  item: ISurveyData;
+  item: QuestionRecordItem;
   runCondition(properties: HashTable<any>): void;
   clearIncorrectValues(): void;
   // A quiet validation: false when a question of the object has an error; nothing is shown.
   validate(): boolean;
-  // The clean-up of invisible answers a built object runs when the survey clears them; optional.
-  clearValueIfInvisible?(reason: string): void;
   dispose(): void;
 }
 // The visibility of template elements in one record after another (createRecordElementVisibility).

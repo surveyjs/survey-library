@@ -2,7 +2,6 @@ import { HashTable, Helpers } from "../helpers";
 import { Question, ValidationContext } from "../question";
 import { ValueScope } from "../utils/scope";
 import type { ISurveyData } from "../base-interfaces";
-import type { PanelModelBase } from "../panel";
 import type { ItemValue } from "../itemvalue";
 import type { DataSourceRecordList } from "../data-source/data-source-record-list";
 import type { IRecordCleanupObject, QuestionRecordItem } from "../question_records";
@@ -45,15 +44,15 @@ function isRecordCleanupObjectNeeded(template: Question, record: any): boolean {
 /* The completion clean-up of a template question that only an object of the record can run: the
    choices of a select question differ by record - choicesVisibleIf, choicesEnableIf, a choice with its
    own visibleIf or enableIf, a choice with elements (their answers go with it), choicesFromQuestion
-   naming a question of the record (container) or one the survey does not hold. Any other question is
+   naming a question of the record (questions) or one the survey does not hold. Any other question is
    judged over its stored answer (Question.getAnswerCleanupAtComplete). */
-function isRecordCleanupByObject(template: Question, container: PanelModelBase): boolean {
+function isRecordCleanupByObject(template: Question, questions: Array<Question>): boolean {
   if (!template.isDescendantOf("selectbase")) return false;
   if (!!template.getPropertyValue("choicesVisibleIf") || !!template.getPropertyValue("choicesEnableIf")) return true;
   const choices: Array<ItemValue> = template.getPropertyValue("choices") || [];
   if (choices.some((item: ItemValue): boolean => !!item.visibleIf || !!item.enableIf || item.hasElements)) return true;
   const from: string = template.getPropertyValue("choicesFromQuestion");
-  return !!from && (!!container.getQuestionByName(from) || !template.survey || !template.survey.getQuestionByName(from));
+  return !!from && (questions.some((q: Question): boolean => q.name === from) || !template.survey || !template.survey.getQuestionByName(from));
 }
 
 /* The incorrect answers of the records that have no object - the records of the pages never opened
@@ -100,7 +99,7 @@ export class RecordCleanupRunner {
     });
   }
   /* The completion clean-up of each record without an object, as a built object of the template
-     (container) runs it (clean): what its questions' own clearValueIfInvisibleCore adds to the invisible
+     questions runs it (clean): what its questions' own clearValueIfInvisibleCore adds to the invisible
      answers the value-only pass has cleared. A question whose clean-up does not depend on the record is
      judged over its stored answer (Question.getAnswerCleanupAtComplete). A temporary object is built
      only for a record with a question it cannot judge that way (isRecordCleanupByObject, when the
@@ -111,11 +110,11 @@ export class RecordCleanupRunner {
      not built at completion, while the unpaged question has built each one on load. Paging leaves
      the validation and the computed values of a page never opened undone; this clean-up is not
      part of that and covers every record (Andrew's decision 2026-10-12). */
-  public cleanRecordsWithoutObjectsAtComplete(container: PanelModelBase, clean: (cleanupObject: IRecordCleanupObject) => void): void {
+  public cleanRecordsWithoutObjectsAtComplete(templateQuestions: Array<Question>, clean: (cleanupObject: IRecordCleanupObject) => void): void {
     const owner = this.owner;
     if (!owner.isPagedByList || owner.isRemoteData || owner.isEmpty()) return;
-    const questions = container.questions.filter((q: Question): boolean => !owner.isRecordCleanupSkipped(q));
-    const byObject = questions.filter((q: Question): boolean => isRecordCleanupByObject(q, container));
+    const questions = templateQuestions.filter((q: Question): boolean => !owner.isRecordCleanupSkipped(q));
+    const byObject = questions.filter((q: Question): boolean => isRecordCleanupByObject(q, templateQuestions));
     this.recordCleanupWalkScope.run({ json: undefined }, (): void => {
       this.cleanRecordsWithoutObjects((index: number, record: any): any => {
         let res = Object.assign({}, record);

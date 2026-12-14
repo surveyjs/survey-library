@@ -56,7 +56,7 @@ describe("A Dynamic Matrix in a panel of a Dynamic Panel builds its rows on the 
     expect(rowsBuilt(survey), "#6: the third tab").toEqual([true, true, true]);
     expect(survey.data, "#7: after the third tab").toEqual(expectedData());
     survey.doComplete();
-    expect(survey.data, "#8: after completion").toEqual(expectedData());
+    expect(survey.data, "#8: after completion: the hidden expression column is cleared").toEqual(membersData());
   });
   test("the panel's first render or a read of the rows builds them", () => {
     const survey = createSurvey("tab");
@@ -126,7 +126,7 @@ describe("A Dynamic Matrix in a panel of a Dynamic Panel builds its rows on the 
     expect(rowsBuilt(survey), "#1").toEqual([true, true, true]);
     expect(survey.data, "#2").toEqual(expectedData());
     survey.doComplete();
-    expect(survey.data, "#3: after completion").toEqual(expectedData());
+    expect(survey.data, "#3: after completion: the hidden expression column is cleared").toEqual(membersData());
   });
   test("applyTheme builds no deferred rows and reaches the questions and cells that exist", () => {
     const survey = createSurvey("tab");

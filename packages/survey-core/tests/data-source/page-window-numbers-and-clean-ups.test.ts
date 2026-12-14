@@ -1231,19 +1231,21 @@ describe("clearInvisibleValues and a column or template question hidden on other
     expect(res.paged, "#1").toEqual(res.unpaged);
     expect(res.paged[0], "#2: at the hide").toEqual([{ a: 1 }, { a: 2 }, { a: 3 }]);
   });
-  test("under onHidden, answers hidden since load are kept, as without paging", () => {
+  test("under onHidden, answers hidden since load are kept until complete, as without paging", () => {
     const steps = [{ name: "limit", value: 5 }, "complete"];
     const matrix = run("onHidden", matrixJson("{hasB} = 'yes'"), records(), { hasB: "no" }, steps);
     expect(matrix.paged, "matrix").toEqual(matrix.unpaged);
-    expect(matrix.paged[1], "matrix: kept after complete").toEqual(records());
+    expect(matrix.paged[0], "matrix: kept until complete").toEqual(records());
+    expect(matrix.paged[1], "matrix: cleared at complete").toEqual([{ a: 1 }, { a: 2 }, { a: 3 }]);
     const panel = run("onHidden", panelJson("{hasB} = 'yes'"), records(), { hasB: "no" }, steps);
     expect(panel.paged, "panel").toEqual(panel.unpaged);
     expect(panel.paged[0], "panel: kept until complete").toEqual(records());
   });
-  test("under onComplete, a matrix keeps hidden-column answers, as without paging", () => {
+  test("under onComplete, a matrix clears hidden-column answers at complete, as without paging", () => {
     const res = run("onComplete", matrixJson("{hasB} = 'yes'"), records(), { hasB: "yes" }, hideAndComplete);
     expect(res.paged, "#1").toEqual(res.unpaged);
-    expect(res.paged[1], "#2").toEqual(records());
+    expect(res.paged[0], "#2: kept until complete").toEqual(records());
+    expect(res.paged[1], "#3").toEqual([{ a: 1 }, { a: 2 }, { a: 3 }]);
   });
   test("under onComplete, a panel clears them at complete", () => {
     const res = run("onComplete", panelJson("{hasB} = 'yes'"), records(), { hasB: "yes" }, hideAndComplete);

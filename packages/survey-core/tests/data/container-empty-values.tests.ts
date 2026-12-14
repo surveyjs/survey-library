@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
-import { IContainer, ContainerName, containerNames, fixedNames, titles, prefixes, createContainer, clearContainers, blurText, plain,
+import { IContainer, ContainerName, containerNames, recordNames, fixedNames, titles, prefixes, createContainer, clearContainers, blurText, plain,
   keepEmptyOn } from "./container-kit";
 
 // What each container stores when a value empties: the respondent's clear, a clear from code and a clear of a hidden
@@ -189,13 +189,11 @@ describe("container empty values: a question hidden inside the container", () =>
   interface IHiddenCase { before: any, after: any }
   const onHidden: IHiddenCase = { before: cleared, after: cleared };
   const onComplete: IHiddenCase = { before: kept, after: cleared };
-  // The matrix never clears a hidden cell or detail question at complete: it drops only the hidden rows.
-  const matrixOnComplete: IHiddenCase = { before: kept, after: kept };
   const cases: Array<{ mode: string, expected: { [name in ContainerName]?: IHiddenCase } }> = [
     { mode: "onHidden", expected: { survey: onHidden, dynamicPanel: onHidden, matrixCell: onHidden, matrixDetail: onHidden,
       composite: onHidden, fixedCell: onHidden, fixedDetail: onHidden } },
-    { mode: "onComplete", expected: { survey: onComplete, dynamicPanel: onComplete, matrixCell: matrixOnComplete, matrixDetail: matrixOnComplete,
-      composite: onComplete, fixedCell: matrixOnComplete, fixedDetail: matrixOnComplete } }
+    { mode: "onComplete", expected: { survey: onComplete, dynamicPanel: onComplete, matrixCell: onComplete, matrixDetail: onComplete,
+      composite: onComplete, fixedCell: onComplete, fixedDetail: onComplete } }
   ];
   const hiders: Array<{ text: string, elements: (name: ContainerName) => Array<any>, outer?: Array<any>, hide: (container: IContainer) => void }> = [
     { text: "by its visibleIf on a value of the same container",
@@ -224,10 +222,10 @@ describe("container empty values: a question hidden inside the container", () =>
       });
     });
   });
-  // A record whose object is never built: the Dynamic Panel judges the stored record at complete, the matrix does not.
+  // A record whose object is never built is judged at complete.
   const unbuilt: Array<{ mode: string, panel: any, matrix: any }> = [
-    { mode: "onHidden", panel: [cleared], matrix: [kept] },
-    { mode: "onComplete", panel: [cleared], matrix: [kept] },
+    { mode: "onHidden", panel: [cleared], matrix: [cleared] },
+    { mode: "onComplete", panel: [cleared], matrix: [cleared] },
     { mode: "none", panel: [kept], matrix: [kept] }
   ];
   unbuilt.forEach(item => {
@@ -244,10 +242,20 @@ describe("container empty values: a question hidden inside the container", () =>
       expect(plain(matrixSurvey.data.m), "the matrix").toStrictEqual(item.matrix);
     });
   });
+  recordNames.concat(fixedNames).forEach(name => {
+    test(titles[name] + ": a question's own clearIfInvisible \"none\" keeps its answer at complete", () => {
+      const container = createContainer(name, [{ type: "text", name: "a" },
+        { type: "text", name: "b", visibleIf: "{" + prefixes[name] + "a} != 'hide'", clearIfInvisible: "none" }], { survey: { clearInvisibleValues: "onComplete" } });
+      container.q("b").value = "x";
+      container.q("a").value = "hide";
+      container.survey.doComplete();
+      check(container, kept);
+    });
+  });
 });
 
 describe("container empty values: a whole record hidden by its owner", () => {
-  // The matrix drops a hidden row's record; the Dynamic Panel keeps a hidden panel's record.
+  // Every records type drops a record its owner hides: when it hides under onHidden, at complete under onComplete.
   interface IRecordHideCase { text: string, json: any, data: any, flag: any, hidden: any, read: (survey: SurveyModel) => void }
   const records: Array<IRecordHideCase> = [
     { text: "a matrixdynamic row hidden by rowsVisibleIf",
@@ -267,8 +275,12 @@ describe("container empty values: a whole record hidden by its owner", () => {
       read: survey => { (<any>survey.getQuestionByName("m")).visibleRows; } },
     { text: "a Dynamic Panel panel hidden by templateVisibleIf",
       json: { type: "paneldynamic", name: "m", templateVisibleIf: "{panel.a} != {flag}", templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] },
-      data: [{ a: "1", b: "x" }, { a: "2", b: "y" }], flag: "1", hidden: [{ a: "1", b: "x" }, { a: "2", b: "y" }],
-      read: survey => { (<any>survey.getQuestionByName("m")).panels; } }
+      data: [{ a: "1", b: "x" }, { a: "2", b: "y" }], flag: "1", hidden: [{ a: "2", b: "y" }],
+      read: survey => { (<any>survey.getQuestionByName("m")).panels; } },
+    // The Dynamic Panel builds its panels with the value: they hide at once.
+    { text: "a Dynamic Panel panel hidden by templateVisibleIf, the panels never read",
+      json: { type: "paneldynamic", name: "m", templateVisibleIf: "{panel.a} != {flag}", templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] },
+      data: [{ a: "1", b: "x" }, { a: "2", b: "y" }], flag: "1", hidden: [{ a: "2", b: "y" }], read: () => {} }
   ];
   // before: right after the record hides; after: once the survey completes.
   const modes: Array<{ mode: string, before: (item: IRecordHideCase) => any, after: (item: IRecordHideCase) => any }> = [
@@ -290,6 +302,117 @@ describe("container empty values: a whole record hidden by its owner", () => {
         expect(plain(survey.data.m), "after complete").toStrictEqual(mode.after(item));
       });
     });
+  });
+});
+
+describe("container empty values: a hidden record, one rule in every records type", () => {
+  // Three records; b hides inside a record where a is "hide". The owner hides record i by {flag} = flag(i).
+  interface IRecordsKind { text: string; json: (extra?: any) => any; wrap: (records: Array<any>) => any; flag: (i: number) => string;
+    read: (question: any) => void; }
+  const columns = (prefix: string): Array<any> => [{ name: "a", cellType: "text" }, { name: "b", cellType: "text", visibleIf: "{" + prefix + "a} != 'hide'" }];
+  const asArray = (records: Array<any>): any => records.filter(r => r !== undefined);
+  const kinds: Array<IRecordsKind> = [
+    { text: "a Dynamic Panel", flag: i => String(i + 1), wrap: asArray, read: q => { q.panels; },
+      json: extra => Object.assign({ type: "paneldynamic", name: "m", templateVisibleIf: "{panel.a} != {flag}",
+        templateElements: columns("panel.").map(c => ({ type: "text", name: c.name, visibleIf: c.visibleIf })) }, extra) },
+    { text: "a matrixdynamic", flag: i => String(i + 1), wrap: asArray, read: q => { q.visibleRows; },
+      json: extra => Object.assign({ type: "matrixdynamic", name: "m", rowCount: 0, rowsVisibleIf: "{row.a} != {flag}", columns: columns("row.") }, extra) },
+    { text: "a matrixdropdown", flag: i => "r" + (i + 1), read: q => { q.visibleRows; },
+      wrap: records => { const res: any = {}; records.forEach((r, i) => { if (r !== undefined) res["r" + (i + 1)] = r; }); return res; },
+      json: extra => Object.assign({ type: "matrixdropdown", name: "m", rows: ["r1", "r2", "r3"], rowsVisibleIf: "{item} != {flag}", columns: columns("row.") }, extra) }
+  ];
+  const r1 = { a: "1", b: "x" }, r2 = { a: "2", b: "y" }, r3 = { a: "3", b: "z" };
+  const createSurvey = (kind: IRecordsKind, mode: string, elements: Array<any>, records: Array<any>): SurveyModel => {
+    const survey = new SurveyModel({ clearInvisibleValues: mode, elements: [{ type: "text", name: "flag" }].concat(elements) });
+    survey.data = { m: kind.wrap(records) };
+    survey.getAllQuestions().forEach(q => { if (q.name !== "flag") kind.read(q); });
+    return survey;
+  };
+  kinds.forEach(kind => {
+    ["onHidden", "onComplete"].forEach(mode => {
+      test(kind.text + ", clearInvisibleValues \"" + mode + "\": a hidden record whose value another question shares is kept", () => {
+        const survey = createSurvey(kind, mode, [kind.json(), Object.assign(kind.json({ valueName: "m" }), { name: "m2", rowsVisibleIf: undefined, templateVisibleIf: undefined })], [r1, r2]);
+        survey.setValue("flag", kind.flag(0));
+        expect(plain(survey.data.m), "when it hides").toStrictEqual(kind.wrap([r1, r2]));
+        survey.doComplete();
+        expect(plain(survey.data.m), "after complete").toStrictEqual(kind.wrap([r1, r2]));
+      });
+      test(kind.text + " with clearIfInvisible \"none\", clearInvisibleValues \"" + mode + "\": the hidden record is kept, a question hidden in a visible record is cleared", () => {
+        const hiding = { a: "hide", b: "y" };
+        const survey = createSurvey(kind, mode, [kind.json({ clearIfInvisible: "none" })], [r1, hiding]);
+        survey.setValue("flag", kind.flag(0));
+        expect(plain(survey.data.m), "when it hides").toStrictEqual(kind.wrap([r1, hiding]));
+        survey.doComplete();
+        expect(plain(survey.data.m), "after complete").toStrictEqual(kind.wrap([r1, { a: "hide" }]));
+      });
+    });
+    [{ mode: "onHidden", before: [r1, r2, undefined], after: [r1, r2, undefined] }, { mode: "onComplete", before: [r1, r2, r3], after: [r1, r2, undefined] },
+      { mode: "none", before: [r1, r2, r3], after: [r1, r2, r3] }].forEach(item => {
+      test(kind.text + " paged in memory, clearInvisibleValues \"" + item.mode + "\": a record hidden off the page is cleared as one on the page", () => {
+        const survey = createSurvey(kind, item.mode, [kind.json({ pageSize: 1 })], [r1, r2, r3]);
+        survey.setValue("flag", kind.flag(2));
+        expect(plain(survey.data.m), "when it hides").toStrictEqual(kind.wrap(item.before));
+        survey.doComplete();
+        expect(plain(survey.data.m), "after complete").toStrictEqual(kind.wrap(item.after));
+      });
+    });
+  });
+  test("a Dynamic Panel, clearInvisibleValues \"onHidden\": panelCount drops by the hidden panel, which does not come back", () => {
+    const survey = createSurvey(kinds[0], "onHidden", [kinds[0].json()], [r1, r2]);
+    const panel = <any>survey.getQuestionByName("m");
+    survey.setValue("flag", "1");
+    expect(panel.panelCount, "the hidden panel goes").toBe(1);
+    expect(plain(survey.data.m)).toStrictEqual([r2]);
+    survey.setValue("flag", "x");
+    expect(panel.panelCount, "the condition passes again").toBe(1);
+    expect(plain(survey.data.m)).toStrictEqual([r2]);
+  });
+  [{ mode: "onHidden", value: undefined }, { mode: "onComplete", value: [{ a: "1" }] }].forEach(item => {
+    test("a matrix with a value hidden before its rows are built builds no rows, clearInvisibleValues \"" + item.mode + "\"", () => {
+      const survey = new SurveyModel({ clearInvisibleValues: item.mode, elements: [{ type: "text", name: "flag" },
+        { type: "matrixdynamic", name: "m", rowCount: 0, visibleIf: "{flag} != 'hide'", columns: [{ name: "a", cellType: "text" }] }] });
+      survey.data = { m: [{ a: "1" }] };
+      survey.setValue("flag", "hide");
+      expect((<any>survey.getQuestionByName("m")).generatedVisibleRows, "no rows").toBeFalsy();
+      expect(plain(survey.data.m)).toStrictEqual(item.value);
+    });
+  });
+  // A page never visited: the matrix builds its rows at complete, the Dynamic Panel does not build its panels (Andrew, 2026-12-14).
+  ["onHidden", "onComplete"].forEach(mode => {
+    test("a records question on a page never visited, clearInvisibleValues \"" + mode + "\": the matrix drops the hidden record, the Dynamic Panel keeps it", () => {
+      const survey = new SurveyModel({ clearInvisibleValues: mode, pages: [{ elements: [{ type: "text", name: "flag" }] },
+        { elements: [kinds[0].json(), Object.assign(kinds[1].json(), { name: "mx" })] }] });
+      survey.data = { m: [r1, { a: "hide" }], mx: [r1, { a: "hide" }] };
+      survey.setValue("flag", "hide");
+      survey.doComplete();
+      expect((<any>survey.getQuestionByName("m")).panelsCore.length, "no panels").toBe(0);
+      expect(plain(survey.data.m), "the Dynamic Panel").toStrictEqual([r1, { a: "hide" }]);
+      expect(plain(survey.data.mx), "the matrix").toStrictEqual([r1]);
+    });
+  });
+  // The record hides by an edit of its own: the records after it stay shown and validated.
+  [{ text: "a Dynamic Panel", json: { type: "paneldynamic", name: "m", templateVisibleIf: "{panel.a} != 'hide'",
+    templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b", isRequired: true }] },
+  objects: (q: any): Array<any> => q.panels, shown: (q: any): Array<any> => q.panels.filter((p: any) => p.isVisible) },
+  { text: "a matrixdynamic", json: { type: "matrixdynamic", name: "m", rowCount: 0, rowsVisibleIf: "{row.a} != 'hide'",
+    columns: [{ name: "a", cellType: "text" }, { name: "b", cellType: "text", isRequired: true }] },
+  objects: (q: any): Array<any> => q.visibleRows, shown: (q: any): Array<any> => q.visibleRows }].forEach(kind => {
+    test(kind.text + ", clearInvisibleValues \"onHidden\": a record hidden by its own edit goes, the next one stays shown", () => {
+      const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [kind.json] });
+      survey.data = { m: [{ a: "1", b: "x" }, { a: "3", b: "z" }, { a: "4" }] };
+      const q = <any>survey.getQuestionByName("m");
+      kind.objects(q)[1].getQuestionByName("a").value = "hide";
+      expect(plain(survey.data.m)).toStrictEqual([{ a: "1", b: "x" }, { a: "4" }]);
+      expect(kind.shown(q).map((o: any) => o.getQuestionByName("a").value), "shown").toStrictEqual(["1", "4"]);
+      expect(survey.tryComplete(), "the record left is validated").toBe(false);
+    });
+  });
+  // Step 05's: the incorrect-values rule drops a hidden row's key, whatever clearInvisibleValues says.
+  test("matrixdropdown.clearIncorrectValues drops a row rowsVisibleIf hides, clearInvisibleValues \"none\"", () => {
+    const survey = createSurvey(kinds[2], "none", [kinds[2].json()], [r1, r2]);
+    survey.setValue("flag", "r1");
+    (<any>survey.getQuestionByName("m")).clearIncorrectValues();
+    expect(plain(survey.data.m)).toStrictEqual({ r2: r2 });
   });
 });
 

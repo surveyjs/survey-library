@@ -2935,6 +2935,7 @@ describe("Survey_QuestionMatrixDynamic", () => {
         {
           type: "matrixdropdown",
           name: "q2",
+          cellType: "text",
           columns: [{ name: "col1" }, { name: "col2" }],
           rows: [{ value: "row1", visibleIf: "{q1} = 1" }, "row2"],
         },

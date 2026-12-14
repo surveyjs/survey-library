@@ -3985,8 +3985,8 @@ describe("Survey", () => {
       survey.doComplete();
       expect(survey.data, "#2").toEqual({ p: [{ j: "b" }] });
     });
-    test("a matrix detail panel: completion clears no hidden detail question, as before", () => {
-      const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c" }],
+    test("a matrix detail panel never shown: completion clears no hidden detail question, as before", () => {
+      const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c", cellType: "text" }],
         detailPanelMode: "underRow", detailElements: [
           { type: "text", name: "j" },
           { type: "text", name: "y", visibleIf: "{row.j} <> 'b'" },

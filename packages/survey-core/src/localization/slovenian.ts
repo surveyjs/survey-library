@@ -389,6 +389,8 @@ export var slovenianStrings = {
   filterPresetTitleExists: "Prednastavitev s tem imenom že obstaja.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Izberite vsaj eno polje za filtriranje.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Izberite vsaj eno vrednost za vsako izbrano polje.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Vnesite izraz.",
   // [Auto-translated] "The expression is not valid."

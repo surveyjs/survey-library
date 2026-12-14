@@ -389,6 +389,8 @@ export var indonesianStrings = {
   filterPresetTitleExists: "Preset dengan nama ini sudah ada.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Pilih setidaknya satu bidang untuk difilter.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Pilih setidaknya satu nilai untuk setiap bidang yang dipilih.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Masukkan sebuah ekspresi.",
   // [Auto-translated] "The expression is not valid."

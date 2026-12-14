@@ -389,6 +389,8 @@ export var lithuaniaSurveyStrings = {
   filterPresetTitleExists: "Jau egzistuoja išankstinis nustatymas su šiuo pavadinimu.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Pasirinkite bent vieną lauką filtravimui.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Pasirinkite bent vieną reikšmę kiekvienam pasirinktam laukui.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Įeina išraiška.",
   // [Auto-translated] "The expression is not valid."

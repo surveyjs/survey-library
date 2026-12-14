@@ -389,6 +389,8 @@ export var russianSurveyStrings = {
   filterPresetTitleExists: "Пресет с таким именем уже существует.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Выберите хотя бы одно поле для фильтрации.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Выберите хотя бы одно значение для каждого выбранного поля.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Вводите выражение.",
   // [Auto-translated] "The expression is not valid."

@@ -389,6 +389,8 @@ export var slovakSurveyStrings = {
   filterPresetTitleExists: "Prednastavenie s týmto názvom už existuje.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Vyberte aspoň jedno pole na filtrovanie.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Vyberte aspoň jednu hodnotu pre každé vybrané pole.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Zadajte výraz.",
   // [Auto-translated] "The expression is not valid."

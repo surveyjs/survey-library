@@ -389,6 +389,8 @@ export var norwegianSurveyStrings = {
   filterPresetTitleExists: "En forhåndsinnstilling med dette navnet eksisterer allerede.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Velg minst ett felt å filtrere etter.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Velg minst én verdi for hvert valgt felt.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Skriv inn et uttrykk.",
   // [Auto-translated] "The expression is not valid."

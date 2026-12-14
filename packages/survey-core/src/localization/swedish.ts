@@ -389,6 +389,8 @@ export var swedishSurveyStrings = {
   filterPresetTitleExists: "En förinställning med detta namn finns redan.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Välj minst ett fält att filtrera efter.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Välj minst ett värde för varje valt fält.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Skriv in ett uttryck.",
   // [Auto-translated] "The expression is not valid."

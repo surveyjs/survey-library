@@ -389,6 +389,8 @@ export var simplifiedChineseSurveyStrings = {
   filterPresetTitleExists: "已有同名预设存在。",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "选择至少一个字段进行筛选。",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "为每个选定字段至少选择一个值。",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "输入一个表达式。",
   // [Auto-translated] "The expression is not valid."

@@ -389,6 +389,8 @@ export var persianSurveyStrings = {
   filterPresetTitleExists: "پیش تنظیمی با این نام قبلا وجود دارد.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "حداقل یک فیلد را برای فیلتر کردن انتخاب کنید.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "حداقل یک مقدار برای هر فیلد انتخاب شده انتخاب کنید.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "یک عبارت وارد کنید.",
   // [Auto-translated] "The expression is not valid."

@@ -134,9 +134,26 @@ describe("runAIStep: load_instructions (section 9.3)", () => {
     expect((<any>sent[3].messages[sent[3].messages.length - 1]).content, "#2").toContain("load_instructions: unknown_tool");
     expect(result.calls.map(c => c.name), "#3").toEqual(["reply"]);
   });
+  test("a load without an id gets one and its result carries it; a load whose args are a JSON string is read", async () => {
+    const { result, sent } = await run(stepRequest(), [[{ name: "load_instructions", args: JSON.stringify({ name: "more" }) }], [reply()]]);
+    const [assistant, tool]: Array<any> = sent[1].messages.slice(-2);
+    const id = assistant.toolCalls[0].id;
+    expect([typeof id, !!id], "#1").toEqual(["string", true]);
+    expect([tool.toolCallId, tool.content, assistant.toolCalls[0].args], "#2").toEqual([id, "MORE", { name: "more" }]);
+    expect(result.loaded, "#3").toEqual(["more"]);
+  });
 });
 
 describe("runAIStep: dropped calls (section 9.5)", () => {
+  test("args as a JSON string (some model APIs' form) are read; an empty string is no args; a string that is not JSON is bad_json", async () => {
+    const logs: Array<any> = [];
+    const { result, sent } = await run(stepRequest(), [[
+      { id: "v1", name: "set_value", args: JSON.stringify({ value: "{a} = 1" }) },
+      { id: "e1", name: "set_value", args: "" },
+      { id: "b1", name: "set_value", args: "{value:" }]], logs);
+    expect([sent.length, result.calls], "#1").toEqual([1, [{ id: "v1", name: "set_value", args: { value: "{a} = 1" } }]]);
+    expect(logs, "#2").toEqual([{ code: "DROPPED", tool: "set_value", why: "schema" }, { code: "DROPPED", tool: "set_value", why: "bad_json" }]);
+  });
   test("an unknown tool, bad JSON, a schema error, an unparsable expression: dropped; one retry says why", async () => {
     const logs: Array<any> = [];
     const { result, sent } = await run(stepRequest(), [[

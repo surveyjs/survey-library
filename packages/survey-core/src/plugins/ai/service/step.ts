@@ -2,7 +2,7 @@ import { ConditionsParser } from "survey-core";
 import type { AIErrorBody, AIStepRequest, AIToolCall } from "../protocol/types";
 import { createAIId } from "../protocol/agent-loop";
 import { validateBySchema } from "./schema";
-import type { AIMergedContext, AIPrompt, AIPromptLimits, AIPromptSet, AIProviderMessage, AISendPrompt, AIToolSchema, AIUsage } from "./prompt-types";
+import type { AIMergedContext, AIPrompt, AIPromptLimits, AIPromptSet, AIProviderMessage, AIProviderToolCall, AISendPrompt, AIToolSchema, AIUsage } from "./prompt-types";
 
 // One step of the SurveyJS AI protocol without its transport, moved from survey-ai-server's handler (PROTOCOL.md
 // sections 8.2, 8.3, 9.1, 9.3, 9.5-9.7): the AI server and the browser (AILocalStepClient) build the same prompt
@@ -72,6 +72,17 @@ export function prepareAIStep(prompts: AIPromptSet, request: AIStepRequest): AIS
 }
 
 // section 9.6: data goes inside a delimiter; a delimiter inside the data is escaped
+// A model API without call ids, or with the arguments as a JSON string (OpenAI's form), is read here, so an adapter
+// need not: every call gets an id (its result in the history carries it), and string arguments are parsed
+// (blank: no arguments; not JSON: undefined, dropped as bad_json).
+function readCall(c: AIProviderToolCall): AIProviderToolCall {
+  if (!c || typeof c !== "object") return c;
+  let args = c.args;
+  if (typeof args === "string") {
+    try { args = args.trim() === "" ? {} : JSON.parse(args); } catch{ args = undefined; }
+  }
+  return { id: c.id || createAIId(), name: c.name, args: args };
+}
 function asData(v: any): string {
   return "<survey_data>\n" + JSON.stringify(v).replace(/<\/?survey_data>/gi, s => s.replace("<", "&lt;")) + "\n</survey_data>";
 }
@@ -192,7 +203,7 @@ export async function runAIStep(plan: AIStepPlan, request: AIStepRequest, sendPr
   let retried = false;
   for (let loads = 0; ;) {
     const out = await sendPrompt(detachPrompt({ system: prompt.system, messages: messages, tools: prompt.tools }), options.signal);
-    const calls = !!out && Array.isArray(out.toolCalls) ? out.toolCalls : [];
+    const calls = (!!out && Array.isArray(out.toolCalls) ? out.toolCalls : []).map(readCall);
     if (!!out && !!out.usage) {
       usage.inputTokens += out.usage.inputTokens || 0;
       usage.outputTokens += out.usage.outputTokens || 0;

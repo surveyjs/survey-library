@@ -62,7 +62,7 @@ export const SurveyLintReasons = Object.freeze({
     valueNameDotted: "valueNameDotted",
   }),
   // a property the class requires and the JSON leaves out or empty - or, for a name, writes as
-  // a number or a boolean, which the runtime cannot load
+  // a number or a boolean, which is not a name
   "property/required": Object.freeze({
     missing: "missing",
     notAString: "notAString",
@@ -167,7 +167,10 @@ export const SurveyLintReasons = Object.freeze({
   }),
   // value writers (setValue/reset/default expressions, triggers, calculated values) in a loop
   "cycle/value-write": Object.freeze({
+    // the written value is computed from itself ({q1} + 1)
     self: "self",
+    // the expression is a bare reference to the value it writes ({q1}), so it never sets one
+    copiesItself: "copiesItself",
     loop: "loop",
   }),
   // a value written in the JSON that the question it belongs to can never hold

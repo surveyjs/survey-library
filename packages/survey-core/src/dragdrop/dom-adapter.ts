@@ -1,6 +1,6 @@
 import { findScrollableParent, isShadowDOM } from "../utils/dom-utils";
-import { IsMobile, IsTouch } from "../utils/devices";
-import { settings, ISurveyEnvironment } from "../settings";
+import { IsTouch } from "../utils/devices";
+import { settings } from "../settings";
 import { IDragDropEngine } from "./engine";
 import { DomDocumentHelper, DomWindowHelper } from "../global_variables_utils";
 
@@ -42,7 +42,7 @@ export class DragDropDOMAdapter implements IDragDropDOMAdapter {
   private savedTargetNodeIndex: any;
   private scrollIntervalId: number = null;
 
-  constructor(private dd: IDragDropEngine, private longTap: boolean = true, private fitToContainer:boolean = false) {}
+  constructor(private dd: IDragDropEngine, private longTap: boolean = true) {}
 
   public get documentOrShadowRoot(): Document | ShadowRoot {
     const rootNode = this.rootElement.getRootNode();

@@ -13,7 +13,7 @@ import { QuestionButtonGroupModel } from "../src/question_buttongroup";
 import { Question } from "../src/question";
 import { Action } from "../src/actions/action";
 
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
 describe("DropdownListModel", () => {
   const jsonDropdown = {
     elements: [{
@@ -1456,10 +1456,12 @@ describe("DropdownRenderState, Issue#9014", () => {
     "ariaInputRole", "ariaInputRequired", "ariaInputInvalid", "ariaInputErrorMessage", "ariaInputLabel",
     "ariaInputLabelledby", "ariaInputDescribedby", "ariaInputControls", "ariaInputExpanded", "ariaInputActivedescendant"];
   const MULTI_RENDER_STATE_MEMBERS = ["filterString", "filterStringPlaceholder"];
+  // The list model does not forward these: the renderers read them from the render state.
+  const NOT_ON_MODEL_MEMBERS = ["filterStringEnabled", "popupEnabled", "canShowSelectedItem"];
 
-  function readRenderState(state: any, isMulti: boolean): any {
+  function readRenderState(state: any, isMulti: boolean, skip: Array<string> = []): any {
     const res: any = {};
-    RENDER_STATE_MEMBERS.forEach(name => res[name] = state[name]);
+    RENDER_STATE_MEMBERS.filter(name => skip.indexOf(name) < 0).forEach(name => res[name] = state[name]);
     if (isMulti) {
       MULTI_RENDER_STATE_MEMBERS.forEach(name => res[name] = state[name]);
     }
@@ -1544,7 +1546,9 @@ describe("DropdownRenderState, Issue#9014", () => {
       const model = q.dropdownListModel;
       expect(!!model, caption + ", model is created").toBe(true);
       expect(readRenderState(q.dropdownRenderState, isMulti), caption + ", render state").toEqual(withoutModel);
-      expect(readRenderState(model, isMulti), caption + ", model").toEqual(withoutModel);
+      const withoutModelOnModel = { ...withoutModel };
+      NOT_ON_MODEL_MEMBERS.forEach(name => delete withoutModelOnModel[name]);
+      expect(readRenderState(model, isMulti, NOT_ON_MODEL_MEMBERS), caption + ", model").toEqual(withoutModelOnModel);
       expect(readQuestion(q), caption + ", question").toEqual(questionWithoutModel);
       survey.dispose();
     };
@@ -1783,6 +1787,141 @@ describe("DropdownRenderState, Issue#9014", () => {
     expect(model.locSelectCaption, "locSelectCaption is the question's string").toBe(q1.getDropdownLocCaption("selectCaption"));
     model.clearCaption = "Remove";
     expect(model.editorButtons.getActionById("clear").title, "clear title is changed").toBe("Remove");
+  });
+
+  test("updateItems recalculates the popup position when choices change while it is open", () => {
+    vi.useFakeTimers();
+    try {
+      const survey = new SurveyModel({
+        elements: [{
+          type: "dropdown",
+          name: "q1",
+          choices: ["item1", "item2"]
+        }]
+      });
+      const question = <QuestionDropdownModel>survey.getQuestionByName("q1");
+      const dropdownListModel = question.dropdownListModel;
+      const popup = dropdownListModel.popupModel;
+      const list = dropdownListModel.listModel;
+      const log: Array<boolean> = [];
+      popup.onRecalculatePosition.add((_, options: { isResetHeight: boolean }) => log.push(options.isResetHeight));
+
+      question.choices = ["item1", "item2", "item3"];
+      vi.advanceTimersByTime(10);
+      expect(log, "a closed popup is not remeasured").toEqual([]);
+      expect(list.actions.map(item => (item as ItemValue).value), "items are still refreshed while closed").toEqual(["item1", "item2", "item3"]);
+
+      popup.show();
+      question.choices = ["item1", "item2", "item3", "item4"];
+      expect(log, "remeasure waits until the new items are rendered").toEqual([]);
+      expect(list.actions.map(item => (item as ItemValue).value), "items are updated immediately").toEqual(["item1", "item2", "item3", "item4"]);
+      vi.advanceTimersByTime(10);
+      expect(log, "an open popup is remeasured and its height is reset").toEqual([true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  const createLazyLoadSurvey = (type: string, isAsync = false): SurveyModel => {
+    const survey = new SurveyModel({ elements: [{ type: type, name: "q1", choicesLazyLoadEnabled: true }] });
+    survey.onChoicesLazyLoad.add((_, options) => {
+      const all: Array<string> = [];
+      for (let i = 0; i < 100; i++) all.push("item" + i);
+      const answer = () => options.setItems(all.slice(options.skip, options.skip + options.take), all.length);
+      if (isAsync) setTimeout(answer, 0); else answer();
+    });
+    return survey;
+  };
+
+  test("A lazy page loaded while the popup is open re-measures it once, without resetting its height after the first page", () => {
+    vi.useFakeTimers();
+    try {
+      ["dropdown", "tagbox"].forEach(questionType => [false, true].forEach(isAsync => {
+        const label = questionType + (isAsync ? ", async answer" : ", sync answer");
+        const survey = createLazyLoadSurvey(questionType, isAsync);
+        const question = <QuestionDropdownModel>survey.getQuestionByName("q1");
+        const dropdownListModel = question.dropdownListModel;
+        const popup = dropdownListModel.popupModel;
+        const log: Array<boolean> = [];
+        popup.onRecalculatePosition.add((_, options: { isResetHeight: boolean }) => log.push(options.isResetHeight));
+
+        popup.show();
+        vi.advanceTimersByTime(10);
+        expect(question.choices.length, label + ": page 1 is loaded").toBe(25);
+        expect(log, label + ": page 1 is measured once with a reset height").toEqual([true]);
+
+        log.length = 0;
+        dropdownListModel.loadQuestionChoices();
+        vi.advanceTimersByTime(10);
+        expect(question.choices.length, label + ": page 2 is loaded").toBe(50);
+        expect(log, label + ": page 2 is measured once, its height is kept").toEqual([false]);
+
+        log.length = 0;
+        dropdownListModel.loadQuestionChoices();
+        vi.advanceTimersByTime(10);
+        expect(question.choices.length, label + ": page 3 is loaded").toBe(75);
+        expect(log, label + ": page 3 is measured once, its height is kept").toEqual([false]);
+      }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("Choices changed from outside while the popup is open re-measure it with a reset height, lazy loading too", () => {
+    vi.useFakeTimers();
+    try {
+      ["dropdown", "tagbox"].forEach(type => {
+        const survey = createLazyLoadSurvey(type);
+        const question = <QuestionDropdownModel>survey.getQuestionByName("q1");
+        const popup = question.dropdownListModel.popupModel;
+        const log: Array<boolean> = [];
+        popup.show();
+        vi.advanceTimersByTime(10);
+        popup.onRecalculatePosition.add((_, options: { isResetHeight: boolean }) => log.push(options.isResetHeight));
+
+        question.choices = ["a", "b", "c"];
+        vi.advanceTimersByTime(10);
+        expect(log, type + ": an open popup is remeasured and its height is reset").toEqual([true]);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("A lazy page loaded with a custom choice in the list keeps the popup height after the first page", () => {
+    vi.useFakeTimers();
+    try {
+      ["dropdown", "tagbox"].forEach(type => {
+        const survey = new SurveyModel({ elements: [{ type: type, name: "q1", choicesLazyLoadEnabled: true, allowCustomChoices: true }] });
+        survey.onChoicesLazyLoad.add((_, options) => {
+          const all: Array<string> = [];
+          for (let i = 0; i < 100; i++) all.push((options.filter || "item") + i);
+          options.setItems(all.slice(options.skip, options.skip + options.take), all.length);
+        });
+        const question = <QuestionDropdownModel>survey.getQuestionByName("q1");
+        const dropdownListModel = question.dropdownListModel;
+        const popup = dropdownListModel.popupModel;
+        const log: Array<boolean> = [];
+        popup.onRecalculatePosition.add((_, options: { isResetHeight: boolean }) => log.push(options.isResetHeight));
+
+        dropdownListModel.inputStringRendered = "zzz";
+        vi.advanceTimersByTime(10);
+        expect(popup.isVisible, type + ": typing opens the popup").toBe(true);
+        expect(dropdownListModel.customItemValue.visible, type + ": no loaded item matches, the custom item is shown").toBe(true);
+        expect(log.length > 0 && log.every(isReset => isReset), type + ": page 1 is measured with a reset height").toBe(true);
+
+        [50, 75].forEach(count => {
+          log.length = 0;
+          dropdownListModel.loadQuestionChoices();
+          vi.advanceTimersByTime(10);
+          expect(question.choices.length, type + ": the next page is loaded").toBe(count);
+          expect(dropdownListModel.customItemValue.visible, type + ": the custom item stays").toBe(true);
+          expect(log, type + ": the next page is measured once, its height is kept").toEqual([false]);
+        });
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("Disposing the question disposes the editor buttons and the model, Issue#9014", () => {

@@ -3,6 +3,22 @@ import { registerMarkupTests } from "./helper";
 
 registerMarkupTests(
   [{
+    name: "Test paneldynamic without panels markup",
+    json: {
+      elements: [
+        {
+          type: "paneldynamic",
+          name: "pd",
+          titleLocation: "hidden",
+          panelCount: 0,
+          noEntriesText: "No entries yet.",
+          templateElements: [{ type: "text", name: "q1" }]
+        },
+      ]
+    },
+    snapshot: "paneldynamic-no-panels",
+  },
+  {
     name: "Test paneldynamic with old navigation (progressTop) markup",
     json: {
       elements: [
@@ -332,6 +348,28 @@ registerMarkupTests(
     },
     snapshot: "paneldynamic-pager",
     removeIds: true,
+    isCorrectEvent: (options) => {
+      return options.question.name == "pd";
+    }
+  },
+  {
+    name: "Test paneldynamic markup while its data source reads the first page",
+    json: { elements: [{ type: "paneldynamic", name: "pd", titleLocation: "hidden", panelCount: 0, templateElements: [{ type: "text", name: "q1" }] }] },
+    initSurvey: survey => {
+      (<any>survey.getQuestionByName("pd")).dataSource = { read: () => new Promise(() => { }) };
+    },
+    snapshot: "paneldynamic-data-loading",
+    isCorrectEvent: (options) => {
+      return options.question.name == "pd";
+    }
+  },
+  {
+    name: "Test paneldynamic markup with a data source that has answered",
+    json: { elements: [{ type: "paneldynamic", name: "pd", titleLocation: "hidden", panelCount: 0, templateElements: [{ type: "text", name: "q1" }] }] },
+    initSurvey: survey => {
+      (<any>survey.getQuestionByName("pd")).dataSource = { read: () => [{ q1: "a" }] };
+    },
+    snapshot: "paneldynamic-data-loaded",
     isCorrectEvent: (options) => {
       return options.question.name == "pd";
     }

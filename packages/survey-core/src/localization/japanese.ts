@@ -275,6 +275,8 @@ export var japaneseSurveyStrings = {
   modalCancelButtonText: "キャンセル",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "申し込む",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "閉じる",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "検索するタイプ...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var japaneseSurveyStrings = {
   progressbar: "進行状況バー",
   // [Auto-translated] "Page {0}"
   progressbarPage: "ページ{0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "空っぽ",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "空っぽじゃない",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "対等者",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "等しくありません",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "含まれる",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "含まれない",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "いずれか",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "どれもありません",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "すべて",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "より大きい",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "以下",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "以下以上",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "以下",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "すべてのフィルター",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "すべてのフィルター:{0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "フィルター",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "検索",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "{0}で検索",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0}か{1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}、あるいは{1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "もっと見る",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "表示を減らす",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "すべてクリア",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "クリア{0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "フィルタープリセット",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "名前を付けて保存...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "保存",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "「{0}」を加えて...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "フィルタープリセット",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "{0}アイテムを表示",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "商品1件を表示",
+  // [Auto-translated] "Show results"
+  filterShowResults: "結果を表示",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "新しいフィルタープリセット",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "プリセット名",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "フィルター対象のフィールド",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "フィルター式",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "プリセット名を入力します。",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "この名前のプリセットはすでに存在します。",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "フィルター対象のフィールドを少なくとも1つ選択してください。",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "選択した各フィールドに対して少なくとも1つの値を選択してください。",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "式を入力してください。",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "この式は有効ではありません。",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "式を使用する",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "フィールドを選択",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "ここに式を入力してください...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "フィルタープリセットを編集",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "削除",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "新規追加...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "選択済み編集...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0}表現",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "編集...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "フィルターとプリセットで検索",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "何も見つからない。別のキーワードを試してみてください。",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "AIでフィルターを生成する",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "AIでプリセットを編集",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "欲しいフィルターを説明してください...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "フィルター生成",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "編集",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "生成中...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "編集中...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AIはフィルターを作れませんでした。もう一度試してください。",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AIはこの説明のフィルターを作ることができませんでした。",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "選ぶために",
   // [Auto-translated] "to toggle"

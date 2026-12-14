@@ -275,6 +275,8 @@ export var swahiliStrings = {
   modalCancelButtonText: "Katisha",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Tekeleza",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Funga",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Andika ili kutafuta...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var swahiliStrings = {
   progressbar: "Upau wa maendeleo",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Ukurasa {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Tupu",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Sio tupu",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Sawa",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Sio sawa na",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Inajumuisha",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Haijumuishi",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Yoyote ya",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Hakuna hata moja",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Yote ya",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Zaidi ya",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Chini ya",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Zaidi ya au sawa na",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Chini au sawa na",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Vichujio Vyote",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Vichujio Vyote: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Vichujio",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Tafuta",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Tafuta kwa {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} au {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, au {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Onyesha Zaidi",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Onyesha Kidogo",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Futa Yote",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Wazi {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Mipangilio ya Kichujio",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Hifadhi kama...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Hifadhi",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Ongeza \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Mipangilio ya Kichujio",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Onyesha vitu {0}",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Onyesha kipengee 1",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Onyesha matokeo",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Mpangilio Mpya wa Kichujio",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Jina la awali",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Sehemu za kuchuja kwa",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Kichujio cha maelezo",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Weka jina lililowekwa awali.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Tayari kuna preset yenye jina hili.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Chagua angalau sehemu moja ya kuchuja.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Chagua angalau thamani moja kwa kila sehemu iliyochaguliwa.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Ingiza usemi.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Usemi huo si halali.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Tumia Usemi",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Chagua Sehemu",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Andika usemi hapa...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Hariri Mpangilio wa Kichujio",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Futa",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Ongeza Mpya...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Hariri imechaguliwa...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Maonyesho",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Hariri...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Tafuta katika vichujio na mipangilio ya awali",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Hakuna kilichopatikana, jaribu maneno tofauti",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Tengeneza kichujio kwa kutumia AI",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Hariri mpangilio wa awali kwa kutumia AI",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Eleza kichujio unachotaka...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Tengeneza Kichujio",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Hariri",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Kuzalisha...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Kuhariri...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI haikuweza kutengeneza kichujio. Jaribu tena.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AI haikuweza kutengeneza kichujio cha maelezo haya.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "Kuchagua",
   // [Auto-translated] "to toggle"

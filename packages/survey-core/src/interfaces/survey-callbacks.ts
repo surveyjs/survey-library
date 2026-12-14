@@ -1,7 +1,8 @@
 import type { Base } from "../base";
 import type { SurveyError } from "../survey-error";
 import type { CreateCustomChoiceItemEvent } from "../survey-events-api";
-import type { DynamicDataErrorOperation } from "../dynamic-data/dynamic-data-interfaces";
+import type { DataSourceErrorOperation } from "../data-source/data-source-interfaces";
+import type { FilterAIRequestEvent } from "./ai-interfaces";
 import type {
   IElement,
   IPage,
@@ -91,19 +92,23 @@ export interface ISurveyFileCallbacks {
   ): any;
   chooseFiles(input: HTMLInputElement, callback: (files: File[]) => void, context?: { element: Base, item?: any, elementType?: string, propertyName?: string }): void;
 }
+/* The events about a row or a panel get their options from the question (row/panel, the indexes,
+   allow, getRecord); the survey sets options.question and fires the event. */
 export interface ISurveyMatrixCallbacks {
-  matrixRowAdded(question: IQuestion, row: any): any;
+  matrixRowAdded(question: IQuestion, options: any): any;
   matrixColumnAdded(question: IQuestion, column: any): void;
   matrixBeforeRowAdded(options: {
     question: IQuestion,
     canAddRow: boolean,
   }): any;
-  matrixRowRemoved(question: IQuestion, rowIndex: number, row: any): any;
-  matrixRowRemoving(question: IQuestion, rowIndex: number, row: any): boolean;
-  matrixAllowRemoveRow(question: IQuestion, rowIndex: number, row: any): boolean;
-  matrixDetailPanelVisibleChanged(question: IQuestion, rowIndex: number, row: any, visible: boolean): void;
+  matrixRowRemoved(question: IQuestion, options: any): any;
+  matrixRowRemoving(question: IQuestion, options: any): boolean;
+  matrixAllowRemoveRow(question: IQuestion, options: any): boolean;
+  matrixDetailPanelVisibleChanged(question: IQuestion, options: any): void;
   matrixCellCreating(question: IQuestion, options: any): any;
   matrixCellCreated(question: IQuestion, options: any): any;
+  updateMatrixCellCss(question: IQuestion, options: any): void;
+  updateMatrixRowCss(question: IQuestion, options: any): void;
   matrixAfterCellRender(options: any): any;
   matrixCellValueChanged(question: IQuestion, options: any): any;
   matrixCellValueChanging(question: IQuestion, options: any): any;
@@ -111,26 +116,26 @@ export interface ISurveyMatrixCallbacks {
   matrixDragHandleArea: string;
 }
 export interface ISurveyDynamicPanelCallbacks {
-  dynamicPanelAdded(question: IQuestion, panelIndex: number, panel: IPanel, updateIndexes: boolean): void;
-  dynamicPanelRemoved(question: IQuestion, panelIndex: number, panel: IPanel, updateIndexes: boolean): void;
-  dynamicPanelRemoving(question: IQuestion, panelIndex: number, panel: IPanel): boolean;
+  dynamicPanelAdded(question: IQuestion, options: any, updateIndexes: boolean): void;
+  dynamicPanelRemoved(question: IQuestion, options: any, updateIndexes: boolean): void;
+  dynamicPanelRemoving(question: IQuestion, options: any): boolean;
   dynamicPanelGetTabTitle(question: IQuestion, options: any): any;
   dynamicPanelCurrentIndexChanged(question: IQuestion, options: any): void;
 }
 // A dynamic question whose records come from a caller-provided data source reports every failure of
 // that source here - a page that could not be read, an edit the server rejected. The operation names
-// are the source method names, and "count" for the record count (DynamicDataErrorOperation).
-export interface ISurveyDynamicDataCallbacks {
-  dynamicDataError(question: IQuestion, operation: DynamicDataErrorOperation, error: any): void;
+// are the source method names, and "count" for the record count (DataSourceErrorOperation).
+export interface ISurveyDataSourceCallbacks {
+  dataSourceError(question: IQuestion, operation: DataSourceErrorOperation, error: any): void;
 }
 /* What a records question tells the survey about the writes its data source has not answered, so
    that a completion waits for them. Not part of ISurvey and not exported by the entries: a survey
-   that does not implement it is never asked to wait (see getSurveyDynamicDataWrites in
+   that does not implement it is never asked to wait (see getSurveyDataSourceWrites in
    question_records.ts). hasPendingWrites is true when the question's first unanswered write starts,
    and false when its writes have settled, when it is disposed and when it leaves the survey. isFailed:
    the source rejected one of the writes that settled. */
-export interface ISurveyDynamicDataWrites {
-  dynamicDataWritesChanged(question: IQuestion, hasPendingWrites: boolean, isFailed?: boolean): void;
+export interface ISurveyDataSourceWrites {
+  dataSourceWritesChanged(question: IQuestion, hasPendingWrites: boolean, isFailed?: boolean): void;
 }
 /* Whether questionValueChanged passes the old value of a question on to a handler, so that the question
    needs a copy of it. Not part of ISurvey and not exported by the entries: SurveyModel keeps it private,
@@ -138,6 +143,21 @@ export interface ISurveyDynamicDataWrites {
    without it gets the copy, as released. */
 export interface ISurveyOldValueReads {
   isQuestionOldValueRead(question: IQuestion): boolean;
+}
+/* How many times an element of the survey changed its visibility (SurveyModel.visibilityChangeCount). Not
+   part of ISurvey and not exported by the entries: SurveyModel keeps it private, and a records question
+   asks a survey for it by its member (getSurveyVisibilityChangeInput) - a custom ISurvey without it gets
+   the record fields walk on every pass, as released. */
+export interface ISurveyVisibilityChanges {
+  getVisibilityChangeCount(): number;
+}
+// The Filter Control reports every end-user change of its own UI state here, so the survey can raise
+// onUIStateChanged with the "filter" reason and a host that persists uiState knows it has to save.
+export interface ISurveyFilterCallbacks {
+  filterStateChanged(question: IQuestion): void;
+  // Whether the application answers AI requests of a Filter Control: onAIFilterRequest has a handler.
+  isAIFilterRequestAvailable(): boolean;
+  aiFilterRequest(options: FilterAIRequestEvent): void;
 }
 export interface ISurveyChoiceCallbacks {
   storeOthersAsComment: boolean;

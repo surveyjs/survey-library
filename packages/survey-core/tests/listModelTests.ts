@@ -46,23 +46,28 @@ describe("List Model", () => {
 
   test("ListModel batches updates once the container is mounted", () => {
     ListModel.MINELEMENTCOUNT = 5;
-    const items = createIActionArray(7);
-    const list = new ListModel({ items: items, onSelectionChanged: () => { }, allowSelection: true } as any);
-    list.flushUpdates();
-    expect(list.renderedActions.length).toBe(7);
+    let element: HTMLElement;
+    try {
+      const items = createIActionArray(7);
+      const list = new ListModel({ items: items, onSelectionChanged: () => { }, allowSelection: true } as any);
+      list.flushUpdates();
+      expect(list.renderedActions.length).toBe(7);
 
-    // Before mount updates are synchronous (SSR/initial render): the recomputed list reflects the change immediately.
-    list.actions[0].visible = false;
-    expect(list.renderedActions.length).toBe(6);
+      // Before mount updates are synchronous (SSR/initial render): the recomputed list reflects the change immediately.
+      list.actions[0].visible = false;
+      expect(list.renderedActions.length).toBe(6);
 
-    // After mount updates are debounced/batched, so the recomputed list is not refreshed until flushUpdates().
-    list.initListContainerHtmlElement(createListContainerHtmlElement());
-    list.actions[1].visible = false;
-    expect(list.renderedActions.length).toBe(6);
-    list.flushUpdates();
-    expect(list.renderedActions.length).toBe(5);
-
-    ListModel.MINELEMENTCOUNT = oldValueMINELEMENTCOUNT;
+      // After mount updates are debounced/batched, so the recomputed list is not refreshed until flushUpdates().
+      element = createListContainerHtmlElement();
+      list.initListContainerHtmlElement(element);
+      list.actions[1].visible = false;
+      expect(list.renderedActions.length).toBe(6);
+      list.flushUpdates();
+      expect(list.renderedActions.length).toBe(5);
+    } finally {
+      ListModel.MINELEMENTCOUNT = oldValueMINELEMENTCOUNT;
+      element?.remove();
+    }
   });
 
   test("ListModel reassign items", () => {
@@ -328,6 +333,77 @@ describe("List Model", () => {
 
     list.onMouseMove(new MouseEvent("mouseMove"));
     expect(list.focusedItem).toBeUndefined();
+  });
+  describe("focusFollowsPointer", () => {
+    // The items as a renderer draws them: tab stops in the list's ul, the pointer over an item's body.
+    function renderList(list: ListModel, tabStops: Array<boolean> = []) {
+      const root = document.createElement("div");
+      const input = document.createElement("input");
+      const ul = document.createElement("ul");
+      ul.className = list.cssClasses.itemsContainer;
+      const items = list.actions.map((_, index: number) => {
+        const li = document.createElement("li");
+        li.className = list.cssClasses.item;
+        li.tabIndex = tabStops[index] === false ? -1 : 0;
+        const body = document.createElement("div");
+        body.className = list.cssClasses.itemBody;
+        li.appendChild(body);
+        ul.appendChild(li);
+        return li;
+      });
+      ul.addEventListener("mousemove", (event: MouseEvent) => list.onMouseMove(event));
+      root.appendChild(input);
+      root.appendChild(ul);
+      document.body.appendChild(root);
+      const moveOver = (index: number) => items[index].firstElementChild!.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      return { root, input, items, moveOver };
+    }
+    const createList = () => new ListModel({ items: createIActionArray(3), onSelectionChanged: () => { }, allowSelection: true } as any);
+
+    test("off by default: the pointer leaves the focus where it is", () => {
+      const list = createList();
+      const { root, items, moveOver } = renderList(list);
+      expect(list.focusFollowsPointer).toBe(false);
+      items[0].focus();
+      moveOver(2);
+      expect(document.activeElement).toBe(items[0]);
+      root.remove();
+    });
+    test("the item under the pointer takes the focus from another item", () => {
+      const list = createList();
+      list.focusFollowsPointer = true;
+      const { root, items, moveOver } = renderList(list);
+      items[0].focus();
+      moveOver(2);
+      expect(document.activeElement, "#1").toBe(items[2]);
+      moveOver(1);
+      expect(document.activeElement, "#2").toBe(items[1]);
+      root.remove();
+    });
+    test("the pointer takes no focus from outside the items, and gives none to an item that is no tab stop", () => {
+      const list = createList();
+      list.focusFollowsPointer = true;
+      const { root, input, items, moveOver } = renderList(list, [true, true, false]);
+      input.focus();
+      moveOver(1);
+      expect(document.activeElement, "#1: the focus is in a field").toBe(input);
+      input.blur();
+      moveOver(1);
+      expect(document.activeElement, "#2: the focus is nowhere").toBe(document.body);
+      items[0].focus();
+      moveOver(2);
+      expect(document.activeElement, "#3: no tab stop").toBe(items[0]);
+      root.remove();
+    });
+    test("a key takes the highlight from the hovered item", () => {
+      const list = createList();
+      list.onItemHover(list.actions[2]);
+      list.onKeyDown(new KeyboardEvent("keydown", { key: "Tab" }));
+      expect(list.actions[2].isHovered, "#1: off").toBe(true);
+      list.focusFollowsPointer = true;
+      list.onKeyDown(new KeyboardEvent("keydown", { key: "Tab" }));
+      expect(list.actions.map(a => a.isHovered), "#2: on").toEqual([false, false, false]);
+    });
   });
   test("add/remove scrollHandler", () => {
     const items = createIActionArray(12);
@@ -629,6 +705,20 @@ describe("List Model", () => {
     list.flushUpdates();
     expect(list.renderedActions.filter(item => list.isItemVisible(item)).length, "all items are visible when disableSearch is true and filterString is empty").toBe(12);
   });
+  test("selectedItem going from one action to another notifies", () => {
+    const a = new Action({ id: "a" });
+    const b = new Action({ id: "b" });
+    const list = new ListModel({ items: [a, b], onSelectionChanged: () => { }, allowSelection: true } as any);
+    list.selectedItem = a;
+    const log: Array<any> = [];
+    list.onPropertyChanged.add((_: any, options: any) => {
+      if (options.name === "selectedItem") log.push(options);
+    });
+    list.selectedItem = b;
+    expect(log.length, "one notification").toBe(1);
+    expect(log[0].oldValue === a, "oldValue is the first action").toBe(true);
+    expect(log[0].newValue === b, "newValue is the second action").toBe(true);
+  });
 
   describe("bulk assignment of items", () => {
     function createItems(count: number, prefix: string): Array<IAction> {
@@ -664,23 +754,28 @@ describe("List Model", () => {
     });
     test("a mounted list updates in one microtask after a bulk assignment", async () => {
       const list = new ListModel(createItems(5, "a"));
-      list.initListContainerHtmlElement(createListContainerHtmlElement());
-      const update = vi.spyOn(list as any, "update");
-      list.setItems(createItems(1000, "b"));
-      expect(update).toHaveBeenCalledTimes(0);
-      expect(list.visibleActions.length).toBe(5);
-      await Promise.resolve();
-      expect(update).toHaveBeenCalledTimes(1);
-      expect(list.visibleActions.length).toBe(1000);
-      expect(list.visibleActions[0].id).toBe("btest0");
+      const element = createListContainerHtmlElement();
+      list.initListContainerHtmlElement(element);
+      try {
+        const update = vi.spyOn(list as any, "update");
+        list.setItems(createItems(1000, "b"));
+        expect(update).toHaveBeenCalledTimes(0);
+        expect(list.visibleActions.length).toBe(5);
+        await Promise.resolve();
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(list.visibleActions.length).toBe(1000);
+        expect(list.visibleActions[0].id).toBe("btest0");
 
-      list.actions = createItems(10, "c").map(item => new Action(item));
-      expect(update).toHaveBeenCalledTimes(1);
-      expect(list.visibleActions.length).toBe(1000);
-      await Promise.resolve();
-      expect(update).toHaveBeenCalledTimes(2);
-      expect(list.visibleActions.length).toBe(10);
-      list.initListContainerHtmlElement(undefined as any);
+        list.actions = createItems(10, "c").map(item => new Action(item));
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(list.visibleActions.length).toBe(1000);
+        await Promise.resolve();
+        expect(update).toHaveBeenCalledTimes(2);
+        expect(list.visibleActions.length).toBe(10);
+      } finally {
+        list.initListContainerHtmlElement(undefined as any);
+        element.remove();
+      }
     });
   });
 });

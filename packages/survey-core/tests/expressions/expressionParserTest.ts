@@ -87,7 +87,7 @@ describe("Expressions", () => {
   });
 
   function checkItemCondition(op: string, expectedOp: string): boolean {
-    let expr = new ConditionsParser().createCondition("'a'" + op + "2");
+    let expr = new ConditionsParser().parseExpression("'a'" + op + "2");
     return (<any>expr).operatorName === expectedOp;
   }
 
@@ -352,6 +352,20 @@ describe("Expressions", () => {
     (<any>values).precision = "test";
     expect(runner.runValues(values), "The precision value passed to the truncated() function is not a number").toEqual(NaN);
   });
+  test("Run trunc() function with a number written in exponent notation", () => {
+    const runner = new ExpressionRunner("trunc({num}, {precision})");
+    expect(runner.runValues({ num: 0.0000001 }), "1e-7 is truncated to 0").toBe(0);
+    expect(runner.runValues({ num: -0.0000005 }), "-5e-7 is truncated to -0").toBe(-0);
+    expect(runner.runValues({ num: 0.00000015, precision: 2 }), "1.5e-7 is truncated to 0 with precision of 2").toBe(0);
+    expect(runner.runValues({ num: 0.00000012345, precision: 9 }), "1.2345e-7 is truncated to 1.23e-7 with precision of 9").toBe(0.000000123);
+    expect(runner.runValues({ num: 1e21 }), "1e21 has no fraction part").toBe(1e21);
+    expect(runner.runValues({ num: -1.5e22, precision: 2 }), "-1.5e22 has no fraction part").toBe(-1.5e22);
+    expect(runner.runValues({ num: -0.00000012345, precision: 9 }), "-1.2345e-7 is truncated to -1.23e-7 with precision of 9").toBe(-0.000000123);
+    expect(runner.runValues({ num: 0.0000001, precision: 7 }), "1e-7 stays 1e-7 with precision of 7").toBe(0.0000001);
+    expect(runner.runValues({ num: "1.5e-7", precision: 2 }), "A string value \"1.5e-7\" is truncated to 0").toBe(0);
+    expect(runner.runValues({ num: "1e22" }), "A string value \"1e22\" is returned as a number").toBe(1e22);
+    expect(runner.runValues({ num: " 1.57", precision: 1 }), "A string value with a leading space is read as a number").toBe(1.5);
+  });
   test("Run age function", () => {
     var runner = new ConditionRunner("age({bithday}) >= 21");
     var values = { bithday: new Date(1974, 1, 1) };
@@ -536,6 +550,31 @@ describe("Expressions", () => {
     expect(runner.runValues(values), "Add 172800 (2 days) seconds to 2026-02-28T00:00:00").toEqual(new Date("2026-03-02T00:00:00"));
     (<any>values).d1 = undefined;
     expect(runner.runValues(values), "a value is undefined").toBeNull();
+  });
+  test("dateAdd() returns the same date when the amount is 0, #12323", () => {
+    const d1 = new Date("2024-01-05T00:00:00");
+    const units = ["days", "months", "years", "hours", "minutes", "seconds"];
+    units.forEach(unit => {
+      expect(new ExpressionRunner("dateAdd({d1}, 0, '" + unit + "')").runValues({ d1: d1 }), "literal 0 " + unit).toEqual(d1);
+      expect(new ExpressionRunner("dateAdd({d1}, {n}, '" + unit + "')").runValues({ d1: d1, n: 0 }), "variable 0 " + unit).toEqual(d1);
+    });
+    expect(new ExpressionRunner("dateAdd({d1}, 0)").runValues({ d1: d1 }), "0 with the default interval").toEqual(d1);
+  });
+  test("dateAdd() converts a string amount to a number, #12323", () => {
+    const d1 = new Date("2024-01-05T00:00:00");
+    const values = { d1: d1, n: "2" };
+    expect(new ExpressionRunner("dateAdd({d1}, '1', 'days')").runValues(values), "'1' days").toEqual(new Date("2024-01-06T00:00:00"));
+    expect(new ExpressionRunner("dateAdd({d1}, '-1', 'days')").runValues(values), "'-1' days").toEqual(new Date("2024-01-04T00:00:00"));
+    expect(new ExpressionRunner("dateAdd({d1}, {n}, 'months')").runValues(values), "'2' months from a variable").toEqual(new Date("2024-03-05T00:00:00"));
+    expect(new ExpressionRunner("dateAdd({d1}, '1', 'years')").runValues(values), "'1' years").toEqual(new Date("2025-01-05T00:00:00"));
+    expect(new ExpressionRunner("dateAdd({d1}, '1', 'hours')").runValues(values), "'1' hours").toEqual(new Date("2024-01-05T01:00:00"));
+  });
+  test("dateAdd() returns null when the amount is empty or not a number, #12323", () => {
+    const d1 = new Date("2024-01-05T00:00:00");
+    expect(new ExpressionRunner("dateAdd({d1}, {n})").runValues({ d1: d1 }), "the amount is undefined").toBeNull();
+    expect(new ExpressionRunner("dateAdd({d1}, {n})").runValues({ d1: d1, n: null }), "the amount is null").toBeNull();
+    expect(new ExpressionRunner("dateAdd({d1}, {n})").runValues({ d1: d1, n: "" }), "the amount is an empty string").toBeNull();
+    expect(new ExpressionRunner("dateAdd({d1}, 'abc')").runValues({ d1: d1 }), "the amount is not a number").toBeNull();
   });
   test("Run getYear() function", () => {
     var runner = new ExpressionRunner("getYear({birthday})");
@@ -1517,7 +1556,7 @@ describe("Expressions", () => {
 
     runner = new ExpressionRunner("{#val1} + {#val2}");
     expect(runner.runValues(values), "do not convert the value").toBe("1102");
-    let expr = new ConditionsParser().createCondition("{#val1} + {#val2}");
+    let expr = new ConditionsParser().parseExpression("{#val1} + {#val2}");
     expect(expr.toString(), "Do not loose '#'").toBe("({#val1} + {#val2})");
   });
 
@@ -1804,7 +1843,7 @@ describe("Expressions", () => {
     values.s = undefined;
     expect(runner.runValues(values), "undefined").toBe("");
     values.s = 10;
-    expect(runner.runValues(values), "10").toBe("");
+    expect(runner.runValues(values), "10, a number is read as its text, Bug#12502").toBe("0");
   });
   test("ExpressionRunner: apply custom converter, #8634", () => {
     const newParseNumber = (stringValue: any, numericValue: number): number => {
@@ -2303,5 +2342,16 @@ describe("Expression parser: deep nesting", () => {
     const parser = new ConditionsParser();
     expect(parser.parseExpression(null)).toBeUndefined();
     expect(parser.error).toBeUndefined();
+  });
+});
+
+describe("Expression parser: NaN operands", () => {
+  test("Two NaN values are equal in expressions", () => {
+    const values = { a: "abc", b: "xyz" };
+    expect(new ConditionRunner("({a} * 1) = ({b} * 1)").runValues(values), "=").toBe(true);
+    expect(new ConditionRunner("({a} * 1) <> ({b} * 1)").runValues(values), "<>").toBe(false);
+    expect(new ConditionRunner("({a} * 1) >= ({b} * 1)").runValues(values), ">=").toBe(true);
+    expect(new ConditionRunner("[({a} * 1)] contains ({b} * 1)").runValues(values), "contains").toBe(true);
+    expect(new ConditionRunner("({a} * 1) = 0").runValues(values), "NaN = 0").toBe(false);
   });
 });

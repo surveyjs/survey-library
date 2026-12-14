@@ -275,6 +275,8 @@ export var hungarianSurveyStrings = {
   modalCancelButtonText: "Érvénytelenít",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Alkalmaz",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Bezárás",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Írja be a kereséshez...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var hungarianSurveyStrings = {
   progressbar: "Folyamatjelző sáv",
   // [Auto-translated] "Page {0}"
   progressbarPage: "{0} oldal",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Üres",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Nem üres",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Egyenlő",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Nem egyenlő",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Tartalmazza",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Nem tartalmaz",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Bármelyik",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Egyik sem",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Mind",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Nagyobb, mint",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Kevesebb, mint",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Nagyobb vagy egyenlő",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Kisebb vagy egyenlő",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Minden szűrő",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Minden szűrő: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Szűrők",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Keresés",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Keresés {0} szerint",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} vagy {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, vagy {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Mutass többet",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Mutass kevesebbet",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Összes törlése",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Tiszta {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Szűrőelőbeállítások",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Mentsd el...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Mentés",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Adj hozzá \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Szűrőelőbeállítások",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Elem {0} megjelenítése",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "1 tétel megjelenítése",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Eredmények megjelenítése",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Új szűrő előbeállítás",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Előbeállítás név",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Szűrendő mezők",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Szűrőkifejezés",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Adjon meg egy előbeállítás nevet.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Ezzel a nevével már létezik egy előbeállítás.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Jelöljön ki legalább egy mezőt, amely alapján szűrni szeretné.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Minden kiválasztott mezőhöz jelöljön ki legalább egy értéket.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Adjon meg egy kifejezést.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "A kifejezés nem érvényes.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Kifejezés használata",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Mezők kiválasztása",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Írjon be ide egy kifejezést...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Szűrő előbeállítás szerkesztése",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Törlés",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Új... hozzáadása",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Kiválasztott szerkesztése...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} kifejezés",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Szerkesztés...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Keresés szűrőkben és előbeállításokban",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Semmit sem találtam, próbálj ki más kulcsszavakat",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Szűrő generálása mesterséges intelligenciával",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Előbeállítás szerkesztése AI-val",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Írd le a kívánt szűrőt...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Szűrő generálása",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Szerkesztés",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Generálva...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Szerkesztés...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "Az MI nem tudott szűrőt készíteni. Próbáld újra.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "Az MI nem tudott szűrőt készíteni ebből a leírásból.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "kiválasztani",
   // [Auto-translated] "to toggle"

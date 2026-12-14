@@ -275,6 +275,8 @@ export var icelandicSurveyStrings = {
   modalCancelButtonText: "Afturkalla",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Nota",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Loka",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Sláðu inn til að leita...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var icelandicSurveyStrings = {
   progressbar: "Framvindustika",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Síða {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Tómt",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Ekki tómt",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Jafngildir",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Jafngildir ekki",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Inniheldur",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Inniheldur ekki",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Hvaða sem er",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Ekkert af",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Allt",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Meiri en",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Minna en",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Stærri eða jafnt og",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Minna en eða jafnt",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Allar síur",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Allar síur: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Síur",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Leita",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Leitaðu eftir {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} eða {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, eða {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Sýna meira",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Sýna minna",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Hreinsið allt",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Skýrt {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Síu forstillingar",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Vista sem...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Vista",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Bæta við \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Síu forstillingar",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Sýna {0} atriði",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Sýna 1 atriði",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Niðurstöður sýna",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Ný síuforstilling",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Forstillt nafn",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Reitir til að sía eftir",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Síunartjáning",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Sláðu inn fyrirfram ákveðið nafn.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Forstilling með þessu nafni er þegar til.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Veldu að minnsta kosti einn reit til að sía eftir.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Veldu að minnsta kosti eitt gildi fyrir hvern valinn reit.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Sláðu inn tjáningu.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Tjáningin er ekki gild.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Notaðu tjáning",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Veldu reiti",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Sláðu inn orðatiltæki hér...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Breyta foruppsetningu á síu",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Eyða",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Bæta við nýju...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Breyta valið...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Tjáning",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Breyting...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Leitaðu í síum og forstillingum",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Ekkert fannst, prófaðu mismunandi leitarorð",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Búa til síu með gervigreind",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Breyta forstillingu með gervigreind",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Lýstu síunni sem þú vilt...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Búa til síu",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Breyta",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Að framleiða...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Klipping...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI gat ekki búið til síu. Reyndu aftur.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "Gervigreind gat ekki búið til síu af þessari lýsingu.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "Til að velja",
   // [Auto-translated] "to toggle"

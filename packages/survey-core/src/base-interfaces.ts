@@ -8,7 +8,8 @@ export type {
   ISurveyFileCallbacks,
   ISurveyMatrixCallbacks,
   ISurveyDynamicPanelCallbacks,
-  ISurveyDynamicDataCallbacks,
+  ISurveyDataSourceCallbacks,
+  ISurveyFilterCallbacks,
   ISurveyChoiceCallbacks,
   ISurveyCssCallbacks,
   ISurveyAfterRenderCallbacks,
@@ -48,6 +49,7 @@ export type {
   HorizontalAlignment,
   VerticalAlignment,
   ISurveyLayoutElement,
+  ISurveyLayoutElementGroup,
   ILayoutElementModel,
   IDropdownMenuOptions,
 } from "./interfaces/ui-interfaces";

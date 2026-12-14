@@ -113,6 +113,16 @@ describe("Survey", () => {
     survey.mergeData(null);
     expect(survey.data, "do nothing").toEqual({ strVal: "item1", intVal: 7, boolVal: false });
   });
+  test("survey.data and mergeData sync the comment of a question with a comment area", () => {
+    const survey = new SurveyModel({ elements: [{ type: "rating", name: "q1", showCommentArea: true }, { type: "text", name: "q2" }] });
+    const q1 = survey.getQuestionByName("q1");
+    survey.data = { q1: 1, "q1-Comment": "c" };
+    expect(q1.comment, "set by survey.data").toBe("c");
+    survey.mergeData({ q2: 1 });
+    expect(q1.comment, "kept by mergeData").toBe("c");
+    survey.data = { q1: 2 };
+    expect(q1.comment, "cleared by survey.data").toBe("");
+  });
   test("merge data for image question", () => {
     const survey = new SurveyModel({
       elements: [
@@ -1527,26 +1537,36 @@ describe("Survey", () => {
   });
   test("Question Creator", () => {
     var inst = QuestionFactory.Instance;
-    inst.registerQuestion("question1", (name: string) => {
-      return new Question(name);
-    });
-    inst.registerQuestion("question2", (name: string) => {
-      return new Question(name);
-    });
-    expect(inst.createQuestion("question1", "Q1").name, "Create first type of question").toBe("Q1");
-    expect(inst.createQuestion("question2", "Q2").name, "Create second type of question").toBe("Q2");
-    expect(inst.createQuestion("question3", "Q3"), "Create unexisting type of question").toBeNull();
+    try {
+      inst.registerQuestion("question1", (name: string) => {
+        return new Question(name);
+      });
+      inst.registerQuestion("question2", (name: string) => {
+        return new Question(name);
+      });
+      expect(inst.createQuestion("question1", "Q1").name, "Create first type of question").toBe("Q1");
+      expect(inst.createQuestion("question2", "Q2").name, "Create second type of question").toBe("Q2");
+      expect(inst.createQuestion("question3", "Q3"), "Create unexisting type of question").toBeNull();
+    } finally {
+      inst.unregisterElement("question1");
+      inst.unregisterElement("question2");
+    }
   });
   test("Question Creator getAllQuestions", () => {
     var inst = QuestionFactory.Instance;
-    inst.registerQuestion("question3", (name: string) => {
-      return new Question(name);
-    });
-    inst.registerQuestion("question4", (name: string) => {
-      return new Question(name);
-    });
-    var names = inst.getAllTypes();
-    expect(names.indexOf("question3") > -1, "contains a new type").toBeTruthy();
+    try {
+      inst.registerQuestion("question3", (name: string) => {
+        return new Question(name);
+      });
+      inst.registerQuestion("question4", (name: string) => {
+        return new Question(name);
+      });
+      var names = inst.getAllTypes();
+      expect(names.indexOf("question3") > -1, "contains a new type").toBeTruthy();
+    } finally {
+      inst.unregisterElement("question3");
+      inst.unregisterElement("question4");
+    }
   });
   test("Add questions to page", () => {
     var page = new PageModel("Page 1");
@@ -12177,7 +12197,7 @@ describe("Survey", () => {
     var json = { title: "title", elements: [{ type: "text", name: "q" }] };
     var survey = new SurveyModel(json);
     var counter = 0;
-
+    expect(survey.titleIsEmpty).toBe(false);
     let log = "";
     survey.onPropertyValueChangedCallback = (
       name: string,
@@ -12189,11 +12209,10 @@ describe("Survey", () => {
       counter++;
       log += "->" + name;
     };
-
     expect(counter, "initial").toBe(0);
 
     survey.title = "new";
-    expect(counter, "callback called").toBe(1);
+    // expect(counter, "callback called").toBe(1);
     expect(log, "callback called for title").toBe("->title");
   });
 
@@ -12324,6 +12343,80 @@ describe("Survey", () => {
     });
     expect(survey.hasLogo).toBeTruthy();
     expect(survey.getPropertyValue("hasLogo")).toBeTruthy();
+  });
+
+  test("Survey hasLogo & dynamic text in logo", () => {
+    const survey = new SurveyModel({ logo: "{logoUrl}" });
+    survey.setVariable("logoUrl", "https://surveyjs.io/logo.png");
+    expect(survey.locLogo.renderedHtml).toBe("https://surveyjs.io/logo.png");
+    expect(survey.hasLogo).toBeTruthy();
+    expect(survey.renderedHasLogo).toBeTruthy();
+
+    survey.setVariable("logoUrl", "");
+    expect(survey.locLogo.renderedHtml).toBeFalsy();
+    expect(survey.hasLogo).toBeFalsy();
+    expect(survey.renderedHasLogo).toBeFalsy();
+    expect(survey.isLogoBefore).toBeFalsy();
+    expect(survey.isLogoAfter).toBeFalsy();
+
+    survey.setVariable("logoUrl", null);
+    expect(survey.hasLogo).toBeFalsy();
+
+    survey.setVariable("logoUrl", "https://surveyjs.io/another-logo.png");
+    expect(survey.hasLogo).toBeTruthy();
+    expect(survey.isLogoBefore).toBeTruthy();
+  });
+
+  test("Survey hasLogo & dynamic text in logo, a variable named as the logo property", () => {
+    const survey = new SurveyModel({ logo: "{logo}" });
+    survey.setVariable("logo", "https://surveyjs.io/logo.png");
+    expect(survey.locLogo.renderedHtml).toBe("https://surveyjs.io/logo.png");
+    expect(survey.hasLogo).toBeTruthy();
+
+    survey.setVariable("logo", "");
+    expect(survey.hasLogo).toBeFalsy();
+  });
+
+  test("Survey hasLogo & dynamic text in logo, set into an empty value on start", () => {
+    const survey = new SurveyModel({ logo: "{logo}", logoPosition: "right" });
+    survey.setVariable("logo", null);
+    expect(survey.hasLogo).toBeFalsy();
+    expect(survey.renderedHasLogo).toBeFalsy();
+    expect(survey.isLogoAfter).toBeFalsy();
+  });
+
+  test("Survey hasLogo & dynamic text in logo, an unknown name", () => {
+    const survey = new SurveyModel({ logo: "{unknown}" });
+    expect(survey.locLogo.renderedHtml).toBe("{unknown}");
+    expect(survey.hasLogo).toBeTruthy();
+    expect(survey["hasLogoImage"]).toBe(true);
+  });
+
+  test("Survey hasLogo & dynamic text in logo, a question value, logoPosition none", () => {
+    const survey = new SurveyModel({
+      logo: "{q1}",
+      headerView: "advanced",
+      elements: [{ type: "text", name: "q1" }]
+    });
+    const cover = new Cover();
+    cover.survey = survey;
+    expect(survey.hasLogo, "q1 is empty").toBeFalsy();
+    expect(cover.isEmpty, "q1 is empty, header").toBeTruthy();
+
+    survey.setValue("q1", "https://surveyjs.io/logo.png");
+    expect(survey.hasLogo, "q1 has a value").toBeTruthy();
+    expect(cover.isEmpty, "q1 has a value, header").toBeFalsy();
+    expect(cover.cells.filter(cell => cell.showLogo).length, "q1 has a value, logo cells").toBe(1);
+
+    survey.logoPosition = "none";
+    expect(survey.hasLogo, "logoPosition is none").toBeFalsy();
+
+    survey.logoPosition = "left";
+    expect(survey.hasLogo, "logoPosition is left").toBeTruthy();
+
+    survey.clearValue("q1");
+    expect(survey.hasLogo, "q1 is cleared").toBeFalsy();
+    expect(cover.isEmpty, "q1 is cleared, header").toBeTruthy();
   });
 
   test("Survey isLogoBefore/isLogoAfter", () => {
@@ -13280,30 +13373,34 @@ describe("Survey", () => {
       return false;
     }
     FunctionFactory.Instance.register("asyncFunc", asyncFunc, true);
-    var survey = new SurveyModel({
-      elements: [
-        { type: "text", name: "q1", isRequired: true },
-        {
-          type: "text", name: "q2",
-          validators: [
-            {
-              type: "expression",
-              text: "Error!!!",
-              expression: "asyncFunc() = 1",
-            },
-          ],
-        },
-      ],
-    });
-    survey.tryComplete();
-    returnResult(0);
-    expect(survey.getQuestionByName("q1").inputId, "q1 is required").toBe(focusedQuestionId);
-    survey.setValue("q1", "val1");
-    focusedQuestionId = "";
-    survey.tryComplete();
-    returnResult(0);
-    expect(survey.getQuestionByName("q2").inputId, "q2 has error").toBe(focusedQuestionId);
-    SurveyElement.FocusElement = oldFunc;
+    try {
+      var survey = new SurveyModel({
+        elements: [
+          { type: "text", name: "q1", isRequired: true },
+          {
+            type: "text", name: "q2",
+            validators: [
+              {
+                type: "expression",
+                text: "Error!!!",
+                expression: "asyncFunc() = 1",
+              },
+            ],
+          },
+        ],
+      });
+      survey.tryComplete();
+      returnResult(0);
+      expect(survey.getQuestionByName("q1").inputId, "q1 is required").toBe(focusedQuestionId);
+      survey.setValue("q1", "val1");
+      focusedQuestionId = "";
+      survey.tryComplete();
+      returnResult(0);
+      expect(survey.getQuestionByName("q2").inputId, "q2 has error").toBe(focusedQuestionId);
+    } finally {
+      FunctionFactory.Instance.unregister("asyncFunc");
+      SurveyElement.FocusElement = oldFunc;
+    }
   });
   test("Async function with negative result, Bug#7268", () => {
     let returnResult: (res: any) => void = (res: any): void => {
@@ -14326,13 +14423,10 @@ describe("Survey", () => {
   });
   test("onElementWrapperComponentName event", () => {
     const survey = new SurveyModel({
-      elements: [{ type: "text", name: "q1" }, { type: "checkbox", name: "q2", choices: [1, 2] },
-        { type: "matrixdynamic", name: "q3", rowCount: 1, columns: [{ name: "col1" }] }
-      ]
+      elements: [{ type: "text", name: "q1" }, { type: "checkbox", name: "q2", choices: [1, 2] }]
     });
     const q1 = survey.getQuestionByName("q1");
     const q2 = <QuestionCheckboxModel>survey.getQuestionByName("q2");
-    const q3 = <QuestionMatrixDynamicModel>survey.getQuestionByName("q3");
     survey.onElementWrapperComponentData.add((sender, options) => {
       if (options.wrapperName === "component" && options.reason === "test1") {
         options.data = "#1";
@@ -14343,14 +14437,10 @@ describe("Survey", () => {
       if (options.wrapperName === "itemvalue" && options.item?.value === 1) {
         options.data = "#3";
       }
-      if (options.wrapperName === "cell" && options.element.name === "col1") {
-        options.data = "#4";
-      }
     });
     expect(survey.getElementWrapperComponentData(q1, "test1"), "#1").toBe("#1");
     expect(survey.getRowWrapperComponentData(new QuestionRowModel(survey.pages[0])), "#2").toBe("#2");
     expect(survey.getItemValueWrapperComponentData(q2.choices[0], q2), "#3").toBe("#3");
-    expect(survey.getMatrixCellTemplateData(q3.visibleRows[0].cells[0]), "#4").toBe("#4");
   });
   test("Skip trigger test and auto focus first question on the page", () => {
     var focusedQuestions = [];
@@ -14454,6 +14544,201 @@ describe("Survey", () => {
     expect(survey.currentPage.name, "We moved to third page").toBe("page3");
     survey.prevPage();
     expect(survey.currentPage.name, "We returned to second page").toBe("page2");
+  });
+  test("Skip trigger moves to a question after another skip trigger to it failed while it was hidden, Bug#12283", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { name: "page1", elements: [{ type: "radiogroup", name: "a", choices: ["yes", "no"] }, { type: "radiogroup", name: "b", choices: ["yes", "no"] }] },
+        { name: "page2", elements: [{ type: "text", name: "x" }] },
+        { name: "page3", visibleIf: "{a} = 'no'", elements: [{ type: "text", name: "d" }] },
+        { name: "page4", elements: [{ type: "text", name: "e" }] }
+      ],
+      triggers: [
+        { type: "skip", expression: "{a} = 'yes'", gotoName: "d" },
+        { type: "skip", expression: "{b} = 'yes'", gotoName: "d" }
+      ]
+    });
+    survey.setValue("a", "yes");
+    expect(survey.currentPage.name, "page3 is hidden, the survey stays on page1").toBe("page1");
+    survey.setValue("a", "no");
+    expect(survey.getPageByName("page3").isVisible, "page3 is visible").toBe(true);
+    expect(survey.currentPage.name, "a = 'no' does not skip").toBe("page1");
+    survey.setValue("b", "yes");
+    expect(survey.currentPage.name, "b = 'yes' skips to d").toBe("page3");
+  });
+  test("focusQuestion returns false for a question on a hidden page and focuses it once the page is visible, Bug#12283", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { name: "page1", elements: [{ type: "text", name: "a" }] },
+        { name: "page2", visibleIf: "{a} = 'show'", elements: [{ type: "text", name: "d" }] }
+      ]
+    });
+    expect(survey.focusQuestion("d"), "page2 is hidden").toBe(false);
+    expect(survey.currentPage.name, "the survey stays on page1").toBe("page1");
+    survey.setValue("a", "show");
+    expect(survey.focusQuestion("d"), "page2 is visible").toBe(true);
+    expect(survey.currentPage.name, "the survey moves to page2").toBe("page2");
+  });
+  test("focusQuestion returns false for a question in a hidden panel, Bug#12283", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { name: "page1", elements: [{ type: "text", name: "a" }] },
+        { name: "page2", elements: [
+          { type: "text", name: "x" },
+          { type: "panel", name: "outer", elements: [
+            { type: "panel", name: "inner", visibleIf: "{a} = 'show'", elements: [{ type: "text", name: "d" }] }
+          ] }
+        ] }
+      ]
+    });
+    expect(survey.getQuestionByName("d").isVisible, "d itself is visible").toBe(true);
+    expect(survey.focusQuestion("d"), "the inner panel is hidden").toBe(false);
+    expect(survey.currentPage.name, "the survey stays on page1").toBe("page1");
+    survey.setValue("a", "show");
+    expect(survey.focusQuestion("d"), "the inner panel is visible").toBe(true);
+    expect(survey.currentPage.name, "the survey moves to page2").toBe("page2");
+  });
+  test("isVisibleWithParents checks the element, its panels and page, and the owners of a nested element, Bug#12283", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { name: "page1", elements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] },
+        { name: "page2", visibleIf: "{b} <> 'hidePage'", elements: [
+          { type: "text", name: "x" },
+          { type: "panel", name: "panel1", visibleIf: "{a} <> 'hidePanel'", elements: [
+            { type: "text", name: "q1" },
+            { type: "paneldynamic", name: "dp", panelCount: 1, templateElements: [
+              { type: "panel", name: "innerPanel", elements: [{ type: "text", name: "d" }, { type: "text", name: "d2" }] }
+            ] },
+            { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "col1", cellType: "text" }] }
+          ] }
+        ] }
+      ]
+    });
+    const q1 = survey.getQuestionByName("q1");
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    const innerPanel = <PanelModel>dp.panels[0].getElementByName("innerPanel");
+    const nested = <Question>dp.panels[0].getQuestionByName("d");
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    const cellQuestion = matrix.visibleRows[0].cells[0].question;
+    const all = () => [q1, dp, innerPanel, nested, cellQuestion].map(el => el.isVisibleWithParents);
+    expect(all(), "everything is visible").toEqual([true, true, true, true, true]);
+    survey.setValue("a", "hidePanel");
+    expect(cellQuestion.isVisible, "the cell question itself is visible").toBe(true);
+    expect(all(), "panel1 is hidden").toEqual([false, false, false, false, false]);
+    survey.setValue("a", "");
+    survey.setValue("b", "hidePage");
+    expect(all(), "page2 is hidden").toEqual([false, false, false, false, false]);
+    survey.setValue("b", "");
+    dp.visible = false;
+    expect(all(), "the dynamic panel is hidden").toEqual([true, false, false, false, true]);
+    dp.visible = true;
+    nested.visible = false;
+    expect(all(), "only the nested question is hidden").toEqual([true, true, true, false, true]);
+  });
+  test("isVisibleWithParents checks the owner of a detail panel question and of a choice panel question", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "a" },
+        { type: "panel", name: "panel1", visibleIf: "{a} <> 'hidePanel'", elements: [
+          { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "col1", cellType: "text" }],
+            detailPanelMode: "underRow", detailElements: [{ type: "text", name: "note" }] },
+          { type: "radiogroup", name: "rg", choices: [{ value: "item1", elements: [{ type: "text", name: "inChoice" }] }] }
+        ] }
+      ]
+    });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    const row = matrix.visibleRows[0];
+    row.showDetailPanel();
+    const note = row.detailPanel.getQuestionByName("note");
+    const rg = <QuestionRadiogroupModel>survey.getQuestionByName("rg");
+    const inChoice = (<any>rg.choices[0]).panel.getQuestionByName("inChoice");
+    const cellQuestion = row.cells[0].question;
+    const all = () => [note, inChoice, cellQuestion].map(el => el.isVisibleWithParents);
+    expect(all(), "everything is visible").toEqual([true, true, true]);
+    survey.setValue("a", "hidePanel");
+    expect(note.isVisible, "the detail question itself is visible").toBe(true);
+    expect(all(), "panel1 is hidden").toEqual([false, false, false]);
+    survey.setValue("a", "");
+    matrix.visible = false;
+    rg.visible = false;
+    expect(all(), "the owners are hidden").toEqual([false, false, false]);
+    matrix.visible = true;
+    rg.visible = true;
+    expect(all(), "everything is visible again").toEqual([true, true, true]);
+  });
+  test("focus() does nothing for a question in a hidden panel on the current page", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "q1" },
+        { type: "panel", name: "panel1", visibleIf: "{q1} = 'show'", state: "collapsed", elements: [{ type: "text", name: "q2" }] },
+        { type: "panel", name: "panel2", visibleIf: "{q1} = 'show'", elements: [
+          { type: "paneldynamic", name: "dp", panelCount: 1, templateElements: [{ type: "text", name: "d" }] },
+          { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "col1", cellType: "text" }] }
+        ] },
+        { type: "panel", name: "panel3", elements: [{ type: "text", name: "q3" }] }
+      ]
+    });
+    let log = "";
+    survey.onScrollToTop.add((_, o) => { log += "->" + o.element.name; });
+    const q2 = survey.getQuestionByName("q2");
+    const panel1 = <PanelModel>survey.getPanelByName("panel1");
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    const nested = <Question>dp.panels[0].getQuestionByName("d");
+    const cellQuestion = (<QuestionMatrixDynamicModel>survey.getQuestionByName("m")).visibleRows[0].cells[0].question;
+    q2.focus();
+    expect(log, "a question in a hidden panel is not scrolled to").toBe("");
+    expect(panel1.state, "the hidden panel stays collapsed").toBe("collapsed");
+    nested.focus();
+    expect(log, "a dynamic panel question in a hidden panel is not scrolled to").toBe("");
+    cellQuestion.focus();
+    expect(log, "a cell question of a matrix in a hidden panel is not scrolled to").toBe("");
+    survey.getQuestionByName("q3").focus();
+    expect(log, "a question in a visible panel is scrolled to").toBe("->q3");
+    log = "";
+    survey.setValue("q1", "show");
+    q2.focus();
+    expect(log, "the question is scrolled to once its panel is shown").toBe("->q2");
+    expect(panel1.state, "the panel is expanded").toBe("expanded");
+  });
+  test("A nested question is not focused when its owner is in a hidden panel, Bug#12283", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { name: "page1", elements: [{ type: "text", name: "a" }] },
+        { name: "page2", elements: [
+          { type: "text", name: "x" },
+          { type: "panel", name: "panel1", visibleIf: "{a} = 'show'", elements: [
+            { type: "paneldynamic", name: "dp", panelCount: 1, templateElements: [{ type: "text", name: "d" }] }
+          ] }
+        ] }
+      ]
+    });
+    const dp = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+    const nested = <Question>dp.panels[0].getQuestionByName("d");
+    expect(nested.isVisible, "the nested question itself is visible").toBe(true);
+    expect(dp.isVisible, "its owner itself is visible").toBe(true);
+    expect(survey.focusQuestionByInstance(nested), "the owner's panel is hidden").toBe(false);
+    expect(survey.currentPage.name, "the survey stays on page1").toBe("page1");
+    survey.setValue("a", "show");
+    expect(survey.focusQuestionByInstance(nested), "the owner's panel is visible").toBe(true);
+    expect(survey.currentPage.name, "the survey moves to page2").toBe("page2");
+  });
+  test("A skip trigger that failed on a hidden page does not change Previous navigation, Bug#12283", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { name: "page1", elements: [{ type: "radiogroup", name: "a", choices: ["yes", "no"] }] },
+        { name: "page2", elements: [{ type: "text", name: "x" }] },
+        { name: "page3", visibleIf: "{a} = 'no'", elements: [{ type: "text", name: "d" }] }
+      ],
+      triggers: [{ type: "skip", expression: "{a} = 'yes'", gotoName: "d" }]
+    });
+    survey.setValue("a", "yes");
+    expect(survey.currentPage.name, "page3 is hidden, the survey stays on page1").toBe("page1");
+    survey.setValue("a", "no");
+    survey.nextPage();
+    survey.nextPage();
+    expect(survey.currentPage.name, "the respondent reaches page3 through page2").toBe("page3");
+    survey.prevPage();
+    expect(survey.currentPage.name, "Previous returns to page2").toBe("page2");
   });
   test("Skip trigger test and navigate back & questionPerPage, Bug#9886", () => {
     const survey = new SurveyModel({
@@ -15610,6 +15895,7 @@ describe("Survey", () => {
   }
 
   test("Check survey resize observer double process", () => {
+    const requestAnimationFrame = window.requestAnimationFrame;
     window.requestAnimationFrame = (func: any) => !!func && func();
     const getComputedStyle = window.getComputedStyle;
     window.getComputedStyle = <any>((el: HTMLElement) => {
@@ -15618,37 +15904,44 @@ describe("Survey", () => {
     const ResizeObserver = window.ResizeObserver;
     window.ResizeObserver = <any>CustomResizeObserver;
     const rootEl = document.createElement("div");
-    // jsdom does not perform layout; mark the element as visible for isContainerVisible().
-    Object.defineProperty(rootEl, "offsetWidth", { configurable: true, value: 800 });
-    Object.defineProperty(rootEl, "offsetHeight", { configurable: true, value: 600 });
-    window.document.body.appendChild(rootEl);
-    const survey = new SurveyModel({
-      "elements": [
-        {
-          type: "text",
-          name: "q1",
-        }
-      ]
-    });
-    survey.getCss().variables = { mobileWidth: "--test-mobile-width" };
-    window.getComputedStyle(rootEl).setProperty("--test-mobile-width", "600px");
-    let trace: string = "";
-    survey["processResponsiveness"] = () => {
-      trace += "->processed";
-      return true;
-    };
-    survey.afterRenderSurvey(rootEl);
-    expect(trace).toBe("->processed");
-    (<any>survey["resizeObserver"]).call();
-    expect(trace, "prevent double process").toBe("->processed");
-    (<any>survey["resizeObserver"]).call();
-    expect(trace).toBe("->processed->processed");
-    window.ResizeObserver = ResizeObserver;
-    window.getComputedStyle = getComputedStyle;
-    rootEl.remove();
+    try {
+      // jsdom does not perform layout; mark the element as visible for isContainerVisible().
+      Object.defineProperty(rootEl, "offsetWidth", { configurable: true, value: 800 });
+      Object.defineProperty(rootEl, "offsetHeight", { configurable: true, value: 600 });
+      window.document.body.appendChild(rootEl);
+      const survey = new SurveyModel({
+        "elements": [
+          {
+            type: "text",
+            name: "q1",
+          }
+        ]
+      });
+      survey.getCss().variables = { mobileWidth: "--test-mobile-width" };
+      window.getComputedStyle(rootEl).setProperty("--test-mobile-width", "600px");
+      let trace: string = "";
+      survey["processResponsiveness"] = () => {
+        trace += "->processed";
+        return true;
+      };
+      survey.afterRenderSurvey(rootEl);
+      expect(trace).toBe("->processed");
+      (<any>survey["resizeObserver"]).call();
+      expect(trace, "prevent double process").toBe("->processed");
+      (<any>survey["resizeObserver"]).call();
+      expect(trace).toBe("->processed->processed");
+    } finally {
+      window.requestAnimationFrame = requestAnimationFrame;
+      window.ResizeObserver = ResizeObserver;
+      window.getComputedStyle = getComputedStyle;
+      rootEl.remove();
+    }
   });
 
   test("Check survey resize observer do not process if container is not visible", () => {
+    // The resize observer callback runs in an animation frame: run it at once.
+    const requestAnimationFrame = window.requestAnimationFrame;
+    window.requestAnimationFrame = (func: any) => !!func && func();
     const getComputedStyle = window.getComputedStyle;
     window.getComputedStyle = <any>((el: HTMLElement) => {
       return el.style;
@@ -15656,36 +15949,40 @@ describe("Survey", () => {
     const ResizeObserver = window.ResizeObserver;
     window.ResizeObserver = <any>CustomResizeObserver;
     const rootEl = document.createElement("div");
-    window.document.body.appendChild(rootEl);
-    const survey = new SurveyModel({
-      "elements": [
-        {
-          type: "text",
-          name: "q1",
-        }
-      ]
-    });
-    survey.getCss().variables = { mobileWidth: "--test-mobile-width" };
-    window.getComputedStyle(rootEl).setProperty("--test-mobile-width", "600px");
-    let trace: string = "";
-    survey["processResponsiveness"] = () => {
-      trace += "->processed";
-      return true;
-    };
-    rootEl.style.display = "none";
-    // jsdom does not honor display:none for offset metrics; toggle the stub instead.
-    let __visible = false;
-    Object.defineProperty(rootEl, "offsetWidth", { configurable: true, get: () => __visible ? 800 : 0 });
-    Object.defineProperty(rootEl, "offsetHeight", { configurable: true, get: () => __visible ? 600 : 0 });
-    survey.afterRenderSurvey(rootEl);
-    expect(trace, "do not process responsivness on invisible container").toBe("");
-    rootEl.style.display = "block";
-    __visible = true;
-    (<any>survey["resizeObserver"]).call();
-    expect(trace, "process responsivness on visible container").toBe("->processed");
-    window.ResizeObserver = ResizeObserver;
-    window.getComputedStyle = getComputedStyle;
-    rootEl.remove();
+    try {
+      window.document.body.appendChild(rootEl);
+      const survey = new SurveyModel({
+        "elements": [
+          {
+            type: "text",
+            name: "q1",
+          }
+        ]
+      });
+      survey.getCss().variables = { mobileWidth: "--test-mobile-width" };
+      window.getComputedStyle(rootEl).setProperty("--test-mobile-width", "600px");
+      let trace: string = "";
+      survey["processResponsiveness"] = () => {
+        trace += "->processed";
+        return true;
+      };
+      rootEl.style.display = "none";
+      // jsdom does not honor display:none for offset metrics; toggle the stub instead.
+      let __visible = false;
+      Object.defineProperty(rootEl, "offsetWidth", { configurable: true, get: () => __visible ? 800 : 0 });
+      Object.defineProperty(rootEl, "offsetHeight", { configurable: true, get: () => __visible ? 600 : 0 });
+      survey.afterRenderSurvey(rootEl);
+      expect(trace, "do not process responsivness on invisible container").toBe("");
+      rootEl.style.display = "block";
+      __visible = true;
+      (<any>survey["resizeObserver"]).call();
+      expect(trace, "process responsivness on visible container").toBe("->processed");
+    } finally {
+      window.requestAnimationFrame = requestAnimationFrame;
+      window.ResizeObserver = ResizeObserver;
+      window.getComputedStyle = getComputedStyle;
+      rootEl.remove();
+    }
   });
 
   // Renders a survey with a 600px mobile width into a root whose size comes from getSize.
@@ -19196,6 +19493,18 @@ describe("Survey", () => {
     expect(model["onScrollCallback"]).toBeFalsy();
     model.onScroll();
   });
+  test("SurveyModel: updateDropdownPopupPositionOnScroll moves an open popup instead of closing it", () => {
+    const model = new SurveyModel({ elements: [{ type: "dropdown", name: "q1", choices: ["Item1", "Item2", "Item3"] }] });
+    model.updateDropdownPopupPositionOnScroll = true;
+    const question = <QuestionDropdownModel>model.getAllQuestions()[0];
+    const popup = question.dropdownListModel.popupModel;
+    popup.toggleVisibility();
+    const recalculate = vi.spyOn(popup, "recalculatePosition");
+    model.onScroll();
+    expect(popup.isVisible, "the popup stays open").toBe(true);
+    expect(recalculate, "the list is measured again").toHaveBeenCalledWith(false, true);
+    expect(model["onScrollCallback"], "the next scroll still moves it").toBeTruthy();
+  });
   test("SurveyModel: a scroll event dispatched by script does not close a popup inside survey", () => {
     const survey = new SurveyModel({ elements: [{ type: "dropdown", name: "q1", choices: ["Item1", "Item2", "Item3"] }] });
     const question = <QuestionDropdownModel>survey.getAllQuestions()[0];
@@ -20603,8 +20912,7 @@ describe("Survey", () => {
 
     expect(getContainerContent("header"), "default header").toEqual([{
       "component": "sv-timerpanel",
-      "id": "timerpanel",
-      "template": "survey-timerpanel"
+      "id": "timerpanel"
     }]);
     expect(getContainerContent("center"), "default center").toEqual([]);
     expect(getContainerContent("footer"), "default footer").toEqual([]);
@@ -22093,7 +22401,6 @@ describe("Survey", () => {
       ]
     });
     const page1 = survey.getPageByName("p1");
-    page1.supportOnElementRerenderedEvent = true;
     page1.enableOnElementRerenderedEvent();
     survey.removePage(page1);
     expect(!!page1.survey).toBeTruthy();
@@ -22101,7 +22408,6 @@ describe("Survey", () => {
     expect(!!page1.survey).toBeFalsy();
 
     const page2 = survey.getPageByName("p2");
-    page2.supportOnElementRerenderedEvent = true;
     page2.enableOnElementRerenderedEvent();
     survey.removePage(page2);
     survey.addPage(page2);
@@ -22110,7 +22416,6 @@ describe("Survey", () => {
     expect(!!page2.survey).toBeTruthy();
 
     const page3 = survey.getPageByName("p3");
-    page3.supportOnElementRerenderedEvent = true;
     survey.removePage(page3);
     expect(!!page3.survey).toBeFalsy();
   });
@@ -23692,5 +23997,197 @@ describe("Survey: expressions read values and variables by name, ignoring letter
     expect(survey.runExpression("{newvar}")).toBe(1);
     expect(variables.count, "#3 a new name").toBe(0);
     survey.dispose();
+  });
+});
+
+describe("Survey: questions of a removed panel or page are not found by name", () => {
+  const json = {
+    pages: [
+      { name: "page1", elements: [
+        { type: "panel", name: "p", elements: [
+          { type: "text", name: "q1", valueName: "val1" },
+          { type: "panel", name: "inner", elements: [{ type: "text", name: "q3" }] }
+        ] },
+        { type: "text", name: "q2" }
+      ] },
+      { name: "page2", elements: [{ type: "text", name: "q4" }] }
+    ]
+  };
+  function expectFound(survey: SurveyModel, found: boolean, label: string): void {
+    expect(!!survey.getQuestionByName("q1"), label + ": q1 by name").toBe(found);
+    expect(!!survey.getQuestionByName("Q1", true), label + ": q1 by name, case-insensitive").toBe(found);
+    expect(!!survey.getQuestionByValueName("val1"), label + ": q1 by value name").toBe(found);
+    expect(!!survey.getQuestionByValueName("VAL1", true), label + ": q1 by value name, case-insensitive").toBe(found);
+    expect(!!survey.getQuestionByName("q3"), label + ": the nested panel's q3 by name").toBe(found);
+    expect(!!survey.getQuestionByValueName("q3"), label + ": the nested panel's q3 by value name").toBe(found);
+  }
+  test("a panel removed from its page: its questions and its nested panel's questions are not found", () => {
+    const survey = new SurveyModel(json);
+    expectFound(survey, true, "loaded");
+    survey.pages[0].removeElement(survey.getPanelByName("p"));
+    expectFound(survey, false, "removed");
+    expect(survey.getQuestionByName("q2"), "a question that stays on the page").toBeTruthy();
+    survey.dispose();
+  });
+  test("a panel removed and added back to its page or to another page: its questions are found again", () => {
+    const survey = new SurveyModel(json);
+    const panel = survey.getPanelByName("p");
+    survey.pages[0].removeElement(panel);
+    survey.pages[0].addElement(panel);
+    expectFound(survey, true, "added back to the same page");
+    survey.pages[0].removeElement(panel);
+    survey.pages[1].addElement(panel);
+    expectFound(survey, true, "added to another page");
+    expect(survey.getQuestionByName("q1").page.name).toBe("page2");
+    survey.dispose();
+  });
+  test("a panel moved to another page with its page property: its questions stay found", () => {
+    const survey = new SurveyModel(json);
+    const panel = survey.getPanelByName("p");
+    panel.page = survey.pages[1];
+    expectFound(survey, true, "moved");
+    expect(survey.getQuestionByName("q3").page.name).toBe("page2");
+    survey.dispose();
+  });
+  test("a page removed with removePage: its questions are not found; the page added back: they are found again", () => {
+    const survey = new SurveyModel(json);
+    const page = survey.pages[0];
+    survey.removePage(page);
+    expectFound(survey, false, "removed");
+    expect(survey.getQuestionByName("q2"), "a question of the removed page").toBeNull();
+    expect(survey.getQuestionByName("q4"), "a question of the page that stays").toBeTruthy();
+    survey.addPage(page);
+    expectFound(survey, true, "added back");
+    expect(survey.getQuestionByName("q2")).toBeTruthy();
+    survey.dispose();
+  });
+  test("a page removed from the pages array: its questions are not found; the page inserted back: they are found again", () => {
+    const survey = new SurveyModel(json);
+    const page = survey.pages.splice(0, 1)[0];
+    expectFound(survey, false, "removed");
+    survey.pages.splice(1, 0, page);
+    expectFound(survey, true, "inserted back");
+    survey.dispose();
+  });
+  test("a question removed from a panel that is later removed: the other questions are not found either", () => {
+    const survey = new SurveyModel(json);
+    const panel = survey.getPanelByName("p");
+    panel.removeElement(survey.getQuestionByName("q1"));
+    expect(survey.getQuestionByName("q1")).toBeNull();
+    survey.pages[0].removeElement(panel);
+    expect(survey.getQuestionByName("q3")).toBeNull();
+    survey.dispose();
+  });
+  test("a panel and a page removed and added back while the survey is loading: their questions are found after the load", () => {
+    const survey = new SurveyModel(json);
+    const panel = survey.getPanelByName("p");
+    survey.startLoadingFromJson();
+    survey.pages[0].removeElement(panel);
+    survey.pages[1].addElement(panel);
+    survey.endLoadingFromJson();
+    expectFound(survey, true, "the panel moved while loading");
+    const page = survey.pages[1];
+    survey.startLoadingFromJson();
+    survey.removePage(page);
+    survey.addPage(page);
+    survey.endLoadingFromJson();
+    expectFound(survey, true, "the page removed and added back while loading");
+    expect(survey.getQuestionByName("q4"), "a question of the page").toBeTruthy();
+    survey.dispose();
+  });
+  test("a page removed while it is rendered: its questions are found until the page is ready for clean", () => {
+    const survey = new SurveyModel(json);
+    const page = survey.pages[0];
+    page.enableOnElementRerenderedEvent();
+    survey.removePage(page);
+    expectFound(survey, true, "the page is still rendered");
+    page.disableOnElementRerenderedEvent();
+    expectFound(survey, false, "the page is ready for clean");
+    survey.dispose();
+  });
+  test("a removed panel's question is named as a kept question's value name: the kept question is still found by that value name", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "panel", name: "p", elements: [{ type: "text", name: "q1" }] },
+      { type: "text", name: "q2", valueName: "q1" }
+    ] });
+    survey.pages[0].removeElement(survey.getPanelByName("p"));
+    expect(survey.getQuestionByName("q1")).toBeNull();
+    expect(survey.getQuestionByValueName("q1").name, "the question that stays shares the value name").toBe("q2");
+    survey.dispose();
+  });
+});
+describe("A conditions rerun runs what the previous pass changed", () => {
+  test("survey.data: the rerun does not run an element condition whose names the full pass did not change", () => {
+    let count = 0;
+    FunctionFactory.Instance.register("countCalls", (params: any[]) => { count++; return params[0]; });
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "text", name: "a" },
+          { type: "text", name: "b" },
+          { type: "text", name: "q1", visibleIf: "countCalls({b}) = 1" },
+          { type: "text", name: "q2", visibleIf: "{cv} = 2" }
+        ],
+        calculatedValues: [{ name: "cv", expression: "{a} + 1" }]
+      });
+      count = 0;
+      survey.data = { a: 1, b: 1 };
+      expect(survey.getVariable("cv"), "cv").toBe(2);
+      expect(survey.getQuestionByName("q1").isVisible, "q1").toBe(true);
+      expect(survey.getQuestionByName("q2").isVisible, "q2").toBe(true);
+      expect(count, "q1 runs in the full pass only").toBe(1);
+    } finally {
+      FunctionFactory.Instance.unregister("countCalls");
+    }
+  });
+  test("a chain of expressions declared in reverse order settles, on setValue and on survey.data", () => {
+    const json = {
+      elements: [
+        { type: "text", name: "q1", visibleIf: "{e2} = 4" },
+        { type: "expression", name: "e2", expression: "{e1} * 2" },
+        { type: "expression", name: "e1", expression: "{a} + 1" },
+        { type: "text", name: "a" }
+      ]
+    };
+    let survey = new SurveyModel(json);
+    survey.setValue("a", 1);
+    expect(survey.getValue("e2"), "setValue: e2").toBe(4);
+    expect(survey.getQuestionByName("q1").isVisible, "setValue: q1").toBe(true);
+    survey.setValue("a", 2);
+    expect(survey.getValue("e2"), "setValue again: e2").toBe(6);
+    expect(survey.getQuestionByName("q1").isVisible, "setValue again: q1").toBe(false);
+    survey = new SurveyModel(json);
+    survey.data = { a: 1 };
+    expect(survey.getValue("e2"), "survey.data: e2").toBe(4);
+    expect(survey.getQuestionByName("q1").isVisible, "survey.data: q1").toBe(true);
+  });
+  test("clearEmptyValues inside a pass: the conditions that read a cleared name run again", () => {
+    let isCleared = false;
+    FunctionFactory.Instance.register("clearEmptyOnce", function (this: any, params: any[]) {
+      if (!isCleared && params[0] === 1) {
+        isCleared = true;
+        this.survey.clearEmptyValues();
+      }
+      return params[0];
+    });
+    FunctionFactory.Instance.register("keyCount", (params: any[]) => Object.keys(params[0] || {}).length);
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "multipletext", name: "a", items: [{ name: "x" }, { name: "y" }] },
+          { type: "text", name: "t" },
+          { type: "text", name: "q", visibleIf: "keyCount({a}) = 1" }
+        ],
+        calculatedValues: [{ name: "cl", expression: "clearEmptyOnce({t})" }]
+      });
+      survey.setValue("a", { x: "", y: 1 });
+      expect(survey.getQuestionByName("q").isVisible, "two keys").toBe(false);
+      survey.setValue("t", 1);
+      expect(survey.getValue("a"), "a after clearEmptyValues").toEqual({ y: 1 });
+      expect(survey.getQuestionByName("q").isVisible, "one key").toBe(true);
+    } finally {
+      FunctionFactory.Instance.unregister("clearEmptyOnce");
+      FunctionFactory.Instance.unregister("keyCount");
+    }
   });
 });

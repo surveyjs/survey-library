@@ -275,6 +275,8 @@ export var thaiStrings = {
   modalCancelButtonText: "ยกเลิก",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "ใช้",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "ปิด",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "พิมพ์เพื่อค้นหา...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var thaiStrings = {
   progressbar: "แถบความคืบหน้า",
   // [Auto-translated] "Page {0}"
   progressbarPage: "หน้า {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "ว่างเปล่า",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "ไม่ว่างเปล่า",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "เท่าเทียมกัน",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "ไม่เท่ากับ",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "ประกอบด้วย",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "ไม่มี",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "หนึ่งใน",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "ไม่มีเลย",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "ทั้งหมด",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "มากกว่า",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "น้อยกว่า",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "มากกว่าหรือเท่ากับ",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "น้อยกว่าหรือเท่ากับ",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "ตัวกรองทั้งหมด",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "ตัวกรองทั้งหมด: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "ตัวกรอง",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "ค้นหา",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "ค้นหาตาม{0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0}หรือ{1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0} หรือ{1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "แสดงเพิ่มเติม",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "แสดงน้อยลง",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "ล้างทั้งหมด",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "เคลียร์{0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "ตัวกรองที่ตั้งไว้ล่วงหน้า",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "บันทึกเป็น...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "บันทึก",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "เพิ่ม \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "ตัวกรองที่ตั้งไว้ล่วงหน้า",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "แสดงรายการ{0}",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "แสดง 1 รายการ",
+  // [Auto-translated] "Show results"
+  filterShowResults: "แสดงผลลัพธ์",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "การตั้งค่าตัวกรองใหม่",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "ชื่อที่ตั้งไว้ล่วงหน้า",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "ฟิลด์ที่จะกรองตาม",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "นิพจน์กรอง",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "ป้อนชื่อที่ตั้งไว้ล่วงหน้า",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "มีพรีเซ็ตที่ใช้ชื่อนี้อยู่แล้ว",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "เลือกอย่างน้อยหนึ่งฟิลด์เพื่อกรอง",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "เลือกค่าอย่างน้อยหนึ่งค่าสําหรับแต่ละฟิลด์ที่เลือก",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "กรอกนิพจน์",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "นิพจน์นี้ไม่ถูกต้อง",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "ใช้นิพจน์",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "เลือกฟิลด์",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "พิมพ์นิพจน์ที่นี่...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "แก้ไขการตั้งค่าตัวกรองล่วงหน้า",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "ลบ",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "เพิ่มใหม่...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "แก้ไขที่เลือก...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} การแสดงออก",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "แก้ไข...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "ค้นหาในตัวกรองและการตั้งค่าล่วงหน้า",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "ไม่พบอะไรเลย ลองใช้คีย์เวิร์ดต่าง ๆ ดู",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "สร้างตัวกรองด้วย AI",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "แก้ไขพรีเซ็ตด้วย AI",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "อธิบายฟิลเตอร์ที่คุณต้องการ...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "สร้างตัวกรอง",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "แก้ไข",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "กําลังสร้าง...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "กําลังตัดต่อ...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI ไม่สามารถสร้างตัวกรองได้ลองใหม่อีกครั้ง",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AI ไม่สามารถสร้างตัวกรองสําหรับคําอธิบายนี้ได้",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "เพื่อเลือก",
   // [Auto-translated] "to toggle"

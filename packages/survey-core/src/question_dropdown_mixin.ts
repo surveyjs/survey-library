@@ -49,7 +49,7 @@ export function questionDropdownMixin<TBase extends Constructor<QuestionSelectBa
       return this.displayValue;
     }
     protected resetReadOnlyText(): void {
-      this.resetPropertyValue("readOnlyText");
+      this.resetLocalizableProperty("readOnlyText");
     }
 
     protected updateCustomChoices(value: any, items: Array<ItemValue>): void { }

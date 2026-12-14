@@ -14,14 +14,14 @@ import { IPopupOptionsBase, PopupModel } from "./popup";
 import { Question } from "./question";
 import { QuestionSelectBase } from "./question_baseselect";
 import { settings } from "./settings";
-import { ISurveySettings, getSettingsOfSurvey } from "./survey-settings";
+import { ISurveyRuntimeSettings, getRuntimeSettingsOfSurvey } from "./survey-settings";
 import { SurveyModel } from "./survey";
 import { CreateCustomChoiceItemEvent } from "./survey-events-api";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { IsTouch, calculateIsTablet } from "./utils/devices";
 import { classesToSelector } from "./utils/dom-utils";
 import { doKey2ClickBlur, doKey2ClickUp } from "./utils/key2click";
-import { ValueScope } from "./utils/scope";
+import { Scope, ValueScope } from "./utils/scope";
 
 export class DropdownListModel extends Base {
   readonly minPageSize = 25;
@@ -31,6 +31,7 @@ export class DropdownListModel extends Base {
 
   private _markdownMode = false;
   private skipListFilterUpdateScope = new ValueScope<boolean>(false);
+  private loadedPageScope = new Scope();
   private _popupModel: PopupModel;
   private renderStateValue: DropdownRenderState;
   private ownEditorButtons: DropdownEditorButtons;
@@ -95,6 +96,8 @@ export class DropdownListModel extends Base {
   }
   private _loadQuestionChoices(callbackAfterItemsLoaded?: () => void) {
     const _filterString = this.filterString;
+    // Read before the request: a synchronous setItems runs before skip moves to the next page.
+    const isFirstPage = this.itemsSettings.skip === 0;
     this.listModel.isAllDataLoaded = false;
     this.setIsChoicesLoading(true);
     this.question.survey.loadQuestionChoices({
@@ -103,12 +106,14 @@ export class DropdownListModel extends Base {
       skip: this.itemsSettings.skip,
       take: this.itemsSettings.take,
       setItems: (items: Array<any>, totalCount: number) => {
-        this.setItems(items || [], totalCount || 0);
-        this.popupRecalculatePosition(this.itemsSettings.skip === this.itemsSettings.take);
+        // A loaded page is measured once, here. A reset measurement from updateItems on every page can run
+        // before the renderer applies the reset height, and then the popup grows to its CSS cap.
+        this.loadedPageScope.run(() => this.setItems(items || [], totalCount || 0));
+        this.popupRecalculatePosition(isFirstPage);
         if (!!callbackAfterItemsLoaded) {
           callbackAfterItemsLoaded();
         }
-        this.processCustomValue(_filterString);
+        this.loadedPageScope.run(() => this.processCustomValue(_filterString));
         this.setIsChoicesLoading(false);
       }
     });
@@ -121,15 +126,15 @@ export class DropdownListModel extends Base {
     }
   }
 
-  private getQuestionSurveySettings(): ISurveySettings {
-    return getSettingsOfSurvey(!!this.question ? this.question.survey : undefined);
+  private getQuestionRuntimeSettings(): ISurveyRuntimeSettings {
+    return getRuntimeSettingsOfSurvey(!!this.question ? this.question.survey : undefined);
   }
   private processCustomValue(newValue?: string) {
     if (!this.allowCustomChoices) return;
 
     const value = newValue || this.filterString;
-    const surveySettings = this.getQuestionSurveySettings();
-    const item = this.listModel.getVisibleActions().filter(action => Helpers.isTwoValueEquals(action.text, value, false, false, undefined, surveySettings))[0];
+    const runtimeSettings = this.getQuestionRuntimeSettings();
+    const item = this.listModel.getVisibleActions().filter(action => Helpers.checkIfValuesEqual(action.text, value, { ignoreOrder: false, caseSensitive: false, settings: runtimeSettings }))[0];
     if (!!item) {
       this.customValue = undefined;
     } else {
@@ -200,6 +205,10 @@ export class DropdownListModel extends Base {
     this._popupModel.isFocusedContainer = false;
     this._popupModel.isFocusedContent = IsTouch;
     this._popupModel.setWidthByTarget = !IsTouch;
+    this._popupModel.shouldUpdatePositionOnScroll = () => {
+      const survey = <SurveyModel>this.question?.survey;
+      return !!survey && survey.updateDropdownPopupPositionOnScroll === true;
+    };
     this._popupModel.locale = this.question.getLocale();
     this.updatePopupFocusFirstInputSelector();
     this.listModel.registerPropertyChangedHandlers(["showFilter"], () => {
@@ -457,9 +466,6 @@ export class DropdownListModel extends Base {
     this._loadQuestionChoices(callbackAfterItemsLoaded);
   }
 
-  public get canShowSelectedItem(): boolean {
-    return this.renderState.canShowSelectedItem;
-  }
   public get markdownMode(): boolean {
     return this._markdownMode;
   }
@@ -668,14 +674,8 @@ export class DropdownListModel extends Base {
   public get filterReadOnly(): boolean {
     return this.renderState.filterReadOnly;
   }
-  public get filterStringEnabled(): boolean {
-    return this.renderState.filterStringEnabled;
-  }
   public get inputMode(): "none" | "text" {
     return this.renderState.inputMode;
-  }
-  public get popupEnabled(): boolean {
-    return this.renderState.popupEnabled;
   }
 
   public get ariaQuestionRole(): string | undefined { return this.renderState.ariaQuestionRole; }
@@ -733,6 +733,11 @@ export class DropdownListModel extends Base {
 
   public updateItems(): void {
     this.listModel.setItems(this.getAvailableItems());
+    // Choices can change while the popup is open. Measure again with the same placement as on open:
+    // flip toward the side that fits, then shrink that side so the list scrolls inside the screen.
+    if (this._popupModel?.isVisible && !this.loadedPageScope.isActive) {
+      this.popupRecalculatePosition(true);
+    }
   }
 
   public onClick(event?: any): void {
@@ -964,7 +969,8 @@ export class DropdownListModel extends Base {
       this.resetFilterString();
     }
     this._popupModel.hide();
-    event.stopPropagation();
+    // The blur goes on to the elements around the dropdown: a popup that hides as the focus leaves it
+    // (PopupModel.hideOnFocusOut) listens for it there. Angular and Vue bind blur, which does not bubble.
   }
   onFocus(event: any): void {
     this.focused = true;

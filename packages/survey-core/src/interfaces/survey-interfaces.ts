@@ -8,16 +8,17 @@ import type { Base } from "../base";
 import type { IAction } from "../actions/action";
 import type { PanelModel } from "../panel";
 import type { QuestionPanelDynamicModel } from "../question_paneldynamic";
-import type { DragDropAllowEvent } from "../survey-events-api";
 import type { PopupModel } from "../popup";
 import type { ItemValue } from "../itemvalue";
-import type { ISurveySettings } from "../survey-settings";
+import type { ISurveyRuntimeSettings } from "../survey-settings";
+import type { PropertyDefaultsLayer } from "../survey-property-defaults";
 import type {
   ISurveyElementLifecycle,
   ISurveyFileCallbacks,
   ISurveyMatrixCallbacks,
   ISurveyDynamicPanelCallbacks,
-  ISurveyDynamicDataCallbacks,
+  ISurveyDataSourceCallbacks,
+  ISurveyFilterCallbacks,
   ISurveyChoiceCallbacks,
   ISurveyCssCallbacks,
   ISurveyAfterRenderCallbacks,
@@ -37,6 +38,8 @@ export interface ISurveyTitleSettings {
   getQuestionStartIndex(pageVisibleIndex: number): string;
   getElementTitleTagName(element: Base, tagName: string): string;
   beforeShowInplaceDescriptionEditorCallback?: (element: Base, show: boolean) => boolean;
+  readonly showEmptyTitlesInDesignMode?: boolean;
+  readonly showEmptyDescriptionsInDesignMode?: boolean;
   getQuestionDisplayValue(question: IElement, displayValue: any): any;
   getExpressionDisplayValue(
     question: IQuestion,
@@ -63,16 +66,16 @@ export interface ISurveyTitleSettings {
   ): Array<IAction>;
 }
 export interface ISurveySingleInput {
-  currentSingleQuestion: IQuestion;
+  currentSingleQuestion: IQuestion | undefined;
   isSingleVisibleInput: boolean;
   updateNavigationElements(): void;
-  currentSingleElement: IElement;
+  currentSingleElement: IElement | undefined;
   supportsNestedSingleInput(question: IQuestion): boolean;
   updateNestedSingleQuestions(question: IQuestion, nestedQuestions: Array<IQuestion>): void;
 }
 export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   ISurveyElementLifecycle, ISurveyFileCallbacks, ISurveyMatrixCallbacks,
-  ISurveyDynamicPanelCallbacks, ISurveyDynamicDataCallbacks, ISurveyChoiceCallbacks, ISurveyCssCallbacks,
+  ISurveyDynamicPanelCallbacks, ISurveyDataSourceCallbacks, ISurveyFilterCallbacks, ISurveyChoiceCallbacks, ISurveyCssCallbacks,
   ISurveyAfterRenderCallbacks, ISurveyTitleSettings, ISurveyValidation,
   ISurveySingleInput {
 
@@ -89,13 +92,14 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   //#region Rendered ids
   getElementId(id: string): string;
   //#endregion
-
   //#region Settings
-  // The survey's effective settings (SurveyModel.getSettings)
-  getSettings(): ISurveySettings;
-  // The settings comparisons pass on: undefined when the survey sets no key itself (the global settings apply)
-  getOwnSettings(): ISurveySettings;
-  // A system clear: an empty value set while func runs removes the key even with data.keepEmptyValues on
+  // The survey's effective runtime settings (SurveyModel.runtimeSettings)
+  readonly runtimeSettings: ISurveyRuntimeSettings;
+  // The runtime settings comparisons pass on: undefined when the survey sets no key itself (the global settings apply)
+  getOwnRuntimeSettings(): ISurveyRuntimeSettings;
+  // The survey's own property defaults, or undefined. Optional: an owner's getSurvey() can return another object.
+  getOwnPropertyDefaults?(): PropertyDefaultsLayer;
+  // A system clear: an empty value set while func runs removes the key even with keepEmptyValues on
   runDeletingEmptyValues<T>(func: () => T): T;
   //#endregion
 
@@ -153,6 +157,7 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   isLoadingFromJson: boolean;
   isEditingSurveyElement: boolean;
   isSettingData(): boolean;
+  getDataAssignmentTriggers(): "none" | "computed" | undefined;
   areInvisibleElementsShowing: boolean;
   areEmptyElementsHidden: boolean;
   //#endregion
@@ -184,7 +189,6 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   onCorrectQuestionAnswer(question: IQuestion, options: any): void;
   processPopupVisiblityChanged(question: IQuestion, popupModel: PopupModel, visible: boolean): void;
   processOpenDropdownMenu(question: IQuestion, options: IDropdownMenuOptions): void;
-  dragAndDropAllow(options: DragDropAllowEvent): boolean;
   scrollElementToTop(options: IScrollElementToTopOptions): any;
   scrollElementToTop(element: ISurveyElement, question?: IQuestion, page?: IPage, id?: string, scrollIfVisible?: boolean, scrollIntoViewOptions?: ScrollIntoViewOptions, passedRootElement?: HTMLElement, onScolledCallback?: () => void): any;
   //#endregion

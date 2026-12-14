@@ -1,14 +1,23 @@
 import { HashTable, Helpers, createDate } from "../helpers";
-import { FunctionFactory } from "../functionsfactory";
+import { FunctionFactory, getFunctionTextParams, isFunctionTextParam } from "../functionsfactory";
 import { ProcessValue } from "../conditions/conditionProcessValue";
 import { settings } from "../settings";
-import { ISurveySettings, getSurveySetting } from "../survey-settings";
+import { ISurveyRuntimeSettings, getRuntimeSetting } from "../survey-settings";
 import { ExpressionErrorType, IExpressionError } from "./expressionError";
 
-// Set by static blocks in Const and Variable: BinaryOperand reads their private state through these,
-// so the state stays out of the public API.
-let isQuotedTextLiteral: (op: Const) => boolean;
-let getTextBeforeConversion: (op: Variable) => string | undefined;
+// Bug#12502: a variable that is the result of the expression - its root, or a branch of an iif that is itself
+// the result - keeps a text that would convert to a number ("123456789" stays a text). Called once per parsed
+// expression. Operators and function parameters are not result positions: "iif({c}, {x}, 0) + 1" adds numbers.
+export function markResultVariables(op: Operand): void {
+  if (op instanceof Variable) {
+    op.setKeepsNumberText(true);
+  } else if (op instanceof FunctionOperand && op.functionName === "iif") {
+    const params = op.paramValues;
+    for (let i = 1; i < params.length && i < 3; i++) {
+      markResultVariables(params[i]);
+    }
+  }
+}
 
 export interface AsyncFunctionItem {
   operand?: FunctionOperand;
@@ -163,7 +172,7 @@ export class BinaryOperand extends Operand {
     return this.isQuotedLiteral(other) ? op : undefined;
   }
   private isQuotedLiteral(op: Operand): boolean {
-    return op instanceof Const && op.getType() === "const" && isQuotedTextLiteral(op);
+    return op instanceof Const && op.getType() === "const" && op.isQuotedTextLiteral();
   }
   private get requireStrictCompare(): boolean {
     return this.getIsOperandRequireStrict(this.left) ||
@@ -206,13 +215,13 @@ export class BinaryOperand extends Operand {
   // The text a variable operand read as a number in its last evaluate; undefined otherwise
   private getNumericText(op: Operand, value: any): string | undefined {
     if (!this.isTextCompare || typeof value !== "number" || !(op instanceof Variable)) return undefined;
-    return getTextBeforeConversion(op);
+    return op.getTextBeforeConversion();
   }
   // A text, a variable's text read as a number or a boolean ("true"), or an array with a text item:
-  // not an actual number (comparator.numericTextAsText)
+  // not an actual number (comparator.numericStringsAsText)
   private static isTextSide(op: Operand, value: any, numericText: string | undefined): boolean {
     if (numericText !== undefined || typeof value === "string") return true;
-    if (op instanceof Variable && getTextBeforeConversion(op) !== undefined) return true;
+    if (op instanceof Variable && op.getTextBeforeConversion() !== undefined) return true;
     return Array.isArray(value) && value.some((item: any) => typeof item === "string");
   }
   // In an array compared with a restored text, a number item equal to the text's number is an actual number:
@@ -224,15 +233,15 @@ export class BinaryOperand extends Operand {
 
   public evaluate(processValue?: ProcessValue): any {
     let left = this.evaluateParam(this.left, processValue);
-    let leftText = this.textVariable === this.left ? getTextBeforeConversion(this.textVariable) : undefined;
+    let leftText = this.textVariable === this.left ? this.textVariable.getTextBeforeConversion() : undefined;
     const leftNumericText = this.getNumericText(this.left, left);
     let right = this.evaluateParam(this.right, processValue);
-    let rightText = this.textVariable === this.right ? getTextBeforeConversion(this.textVariable) : undefined;
+    let rightText = this.textVariable === this.right ? this.textVariable.getTextBeforeConversion() : undefined;
     const rightNumericText = this.getNumericText(this.right, right);
     const strictCompare = this.requireStrictCompare;
-    const surveySettings = processValue?.settings;
+    const runtimeSettings = processValue?.settings;
     if ((leftNumericText !== undefined || rightNumericText !== undefined) &&
-      getSurveySetting(surveySettings, "comparator", "numericTextAsText")) {
+      getRuntimeSetting(runtimeSettings, "comparator", "numericStringsAsText")) {
       // A variable's text read as a number goes back to the text when the other side is a text too, so the
       // operator compares texts (under the comparator's case and trim rules). Against an actual number
       // (a number literal, a numeric value) the converted value stays. Both sides are decided before either changes.
@@ -255,11 +264,33 @@ export class BinaryOperand extends Operand {
       const textRes = this.consumer.call(this,
         leftText !== undefined ? leftText : left,
         rightText !== undefined ? rightText : right,
-        strictCompare, surveySettings);
+        strictCompare, runtimeSettings);
       const isPositive = textCompareOperators[this.operatorName] === "positive";
       if (textRes === isPositive) return textRes;
     }
-    return this.consumer.call(this, left, right, strictCompare, surveySettings);
+    if (this.isArithmetic && !this.isConjunction) {
+      // "({q} || 10) + 1": the "0" text an or returned (see below) is a number again
+      left = BinaryOperand.zeroTextToNumber(this.left, left);
+      right = BinaryOperand.zeroTextToNumber(this.right, right);
+    }
+    // "{q} || 'fallback'", "{q} or {r} = 0": a variable's text that converts to false or 0 ("false", "0") is an
+    // entered value, like any other text, so the operator returns the text. Against true it stays a logical or.
+    if (this.operatorName === "or" && right !== true) {
+      let text = BinaryOperand.getFalsyText(this.left, left);
+      if (text === undefined && !left) text = BinaryOperand.getFalsyText(this.right, right);
+      if (text !== undefined) return text;
+    }
+    return this.consumer.call(this, left, right, strictCompare, runtimeSettings);
+  }
+  private static zeroTextToNumber(op: Operand, value: any): any {
+    if (!(op instanceof BinaryOperand) || op.operatorName !== "or" || typeof value !== "string") return value;
+    return Helpers.isNumber(value) && Helpers.getNumber(value) === 0 ? 0 : value;
+  }
+  // Read right after the operand's evaluate: the variable's value was a text before it became false or 0
+  private static getFalsyText(op: Operand, value: any): string | undefined {
+    if (!(op instanceof Variable)) return undefined;
+    if (typeof value === "boolean" && !value || typeof value === "number" && value === 0) return op.getTextBeforeConversion();
+    return undefined;
   }
 
   protected toStringCore(context: IOperandToStringContext, isRoot: boolean, comparedWith: Variable): string {
@@ -492,7 +523,7 @@ export class Const extends Operand {
       if (!!res) return res;
     }
     if (this.value === "") return "''";
-    if (this.isStringLiteral()) {
+    if (this.isQuotedTextLiteral()) {
       // The parser stores a string literal in single quotes with its escapes removed: put them back, so the text parses again.
       // Backslashes stay as is: the grammar has no "\\" escape, a backslash escapes only a following quote and is literal otherwise.
       // Escaping backslashes too would change the value parsed back ("a\b" -> "a\\b").
@@ -509,7 +540,7 @@ export class Const extends Operand {
   }
 
   public setVariables(variables: Array<string>): void {}
-  protected getCorrectValue(value: any): any {
+  protected getCorrectValue(value: any, keepNumberText?: boolean): any {
     if (!value || typeof value != "string") return value;
     if (OperandMaker.isBooleanValue(value)) return value.toLowerCase() === "true";
     if (
@@ -519,6 +550,7 @@ export class Const extends Operand {
     )
       return value.substring(1, value.length - 1);
     if (Helpers.isNumber(value)) {
+      if (keepNumberText) return value;
       if (value[0] === "0" && value.indexOf("0x") != 0) {
         const len = value.length;
         const hasPoint = len > 1 && (value[1] === "." || value[1] === ",");
@@ -545,12 +577,10 @@ export class Const extends Operand {
   private isQuote(ch: string): boolean {
     return ch == "'" || ch == '"';
   }
-  private isStringLiteral(): boolean {
+  // A text literal in single quotes, as the parser stores it
+  public isQuotedTextLiteral(): boolean {
     const val = this.value;
     return typeof val === "string" && val.length > 1 && val[0] === "'" && val[val.length - 1] === "'";
-  }
-  static {
-    isQuotedTextLiteral = (op: Const): boolean => op.isStringLiteral();
   }
 }
 
@@ -563,9 +593,11 @@ export class Variable extends Const {
   // The text the last evaluate converted to another value (a number, a boolean, a text without its quotes);
   // undefined when the value was not a text or was returned as is.
   private textBeforeConversion: string | undefined;
-  static {
-    getTextBeforeConversion = (op: Variable): string | undefined => op.textBeforeConversion;
-  }
+  // Bug#12502. Set by the function on each run: the parameter is declared as a text, so the value is read as is.
+  private readAsText: boolean = false;
+  // Bug#12502. Set once per parsed expression: the variable is the result, so a number text stays a text.
+  // A separate field: the iif that holds it clears readAsText on its branches on each run.
+  private keepsNumberText: boolean = false;
   constructor(private variableName: string) {
     super(variableName);
     if (
@@ -599,6 +631,18 @@ export class Variable extends Const {
   public setReturnOriginalValue(val: boolean): void {
     this.returnOriginalValue = val;
   }
+  // The text the last evaluate converted to another value; read it right after the evaluate.
+  public getTextBeforeConversion(): string | undefined {
+    return this.textBeforeConversion;
+  }
+  // Reads the value as is, as {#x} does. A function sets it on each run for a parameter declared as a text.
+  public setReadAsText(val: boolean): void {
+    this.readAsText = val;
+  }
+  // Keeps a text that would convert to a number. Set once per parsed expression for a variable that is the result.
+  public setKeepsNumberText(val: boolean): void {
+    this.keepsNumberText = val;
+  }
   public evaluate(processValue?: ProcessValue): any {
     this.textBeforeConversion = undefined;
     this.valueInfo.name = this.variableName;
@@ -627,8 +671,8 @@ export class Variable extends Const {
     return false;
   }
   protected getCorrectValue(value: any): any {
-    if (this.useValueAsItIs) return value;
-    return super.getCorrectValue(value);
+    if (this.useValueAsItIs || this.readAsText) return value;
+    return super.getCorrectValue(value, this.keepsNumberText);
   }
   protected isContentEqual(op: Operand): boolean {
     const vOp = <Variable>op;
@@ -665,6 +709,22 @@ export class FunctionOperand extends Operand {
     if (!!asyncVal) return asyncVal.value;
     return this.evaluateCore(processValue);
   }
+  // The text parameters the variables were last set for; null before the first run.
+  private textParamsKey: any = null;
+  // Bug#12502: a variable in a parameter declared as a text reads its value as is. Looked up on each run, so a
+  // function registered again with other parameters takes effect; the variables change only when it did.
+  private markTextParams(): void {
+    const textParams = getFunctionTextParams(this.functionName);
+    if (textParams === this.textParamsKey) return;
+    this.textParamsKey = textParams;
+    const values = this.parameters.values;
+    for (let i = 0; i < values.length; i++) {
+      const op = values[i];
+      if (op instanceof Variable) {
+        op.setReadAsText(isFunctionTextParam(textParams, i));
+      }
+    }
+  }
   private markOriginalValueParams(): void {
     const indexes = FunctionFactory.Instance.getOriginalValueParams(this.functionName);
     if (!Array.isArray(indexes) || indexes.length === 0) return;
@@ -679,6 +739,7 @@ export class FunctionOperand extends Operand {
   private evaluateCore(processValue?: ProcessValue): any {
     let properties = processValue.properties;
     this.markOriginalValueParams();
+    this.markTextParams();
     const parameters = this.parameters.evaluate(processValue);
     if (this.isAsyncFunction()) {
       const id = this.id;
@@ -764,10 +825,6 @@ export class OperandMaker {
     throw new Error("Invalid operator: '" + op + "'");
   }
 
-  static safeToString(operand: Operand, func: (op: Operand) => string): string {
-    return operand == null ? "" : operand.toString(func);
-  }
-
   static toOperandString(value: any): any {
     if (
       !!value &&
@@ -784,22 +841,6 @@ export class OperandMaker {
     if (typeof value !== "string") return false;
     const lower = value.toLowerCase();
     return lower === "true" || lower === "false";
-  }
-  static countDecimals(value: number): number {
-    if (Helpers.isNumber(value) && Math.floor(value) !== value) {
-      const strs = value.toString().split(".");
-      return strs.length > 1 && strs[1].length || 0;
-    }
-    return 0;
-  }
-  static plusMinus(a: number, b: number, res: number): number {
-    const digitsA = OperandMaker.countDecimals(a);
-    const digitsB = OperandMaker.countDecimals(b);
-    if (digitsA > 0 || digitsB > 0) {
-      const digits = Math.max(digitsA, digitsB);
-      res = parseFloat(res.toFixed(digits));
-    }
-    return res;
   }
 
   static unaryFunctions: HashTable<Function> = {
@@ -870,29 +911,30 @@ export class OperandMaker {
       return left < right;
     },
     // A comparing operator takes the run's survey settings as the 4th argument (undefined: the global settings)
-    // >= and <= keep loose equality under comparator.strictEquality, as > and < convert their operands
-    greaterorequal: function(left: any, right: any, strictCompare?: boolean, surveySettings?: ISurveySettings): boolean {
-      if (OperandMaker.isEqualOperands(left, right, true, surveySettings, false)) return true;
+    greaterorequal: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
+      if (OperandMaker.binaryFunctions.equal(left, right, undefined, runtimeSettings)) return true;
       return OperandMaker.binaryFunctions.greater(left, right);
     },
-    lessorequal: function(left: any, right: any, strictCompare?: boolean, surveySettings?: ISurveySettings): boolean {
-      if (OperandMaker.isEqualOperands(left, right, true, surveySettings, false)) return true;
+    lessorequal: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
+      if (OperandMaker.binaryFunctions.equal(left, right, undefined, runtimeSettings)) return true;
       return OperandMaker.binaryFunctions.less(left, right);
     },
-    equal: function(left: any, right: any, strictCompare?: boolean, surveySettings?: ISurveySettings): boolean {
-      return OperandMaker.isEqualOperands(left, right, strictCompare !== true, surveySettings, true);
+    equal: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
+      left = OperandMaker.convertValForDateCompare(left, right);
+      right = OperandMaker.convertValForDateCompare(right, left);
+      return OperandMaker.isTwoValueEquals(left, right, strictCompare !== true, runtimeSettings);
     },
-    notequal: function(left: any, right: any, strictCompare?: boolean, surveySettings?: ISurveySettings): boolean {
-      return !OperandMaker.binaryFunctions.equal(left, right, strictCompare, surveySettings);
+    notequal: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
+      return !OperandMaker.binaryFunctions.equal(left, right, strictCompare, runtimeSettings);
     },
-    contains: function(left: any, right: any, strictCompare?: boolean, surveySettings?: ISurveySettings): boolean {
-      return OperandMaker.binaryFunctions.containsCore(left, right, true, surveySettings);
+    contains: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
+      return OperandMaker.binaryFunctions.containsCore(left, right, true, runtimeSettings);
     },
-    notcontains: function(left: any, right: any, strictCompare?: boolean, surveySettings?: ISurveySettings): boolean {
+    notcontains: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
       if (!left && !Helpers.isValueEmpty(right)) return true;
-      return OperandMaker.binaryFunctions.containsCore(left, right, false, surveySettings);
+      return OperandMaker.binaryFunctions.containsCore(left, right, false, runtimeSettings);
     },
-    anyof: function(left: any, right: any, strictCompare?: boolean, surveySettings?: ISurveySettings): boolean {
+    anyof: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
       if (Helpers.isValueEmpty(left) && Helpers.isValueEmpty(right))
         return true;
       if (
@@ -902,28 +944,28 @@ export class OperandMaker {
         return false;
       if (Helpers.isValueEmpty(right)) return true;
       if (!Array.isArray(left))
-        return OperandMaker.binaryFunctions.contains(right, left, undefined, surveySettings);
+        return OperandMaker.binaryFunctions.contains(right, left, undefined, runtimeSettings);
       if (!Array.isArray(right))
-        return OperandMaker.binaryFunctions.contains(left, right, undefined, surveySettings);
+        return OperandMaker.binaryFunctions.contains(left, right, undefined, runtimeSettings);
       for (var i = 0; i < right.length; i++) {
-        if (OperandMaker.binaryFunctions.contains(left, right[i], undefined, surveySettings)) return true;
+        if (OperandMaker.binaryFunctions.contains(left, right[i], undefined, runtimeSettings)) return true;
       }
       return false;
     },
-    noneof: function(left: any, right: any, strictCompare?: boolean, surveySettings?: ISurveySettings): boolean {
-      return !OperandMaker.binaryFunctions.anyof(left, right, undefined, surveySettings);
+    noneof: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
+      return !OperandMaker.binaryFunctions.anyof(left, right, undefined, runtimeSettings);
     },
-    allof: function(left: any, right: any, strictCompare?: boolean, surveySettings?: ISurveySettings): boolean {
+    allof: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
       if (!left && !Helpers.isValueEmpty(right)) return false;
       if (!Array.isArray(right))
-        return OperandMaker.binaryFunctions.contains(left, right, undefined, surveySettings);
+        return OperandMaker.binaryFunctions.contains(left, right, undefined, runtimeSettings);
       for (var i = 0; i < right.length; i++) {
-        if (!OperandMaker.binaryFunctions.contains(left, right[i], undefined, surveySettings))
+        if (!OperandMaker.binaryFunctions.contains(left, right[i], undefined, runtimeSettings))
           return false;
       }
       return true;
     },
-    containsCore: function(left: any, right: any, isContains: any, surveySettings?: ISurveySettings): boolean {
+    containsCore: function(left: any, right: any, isContains: any, runtimeSettings?: ISurveyRuntimeSettings): boolean {
       if (Array.isArray(left) && !left.length) return !isContains;
       if (!left && left !== 0 && left !== false) return false;
       if (!left.length) {
@@ -932,7 +974,7 @@ export class OperandMaker {
       if (typeof left === "string" || left instanceof String) {
         if (!right) return false;
         right = right.toString();
-        if (!getSurveySetting(surveySettings, "comparator", "caseSensitive")) {
+        if (!getRuntimeSetting(runtimeSettings, "comparator", "caseSensitive")) {
           left = left.toLowerCase();
           right = right.toLowerCase();
         }
@@ -944,7 +986,7 @@ export class OperandMaker {
         var i = 0;
         right = rightArray[rIndex];
         for (; i < left.length; i++) {
-          if (OperandMaker.isTwoValueEquals(left[i], right, true, surveySettings)) break;
+          if (OperandMaker.isTwoValueEquals(left[i], right, true, runtimeSettings)) break;
         }
         if (i == left.length) return !isContains;
       }
@@ -952,18 +994,10 @@ export class OperandMaker {
     },
   };
 
-  // = and <> pass strictEqualityApplies = true, >= and <= pass false (outside binaryFunctions, so a replaced
-  // equal cannot drop the flag)
-  static isEqualOperands(left: any, right: any, ignoreOrder: boolean, surveySettings: ISurveySettings, strictEqualityApplies: boolean): boolean {
-    left = OperandMaker.convertValForDateCompare(left, right);
-    right = OperandMaker.convertValForDateCompare(right, left);
-    return OperandMaker.isTwoValueEquals(left, right, ignoreOrder, surveySettings, strictEqualityApplies);
-  }
-  // strictEqualityApplies: comparator.strictEquality may apply; true for the operators, false for >= and <=
-  static isTwoValueEquals(x: any, y: any, ignoreOrder: boolean = true, surveySettings?: ISurveySettings, strictEqualityApplies: boolean = true): boolean {
+  static isTwoValueEquals(x: any, y: any, ignoreOrder: boolean = true, runtimeSettings?: ISurveyRuntimeSettings): boolean {
     if (x === "undefined") x = undefined;
     if (y === "undefined") y = undefined;
-    return Helpers.checkIfValuesEqual(x, y, { ignoreOrder: ignoreOrder, settings: surveySettings, strictEqualityApplies: strictEqualityApplies });
+    return Helpers.checkIfValuesEqual(x, y, { ignoreOrder: ignoreOrder, settings: runtimeSettings });
   }
   static operatorToString(operatorName: string): string {
     let opStr = OperandMaker.signs[operatorName];
@@ -1036,10 +1070,6 @@ function getUnaryOperatorFunc(operatorName: string): Function {
   if (!Object.prototype.hasOwnProperty.call(OperandMaker.unaryFunctions, operatorName)) return undefined;
   const res = OperandMaker.unaryFunctions[operatorName];
   return typeof res === "function" ? res : undefined;
-}
-
-export function hasBinaryOperator(operatorName: string): boolean {
-  return !!getBinaryOperatorFunc(operatorName);
 }
 
 // Applies a condition operator exactly as the expression runtime does, without

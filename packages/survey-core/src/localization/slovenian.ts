@@ -275,6 +275,8 @@ export var slovenianStrings = {
   modalCancelButtonText: "Prekliči",
   // "Apply"
   modalApplyButtonText: "Uporabi",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zapri",
   // "Type to search..."
   filterStringPlaceholder: "Vnesite za iskanje...",
   // "No data to display"
@@ -309,6 +311,130 @@ export var slovenianStrings = {
   progressbar: "Vrstica napredovanja",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Stran {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Prazno",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Ni prazno",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Enako",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Ni enako",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Vsebuje",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Ne vsebuje",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Katerikoli od",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Nič od",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Vse",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Večje od",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Manj kot",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Večje ali enako",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Manjše ali enako",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Vsi filtri",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Vsi filtri: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Filtri",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Iskanje",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Iskanje po {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} ali {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0} ali {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Prikaži več",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Prikaži manj",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Počisti vse",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Počisti {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Prednastavitve filtrov",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Shrani kot...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Shrani",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Dodaj \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Prednastavitve filtrov",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Prikaži {0} elemente",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Prikaži 1 izdelek",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Prikaži rezultate",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nova prednastavitev filtra",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Ime prednastavitve",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Polja za filtriranje",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Izraz filtra",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Vnesite ime prednastavitve.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Prednastavitev s tem imenom že obstaja.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Izberite vsaj eno polje za filtriranje.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Izberite vsaj eno vrednost za vsako izbrano polje.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Vnesite izraz.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Izraz ni veljaven.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Uporabite izraz",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Izberite polja",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Tukaj vnesite izraz...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Uredi prednastavitev filtra",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Izbriši",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Dodaj novo...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Uredi izbrano...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Izraz",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Uredi...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Iskanje v filtrih in prednastavitvah",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Nič najdenega, poskusite z različnimi ključnimi besedami",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Ustvarite filter z umetno inteligenco",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Urejanje prednastavitve z umetno inteligenco",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Opišite filter, ki ga želite...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Generiraj filter",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Uredi",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Ustvarjanje...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Urejanje...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI ni mogel ustvariti filtra. Poskusi znova.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "UI ni mogla ustvariti filtra takšnega opisa.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "za izbiro",
   // [Auto-translated] "to toggle"

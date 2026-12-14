@@ -275,6 +275,8 @@ export var lithuaniaSurveyStrings = {
   modalCancelButtonText: "Atšaukti",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Vartoti",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Uždaryti",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Įveskite, kad ieškotumėte...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var lithuaniaSurveyStrings = {
   progressbar: "Eigos juosta",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Puslapio {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Tuščia",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Ne tuščia",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Lygūs",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Nelygu",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Yra",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Neturi",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Bet kuris iš",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Nė vienas iš",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Visi",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Didesnis už",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Mažiau nei",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Didesnis arba lygus",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Mažiau arba lygu",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Visi filtrai",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Visi filtrai: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Filtrai",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Paieška",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Paieška pagal {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} ar {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, arba {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Rodyti daugiau",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Rodyti mažiau",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Išvalyti viską",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Aiškus {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filtrų išankstiniai nustatymai",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Išskyrus kaip...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Išsaugoti",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Pridėk \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filtrų išankstiniai nustatymai",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Rodyti {0} daiktus",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Rodyti 1 elementą",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Parodos rezultatai",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Naujas filtro nustatymas",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Iš anksto nustatytas pavadinimas",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Laukai, kuriais galima filtruoti",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filtro išraiška",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Įveskite iš anksto nustatytą pavadinimą.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Jau egzistuoja išankstinis nustatymas su šiuo pavadinimu.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Pasirinkite bent vieną lauką filtravimui.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Pasirinkite bent vieną reikšmę kiekvienam pasirinktam laukui.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Įeina išraiška.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Šis išsireiškimas nėra galiojantis.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Naudokite išraišką",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Pasirinkti laukai",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Įrašykite išraišką čia...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Redagavimo filtro išankstinis nustatymas",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Ištrinti",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Pridėti naują...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Redaguota: Pasirinkta...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Išraiška",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Redagavimas...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Paieška filtruose ir išankstiniuose nustatymuose",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Nieko nerasta, išbandykite kitus raktažodžius",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Sukurkite filtrą su DI",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Redaguoti išankstinį nustatymą su dirbtiniu intelektu",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Apibūdinkite norimą filtrą...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Generuoti filtrą",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Redagavimas",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Generuoja...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Redagavimas...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "DI negalėjo sukurti filtro. Pabandyk dar kartą.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "Dirbtinis intelektas negalėjo sukurti filtro pagal šį aprašymą.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "Pasirinkti",
   // [Auto-translated] "to toggle"

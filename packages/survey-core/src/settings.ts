@@ -390,7 +390,7 @@ export var settings = {
    */
   enterKeyAction: "default" as "moveToNextEditor" | "loseFocus" | "default",
   /**
-   * An object that configures string comparison.
+   * An object that configures comparisons between survey values.
    *
    * Nested properties:
    *
@@ -399,12 +399,14 @@ export var settings = {
    *
    * - `caseSensitive`: `boolean`\
    * Specifies whether to differentiate between capital and lower-case letters. Default value: `false`.
+   *
+   * - `numericStringsAsText`: `boolean`\
+   * Specifies whether to match numeric strings as text when both values in the expression are strings. When enabled, a text answer of `"5.0"` differs from `"5"` but can still match the number `5`. Default value: `false`.
    */
   comparator: {
     trimStrings: true,
     caseSensitive: false,
-    numericTextAsText: false,
-    strictEquality: false,
+    numericStringsAsText: false,
     normalizeTextCallback: (str: string, reason: string): string => { return str; }
   },
   expressionDisableConversionChar: "#",
@@ -489,6 +491,10 @@ export var settings = {
    * Default value: 100
    *
    * If a question's `pageSize` exceeds this limit, this value is used as the effective page size. Set this property to 0 to remove the limit.
+   *
+   * [Demo: Paging in Matrices](https://surveyjs.io/form-library/examples/paging-in-matrices/ (linkStyle))
+   *
+   * [Demo: Paging in Dynamic Panel](https://surveyjs.io/form-library/examples/paging-in-dynamic-panel/ (linkStyle))
    * @since 3.2.2
    */
   maxPageSize: 100,
@@ -522,6 +528,12 @@ export var settings = {
    * @since 2.5.10
    */
   dropdownSaveOnOutsideClick: false,
+  // The delay, in milliseconds, between the respondent's last change in a Filter Control's UI and the moment it writes
+  // its filter into a question that reads its records page by page from a data source (dataSource): the changes made
+  // within the delay are written once. 0 writes at once. Always written at once: records with no data source, an
+  // in-memory one (ArrayDataSource) or one read whole (no paging), a call of the control's API (searchString,
+  // setFieldCondition, applyPreset and the rest), the Filters dialog's Apply, and a restored state (uiState).
+  filterApplyDelay: 300,
   /**
    * A function used to display a custom confirmation dialog.
    *
@@ -1011,9 +1023,13 @@ export var settings = {
     archive: [".zip", ".rar", ".7z", ".tar", ".gz"]
   },
   customFileCategoryName: "custom",
-  // Stored survey data. keepEmptyValues: a respondent's own clear keeps the question's key in the data with the
-  // empty value its UI produces ("", [] or null). A clear by the survey itself still removes the key.
-  data: {
-    keepEmptyValues: false
-  }
+  /**
+   * Specifies whether to keep a top-level answer key in the survey's [`data`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#data) when a respondent clears a supported question or an empty value is assigned explicitly. The stored value can be `""`, `[]`, `{}`, or `null`.
+   *
+   * Assigning `undefined` or calling [`clearValue()`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#clearValue) removes the key. SurveyJS also removes the key when it clears an answer automatically, such as when a question with [`clearIfInvisible`](https://surveyjs.io/form-library/documentation/api-reference/question#clearIfInvisible) set to `"onHidden"` becomes hidden or a [`choicesByUrl`](https://surveyjs.io/form-library/documentation/api-reference/questionselectbase#choicesByUrl) reload removes the selected choice.
+   *
+   * Default value: `false`
+   * @since 3.2.8
+   */
+  keepEmptyValues: false
 };

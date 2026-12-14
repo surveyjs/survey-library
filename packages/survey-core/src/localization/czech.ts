@@ -275,6 +275,8 @@ export var czechSurveyStrings = {
   modalCancelButtonText: "Zrušit",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Použít",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zavřít",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Zadejte hledaný text...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var czechSurveyStrings = {
   progressbar: "Indikátor průběhu",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Stránka {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Prázdné",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Není prázdné",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Rovná se",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Nerovná se",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Obsahuje",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Neobsahuje",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Jakýkoli z",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Žádné z",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Všichni",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Větší než",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Méně než",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Větší nebo rovno",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Menší nebo rovno",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Všechny filtry",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Všechny filtry: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Filtry",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Hledat",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Hledat podle {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} nebo {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, nebo {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Zobrazit více",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Zobrazit méně",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Vymazat vše",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Vyčistit {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Přednastavení filtrů",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Uložit jako...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Uložit",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Přidejte \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Přednastavení filtrů",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Zobrazit {0} položky",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Zobrazit 1 položku",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Zobrazit výsledky",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nové přednastavení filtru",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Název přednastavení",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Pole k filtrování",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Výraz filtru",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Zadejte název přednastavené postavy.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Přednastavení s tímto názvem již existuje.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Vyberte alespoň jedno pole, podle kterého chcete filtrovat.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Vyberte alespoň jednu hodnotu pro každé vybrané pole.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Zadejte výraz.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Tento výraz není platný.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Použijte výraz",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Vyberte pole",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Zadejte zde výraz...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Upravit přednastavení filtru",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Smazat",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Přidat nové...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Upravit vybrané...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Výraz",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Edit...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Vyhledávání ve filtrech a předvolbách",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Nic nenalezeno, zkuste různá klíčová slova",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Generování filtru pomocí AI",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Úprava přednastavení pomocí AI",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Popište filtr, který chcete...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Generovat filtr",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Edit",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Generování...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Úpravy...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI nedokázala vytvořit filtr. Zkuste to znovu.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AI nedokázala vytvořit filtr tohoto popisu.",
   // "d" - a day placeholder symbol in a datetime input mask
   maskPlaceholderDay: "d",
   // "m" - a month placeholder symbol in a datetime input mask

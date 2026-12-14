@@ -4,6 +4,7 @@ import { SurveyQuestionMatrixDropdownBase } from "./reactquestion_matrixdropdown
 import { QuestionMatrixDynamicModel } from "survey-core";
 import { ReactElementFactory } from "./element-factory";
 import { ReactSurveyElement } from "./reactquestion_element";
+import { renderRecordsContent } from "./components/records-loading-overlay";
 
 export class SurveyQuestionMatrixDynamic extends SurveyQuestionMatrixDropdownBase {
   constructor(props: any) {
@@ -17,16 +18,15 @@ export class SurveyQuestionMatrixDynamic extends SurveyQuestionMatrixDropdownBas
     this.matrix.addRowUI();
   }
   protected renderElement(): React.JSX.Element {
-    var cssClasses = this.question.cssClasses;
-    var showTable = this.question.renderedTable.showTable;
-    var mainDiv = showTable
+    const cssClasses = this.question.cssClasses;
+    const mainDiv = this.matrix.showRowsTable
       ? this.renderTableDiv()
-      : this.renderNoRowsContent(cssClasses);
+      : (this.matrix.showNoRowsPlaceholder ? this.renderNoRowsContent(cssClasses) : null);
     return (
       <div>
         {this.renderHeaderBar()}
         {this.renderSortBar()}
-        {mainDiv}
+        {renderRecordsContent(this.matrix, mainDiv)}
         {this.renderFooterBar()}
       </div>
     );
@@ -66,7 +66,7 @@ export class SurveyQuestionMatrixDynamicPlaceholder extends ReactSurveyElement {
     const cssClasses = this.props.cssClasses;
     const matrix = this.props.question as QuestionMatrixDynamicModel;
     const text: React.JSX.Element = this.renderLocString(matrix.locNoRowsText);
-    const textDiv: React.JSX.Element = <div className={cssClasses.noRowsText}>{text}</div>;
+    const textDiv: React.JSX.Element = <div id={matrix.noRowsTextId} className={cssClasses.noRowsText}>{text}</div>;
     const toolbar: React.JSX.Element | undefined = matrix.getShowPlaceholderToolbar() ? ReactElementFactory.Instance.createElement("sv-action-bar", { model: matrix.toolbar }) : null;
     return (
       <div className={cssClasses.noRowsSection}>

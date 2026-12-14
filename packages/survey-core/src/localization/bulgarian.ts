@@ -275,6 +275,8 @@ export var bulgarianStrings = {
   modalCancelButtonText: "Отмени",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Прилагам",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Затвори",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Въведете за търсене...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var bulgarianStrings = {
   progressbar: "Лента за напредъка",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Страница {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Празно",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Не е празно",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Равни",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Не е равно",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Съдържа",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Не съдържа",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Който и да е от",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Нито едно от",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Всички",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "По-голямо от",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "По-малко от",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "По-голямо или равно на",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "По-малко или равно на",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Всички филтри",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Всички филтри: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Филтри",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Търсене",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Търсене по {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} или {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, или {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Покажи още",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Покажи по-малко",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Изчисти всичко",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Изчисти {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Филтърни предварителни настройки",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Запази като...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Запази",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Добавете \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Филтърни предварителни настройки",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Покажи {0} елемента",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Покажи 1 артикул",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Покажи резултати",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Нова предварителна настройка на филтъра",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Име на предварителна настройка",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Полета за филтриране",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Израз за филтър",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Въведете предварително зададено име.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Вече съществува предварителна настройка с това име.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Изберете поне едно поле, по което да филтрирате.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Изберете поне една стойност за всяко избрано поле.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Въведете израз.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Изразът не е валиден.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Използване на израз",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Изберете полета",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Напишете израз тук...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Редактиране на предварителната настройка на филтъра",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Изтрий",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Добави ново...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Избрано редактиране...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Израз",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Редакция...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Търсене във филтри и предварителни настройки",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Нищо не намери, пробвай различни ключови думи",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Генерирайте филтър с AI",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Редактиране на предварителна настройка с AI",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Опишете филтъра, който искате...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Генериране на филтър",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Редакция",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Генериране...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Монтаж...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI не можа да създаде филтър. Опитайте отново.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AI не можа да направи филтър на това описание.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "да избера",
   // [Auto-translated] "to toggle"

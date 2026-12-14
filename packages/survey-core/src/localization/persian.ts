@@ -275,6 +275,8 @@ export var persianSurveyStrings = {
   modalCancelButtonText: "لغو",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "درخواست",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "بستن",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "تایپ برای جستجو...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var persianSurveyStrings = {
   progressbar: "نوار پیشرفت",
   // [Auto-translated] "Page {0}"
   progressbarPage: "صفحه {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "خالی",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "خالی نیست",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "برابر است",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "برابر نیست",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "شامل",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "شامل نمی شود",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "هر یک از",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "هیچ کدام از",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "همه",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "بزرگ تر از",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "کمتر از",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "بزرگ تر یا مساوی",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "کمتر یا مساوی",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "تمام فیلترها",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "تمام فیلترها: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "فیلترها",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "جستجو",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "جستجو بر اساس {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} یا {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}، یا {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "نمایش بیشتر",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "نمایش کمتر",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "پاک کردن همه",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "پاک کردن {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "پیش تنظیم های فیلتر",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "فقط به عنوان...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "ذخیره",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "«{0}» را اضافه کنید...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "پیش تنظیم های فیلتر",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "نمایش آیتم های {0}",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "نمایش ۱ مورد",
+  // [Auto-translated] "Show results"
+  filterShowResults: "نمایش نتایج",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "پیش تنظیم فیلتر جدید",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "نام پیش تنظیم",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "فیلدهایی که باید بر اساس آن ها فیلتر شوند",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "عبارت فیلتر",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "یک نام پیش تنظیم وارد کنید.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "پیش تنظیمی با این نام قبلا وجود دارد.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "حداقل یک فیلد را برای فیلتر کردن انتخاب کنید.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "حداقل یک مقدار برای هر فیلد انتخاب شده انتخاب کنید.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "یک عبارت وارد کنید.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "این عبارت معتبر نیست.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "استفاده از یک عبارت",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "انتخاب فیلدها",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "اینجا یک عبارت تایپ کنید...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "ویرایش پیش تنظیم فیلتر",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "حذف",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "افزودن جدید...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "ویرایش انتخاب شد...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "عبارت {0}",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "ویرایش...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "جستجو در فیلترها و پیش تنظیم ها",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "چیزی پیدا نکردم، کلمات کلیدی مختلف را امتحان کن",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "تولید فیلتر با هوش مصنوعی",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "ویرایش پیش تنظیم با هوش مصنوعی",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "فیلتر مورد نظرتان را توضیح دهید...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "تولید فیلتر",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "ویرایش",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "در حال تولید...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "در حال ویرایش...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "هوش مصنوعی نتوانست فیلتر بسازد. دوباره تلاش کنید.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "هوش مصنوعی نتوانست این توصیف را فیلتر کند.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "برای انتخاب",
   // [Auto-translated] "to toggle"

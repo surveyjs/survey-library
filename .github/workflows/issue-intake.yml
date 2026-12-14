@@ -1,0 +1,61 @@
+name: Issue intake
+
+# ---------------------------------------------------------------------------
+# - issues: opened
+#   A title that starts with "[API gap]" gets the `api-gap` and `needs-triage`
+#   labels. If the body has neither a version number nor a JSON code block,
+#   one comment asks for both.
+# ---------------------------------------------------------------------------
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  intake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const labels = [
+              { name: "api-gap", color: "1d76db", description: "A workaround in app code that a SurveyJS API should replace" },
+              { name: "needs-triage", color: "fbca04", description: "Not yet reviewed by a maintainer" }
+            ];
+            const labelNames = labels.map(l => l.name);
+            async function ensureLabels() {
+              for (const label of labels) {
+                try {
+                  await github.rest.issues.createLabel({ ...context.repo, ...label });
+                } catch (e) {
+                  if (e.status !== 422) throw e; // 422: the label already exists
+                }
+              }
+            }
+            function comment(number, body) {
+              return github.rest.issues.createComment({ ...context.repo, issue_number: number, body });
+            }
+
+            async function onIssueOpened(issue) {
+              if (!/^\[API gap\]/i.test((issue.title || "").trim())) return;
+              await ensureLabels();
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: issue.number, labels: labelNames });
+
+              const body = issue.body || "";
+              const hasVersion = /\b\d+\.\d+\.\d+\b/.test(body);
+              const hasJson = /```\s*json\b/i.test(body);
+              if (hasVersion || hasJson) return;
+              await comment(issue.number, [
+                "Thanks for the report. To help us design the API, please add:",
+                "",
+                "- the SurveyJS package names and versions (for example, `survey-core 3.2.4`);",
+                "- a minimal survey JSON in a ```` ```json ```` code block.",
+                "",
+                "If you can, also include the workaround code you wrote and the API you expected. Please don't include application code beyond the workaround, credentials or real data."
+              ].join("\n"));
+            }
+
+            await onIssueOpened(context.payload.issue);

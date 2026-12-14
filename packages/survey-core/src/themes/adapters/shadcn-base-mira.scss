@@ -9,8 +9,8 @@
   --sjs2-shadcn-action-large-height: calc(var(--spacing) * 7); /* h-7 */
   --sjs2-layout-component-action-large-box-padding-horizontal: calc(var(--spacing) * 2); /* px-2 */
   --sjs2-layout-component-action-large-box-padding-vertical: 0;
-  --sjs2-typography-font-size-component-action-large-content: var(--text-xs);
-  --sjs2-typography-line-height-component-action-large-content: calc(var(--text-xs--line-height) * 1.25);
+  --sjs2-typography-font-size-component-action-large-content: var(--text-xs, 0.75rem);
+  --sjs2-typography-line-height-component-action-large-content: calc(var(--text-xs--line-height, calc(1 / 0.75)) * 1.25);
 
   /* formboxes */
   --sjs2-shadcn-input-height: calc(var(--spacing) * 7); /* h-7 */
@@ -21,7 +21,7 @@
   --sjs2-color-component-formbox-focused-bg: color-mix(in oklab, var(--input) 20%, transparent);
   --sjs2-layout-component-input-medium-content-padding-horizontal: calc(var(--spacing) * 2); /* px-2 */
   --sjs2-layout-component-input-medium-content-padding-vertical: calc(var(--spacing) * 0.5); /* py-0.5 */
-  --sjs2-typography-line-height-component-input-content: calc(var(--text-sm--line-height) * 1.25);
+  --sjs2-typography-line-height-component-input-content: calc(var(--text-sm--line-height, calc(1.25 / 0.875)) * 1.25);
   --sjs2-border-effect-component-formbox-focused: inset 0px 0px 0px 1px var(--ring);
   --sjs2-border-effect-component-formbox-a11y: 0 0 0 2px color-mix(in oklab, var(--ring) 50%, transparent);
 
@@ -33,7 +33,7 @@
   --sjs2-color-component-checkbox-false-hovered-bg: var(--background);
   --sjs2-color-component-radio-false-hovered-bg: var(--background);
   --sjs2-typography-line-height-component-label-content: calc(var(--spacing) * 4);
-  --sjs2-typography-font-size-component-label-content: var(--text-xs);
+  --sjs2-typography-font-size-component-label-content: var(--text-xs, 0.75rem);
   --sjs2-border-effect-component-checkbox-a11y: inset 0 0 0 1px var(--ring), 0 0 0 2px color-mix(in oklab, var(--ring) 50%, transparent);
   --sjs2-border-effect-component-radio-a11y: inset 0 0 0 1px var(--ring), 0 0 0 2px color-mix(in oklab, var(--ring) 50%, transparent);
 
@@ -56,15 +56,15 @@
   --sjs2-shadcn-tagbox-item-clean-radius: calc(var(--radius) * 0.6);
 
   /* common and other */
-  --sjs2-typography-font-size-default: var(--text-xs);
-  --sjs2-typography-font-size-component-question-title: var(--text-xs);
+  --sjs2-typography-font-size-default: var(--text-xs, 0.75rem);
+  --sjs2-typography-font-size-component-question-title: var(--text-xs, 0.75rem);
   --sjs2-shadcn-card-spacing: calc(var(--spacing) * 4); /* [--card-spacing:--spacing(4)] */
 
   /* panel = Card (CardHeader gap-1, CardTitle text-sm), question = Field */
   --sjs2-layout-component-panel-header-gap-vertical: calc(var(--spacing) * 1);
   --sjs2-layout-component-panel-content-area-gap-vertical: calc(var(--spacing) * 4);
-  --sjs2-typography-font-size-component-panel-title: var(--text-sm);
-  --sjs2-typography-line-height-component-panel-title: var(--text-sm--line-height);
+  --sjs2-typography-font-size-component-panel-title: var(--text-sm, 0.875rem);
+  --sjs2-typography-line-height-component-panel-title: var(--text-sm--line-height, calc(1.25 / 0.875));
   --sjs2-layout-component-question-box-gap-vertical: calc(var(--spacing) * 2);
   --sjs2-layout-component-question-header-gap-vertical: calc(var(--spacing) * 0.5);
 
@@ -89,6 +89,6 @@ input[type=range].sd-slider__input::-webkit-slider-runnable-track {
 }
 
 .sd-error__item {
-  font-size: var(--text-xs);
-  line-height: var(--leading-relaxed);
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
 }

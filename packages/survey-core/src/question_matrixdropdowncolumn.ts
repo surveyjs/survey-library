@@ -1,7 +1,8 @@
+import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { JsonObject, JsonObjectProperty, Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { Question } from "./question";
-import { Base, ArrayChanges } from "./base";
+import { Base } from "./base";
 import { ISurvey, IWrapperObject } from "./base-interfaces";
 import { ItemValue } from "./itemvalue";
 import { QuestionSelectBase } from "./question_baseselect";
@@ -11,6 +12,7 @@ import { getCurrecyCodes } from "./question_expression";
 import { settings } from "./settings";
 import { MatrixDropdownRowModelBase, QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
+import { IDataSourceFilterField } from "./data-source/data-source-filter-fields";
 
 export interface IMatrixColumnOwner extends ILocalizableOwner {
   hasChoices(): boolean;
@@ -37,6 +39,8 @@ export interface IMatrixColumnOwner extends ILocalizableOwner {
   readonly isQuestion: boolean;
   // The respondent sorts the rows, by a header click among others.
   readonly allowSort?: boolean;
+  // The matrix's own choices, which a select cell with none of its own shows.
+  readonly choices?: Array<ItemValue>;
 }
 export class MatrixColumnGetterContext implements IValueGetterContext {
   constructor(private column: MatrixDropdownColumn) {
@@ -229,9 +233,9 @@ export class MatrixDropdownColumn extends Base
   public getDesignRowContext(): IValueGetterContext {
     return this.colOwner?.getDesignRowContext();
   }
-  public locStrsChanged() {
-    super.locStrsChanged();
-    this.locTitle.strChanged();
+  public locStrsChanged(changes?: ChangedKeys) {
+    super.locStrsChanged(changes);
+    this.locTitle.strChanged(changes);
   }
   public addUsedLocales(locales: Array<string>) {
     super.addUsedLocales(locales);
@@ -557,6 +561,9 @@ export class MatrixDropdownColumn extends Base
    * Columns whose cells hold multiple values (`"checkbox"` and `"tagbox"` [cell types](#cellType), or a `"slider"` with `sliderType: "range"`) are excluded from respondent sorting regardless of this setting.
    *
    * Sorting configured in code remains available regardless of this property's value.
+   *
+   * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
+   * @since 3.3.0
    */
   @property({ defaultValue: true }) allowSort: boolean;
   // Whether the cell's value can be sorted at all, whatever allowSort says: the designer's sort fields offer such a column.
@@ -567,11 +574,45 @@ export class MatrixDropdownColumn extends Base
     const matrix = this.colOwner;
     return !!matrix && matrix.allowSort === true && this.allowSort && this.isValueSortable;
   }
+  // Whether a Filter Control can offer the column as a field: a cell type that stores no value a filter
+  // can compare - a file to upload - says so through the cell question.
+  public get isFilterable(): boolean {
+    const q = this.templateQuestion;
+    return !!q && q.isFilterable;
+  }
   /* The record key this column sorts by, which is the key the cell writes and not the column name:
      a column with a valueName shares the key with the question it is bound to. It is the same name
      QuestionMatrixDynamicModel.getFields() registers with the data list. */
   public get sortField(): string {
     return this.templateQuestion?.getValueName() || this.name;
+  }
+  public getFilterField(): IDataSourceFilterField {
+    if (!this.isFilterable) return undefined;
+    const q = this.templateQuestion;
+    return {
+      name: this.name,
+      // The record key the cell writes, which is not the column name when the column is bound
+      // through valueName. The same key getFields() registers with the data list.
+      valueName: this.sortField,
+      locTitle: this.locTitle,
+      valueType: q.getValueType(),
+      // The resolved type and not this.cellType: "default" means "whatever the matrix says".
+      fieldType: q.getType(),
+      templateQuestion: q,
+      choices: this.getMatrixChoicesForFilter(),
+      isVisible: this.visible
+    };
+  }
+  // The rule onUpdateSelectBaseCellQuestion applies to every cell: a select cell with no choices and
+  // no choicesByUrl of its own shows the matrix's. It is applied to the cells only, never to the
+  // template question, and copying them there would serialize them into the column.
+  private getMatrixChoicesForFilter(): Array<ItemValue> {
+    // Cast, not instanceof: QuestionSelectBase stays a type-only import here. A question of another
+    // type has no isChoicesUrlEmpty, so the test below refuses it.
+    const q = <QuestionSelectBase>this.templateQuestion;
+    if (!q || q.isChoicesUrlEmpty !== true || (Array.isArray(q.choices) && q.choices.length > 0)) return undefined;
+    const matrixChoices = !!this.colOwner ? this.colOwner.choices : undefined;
+    return Array.isArray(matrixChoices) && matrixChoices.length > 0 ? matrixChoices : undefined;
   }
   /**
    * Specifies whether to create an individual column for each choice option. Applies only to columns of `"checkbox"` or `"radiogroup"` [`cellType`](#cellType).
@@ -917,7 +958,7 @@ export class MatrixDropdownColumn extends Base
           json[prop] = this.jsonObj[prop];
         });
       }
-      new JsonObject().toObject(json, question);
+      new JsonObject().toObject(json, question, this.getLoadOptionsForCopy());
       question.isContentElement = this.templateQuestion.isContentElement;
       question.loadedChoicesFromServerCallback = () => {
         if (!this.isShowInMultipleColumns) return;

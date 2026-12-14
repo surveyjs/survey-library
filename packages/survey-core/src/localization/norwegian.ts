@@ -275,6 +275,8 @@ export var norwegianSurveyStrings = {
   modalCancelButtonText: "Avbryt",
   // "Apply"
   modalApplyButtonText: "Bruk",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Lukk",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Skriv for å søke ...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var norwegianSurveyStrings = {
   progressbar: "Fremdriftsindikator",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Side {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Tomt",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Ikke tomt",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Likeverdig",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Er ikke lik",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Inneholder",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Inneholder ikke",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Hvilken som helst av",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Ingen av",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Hele",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Større enn",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Mindre enn",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Større enn eller lik",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Mindre enn eller lik",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Alle filtre",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Alle filtre: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Filtre",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Søk",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Søk etter {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} eller {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, eller {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Vis mer",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Vis mindre",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Fjern alt",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Klar {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filterforhåndsinnstillinger",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Lagre som...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Lagre",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Legg til «{0}»...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filterforhåndsinnstillinger",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Vis {0} elementer",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Vis 1 element",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Vise resultater",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Ny filterforhåndsinnstilling",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Forhåndsinnstilt navn",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Felt som skal filtreres etter",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filteruttrykk",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Skriv inn et forhåndsinnstilt navn.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "En forhåndsinnstilling med dette navnet eksisterer allerede.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Velg minst ett felt å filtrere etter.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Velg minst én verdi for hvert valgt felt.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Skriv inn et uttrykk.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Uttrykket er ikke gyldig.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Bruk et uttrykk",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Velg felter",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Skriv inn et uttrykk her...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Rediger filterforhåndsinnstilling",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Slett",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Legg til Nytt...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Rediger valgt...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Uttrykk",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Edit...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Søk i filtre og forhåndsinnstillinger",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Ingenting funnet, prøv forskjellige nøkkelord",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Generer et filter med AI",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Rediger forhåndsinnstilling med AI",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Beskriv filteret du vil ha...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Generer filter",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Rediger",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Genererer...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Redigering...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI kunne ikke lage et filter. Prøv igjen.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AI kunne ikke lage et filter av denne beskrivelsen.",
   // "d" - a day placeholder symbol in a datetime input mask
   maskPlaceholderDay: "d",
   // "m" - a month placeholder symbol in a datetime input mask

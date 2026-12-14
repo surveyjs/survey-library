@@ -275,6 +275,8 @@ export var dutchSurveyStrings = {
   modalCancelButtonText: "Annuleren",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Toepassen",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Sluit",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Typ om te zoeken...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var dutchSurveyStrings = {
   progressbar: "Voortgangsbalk",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Pagina {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Leeg",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Niet leeg",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Gelijk",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Is niet gelijk aan",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Bevat",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Bevat niet",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Elk van",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Geen van",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Alles van",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Groter dan",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Minder dan",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Groter dan of gelijk aan",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Minder dan of gelijk aan",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Alle filters",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Alle filters: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Filters",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Zoeken",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Zoeken op {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} of {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, of {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Meer weergeven",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Minder weergeven",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Alles schoonmaken",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Clear {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filterpresets",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Opgeslagen als...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Opslaan",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Voeg \"{0}\" toe...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filterpresets",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Toon {0} items",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "1 item weergeven",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Resultaten tonen",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Nieuwe filterpreset",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Vooraf ingestelde naam",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Velden waarop gefilterd moet worden",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filterexpressie",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Voer een vooraf ingestelde naam in.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Er bestaat al een preset met deze naam.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Selecteer ten minste één veld om op te filteren.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Selecteer ten minste één waarde voor elk geselecteerd veld.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Voer een uitdrukking in.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "De uitdrukking is niet geldig.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Gebruik een expressie",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Selecteer velden",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Typ hier een uitdrukking...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Filter-instelling bewerken",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Verwijderen",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Voeg nieuw toe...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Geselecteerde bewerkingen...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Uiting",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Edit...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Zoeken in filters en presets",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Niets gevonden, probeer verschillende zoekwoorden",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Genereer een filter met AI",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Preset bewerken met AI",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Beschrijf het filter dat je wilt...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Filter genereren",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Edit",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Genereren...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Bewerken...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI kon geen filter maken. Probeer het opnieuw.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AI kon geen filter maken van deze beschrijving.",
   // "d" - a day placeholder symbol in a datetime input mask
   maskPlaceholderDay: "d",
   // "m" - a month placeholder symbol in a datetime input mask

@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { runnerRoot } from "../harness/node/build.ts";
 import { resultSchema } from "../manifest.ts";
+import { getFixture } from "../fixtures/index.ts";
 
 // 01 check 8 extended to the core entry points (02): run.ts and scenario-process.ts load in plain Node with nothing
 // on stderr, and write a result file of 00's format.
@@ -60,6 +61,41 @@ describe("the core runner", () => {
     expect(result.incomplete).toBeNull();
     expect(result.results[0].local).toBe(true);
     expect(result.results[0].info.warnings).toBeGreaterThan(0);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  test("PERF_STATE_DIR: one state file per scenario whose setup makes a survey, written after the counter run; none for load/model; a relative dir is the caller's", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "perf-state-"));
+    const stateDir = path.join(dir, "state");
+    const file = path.join(dir, "core.json");
+    const res = spawnSync(process.execPath, [path.join(runnerRoot, "perf", "core", "run.ts")], {
+      encoding: "utf8", cwd: dir,
+      env: Object.assign({}, process.env, { PERF_ONLY: "calculations/answer/first,calculations/load/model", PERF_RESULT_FILE: file, PERF_CORE_DIR: "",
+        PERF_STATE_DIR: "state" })
+    });
+    expect(res.stderr).toBe("");
+    expect(res.status).toBe(0);
+    const fixture = getFixture("calculations");
+    expect(fs.existsSync(path.join(stateDir, "calculations", "load", "model.json"))).toBe(false);
+    const state = JSON.parse(fs.readFileSync(path.join(stateDir, "calculations", "answer", "first.json"), "utf8"));
+    expect(Object.keys(state).sort()).toEqual(["calc", "data"]);
+    expect(state.data[fixture.meta.firstAnswer.name]).toEqual(fixture.meta.firstAnswer.value);
+    expect(Object.keys(state.calc).sort()).toEqual(fixture.json.calculatedValues.map((cv: any) => cv.name).sort());
+    // Local only: the result file does not mention it.
+    expect(fs.readFileSync(file, "utf8")).not.toMatch(/PERF_STATE_DIR|stateDir|"calc"/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  test("without PERF_STATE_DIR nothing but the result file is written, in the caller's dir or in the checkout", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "perf-state-"));
+    const file = path.join(dir, "core.json");
+    const env: any = Object.assign({}, process.env, { PERF_ONLY: "calculations/answer/first", PERF_RESULT_FILE: file, PERF_CORE_DIR: "" });
+    delete env.PERF_STATE_DIR;
+    const untracked = (): string => spawnSync("git", ["status", "--porcelain", "--untracked-files=all", "--ignored"], { cwd: runnerRoot, encoding: "utf8" }).stdout;
+    const before = untracked();
+    const res = spawnSync(process.execPath, [path.join(runnerRoot, "perf", "core", "run.ts")], { encoding: "utf8", env: env, cwd: dir });
+    expect(res.stderr).toBe("");
+    expect(res.status).toBe(0);
+    expect(fs.readdirSync(dir)).toEqual(["core.json"]);
+    expect(untracked()).toBe(before);
     fs.rmSync(dir, { recursive: true, force: true });
   });
   test("scenario-process.ts runs a records scenario on the runner's build, which has paging", () => {

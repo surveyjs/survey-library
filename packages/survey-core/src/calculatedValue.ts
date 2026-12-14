@@ -4,8 +4,9 @@ import { ISurvey, ISurveyVariables } from "./base-interfaces";
 import { Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { ExpressionRunner } from "./expressions/expressionRunner";
-import { FunctionFactory } from "./functionsfactory";
+import { canFunctionReadElements, isExpressionReadingElements } from "./functionsfactory";
 import { settings } from "./settings";
+import { ValueScope } from "./utils/scope";
 
 // "b" of "b", "b.x" and "b[0]"; a scan, not a split: it runs for every variable of every calculated value
 function getFirstPathSegment(name: string): string {
@@ -19,6 +20,10 @@ function getFirstPathSegment(name: string): string {
 export class CalculatedValue extends Base {
   private data: ISurveyVariables;
   private expressionIsRunning: boolean = false;
+  // Set while an async run waits for its function results
+  private isAsyncInFlight: boolean = false;
+  // The properties of a run requested while the async run was in flight: it runs instead of applying that run's result
+  private rerunProperties: HashTable<any>;
   private expressionRunner: ExpressionRunner;
   // The name and the result of the last completed run, whatever started it
   private lastRun: { name: string, value: any };
@@ -37,7 +42,7 @@ export class CalculatedValue extends Base {
   }
   protected override onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     super.onPropertyValueChanged(name, oldValue, newValue);
-    if (name === "expression") {
+    if (name === "expression" || name === "calculateOnComplete") {
       this.lastRun = undefined;
       this.rerunExpression();
     }
@@ -73,6 +78,31 @@ export class CalculatedValue extends Base {
    * Example: "({quantity} * {price}) * (100 - {discount}) / 100"
    */
   @property() expression: string;
+  // No conditions pass runs the value: the survey runs it once, at completion (runOnComplete)
+  public get calculateOnComplete(): boolean {
+    return this.getPropertyValue("calculateOnComplete");
+  }
+  public set calculateOnComplete(val: boolean) {
+    this.setPropertyValue("calculateOnComplete", val);
+  }
+  // Set while the survey's completion runs the value: the result goes there, silently
+  private writeOnComplete: (name: string, value: any) => void;
+  // For internal use: SurveyModel.doComplete calls it with all its calculated values
+  public static runOnComplete(allValues: Array<CalculatedValue>, properties: HashTable<any>, write: (name: string, value: any) => void): void {
+    const calculatedValues = allValues.filter(item => item.calculateOnComplete);
+    if (calculatedValues.length === 0) return;
+    const positionsByName = CalculatedValue.getPositionsByName(calculatedValues, true);
+    calculatedValues.forEach(item => {
+      item.resetCalculation();
+      item.lastRun = undefined;
+      item.writeOnComplete = write;
+    });
+    try {
+      calculatedValues.forEach(item => item.doCalculation(calculatedValues, properties, positionsByName));
+    } finally {
+      calculatedValues.forEach(item => item.writeOnComplete = undefined);
+    }
+  }
   public locCalculation() {
     this.expressionIsRunning = true;
   }
@@ -83,14 +113,42 @@ export class CalculatedValue extends Base {
   public resetCalculation() {
     this.isCalculated = false;
   }
-  public doCalculation(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>
-  ) {
+  private static runsScope = new ValueScope<Set<CalculatedValue>>();
+  // The values whose expression ran, not skipped, while func runs, in the order they ran. A nested
+  // call collects its own runs, and the outer call does not get them.
+  public static collectRuns(func: () => void): Set<CalculatedValue> {
+    const runs = new Set<CalculatedValue>();
+    CalculatedValue.runsScope.run(runs, func);
+    return runs;
+  }
+  // The positions of the values in the list by name. The survey builds it once per pass, so a value
+  // finds the ones it reads without a scan of the list. A pass leaves the values calculated on complete out;
+  // the completion takes them only
+  public static getPositionsByName(calculatedValues: Array<CalculatedValue>, onComplete: boolean = false): Map<string, Array<number>> {
+    const res = new Map<string, Array<number>>();
+    calculatedValues.forEach((item, i) => {
+      if (!!item.calculateOnComplete !== onComplete) return;
+      const positions = res.get(item.name);
+      if (!!positions) positions.push(i);
+      else res.set(item.name, [i]);
+    });
+    return res;
+  }
+  public doCalculation(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, positionsByName?: Map<string, Array<number>>) {
     if (this.isCalculated) return;
-    this.runExpressionCore(calculatedValues, properties, true);
+    this.runExpressionCore(calculatedValues, properties, true, positionsByName);
     this.isCalculated = true;
   }
   public runExpression(properties: HashTable<any>) {
     this.runExpressionCore(null, properties);
+  }
+  // The survey runs the calculated values before the element conditions of a pass. A function that reads
+  // element state (a matrix row's isVisible) gets the state those conditions change, and no changed key
+  // tells it, so SurveyModel runs such a value once more when a visibility changed (Bug#12284). It calls
+  // this for the values that ran in the pass only (collectRuns).
+  public runAfterVisibilityChanged(properties: HashTable<any>): void {
+    if (!this.canRunExpression || !this.ensureExpression() || !isExpressionReadingElements(this.expressionRunner)) return;
+    this.runExpression(properties);
   }
   public get value(): any {
     if (!this.data) return undefined;
@@ -98,7 +156,11 @@ export class CalculatedValue extends Base {
   }
   protected setValue(val: any) {
     if (!this.data) return;
-    this.data.setVariable(this.name, val);
+    if (!!this.writeOnComplete) {
+      this.writeOnComplete(this.name, val);
+    } else {
+      this.data.setVariable(this.name, val);
+    }
   }
   private get canRunExpression(): boolean {
     return (
@@ -106,22 +168,29 @@ export class CalculatedValue extends Base {
       !this.isLoadingFromJson &&
       !!this.expression &&
       !this.expressionIsRunning &&
-      !!this.name
+      !!this.name &&
+      (!this.calculateOnComplete || !!this.writeOnComplete)
     );
   }
+  // runExpressionCore decides whether the value runs now, later, or not at all
   private rerunExpression() {
-    if (!this.canRunExpression) return;
     this.runExpression({ survey: this.getSurvey() });
   }
   protected override onDependencyValueChanged(obj: Base, propertyName: string): void {
     this.rerunExpression();
   }
-  private runExpressionCore(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, canSkip?: boolean) {
+  private runExpressionCore(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, canSkip?: boolean, positionsByName?: Map<string, Array<number>>) {
+    if (this.isAsyncInFlight) {
+      if (this.isAsyncRunStale(this.expressionRunner, () => !!canSkip && this.canSkipCalculation())) {
+        this.rerunProperties = properties;
+      }
+      return;
+    }
     if (!this.canRunExpression || !this.ensureExpression()) return;
     this.locCalculation();
     try {
       if (!!calculatedValues) {
-        this.runDependentExpressions(calculatedValues, properties);
+        this.runDependentExpressions(calculatedValues, properties, positionsByName);
       }
       // Decided after the dependents ran: a calculated value this one uses and that changed in
       // this pass is in the survey's changed keys by now
@@ -129,11 +198,13 @@ export class CalculatedValue extends Base {
         this.unlocCalculation();
         return;
       }
+      CalculatedValue.runsScope.value?.add(this);
       this.expressionRunner.runContext(this.getValueGetterContext(), this.getPropertiesCopy(properties, "expression"));
     } catch(e) {
       this.unlocCalculation();
       throw e;
     }
+    this.isAsyncInFlight = this.expressionIsRunning;
   }
   // A run in the survey's conditions pass is skipped, the way a strict-dependency visibleIf is,
   // when no variable the expression uses changed. The value's own state must also be what the
@@ -141,13 +212,12 @@ export class CalculatedValue extends Base {
   private canSkipCalculation(): boolean {
     if (!settings.calculatedValueTrackDependencies || !this.lastRun) return false;
     if (this.lastRun.name !== this.name) return false;
-    if (!Helpers.isTwoValueEquals(this.lastRun.value, this.value, false, true, false)) return false;
-    const survey: any = this.getSurvey();
-    const keys = !!survey && typeof survey.getValueChangedKeys === "function" ? survey.getValueChangedKeys() : undefined;
+    if (!Helpers.checkIfValuesEqual(this.lastRun.value, this.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) return false;
     // A calculated value reads a path under a cleared value ({m.row1} once m is cleared) again
-    return this.canSkipExpressionByKeys(this.expressionRunner, keys, undefined, true);
+    return this.canSkipExpressionByKeys(this.expressionRunner, this.getValueChangedKeys(), undefined, true);
   }
-  private runDependentExpressions(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>) {
+  // The values this one reads run first, in the order of the list
+  private runDependentExpressions(calculatedValues: Array<CalculatedValue>, properties: HashTable<any>, positionsByName?: Map<string, Array<number>>) {
     var variables = this.expressionRunner.getVariables();
     if (!variables) return;
     // The runner keeps its variables array until the expression changes, then returns a new one.
@@ -158,10 +228,18 @@ export class CalculatedValue extends Base {
       this.dependentNamesSource = variables;
       this.dependentNamesLength = variables.length;
     }
-    for (var i = 0; i < calculatedValues.length; i++) {
-      var calcItem = calculatedValues[i];
-      if (calcItem === this || !this.dependentNames.has(calcItem.name)) continue;
-      calcItem.doCalculation(calculatedValues, properties);
+    let positions: Array<number>;
+    if (!!positionsByName) {
+      positions = [];
+      this.dependentNames.forEach(name => positions.push(...(positionsByName.get(name) || [])));
+      positions.sort((a, b) => a - b);
+    }
+    const count = !!positions ? positions.length : calculatedValues.length;
+    for (let i = 0; i < count; i++) {
+      const item = calculatedValues[!!positions ? positions[i] : i];
+      // The name is checked again: a handler may change the list or a name during the pass
+      if (!item || item === this || !this.dependentNames.has(item.name)) continue;
+      item.doCalculation(calculatedValues, properties, positionsByName);
     }
   }
   // At load, SurveyModel runs the calculated values once and then repeats only these, in their order,
@@ -171,10 +249,11 @@ export class CalculatedValue extends Base {
   // others. "A reads B": the first segment of a variable of A is the name of B, in any letter case.
   // Returns undefined when an expression calls a function whose result may depend on element state
   // (resultDependsOn is "elements" or not set): such a load runs its whole passes as before.
-  public static getRepeatedAtLoad(calculatedValues: Array<CalculatedValue>): Array<CalculatedValue> {
+  // The values calculated on complete are left out: no pass runs them.
+  public static getRepeatedAtLoad(allValues: Array<CalculatedValue>): Array<CalculatedValue> {
+    const calculatedValues = allValues.filter(item => !item.calculateOnComplete);
     const count = calculatedValues.length;
     const variables = new Array<Array<string>>(count);
-    let safeFunctions: Map<string, boolean>;
     for (let i = 0; i < count; i++) {
       const item = calculatedValues[i];
       variables[i] = [];
@@ -183,14 +262,8 @@ export class CalculatedValue extends Base {
       if (!item.expressionRunner.hasFunction()) continue;
       const functionNames = item.expressionRunner.getFunctionNames();
       if (!functionNames) return undefined;
-      if (!safeFunctions) {
-        safeFunctions = new Map<string, boolean>();
-        FunctionFactory.Instance.getRegistrations().forEach(reg => {
-          safeFunctions.set(reg.name, reg.resultDependsOn === "parameters" || reg.resultDependsOn === "survey");
-        });
-      }
       for (let j = 0; j < functionNames.length; j++) {
-        if (!safeFunctions.get(functionNames[j])) return undefined;
+        if (canFunctionReadElements(functionNames[j])) return undefined;
       }
     }
     const indexesByName = new Map<string, Array<number>>();
@@ -292,8 +365,18 @@ export class CalculatedValue extends Base {
     } else {
       this.expressionRunner = this.createExpressionRunner(expression);
       this.expressionRunner.onRunComplete = newValue => {
+        const rerunProperties = this.rerunProperties;
+        this.rerunProperties = undefined;
+        this.isAsyncInFlight = false;
+        if (rerunProperties) {
+          // The result is computed from the old values: the cache of an async function keeps it,
+          // the variable does not get it
+          this.unlocCalculation();
+          this.runExpression(rerunProperties);
+          return;
+        }
         try {
-          if (!Helpers.isTwoValueEquals(newValue, this.value, false, true, false)) {
+          if (!Helpers.checkIfValuesEqual(newValue, this.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) {
             this.setValue(newValue);
           }
           this.lastRun = { name: this.name, value: newValue };
@@ -312,6 +395,7 @@ Serializer.addClass(
     { name: "!name", isUnique: true },
     "expression:expression",
     "includeIntoResult:boolean",
+    { name: "calculateOnComplete:boolean", dependsOn: "includeIntoResult" },
   ],
   function() {
     return new CalculatedValue();

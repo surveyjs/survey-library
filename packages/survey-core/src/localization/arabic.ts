@@ -275,6 +275,8 @@ export var arabicSurveyStrings = {
   modalCancelButtonText: "إلغاء الأمر",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "طبق",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "إغلاق",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "اكتب للبحث...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var arabicSurveyStrings = {
   progressbar: "شريط التقدم",
   // [Auto-translated] "Page {0}"
   progressbarPage: "صفحة {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "فارغ",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "ليس فارغا",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "يساوي",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "لا يساوي",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "يحتوي على",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "لا يحتوي على",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "أي من",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "لا أحد من",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "كل",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "أكبر من",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "أقل من",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "أكبر من أو يساوي",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "أقل من أو يساوي",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "جميع الفلاتر",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "جميع الفلاتر: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "الفلاتر",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "بحث",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "البحث حسب {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} أو {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}، أو {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "عرض المزيد",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "عرض أقل",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "مسح الكل",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "مسح {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "إعدادات الفلتر المسبقة",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "باستثناء ك...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "حفظ",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "أضف \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "إعدادات الفلتر المسبقة",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "عرض عناصر {0}",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "عرض عنصر واحد",
+  // [Auto-translated] "Show results"
+  filterShowResults: "عرض النتائج",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "إعداد فلتر مسبق جديد",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "اسم الإعداد المسبق",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "الحقول التي يجب تصفيتها",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "تعبير المرشح",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "أدخل اسم الإعداد المسبق.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "يوجد إعداد مسبق بهذا الاسم بالفعل.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "اختر حقلا واحدا على الأقل للتصفية به.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "اختر قيمة واحدة على الأقل لكل حقل محدد.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "أدخل تعبيرا.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "التعبير غير صالح.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "استخدم تعبيرا",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "اختر الحقول",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "اكتب تعبيرا هنا...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "تحرير إعداد الفلتر المسبق",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "حذف",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "أضف جديد...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "تعديل تم تحديده...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "تعبير {0}",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "تعديل...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "البحث في الفلاتر والإعدادات المسبقة",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "لم يتم العثور على شيء، جرب كلمات مفتاحية مختلفة",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "إنشاء فلتر باستخدام الذكاء الاصطناعي",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "تحرير الإعداد المسبق باستخدام الذكاء الاصطناعي",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "صف الفلتر الذي تريده...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "إنشاء فلتر",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "تعديل",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "يولد...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "جار التحرير...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "لم يتمكن الذكاء الاصطناعي من صنع فلتر. حاول مرة أخرى.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "لم يستطع الذكاء الاصطناعي عمل فلتر لهذا الوصف.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "للاختيار",
   // [Auto-translated] "to toggle"

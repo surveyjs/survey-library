@@ -7,15 +7,9 @@ import { LocalizableString } from "./localizablestring";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import type { PanelModel } from "./panel";
 import type { QuestionPanelDynamicModel } from "./question_paneldynamic";
+import { addRecordGetter } from "./question_records";
 
-interface IPanelDynamicTabbedMenuItem extends IAction {
-  panelId: string;
-}
 export class PanelDynamicTabbedMenuItem extends Action {
-  public panelId: string;
-  constructor(innerItem: IPanelDynamicTabbedMenuItem) {
-    super(innerItem);
-  }
 }
 
 // What the actions read from the dynamic panel besides its public members.
@@ -36,7 +30,7 @@ export interface IPanelDynamicActionsOwner {
    Their visibility is not computed (ComputedUpdater): its dependencies are collected on the first run
    only, and reading the panels builds them. */
 const footerPropertyNames = ["newPanelPosition", "displayMode", "showProgressBar", "allowAddPanel", "panelCountExpression",
-  "maxPanelCount", "isReadOnly", "_isMobile"];
+  "maxPanelCount", "isReadOnly", "_isMobile", "isDataLoading", "isDataSourceAssigned"];
 
 /* The actions of a dynamic panel: the footer toolbar (Previous, Next, Add, the progress text), the
    tabbed menu and each panel's remove button. Every action it creates is disposed by it: a remove
@@ -85,6 +79,7 @@ export class PanelDynamicActions {
     const prevTextBtn = new Action({
       id: "sv-pd-prev-btn",
       locTitle: question.locPrevPanelText,
+      enabled: <any>new ComputedUpdater(() => !question.isDataLoading),
       action: () => {
         question.goToPrevPanel();
       }
@@ -92,6 +87,7 @@ export class PanelDynamicActions {
     const nextTextBtn = new Action({
       id: "sv-pd-next-btn",
       locTitle: question.locNextPanelText,
+      enabled: <any>new ComputedUpdater(() => !question.isDataLoading),
       action: () => {
         question.goToNextPanel();
       }
@@ -103,7 +99,12 @@ export class PanelDynamicActions {
     });
     const addBtn = new Action({
       id: "sv-pd-add-btn",
-      enabled: <any>new ComputedUpdater(() => question.enableAddPanel !== false),
+      // Both inputs are read before they are combined: a ComputedUpdater collects its dependencies on its first run only.
+      enabled: <any>new ComputedUpdater(() => {
+        const isEnabled = question.enableAddPanel !== false;
+        const isLoading = question.isDataLoading;
+        return isEnabled && !isLoading;
+      }),
       action: () => {
         question.addPanelUI();
       },
@@ -118,9 +119,11 @@ export class PanelDynamicActions {
       prevTextBtn.visible = showNavigation && question.currentIndex > 0;
       nextTextBtn.visible = showNavigation && this.owner.canGoToNextRecord;
       nextTextBtn.needSpace = isMobile && nextTextBtn.visible && prevTextBtn.visible;
+      const showNoEntriesPlaceholder = question.getShowNoEntriesPlaceholder();
       addBtn.visible = question.canAddPanel;
       addBtn.needSpace = question.isMobile && !nextTextBtn.visible && prevTextBtn.visible;
-      progressText.visible = !question.isRenderModeList && !isMobile && !question.getShowNoEntriesPlaceholder();
+      addBtn.ariaDescribedBy = showNoEntriesPlaceholder ? question.noEntriesTextId : undefined;
+      progressText.visible = !question.isRenderModeList && !isMobile && !showNoEntriesPlaceholder;
       progressText.needSpace = !question.isMobile;
     };
     this.updateFooterActionsCallback();
@@ -185,10 +188,6 @@ export class PanelDynamicActions {
     const canRemove = question.canRemovePanel;
     return (side !== undefined ? question.removePanelButtonLocation === side : true) && canRemove;
   }
-  // The menu once it is created; the question asks for it in tab mode only.
-  public get createdTabbedMenu(): AdaptiveActionContainer<PanelDynamicTabbedMenuItem> {
-    return this.tabbedMenuValue;
-  }
   public get tabbedMenu(): AdaptiveActionContainer<PanelDynamicTabbedMenuItem> {
     if (!this.tabbedMenuValue) {
       Base.runUntracked(() => {
@@ -233,11 +232,11 @@ export class PanelDynamicActions {
         str = question.locTabTitlePlaceholder.renderedHtml;
       }
       if (!question.survey) return str;
-      const options = {
+      const options = addRecordGetter({
         title: str,
         panel: panel,
         visiblePanelIndex: this.owner.getPanelVisibleIndex(panel)
-      };
+      }, panel);
       question.dynamicPanelCallbacks.dynamicPanelGetTabTitle(question, options);
       return options.title;
     };
@@ -246,8 +245,8 @@ export class PanelDynamicActions {
     const isActive = (): boolean => question.getPropertyValue("currentPanelId") === panelId;
     const newItem = new PanelDynamicTabbedMenuItem({
       id: `${question.id}_tab_${panelId}`,
-      panelId: panelId,
       active: <any>new ComputedUpdater<boolean>(isActive),
+      enabled: <any>new ComputedUpdater<boolean>(() => !question.isDataLoading),
       locTitle: locTitle,
       disableHide: <any>new ComputedUpdater<boolean>(isActive),
       action: () => {

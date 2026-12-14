@@ -1,5 +1,5 @@
 import { ILintRule, LintContext } from "../rule";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { didYouMean } from "../message-utils";
 import { SurveyLintFixReasons, SurveyLintReasons } from "../reasons";
 import { setFix } from "../fix-utils";
@@ -29,7 +29,7 @@ export const elementUnknownTypeRule: ILintRule = {
         });
         return;
       }
-      const suggestion = closestMatch(record.type, candidates);
+      const suggestion = ExpressionNameFixer.getClosestNames(record.type, candidates, 1)[0];
       ctx.report({
         message: label + " has an unknown type \"" + record.type + "\"." +
           didYouMean(suggestion, "If it is a custom component, pass its definition via" +

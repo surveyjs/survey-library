@@ -3,7 +3,7 @@
 // rest of the module.
 import { createInterview, InterviewErrorCodes } from "survey-core/interview";
 import type { IInterview } from "survey-core/interview";
-import { ArrayDynamicDataSource, ComponentCollection, SurveyModel, settings } from "survey-core";
+import { ArrayDataSource, ComponentCollection, SurveyModel, settings } from "survey-core";
 
 import { afterEach, describe, expect, test } from "vitest";
 
@@ -798,7 +798,7 @@ describe("interview nested inputs (issue #11818)", () => {
       { type: "matrixdynamic", name: "items", rowCount: 0, columns: [{ name: "sku", cellType: "text" }] },
       { type: "text", name: "note" },
     ] });
-    const source = ArrayDynamicDataSource.fromArray([{ sku: "A-1" }]);
+    const source = ArrayDataSource.fromArray([{ sku: "A-1" }]);
     (<any>survey.getQuestionByName("items")).dataSource = source;
     const iv = await createInterview(survey);
     expect(iv.current().name).toBe("note");
@@ -816,7 +816,7 @@ describe("interview nested inputs (issue #11818)", () => {
       { type: "text", name: "name", title: "Name" },
       { type: "matrixdynamic", name: "items", rowCount: 0, columns: [{ name: "sku", cellType: "text" }] },
     ] }));
-    const source = ArrayDynamicDataSource.fromArray([{ sku: "A-1" }]);
+    const source = ArrayDataSource.fromArray([{ sku: "A-1" }]);
     (<any>survey.getQuestionByName("medications")).panels[0].getQuestionByName("items").dataSource = source;
     const iv = await createInterview(survey);
     expect(iv.current().name).toBe("medications[0].name");

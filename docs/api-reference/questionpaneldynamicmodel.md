@@ -126,6 +126,44 @@ When `displayMode` is `"list"` or Dynamic Panel is empty (`panelCount` is 0), th
 
 **Related APIs:** [`currentIndex`](#currentIndex), [`panels`](#panels), [`panelCount`](#panelCount), [`displayMode`](#displayMode)
 
+### `dataSource`
+
+**Type**: `IDataSource`
+
+Specifies the data source that supplies records for this Dynamic Panel.
+
+Each record provides the values for one panel created from the template. The question sends edits, panel additions, and panel deletions to the source when it supports those operations. The records stay in your database and are not included in [`survey.data`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#data).
+
+Assign `dataSource` in JavaScript code using dot notation. The following code connects a Dynamic Panel named `orders` to an API that returns `{ items, total }`. The API accepts a zero-based `offset` and an optional `limit`. When `limit` is omitted, it returns all remaining orders.
+
+```js
+const orders = survey.getQuestionByName("orders");
+
+orders.pageSize = 25;
+orders.dataSource = {
+  capabilities: { paging: true },
+
+  async read({ skip, take }) {
+    const params = new URLSearchParams({ offset: String(skip) });
+    if (take > 0) {
+      params.set("limit", String(take));
+    }
+
+    const response = await fetch(`/api/orders?${params}`);
+    if (!response.ok) {
+      throw new Error(`Could not load orders (${response.status}).`);
+    }
+
+    const { items, total } = await response.json();
+    return { records: items, total };
+  }
+};
+```
+
+[`IDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idatasource (linkStyle))
+
+Available since: v3.3.1
+
 ### `defaultPanelValue`
 
 **Type**: `any`
@@ -136,7 +174,7 @@ If it is not empty, then this value is set to every new panel, including panels 
 
 ### `displayMode`
 
-**Type**: `"tab" | "list" | "carousel"`
+**Type**: `"list" | "carousel" | "tab"`
 
 Specifies how to display panels.
 
@@ -198,7 +236,7 @@ Indicates whether the Previous button is visible.
 
 An error message displayed when users enter a duplicate value into a question that accepts only unique values (`isUnique` is set to `true` or `keyName` is specified).
 
-A default value for this property is taken from a [localization dictionary](https://github.com/surveyjs/survey-library/tree/01bd8abd0c574719956d4d579d48c8010cd389d4/packages/survey-core/src/localization). Refer to the following help topic for more information: [Localization & Globalization](https://surveyjs.io/form-library/documentation/localization).
+A default value for this property is taken from a [localization dictionary](https://github.com/surveyjs/survey-library/tree/334c618b4e6110249351a2a8cb9337e6269d1bd3/packages/survey-core/src/localization). Refer to the following help topic for more information: [Localization & Globalization](https://surveyjs.io/form-library/documentation/localization).
 
 **Related APIs:** [`keyName`](#keyName)
 
@@ -320,7 +358,7 @@ Available since: v2.0.0
 
 ### `progressBarLocation`
 
-**Type**: `"top" | "bottom" | "topBottom"`
+**Type**: `"bottom" | "top" | "topBottom"`
 
 Specifies the alignment of the [progress bar](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model#showProgressBar) relative to the currently displayed panel. Applies only if [`displayMode`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model#displayMode) is `"carousel"`.
 
@@ -401,7 +439,7 @@ Possible values:
 
 A placeholder for tab titles that applies when the [`templateTabTitle`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model#templateTabTitle) expression doesn't produce a meaningful value.
 
-Default value: `"New Panel"` (taken from a [localization dictionary](https://github.com/surveyjs/survey-library/tree/01bd8abd0c574719956d4d579d48c8010cd389d4/packages/survey-core/src/localization))
+Default value: `"New Panel"` (taken from a [localization dictionary](https://github.com/surveyjs/survey-library/tree/334c618b4e6110249351a2a8cb9337e6269d1bd3/packages/survey-core/src/localization))
 
 ### `template`
 
@@ -498,6 +536,20 @@ The template can contain the following placeholders:
 [View Demo](https://surveyjs.io/form-library/examples/breakable-loop/ (linkStyle))
 
 **Related APIs:** [`template`](#template), [`templateDescription`](#templateDescription), [`templateElements`](#templateElements), [`panels`](#panels), [`panelCount`](#panelCount)
+
+### `templateTitlePlaceholder`
+
+**Type**: `string`
+
+A placeholder for panel titles. Applies when [`displayMode`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model#displayMode) is `"list"`, panels can be collapsed, and the [`templateTitle`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model#templateTitle) expression doesn't produce a meaningful value.
+
+The property value can contain the same placeholders as `templateTitle`, including `{panelIndex}`.
+
+Default value: `"Panel {panelIndex}"` (taken from a [localization dictionary](https://github.com/surveyjs/survey-library/tree/334c618b4e6110249351a2a8cb9337e6269d1bd3/packages/survey-core/src/localization))
+
+Available since: v3.2.5
+
+**Related APIs:** [`templateTitle`](#templateTitle), [`panelsState`](#panelsState)
 
 ### `templateVisibleIf`
 

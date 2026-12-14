@@ -86,7 +86,7 @@ export var russianSurveyStrings = {
   // [Auto-translated] "Panel {panelIndex}"
   panelDynamicTabTextFormat: "Панель {panelIndex}",
   // "Answered {0}/{1} questions"
-  questionsProgressText: "Oтвечено на {0}/{1} вопросов",
+  questionsProgressText: "Отвечено на {0}/{1} вопросов",
   // [Auto-translated] "Question {0} of {1}"
   questionPositionProgressText: "Вопрос {0} {1}",
   // "The survey doesn't contain any visible elements."
@@ -275,6 +275,8 @@ export var russianSurveyStrings = {
   modalCancelButtonText: "Отменить",
   // "Apply"
   modalApplyButtonText: "Применять",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Закрыть",
   // "Type to search..."
   filterStringPlaceholder: "Введите для поиска...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var russianSurveyStrings = {
   progressbar: "Индикатор выполнения",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Страница {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Пусто",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Не пусто",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Равны",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Не равно",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Содержит",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Не содержит",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Любой из",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Ни один из",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Все",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Больше, чем",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Меньше",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Больше или равно",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Меньше или равно",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Все фильтры",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Все фильтры: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Фильтры",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Поиск",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Поиск по {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} или {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, или {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Показать больше",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Показать меньше",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Очистить всё",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Очистить {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Предустановки фильтров",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Сохранить как...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Сохранить",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Добавьте «{0}»...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Предустановки фильтров",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Показать {0} элементы",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Показать 1 товар",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Показать результаты",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Новый пресет фильтра",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Имя пресета",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Поля для фильтрации",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Выражение фильтра",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Введите имя предустановки.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Пресет с таким именем уже существует.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Выберите хотя бы одно поле для фильтрации.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Выберите хотя бы одно значение для каждого выбранного поля.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Вводите выражение.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Это выражение недействительно.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Использовать выражение",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Выберите поля",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Введите здесь выражение...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Редактировать пресет фильтра",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Удалить",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Добавить новое...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Редактирование выбрано...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Выражение",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Редактирование...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Поиск по фильтрам и пресетам",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Ничего не нашли, попробуй разные ключевые слова",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Генерируйте фильтр с помощью искусственного интеллекта",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Редактирование пресета с помощью ИИ",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Опишите фильтр, который вы хотите...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Создать фильтр",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Редактировать",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Генерирую...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Монтаж...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "ИИ не смог создать фильтр. Попробуй ещё раз.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "ИИ не смог создать фильтр для этого описания.",
   // "d" - a day placeholder symbol in a datetime input mask
   maskPlaceholderDay: "д",
   // "m" - a month placeholder symbol in a datetime input mask

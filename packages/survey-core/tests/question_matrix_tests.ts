@@ -4,6 +4,7 @@ import { SurveyModel } from "../src/survey";
 import { Serializer } from "../src/jsonobject";
 import { ItemValue } from "../src/itemvalue";
 import { ExpressionRunner } from "../src/expressions/expressionRunner";
+import { QuestionMatrixDropdownModel } from "../src/question_matrixdropdown";
 
 import { describe, test, expect, vi } from "vitest";
 describe("Survey_QuestionMatrix", () => {
@@ -94,6 +95,23 @@ describe("Survey_QuestionMatrix", () => {
     question.visibleRows[0].value = "col1";
     expect(question.visibleRows[0].rowClasses, "first row value is set").toBe("row");
     expect(question.visibleRows[1].rowClasses, "Error for the second row").toBe("row row_error");
+  });
+  test("matrix rows are marked as alternate only when alternateRows is on", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrix", name: "q1", columns: ["col1", "col2"], rows: ["row1", "row2", "row3"] },
+      ],
+    });
+    const question = <QuestionMatrixModel>survey.getQuestionByName("q1");
+    const alternateRows = () => question.visibleRows.map(row => row.rowClasses.indexOf("sd-table__row--alternate") > -1);
+    expect(alternateRows(), "no stripes by default").toEqual([false, false, false]);
+    question.alternateRows = true;
+    expect(alternateRows(), "every other visible row").toEqual([true, false, true]);
+    question.rowsVisibleIf = "{item} != 'row1'";
+    expect(question.visibleRows.length, "the first row is hidden").toBe(2);
+    expect(alternateRows(), "a hidden row does not shift the stripes").toEqual([true, false]);
+    survey.setIsMobile(true);
+    expect(alternateRows(), "no stripes in the list layout").toEqual([false, false]);
   });
   test("matrix row, rowClasses property, eachRowUnique", () => {
     const survey = new SurveyModel({
@@ -1231,5 +1249,176 @@ describe("Matrix row conditions run only when a variable they use changed", () =
     expect(visibleRowNames(m), "y = 1 changes nothing").toEqual(["r1", "r2"]);
     m.value = { r1: "c2" };
     expect(visibleRowNames(m), "r1 = c2").toEqual(["r1"]);
+  });
+});
+describe("a random row order keeps rows in JSON order", () => {
+  const jsonRows = ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"];
+  // A matrixdropdown column needs a name of its own when the question has no survey.
+  const randomJson = (type: string, name: string): any => ({ type: type, name: name, columns: type === "matrix" ? ["c1", "c2"] : [{ name: "c1" }, { name: "c2" }], rows: [].concat(jsonRows), rowOrder: "random" });
+  const rowValues = (q: QuestionMatrixModel | QuestionMatrixDropdownModel): Array<any> => q.rows.map((item: ItemValue) => item.value);
+  const matrixRowNames = (q: QuestionMatrixModel): Array<any> => q.visibleRows.map(row => row.name);
+  const dropdownRowNames = (q: QuestionMatrixDropdownModel): Array<any> => q.visibleRows.map(row => row.rowName);
+  // The same rows as order, in another order.
+  const expectReordered = (names: Array<any>, order: Array<any>, message: string): void => {
+    expect([].concat(names).sort(), message + ": the same rows").toEqual([].concat(order).sort());
+    expect(names, message + ": another order").not.toEqual(order);
+  };
+  const loadDetached = (type: string, name: string): any => {
+    const q = Serializer.createClass(type);
+    q.fromJSON(randomJson(type, name));
+    return q;
+  };
+
+  test("Bug#12491: a detached matrix loaded from JSON keeps rows, its visible rows are shuffled", () => {
+    const q = <QuestionMatrixModel>loadDetached("matrix", "q1");
+    expect(q.toJSON().rows, "#1: toJSON").toEqual(jsonRows);
+    expect(rowValues(q), "#2: rows").toEqual(jsonRows);
+    expectReordered(matrixRowNames(q), jsonRows, "#3: visibleRows");
+  });
+  test("Bug#12491: a detached matrixdropdown loaded from JSON keeps rows, its visible rows are shuffled", () => {
+    const q = <QuestionMatrixDropdownModel>loadDetached("matrixdropdown", "q2");
+    expect(q.toJSON().rows, "#1: toJSON").toEqual(jsonRows);
+    expect(rowValues(q), "#2: rows").toEqual(jsonRows);
+    expectReordered(dropdownRowNames(q), jsonRows, "#3: visibleRows");
+  });
+  test("Bug#12491: survey.toJSON() of a running survey keeps the rows, the seeded order is unchanged", () => {
+    // The seed chains through the page: "p1" as in randomSeed_test.ts "matrix".
+    const survey = new SurveyModel({ pages: [{ name: "p1", elements: [randomJson("matrix", "q1"), randomJson("matrixdropdown", "q2")] }] });
+    const q1 = <QuestionMatrixModel>survey.getQuestionByName("q1");
+    const q2 = <QuestionMatrixDropdownModel>survey.getQuestionByName("q2");
+    expectReordered(matrixRowNames(q1), jsonRows, "#1: matrix visibleRows");
+    expectReordered(dropdownRowNames(q2), jsonRows, "#2: matrixdropdown visibleRows");
+    const json = survey.toJSON();
+    expect(json.pages[0].elements[0].rows, "#3: matrix rows in survey JSON").toEqual(jsonRows);
+    expect(json.pages[0].elements[1].rows, "#4: matrixdropdown rows in survey JSON").toEqual(jsonRows);
+    survey.randomSeed = 12345;
+    expect(matrixRowNames(q1), "#5: the order pinned for seed 12345").toEqual(["r8", "r4", "r2", "r5", "r7", "r1", "r6", "r9", "r3"]);
+    expect(rowValues(q1), "#6: rows").toEqual(jsonRows);
+  });
+  test("Bug#12491: a changed survey.randomSeed reorders visibleRows, not rows", () => {
+    const survey = new SurveyModel({ elements: [randomJson("matrix", "q1"), randomJson("matrixdropdown", "q2")] });
+    const q1 = <QuestionMatrixModel>survey.getQuestionByName("q1");
+    const q2 = <QuestionMatrixDropdownModel>survey.getQuestionByName("q2");
+    survey.randomSeed = 12345;
+    const matrixOrder = matrixRowNames(q1);
+    const dropdownOrder = dropdownRowNames(q2);
+    survey.randomSeed = 123456;
+    expect(rowValues(q1), "#1: matrix rows").toEqual(jsonRows);
+    expect(rowValues(q2), "#2: matrixdropdown rows").toEqual(jsonRows);
+    expectReordered(matrixRowNames(q1), matrixOrder, "#3: matrix visibleRows");
+    expectReordered(dropdownRowNames(q2), dropdownOrder, "#4: matrixdropdown visibleRows");
+    survey.randomSeed = 12345;
+    expect(matrixRowNames(q1), "#5: the first seed gives the first order back").toEqual(matrixOrder);
+    expect(dropdownRowNames(q2), "#6").toEqual(dropdownOrder);
+  });
+  test("Bug#12491: detached random-order matrices added to a design-mode survey show rows in JSON order", () => {
+    const q1 = <QuestionMatrixModel>loadDetached("matrix", "q1");
+    const q2 = <QuestionMatrixDropdownModel>loadDetached("matrixdropdown", "q2");
+    expectReordered(matrixRowNames(q1), jsonRows, "#1: shuffled while detached");
+    expectReordered(dropdownRowNames(q2), jsonRows, "#2: shuffled while detached");
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    const page = survey.addNewPage("p1");
+    page.addElement(q1);
+    page.addElement(q2);
+    expect(rowValues(q1), "#3: matrix rows").toEqual(jsonRows);
+    expect(rowValues(q2), "#4: matrixdropdown rows").toEqual(jsonRows);
+    expect(matrixRowNames(q1), "#5: matrix visibleRows").toEqual(jsonRows);
+    expect(dropdownRowNames(q2), "#6: matrixdropdown visibleRows").toEqual(jsonRows);
+    const json = survey.toJSON();
+    expect(json.pages[0].elements[0].rows, "#7").toEqual(jsonRows);
+    expect(json.pages[0].elements[1].rows, "#8").toEqual(jsonRows);
+  });
+  test("Bug#12491: a detached random-order matrix added to a running survey gets the survey's seeded order", () => {
+    const q1 = <QuestionMatrixModel>loadDetached("matrix", "q1");
+    const detachedOrder = matrixRowNames(q1);
+    const survey = new SurveyModel();
+    survey.randomSeed = 12345;
+    survey.addNewPage("p1").addElement(q1);
+    expect(matrixRowNames(q1), "#1: the order pinned for seed 12345").toEqual(["r8", "r4", "r2", "r5", "r7", "r1", "r6", "r9", "r3"]);
+    expect(detachedOrder, "#2: the detached order was another one").not.toEqual(matrixRowNames(q1));
+  });
+  test("Bug#12491: rows assigned to a random-order matrix in a running survey keep the assigned order", () => {
+    const survey = new SurveyModel({ elements: [randomJson("matrix", "q1")] });
+    const q1 = <QuestionMatrixModel>survey.getQuestionByName("q1");
+    const assigned = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
+    q1.rows = assigned;
+    expect(rowValues(q1), "#1: rows").toEqual(assigned);
+    expect(survey.toJSON().pages[0].elements[0].rows, "#2: toJSON").toEqual(assigned);
+    expectReordered(matrixRowNames(q1), assigned, "#3: visibleRows");
+  });
+  test("Bug#12491: switching the survey to design mode shows the visible rows in JSON order", () => {
+    const survey = new SurveyModel({ elements: [randomJson("matrix", "q1"), randomJson("matrixdropdown", "q2")] });
+    const q1 = <QuestionMatrixModel>survey.getQuestionByName("q1");
+    const q2 = <QuestionMatrixDropdownModel>survey.getQuestionByName("q2");
+    expectReordered(matrixRowNames(q1), jsonRows, "#1");
+    expectReordered(dropdownRowNames(q2), jsonRows, "#2");
+    survey.setDesignMode(true);
+    expect(matrixRowNames(q1), "#3: matrix in design mode").toEqual(jsonRows);
+    expect(dropdownRowNames(q2), "#4: matrixdropdown in design mode").toEqual(jsonRows);
+    survey.setDesignMode(false);
+    expectReordered(matrixRowNames(q1), jsonRows, "#5: matrix shuffled again");
+    expectReordered(dropdownRowNames(q2), jsonRows, "#6: matrixdropdown shuffled again");
+  });
+  test("Bug#12491: rowOrder set back to initial shows the visible rows in JSON order", () => {
+    const survey = new SurveyModel({ elements: [randomJson("matrix", "q1"), randomJson("matrixdropdown", "q2")] });
+    const q1 = <QuestionMatrixModel>survey.getQuestionByName("q1");
+    const q2 = <QuestionMatrixDropdownModel>survey.getQuestionByName("q2");
+    expectReordered(matrixRowNames(q1), jsonRows, "#1");
+    expectReordered(dropdownRowNames(q2), jsonRows, "#2");
+    q1.rowOrder = "initial";
+    q2.rowOrder = "initial";
+    expect(matrixRowNames(q1), "#3: matrix").toEqual(jsonRows);
+    expect(dropdownRowNames(q2), "#4: matrixdropdown").toEqual(jsonRows);
+    q1.rowOrder = "random";
+    q2.rowOrder = "random";
+    expectReordered(matrixRowNames(q1), jsonRows, "#5: matrix shuffled again");
+    expectReordered(dropdownRowNames(q2), jsonRows, "#6: matrixdropdown shuffled again");
+  });
+  test("Bug#12491: a row pushed to or removed from a random-order matrixdropdown: every row writes its own key", () => {
+    const survey = new SurveyModel({ elements: [randomJson("matrixdropdown", "q2")] });
+    const q2 = <QuestionMatrixDropdownModel>survey.getQuestionByName("q2");
+    survey.randomSeed = 12345;
+    const checkWrites = (message: string): void => {
+      q2.visibleRows.forEach(row => {
+        q2.value = undefined;
+        row.cells[0].question.value = "x";
+        expect(Object.keys(q2.value), message + ": " + row.rowName).toEqual([row.rowName]);
+      });
+    };
+    expect(q2.visibleRows.length, "#1").toBe(9);
+    q2.rows.push(new ItemValue("r10"));
+    expect([].concat(dropdownRowNames(q2)).sort(), "#2: pushed").toEqual([].concat(jsonRows, ["r10"]).sort());
+    checkWrites("#3: after push");
+    q2.rows.splice(0, 1);
+    expect([].concat(dropdownRowNames(q2)).sort(), "#4: removed").toEqual(["r10", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"]);
+    checkWrites("#5: after splice");
+  });
+  test("Bug#12491: a preview round trip keeps the single input row of a random-order matrix", () => {
+    const survey = new SurveyModel({ questionsOnPageMode: "inputPerPage", elements: [randomJson("matrix", "q1")] });
+    const q1 = <QuestionMatrixModel>survey.getQuestionByName("q1");
+    const order = matrixRowNames(q1);
+    survey.performNext();
+    survey.performNext();
+    expect(q1.singleInputQuestion.name, "#1: the third row").toBe(order[2]);
+    survey.showPreview();
+    survey.cancelPreview();
+    expect(matrixRowNames(q1), "#2: the same order").toEqual(order);
+    expect(q1.singleInputQuestion.name, "#3: still the third row").toBe(order[2]);
+  });
+  test("Bug#12491: a preview keeps the rows and the open detail panel of a random-order matrixdropdown", () => {
+    const json = randomJson("matrixdropdown", "q2");
+    json.detailPanelMode = "underRow";
+    json.detailElements = [{ type: "text", name: "d1" }];
+    const survey = new SurveyModel({ elements: [json] });
+    const q2 = <QuestionMatrixDropdownModel>survey.getQuestionByName("q2");
+    const row = q2.visibleRows[1];
+    row.showDetailPanel();
+    survey.showPreview();
+    expect(q2.visibleRows[1], "#1: the same row").toBe(row);
+    expect(row.isDetailPanelShowing, "#2: its panel is open").toBe(true);
+    survey.cancelPreview();
+    expect(q2.visibleRows[1], "#3: the same row").toBe(row);
+    expect(row.isDetailPanelShowing, "#4: its panel is open").toBe(true);
   });
 });

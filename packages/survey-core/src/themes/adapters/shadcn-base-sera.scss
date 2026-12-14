@@ -8,8 +8,8 @@
   --sjs2-radius-component-action: 0;
   --sjs2-layout-component-action-large-box-padding-horizontal: calc(var(--spacing) * 6); /* px-6 */
   --sjs2-layout-component-action-large-box-padding-vertical: 0;
-  --sjs2-typography-font-size-component-action-large-content: var(--text-xs);
-  --sjs2-typography-font-weight-component-action-large-content: var(--font-weight-semibold);
+  --sjs2-typography-font-size-component-action-large-content: var(--text-xs, 0.75rem);
+  --sjs2-typography-font-weight-component-action-large-content: var(--font-weight-semibold, 600);
   --sjs2-color-component-action-brand-tertiary-surface-default-bg: transparent;
 
   /* formboxes */
@@ -32,7 +32,7 @@
   --sjs2-size-component-checkbox-box: calc(var(--spacing) * 4.5);
   --sjs2-size-component-radio-box: calc(var(--spacing) * 4.5);
   --sjs2-typography-font-weight-component-label-content: normal;
-  --sjs2-typography-line-height-component-label-content: var(--text-sm--line-height);
+  --sjs2-typography-line-height-component-label-content: var(--text-sm--line-height, calc(1.25 / 0.875));
   --sjs2-border-effect-component-checkbox-a11y:
     inset 0 0 0 1px var(--ring), 0 0 0 2px color-mix(in oklab, var(--ring) 50%, transparent);
   --sjs2-border-effect-component-radio-a11y:
@@ -65,12 +65,12 @@
   --sjs2-radius-component-panel: 0;
   --sjs2-color-component-panel-default-border: color-mix(in oklab, var(--foreground) 5%, transparent);
   --sjs2-shadcn-card-shadow: var(--shadow-sm);
-  --sjs2-typography-font-size-component-question-title: var(--text-xs);
+  --sjs2-typography-font-size-component-question-title: var(--text-xs, 0.75rem);
   --sjs2-shadcn-card-spacing: calc(var(--spacing) * 8); /* [--card-spacing:--spacing(8)] */
   --sjs2-layout-component-panel-content-area-gap-vertical: calc(var(--spacing) * 10);
-  --sjs2-typography-font-size-component-panel-title: var(--text-lg);
-  --sjs2-typography-line-height-component-panel-title: var(--text-lg--line-height);
-  --sjs2-typography-font-weight-component-panel-title: var(--font-weight-semibold);
+  --sjs2-typography-font-size-component-panel-title: var(--text-lg, 1.125rem);
+  --sjs2-typography-line-height-component-panel-title: var(--text-lg--line-height, calc(1.75 / 1.125));
+  --sjs2-typography-font-weight-component-panel-title: var(--font-weight-semibold, 600);
   --sjs2-layout-component-question-header-gap-vertical: calc(var(--spacing) * 1);
 
   /* tables */
@@ -115,9 +115,9 @@
 .sd-table__cell--header {
   vertical-align: middle;
   color: var(--muted-foreground);
-  font-size: var(--text-xs);
-  line-height: var(--tw-leading, var(--text-xs--line-height));
-  font-weight: var(--font-weight-medium);
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--tw-leading, var(--text-xs--line-height, calc(1 / 0.75)));
+  font-weight: var(--font-weight-medium, 500);
   letter-spacing: var(--tracking-wider);
   text-transform: uppercase;
 }

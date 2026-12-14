@@ -4,7 +4,6 @@ import { property } from "./decorators";
 import { PopupModel } from "./popup";
 import { CssClassBuilder } from "./utils/cssClassBuilder";
 import { ActionContainer } from "./actions/container";
-import { IAction } from "./actions/action";
 import { settings } from "./settings";
 import { isAnimationEnabled } from "./utils/reduced-motion";
 import { getActiveElement, getElement } from "./utils/dom-utils";
@@ -211,6 +210,10 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   public get cancelButtonText(): string {
     return this.getLocalizationString("modalCancelButtonText");
   }
+  // The accessible name (aria-label and title) of the icon-only close button.
+  public get closeButtonText(): string {
+    return this.getLocalizationString("popupCloseButtonText");
+  }
   public get footerToolbar(): ActionContainer {
     if (!this.footerToolbarValue) {
       Base.runUntracked(() => this.createFooterActionBar());
@@ -270,6 +273,7 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   }
 
   public updateOnHiding(): void {
+    this.clearFocusFirstInputTimer();
     if (this.isFocusedContent && this.prevActiveElement) {
       this.prevActiveElement.focus({ preventScroll: true });
     }
@@ -279,13 +283,28 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
     const popup = (<HTMLElement>this.container.querySelector(this.popupSelector));
     popup?.focus();
   }
+  // The renderers may call updateOnShowing() more than once for one show (React StrictMode, Vue onUpdated).
+  // A single pending timer gives one focus, 100 ms after the last call.
+  private focusFirstInputTimer: ReturnType<typeof setTimeout>;
+  private clearFocusFirstInputTimer(): void {
+    if (this.focusFirstInputTimer !== undefined) {
+      clearTimeout(this.focusFirstInputTimer);
+      this.focusFirstInputTimer = undefined;
+    }
+  }
   private focusFirstInput() {
-    setTimeout(() => {
-      if (!this.container) return;
+    this.clearFocusFirstInputTimer();
+    this.focusFirstInputTimer = setTimeout(() => {
+      this.focusFirstInputTimer = undefined;
+      if (!this.container || !this.canFocusFirstInput()) return;
       var el = this.container.querySelector(this.model.focusFirstInputSelector || FOCUS_INPUT_SELECTOR);
       if (!!el) (<HTMLElement>el).focus();
       else this.focusContainer();
     }, 100);
+  }
+  // Asked when the popup is about to take the focus, 100 ms after it shows.
+  protected canFocusFirstInput(): boolean {
+    return true;
   }
   public clickClose(event?: Event): void {
     this.hidePopup();
@@ -304,6 +323,7 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   }
   public dispose(): void {
     super.dispose();
+    this.clearFocusFirstInputTimer();
     if (this.model) {
       this.model.onVisibilityChanged.remove(this.onModelIsVisibleChangedCallback);
     }

@@ -275,6 +275,8 @@ export var kazakhStrings = {
   modalCancelButtonText: "Болдырмау",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Қолдану",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Жабу",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Іздеу үшін теріңіз...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var kazakhStrings = {
   progressbar: "Прогресс тақтасы",
   // [Auto-translated] "Page {0}"
   progressbarPage: "{0}-бет",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Бос",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Бос емес",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Теңдер",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Тең емес",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Құрамында",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Құрамында жоқ",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Кез келген",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Ешқайсысы",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Барлығы",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Одан да үлкен",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Аз",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Үлкен немесе тең",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Кем немесе тең",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Барлық сүзгілер",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Барлық сүзгілер: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Сүзгілер",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Іздеу",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Іздеу {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} немесе {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, немесе {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Толығырақ көрсету",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Аз көрсету",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Барлығын жою",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Таза {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Сүзгі алдын ала орнатулар",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Сақтаңыз...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Сақтау",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "\"{0}\" қосыңыз...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Сүзгі алдын ала орнатулар",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "{0} элементтерді көрсету",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "1 затты көрсету",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Нәтижелерді көрсету",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Жаңа сүзгі алдын ала орнату",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Алдын ала орнату атауы",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Сүзгілеу үшін өрістер",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Сүзгі өрнегі",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Алдын ала орнатылған атауды енгізіңіз.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Осы атаумен алдын ала орнату қазірдің өзінде бар.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Сүзгіден өткізу үшін кем дегенде бір өрісті таңдаңыз.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Әр таңдалған өріс үшін кем дегенде бір мәнді таңдаңыз.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Өрнекті енгізіңіз.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Бұл тіркес жарамсыз.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Өрнекті пайдалану",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Өрістерді таңдаңыз",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Мұнда өрнек теріңіз...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Сүзгі алдын ала орнатуын өңдеу",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Жою",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Жаңа қосу...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Таңдалды өңдеу...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Өрнек",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Өзгерту...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Сүзгілер мен алдын ала орнатулар бойынша іздеу",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Ештеңе табылмады, әртүрлі кілт сөздерді қолданып көріңіз",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "AI көмегімен сүзгіні жасаңыз",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "AI көмегімен алдын ала орнатуды өңдеу",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Қандай сүзгі керек екенін сипаттаңыз...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Сүзгіні жасау",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Өңдеу",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Генерациялау...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Монтаж...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "Жасанды интеллект сүзгі жасай алмады. Тағы да көр.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "Жасанды интеллект бұл сипаттаманы сүзгіден өткізе алмады.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "таңдау үшін",
   // [Auto-translated] "to toggle"

@@ -14,10 +14,6 @@ const json = {
 
 export async function disposeSurvey(page, framework) {
   await page.evaluate((framework) => {
-    if (framework === "vue") {
-      window["vueApp"].$destroy();
-      window["vueApp"].$el.parentNode.removeChild(window["vueApp"].$el);
-    }
     if (framework === "react") {
       window["root"].unmount();
     }
@@ -188,6 +184,8 @@ frameworks.forEach((framework) => {
       const popupModalSelector = page.locator(".sv-popup.sv-popup--modal-popup").first();
       const closeButton = page.locator(".sv-popup__close-button").first();
       await expect(popupModalSelector).toBeVisible();
+      await expect(closeButton).toHaveAccessibleName("Close");
+      await expect(closeButton).toHaveAttribute("title", "Close");
       await closeButton.click();
       await expect(popupModalSelector).not.toBeVisible();
     });

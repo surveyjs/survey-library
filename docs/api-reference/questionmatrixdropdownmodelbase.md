@@ -195,7 +195,7 @@ Use the [`detailElements`](#detailElements) property to specify content of detai
 
 ### `displayMode`
 
-**Type**: `"auto" | "table" | "list"`
+**Type**: `"auto" | "list" | "table"`
 
 Specifies how to arrange matrix questions.
 
@@ -288,6 +288,10 @@ Displays the sort bar when column headers cannot be used for sorting: on mobile 
 
 - `"always"`\
 Displays the sort bar even when column headers support sorting.
+
+[Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
+
+Available since: v3.3.0
 
 **Related APIs:** [`maxSortLevel`](#maxSortLevel)
 

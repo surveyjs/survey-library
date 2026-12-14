@@ -2,7 +2,7 @@ import { Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { HashTable, Helpers } from "./helpers";
 import { QuestionFactory } from "./questionfactory";
-import { Question, QuestionValueType } from "./question";
+import { Question, QuestionValueType, NestedWalkBuild } from "./question";
 import {
   QuestionMatrixDropdownModelBase,
   MatrixDropdownRowModelBase,
@@ -22,16 +22,16 @@ import { DragOrClickHelper, ITargets } from "./utils/dragOrClickHelper";
 import { LocalizableString } from "./localizablestring";
 import { MatrixDropdownColumn } from "./question_matrixdropdowncolumn";
 import { QuestionSingleInputSummary } from "./questionSingleInputSummary";
-import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem } from "./conditions/conditionProcessValue";
+import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo } from "./conditions/conditionProcessValue";
 import { ActionContainer } from "./actions/container";
 import { ComputedUpdater } from "./base";
 import { Base } from "./base";
 import { MatrixDropdownBaseSingleInputBehavior } from "./question_matrixdropdownbase";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
-import { IRecordRemoval, IRecordTarget, QuestionRecordItem, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf } from "./question_records";
-import { DynamicDataSourceMethod, IDynamicDataSource } from "./dynamic-data/dynamic-data-interfaces";
-import { ArrayDynamicDataSource, IArrayDynamicDataSourceOptions } from "./dynamic-data/dynamic-data-sources";
-import { isRecordEmpty } from "./dynamic-data/dynamic-data-records";
+import { IRecordRemoval, IRecordTarget, QuestionRecordItem, NestedWalkItemVisit, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf, addRecordGetter } from "./question_records";
+import { DataSourceMethod, IDataSource } from "./data-source/data-source-interfaces";
+import { ArrayDataSource, IArrayDataSourceOptions } from "./data-source/data-sources";
+import { isRecordEmpty } from "./data-source/data-source-records";
 import { ValueScope } from "./utils/scope";
 
 export class MatrixDynamicValueGetterContext extends QuestionRecordsValueGetterContext {
@@ -83,10 +83,12 @@ interface IRowRemoval extends IRecordRemoval {
 // The count properties of the dynamic matrix: getRecordCountNames and the Serializer entries read them.
 const rowCountNames = getRecordCountNamesOf("Row");
 /* RB01: the survey events a new row fires for its cells (canRebindOwnItems). onUpdateQuestionCssClasses
-   too: a cell keeps the classes a handler computed for its record. onAfterRenderQuestionInput fires once
-   per mounted cell editor, and a kept editor is not mounted again for the new record. */
+   onUpdateMatrixCellCss and onUpdateMatrixRowCss too: a cell or row keeps the classes a handler computed for its record.
+   onAfterRenderQuestionInput fires once per mounted cell editor, and a kept editor is not mounted again
+   for the new record. */
 const rowCreationEvents = ["onQuestionCreated", "onMatrixCellCreating", "onMatrixCellCreated", "onMatrixRowAdded", "onAfterRenderMatrixCell",
-  "onAfterRenderQuestionInput", "onUpdateQuestionCssClasses"];
+  "onAfterRenderQuestionInput", "onUpdateQuestionCssClasses", "onUpdateMatrixCellCss",
+  "onUpdateMatrixRowCss"];
 
 /**
   * A class that describes the Dynamic Matrix question type.
@@ -123,15 +125,44 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       this.resetRenderedTable();
     }
   }
-  /* A data source that supplies the matrix records (IDynamicDataSource): the matrix reads them from it,
-     a page at a time when it pages, and pushes every cell edit, row insertion and row deletion to it.
-     Not serialized - a data source is code, not survey JSON. undefined goes back to question.value.
-     Declared here and in the Dynamic Panel, not in QuestionRecordsModel: the Multi-Select Matrix shares
-     the base and has no data source. The body is the shared one (getDataSource / setDataSource). */
-  public get dataSource(): IDynamicDataSource {
+  /**
+   * Specifies the data source that supplies rows for this Dynamic Matrix.
+   *
+   * Each record represents one row. The matrix sends cell edits, row additions, and row deletions to the source when it supports those operations. The records stay in your database and are not included in [`survey.data`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#data).
+   *
+   * Assign `dataSource` in JavaScript code using dot notation. The following code connects a Dynamic Matrix named `orders` to an API that returns `{ items, total }`. The API accepts a zero-based `offset` and an optional `limit`. When `limit` is omitted, it returns all remaining orders.
+   *
+   * ```js
+   * const orders = survey.getQuestionByName("orders");
+   *
+   * orders.pageSize = 25;
+   * orders.dataSource = {
+   *   capabilities: { paging: true },
+   *
+   *   async read({ skip, take }) {
+   *     const params = new URLSearchParams({ offset: String(skip) });
+   *     if (take > 0) {
+   *       params.set("limit", String(take));
+   *     }
+   *
+   *     const response = await fetch(`/api/orders?${params}`);
+   *     if (!response.ok) {
+   *       throw new Error(`Could not load orders (${response.status}).`);
+   *     }
+   *
+   *     const { items, total } = await response.json();
+   *     return { records: items, total };
+   *   }
+   * };
+   * ```
+   *
+   * [`IDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idatasource (linkStyle))
+   * @since 3.3.1
+   */
+  public get dataSource(): IDataSource {
     return this.getDataSource();
   }
-  public set dataSource(val: IDynamicDataSource) {
+  public set dataSource(val: IDataSource) {
     this.setDataSource(val);
   }
   // The cells read isMatrixReadOnly() through their readOnlyCallback and need the reactive refresh
@@ -145,12 +176,12 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     return this.refreshSource();
   }
   // The respondent adds, removes and reorders the rows: an array source, not the matrix base's rows source.
-  protected createRecordsSource(): ArrayDynamicDataSource {
+  protected createRecordsSource(): ArrayDataSource {
     return this.createArrayRecordsSource();
   }
   // The narrowing holds: createRecordsSource above returns createArrayRecordsSource().
-  private get arrayRecordsSource(): ArrayDynamicDataSource {
-    return <ArrayDynamicDataSource>this.recordsSource;
+  private get arrayRecordsSource(): ArrayDataSource {
+    return <ArrayDataSource>this.recordsSource;
   }
   /* A move does not carry the row objects (moveRowByIndex): they stay where they are and take the
      reordered records, so each row names the record its position holds now, not the record it held
@@ -196,14 +227,14 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
      value, as createNewValue() pads it. The padding is virtual - it reaches question.value only when a
      write materializes it - and the array is never truncated: the rowCount setter needs the records
      beyond the new rowCount in order to remove them through the list. */
-  protected getRecordsSourceOptions(): IArrayDynamicDataSourceOptions {
+  protected getRecordsSourceOptions(): IArrayDataSourceOptions {
     const res = super.getRecordsSourceOptions();
     res.getMinCount = (): number => this.rowCount;
     res.getDefaultRecord = (): any => this.getDefaultRowValue(false) || {};
     return res;
   }
   // The write rules are the matrix's: a removal's count-down, and the value shape of each kind of write.
-  protected setListRecords(records: Array<any>, operations: Array<DynamicDataSourceMethod>): void {
+  protected setListRecords(records: Array<any>, operations: Array<DataSourceMethod>): void {
     // A removal whose count-down waits for the store (removeStoredRecord): the padding stays virtual.
     if ((operations || []).indexOf("remove") > -1) {
       const length = this.takeRowCountDown();
@@ -226,10 +257,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
      empty and keeps minRowCount empty records instead; a row the matrix removes itself drops such a
      value and keeps no empty records; an insert, a move and the records a lower rowCount cuts off are
      stored as they are. operations: the writes the default source made, one or every write of a batch
-     (ArrayDynamicDataSource.write and batch, the only callers). */
-  private normalizeRecords(records: Array<any>, operations: Array<DynamicDataSourceMethod>): any {
+     (ArrayDataSource.write and batch, the only callers). */
+  private normalizeRecords(records: Array<any>, operations: Array<DataSourceMethod>): any {
     const res = Array.isArray(records) ? records : [];
-    const isOnly = (operation: DynamicDataSourceMethod): boolean => operations.every((op: DynamicDataSourceMethod): boolean => op === operation);
+    const isOnly = (operation: DataSourceMethod): boolean => operations.every((op: DataSourceMethod): boolean => op === operation);
     if (isOnly("update")) return this.correctValueForMinMaxRows(res);
     return res;
   }
@@ -452,8 +483,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   private updateDefaultRowValue(column: MatrixDropdownColumn): void {
     let val = this.defaultRowValue;
     if (!!val) {
-      if (column.cellType === "file" && val[column.name]) {
-        delete val[column.name];
+      // defaultRowValue is keyed as a record: by the column's valueName, else the column name.
+      const key = column.sortField;
+      if (column.cellType === "file" && val[key]) {
+        delete val[key];
         if (Object.keys(val).length === 0) {
           val = undefined;
         }
@@ -486,6 +519,11 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   // Bug#12147: the rows the respondent has not touched get their records when the matrix is first rendered.
   protected onFirstRenderingCore(): void {
     super.onFirstRenderingCore();
+    // The rows initDataUI deferred: inside the render of the panel, so they write with it.
+    if (this.isRowsBuildDeferredValue) {
+      this.isRowsBuildDeferredValue = false;
+      this.getVisibleRows();
+    }
     this.storeRecordsToCount();
   }
   protected canStoreRecordsToCount(): boolean {
@@ -688,10 +726,24 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       this.resetRenderedTable();
     }
   }
+  /* A panel of a Dynamic Panel calls it when it loads its record. A matrix that has not been rendered
+     yet - in a tab or a panel the survey has not rendered - builds its rows on its first rendering
+     (onFirstRenderingCore), as a nested Dynamic Panel builds its panels, or when they are read
+     (visibleRows, allRows). The values the rows write - defaults, expression cells - come with them.
+     Until then the nested walk lists no row, as a nested Dynamic Panel lists only the panels it has. */
   initDataUI(): void {
-    if (!this.generatedVisibleRows) {
+    if (!!this.generatedVisibleRows) return;
+    if (this.isRecordsStoreDeferred) {
+      this.isRowsBuildDeferredValue = true;
+    } else {
       this.getVisibleRows();
     }
+  }
+  private isRowsBuildDeferredValue: boolean = false;
+  // "all" builds the rows, as it builds a Dynamic Panel's panels.
+  protected forEachNestedWalkItem(build: NestedWalkBuild, func: NestedWalkItemVisit): boolean | void {
+    const isDeferred = this.isRowsBuildDeferredValue && !this.generatedVisibleRows;
+    return super.forEachNestedWalkItem(build === "rows" && isDeferred ? "none" : build, func);
   }
   /**
    * The number of rows in the matrix.
@@ -770,6 +822,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
         this.clearGeneratedRows();
         this.generatedVisibleRows = [];
       }
+      const newRows: Array<MatrixDropdownRowModelBase> = [];
       if (this.hasDataListView) {
         this.updateRowsForCreatedIndexes();
       } else {
@@ -777,18 +830,46 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
         // Without a view the rows are built in record order: a row's position is its record index.
         // A new row shows its record - the default row record - as the record it stores does.
         for (var i = prevValue; i < val; i++) {
-          this.addRowForRecord(this.createMatrixRow(this.getValueForNewRow() || this.getNewRowValue(i)), this.generatedVisibleRows.length);
+          newRows.push(this.addRowForRecord((): MatrixDynamicRowModel => this.createMatrixRow(this.getValueForNewRow() || this.getNewRowValue(i)), this.generatedVisibleRows.length));
         }
       }
-      this.runCondition(this.getDataFilteredProperties());
+      const countWalk = this.countWalkScope.value;
+      if (!!countWalk && !this.hasDataListView) {
+        this.runRowsCondition(newRows);
+        countWalk.isOwed = true;
+      } else {
+        this.runCondition(this.getDataFilteredProperties());
+      }
     }
     this.onRowsChanged();
+  }
+  /* A count change whose records are stored right after it - the rowCount setter, addRow - without a view:
+     the rows it builds run their own conditions before the store (runRowsCondition), as the new panels of a
+     build do, and the whole question runs them after the store unless the store's pass walked the rows
+     (runConditionAfterBuild). Elsewhere setRowCountCore runs the whole question at once, as before. */
+  private countWalkScope: ValueScope<{ isOwed: boolean }> = new ValueScope<{ isOwed: boolean }>();
+  private runCountChange(change: () => void): { isOwed: boolean } {
+    const countWalk = { isOwed: false };
+    // An expression that may read element state runs the whole question after the store anyway: one walk, as before.
+    if (this.hasDataListView || !this.canRunRowsCondition() || this.hasExpressionCallingElementReader()) {
+      change();
+    } else {
+      this.countWalkScope.run(countWalk, change);
+    }
+    return countWalk;
+  }
+  protected writeRecordCountCore(val: number): void {
+    const countWalk = this.runCountChange((): void => this.setRecordCountCore(val));
+    const isWalked = this.runBuildStore((): void => this.storeRecordsToCount());
+    if (countWalk.isOwed) {
+      this.runConditionAfterBuild(isWalked, (): void => this.runCondition(this.getDataFilteredProperties()));
+    }
   }
   /* rowCount no longer says how many rows there are while a filter is active: the created indexes
      do (followRecordsWithObjects). A new row starts with the value Creator gives it, as without a view. */
   private updateRowsForCreatedIndexes(): void {
     this.followRecordsWithObjects((recordIndex: number): void => {
-      this.addRowForRecord(this.createMatrixRow(this.getValueForNewRow()), recordIndex);
+      this.addRowForRecord((): MatrixDynamicRowModel => this.createMatrixRow(this.getValueForNewRow()), recordIndex);
     });
   }
   /**
@@ -843,7 +924,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   }
 
   protected createRenderedTable(): QuestionMatrixDropdownRenderedTable {
-    return new QuestionMatrixDynamicRenderedTable(this);
+    const table = new QuestionMatrixDynamicRenderedTable(this);
+    this.updateAddRowAriaDescribedBy(table.showTable);
+    table.registerPropertyChangedHandlers(["showTable"], () => this.updateAddRowAriaDescribedBy(table.showTable));
+    return table;
   }
   private get rowCountValue(): number {
     return this.getPropertyValue("rowCount");
@@ -952,7 +1036,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
        (getRecordViewIndex). */
     const recordIndex = (<MatrixDynamicRowModel>row).rowIndex - 1;
     if (this.lockedRowCount > 0 && recordIndex < this.lockedRowCount) return false;
-    return this.matrixCallbacks.matrixAllowRemoveRow(this, this.getItemViewIndex(row), row);
+    return this.matrixCallbacks.matrixAllowRemoveRow(this, addRecordGetter({ rowIndex: this.getItemViewIndex(row), row: row, allow: true }, row));
   }
   // An add that lands on another page leaves the page shown first (isRecordAddLeavingPage).
   public addRowUI(): void {
@@ -1035,7 +1119,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     }
     // A record the page does not hold has no row, and no event.
     if (this.survey && !!newRow) {
-      this.matrixCallbacks.matrixRowAdded(this, newRow);
+      this.matrixCallbacks.matrixRowAdded(this, addRecordGetter({ row: newRow }, newRow));
     }
     this.onRowsChanged();
     if (!!newRow) return newRow;
@@ -1045,7 +1129,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   // QuestionRecordsModel hook: one row for a record at the end of the rows; the rows before it keep their state.
   protected appendItemForRecord(recordIndex: number): void {
     if (!Array.isArray(this.generatedVisibleRows)) return;
-    this.addRowForRecord(this.createMatrixRow(this.getListRecordAt(recordIndex)), recordIndex);
+    this.addRowForRecord((): MatrixDynamicRowModel => this.createMatrixRow(this.getListRecordAt(recordIndex)), recordIndex);
   }
   /* Returns the row of the added record, null when it has none: under paging a record the page does not
      hold - rowsVisibleIf hides it - has no row. Without paging it is the last row (allRows), a hidden
@@ -1053,13 +1137,23 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   private addRowCore(): MatrixDropdownRowModelBase {
     if (this.isRemoteData) return this.addRowCoreRemote();
     var prevRowCount = this.rowCount;
-    this.runRecordAdd((): void => { this.setRecordCountCore(this.rowCount + 1); });
+    const countWalk = this.runCountChange((): void => this.runRecordAdd((): void => { this.setRecordCountCore(this.rowCount + 1); }));
     var defaultValue = this.getDefaultRowValue(true);
-    if (!this.isValueEmpty(defaultValue)) {
-      this.setLastRowRecord(defaultValue, true);
-    }
+    const isWalked = this.runBuildStore((): void => {
+      if (!this.isValueEmpty(defaultValue)) {
+        this.setLastRowRecord(defaultValue, true);
+      }
+    });
     if (this.data) {
-      this.runCellsCondition(this.getDataFilteredProperties());
+      // The whole question when the count change left its walk to here (runCountChange), the cells otherwise.
+      const properties = this.getDataFilteredProperties();
+      this.runConditionAfterBuild(isWalked, (): void => {
+        if (countWalk.isOwed) {
+          this.runCondition(properties);
+        } else {
+          this.runCellsCondition(properties);
+        }
+      });
       const rows = this.generatedVisibleRows;
       if (this.isValueEmpty(defaultValue) && rows.length > 0) {
         const row = rows[rows.length - 1];
@@ -1085,19 +1179,20 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     const row = this.isPagingActive ? <MatrixDropdownRowModelBase>this.getItemByRecordIndex(this.getLastRowRecordIndex()) || null : rows[rows.length - 1];
     if (this.survey) {
       if (!!row) {
-        this.matrixCallbacks.matrixRowAdded(this, row);
+        this.matrixCallbacks.matrixRowAdded(this, addRecordGetter({ row: row }, row));
       }
       this.onRowsChanged();
     }
     return row;
   }
-  // The record a new row starts with, null when nothing applies.
+  /* The record a new row starts with, null when nothing applies. A column default goes under the key its
+     cell writes (the valueName, else the column name), as defaultRowValue is keyed. */
   private getDefaultRowValue(isRowAdded: boolean): any {
     /* The local add runs after rowCount was already grown, so the count before the add is rowCount - 1; the
        remote add builds the record before the insert. */
     const copyFrom = isRowAdded && this.copyDefaultValueFromLastEntry ? this.getLastEntryRecord(this.rowCount - 1) : undefined;
     const res = this.composeNewRecord(this.columns, (column: MatrixDropdownColumn): Question => column.templateQuestion,
-      (column: MatrixDropdownColumn): string => column.name, this.defaultRowValue, copyFrom);
+      (column: MatrixDropdownColumn): string => column.sortField, this.defaultRowValue, copyFrom);
     return Object.keys(res).length > 0 ? res : null;
   }
   public focusAddBUtton(): void {
@@ -1199,7 +1294,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     try {
       removal = this.removeTarget(target, (resolved: IRecordRemoval): boolean => {
         const row = <MatrixDropdownRowModelBase>resolved.item;
-        return !row || !this.survey || this.matrixCallbacks.matrixRowRemoving(this, target.visibleIndex, row);
+        return !row || !this.survey || this.matrixCallbacks.matrixRowRemoving(this, addRecordGetter({ rowIndex: target.visibleIndex, row: row, allow: true }, row));
       }, (resolved: IRecordRemoval): IRecordRemoval => {
         isStarted = true;
         this.onStartRowAddingRemoving();
@@ -1210,7 +1305,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       if (!!removal) {
         this.onRowsChanged();
         if (this.survey && !!row) {
-          this.matrixCallbacks.matrixRowRemoved(this, removal.viewIndex, row);
+          this.matrixCallbacks.matrixRowRemoved(this, { rowIndex: removal.viewIndex, row: row, getRecord: (): any => this.getRemovedRecord(removal) });
         }
       }
       this.singleInputOnRemoveItem(target.visibleIndex);
@@ -1490,6 +1585,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     return isRemote ? null : this.getDefaultRowValue(false) || {};
   }
   protected createMatrixRow(value: any): MatrixDynamicRowModel {
+    this.markBuildStoreChanged();
     return new MatrixDynamicRowModel(this.rowCounter++, this, value);
   }
   protected createDesignRow(): MatrixDynamicRowModel {
@@ -1663,7 +1759,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
         this.onStartRowAddingRemoving();
         try {
           const newValue = this.getRowValueByIndex(val, newRowCount - 1);
-          this.addRowForRecord(this.createMatrixRow(newValue), newRowCount - 1);
+          this.addRowForRecord((): MatrixDynamicRowModel => this.createMatrixRow(newValue), newRowCount - 1);
         } finally {
           this.unlockResetRenderedTable();
         }
@@ -1745,7 +1841,16 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     return res !== undefined ? res : null;
   }
   public getRootCss(): string {
-    return toCssClasses(super.getRootCss(), !this.renderedTable?.showTable && this.cssClasses.empty);
+    return toCssClasses(super.getRootCss(), this.showNoRowsPlaceholder && this.cssClasses.empty);
+  }
+  // The "no rows" placeholder: no table to show, and not the first read of a source (isFirstDataLoading).
+  public get showNoRowsPlaceholder(): boolean {
+    return !this.renderedTable?.showTable && !this.isFirstDataLoading;
+  }
+  // The table the renderers show: not during the first read of a source (isFirstDataLoading) - it has no rows
+  // yet, and a header row over nothing would only stand above the spinner.
+  public get showRowsTable(): boolean {
+    return !!this.renderedTable?.showTable && !this.isFirstDataLoading;
   }
   public getShowToolbar(location?: "top" | "bottom") {
     const showToolbar = !this.isDesignMode && this.canAddRow;
@@ -1770,6 +1875,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     const addBtnAction = new Action({
       locTitle: this.locAddRowText,
       visible: new ComputedUpdater(() => this.canAddRow),
+      enabled: <any>new ComputedUpdater(() => !this.isDataLoading),
       action: () => {
         this.addRowUI();
       },
@@ -1778,6 +1884,21 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       id: "sv-md-add-btn"
     });
     this.toolbarValue.addAction(addBtnAction);
+    const table = <QuestionMatrixDropdownRenderedTable>this.getPropertyValueWithoutDefault("renderedTable");
+    if (!!table) {
+      this.updateAddRowAriaDescribedBy(table.showTable);
+    }
+  }
+  public get noRowsTextId(): string {
+    return this.renderedId + "_noRowsText";
+  }
+  /* Updated from each rendered table (createRenderedTable): the table is built lazily and stored without
+     a change notification, so a ComputedUpdater over it would miss a rebuilt table. */
+  private updateAddRowAriaDescribedBy(showTable: boolean): void {
+    const addBtnAction = this.toolbarValue?.getActionById("sv-md-add-btn");
+    if (!!addBtnAction) {
+      addBtnAction.ariaDescribedBy = showTable ? undefined : this.noRowsTextId;
+    }
   }
   private toolbarValue: ActionContainer;
   public get toolbar(): ActionContainer {

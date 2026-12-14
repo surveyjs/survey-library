@@ -275,6 +275,8 @@ export var ukrainianSurveyStrings = {
   modalCancelButtonText: "Скасувати",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Застосовувати",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Закрити",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Введіть для пошуку...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var ukrainianSurveyStrings = {
   progressbar: "Індикатор прогресу",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Сторінка {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Порожній",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Не порожня",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Рівні",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Не дорівнює",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Містить",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Не містить",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Будь-яка з",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Жодна з них",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Всі",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Більше за",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Менше ніж",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Більше або дорівнює",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Менше або дорівнює",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Всі фільтри",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Всі фільтри: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Фільтри",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Пошук",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Пошук за {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} чи {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, або {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Показати більше",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Показати менше",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Очистити все",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Очистити {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Пресети фільтрів",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Зберегти як...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Зберегти",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Додайте «{0}»...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Пресети фільтрів",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Показати {0} товари",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Показати 1 товар",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Показати результати",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Новий пресет фільтра",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Назва пресетів",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Поля для фільтрації",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Вираз фільтра",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Введіть ім'я пресету.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Пресет із такою назвою вже існує.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Виберіть принаймні одне поле для фільтрації.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Виберіть принаймні одне значення для кожного вибраного поля.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Вводьте вираз.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Цей вираз не є дійсним.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Використати вираз",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Виберіть поля",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Введіть тут вираз...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Редагувати пресет фільтра",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Видалити",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Додати нове...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Редагувати вибрано...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Вираз",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Редагування...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Пошук у фільтрах і пресетах",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Нічого не знайшли, спробуйте різні ключові слова",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Згенеруйте фільтр за допомогою штучного інтелекту",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Редагувати пресет за допомогою штучного інтелекту",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Опишіть фільтр, який ви хочете...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Згенерувати фільтр",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Редагувати",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Генерую...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Редагування...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "ШІ не зміг створити фільтр. Спробуйте ще раз.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "Штучний інтелект не зміг створити фільтр для цього опису.",
   // "d" - a day placeholder symbol in a datetime input mask
   maskPlaceholderDay: "д",
   // "m" - a month placeholder symbol in a datetime input mask

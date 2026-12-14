@@ -275,6 +275,8 @@ export var turkishSurveyStrings = {
   modalCancelButtonText: "İptal",
   // "Apply"
   modalApplyButtonText: "Uygula",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Kapat",
   // "Type to search..."
   filterStringPlaceholder: "Aramak için yazın...",
   // "No data to display"
@@ -309,6 +311,130 @@ export var turkishSurveyStrings = {
   progressbar: "İlerleme çubuğu",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Sayfa {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Boş",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Boş değil",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "eşit",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Eşit değildir",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "İçeriği",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "İçerisin",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Herhangi biri",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Hiçbiri",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Hepsi",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Büyüktür",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Altından daha az",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Büyük veya eşit",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Küçük veya eşit",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Tüm Filtreler",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Tüm Filtreler: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Filtreler",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Ara",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Ara {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} veya {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0} ya da {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Daha Fazla Göster",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Daha Az Göster",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Tümünü Temizle",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Temiz {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filtre Ön Ayarları",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Kaydet...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Kaydet",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "\"{0}\" ekle...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filtre Ön Ayarları",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "{0} öğeleri göster",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "1 öğeyi göster",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Sonuçları göster",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Yeni Filtre Ön Ayarı",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Ön ayar adı",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Filtrelenecek alanlar",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filtre ifadesi",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Bir ön ayar adı girin.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Bu isimde bir ön ayar zaten mevcut.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Filtrelemek için en az bir alan seçin.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Her seçili alan için en az bir değer seçin.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Bir ifade girin.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "İfade geçerli değil.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Bir ifade kullanın",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Alanları Seç",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Buraya bir ifade yazın...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Filtre Ön Ayarını Düzenle",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Sil",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Yeni ekle...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Seçilenleri düzenle...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} İfadesi",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Düzenleme...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Filtrelerde ve ön ayarlarda arama",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Hiçbir şey bulunamadı, farklı anahtar kelimeler deneyin",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Yapay zeka ile filtre oluşturun",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Yapay zeka ile ön ayarı düzenleyin",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "İstediğiniz filtreyi tanımlayın...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Filtre Oluştur",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Düzenle",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Üretiyor...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Düzenleme...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "Yapay zeka filtre oluşturamadı. Tekrar dene.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "Yapay zeka bu tanımı filtreleyemedi.",
   // "d" - a day placeholder symbol in a datetime input mask
   maskPlaceholderDay: "g",
   // "m" - a month placeholder symbol in a datetime input mask

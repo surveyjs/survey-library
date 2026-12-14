@@ -171,6 +171,9 @@
             "$ref": "#/definitions/html"
           },
           {
+            "$ref": "#/definitions/filter"
+          },
+          {
             "$ref": "#/definitions/image"
           },
           {
@@ -759,6 +762,9 @@
               },
               {
                 "$ref": "html"
+              },
+              {
+                "$ref": "filter"
               },
               {
                 "$ref": "image"
@@ -1584,6 +1590,9 @@
                   },
                   {
                     "$ref": "html"
+                  },
+                  {
+                    "$ref": "filter"
                   },
                   {
                     "$ref": "image"
@@ -2549,6 +2558,9 @@
                     "$ref": "html"
                   },
                   {
+                    "$ref": "filter"
+                  },
+                  {
                     "$ref": "image"
                   },
                   {
@@ -2699,9 +2711,6 @@
             },
             "closeOnSelect": {
               "type": "boolean"
-            },
-            "loadingComponent": {
-              "type": "string"
             },
             "searchMode": {
               "type": "string",
@@ -2967,9 +2976,6 @@
               "type": "string"
             },
             "itemComponent": {
-              "type": "string"
-            },
-            "loadingComponent": {
               "type": "string"
             }
           }
@@ -3689,6 +3695,197 @@
         }
       ]
     },
+    "filter": {
+      "type": "object",
+      "$id": "filter",
+      "allOf": [
+        {
+          "$ref": "nonvalue"
+        },
+        {
+          "properties": {
+            "targetQuestion": {
+              "type": "string"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "$ref": "filterfield"
+              }
+            },
+            "presets": {
+              "type": "array",
+              "items": {
+                "$ref": "filterpreset"
+              }
+            },
+            "defaultPreset": {
+              "type": "string"
+            },
+            "showPresets": {
+              "type": "boolean"
+            },
+            "allowAddPresets": {
+              "type": "boolean"
+            },
+            "allowEditPresets": {
+              "type": "boolean"
+            },
+            "allowDeletePresets": {
+              "type": "boolean"
+            },
+            "showSearchBar": {
+              "type": "boolean"
+            },
+            "searchFields": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "searchPlaceholder": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "locstring"
+                }
+              ]
+            },
+            "showQuickFilters": {
+              "type": "boolean"
+            },
+            "showAllFiltersButton": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "filterfield": {
+      "type": "object",
+      "$id": "filterfield",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "locstring"
+            }
+          ]
+        },
+        "valueName": {
+          "type": "string"
+        },
+        "valueType": {
+          "type": "string",
+          "enum": [
+            "string",
+            "number",
+            "boolean",
+            "date",
+            "array",
+            "object"
+          ]
+        },
+        "fieldType": {
+          "type": "string",
+          "enum": [
+            "",
+            "boolean",
+            "checkbox",
+            "comment",
+            "dropdown",
+            "expression",
+            "file",
+            "filter",
+            "html",
+            "image",
+            "imagepicker",
+            "matrix",
+            "matrixdropdown",
+            "matrixdynamic",
+            "multipletext",
+            "panel",
+            "paneldynamic",
+            "radiogroup",
+            "ranking",
+            "rating",
+            "signaturepad",
+            "slider",
+            "tagbox",
+            "text"
+          ]
+        },
+        "operators": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "notempty",
+              "equal",
+              "notequal",
+              "contains",
+              "notcontains",
+              "anyof",
+              "noneof",
+              "allof",
+              "greater",
+              "less",
+              "greaterorequal",
+              "lessorequal"
+            ]
+          }
+        },
+        "showInQuickFilters": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "filterpreset": {
+      "type": "object",
+      "$id": "filterpreset",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "locstring"
+            }
+          ]
+        },
+        "expression": {
+          "type": "string"
+        },
+        "allowEdit": {
+          "type": "boolean"
+        },
+        "allowDelete": {
+          "type": "boolean"
+        },
+        "allowCopy": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
     "image": {
       "type": "object",
       "$id": "image",
@@ -4122,6 +4319,19 @@
             "valueFalse": {
               "type": "string"
             },
+            "requireTrue": {
+              "type": "boolean"
+            },
+            "requireTrueErrorText": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "locstring"
+                }
+              ]
+            },
             "swapOrder": {
               "type": "boolean"
             },
@@ -4417,6 +4627,9 @@
                     "$ref": "html"
                   },
                   {
+                    "$ref": "filter"
+                  },
+                  {
                     "$ref": "image"
                   },
                   {
@@ -4450,6 +4663,16 @@
               }
             },
             "templateTitle": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "locstring"
+                }
+              ]
+            },
+            "templateTitlePlaceholder": {
               "oneOf": [
                 {
                   "type": "string"
@@ -4513,20 +4736,7 @@
               ]
             },
             "panelCount": {
-              "type": "number",
-              "enum": [
-                0,
-                1,
-                2,
-                3,
-                4,
-                5,
-                6,
-                7,
-                8,
-                9,
-                10
-              ]
+              "type": "number"
             },
             "panelCountExpression": {
               "type": "string"
@@ -5053,6 +5263,9 @@
           "type": "string"
         },
         "includeIntoResult": {
+          "type": "boolean"
+        },
+        "calculateOnComplete": {
           "type": "boolean"
         }
       },

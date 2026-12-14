@@ -17,7 +17,7 @@ export interface PerfFixture {
 // The page side of a browser suite (03); element arguments are DOM elements, typed loosely so the harness stays
 // platform-neutral.
 export interface PerfPage {
-  framework: "react" | "survey-js-ui";
+  framework: "react" | "survey-js-ui" | "vue3" | "angular";
   // Renders the survey into #root (the survey shown before is unmounted and disposed), then settles.
   show(survey: any): Promise<void>;
   // The end of the framework update: two MessageChannel hops, then a forced layout (03, the clock).
@@ -74,7 +74,7 @@ export interface PerfScenario<S = any> {
   browser?: { counterOnly?: boolean, repeat?: number, samples?: number, warmup?: number, maxMs?: number };
 }
 
-export const scenarioIdPattern = /^((?:records-1k|records-10k|records-plain|large|expressions|expressions-x2|calculations|complexLogic|manyPages)|extra\/[^/]+)\/(load|answer|pages|records|output)\/([A-Za-z0-9-]+)(@[A-Za-z0-9_]+)?$/;
+export const scenarioIdPattern = /^((?:records-1k|records-10k|records-plain|records-walk|large|expressions|expressions-x2|calculations|complexLogic|manyPages|slotForm|slotForm-full)|extra\/[^/]+)\/(load|answer|pages|records|output|ops)\/([A-Za-z0-9-]+)(@[A-Za-z0-9_]+)?$/;
 
 export function fixtureOfId(id: string): string {
   const m = scenarioIdPattern.exec(id);

@@ -275,6 +275,8 @@ export var traditionalChineseSurveyStrings = {
   modalCancelButtonText: "取消",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "應用",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "關閉",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "鍵入以搜尋...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var traditionalChineseSurveyStrings = {
   progressbar: "進度條",
   // [Auto-translated] "Page {0}"
   progressbarPage: "頁{0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "空的",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "不是空的",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "平等",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "不等於",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "包含",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "不包含",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "任一",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "一個都沒有",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "全部",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "大於",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "低於",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "大於或等於",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "小於或等於",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "所有篩選條件",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "所有篩選條件：{0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "篩選器",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "搜尋",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "依{0}搜尋",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0}或{1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}，或者{1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "顯示更多",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "顯示較少",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "清除全部",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "清{0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "濾鏡預設",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "另存為...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "儲存",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "加上「{0}」......",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "濾鏡預設",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "顯示{0}項目",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "顯示 1 件商品",
+  // [Auto-translated] "Show results"
+  filterShowResults: "顯示結果",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "新增濾鏡預設",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "預設名稱",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "要篩選的欄位",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "篩選表達式",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "輸入預設名稱。",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "已有同名預設存在。",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "選取至少一個欄位進行篩選。",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "為每個選取欄位至少選擇一個值。",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "輸入一個表達式。",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "此表達式無效。",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "使用表達式",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "選擇欄位",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "在此輸入一個表達式...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "編輯篩選預設",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "刪除",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "新增...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "編輯已選取...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0}表達式",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "編輯...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "在篩選器和預設中搜尋",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "沒找到任何東西，試試不同的關鍵字",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "用 AI 生成濾鏡",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "使用 AI 編輯預設",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "描述你想要的濾鏡......",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "產生篩選器",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "編輯",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "正在生成...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "編輯中......",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI 無法製作濾鏡。再試一次。",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AI 無法做出這種描述的篩選器。",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "選擇",
   // [Auto-translated] "to toggle"

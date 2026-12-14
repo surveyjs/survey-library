@@ -275,6 +275,8 @@ export var malaySurveyStrings = {
   modalCancelButtonText: "Batal",
   // "Apply"
   modalApplyButtonText: "Guna",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Tutup",
   // "Type to search..."
   filterStringPlaceholder: "Taip untuk membuat carian...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var malaySurveyStrings = {
   progressbar: "Bar kemajuan",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Halaman {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "kosong",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Tidak kosong",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Sama",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Tidak sama",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Mengandungi",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Tidak mengandungi",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Mana-mana",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Tiada satu pun",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Semua",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Lebih besar daripada",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Kurang daripada",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Lebih besar atau sama dengan",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Kurang daripada atau sama dengan",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Semua Penapis",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Semua Penapis: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Penapis",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Carian",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Cari mengikut {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} atau {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, atau {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Tunjukkan Lebih Banyak",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Tunjukkan Kurang",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Kosongkan semua",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Bersihkan {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Pratetap Penapis",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Simpan sebagai...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Simpan",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Tambah \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Pratetap Penapis",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Tunjukkan item {0}",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Tunjukkan 1 item",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Tunjukkan keputusan",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Pratetap Penapis Baru",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Nama pratetap",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Medan untuk ditapis mengikut",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Ekspresi penapis",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Masukkan nama pratetap.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Pratetap dengan nama ini sudah wujud.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Pilih sekurang-kurangnya satu medan untuk ditapis.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Pilih sekurang-kurangnya satu nilai untuk setiap medan yang dipilih.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Masukkan satu ungkapan.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Ungkapan ini tidak sah.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Gunakan Ungkapan",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Pilih Medan",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Taip ungkapan di sini...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Edit Pratetap Penapis",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Padam",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Tambah Baru...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Edit Dipilih...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Ekspresi",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Sunting...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Cari dalam penapis dan pratetap",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Tiada apa-apa ditemui, cuba kata kunci yang berbeza",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Jana penapis dengan AI",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Edit pratetap dengan AI",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Terangkan penapis yang anda mahu...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Jana Penapis",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Edit",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Menghasilkan...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Menyunting...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI tidak dapat membuat penapis. Cuba lagi.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AI tidak dapat membuat penapis seperti ini.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "untuk memilih",
   // [Auto-translated] "to toggle"

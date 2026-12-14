@@ -163,7 +163,11 @@ You can override this setting for individual questions using their `choiceShortc
 
 Letter shortcuts are unavailable on mobile devices and in read-only or preview mode.
 
+[Demo: Letter Shortcuts](https://surveyjs.io/form-library/examples/automatically-move-to-next-page-if-answer-selected/ (linkStyle))
+
 Available since: v3.2.2
+
+**Related APIs:** [`showKeyboardHints`](#showKeyboardHints)
 
 ### `clearDisabledChoices`
 
@@ -286,6 +290,8 @@ Gets or sets an object in which keys are UI elements and values are CSS classes 
 
 [View Demo](https://surveyjs.io/form-library/examples/customize-survey-with-css/ (linkStyle))
 
+**Related APIs:** [`onUpdateQuestionCssClasses`](#onUpdateQuestionCssClasses), [`onUpdatePanelCssClasses`](#onUpdatePanelCssClasses), [`onUpdatePageCssClasses`](#onUpdatePageCssClasses), [`onUpdateChoiceItemCss`](#onUpdateChoiceItemCss), [`onUpdateMatrixRowCss`](#onUpdateMatrixRowCss), [`onUpdateMatrixCellCss`](#onUpdateMatrixCellCss)
+
 ### `currentElement`
 
 **Type**: `ISurveyElement`
@@ -371,6 +377,16 @@ When you set the `data` property in code, the new object overrides the old objec
 If you assign a new object while a respondent takes the survey, set the [`currentPageNo`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#currentPageNo) property to 0 to start the survey from the beginning. This will also cause the survey to re-evaluate the [`visibleIf`](https://surveyjs.io/form-library/documentation/api-reference/question#visibleIf), [`enableIf`](https://surveyjs.io/form-library/documentation/api-reference/question#enableIf), and other [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions).
 
 **Related APIs:** [`setValue`](#setValue), [`getValue`](#getValue)
+
+### `dropdownLoadingComponent`
+
+**Type**: `string`
+
+The name of a component used to display a loading indicator in drop-down lists.
+
+> This property can only be set in JavaScript code on a `SurveyModel` instance. It cannot be specified in the survey JSON schema.
+
+Available since: v3.2.5
 
 ### `editText`
 
@@ -814,7 +830,7 @@ Possible values:
 
 ### `progressBarNavigationTextLocation`
 
-**Type**: `"top" | "bottom" | "inline"`
+**Type**: `"bottom" | "top" | "inline"`
 
 Specifies the placement of [navigation titles](https://surveyjs.io/form-library/documentation/api-reference/page-model#navigationTitle) and [descriptions](https://surveyjs.io/form-library/documentation/api-reference/page-model#navigationDescription) in the progress bar relative to the step buttons. Applies only when [`showProgressBar`](#showProgressBar) is `true`, [`progressBarType`](#progressBarType) is `"pages"`, and [`progressBarShowNavigationText`](#progressBarShowNavigationText) is `true`.
 
@@ -995,6 +1011,8 @@ Possible values:
 
 You can override this setting for individual questions, panels, and pages using their `readOnlyMode` property.
 
+Available since: v3.2.4
+
 **Related APIs:** [`readOnly`](#readOnly)
 
 ### `regionalFormat`
@@ -1064,6 +1082,26 @@ Possible values:
 Specifies whether to show all survey elements, regardless of their visibility.
 
 Default value: `false`
+
+### `showKeyboardHints`
+
+**Type**: `boolean`
+
+Specifies whether to display keyboard shortcut hints for questions that support them.
+
+Default value: `false`
+
+Hints describe available keyboard actions, such as selecting choices or pressing Enter to continue. Displayed hints depend on the question type and settings.
+
+Keyboard hints are hidden on touch devices, in read-only or preview mode, for collapsed questions, and in matrix cells.
+
+You can override this setting for individual questions using their [`showKeyboardHints`](https://surveyjs.io/form-library/documentation/api-reference/question#showKeyboardHints) property.
+
+[Demo: Keyboard Hints](https://surveyjs.io/form-library/examples/automatically-move-to-next-page-if-answer-selected/ (linkStyle))
+
+Available since: v3.2.4
+
+**Related APIs:** [`choiceShortcutsEnabled`](#choiceShortcutsEnabled)
 
 ### `showNavigationButtons`
 
@@ -2354,12 +2392,12 @@ A survey instance that raised the event.
 A Question instance for which the event is raised.
 - `options.htmlElement`: `HTMLElement`  
 A rendered HTML element.
+- `options.row`: `MatrixDropdownRowModelBase`  
+A matrix row to which the cell belongs.
 - `options.cell`: `MatrixDropdownCell`  
 A matrix cell for which the event is raised.
 - `options.cellQuestion`: `Question`  
 A Question instance within the matrix cell.
-- `options.row`: `MatrixDropdownRowModelBase`  
-A matrix row to which the cell belongs.
 - `options.column`: `MatrixDropdownColumn | MatrixDropdownCell`  
 A [matrix column](https://surveyjs.io/form-library/documentation/api-reference/multi-select-matrix-column-values) to which the cell belongs.
 
@@ -2780,6 +2818,30 @@ survey.onCurrentPageChanging.add(async (_, options) => {
 
 **Related APIs:** [`currentPageNo`](#currentPageNo), [`nextPage`](#nextPage), [`prevPage`](#prevPage)
 
+### `onDataSourceError`
+
+An event raised when an operation on a question's records fails. Supported by [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list), [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model), and [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model).
+
+Use this event to handle failed [data source](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#dataSource) requests, invalid record filters, or attempts to change a record outside the loaded page.
+
+Parameters:
+
+ - `sender`: `SurveyModel`  
+A survey instance that raised the event.
+- `options.question`: `Question`  
+A Question instance for which the event is raised.
+- `options.operation`: `"read" | "insert" | "update" | "remove" | "move" | "count"`  
+The operation that failed:
+
+  - `"read"` &mdash; A read failed, or SurveyJS could not apply a record filter.
+  - `"insert"`, `"update"`, or `"remove"` &mdash; A record write failed or was refused.
+  - `"reorder"` &mdash; An attempt to reorder Dynamic Matrix rows was refused.
+  - `"count"` &mdash; An attempt to change `rowCount` or `panelCount` from code was refused.
+- `options.error`: `any`  
+The error thrown by the data source or the reason its promise was rejected.
+
+Available since: v3.3.1
+
 ### `onDownloadFile`
 
 An event that is raised when a File Upload question starts to download a file. Use this event to implement file preview when your server stores only file names.
@@ -2901,14 +2963,14 @@ Parameters:
 A survey instance that raised the event.
 - `options.question`: `QuestionPanelDynamicModel`  
 A Dynamic Panel question instance for which the event is raised.
+- `options.panel`: `PanelModel`  
+A panel that nests the item with a changed value.
 - `options.panelData`: `{ [index: string]: any; }`  
 The panel's data object that includes all item values.
 - `options.panelIndex`: `number`  
 The panel's index within Dynamic Panel.
 - `options.name`: `string`  
 The item's name.
-- `options.panel`: `PanelModel`  
-A panel that nests the item with a changed value.
 - `options.value`: `any`  
 The item's new value.
 
@@ -2924,14 +2986,14 @@ Parameters:
 A survey instance that raised the event.
 - `options.question`: `QuestionPanelDynamicModel`  
 A Dynamic Panel question instance for which the event is raised.
+- `options.panel`: `PanelModel`  
+A panel that nests the item with a changed value.
 - `options.panelData`: `{ [index: string]: any; }`  
 The panel's data object that includes all item values.
 - `options.panelIndex`: `number`  
 The panel's index within Dynamic Panel.
 - `options.name`: `string`  
 The item's name.
-- `options.panel`: `PanelModel`  
-A panel that nests the item with a changed value.
 - `options.value`: `any`  
 The item's new value.
 - `options.oldValue`: `any`  
@@ -3260,13 +3322,13 @@ Parameters:
  - `sender`: `SurveyModel`  
 A survey instance that raised the event.
 - `options.question`: `QuestionMatrixDropdownModelBase`  
-A Multi-Select Matrix question instance for which the event is raised.
+The [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) or [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) question for which the event is raised.
+- `options.row`: `MatrixDropdownRowModelBase`  
+A matrix row to which the cell belongs.
 - `options.column`: `MatrixDropdownColumn`  
 A [matrix column](https://surveyjs.io/form-library/documentation/api-reference/multi-select-matrix-column-values) to which the cell belongs.
 - `options.columnName`: `string`  
 The name of the matrix column to which the cell belongs.
-- `options.row`: `MatrixDropdownRowModelBase`  
-A matrix row to which the cell belongs.
 - `options.rowValue`: `any`  
 The values of this matrix row.\
 To access a particular column's value, use the following code: `options.rowValue["columnName"]`
@@ -3286,13 +3348,13 @@ Parameters:
  - `sender`: `SurveyModel`  
 A survey instance that raised the event.
 - `options.question`: `QuestionMatrixDropdownModelBase`  
-A Multi-Select Matrix question instance for which the event is raised.
+The [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) or [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) question for which the event is raised.
+- `options.row`: `MatrixDropdownRowModelBase`  
+A matrix row to which the cell belongs.
 - `options.column`: `MatrixDropdownColumn`  
 A [matrix column](https://surveyjs.io/form-library/documentation/api-reference/multi-select-matrix-column-values) to which the cell belongs.
 - `options.columnName`: `string`  
 The name of the matrix column to which the cell belongs.
-- `options.row`: `MatrixDropdownRowModelBase`  
-A matrix row to which the cell belongs.
 - `options.rowValue`: `any`  
 The values of this matrix row.\
 To access a particular column's value, use the following code: `options.rowValue["columnName"]`
@@ -3310,7 +3372,7 @@ Parameters:
  - `sender`: `SurveyModel`  
 A survey instance that raised the event.
 - `options.question`: `QuestionMatrixDropdownModelBase`  
-A Multi-Select Matrix question instance for which the event is raised.
+The [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) or [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) question for which the event is raised.
 - `options.row`: `MatrixDropdownRowModelBase`  
 A matrix row to which the cell belongs.
 - `options.column`: `MatrixDropdownColumn`  
@@ -3337,7 +3399,7 @@ Parameters:
  - `sender`: `SurveyModel`  
 A survey instance that raised the event.
 - `options.question`: `QuestionMatrixDropdownModelBase`  
-A Multi-Select Matrix question instance for which the event is raised.
+The [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) or [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) question for which the event is raised.
 - `options.row`: `MatrixDropdownRowModelBase`  
 A matrix row to which the cell belongs.
 - `options.column`: `MatrixDropdownColumn`  
@@ -3364,7 +3426,7 @@ Parameters:
  - `sender`: `SurveyModel`  
 A survey instance that raised the event.
 - `options.question`: `QuestionMatrixDropdownModelBase`  
-A Multi-Select Matrix question instance for which the event is raised.
+The [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) or [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) question for which the event is raised.
 - `options.row`: `MatrixDropdownRowModelBase`  
 A matrix row to which the cell belongs.
 - `options.column`: `MatrixDropdownColumn`  
@@ -3404,7 +3466,7 @@ Parameters:
  - `sender`: `SurveyModel`  
 A survey instance that raised the event.
 - `options.question`: `QuestionMatrixDropdownModelBase`  
-A Multi-Select Matrix question instance for which the event is raised.
+The [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) or [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) question for which the event is raised.
 - `options.row`: `MatrixDropdownRowModelBase`  
 A matrix row to which the detail section belongs.
 - `options.rowIndex`: `number`  
@@ -3726,7 +3788,7 @@ The element's index within the parent container (panel or page).
 - `options.name`: `string`  
 The question's name.
 
-To use this event for questions loaded from JSON, create an empty survey model, add an event handler, and only then populate the model from the JSON object:
+To handle this event while the survey loads its JSON, pass a handler in the constructor's `events` object:
 
 ```js
 import { Model } from "survey-core";
@@ -3734,14 +3796,13 @@ import { Model } from "survey-core";
 const surveyJson = {
    // ...
 };
-// Create an empty model
-const survey = new Model();
-// Add an event handler
-survey.onQuestionAdded.add((sender, options) => {
-  //...
+const survey = new Model(surveyJson, {
+  events: {
+    onQuestionAdded: (sender, options) => {
+      // Handle the added question
+    }
+  }
 });
-// Load the survey JSON schema
-survey.fromJSON(surveyJson);
 ```
 
 **Related APIs:** [`onQuestionCreated`](#onQuestionCreated)
@@ -3760,7 +3821,7 @@ A survey instance that raised the event.
 - `options.question`: `Question`  
 A Question instance for which the event is raised.
 
-To use this event for questions loaded from JSON, create an empty survey model, add an event handler, and only then populate the model from the JSON object:
+To handle this event while the survey loads its JSON, pass a handler in the constructor's `events` object:
 
 ```js
 import { Model } from "survey-core";
@@ -3768,14 +3829,13 @@ import { Model } from "survey-core";
 const surveyJson = {
    // ...
 };
-// Create an empty model
-const survey = new Model();
-// Add an event handler
-survey.onQuestionCreated.add((sender, options) => {
-  //...
+const survey = new Model(surveyJson, {
+  events: {
+    onQuestionCreated: (sender, options) => {
+      // Customize the new question
+    }
+  }
 });
-// Load the survey JSON schema
-survey.fromJSON(surveyJson);
 ```
 
 **Related APIs:** [`onQuestionAdded`](#onQuestionAdded)
@@ -3906,7 +3966,7 @@ Parameters:
 
  - `sender`: `SurveyModel`  
 A survey instance that raised the event.
-- `options.element`: `Question | PanelModel | SurveyModel | PageModel`  
+- `options.element`: `Question | PanelModel | PageModel | SurveyModel`  
 A survey element (question, panel, page, or survey) for which the event is raised.
 - `options.name`: `string`  
 The name of the property that contains the text to process.
@@ -3954,7 +4014,7 @@ Parameters:
 A survey instance that raised the event.
 - `options.element`: `ISurveyElement`  
 A survey element whose state change triggered the event.
-- `options.changedProperty`: `"collapsed" | "activeElementName" | "activePanelIndex" | "shown"`  
+- `options.changedProperty`: `"collapsed" | "activeElementName" | "activePanelIndex" | "shown" | "filter"`  
 The name of the UI state property that changed.
 
 To access the current UI state, use the [`uiState`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#uiState) property:
@@ -3993,6 +4053,51 @@ A string with CSS classes applied to the choice item. The CSS classes are separa
 [View Demo](https://surveyjs.io/form-library/examples/customize-survey-with-css/ (linkStyle))
 
 **Related APIs:** [`css`](#css)
+
+### `onUpdateMatrixCellCss`
+
+An event that is raised when a cell in a [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) or [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) is prepared for rendering or when its row's data changes. Use it to override the default CSS classes applied to the cell's `<td>` element.
+
+Parameters:
+
+ - `sender`: `SurveyModel`  
+A survey instance that raised the event.
+- `options.question`: `QuestionMatrixDropdownModelBase`  
+The [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) or [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) question for which the event is raised.
+- `options.row`: `MatrixDropdownRowModelBase`  
+The matrix row being styled or the row that contains the cell.
+- `options.css`: `string`  
+A space-separated string of default CSS classes for the cell or row. You can modify this string to apply custom CSS classes.
+- `options.column`: `MatrixDropdownColumn`  
+The matrix column that contains the cell.
+- `options.cellQuestion`: `Question`  
+The question instance for the cell. Use `options.cellQuestion.value` to read the cell's value.
+
+Available since: v3.2.8
+
+**Related APIs:** [`css`](#css), [`onUpdateMatrixRowCss`](#onUpdateMatrixRowCss)
+
+### `onUpdateMatrixRowCss`
+
+An event that is raised when a row in a [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) or [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) is prepared for rendering or when its data changes. Use it to override the default CSS classes applied to the row's `<tr>` element.
+
+
+Parameters:
+
+ - `sender`: `SurveyModel`  
+A survey instance that raised the event.
+- `options.question`: `QuestionMatrixDropdownModelBase`  
+The [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) or [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) question for which the event is raised.
+- `options.row`: `MatrixDropdownRowModelBase`  
+The matrix row being styled or the row that contains the cell.
+- `options.css`: `string`  
+A space-separated string of default CSS classes for the cell or row. You can modify this string to apply custom CSS classes.
+
+> This event is raised only in the horizontal layout, where each rendered matrix row represents one record. When [`transposeData`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#transposeData) switches the matrix to the vertical layout, each rendered row represents a matrix column. Use [`onUpdateMatrixCellCss`](#onUpdateMatrixCellCss) to style individual matrix cells in that layout.
+
+Available since: v3.2.8
+
+**Related APIs:** [`css`](#css), [`onUpdateMatrixCellCss`](#onUpdateMatrixCellCss)
 
 ### `onUpdatePageCssClasses`
 

@@ -5,6 +5,8 @@
   @include sjs2--typography--default;
   color: $font-questiontitle-color;
   white-space: break-spaces;
+  // Breaks a word longer than the line (hashes, tokens, URLs); text with spaces still wraps at spaces
+  overflow-wrap: break-word;
   text-align: start;
 }
 

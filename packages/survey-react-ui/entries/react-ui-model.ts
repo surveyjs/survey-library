@@ -83,6 +83,10 @@ export { ReactElementFactory } from "../src/element-factory";
 export { SurveyQuestionImagePicker } from "../src/imagepicker";
 export { SurveyQuestionImageMap } from "../src/reactquestion_imagemap";
 export { SurveyQuestionImage } from "../src/image";
+export {
+  SurveyQuestionFilter, SurveyFilterModal, SurveyFilterPresetDialog, SurveyFilterFieldPopup, SurveyFilterListItem,
+  SurveyFilterChip, SurveyFilterSaveAsPopup
+} from "../src/components/filter/filter";
 export { SurveyQuestionSignaturePad } from "../src/signaturepad";
 export { SurveyQuestionButtonGroup } from "../src/reactquestion_buttongroup";
 export { SurveyQuestionButtonGroupDropdown } from "../src/buttongroup-dropdown";
@@ -119,6 +123,7 @@ export * from "../src/components/header";
 export { SurveyLocStringViewer } from "../src/string-viewer";
 export { SurveyLocStringEditor } from "../src/string-editor";
 export { LoadingIndicatorComponent } from "../src/components/loading-indicator";
+export { RecordsLoadingOverlay, renderRecordsContent } from "../src/components/records-loading-overlay";
 
 export { SvgBundleComponent } from "../src/svgbundle";
 export { PopupModal } from "../src/components/popup/popup-modal";

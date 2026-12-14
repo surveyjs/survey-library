@@ -1,4 +1,4 @@
-import { Helpers, createDate, normalizeTextForSearch } from "../src/helpers";
+import { Helpers, createDate, getNameOfSuffixedKey, normalizeTextForSearch } from "../src/helpers";
 import { EmailValidator } from "../src/validator";
 import { SurveyModel } from "../src/survey";
 import { findNameByPath, parseValuePath, ValueGetter, VariableGetterContext } from "../src/conditions/conditionProcessValue";
@@ -108,11 +108,15 @@ describe("Helpers", () => {
   });
   test("isTwoValueEquals, strings: settings.normalizeTextCallback", () => {
     expect(Helpers.isTwoValueEquals("Brouillé", "Brouille"), "#1").toBe(false); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
-    settings.comparator.normalizeTextCallback = (str: string, reason: string): string => {
-      return reason === "compare" ? str.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : str;
-    };
-    expect(Helpers.isTwoValueEquals("Brouillé", "Brouille"), "#2").toBe(true); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
-    settings.comparator.normalizeTextCallback = (str: string, reason: string): string => { return str; };
+    const savedNormalizeTextCallback = settings.comparator.normalizeTextCallback;
+    try {
+      settings.comparator.normalizeTextCallback = (str: string, reason: string): string => {
+        return reason === "compare" ? str.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : str;
+      };
+      expect(Helpers.isTwoValueEquals("Brouillé", "Brouille"), "#2").toBe(true); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    } finally {
+      settings.comparator.normalizeTextCallback = savedNormalizeTextCallback;
+    }
   });
   test("normalizeTextForSearch supports ASCII and Turkish dotted i search", () => {
     expect(normalizeTextForSearch("ADIYAMAN"), "#1").toBe("adiyaman");
@@ -373,11 +377,15 @@ describe("Helpers", () => {
     expect(Helpers.compareStrings("401", "60"), "#15").toBe(1);
     expect(Helpers.compareStrings("60", "401"), "#16").toBe(-1);
 
-    settings.comparator.normalizeTextCallback = (str: string, reason: string): string => {
-      return reason === "compare" ? str.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : str;
-    };
-    expect(Helpers.compareStrings("Brouillé", "Brouille"), "#17").toBe(0); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
-    settings.comparator.normalizeTextCallback = (str: string, reason: string): string => { return str; };
+    const savedNormalizeTextCallback = settings.comparator.normalizeTextCallback;
+    try {
+      settings.comparator.normalizeTextCallback = (str: string, reason: string): string => {
+        return reason === "compare" ? str.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : str;
+      };
+      expect(Helpers.compareStrings("Brouillé", "Brouille"), "#17").toBe(0); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    } finally {
+      settings.comparator.normalizeTextCallback = savedNormalizeTextCallback;
+    }
   });
   test("getUnbindValue function", () => {
     expect(Helpers.getUnbindValue(1), "do not convert number").toEqual(1);
@@ -451,41 +459,48 @@ describe("Helpers", () => {
     expect(createDate("#1", "2024-10-10").getDate(), "#1").toBe(10);
     let func_val: any = "";
     let func_reason = "";
-    settings.onDateCreated = (newDate, reason, val) => {
-      func_val = val;
-      func_reason = reason;
-      newDate.setDate(newDate.getDate() + 1);
-      return newDate;
-    };
-    expect(createDate("#2", "2024-10-10").getDate(), "#2").toBe(11);
-    expect(func_val, "val").toBe("2024-10-10T00:00:00");
-    expect(func_reason, "reason").toBe("#2");
-    settings.onDateCreated = (date, reason, val) => {
-      return date;
-    };
-    expect(createDate("#3", "2024-10-10").getDate(), "#3").toBe(10);
+    const savedOnDateCreated = settings.onDateCreated;
+    try {
+      settings.onDateCreated = (newDate, reason, val) => {
+        func_val = val;
+        func_reason = reason;
+        newDate.setDate(newDate.getDate() + 1);
+        return newDate;
+      };
+      expect(createDate("#2", "2024-10-10").getDate(), "#2").toBe(11);
+      expect(func_val, "val").toBe("2024-10-10T00:00:00");
+      expect(func_reason, "reason").toBe("#2");
+      settings.onDateCreated = (date, reason, val) => {
+        return date;
+      };
+      expect(createDate("#3", "2024-10-10").getDate(), "#3").toBe(10);
+    } finally {
+      settings.onDateCreated = savedOnDateCreated;
+    }
   });
   test("createDate & T00:00:00 & settings.storeUtcDates", () => {
     let func_val: any = "";
-    settings.onDateCreated = (newDate, reason, val) => {
-      func_val = val;
-      return newDate;
-    };
-    createDate("#1", "2024-10-10");
-    expect(func_val, "#1").toBe("2024-10-10T00:00:00");
-    createDate("#2", "2024-10-10T02:00:00");
-    expect(func_val, "#2").toBe("2024-10-10T02:00:00");
-    createDate("#3", "10/10/2024");
-    expect(func_val, "#3").toBe("10/10/2024");
+    const savedOnDateCreated = settings.onDateCreated;
+    const savedStoreUtcDates = settings.storeUtcDates;
+    try {
+      settings.onDateCreated = (newDate, reason, val) => {
+        func_val = val;
+        return newDate;
+      };
+      createDate("#1", "2024-10-10");
+      expect(func_val, "#1").toBe("2024-10-10T00:00:00");
+      createDate("#2", "2024-10-10T02:00:00");
+      expect(func_val, "#2").toBe("2024-10-10T02:00:00");
+      createDate("#3", "10/10/2024");
+      expect(func_val, "#3").toBe("10/10/2024");
 
-    settings.storeUtcDates = true;
-    createDate("#4", "2024-10-10");
-    expect(func_val, "#4").toBe("2024-10-10");
-    settings.storeUtcDates = false;
-
-    settings.onDateCreated = (date, reason, val) => {
-      return date;
-    };
+      settings.storeUtcDates = true;
+      createDate("#4", "2024-10-10");
+      expect(func_val, "#4").toBe("2024-10-10");
+    } finally {
+      settings.storeUtcDates = savedStoreUtcDates;
+      settings.onDateCreated = savedOnDateCreated;
+    }
   });
 
   test("randomizeArray with seed", () => {
@@ -525,6 +540,25 @@ describe("Helpers", () => {
     } finally {
       settings.commentSuffix = oldSuffix;
     }
+  });
+  test("getNameOfSuffixedKey reads a totals key as a comment key", () => {
+    expect(getNameOfSuffixedKey("m1-total", "-total"), "name of m1-total").toBe("m1");
+    expect(getNameOfSuffixedKey("-total", "-total"), "only the suffix").toBeUndefined();
+    expect(getNameOfSuffixedKey("m1-Total", "-total"), "case-sensitive").toBeUndefined();
+    expect(getNameOfSuffixedKey("m1-totals", "-total"), "suffix not at the end").toBeUndefined();
+  });
+  // Pinned as released: a key that is only the suffix names no question, before and after the keys shared one helper.
+  test("clearIncorrectValues(true) drops a key that is only the comment or totals suffix", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "q1" },
+      { type: "paneldynamic", name: "p1", templateElements: [{ type: "text", name: "t1" }] },
+    ] });
+    survey.data = {
+      "q1": "a", "q1-Comment": "c", "-Comment": "x", "-total": "y",
+      "p1": [{ "t1": "b", "t1-Comment": "d", "-Comment": "x", "-total": "y" }],
+    };
+    survey.clearIncorrectValues(true);
+    expect(survey.data).toEqual({ "q1": "a", "q1-Comment": "c", "p1": [{ "t1": "b", "t1-Comment": "d" }] });
   });
   test("Helpers.removeEmptyKeys removes empty keys at any depth and keeps 0 and false", () => {
     expect(Helpers.removeEmptyKeys({ a: "", b: null, c: {}, d: [], e: 0, f: false, g: "x", h: undefined, i: NaN }))
@@ -573,5 +607,24 @@ describe("Helpers", () => {
     const removed = Helpers.removeEmptyKeys(JSON.parse("{ \"__proto__\": { \"a\": \"\" }, \"c\": 1 }"));
     expect(Object.getPrototypeOf(removed)).toBe(Object.prototype);
     expect(Object.keys(removed)).toStrictEqual(["c"]);
+  });
+});
+
+describe("Helpers: NaN equality", () => {
+  test("NaN equals NaN, also inside arrays and objects", () => {
+    expect(Helpers.isTwoValueEquals(NaN, NaN), "NaN vs NaN").toBe(true);
+    expect(Helpers.isTwoValueEquals([1, NaN], [1, NaN]), "inside an array").toBe(true);
+    expect(Helpers.isTwoValueEquals([NaN, 1], [1, NaN], true), "inside an array, order ignored").toBe(true);
+    expect(Helpers.isTwoValueEquals({ a: NaN, b: { c: NaN } }, { a: NaN, b: { c: NaN } }), "inside an object").toBe(true);
+    expect(Helpers.checkIfValuesEqual(NaN, NaN, { doNotConvertNumbers: true }), "numbers are not converted").toBe(true);
+  });
+  test("NaN does not equal a number, an empty value or the text 'NaN'", () => {
+    const others = [0, undefined, null, "", "NaN"];
+    for (const other of others) {
+      expect(Helpers.isTwoValueEquals(NaN, other), "NaN vs " + JSON.stringify(other)).toBe(false);
+      expect(Helpers.isTwoValueEquals(other, NaN), JSON.stringify(other) + " vs NaN").toBe(false);
+    }
+    expect(Helpers.isTwoValueEquals([NaN], [0]), "inside an array").toBe(false);
+    expect(Helpers.isValueEmpty(NaN), "NaN is an empty value").toBe(true);
   });
 });

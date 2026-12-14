@@ -30,7 +30,7 @@ export class QuestionSingleInputBehavior {
     return this.question.singleInput;
   }
   private calculateSingleInputQuestion(): Question {
-    if (!this.isSingleInputActive) {
+    if (!this.isSingleInputActive || !this.isOnSingleInputChain()) {
       return undefined;
     }
     const questions = this.getSingleInputQuestions();
@@ -40,6 +40,14 @@ export class QuestionSingleInputBehavior {
       return q;
     }
     return undefined;
+  }
+  // A nested question is active as soon as its root question is the current one, but it gets its first step
+  // only when its parent moves to it. A step calculated earlier (hasTitle is read while the survey loads) was
+  // stored before the panels or rows the question gets later, and Next skipped them. The parent's stored value
+  // is read without its calculation: the getter would run the parent's own calculation.
+  private isOnSingleInputChain(): boolean {
+    const parent = this.question.parentQuestion;
+    return !parent || parent.getPropertyValue("singleInputQuestion") === this.question;
   }
 
   //#region singleInput
@@ -288,14 +296,6 @@ export class QuestionSingleInputBehavior {
   public get singleInputHideHeader(): boolean {
     const childQ = this.singleInputQuestion?.singleInputQuestion;
     return !!childQ && this.singleInputQuestion !== this.question;
-  }
-
-  private set singleInputHasActionsValue(val: boolean) {
-    this.question.setPropertyValue("singleInputHasActions", val);
-  }
-
-  private get singleInputParentQuestion(): Question {
-    return this.singleInputQuestion?.parentQuestion || this.question;
   }
 
   private createSingleInputActions() {

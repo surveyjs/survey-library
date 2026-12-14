@@ -4,7 +4,7 @@
 import { createInterview, InterviewErrorCodes } from "survey-core/interview";
 import type { IInterview } from "survey-core/interview";
 import {
-  ArrayDynamicDataSource, ComponentCollection, ElementFactory, QuestionMatrixDynamicModel, QuestionPanelDynamicModel,
+  ArrayDataSource, ComponentCollection, ElementFactory, QuestionMatrixDynamicModel, QuestionPanelDynamicModel,
   Serializer, SurveyModel, settings, surveyLocalization,
 } from "survey-core";
 
@@ -777,7 +777,7 @@ describe("interview dynamic containers in batch mode (issue #11818)", () => {
 
   test("A dynamic container backed by a dataSource is unsupported, and a key for it is notAskable", async () => {
     const survey = new SurveyModel(itemsJson({ rowCount: 0 }));
-    const source = ArrayDynamicDataSource.fromArray([{ sku: "A-1" }]);
+    const source = ArrayDataSource.fromArray([{ sku: "A-1" }]);
     (<any>survey.getQuestionByName("items")).dataSource = source;
     const iv = await createInterview(survey);
     const record = iv.getBatchDocument().items[0];

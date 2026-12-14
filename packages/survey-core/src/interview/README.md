@@ -170,8 +170,8 @@ that are not an object are a `TypeError` too.
 `timeout` is wall-clock time and it bounds each wait for the model to settle, chained operations
 included. When it runs out, the call rejects with an `Error` carrying `code: "asyncTimeout"`, the
 `reason` the model reported (one of its six operation types: `serverValidation`, `navigationHandler`,
-`validators`, `expressions`, `webChoices`, `dynamicData`), the `names` of the questions it was still
-running for (for `dynamicData`, the container whose data source has not answered) and, for choices
+`validators`, `expressions`, `webChoices`, `dataSource`), the `names` of the questions it was still
+running for (for `dataSource`, the container whose data source has not answered) and, for choices
 loading from a web service, the `urls` that have not answered. `timeout: 0` never waits:
 the interview then describes whatever the model holds at that instant — `choicesUnknown: true`, if
 the choices are still on their way. A request that failed is `choicesUnknown: true` as well, with the
@@ -214,7 +214,7 @@ Every mutating call answers with an `errors` array of `{ name, message, code? }`
 | `completionBlocked` | A handler of `onCompleting` set `allow = false`. |
 | `surveyCompleted` | `answer()` or `skip()` after the survey completed. |
 | `startPageIncomplete` | `createInterview` rejects: the model shows a start page and `start()` refused to leave it. An `Error`, not an item error, carrying `names`. |
-| `asyncTimeout` | A call, or `createInterview`, rejects: the model was still running an asynchronous operation when the [`timeout`](#options) ran out. An `Error`, not an item error, carrying `reason`, one of the model's six operation types, and `names` / `urls` when the model reported them. For `dynamicData`, `names` holds the container whose data source has not answered. |
+| `asyncTimeout` | A call, or `createInterview`, rejects: the model was still running an asynchronous operation when the [`timeout`](#options) ran out. An `Error`, not an item error, carrying `reason`, one of the model's six operation types, and `names` / `urls` when the model reported them. For `dataSource`, `names` holds the container whose data source has not answered. |
 | `unknownTool` | `callTool()` rejects: the name is none of the [tools](#tools) `getTools()` defines. An `Error`, not an item error. |
 
 An error with a code means **nothing was written**: the pre-checks run before the value reaches the
@@ -1118,7 +1118,7 @@ carries — and not of the nested input a respondent fills one at a time. So:
   yet. It is listed and never current, a key for it is `notAskable`, and in single mode so is an
   address inside it (`items[0].sku`). It has no property in the answer schema. A read or a write the
   source has not answered still holds the settle, and the call ends in `asyncTimeout` with
-  `reason: "dynamicData"`, unless `timeout: 0`.
+  `reason: "dataSource"`, unless `timeout: 0`.
 * an item an `enableIf` turned off is listed with `disabled: true` and refused by `answerAll()`,
   unless another key of the same call turns it on. The `enableIf` may be the question's own or one
   of a panel, a page or a container it sits in: a question is `disabled` when every element that

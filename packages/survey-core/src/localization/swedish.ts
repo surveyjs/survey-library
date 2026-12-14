@@ -275,6 +275,8 @@ export var swedishSurveyStrings = {
   modalCancelButtonText: "Avbryt",
   // "Apply"
   modalApplyButtonText: "Spara",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Stäng",
   // "Type to search..."
   filterStringPlaceholder: "Skriv för att söka...",
   // "No data to display"
@@ -309,6 +311,130 @@ export var swedishSurveyStrings = {
   progressbar: "Förloppsindikator",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Sida {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Tomt",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Inte tomt",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Lika",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Är inte lika med",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Innehåller",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Innehåller inte",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Någon av",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Ingen av",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Hela",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Större än",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Mindre än",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Större än eller lika med",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Mindre än eller lika med",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Alla filter",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Alla filter: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Filter",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Sök",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Sök efter {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} eller {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, eller {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Visa mer",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Visa mindre",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Rensa allt",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Klart {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filterförinställningar",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Spara som...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Spara",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Lägg till \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filterförinställningar",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Visa {0} objekt",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Visa 1 objekt",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Resultat",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Ny filterförinställning",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Förinställt namn",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Fält att filtrera efter",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filteruttryck",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Ange ett förinställt namn.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "En förinställning med detta namn finns redan.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Välj minst ett fält att filtrera efter.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Välj minst ett värde för varje valt fält.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Skriv in ett uttryck.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Uttrycket är inte giltigt.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Använd ett uttryck",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Välj fält",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Skriv ett uttryck här...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Redigera filterförinställning",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Ta bort",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Lägg till nytt...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Redigera markerat...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Uttryck",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Edit...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Sök i filter och förinställningar",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Inget hittats, prova olika nyckelord",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Generera ett filter med AI",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Redigera förinställning med AI",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Beskriv filtret du vill ha...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Generera filter",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Redigera",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Genererar...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Redigering...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI kunde inte skapa ett filter. Försök igen.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AI kunde inte skapa ett filter av denna beskrivning.",
   // "d" - a day placeholder symbol in a datetime input mask
   maskPlaceholderDay: "d",
   // "m" - a month placeholder symbol in a datetime input mask

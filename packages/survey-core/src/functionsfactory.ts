@@ -4,20 +4,92 @@ import { ConsoleWarnings } from "./console-warnings";
 import { getQuestionErrorText } from "./expressions/expressionError";
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { IValueGetterContext, IValueGetterItem, ValueGetter, VariableGetterContext, parseValuePath } from "./conditions/conditionProcessValue";
+import type { ExpressionRunner } from "./expressions/expressionRunner";
+import { surveyLocalization } from "./surveyStrings";
+import { englishStrings } from "./localization/english";
+
+// A function registered without resultDependsOn, or with "elements", may read element state
+export function canFunctionReadElements(name: string): boolean {
+  const dependsOn = FunctionFactory.Instance.getResultDependsOn(name);
+  return dependsOn !== "parameters" && dependsOn !== "survey";
+}
+// The expression calls a registered, non-async function that may read element state (a matrix row's
+// isVisible). The survey runs such an expression once more when a visibility changed in its conditions
+// pass (Bug#12284, Bug#12316). An unknown function is left out, it only warns, and so is an async one:
+// a second run sends a second request.
+export function isExpressionReadingElements(runner: ExpressionRunner): boolean {
+  return !runner.isAsync && isExpressionCallingElementReader(runner);
+}
+// The expression calls a registered function that may read element state, async ones included
+export function isExpressionCallingElementReader(runner: ExpressionRunner): boolean {
+  if (!runner.hasFunction()) return false;
+  const functionNames = runner.getFunctionNames();
+  if (!functionNames) return false;
+  for (let i = 0; i < functionNames.length; i++) {
+    const name = functionNames[i];
+    if (FunctionFactory.Instance.hasFunction(name) && canFunctionReadElements(name)) return true;
+  }
+  return false;
+}
 
 export interface IFunctionCachedResult {
   result: any;
 }
+// The parameters declared exactly "string" (Bug#12502): a variable there gets the text it read, not the number
+// or boolean the text converts to. A rest parameter declared "string" covers every value from restFrom on.
+interface IFunctionTextParams {
+  indexes: Array<number>;
+  restFrom: number;
+}
+function createTextParams(parameters: Array<IFunctionParameter>): IFunctionTextParams | undefined {
+  if (!Array.isArray(parameters)) return undefined;
+  const res: IFunctionTextParams = { indexes: [], restFrom: -1 };
+  for (let i = 0; i < parameters.length; i++) {
+    if (parameters[i]?.type !== "string") continue;
+    if (parameters[i].isRest) {
+      res.restFrom = i;
+    } else {
+      res.indexes.push(i);
+    }
+  }
+  return res.indexes.length > 0 || res.restFrom > -1 ? res : undefined;
+}
+// Own properties only: a function named "toString" or "constructor" must not read Object.prototype
+function getOwnValue(obj: any, key: string): any {
+  return !!obj && typeof obj === "object" && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
+}
+function toDescription(val: any): string {
+  return typeof val === "string" && val.length > 0 ? val : undefined;
+}
+// strings: a locale's strings, e.g. { expressionFunctions: { age: { description: "...", params: { birthdate: "..." } } } }
+function getStringsDescription(strings: any, name: string, parameterName: string | undefined): string {
+  const funcStrings = getOwnValue(getOwnValue(strings, "expressionFunctions"), name);
+  if (parameterName === undefined) return toDescription(getOwnValue(funcStrings, "description"));
+  return toDescription(getOwnValue(getOwnValue(funcStrings, "params"), parameterName));
+}
+export function isFunctionTextParam(textParams: IFunctionTextParams | undefined, index: number): boolean {
+  if (!textParams) return false;
+  return textParams.indexes.indexOf(index) > -1 || textParams.restFrom > -1 && index >= textParams.restFrom;
+}
+let getTextParams: (factory: FunctionFactory, name: string) => IFunctionTextParams | undefined;
+// Not exported from the entries. A new object on every register, so a caller can compare it with the one it
+// read before to know that the registration changed.
+export function getFunctionTextParams(name: string): IFunctionTextParams | undefined {
+  return getTextParams(FunctionFactory.Instance, name);
+}
+
 interface IFunctionInfo {
   func: (params: any[], originalParams: any[]) => any;
   name: string;
   isAsync: boolean;
   useCache: boolean;
   originalValueParams?: Array<number>;
+  textParams?: IFunctionTextParams;
   description?: string;
   parameters?: Array<IFunctionParameter>;
   returnType?: string;
   resultDependsOn?: "parameters" | "survey" | "elements";
+  visible?: boolean;
 }
 interface IFunctionCachedSurveyValue {
   name: string;
@@ -39,6 +111,9 @@ export class FunctionFactory {
   public static Instance: FunctionFactory = new FunctionFactory();
   private functionHash: HashTable<IFunctionInfo> = {};
   private functionCache: HashTable<Array<IFunctionCachedInfo>> = {};
+  static {
+    getTextParams = (factory: FunctionFactory, name: string): IFunctionTextParams | undefined => factory.functionHash[name]?.textParams;
+  }
 
   public register(info: IFunctionRegistration): void;
   public register(name: string, func: (params: any[], originalParams?: any[]) => any, isAsync?: boolean, useCache?: boolean): void;
@@ -52,7 +127,7 @@ export class FunctionFactory {
     this.functionHash[info.name] = {
       name: info.name, func: info.func, isAsync: !!info.isAsync, useCache: !!useCacheValue, originalValueParams: info.originalValueParams,
       description: info.description, parameters: info.parameters, returnType: info.returnType,
-      resultDependsOn: info.resultDependsOn,
+      resultDependsOn: info.resultDependsOn, textParams: createTextParams(info.parameters), visible: info.visible,
     };
   }
   // Returns the indexes of the parameters that must receive the original (unfiltered) value.
@@ -69,6 +144,10 @@ export class FunctionFactory {
   public isAsyncFunction(name: string): boolean {
     const funcInfo = this.functionHash[name];
     return !!funcInfo && funcInfo.isAsync;
+  }
+  public getResultDependsOn(name: string): "parameters" | "survey" | "elements" {
+    const funcInfo = this.functionHash[name];
+    return !!funcInfo ? funcInfo.resultDependsOn : undefined;
   }
   public clear(): void {
     this.functionHash = {};
@@ -97,12 +176,67 @@ export class FunctionFactory {
       if (Array.isArray(info.originalValueParams)) {
         res.originalValueParams = info.originalValueParams.slice();
       }
-      if (info.description !== undefined) res.description = info.description;
-      if (Array.isArray(info.parameters)) res.parameters = info.parameters.map(param => ({ ...param }));
+      // The built-ins keep their descriptions in the English strings: fill the copies, never the stored
+      // registration or the caller's parameters array.
+      const description = this.getFunctionDescription(name, "en");
+      if (description !== undefined) res.description = description;
+      if (Array.isArray(info.parameters)) res.parameters = info.parameters.map(param => {
+        const resParam = { ...param };
+        delete resParam.description;
+        const paramDescription = this.getParameterDescription(name, param?.name, "en");
+        if (paramDescription !== undefined) resParam.description = paramDescription;
+        return resParam;
+      });
       if (info.returnType !== undefined) res.returnType = info.returnType;
       if (info.resultDependsOn !== undefined) res.resultDependsOn = info.resultDependsOn;
+      if (info.visible !== undefined) res.visible = info.visible;
       return res;
     });
+  }
+  // The description of a function or of its parameter, for tools that explain or write expressions (the AI
+  // assistant, Survey Creator's expression editor). locale: "en" when empty; "en-GB" is English.
+  // Order for another locale: the locale's own strings (then its base locale, "de-AT" -> "de"), then
+  // surveyLocalization.onGetExternalString (Survey Creator answers with its translations), then the
+  // registration, then the English strings. For English: the registration, then the English strings.
+  // So a custom function or a built-in re-registered with a description wins over the English strings, and a
+  // translation wins over the registration. The AI always asks for "en", whatever the survey's locale.
+  // The English strings are read from englishStrings, not locales["en"]: setupLocale can replace that one.
+  public getFunctionDescription(name: string, locale?: string): string {
+    return this.getDescription(name, undefined, locale);
+  }
+  public getParameterDescription(name: string, parameterName: string, locale?: string): string {
+    if (!parameterName) return undefined;
+    return this.getDescription(name, parameterName, locale);
+  }
+  private getDescription(name: string, parameterName: string | undefined, locale: string | undefined): string {
+    if (!name) return undefined;
+    locale = locale || "en";
+    let res: string;
+    if (locale !== "en" && locale.indexOf("en-") !== 0) {
+      res = getStringsDescription(getOwnValue(surveyLocalization.locales, locale), name, parameterName);
+      const index = locale.indexOf("-");
+      if (res === undefined && index > 0) {
+        res = getStringsDescription(getOwnValue(surveyLocalization.locales, locale.substring(0, index)), name, parameterName);
+      }
+      // A dot in a name would make the key ambiguous
+      if (res === undefined && name.indexOf(".") < 0 && (parameterName === undefined || parameterName.indexOf(".") < 0)) {
+        const key = "expressionFunctions." + name + (parameterName === undefined ? ".description" : ".params." + parameterName);
+        res = toDescription(surveyLocalization.onGetExternalString(key, locale));
+      }
+    }
+    if (res === undefined) {
+      const info: IFunctionInfo = getOwnValue(this.functionHash, name);
+      if (parameterName === undefined) {
+        res = toDescription(info?.description);
+      } else if (Array.isArray(info?.parameters)) {
+        const param = info.parameters.filter(p => p?.name === parameterName)[0];
+        res = toDescription(param?.description);
+      }
+    }
+    if (res === undefined) {
+      res = getStringsDescription(englishStrings, name, parameterName);
+    }
+    return res;
   }
   // expressionContext: the values the expression runs on (the survey's, a panel's or row's, or those
   // passed to runValues); the function reads it as this.expressionContext.
@@ -241,10 +375,11 @@ export interface IFunctionRegistration {
   // Indexes of the parameters that must receive the original (unfiltered) value instead of the
   // default unwrapped value - e.g. the *InArray functions operate on the array of objects.
   originalValueParams?: Array<number>;
-  // What the function does, its parameters and the type it returns. The runtime does not read
-  // them: they are for tools that explain expressions or write them - documentation, an AI
-  // assistant in Survey Creator. Types are "number", "string", "boolean", "date", "array",
-  // "condition" (an expression evaluated as a filter), "any", or several joined by "|".
+  // What the function does, its parameters and the type it returns, for tools that explain expressions
+  // or write them - documentation, an AI assistant in Survey Creator. Types are "number", "string",
+  // "boolean", "date", "array", "condition" (an expression evaluated as a filter), "any", or several
+  // joined by "|". The runtime reads one thing: a variable in a parameter declared exactly "string"
+  // gets the text it read, not a number or boolean ("123" stays "123").
   description?: string;
   parameters?: Array<IFunctionParameter>;
   returnType?: string;
@@ -254,6 +389,10 @@ export interface IFunctionRegistration {
   // same pass change (visibility, readiness, visible choices, display texts). Not set means unknown,
   // and it is treated as "elements".
   resultDependsOn?: "parameters" | "survey" | "elements";
+  // false: tools that offer functions to write new expressions with leave the function out (Survey
+  // Creator's expression editor does not list it), while the expressions that already call it run as
+  // before - e.g. an obsolete function that a newer function or syntax replaces. true or not set: listed.
+  visible?: boolean;
 }
 export interface IFunctionParameter {
   name: string;
@@ -265,9 +404,6 @@ export interface IFunctionParameter {
 }
 export function registerFunction(info: IFunctionRegistration): void {
   FunctionFactory.Instance.register(info);
-}
-export function unregisterFunction(name: string): void {
-  FunctionFactory.Instance.unregister(name);
 }
 
 function getParamsAsArray(value: any, arr: any[]) {
@@ -295,9 +431,8 @@ function sum(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "sum", func: sum,
-  description: "Returns the sum of the passed numbers. Arrays are flattened.",
   parameters: [
-    { name: "values", type: "number|array", description: "Numbers to add", isRest: true },
+    { name: "values", type: "number|array", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -325,9 +460,8 @@ function min(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "min", func: min,
-  description: "Returns the smallest of the passed numbers. Arrays are flattened.",
   parameters: [
-    { name: "values", type: "number|array", description: "Numbers to compare", isRest: true },
+    { name: "values", type: "number|array", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -338,9 +472,8 @@ function max(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "max", func: max,
-  description: "Returns the largest of the passed numbers. Arrays are flattened.",
   parameters: [
-    { name: "values", type: "number|array", description: "Numbers to compare", isRest: true },
+    { name: "values", type: "number|array", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -353,9 +486,8 @@ function count(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "count", func: count,
-  description: "Returns how many values are passed. Arrays are flattened; empty values are not counted.",
   parameters: [
-    { name: "values", type: "any", description: "Values to count", isRest: true },
+    { name: "values", type: "any", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -369,9 +501,8 @@ function avg(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "avg", func: avg,
-  description: "Returns the average of the passed numbers. Arrays are flattened.",
   parameters: [
-    { name: "values", type: "number|array", description: "Numbers to average", isRest: true },
+    { name: "values", type: "number|array", isRest: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -393,15 +524,22 @@ function round(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "round", func: round,
-  description: "Rounds a number to a given number of decimal places, or to an integer when the precision is omitted.",
   parameters: [
     { name: "num", type: "number" },
-    { name: "precision", type: "number", description: "Decimal places", optional: true },
+    { name: "precision", type: "number", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
 });
 
+// A number as a decimal string: toString() writes a number below 1e-6 in exponent notation (1e-7),
+// and trunc() reads the digits of the string.
+function numberToDecimalString(num: number): string {
+  const str = num.toString();
+  const match = /^(-?)(\d)(?:\.(\d+))?e-(\d+)$/.exec(str);
+  if (!match) return str;
+  return match[1] + "0." + "0".repeat(Number(match[4]) - 1) + match[2] + (match[3] || "");
+}
 function trunc(params: any[]): any {
   var arr: any[] = [];
   getParamsAsArray(params, arr);
@@ -409,18 +547,20 @@ function trunc(params: any[]): any {
     const num = arr[0];
     const precision = arr[1] || -1;
     if (Helpers.isNumber(num) && Helpers.isNumber(precision)) {
+      const value = Helpers.getNumber(num);
+      // a number written as 1e21 or larger has no fraction part
+      if (Math.abs(value) >= 1e21) return value;
       const regexp = new RegExp("^-?\\d+(?:.\\d{0," + precision + "})?");
-      return Number(num.toString().match(regexp)[0]);
+      return Number(numberToDecimalString(value).match(regexp)[0]);
     }
   }
   return NaN;
 }
 FunctionFactory.Instance.register({
   name: "trunc", func: trunc,
-  description: "Truncates a number to a given number of decimal places, or to its integer part when the precision is omitted.",
   parameters: [
     { name: "num", type: "number" },
-    { name: "precision", type: "number", description: "Decimal places", optional: true },
+    { name: "precision", type: "number", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
@@ -542,11 +682,10 @@ function sumInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "sumInArray", func: sumInArray,
   originalValueParams: [0],
-  description: "Returns the sum of a field over the items of an array value.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "dataFieldName", type: "string", description: "The column or template question name, quoted: 'total'" },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array" },
+    { name: "dataFieldName", type: "string" },
+    { name: "filter", type: "condition", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -586,12 +725,11 @@ function minInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "minInArray", func: minInArray,
   originalValueParams: [0],
-  description: "Returns the smallest value of a field over the items of an array value, or another field of the item that holds it.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "valueField", type: "string", description: "The field compared, quoted: 'price'" },
-    { name: "returnFieldOrFilter", type: "string|condition", description: "A field to return from the item with the smallest value, or a filter", optional: true },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array" },
+    { name: "valueField", type: "string" },
+    { name: "returnFieldOrFilter", type: "string|condition", optional: true },
+    { name: "filter", type: "condition", optional: true },
   ],
   returnType: "number|string",
   resultDependsOn: "survey",
@@ -603,12 +741,11 @@ function maxInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "maxInArray", func: maxInArray,
   originalValueParams: [0],
-  description: "Returns the largest value of a field over the items of an array value, or another field of the item that holds it.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "valueField", type: "string", description: "The field compared, quoted: 'price'" },
-    { name: "returnFieldOrFilter", type: "string|condition", description: "A field to return from the item with the largest value, or a filter", optional: true },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array" },
+    { name: "valueField", type: "string" },
+    { name: "returnFieldOrFilter", type: "string|condition", optional: true },
+    { name: "filter", type: "condition", optional: true },
   ],
   returnType: "number|string",
   resultDependsOn: "survey",
@@ -625,11 +762,10 @@ function countInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "countInArray", func: countInArray,
   originalValueParams: [0],
-  description: "Returns the number of items of an array value whose field has a value.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "valueField", type: "string", description: "The field checked, quoted: 'quantity'" },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array" },
+    { name: "valueField", type: "string" },
+    { name: "filter", type: "condition", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -645,11 +781,10 @@ function avgInArray(params: any[], originalParams: any[]): any {
 FunctionFactory.Instance.register({
   name: "avgInArray", func: avgInArray,
   originalValueParams: [0],
-  description: "Returns the average of a field over the items of an array value.",
   parameters: [
-    { name: "question", type: "array", description: "The value of a multi-select matrix, a dynamic matrix or a dynamic panel: {matrix}" },
-    { name: "valueField", type: "string", description: "The field averaged, quoted: 'quantity'" },
-    { name: "filter", type: "condition", description: "Only the items for which this condition holds are used; it reads the item's own fields: {price} > 0", optional: true },
+    { name: "question", type: "array" },
+    { name: "valueField", type: "string" },
+    { name: "filter", type: "condition", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
@@ -662,7 +797,6 @@ function iif(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "iif", func: iif,
-  description: "Returns the second argument when the condition holds, otherwise the third.",
   parameters: [
     { name: "condition", type: "condition" },
     { name: "valueIfTrue", type: "any" },
@@ -678,9 +812,8 @@ function getDate(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "getDate", func: getDate,
-  description: "Converts a value to a date.",
   parameters: [
-    { name: "value", type: "any", description: "A date question or a date string" },
+    { name: "value", type: "any" },
   ],
   returnType: "date",
   resultDependsOn: "parameters",
@@ -706,7 +839,6 @@ function age(params: any[]): number {
 }
 FunctionFactory.Instance.register({
   name: "age", func: age,
-  description: "Returns the age in full years for a birth date.",
   parameters: [
     { name: "birthdate", type: "date" },
   ],
@@ -729,20 +861,22 @@ function dateDiff(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "dateDiff", func: dateDiff,
-  description: "Returns the difference between two dates in a given unit.",
   parameters: [
     { name: "fromDate", type: "date" },
     { name: "toDate", type: "date" },
-    { name: "interval", type: "string", description: "'days' (default), 'hours', 'minutes', 'seconds', 'months' or 'years'", optional: true },
+    { name: "interval", type: "string", optional: true },
   ],
   returnType: "number",
   resultDependsOn: "survey",
 });
 
 function dateAdd(params: any[]): any {
-  if (!Array.isArray(params) || params.length < 2 || !params[0] || !params[1]) return null;
+  if (!Array.isArray(params) || params.length < 2 || !params[0]) return null;
+  // 0 is a valid amount, so check for a number instead of a truthy value
+  // (getNumber gives NaN for an empty amount); a string amount ("1") must be added as a number, not concatenated.
+  const valToAdd = Helpers.getNumber(params[1]);
+  if (isNaN(valToAdd)) return null;
   const date = createDate("function-dateAdd", params[0]);
-  const valToAdd = params[1];
   const interval = params[2] || "days";
   if (interval === "days") {
     date.setDate(date.getDate() + valToAdd);
@@ -767,11 +901,10 @@ function dateAdd(params: any[]): any {
 
 FunctionFactory.Instance.register({
   name: "dateAdd", func: dateAdd,
-  description: "Adds a number of units to a date; a negative number subtracts.",
   parameters: [
     { name: "date", type: "date" },
     { name: "numberToAdd", type: "number" },
-    { name: "interval", type: "string", description: "'days' (default), 'hours', 'minutes', 'seconds', 'months' or 'years'", optional: true },
+    { name: "interval", type: "string", optional: true },
   ],
   returnType: "date",
   resultDependsOn: "parameters",
@@ -816,9 +949,8 @@ function isContainerReady(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "isContainerReady", func: isContainerReady,
-  description: "Returns true when every question of a panel or a page has valid input.",
   parameters: [
-    { name: "nameOfPanelOrPage", type: "string", description: "Quoted: 'page1'" },
+    { name: "nameOfPanelOrPage", type: "string" },
   ],
   returnType: "boolean",
   resultDependsOn: "elements",
@@ -829,7 +961,6 @@ function isDisplayMode() {
 }
 FunctionFactory.Instance.register({
   name: "isDisplayMode", func: isDisplayMode,
-  description: "Returns true when the survey is shown in display (read-only) or preview mode.",
   parameters: [],
   returnType: "boolean",
   resultDependsOn: "survey",
@@ -843,7 +974,6 @@ function currentDate() {
 }
 FunctionFactory.Instance.register({
   name: "currentDate", func: currentDate,
-  description: "Returns the current date and time.",
   parameters: [],
   returnType: "date",
   resultDependsOn: "survey",
@@ -863,9 +993,8 @@ function today(params: any[]) {
 }
 FunctionFactory.Instance.register({
   name: "today", func: today,
-  description: "Returns today's date at midnight, optionally shifted by a number of days.",
   parameters: [
-    { name: "daysToAdd", type: "number", description: "today(-1) is yesterday", optional: true },
+    { name: "daysToAdd", type: "number", optional: true },
   ],
   returnType: "date",
   resultDependsOn: "survey",
@@ -877,12 +1006,12 @@ function getYear(params: any[]) {
 }
 FunctionFactory.Instance.register({
   name: "getYear", func: getYear,
-  description: "Returns the year of a date.",
   parameters: [
     { name: "date", type: "date" },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
+  visible: false,
 });
 
 function currentYear() {
@@ -890,10 +1019,10 @@ function currentYear() {
 }
 FunctionFactory.Instance.register({
   name: "currentYear", func: currentYear,
-  description: "Returns the current year.",
   parameters: [],
   returnType: "number",
   resultDependsOn: "survey",
+  visible: false,
 });
 
 function diffDays(params: any[]) {
@@ -907,13 +1036,14 @@ function diffDays(params: any[]) {
 }
 FunctionFactory.Instance.register({
   name: "diffDays", func: diffDays,
-  description: "Returns the number of days between two dates, regardless of their order.",
   parameters: [
     { name: "fromDate", type: "date" },
     { name: "toDate", type: "date" },
   ],
   returnType: "number",
   resultDependsOn: "parameters",
+  // dateDiff({fromDate}, {toDate}, 'days') replaces it
+  visible: false,
 });
 
 // Called through .call() so that the survey the function is running in reaches today(): a plain call
@@ -932,7 +1062,6 @@ function year(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "year", func: year,
-  description: "Returns the year of a date, or of today when the date is omitted.",
   parameters: [
     { name: "date", type: "date", optional: true },
   ],
@@ -946,7 +1075,6 @@ function month(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "month", func: month,
-  description: "Returns the month of a date from 1 (January) to 12 (December), or of today when the date is omitted.",
   parameters: [
     { name: "date", type: "date", optional: true },
   ],
@@ -960,7 +1088,6 @@ function day(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "day", func: day,
-  description: "Returns the day of the month (1 to 31) of a date, or of today when the date is omitted.",
   parameters: [
     { name: "date", type: "date", optional: true },
   ],
@@ -974,7 +1101,6 @@ function weekday(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "weekday", func: weekday,
-  description: "Returns the day of the week from 0 (Sunday) to 6 (Saturday) of a date, or of today when the date is omitted.",
   parameters: [
     { name: "date", type: "date", optional: true },
   ],
@@ -1026,9 +1152,8 @@ function displayValue(params: any[]): any {
 FunctionFactory.Instance.register({
   name: "displayValue", func: displayValue,
   isAsync: true, useCache: false,
-  description: "Returns the display text of a question's value, or of a given value of that question.",
   parameters: [
-    { name: "questionName", type: "string", description: "Quoted: 'q1'" },
+    { name: "questionName", type: "string" },
     { name: "value", type: "any", optional: true },
   ],
   returnType: "any",
@@ -1042,17 +1167,18 @@ function propertyValue(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "propertyValue", func: propertyValue,
-  description: "Obsolete: write {$q1.visible} instead. Returns a property value of a question.",
   parameters: [
-    { name: "questionName", type: "string", description: "Quoted: 'q1'" },
-    { name: "propertyName", type: "string", description: "Quoted: 'visible'" },
+    { name: "questionName", type: "string" },
+    { name: "propertyName", type: "string" },
   ],
   returnType: "any",
   resultDependsOn: "elements",
+  visible: false,
 });
 function substring_(params: any[]): any {
   if (params.length < 2) return "";
-  const s = params[0];
+  // A number (a numeric answer, a function or iif result) is read as its text: substring(12345, 0, 3) is "123"
+  const s = typeof params[0] === "number" && isFinite(params[0]) ? String(params[0]) : params[0];
   if (!s || typeof s !== "string") return "";
   const start = params[1];
   if (!Helpers.isNumber(start)) return "";
@@ -1062,7 +1188,6 @@ function substring_(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "substring", func: substring_,
-  description: "Returns the part of a text from a start index up to, not including, an end index.",
   parameters: [
     { name: "text", type: "string" },
     { name: "start", type: "number" },
@@ -1085,13 +1210,13 @@ function getComment(params: any[]): any {
 }
 FunctionFactory.Instance.register({
   name: "getComment", func: getComment,
-  description: "Returns the comment a respondent entered for a question: the one of a given choice, or of the 'Other' item and the question comment.",
   parameters: [
-    { name: "questionName", type: "string", description: "Quoted: 'q1'" },
+    { name: "questionName", type: "string" },
     { name: "choiceValue", type: "any", optional: true },
   ],
   returnType: "string",
   resultDependsOn: "survey",
+  visible: false,
 });
 
 function isRecordItemOf(obj: any, prefix: string): boolean {
@@ -1135,12 +1260,12 @@ function hasValue(params: any[]): boolean {
 }
 FunctionFactory.Instance.register({
   name: "hasValue", func: hasValue,
-  description: "Returns true when the survey data holds the key, even when its value is empty (\"\", null, {} or []), and false when the key is missing.",
   parameters: [
-    { name: "name", type: "string", description: "A value name or a path, quoted: 'q1', 'panel.q1', 'matrix.row1.col1'" },
+    { name: "name", type: "string" },
   ],
   returnType: "boolean",
   resultDependsOn: "survey",
+  visible: false,
 });
 
 export function expressionSurveyCachedValue(name: string, value: any, isVariable?: boolean): void {
@@ -1148,4 +1273,8 @@ export function expressionSurveyCachedValue(name: string, value: any, isVariable
 }
 export function expressionObjectCachedValue(obj: any, name: string, value: any): void {
   FunctionFactory.Instance.addObjectCachedValue(obj, name, value);
+}
+// For internal use: true while expressionObjectCachedValue records object property reads for a running useCache function
+export function isExpressionObjectCacheCollecting(): boolean {
+  return !!FunctionFactory.Instance["objsCachedValues"];
 }

@@ -275,6 +275,8 @@ export var basqueSurveyStrings = {
   modalCancelButtonText: "Ezeztatu",
   // "Apply"
   modalApplyButtonText: "Ezarri",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Itxi",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Idatzi bila...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var basqueSurveyStrings = {
   progressbar: "Aurrerapen barra",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Orrialde {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Hutsik",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Ez da hutsik",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Berdinak",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Ez da berdina",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Dauka",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Ez du barne",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Edozein",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Ez horietako bat ere",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Denak",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Handiagoa baino",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Gutxiago",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Handiagoa edo berdina",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Txikiagoa edo berdina",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Iragazki guztiak",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Iragazki guztiak: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Iragazkiak",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Bilatu",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Bilatu {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} edo {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, edo {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Gehiago erakutsi",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Gutxiago erakutsi",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Denak garbitu",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Garbi {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Iragazki Aurrezarpenak",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Gorde gisa...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Gorde",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Gehitu \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Iragazki Aurrezarpenak",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Erakutsi {0} elementuak",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Erakutsi 1 elementu",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Emaitzak erakutsi",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Iragazki Aurrezarpen Berria",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Aurrez ezarritako izena",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Iragazi beharreko eremuak",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Iragazki adierazpena",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Sartu aurrez ezarritako izen bat.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Izen horrekin aurrezarpen bat dagoeneko existitzen da.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Hautatu gutxienez iragazi nahi duzun eremu bat.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Hautatutako eremu bakoitzerako gutxienez balio bat hautatu.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Sartu adierazpen bat.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Adierazpena ez da baliozkoa.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Erabili adierazpen bat",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Hautatu Eremuak",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Idatzi adierazpen bat hemen...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Iragazki Aurrezarpena Editatu",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Ezabatu",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Gehitu Berria...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Editatu hautatua...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Adierazpena",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Editatu...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Bilatu iragazkietan eta aurrezarpenetan",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Ez da ezer aurkitu, saiatu gako-hitz desberdinak",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Sortu iragazki bat AI-rekin",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Editatu aurrezarpena AI-rekin",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Deskribatu nahi duzun iragazkia...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Iragazkia sortu",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Editatu",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Sortzen...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Editatzen...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "AI-k ezin izan zuen iragazkirik egin. Saiatu berriro.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "AIk ezin izan zuen deskribapen horren iragazkirik egin.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "hautatzeko",
   // [Auto-translated] "to toggle"

@@ -342,7 +342,7 @@ describe("createInterview takes the model the integrator owns (issue #11818)", (
     }
     expect(error).toBeDefined();
     expect(error.code).toBe(InterviewErrorCodes.asyncTimeout);
-    expect(error.reason).toBe("dynamicData");
+    expect(error.reason).toBe("dataSource");
     expect(error.names).toEqual(["items"]);
     expect(error.urls).toBeUndefined();
     expect(error.message).toContain("the records of items are still loading from or saving to their data source");

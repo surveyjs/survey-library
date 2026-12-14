@@ -1,6 +1,6 @@
 import { ISurveyVariableError, ISurveyVariablePreset } from "survey-core";
 import { ILintRule, LintContext } from "../rule";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { didYouMean } from "../message-utils";
 import { CIMap } from "../symbols";
 import { ILintRelated } from "../types";
@@ -57,7 +57,7 @@ function checkDefinition(ctx: LintContext): boolean {
 function checkUnknownVariables(ctx: LintContext, preset: ISurveyVariablePreset, index: number,
   unknown: Array<string>): void {
   unknown.forEach(key => {
-    const suggestion = closestMatch(key, ctx.index.definitionVariables.names());
+    const suggestion = ExpressionNameFixer.getClosestNames(key, ctx.index.definitionVariables.names(), 1)[0];
     ctx.report({
       message: "Preset " + presetLabel(preset, index) + " sets \"" + key +
         "\", which the variable definition does not declare." + didYouMean(suggestion),

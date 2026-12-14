@@ -35,7 +35,7 @@ Serializer.addProperty("question", {
 });
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/add-properties-to-property-grid/ (linkStyle))
+[Demo: Add Custom Properties to the Property Grid](https://surveyjs.io/survey-creator/examples/add-properties-to-property-grid/ (linkStyle))
 
 ## Define Custom Properties in a New Class
 
@@ -98,7 +98,7 @@ Serializer.addClass(
 );
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/custom-colorpicker-property-editor/ (linkStyle))
+[Demo: Integrate a Third-Party Color Picker Component](https://surveyjs.io/survey-creator/examples/custom-colorpicker-property-editor/ (linkStyle))
 
 ### Define a Custom Item Collection Property
 
@@ -197,16 +197,22 @@ Serializer.addClass(
 );
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/custom-descriptive-text-element/ (linkStyle))
+[Demo: Implement a Descriptive Text Element](https://surveyjs.io/survey-creator/examples/custom-descriptive-text-element/ (linkStyle))
 
 ## Override Default Property Values
 
-You can specify a different default value for a property. To do this, call `Serializer`'s `getProperty(className, propertyName)` method and change the property's `defaultValue` setting:
+To set default property values for a survey, pass [`propertyDefaults`](/form-library/documentation/api-reference/isurveyoptions#propertyDefaults) in the `SurveyModel` constructor's options. Use registered class names as keys. Unset properties inherit the nearest class defaults.
+
+The following example makes all rows required by default in Single-Select Matrix questions:
 
 ```js
-// Override the default value of the `eachRowRequired` property for Single-Select Matrix questions
-import { Serializer } from "survey-core";
-Serializer.getProperty("matrix", "eachRowRequired").defaultValue = true;
+import { SurveyModel } from "survey-core";
+
+const survey = new SurveyModel(surveyJson, {
+  propertyDefaults: {
+    matrix: { eachRowRequired: true }
+  }
+});
 ```
 
 If you want to override the default value of a localizable property, do it using [localization capabilities](/form-library/documentation/survey-localization#override-individual-translations). In most cases, localizable properties are those that specify UI captions: [`completeText`](/form-library/documentation/api-reference/survey-data-model#completeText), [`pageNextText`](/form-library/documentation/api-reference/survey-data-model#pageNextText), [`pagePrevText`](/form-library/documentation/api-reference/survey-data-model#pagePrevText), etc.
@@ -220,7 +226,7 @@ engLocale.pageNextText = "Forward";
 engLocale.completeText = "Send";
 ```
 
-[View Demo](/form-library/examples/survey-localization/ (linkStyle))
+[Demo: Survey Localization](/form-library/examples/survey-localization/ (linkStyle))
 
 ## Survey Element Property Settings
 
@@ -280,7 +286,7 @@ Serializer.addProperty("question", {
 });
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/customize-property-editors/ (linkStyle))
+[Demo: Customize Property Editors](https://surveyjs.io/survey-creator/examples/customize-property-editors/ (linkStyle))
 
 You can add the type to the `name` property after a colon character as a shortcut:
 
@@ -400,7 +406,7 @@ Serializer.addProperty("survey", {
 });
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
+[Demo: Property Dependencies](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
 
 ### `isRequired`
 
@@ -466,7 +472,7 @@ Serializer.addProperty("text", {
 });
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
+[Demo: Property Dependencies](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
 
 ### `visibleIndex`
 
@@ -706,7 +712,7 @@ Serializer.addProperty("survey", {
 });
 ```
 
-[View Demo](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
+[Demo: Property Dependencies](https://surveyjs.io/survey-creator/examples/configure-property-dependencies/ (linkStyle))
 
 ### `overridingProperty`
 
@@ -781,7 +787,7 @@ const surveyJson = {
 }
 ```
 
-[View Demo](https://surveyjs.io/form-library/examples/add-custom-expression-property/ (linkStyle))   
+[Demo: Implement a Custom Expression Property](https://surveyjs.io/form-library/examples/add-custom-expression-property/ (linkStyle))
 
 The `onExecuteExpression` function applies only if you [add a custom property to an existing class](#add-custom-properties-to-an-existing-class). If you are adding a custom expression or condition property to a [new class](#define-custom-properties-in-a-new-class), call the `this.addExpressionProperty(name, onExecuteExpression)` method in the class constructor instead:
 

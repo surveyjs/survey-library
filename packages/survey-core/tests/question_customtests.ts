@@ -4083,6 +4083,79 @@ describe("custom questions", () => {
     delete matrixDropdownColumnTypes["imageupload"];
     ComponentCollection.Instance.clear();
   });
+  test("Serializer.getOriginalProperty finds inherited properties on a matrix column with a specialized cell type, inheritBaseProps: true", () => {
+    ComponentCollection.Instance.add({
+      name: "imageupload",
+      inheritBaseProps: true,
+      questionJSON: { type: "file", acceptedTypes: "image/*" }
+    });
+    matrixDropdownColumnTypes["imageupload"] = {};
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          {
+            type: "matrixdynamic",
+            name: "matrix",
+            rowCount: 1,
+            columns: [{ name: "col1", cellType: "imageupload", allowMultiple: true }]
+          }
+        ]
+      });
+      const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+      const column = matrix.columns[0];
+      ["allowMultiple", "maxFiles", "allowImagesPreview"].forEach(name => {
+        const prop = Serializer.getOriginalProperty(column, name);
+        expect(prop?.name, "getOriginalProperty: " + name).toBe(name);
+        expect(Serializer.hasOriginalProperty(column, name), "hasOriginalProperty: " + name).toBe(true);
+      });
+      expect(Serializer.getOriginalProperty(column, "maxFiles").isVisible("", column), "maxFiles is visible, allowMultiple is true").toBe(true);
+      expect(Serializer.hasOriginalProperty(column, "notExistingProperty"), "hasOriginalProperty: notExistingProperty").toBe(false);
+
+      const contentQuestion = <QuestionFileModel>(<QuestionCustomModel>matrix.visibleRows[0].cells[0].question).contentQuestion;
+      expect(contentQuestion.maxFiles, "cell maxFiles, default").toBe(1000);
+      column["maxFiles"] = 5;
+      expect(contentQuestion.maxFiles, "cell maxFiles is updated on changing the column property").toBe(5);
+    } finally {
+      delete matrixDropdownColumnTypes["imageupload"];
+      ComponentCollection.Instance.clear();
+    }
+  });
+  test("Inherited property visibleIf gets the wrapped question for a matrix column with a specialized cell type, inheritBaseProps: true", () => {
+    ComponentCollection.Instance.add({
+      name: "country",
+      inheritBaseProps: true,
+      questionJSON: { type: "dropdown", placeholder: "Select a country...", choices: ["France", "Germany", "Italy", "Spain"] }
+    });
+    matrixDropdownColumnTypes["country"] = {};
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "dropdown", name: "q1", choices: ["A", "B"] },
+          {
+            type: "matrixdynamic",
+            name: "matrix",
+            rowCount: 1,
+            columns: [{ name: "col1", cellType: "country" }]
+          }
+        ]
+      });
+      const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+      const column = matrix.columns[0];
+      const wrapped = (<QuestionCustomModel>column.templateQuestion).getOriginalObj();
+      expect(wrapped.getType()).toBe("dropdown");
+      expect(column.getOriginalByProperty("choicesFromQuestionMode"), "inherited property").toBe(wrapped);
+      expect(column.getOriginalByProperty("cellType"), "column property").toBe(column);
+      ["choicesFromQuestionMode", "choiceValuesFromQuestion", "choiceTextsFromQuestion"].forEach(name => {
+        expect(Serializer.getOriginalProperty(column, name).isVisible("", column), name + " is hidden, no choicesFromQuestion").toBe(false);
+      });
+      column["choicesFromQuestion"] = "q1";
+      expect(Serializer.getOriginalProperty(column, "choicesFromQuestionMode").isVisible("", column), "choicesFromQuestionMode is visible").toBe(true);
+      expect(Serializer.getOriginalProperty(column, "choiceValuesFromQuestion").isVisible("", column), "choiceValuesFromQuestion is hidden").toBe(false);
+    } finally {
+      delete matrixDropdownColumnTypes["country"];
+      ComponentCollection.Instance.clear();
+    }
+  });
   test("Raise onDynamicPanelValueChanged on changing a custom/composite question value via its inner question", () => {
     ComponentCollection.Instance.add({
       name: "test_composite",
@@ -4243,5 +4316,29 @@ describe("custom questions", () => {
     q.contentPanel.getQuestionByName("last").value = "Doe";
     expect(survey.data, "later inner values still reach the survey").toEqual({ q: { first: "John", last: "Doe" } });
     ComponentCollection.Instance.clear();
+  });
+  test("Composite: an inner question is not visible with parents while the composite is in a hidden panel", () => {
+    ComponentCollection.Instance.add({ name: "x-visible", elementsJSON: [{ type: "text", name: "first" }] });
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "text", name: "a" },
+          { type: "panel", name: "panel1", visibleIf: "{a} <> 'hidePanel'", elements: [{ type: "x-visible", name: "q" }] }
+        ]
+      });
+      const q = <QuestionCompositeModel>survey.getQuestionByName("q");
+      const inner = q.contentPanel.getQuestionByName("first");
+      expect(inner.isVisibleWithParents, "everything is visible").toBe(true);
+      survey.setValue("a", "hidePanel");
+      expect(inner.isVisible, "the inner question itself is visible").toBe(true);
+      expect(inner.isVisibleWithParents, "the composite's panel is hidden").toBe(false);
+      survey.setValue("a", "");
+      q.visible = false;
+      expect(inner.isVisibleWithParents, "the composite is hidden").toBe(false);
+      q.visible = true;
+      expect(inner.isVisibleWithParents, "visible again").toBe(true);
+    } finally {
+      ComponentCollection.Instance.clear();
+    }
   });
 });

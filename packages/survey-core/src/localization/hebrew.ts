@@ -275,6 +275,8 @@ export var hebrewSurveyStrings = {
   modalCancelButtonText: "ביטל",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "החל",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "סגור",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "הקלד כדי לחפש...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var hebrewSurveyStrings = {
   progressbar: "מד התקדמות",
   // [Auto-translated] "Page {0}"
   progressbarPage: "עמוד {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "ריק",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "לא ריק",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "שווים",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "לא שווה",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "מכיל",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "אינו מכיל",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "כל אחד מ-",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "אף אחד מ-",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "הכל",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "גדול מ",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "פחות מ",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "גדול או שווה ל-",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "קטן או שווה ל-",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "כל המסננים",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "כל המסננים: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "מסננים",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "חיפוש",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "חיפוש לפי {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} או {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, או {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "הצג עוד",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "הצג פחות",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "נקה הכל",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "נקה {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "הגדרות מסנן מראש",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "חסוך כ...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "שמור",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "הוסף \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "הגדרות מסנן מראש",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "הצג פריטים {0}",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "הצג פריט אחד",
+  // [Auto-translated] "Show results"
+  filterShowResults: "הצג תוצאות",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "הגדרת מסנן חדשה",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "שם פריסט",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "שדות לסינון לפי",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "ביטוי מסנן",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "הזן שם פריסט.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "פריסט בשם זה כבר קיים.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "בחר לפחות שדה אחד לסינון לפיו.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "בחר לפחות ערך אחד עבור כל שדה שנבחר.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "הזן ביטוי.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "הביטוי אינו תקף.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "השתמש בביטוי",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "בחר שדות",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "הקלד כאן ביטוי...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "ערוך תבנית מסנן מראש",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "מחק",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "הוסף חדש...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "ערוך נבחר...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "ביטוי {0}",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "עריכה...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "חיפוש במסננים והגדרות מראש",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "לא נמצא כלום, נסה מילות מפתח שונות",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "צור מסנן עם בינה מלאכותית",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "ערוך פריסט עם בינה מלאכותית",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "תאר את המסנן שאתה רוצה...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "צור מסנן",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "עריכה",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "מייצר...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "עריכה...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "בינה מלאכותית לא הצליחה ליצור פילטר. נסה שוב.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "ה-AI לא הצליח ליצור מסנן לתיאור הזה.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "לבחור",
   // [Auto-translated] "to toggle"

@@ -1,7 +1,7 @@
 import { QuestionFactory } from "./questionfactory";
 import { Serializer } from "./jsonobject";
 import { property } from "./decorators";
-import { Question, QuestionValueType, getScalarValueType, IVerifyDataContext } from "./question";
+import { Question, QuestionValueType, getScalarValueType, IVerifyDataContext, readOnlyViewEmptyText } from "./question";
 import { keyboardHint, advanceKeyboardHints, IKeyboardHintData } from "./keyboard-hints";
 import { ItemValue } from "./itemvalue";
 import type { ISelectQuestion } from "./question_baseselect";
@@ -223,10 +223,12 @@ export class QuestionBooleanModel extends Question implements ISelectQuestion {
    * When this property is `true`, only a positive answer (`true` by default, or the custom value specified by [`valueTrue`](#valueTrue)) passes validation. A negative or empty answer displays the error message specified by [`requireTrueErrorText`](#requireTrueErrorText).
    *
    * > This validation applies independently of [`isRequired`](#isRequired) and [`requiredIf`](#requiredIf). Enabling `requireTrue` does not set `isRequired`, but the question displays a [required mark](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#requiredMark) as a required question does.
+   * @since 3.2.5
    */
   @property({ defaultValue: false }) requireTrue: boolean;
   /**
    * Specifies a custom error message displayed when [`requireTrue`](#requireTrue) is enabled and the answer is negative or empty.
+   * @since 3.2.5
    */
   @property({ localizable: true }) requireTrueErrorText: string;
   declare readonly locRequireTrueErrorText: LocalizableString;
@@ -326,19 +328,29 @@ export class QuestionBooleanModel extends Question implements ISelectQuestion {
       this.isReadOnlyStyle && this.cssClasses.switchButtonReadOnly
     );
   }
+  // View mode keeps the checkbox renderer: true is the matrix checkmark, false and empty are the view dash.
+  public get isCheckboxView(): boolean {
+    return this.isViewMode && this.getRenderAsValue() === "checkbox";
+  }
+  public get checkboxViewText(): string {
+    return this.booleanValue === true ? "" : readOnlyViewEmptyText;
+  }
+  protected get supportsQuestionView(): boolean {
+    return !this.isCheckboxView;
+  }
   public getCheckboxItemCss() {
-    return this.getItemCssValue(
-      {
-        item: this.cssClasses.checkboxItem,
-        itemOnError: this.cssClasses.checkboxItemOnError,
-        itemDisabled: this.cssClasses.checkboxItemDisabled,
-        itemDisable: this.cssClasses.checkboxItemDisabled,
-        itemReadOnly: this.cssClasses.checkboxItemReadOnly,
-        itemPreview: this.cssClasses.checkboxItemPreview,
-        itemChecked: this.cssClasses.checkboxItemChecked,
-        itemIndeterminate: this.cssClasses.checkboxItemIndeterminate,
-        itemIsLabelRendered: this.cssClasses.checkboxIsLabelRendered
-      }
+    const css = this.cssClasses;
+    const view = this.isCheckboxView;
+    return toCssClasses(
+      css.checkboxItem,
+      !view && this.hasCssError() && css.checkboxItemOnError,
+      !view && this.isDisabledStyle && css.checkboxItemDisabled,
+      !view && this.isReadOnlyStyle && css.checkboxItemReadOnly,
+      (view || this.isPreviewStyle) && css.checkboxItemPreview,
+      view && css.checkboxItemView,
+      !!this.booleanValue && css.checkboxItemChecked,
+      !view && !this.isDeterminated && css.checkboxItemIndeterminate,
+      !!this.isLabelRendered && css.checkboxIsLabelRendered
     );
   }
 
@@ -389,7 +401,7 @@ export class QuestionBooleanModel extends Question implements ISelectQuestion {
   protected setQuestionValue(newValue: any, updateIsAnswered: boolean = true): void {
     if (newValue === "true" && this.valueTrue !== "true") newValue = true;
     if (newValue === "false" && this.valueFalse !== "false") newValue = false;
-    // null is the cleared state the data keeps with data.keepEmptyValues on
+    // null is the cleared state the data keeps with keepEmptyValues on
     if (newValue === "indeterminate" || newValue === null && !this.isKeepingEmptyValues()) newValue = undefined;
     super.setQuestionValue(newValue, updateIsAnswered);
   }

@@ -275,6 +275,8 @@ export var portugueseSurveyStrings = {
   modalCancelButtonText: "Cancelar",
   // "Apply"
   modalApplyButtonText: "Aplicar",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Fechar",
   // "Type to search..."
   filterStringPlaceholder: "Digite para pesquisar...",
   // "No data to display"
@@ -309,6 +311,130 @@ export var portugueseSurveyStrings = {
   progressbar: "Barra de progresso",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Página {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Vazio",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Não vazio",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Iguais",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Não é igual",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Contém",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Não contém",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Qualquer um deles",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Nenhuma delas",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Todos os",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Maior que",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Menos que",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Maior ou igual a",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Menor ou igual a",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Todos os filtros",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Todos os filtros: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Filtros",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Buscar",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Pesquisar por {0}",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} ou {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0}, ou {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Mostrar mais",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Mostrar menos",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Limpar tudo",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Clare {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Predefinições de Filtro",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Salve como...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Salvar",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Adicione \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Predefinições de Filtro",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Mostrar {0} itens",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Mostrar 1 item",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Mostrar resultados",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Novo Predefinido de Filtro",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Nome pré-definido",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Campos pelos quais filtrar",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Expressão de filtro",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Digite um nome predefinido.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Um preset com esse nome já existe.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Selecione pelo menos um campo pelo qual você deseja filtrar.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Selecione pelo menos um valor para cada campo selecionado.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Insira uma expressão.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "A expressão não é válida.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Usar uma expressão",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Selecionar Campos",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Digite uma expressão aqui...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Editar Predefinição de Filtro",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Excluir",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Adicionar Novo...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Editar selecionado...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} Expressão",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Edit...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Pesquisar em filtros e predefinições",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Nada encontrado, tente palavras-chave diferentes",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Gerar um filtro com IA",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Editar predefinição com IA",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Descreva o filtro que você quer...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Gerar filtro",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Editar",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Gerando...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Editando...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "A IA não conseguiu criar um filtro. Tente novamente.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "A IA não conseguiu criar um filtro dessa descrição.",
   // "d" - a day placeholder symbol in a datetime input mask
   maskPlaceholderDay: "d",
   // "m" - a month placeholder symbol in a datetime input mask

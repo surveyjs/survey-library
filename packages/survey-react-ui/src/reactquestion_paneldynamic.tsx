@@ -8,6 +8,7 @@ import { ReactElementFactory } from "./element-factory";
 import { ReactSurveyElement } from "./reactquestion_element";
 import { SurveyAction } from "./components/action-bar/action-bar-item";
 import { ISurveyCreator } from "./reactquestion";
+import { renderRecordsContent } from "./components/records-loading-overlay";
 
 export class SurveyQuestionPanelDynamic extends SurveyQuestionElementBase {
   constructor(props: any) {
@@ -67,11 +68,13 @@ export class SurveyQuestionPanelDynamic extends SurveyQuestionElementBase {
       <div className={cssClasses.root}>
         {this.question.hasTabbedMenu ? <div className={this.question.getTabsContainerCss()}><SurveyActionBar model={this.question.tabbedMenu}></SurveyActionBar></div> : null }
         {this.renderSortBar()}
-        {noEntriesPlaceholder}
-        {rangeTop}
-        <div className={this.question.cssClasses.panelsContainer}>
-          {panels}
-        </div>
+        {renderRecordsContent(this.question, <>
+          {noEntriesPlaceholder}
+          {rangeTop}
+          <div className={this.question.cssClasses.panelsContainer}>
+            {panels}
+          </div>
+        </>)}
         {navigation}
       </div>
     );
@@ -172,7 +175,7 @@ export class SurveyQuestionPanelDynamicPlaceholder extends ReactSurveyElement {
     const question = this.props.question;
     return (
       <div className={cssClasses.noEntriesPlaceholder}>
-        <span>{this.renderLocString(question.locNoEntriesText)}</span>
+        <span id={question.noEntriesTextId}>{this.renderLocString(question.locNoEntriesText)}</span>
         {question.getShowPlaceholderToolbar() ? <SurveyActionBar model={question.footerToolbar}></SurveyActionBar> : null}
       </div>
     );

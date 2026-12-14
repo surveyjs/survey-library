@@ -275,6 +275,8 @@ export var estonianSurveyStrings = {
   modalCancelButtonText: "Tühistama",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Kohaldata",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Sulge",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Tippige otsimiseks...",
   // [Auto-translated] "No data to display"
@@ -309,6 +311,130 @@ export var estonianSurveyStrings = {
   progressbar: "Edenemisriba",
   // [Auto-translated] "Page {0}"
   progressbarPage: "Lehekülg {0}",
+  // [Auto-translated] "Empty"
+  conditionOperatorEmpty: "Tühi",
+  // [Auto-translated] "Not empty"
+  conditionOperatorNotempty: "Ei ole tühi",
+  // [Auto-translated] "Equals"
+  conditionOperatorEqual: "Võrdne",
+  // [Auto-translated] "Does not equal"
+  conditionOperatorNotequal: "Ei võrdu",
+  // [Auto-translated] "Contains"
+  conditionOperatorContains: "Sisaldab",
+  // [Auto-translated] "Does not contain"
+  conditionOperatorNotcontains: "Ei sisalda",
+  // [Auto-translated] "Any of"
+  conditionOperatorAnyof: "Ükskõik milline",
+  // [Auto-translated] "None of"
+  conditionOperatorNoneof: "Mitte ühtegi",
+  // [Auto-translated] "All of"
+  conditionOperatorAllof: "Kõik",
+  // [Auto-translated] "Greater than"
+  conditionOperatorGreater: "Suurem kui",
+  // [Auto-translated] "Less than"
+  conditionOperatorLess: "Vähem kui",
+  // [Auto-translated] "Greater than or equal to"
+  conditionOperatorGreaterorequal: "Suurem või võrdne",
+  // [Auto-translated] "Less than or equal to"
+  conditionOperatorLessorequal: "Väiksem või võrdne",
+  // [Auto-translated] "All Filters"
+  filterAllFilters: "Kõik filtrid",
+  // [Auto-translated] "All Filters: {0}"
+  filterAllFiltersCount: "Kõik filtrid: {0}",
+  // [Auto-translated] "Filters"
+  filterDialogTitle: "Filtrid",
+  // [Auto-translated] "Search"
+  filterSearchLabel: "Otsing",
+  // [Auto-translated] "Search by {0}"
+  filterSearchPlaceholder: "Otsi {0} järgi",
+  // [Auto-translated] "{0} or {1}"
+  filterSearchFieldsOr: "{0} või {1}",
+  // [Auto-translated] "{0}, or {1}"
+  filterSearchFieldsOrLast: "{0} või {1}",
+  // [Auto-translated] "Show More"
+  filterShowMore: "Näita rohkem",
+  // [Auto-translated] "Show Less"
+  filterShowLess: "Näita vähem",
+  // [Auto-translated] "Clear All"
+  filterClearAll: "Tühjenda kõik",
+  // [Auto-translated] "Clear {0}"
+  filterClearChip: "Tühjenda {0}",
+  // [Auto-translated] "Filter Presets"
+  filterPreset: "Filtri eelseadistused",
+  // [Auto-translated] "Save as..."
+  filterSaveAs: "Salvesta kui...",
+  // [Auto-translated] "Save"
+  filterSaveAsSave: "Salvesta",
+  // [Auto-translated] "Add \"{0}\"..."
+  filterAddCustomValue: "Lisa \"{0}\"...",
+  // [Auto-translated] "Filter Presets"
+  filterPresetsTitle: "Filtri eelseadistused",
+  // [Auto-translated] "Show {0} items"
+  filterShowResultsCount: "Näita {0} üksust",
+  // [Auto-translated] "Show 1 item"
+  filterShowOneResult: "Näita 1 eset",
+  // [Auto-translated] "Show results"
+  filterShowResults: "Näita tulemusi",
+  // [Auto-translated] "New Filter Preset"
+  filterAddPresetTitle: "Uus filtri eelseade",
+  // [Auto-translated] "Preset name"
+  filterPresetName: "Eelseade nimi",
+  // [Auto-translated] "Fields to filter by"
+  filterPresetFieldsLabel: "Filtreeritavad väljad",
+  // [Auto-translated] "Filter expression"
+  filterPresetExpressionLabel: "Filtri avaldis",
+  // [Auto-translated] "Enter a preset name."
+  filterPresetNameRequired: "Sisestage eelseadistuse nimi.",
+  // [Auto-translated] "A preset with this name already exists."
+  filterPresetTitleExists: "Selle nimega eelseadistus on juba olemas.",
+  // [Auto-translated] "Select at least one field to filter by."
+  filterPresetNoConditions: "Vali vähemalt üks väli, mille järgi filtreerida.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Valige iga valitud välja kohta vähemalt üks väärtus.",
+  // [Auto-translated] "Enter an expression."
+  filterPresetNoExpression: "Sisestage avaldis.",
+  // [Auto-translated] "The expression is not valid."
+  filterPresetInvalidExpression: "Avaldis ei ole kehtiv.",
+  // [Auto-translated] "Use an Expression"
+  filterEditAsText: "Kasuta avaldist",
+  // [Auto-translated] "Select Fields"
+  filterEditAsFields: "Vali väljad",
+  // [Auto-translated] "Type an expression here..."
+  filterExpressionPlaceholder: "Kirjuta siia väljend...",
+  // [Auto-translated] "Edit Filter Preset"
+  filterEditPreset: "Muuda filtri eelseadet",
+  // [Auto-translated] "Delete"
+  filterDeletePreset: "Kustuta",
+  // [Auto-translated] "Add New..."
+  filterAddPreset: "Lisa uus...",
+  // [Auto-translated] "Edit Selected..."
+  filterEditSelected: "Muuda valitut...",
+  // [Auto-translated] "{0} Expression"
+  filterPresetExpression: "{0} väljendus",
+  // [Auto-translated] "Edit..."
+  filterEditExpression: "Muuda...",
+  // [Auto-translated] "Search in filters and presets"
+  filterSearchInFilters: "Otsing filtrites ja eelseadistustes",
+  // [Auto-translated] "Nothing found, try different keywords"
+  filterNothingFound: "Midagi ei leitud, proovi erinevaid märksõnu",
+  // [Auto-translated] "Generate a filter with AI"
+  filterAiPromptNew: "Loo filter tehisintellekti abil",
+  // [Auto-translated] "Edit preset with AI"
+  filterAiPromptEdit: "Muuda eelseadet AI-ga",
+  // [Auto-translated] "Describe the filter you want..."
+  filterAiPromptPlaceholder: "Kirjelda filtrit, mida soovid...",
+  // [Auto-translated] "Generate Filter"
+  filterAiCreate: "Genereeri filter",
+  // [Auto-translated] "Edit"
+  filterAiEdit: "Muuda",
+  // [Auto-translated] "Generating..."
+  filterAiCreating: "Genereerimine...",
+  // [Auto-translated] "Editing..."
+  filterAiEditing: "Toimetamine...",
+  // [Auto-translated] "AI could not make a filter. Try again."
+  filterAiError: "Tehisintellekt ei suutnud filtrit luua. Proovi uuesti.",
+  // [Auto-translated] "AI could not make a filter of this description."
+  filterAiEmpty: "Tehisintellekt ei suutnud sellist kirjeldust filtreerida.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "valida",
   // [Auto-translated] "to toggle"

@@ -1045,6 +1045,22 @@ describe("question slider", () => {
     expect(q.min, "min is calculated on a value change").toBe(20);
   });
 
+  test.each(["data", "merge"])("A loaded slider value is checked against the max its expression gives, %s", (mode) => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "slider", name: "s", maxValueExpression: "{a}" },
+        { type: "text", name: "a" }
+      ]
+    });
+    const data = { a: 200, s: 150 };
+    if (mode === "data") {
+      survey.data = data;
+    } else {
+      survey.mergeData(data);
+    }
+    expect(survey.getQuestionByName("s").value).toBe(150);
+  });
+
   test("A change event is ignored unless preceded by pointerdown or keydown, Bug#11843", () => {
     const json = { elements: [{ type: "slider", name: "q1", defaultValue: 50 }] };
     const change = (val: number): any => ({ target: { value: String(val) } });

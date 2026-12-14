@@ -65,6 +65,10 @@
       ]
     },
     {
+      "Name": "implement-a-data-source",
+      "Title": "Implement a Data Source"
+    },
+    {
       "Name": "handle-survey-results",
       "Title": "Handle Survey Results",
       "Items": [
@@ -262,6 +266,18 @@
               "Title": "QuestionPanelDynamicModel"
             },
             {
+              "Name": "questionfiltermodel",
+              "Title": "QuestionFilterModel"
+            },
+            {
+              "Name": "filterfield",
+              "Title": "FilterField"
+            },
+            {
+              "Name": "filterpreset",
+              "Title": "FilterPreset"
+            },
+            {
               "Name": "choicesrestful",
               "Title": "ChoicesRestful"
             },
@@ -336,8 +352,20 @@
               "Title": "ISaveToJSONOptions"
             },
             {
+              "Name": "ISurveyOptions",
+              "Title": "ISurveyOptions"
+            },
+            {
+              "Name": "IFilterPreset",
+              "Title": "IFilterPreset"
+            },
+            {
               "Name": "IDataIssue",
               "Title": "IDataIssue"
+            },
+            {
+              "Name": "IDataSource",
+              "Title": "IDataSource"
             },
             {
               "Name": "IExpressionValidationResult",

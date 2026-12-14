@@ -5,7 +5,7 @@
    default (no [data-bs-theme] toggle), so the light form-control deltas are applied
    unconditionally here. */
 .sjs-theme-overrides {
-  /* dark Bootswatch themes keep form controls light — forced back to a light surface with dark text */
+  /* dark Bootswatch themes keep form controls light - forced back to a light surface with dark text */
   --sjs2-color-component-formbox-default-bg: #fff;
   --sjs2-color-component-formbox-hovered-bg: #fff;
   --sjs2-color-component-formbox-focused-bg: #fff;

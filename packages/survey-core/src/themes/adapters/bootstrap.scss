@@ -1,12 +1,12 @@
 /* Bootstrap -> SurveyJS bridge: shared base.
 
-   Scope: this file only reproduces how STOCK Bootstrap components look — the values
+   Scope: this file only reproduces how STOCK Bootstrap components look - the values
    Bootstrap itself compiles into .btn / .form-control / .form-check / .form-switch /
    .table / .card / headings, expressed through the live --bs-* variables so any
    Bootstrap or Bootswatch build re-skins the survey automatically.
 
    Out of scope (belongs to the host app, not here): anything that imitates markup the
-   APP defines rather than Bootstrap — hand-built widgets Bootstrap has no component for
+   APP defines rather than Bootstrap - hand-built widgets Bootstrap has no component for
    (e.g. a wizard stepper), utility classes the app puts on elements (.lead, spacing
    utilities), and the app's own layout choices (container padding, at which grid
    breakpoint a multi-column row collapses). Those live in the app's own stylesheet;

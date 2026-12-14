@@ -224,9 +224,9 @@ describe("view build runs one pass", () => {
     expect(counts).toEqual({ valueChanged: 1, panelAdded: 7, questionCreated: 25 });
   });
 
-  test("a filtered matrix still writes an expression cell row by row: one extra pass", () => {
-    // The rows' first cell conditions (runCellsCondition) write each expression cell through the row's record;
-    // without a view the rows are generated with their values in one write. A follow-up.
+  test("a filtered matrix writes its expression cells as an unfiltered one: no extra pass", () => {
+    // The records are created with their defaults, and a build writes what its rows compute in one write; the filter
+    // built the rows before the page was shown, so the show has nothing left to write.
     const passes = (filtered: boolean): number => {
       const matrix: any = {
         type: "matrixdynamic", name: "items", keyName: "k", detailPanelMode: "underRow",
@@ -243,8 +243,8 @@ describe("view build runs one pass", () => {
         (<QuestionMatrixDynamicModel>survey.getQuestionByName("items")).visibleRows;
       });
     };
-    expect(passes(false)).toBe(2);
-    expect(passes(true)).toBe(3);
+    expect(passes(false)).toBe(1);
+    expect(passes(true)).toBe(0);
   });
 
   test("a remote source gets no update for the values the new panels compute", async () => {

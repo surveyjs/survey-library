@@ -11526,7 +11526,7 @@ describe("Survey_QuestionMatrixDynamic: paging and sorting", () => {
     matrix.addRowUI();
     expect(matrix.pageCount, "#1").toBe(3);
     expect(matrix.pageIndex, "#2").toBe(2);
-    expect(matrix.value.length, "#3: the new row is not in the value yet").toBe(4);
+    expect(matrix.value.length, "#3: the new row is stored at add, as a new panel is").toBe(5);
     matrix.removeRowUI(matrix.visibleRows[0]);
     expect(matrix.rowCount, "#4").toBe(4);
     expect(matrix.pageCount, "#5").toBe(2);
@@ -12941,10 +12941,11 @@ describe("Dynamic Matrix: the plain data of an other answer is the stored answer
   test("an expression built the rows before the data", () => {
     const { survey, matrix } = create(true);
     const plainData = matrix.getPlainData();
-    expect(plainData.value, "#1: the stored answer").toEqual([{ c: ["x", "zz"] }]);
-    expect(plainData.displayValue, "#2").toEqual([{ c: "x, zz" }]);
-    expect(matrix.getDisplayValue(false), "#3").toEqual([{ c: "x, zz" }]);
-    expect(matrix.getDisplayValue(true), "#4").toEqual([{ c: "x, zz" }]);
+    // The built row stores the comment its other value derives, as the survey does for a question.
+    expect(plainData.value, "#1: the stored answer").toEqual([{ c: ["x", "zz"], "c-Comment": "zz" }]);
+    expect(plainData.displayValue, "#2").toEqual([{ c: "x, zz", "c-Comment": "zz" }]);
+    expect(matrix.getDisplayValue(false), "#3").toEqual([{ c: "x, zz", "c-Comment": "zz" }]);
+    expect(matrix.getDisplayValue(true), "#4").toEqual([{ c: "x, zz", "c-Comment": "zz" }]);
     expect(matrix.value, "#5: the question keeps the stored answer").toEqual(survey.data.m);
   });
   test("without the expression the plain value is the same", () => {

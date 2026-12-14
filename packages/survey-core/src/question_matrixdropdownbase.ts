@@ -376,10 +376,8 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   }
   // A row edits a survey element in place when its value is one (see editingObj).
   public updateFromRecord(record: any): void {
-    this.runSettingValue((): void => {
-      this.subscribeToChanges(record);
-      super.updateFromRecord(record);
-    });
+    this.subscribeToChanges(record);
+    super.updateFromRecord(record);
   }
   /* The row is kept for another record (QuestionMatrixDropdownModelBase.rebindRows): it follows the
      record's object first, as a new row does. The conditions - visibility, read-only state,
@@ -389,29 +387,6 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       this.subscribeToChanges(record);
       super.rebindToRecord(record);
     });
-  }
-  /* A question takes its record the way a new row fills it: a cell as buildCells does, by its value
-     name with the comment, and a detail panel question as ensureDetailPanel does, without the comment. */
-  protected fillQuestionFromRecord(question: Question, record: any): void {
-    const cell = this.getCellByColumnName(question.name);
-    this.assignQuestionFromRecord(question, record, !!cell && cell.question === question);
-  }
-  /* The row notifies each question right after updating it, and it keeps a comment the question
-     typed while the record has none, unless the question's comment was the record's. A cell gets a copy
-     of its value: a question may adjust the value it is given in place (a checkbox puts its other item
-     in), and the record keeps the stored answer, as released. A survey element the row edits in place is
-     not copied. */
-  protected updateQuestionFromRecord(question: Question, record: any): void {
-    const cellValue = this.getRecordFieldValue(record, question.getValueName());
-    const val = !this.editingObj ? Helpers.getUnbindValue(cellValue) : cellValue;
-    const oldComment = question.comment;
-    let comment = !!record ? record[Helpers.getCommentKey(question.getValueName())] : "";
-    if (comment == undefined) comment = "";
-    question.updateValueFromSurvey(val);
-    if (!!comment || isDataValueEqual(oldComment, question.comment)) {
-      question.updateCommentFromSurvey(comment);
-    }
-    question.onSurveyValueChanged(val);
   }
   public get filteredValue(): any {
     return this.getQuestionsValue(true);
@@ -432,9 +407,21 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     });
     return res;
   }
+  // What the questions hold and the record lacks: values they computed, or were given, while they were built.
+  public getUnstoredFields(record: any): any {
+    let res: any;
+    this.questions.forEach(question => {
+      const valueName = question.getValueName();
+      const comment = question.getPropertyValue("comment");
+      if (!question.isEmpty() && !(valueName in record)) (res = res || {})[valueName] = question.value;
+      if (!!comment && !(Helpers.getCommentKey(valueName) in record)) (res = res || {})[Helpers.getCommentKey(valueName)] = comment;
+    });
+    return res;
+  }
   // The row's value with a field a write is about to store.
+  // A record that is not an object is replaced by the write (mergeItemWrite).
   private getValueWithField(fieldName: string, val: any): any {
-    const res = this.value;
+    const res = Helpers.isValueObject(this.value, true) ? this.value : {};
     if (!isDataValueEqual(res[fieldName], val)) {
       res[fieldName] = val;
     }
@@ -485,6 +472,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     const show = (): void => {
       this.ensureDetailPanel();
       if (!this.detailPanelValue) return;
+      this.data.writeBuiltRows([this]);
       this.setIsDetailPanelShowing(true);
     };
     // A panel shown before has written its values: showing it again writes nothing.
@@ -508,23 +496,13 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     if (this.creatingDetailPanelScope.isActive) return;
     if (!!this.detailPanelValue || !this.hasPanel || !this.data) return;
     this.creatingDetailPanelScope.run((): void => {
-      this.detailPanelValue = this.data.createRowDetailPanel(this);
-      var questions = this.detailPanelValue.questions;
-      var value = this.getDataRowValue();
-      if (!Helpers.isValueEmpty(value)) {
-        for (var i = 0; i < questions.length; i++) {
-          this.assignQuestionFromRecord(questions[i], value, false);
-        }
-      }
-      this.detailPanelValue.setSurveyImpl(this);
+      this.detailPanelValue = this.data.buildRowDetailPanel(this);
+      const record = this.getRecord();
+      this.detailPanelValue.questions.forEach((question: Question): void => this.fillQuestionFromStoredFields(question, record));
     });
   }
   public getVariableName(): string {
     return settings.expressionVariables.row;
-  }
-  private getDataRowValue(): any {
-    if (!this.data) return null;
-    return this.data.getItemData(this);
   }
   public runCondition(properties: HashTable<any>, rowsVisibleIf?: string, alwaysVisible?: boolean): void {
     if (!this.data) return;
@@ -883,10 +861,16 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       for (var i = 0; i < columns.length; i++) {
         var cell = this.createCell(columns[i]);
         this.cells.push(cell);
-        // A cell reads its answer where it writes it: under the column's valueName, else the column name.
-        this.assignQuestionFromRecord(cell.question, value, true);
+        this.fillQuestionFromStoredFields(cell.question, value);
       }
     });
+  }
+  // A new question keeps what it computed for a field the record lacks; a row with nothing stored, its defaults.
+  private fillQuestionFromStoredFields(question: Question, record: any): void {
+    const name = question.getValueName();
+    if (this.getRecordFieldValue(record, name) !== undefined || !!record && record[Helpers.getCommentKey(name)] !== undefined) {
+      this.updateQuestionFromRecord(question, record);
+    }
   }
   // A row that edits a survey element reads the element's property, not the record.
   protected getRecordFieldValue(record: any, name: string): any {
@@ -2330,7 +2314,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.runTriggersOnFirstBuild((): Array<QuestionRecordItem> => this.generatedVisibleRows,
       (row: QuestionRecordItem, value: any): any => this.getRowValueCore(<MatrixDropdownRowModelBase>row, value), settings.expressionVariables.row);
     if (!!this.generatedVisibleRows) {
-      this.updateValueOnRowsGeneration(this.generatedVisibleRows);
+      this.writeBuiltRows(this.generatedVisibleRows);
       this.updateIsAnswered();
     }
   }
@@ -2340,38 +2324,28 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     rows.forEach(row => { if (row.isVisible) res.push(row); });
     return res.length === rows.length ? rows : res;
   }
-  private updateValueOnRowsGeneration(rows: Array<MatrixDropdownRowModelBase>) {
-    /* The rows were built from the value and usually hold it already. The two copies of the whole
-       value are made only when a row has a value to write back: a matrix that pages builds one page
-       on every visit, and the copies would cost the record count each time. */
-    const changedRows: Array<MatrixDropdownRowModelBase> = [];
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      if (!row.editingObj && (this.isRowWrittenOnBuild(row) || this.isRecordChangedByRow(row, this.getRowRecordValue(i)))) {
-        changedRows.push(row);
-      }
-    }
-    if (changedRows.length === 0) return;
-    var oldValue = this.createNewValue(true);
-    var newValue = this.createNewValue();
-    for (var i = 0; i < changedRows.length; i++) {
-      newValue = this.getNewValueOnRowChanged(changedRows[i], "", changedRows[i].getQuestionsValue(), false, newValue)
-        .value;
-    }
-    if (this.isTwoValueEquals(oldValue, newValue)) return;
-    this.writeRecords((): void => this.setOwnRecordsValue(newValue));
-  }
-  // A row whose build writes the value even when it holds nothing new (see the Dynamic Matrix).
-  protected isRowWrittenOnBuild(row: MatrixDropdownRowModelBase): boolean {
-    return false;
-  }
-  /* Would the row's value, merged into its record as a write merges it, change the record? A record
-     may hold fields no column shows - the key of a data source - which the row neither holds nor
-     writes: comparing the row's value with the whole record would take every such row for changed. */
-  private isRecordChangedByRow(row: MatrixDropdownRowModelBase, record: any): boolean {
-    const merged = Object.assign({}, record);
-    this.mergeItemWrite(merged, row, "", row.getQuestionsValue(), false);
-    return !this.isTwoValueEquals(record || {}, merged);
+  /* Built rows write in one write what their objects computed and their records lack (getUnstoredFields); a row
+     with nothing stored writes its created record. isPadded: the padded records go with it. A remote window takes the
+     records one by one, so that what it shows waits for the record's next update. */
+  writeBuiltRows(rows: Array<MatrixDropdownRowModelBase>, isPadded?: boolean): void {
+    const changes: Array<{ index: number, record: any }> = [];
+    let newValue: any = isPadded ? this.createNewValue() : undefined;
+    rows.forEach((row: MatrixDropdownRowModelBase): void => {
+      const index = this.getBuiltRecordIndex(row);
+      if (!!row.editingObj || index < 0) return;
+      const isStored = this.isRecordStoredAt(index);
+      const stored = this.getListRecordAt(index);
+      const record = Helpers.isValueObject(stored, true) ? stored : isStored ? {} : this.composeNewRecord(undefined);
+      const fields = row.getUnstoredFields(record);
+      if (isStored && !fields) return;
+      changes.push({ index: index, record: Object.assign({}, record, fields) });
+      newValue = this.getNewValueOnRowChanged(row, "", changes[changes.length - 1].record, false, newValue || this.createNewValue()).value;
+    });
+    if (!isPadded && (!newValue || this.isTwoValueEquals(this.createNewValue(true), newValue))) return;
+    this.runComputedWrites((): void => this.runShowingRecords((): void => {
+      if (this.isRemoteData) return this.writeRecordChanges(changes);
+      this.writeRecords((): void => this.setOwnRecordsValue(newValue));
+    }));
   }
   public get totalValue(): any {
     if (!this.hasTotal || !this.visibleTotalRow) return {};
@@ -2460,7 +2434,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
      values through it, as released - only getItemRecord does. */
   private buildingRowRecordScope = new ValueScope<number>();
   private buildRowForRecord<T extends MatrixDropdownRowModelBase>(recordIndex: number, createRow: () => T): T {
-    return this.buildingRowRecordScope.run(recordIndex, createRow);
+    return this.buildingRowRecordScope.run(recordIndex, (): T => this.runBuildForRecords(this.isRecordStoredAt(recordIndex), createRow));
   }
   // getItemData already gives the copy (unbindRowValue, which copyItemRecord is): a second one would only cost.
   protected getItemRecord(item: QuestionRecordItem): any {
@@ -3416,13 +3390,21 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     const panel = (<MatrixDropdownRowModelBase>row).detailPanel;
     return !!panel ? panel.questions : undefined;
   }
+  // A row's detail panel is built for its record, as its cells are (buildRowForRecord).
+  buildRowDetailPanel(row: MatrixDropdownRowModelBase): PanelModel {
+    return this.runBuildForRecords(this.isRecordStoredAt(this.getItemRecordIndex(row)), (): PanelModel => this.createRowDetailPanel(row));
+  }
   createRowDetailPanel(row: MatrixDropdownRowModelBase): PanelModel {
-    if (this.isDesignMode) return this.detailPanel;
+    if (this.isDesignMode) {
+      this.detailPanel.setSurveyImpl(row);
+      return this.detailPanel;
+    }
     var panel = this.createNewDetailPanel();
     panel.readOnly = this.isMatrixReadOnly() || !row.isRowEnabled();
     const json = this.isRecordCleanupBuilding ? this.getRecordCleanupJson((): any => removeRecordCleanupSkipped(this.detailPanel.toJSON(),
       this.detailPanel.questions.filter((q: Question): boolean => this.isRecordCleanupSkipped(q)).map((q: Question): string => q.name))) : this.detailPanel.toJSON();
     new JsonObject().toObject(json, panel, this.getLoadOptionsForCopy());
+    panel.questions.forEach(q => q.setParentQuestion(this));
     // Attached to the row only after the json is loaded: a question attached earlier takes the row value
     // while its properties still have default values (a file question loads its preview as text, #12024).
     panel.setSurveyImpl(row);

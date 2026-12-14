@@ -1384,8 +1384,15 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const recordCount = this.recordCount;
     if (!this.isEmpty() || recordCount == 0) return;
     const newValue: Array<any> = [];
-    for (let i = 0; i < recordCount; i++) newValue.push(defaultRecordValue);
+    for (let i = 0; i < recordCount; i++) newValue.push(this.composeNewRecord(defaultRecordValue));
     this.value = newValue;
+  }
+  // The records of the question's own default value are created records too.
+  protected setDefaultIntoValue(val: any): void {
+    const compose = (record: any): any => Helpers.isValueObject(record, true) ? this.composeNewRecord(record) : record;
+    if (Array.isArray(val)) val = val.map(compose);
+    else if (Helpers.isValueObject(val)) Object.keys(val).forEach((key: string): void => { val[key] = compose(val[key]); });
+    super.setDefaultIntoValue(val);
   }
   // With confirmDelete on, a removal asks for a confirmation unless the record is empty or equals the default record.
   protected isRecordToConfirmOnDelete(record: any): boolean {
@@ -2587,20 +2594,34 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected runAddedRecordWrite(write: () => void): void {
     write();
   }
-  /* A new record: the default values of the questions a record has (inputs: the columns, the template
-     questions; getKey names the key a value is stored under), then defaultRecord, then copyFrom - a
-     later one wins. Everything is unbound: the record shares no object with the defaults or with the
-     record it copies. */
-  protected composeNewRecord<T>(inputs: Array<T>, getQuestion: (input: T) => Question, getKey: (input: T) => string,
-    defaultRecord: any, copyFrom?: any): any {
+  /* The objects of a record the list holds are built for it: their questions take no static default and a question
+     their first conditions hide keeps its answer (Question.isBuildingChildrenForStoredRecords). A record the question
+     creates holds its defaults already (composeNewRecord); remote data counts as new. */
+  private storedRecordsBuildScope: ValueScope<boolean> = new ValueScope<boolean>(false);
+  protected isBuildingChildrenForStoredRecords(): boolean {
+    return this.storedRecordsBuildScope.value;
+  }
+  protected runBuildForRecords<T>(isStored: boolean, func: () => T): T {
+    return this.storedRecordsBuildScope.run(isStored && !this.isRemoteData, func);
+  }
+  // A falsy record is stored too; a padded position reads the marker.
+  protected isRecordStoredAt(index: number): boolean {
+    const padded = {};
+    const record = index > -1 ? this.getListRecordAt(index, padded) : undefined;
+    return record !== undefined && record !== padded;
+  }
+  /* A new record: the static defaults of the record's template (getRecordTemplateQuestions; on a shared key the
+     first question), then defaultRecord, then copyFrom - a later one wins. Everything is unbound: the record shares
+     no object with the defaults or with the record it copies. */
+  protected composeNewRecord(defaultRecord: any, copyFrom?: any): any {
     const record: any = {};
-    for (let i = 0; i < inputs.length; i++) {
-      const question = getQuestion(inputs[i]);
-      const val = !!question ? question.getDefaultValue() : undefined;
-      if (!this.isValueEmpty(val)) {
-        record[getKey(inputs[i])] = Helpers.getUnbindValue(val);
+    this.getRecordTemplateQuestions().forEach((question: Question): void => {
+      const key = question.getValueName();
+      const val = question.getDefaultValue();
+      if (!(key in record) && !this.isValueEmpty(val)) {
+        record[key] = Helpers.getUnbindValue(val);
       }
-    }
+    });
     if (!this.isValueEmpty(defaultRecord)) {
       QuestionRecordsModel.copyRecordValues(record, defaultRecord);
     }
@@ -5150,15 +5171,22 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      is computed again. A rebind is not a change: the object is configured for its new record as a new
      one is (the creation events). */
   protected onRecordChanged(): void { }
+  /* The survey's push: the value, then the comment. A comment the value derives (a select's other text) stays, as the
+     survey reads back the one the question stores. */
   protected updateQuestionFromRecord(question: Question, record: any): void {
     const name = question.getValueName();
-    question.updateValueFromSurvey(!!record ? record[name] : undefined);
-    question.updateCommentFromSurvey(!!record ? record[Helpers.getCommentKey(name)] : undefined);
+    const stored = (!!record && record[Helpers.getCommentKey(name)]) || "";
+    const comment = question.comment;
+    question.updateValueFromSurvey(this.getRecordFieldValue(record, name));
+    // Nothing to push when neither the record nor the question had a comment: one the value derived stays.
+    if ((!!stored || !!comment) && (!question.comment || question.comment === comment)) {
+      question.updateCommentFromSurvey(stored);
+    }
+    question.onSurveyValueChanged(question.value);
   }
   /* The object is kept for another record (QuestionRecordsModel.rebindItems) and has to look like one
      built for it: each of its questions drops what it held for the old record
-     (Question.resetForAnotherRecord) and takes the new one the way the owner fills the question of a new
-     object (fillQuestionFromRecord). The questions write nothing back. */
+     (Question.resetForAnotherRecord) and takes the new one by the push. The questions write nothing back. */
   public rebindToRecord(record: any): void {
     this.runSettingValue((): void => {
       const questions = this.questions;
@@ -5168,7 +5196,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
         questions[i]["resetForAnotherRecord"]();
       }
       for (let i = 0; i < questions.length; i++) {
-        this.fillQuestionFromRecord(questions[i], record);
+        this.updateQuestionFromRecord(questions[i], record);
       }
     });
   }
@@ -5176,24 +5204,9 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   public isAsyncConditionRunning(): boolean {
     return false;
   }
-  // How a question of a new object takes its record: by its value name, with the comment.
-  protected fillQuestionFromRecord(question: Question, record: any): void {
-    this.assignQuestionFromRecord(question, record, true);
-  }
-  /* A question takes the record's field under its value name: an empty field leaves it as it is, and the comment comes
-     with a value only. The question writes nothing back while it has no data or the item sets values. */
-  protected assignQuestionFromRecord(question: Question, record: any, withComment: boolean): void {
-    const name = question.getValueName();
-    const val = this.getRecordFieldValue(record, name);
-    if (Helpers.isValueEmpty(val)) return;
-    question.value = val;
-    const commentKey = Helpers.getCommentKey(name);
-    if (withComment && !!record && !Helpers.isValueEmpty(record[commentKey])) {
-      question.comment = record[commentKey];
-    }
-  }
+  // A copy: a question may change what it takes (a checkbox's other value), and the record stays as stored.
   protected getRecordFieldValue(record: any, name: string): any {
-    return !!record ? record[name] : undefined;
+    return !!record ? Helpers.getUnbindValue(record[name]) : undefined;
   }
   // The questions receive values the item does not write back; the flag nests.
   protected runSettingValue(func: () => void): void {

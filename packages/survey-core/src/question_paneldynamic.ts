@@ -145,6 +145,7 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
   public get questions(): Array<Question> {
     return this.panel.questions;
   }
+  // A nested matrix of a panel not rendered keeps its rows unbuilt (initDataUI).
   protected updateQuestionFromRecord(question: Question, record: any): void {
     super.updateQuestionFromRecord(question, record);
     question.initDataUI();
@@ -154,12 +155,6 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
     if (!!this.panel && this.data["hasSurveyHandlers"](["onUpdatePanelCssClasses"])) {
       this.panel["clearCssClasses"]();
     }
-  }
-  /* A question of a new panel takes its record from the survey data (setSurveyImpl), not as a value
-     assigned to it: an empty field is taken as it is, a missing comment stays unset, and the value is
-     not changed directly - the same update an assignment from outside gives the panel. */
-  protected fillQuestionFromRecord(question: Question, record: any): void {
-    this.updateQuestionFromRecord(question, record);
   }
   /* The panel is kept for another record (QuestionPanelDynamicModel.rebindPanels). The base resets and
      fills its questions; what the panel and its nested panels hold themselves goes too: their errors, and
@@ -684,19 +679,12 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private get isRebuildingPanels(): boolean {
     return this.rebuildingPanelsScope.isActive;
   }
-  /* The panels of the view are built for records the value holds: without a view the same records got
-     their panels while the survey loaded its data, which writes no static default into them and
-     clears no answer a first condition run hides. Their questions ask it (Question). */
-  private storedRecordsBuildScope: ValueScope<boolean> = new ValueScope<boolean>(false);
-  protected isBuildingChildrenForStoredRecords(): boolean {
-    return this.storedRecordsBuildScope.value;
-  }
   /* The panels func creates are stored with the values they wrote and their first conditions run. The
      records of a data source are shown with what the panels compute, defaults included, and it goes
      with their next update (runShowingRecords). */
   private buildPanels(func: () => void, areRecordsStored: boolean): boolean {
     try {
-      return this.storedRecordsBuildScope.run(areRecordsStored && !this.isRemoteData, (): boolean => {
+      return this.runBuildForRecords(areRecordsStored, (): boolean => {
         this.prepareValueForPanelCreating();
         this.panelsBeforeCreating = [].concat(this.panelsCore);
         func();
@@ -1867,7 +1855,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const value = Array.isArray(this.addingNewPanelsValue) ? [].concat(this.addingNewPanelsValue) : [];
     if (value.length !== this.panelsCore.length || value.length >= count) return;
     while(value.length < count) {
-      value.push(this.composeNewRecord([], undefined, undefined, this.defaultPanelValue));
+      value.push(Helpers.getUnbindValue(this.defaultPanelValue));
     }
     this.addingNewPanelsValue = value;
     this.isNewPanelsValueChanged = true;
@@ -2497,8 +2485,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      paging a record is created long before its panel, and the panel of an unvisited page is never
      created at all. */
   private createNewRecord(copyFrom?: any): any {
-    return this.composeNewRecord(this.template.questions, (q: Question): Question => q, (q: Question): string => q.getValueName(),
-      this.defaultPanelValue, copyFrom);
+    return this.composeNewRecord(this.defaultPanelValue, copyFrom);
   }
   /* The record copyDefaultValueFromLastEntry copies from in the record-first adds (the paged and the
      remote one), read before the insert: the current panel's in carousel and tab mode, the last entry
@@ -2562,7 +2549,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
         copyFrom = fromIndex > -1 ? list.getRecord(fromIndex) || {} : undefined;
       }
       if (this.isValueEmpty(this.defaultPanelValue) && !copyFrom) return undefined;
-      return Object.assign({}, list.getRecord(recordIndex), this.composeNewRecord([], undefined, undefined, this.defaultPanelValue, copyFrom));
+      return Object.assign({}, list.getRecord(recordIndex), Helpers.getUnbindValue(this.defaultPanelValue), Helpers.getUnbindValue(copyFrom));
     }, undefined, (): void => this.storeRecordsToCountCore());
   }
   private panelAddScope: Scope = new Scope();
@@ -3490,7 +3477,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const oldPanels = this.panelsCore.splice(0, this.panelsCore.length);
     this.markPanelsLeft(oldPanels);
     this.hasPanelBuildFirstTime = false;
-    const build = (): void => this.storedRecordsBuildScope.run(!isCleared, (): void => this.buildPanelsFirstTime(true));
+    const build = (): void => this.runBuildForRecords(!isCleared, (): void => this.buildPanelsFirstTime(true));
     this.panelCountByValueScope.run(true, (): void => {
       if (isCleared) {
         this.clearedBuildScope.run(build);

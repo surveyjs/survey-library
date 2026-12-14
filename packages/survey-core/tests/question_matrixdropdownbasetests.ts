@@ -4003,14 +4003,19 @@ describe("Multi-Select Matrix: the plain data of an other answer is the stored a
   test("an expression built the rows before the data", () => {
     const { survey, matrix } = create(true);
     const plainData = matrix.getPlainData();
-    expect(plainData.value, "#1: the stored answer").toEqual({ r1: { c: ["x", "zz"] } });
-    expect(plainData.displayValue, "#2").toEqual({ r1: { c: "x, zz" } });
-    expect(matrix.getDisplayValue(false), "#3").toEqual({ r1: { c: "x, zz" } });
-    expect(matrix.getDisplayValue(true), "#4").toEqual({ r1: { c: "x, zz" } });
+    // The built row stores the comment its other value derives, as the survey does for a question.
+    expect(plainData.value, "#1: the stored answer").toEqual({ r1: { c: ["x", "zz"], "c-Comment": "zz" } });
+    expect(plainData.displayValue, "#2").toEqual({ r1: { c: "x, zz", "c-Comment": "zz" } });
+    expect(matrix.getDisplayValue(false), "#3").toEqual({ r1: { c: "x, zz", "c-Comment": "zz" } });
+    expect(matrix.getDisplayValue(true), "#4").toEqual({ r1: { c: "x, zz", "c-Comment": "zz" } });
     expect(matrix.value, "#5: the question keeps the stored answer").toEqual(survey.data.m);
   });
-  test("without the expression the plain value is the same", () => {
-    expect(create(false).matrix.getPlainData().value).toEqual(create(true).matrix.getPlainData().value);
+  test("without the expression the plain value is the same once the rows are built", () => {
+    // The rows store the comment the other value derives when they are built (build timing).
+    const matrix = create(false).matrix;
+    expect(matrix.getPlainData().value, "#1: not built").toEqual({ r1: { c: ["x", "zz"] } });
+    matrix.visibleRows;
+    expect(matrix.getPlainData().value, "#2").toEqual(create(true).matrix.getPlainData().value);
   });
 });
 describe("Matrix dropdown: row lookup by name", () => {

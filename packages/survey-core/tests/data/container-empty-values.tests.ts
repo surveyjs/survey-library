@@ -60,9 +60,7 @@ describe("container empty values: a kept empty value with keepEmptyValues on", (
   const inner = [{ type: "text", name: "t" }, { type: "text", name: "u" }, { type: "text", name: "v" }];
   const keptThenWritten: Expectations = { survey: { u: "keep", t: "", v: "y" }, dynamicPanel: { u: "keep", t: "", v: "y" },
     matrixCell: { u: "keep", t: "", v: "y" }, matrixDetail: { u: "keep", t: "", v: "y" }, fixedCell: { u: "keep", t: "", v: "y" },
-    fixedDetail: { u: "keep", t: "", v: "y" },
-    // The composite rebuilds its value from the content panel, which skips an empty question (step 03).
-    composite: { u: "keep", v: "y" } };
+    fixedDetail: { u: "keep", t: "", v: "y" }, composite: { u: "keep", t: "", v: "y" } };
   forEachContainer(all, keptThenWritten, "a kept \"\", then another question of the container written: the key stays", name => {
     const container = createContainer(name, inner, { surveyOptions: keepEmptyOn });
     blurText(container.q("u"), "keep");
@@ -72,10 +70,8 @@ describe("container empty values: a kept empty value with keepEmptyValues on", (
     return container;
   });
   const keptThenCleared: Expectations = { survey: { u: "keep" }, dynamicPanel: { u: "keep" }, matrixCell: { u: "keep" }, matrixDetail: { u: "keep" },
-    fixedCell: { u: "keep" }, fixedDetail: { u: "keep" },
-    // The composite's own value is rebuilt from the content panel without the kept "": clearValue() finds nothing to remove (step 03).
-    composite: { u: "keep", t: "" } };
-  forEachContainer(all, keptThenCleared, "a kept \"\", then clearValue(): the key goes (the composite: step 03)", name => {
+    fixedCell: { u: "keep" }, fixedDetail: { u: "keep" }, composite: { u: "keep" } };
+  forEachContainer(all, keptThenCleared, "a kept \"\", then clearValue(): the key goes", name => {
     const container = createContainer(name, inner, { surveyOptions: keepEmptyOn });
     blurText(container.q("u"), "keep");
     blurText(container.q("t"), "x");
@@ -85,9 +81,7 @@ describe("container empty values: a kept empty value with keepEmptyValues on", (
   });
   const selects = [{ type: "dropdown", name: "d", choices: ["a", "b"] }, { type: "checkbox", name: "c", choices: ["a", "b"] }];
   const selectsCleared: Expectations = { survey: { d: null, c: [] }, dynamicPanel: { d: null, c: [] }, matrixCell: { d: null, c: [] },
-    matrixDetail: { d: null, c: [] }, fixedCell: { d: null, c: [] }, fixedDetail: { d: null, c: [] },
-    // The checkbox's write rebuilds the value from the content panel, which skips the dropdown's kept null (step 03).
-    composite: { c: [] } };
+    matrixDetail: { d: null, c: [] }, fixedCell: { d: null, c: [] }, fixedDetail: { d: null, c: [] }, composite: { d: null, c: [] } };
   forEachContainer(all, selectsCleared, "a dropdown and a checkbox cleared by the respondent: null and [] are kept", name => {
     const container = createContainer(name, selects, { surveyOptions: keepEmptyOn });
     container.q("d").value = "a";
@@ -112,9 +106,7 @@ describe("container empty values: a kept empty value with keepEmptyValues on", (
      is an empty value by the survey's rule (an object of empty values) and its owner writes it inside the clear, so
      the survey removes m; the other containers keep t: "". */
   const keptLeft: Expectations = { survey: { t: "" }, dynamicPanel: { t: "" }, matrixCell: { t: "" }, matrixDetail: { t: "" },
-    fixedCell: undefined, fixedDetail: undefined,
-    // The composite's own value is rebuilt from the content panel without the kept "" (step 03).
-    composite: undefined };
+    fixedCell: undefined, fixedDetail: undefined, composite: { t: "" } };
   forEachContainer(all, keptLeft, "a kept \"\", then another question cleared by clearValue()", name => {
     const container = createContainer(name, inner, { surveyOptions: keepEmptyOn });
     blurText(container.q("t"), "x");

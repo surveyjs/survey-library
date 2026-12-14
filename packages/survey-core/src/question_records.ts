@@ -5094,7 +5094,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
 
   getAllValues(): any {
-    return this.data.getItemData(this);
+    return this.data.getItemData(this) || {};
   }
   /* The stored record of this row or panel, as a copy (see QuestionRecordsModel.getItemRecord). A row's
      value holds only the fields that have a cell or a detail question; the record holds every field,

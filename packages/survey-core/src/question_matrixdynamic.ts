@@ -539,8 +539,9 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     const records = this.createNewValue();
     for (let i = storedCount; i < records.length; i++) {
       const row = <MatrixDropdownRowModelBase>this.getItemByRecordIndex(i);
-      if (!!row && !row.isEmpty) {
-        records[i] = row.value;
+      const rowValue = !!row ? row.getQuestionsValue() : undefined;
+      if (!isRecordEmpty(rowValue)) {
+        records[i] = rowValue;
       }
     }
     this.writeRecords((): void => this.setOwnRecordsValue(records));
@@ -1161,9 +1162,9 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
         // last row of the page is the new record's only when the page has room for it.
         const isNewRow = !this.isPagingActive || this.getBuiltRecordIndex(row) === this.getLastRowRecordIndex();
         // An empty new row is stored as an empty record too, as a new panel is (Bug#12147).
-        const isEmptyRow = this.isValueEmpty(row.value);
+        const rowValue = row.getQuestionsValue();
         if (isNewRow && !this.isEditingObjectValue) {
-          this.setLastRowRecord(isEmptyRow ? {} : row.value, true);
+          this.setLastRowRecord(this.isValueEmpty(rowValue) ? {} : rowValue, true);
         }
       }
     }

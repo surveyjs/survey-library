@@ -23,7 +23,8 @@ describe("container known keys: clearIncorrectValues(true) and the suffix keys",
     return res;
   };
   /* The survey: by value name, the suffix at the end. A Dynamic Panel record: by name, the suffix at the end. A matrix
-     row: the comment by value name, the totals suffix anywhere in a key. The composite: every key. */
+     row: the comment by value name, the totals suffix anywhere in a key. The composite: every key, the ones no question
+     owns included (step 05 removes them). */
   const matrixKept = ["vv", "vv-Comment", "v-total", "vv-total", "k-total-x"];
   const kept: { [name in ContainerName]: Array<string> } = {
     survey: ["vv", "vv-Comment", "vv-total"],
@@ -54,8 +55,7 @@ describe("container known keys: clearIncorrectValues(true) and the suffix keys",
     matrixDetail: { stored: true, kept: true },
     fixedCell: { stored: true, kept: true },
     fixedDetail: { stored: true, kept: true },
-    // data loss: the composite's value has no comment of a question whose value name differs, typed next to a value.
-    composite: { stored: false, kept: false }
+    composite: { stored: true, kept: true }
   };
   allNames.forEach(name => {
     test(titles[name] + ": the typed comment of a question whose value name differs, through clearIncorrectValues(true)", () => {
@@ -135,16 +135,16 @@ describe("container events: the survey events of one inner value change", () => 
 
   /* The question's data callback (ISurveyData.setValue, what a question calls to write its value or comment), called
      with a value the question does not hold. data: survey.data afterwards; shown: what the question holds. */
-  const matrixCallback = (data: any) => ({ log: ["onMatrixCellValueChanging:t"], data: data, shown: undefined });
+  const matrixCallback = (data: any) => ({ log: matrixPair("t"), data: data, shown: undefined });
   const callback: { [name in ContainerName]: { log: Array<string>, data: any, shown: any } } = {
     survey: { log: ["onValueChanging:t", "onValueChanged:t"], data: { t: "x" }, shown: "x" },
     // The record stores it with no Dynamic Panel event, and its question is not told.
     dynamicPanel: { log: ["onValueChanging:pd", "onValueChanged:pd"], data: { pd: [{ t: "x" }] }, shown: undefined },
-    // The row composes its write from its questions: the cell is empty, so the value goes nowhere.
-    matrixCell: matrixCallback({ m: [{}] }),
-    matrixDetail: matrixCallback({ m: [{}] }),
-    fixedCell: matrixCallback({}),
-    fixedDetail: matrixCallback({}),
+    // A row stores it as a Dynamic Panel record does, with its cell events, and its question is not told.
+    matrixCell: matrixCallback({ m: [{ t: "x" }] }),
+    matrixDetail: matrixCallback({ m: [{ t: "x" }] }),
+    fixedCell: matrixCallback({ m: { r1: { t: "x" } } }),
+    fixedDetail: matrixCallback({ m: { r1: { t: "x" } } }),
     composite: { log: ["onValueChanging:cq", "onValueChanged:cq"], data: { cq: { t: "x" } }, shown: "x" }
   };
   allNames.forEach(name => {

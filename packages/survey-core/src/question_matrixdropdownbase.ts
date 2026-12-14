@@ -127,9 +127,7 @@ export class MatrixDropdownCell {
     const matrixQuestion = <Question><any>data;
     res.readOnlyCallback = (): boolean => !this.row.isRowEnabled() ||
       (data.isMatrixReadOnly() && !matrixQuestion.isReadOnly);
-    res.validateValueCallback = function () {
-      return data.validateCell(row, column.name, row.value);
-    };
+    res.validateValueCallback = (): SurveyError => data.validateCell(row, column.name, row["getValueWithField"](res.getValueName(), res.value));
     CustomPropertiesCollection.getProperties(column.getType()).forEach(
       (property) => {
         let propertyName = property.name;
@@ -369,8 +367,9 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
   }
   protected isItemVisible(): boolean { return true; }
+  // The stored record; a row that edits a survey element reads its questions.
   public get value(): any {
-    return this.getValueCore(false);
+    return !!this.editingObj ? this.getQuestionsValue() : this.getRecord() || {};
   }
   public set value(value: any) {
     this.updateFromRecord(value);
@@ -415,38 +414,31 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     question.onSurveyValueChanged(val);
   }
   public get filteredValue(): any {
-    return this.getValueCore(true);
+    return this.getQuestionsValue(true);
   }
-  private getValueCore(isFiltered: boolean): any {
-    var result: any = {};
-    var cellValueNames: any = {};
-    for (var i = 0; i < this.cells.length; i++) {
-      var question = this.cells[i].question;
-      if (!question) continue;
-      cellValueNames[question.getValueName()] = true;
-      this.addQuestionValue(result, question, isFiltered);
-    }
-    var detailQuestions = !!this.detailPanel ? this.detailPanel.questions : [];
-    for (var i = 0; i < detailQuestions.length; i++) {
-      if (cellValueNames[detailQuestions[i].getValueName()]) continue;
-      this.addQuestionValue(result, detailQuestions[i], isFiltered);
-    }
-    return result;
+  /* What the row's questions hold, a cell before a detail question on the same value name. The comment is the one the
+     question writes into its data: a select's other text kept in its value is not. */
+  public getQuestionsValue(isFiltered?: boolean): any {
+    const res: any = {};
+    this.questions.forEach(question => {
+      const valueName = question.getValueName();
+      if (!question.isEmpty() && !(valueName in res)) {
+        res[valueName] = isFiltered ? question.getFilteredValue() : question.value;
+      }
+      const comment = question.getPropertyValue("comment");
+      if (!!comment) {
+        res[Helpers.getCommentKey(valueName)] = comment;
+      }
+    });
+    return res;
   }
-  /* The comment is the one the question writes into its data: a select's other text kept in its value is not.
-     A whitespace-only string is a value, as the survey stores it. An empty value comes when the record holds the key:
-     one keepEmptyValues kept, or the value it replaces. */
-  private addQuestionValue(result: any, question: Question, isFiltered: boolean): void {
-    const valueName = question.getValueName();
-    const val = question.value;
-    if (!question.isEmpty() || typeof val === "string" && !!val ||
-      val !== undefined && !this.editingObj && this.getDataRowValue()?.[valueName] !== undefined) {
-      result[valueName] = isFiltered ? question.getFilteredValue() : val;
+  // The row's value with a field a write is about to store.
+  private getValueWithField(fieldName: string, val: any): any {
+    const res = this.value;
+    if (!isDataValueEqual(res[fieldName], val)) {
+      res[fieldName] = val;
     }
-    const comment = question.getPropertyValue("comment");
-    if (!!comment) {
-      result[Helpers.getCommentKey(valueName)] = comment;
-    }
+    return res;
   }
   public get locText(): LocalizableString {
     return null;
@@ -527,20 +519,6 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       this.detailPanelValue.setSurveyImpl(this);
     });
   }
-  getAllValues(): any {
-    const res = this.value;
-    if (this.data) {
-      const rowVal = this.getDataRowValue();
-      if (rowVal) {
-        for (var key in rowVal) {
-          if (res[key] === undefined) {
-            res[key] = rowVal[key];
-          }
-        }
-      }
-    }
-    return res;
-  }
   public getVariableName(): string {
     return settings.expressionVariables.row;
   }
@@ -606,19 +584,13 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       return valuesHash[key];
     }
   }
-  /* The owner receives the whole proposed row, after the cell-changing callback had its say and,
-     when the matrix validates on value changing, after the cell passed. */
+  // The field goes to the owner after the cell-changing callback had its say and, when the matrix validates on value changing, after the cell passed.
   protected prepareRecordWrite(name: string, newValue: any, isComment: boolean): IRecordItemWrite {
     if (this.creatingDetailPanelScope.isActive) return undefined;
     const changedQuestion = this.getQuestionByName(name);
-    const rowValue = this.onCellValueChanging(changedQuestion, this.value, isComment);
+    const val = this.onCellValueChanging(changedQuestion, name, newValue, isComment);
     if (this.data.isValidateOnValueChanging && !this.validateCellQuestion(changedQuestion)) return undefined;
-    const fieldName = isComment ? Helpers.getCommentKey(name) : name;
-    return {
-      fieldValue: rowValue[fieldName],
-      ownerValue: rowValue,
-      isDeleting: newValue == null && !changedQuestion || isComment && !newValue && !!changedQuestion
-    };
+    return super.prepareRecordWrite(name, val, isComment);
   }
   protected onRecordChanged(): void {
     this.data.onRowRecordChanged(this);
@@ -635,16 +607,12 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
   }
 
-  private onCellValueChanging(question: Question, newValue: any, isComment: boolean): any {
+  // A value the callback changes goes back into the question.
+  private onCellValueChanging(question: Question, name: string, newValue: any, isComment: boolean): any {
     if (!question) return newValue;
-    const name = question.getValueName();
-    const changedName = isComment ? Helpers.getCommentKey(name) : name;
-    const changingValue = this.data.onRowChanging(this, changedName, newValue);
-    /* The row value leaves out an empty question its record holds no key for, so an empty changing value
-       is what the question holds already: written back, it would replace the question's own empty
-       value - a dynamic panel's empty records - with nothing. */
-    const isEmptyAlready = !isComment && question.isEmpty() && Helpers.isValueEmpty(changingValue);
-    if (!isEmptyAlready && !isDataValueEqual(changingValue, question.value)) {
+    const fieldName = isComment ? Helpers.getCommentKey(name) : name;
+    const changingValue = this.data.onRowChanging(this, fieldName, this.getValueWithField(fieldName, newValue));
+    if (!isDataValueEqual(changingValue, newValue)) {
       this.runSettingValue((): void => {
         if (isComment) {
           question.comment = changingValue;
@@ -652,9 +620,8 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
           question.value = changingValue;
         }
       });
-      return this.value;
     }
-    return newValue;
+    return changingValue;
   }
   private validateCellQuestion(question: Question): boolean {
     if (!question) return true;
@@ -994,6 +961,10 @@ export class MatrixDropdownTotalRowModel extends MatrixDropdownRowModelBase {
   }
   protected createCell(column: MatrixDropdownColumn): MatrixDropdownCell {
     return new MatrixDropdownTotalCell(column, this, this.data);
+  }
+  // The total row has no record: its value is its cells'.
+  public get value(): any {
+    return this.getQuestionsValue();
   }
   public setValue(name: string, newValue: any) {
     if (!!this.data && !this.isSettingValue) {
@@ -2384,7 +2355,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     var oldValue = this.createNewValue(true);
     var newValue = this.createNewValue();
     for (var i = 0; i < changedRows.length; i++) {
-      newValue = this.getNewValueOnRowChanged(changedRows[i], "", changedRows[i].value, false, newValue)
+      newValue = this.getNewValueOnRowChanged(changedRows[i], "", changedRows[i].getQuestionsValue(), false, newValue)
         .value;
     }
     if (this.isTwoValueEquals(oldValue, newValue)) return;
@@ -2399,7 +2370,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
      writes: comparing the row's value with the whole record would take every such row for changed. */
   private isRecordChangedByRow(row: MatrixDropdownRowModelBase, record: any): boolean {
     const merged = Object.assign({}, record);
-    this.mergeRowValue(merged, row, "", row.value, false);
+    this.mergeItemWrite(merged, row, "", row.getQuestionsValue(), false);
     return !this.isTwoValueEquals(record || {}, merged);
   }
   public get totalValue(): any {
@@ -3215,7 +3186,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   protected addFilteredRecordValue(index: number, item: QuestionRecordItem, add: (value: any) => void): void {
     const row = <MatrixDropdownRowModelBase>item;
     if (!!row) {
-      if (row.isVisible && !row.isEmpty) add(row.filteredValue);
+      const value = row.filteredValue;
+      if (row.isVisible && !isRecordEmpty(value)) add(value);
       return;
     }
     const record = this.getListRecordAt(index);
@@ -3238,10 +3210,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     }
     return options.value;
   }
-  // The cell value a write stores: newRowValue is the whole proposed row.
-  protected getItemWriteFieldValue(columnName: string, newRowValue: any, isDeletingValue: boolean): any {
-    return !!newRowValue && !isDeletingValue ? newRowValue[columnName] : undefined;
-  }
   /* A cell write goes into a live row object (Creator's property grid), the whole value edited in place
      (isEditingObjectValue), or the record the row holds - the list write. The cell-changed event and the
      unique-column check follow a write that changed something. */
@@ -3250,10 +3218,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     var rowObj = !!columnName ? this.getRowObj(row) : null;
     if (!!rowObj) {
       var oldCellValue = rowObj[columnName];
-      var columnValue = null;
-      if (!!newRowValue && !isDeletingValue) {
-        columnValue = newRowValue[columnName];
-      }
+      const columnValue = isDeletingValue ? null : newRowValue;
       this.writeRecords((): void => Serializer.setObjPropertyValue(rowObj, columnName, columnValue));
       this.onCellValueChanged(row, columnName, rowObj, oldCellValue);
     } else {
@@ -3269,9 +3234,13 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       this.checkRecordsUniqueness(!!rowObj, [columnName]);
     }
   }
-  // A row write merges the whole proposed row into the record (mergeRowValue).
+  // A whole row (setRowValue, the write-back on build) has no column name: the fields of the row's questions give way to it.
   protected mergeItemWrite(record: any, item: QuestionRecordItem, columnName: string, newRowValue: any, isDeletingValue: boolean): void {
-    this.mergeRowValue(record, <MatrixDropdownRowModelBase>item, columnName, newRowValue, isDeletingValue);
+    if (!!columnName) {
+      super.mergeItemWrite(record, item, columnName, newRowValue, isDeletingValue);
+    } else {
+      this.mergeRecordFields(record, (<MatrixDropdownRowModelBase>item).questions, newRowValue);
+    }
   }
   /* The cell write of a value that is edited in place (isEditingObjectValue): the whole value is
      composed and assigned, and the list is not involved. */
@@ -3291,26 +3260,15 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.writeRecords((): void => this.setOwnRecordsValue(combine.value));
     return { record: combine.rowValue, oldValue: oldCellValue };
   }
-  /* The per-row half of a cell change: which keys of a record belong to the row's questions is
-     question knowledge. It mutates the record it is given - the base passes the row object inside
-     its own value copy, matrix dynamic passes a copy of the record its list holds. */
-  protected mergeRowValue(rowValue: any, row: MatrixDropdownRowModelBase, columnName: string,
-    newRowValue: any, isDeletingValue: boolean): void {
-    if (isDeletingValue) {
-      delete rowValue[columnName];
-    }
-    this.mergeRecordFields(rowValue, row.questions, newRowValue, columnName);
-  }
-  /* The fields of the questions give way to newRowValue; the other fields stay, and so does a stored empty value
-     of a column not written, which an empty field leaves out of its question. The empty value of the written
-     column keeps its key by the survey's rule; any other empty value but undefined is stored as given. */
-  private mergeRecordFields(rowValue: any, questions: Array<Question>, newRowValue: any, columnName?: string): void {
+  /* The fields of the questions give way to newRowValue; the other fields stay, and so does a stored empty value,
+     which an empty field leaves out of its question. Any other value but undefined is stored as given. */
+  private mergeRecordFields(rowValue: any, questions: Array<Question>, newRowValue: any): void {
     questions.forEach(q => {
       const key = q.getValueName();
-      if (key === columnName || !Helpers.isValueEmpty(rowValue[key])) delete rowValue[key];
+      if (!Helpers.isValueEmpty(rowValue[key])) delete rowValue[key];
     });
     for (var key in newRowValue) {
-      if (key !== columnName && newRowValue[key] !== undefined || !isEmptyDataValueRemoved(newRowValue[key], this.survey)) {
+      if (newRowValue[key] !== undefined) {
         rowValue[key] = Helpers.getUnbindValue(newRowValue[key]);
       }
     }
@@ -3318,7 +3276,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   private getNewValueOnRowChanged(row: MatrixDropdownRowModelBase,
     columnName: string, newRowValue: any, isDeletingValue: boolean, newValue: any): any {
     const rowValue = this.getRowValueCore(row, newValue, true);
-    this.mergeRowValue(rowValue, row, columnName, newRowValue, isDeletingValue);
+    this.mergeItemWrite(rowValue, row, columnName, newRowValue, isDeletingValue);
     if (this.isObject(rowValue) && Object.keys(rowValue).length === 0) {
       newValue = this.deleteRowValue(newValue, row);
     }

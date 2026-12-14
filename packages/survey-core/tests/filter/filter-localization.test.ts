@@ -42,6 +42,7 @@ const xx = {
   filterPresetExpressionLabel: "Filterausdruck",
   filterPresetTitleExists: "Die gibt es schon.",
   filterPresetNoConditions: "Keine Bedingung.",
+  filterPresetNoFieldValues: "Kein Wert.",
   filterPresetNoExpression: "Kein Ausdruck.",
   filterPresetInvalidExpression: "Falscher Ausdruck.",
   filterEditAsText: "Als Ausdruck",
@@ -220,6 +221,9 @@ describe("Filter localization: the preset dialogs", () => {
     expect(toText.title, "#2").toBe("Als Ausdruck");
     dialog.form.validate();
     expect(contains.errors.map((e: any): string => e.getText()), "#3").toEqual(["Keine Bedingung."]);
+    dialog.form.getQuestionByName("presetFields").value = ["age"];
+    dialog.apply();
+    expect(contains.errors.map((e: any): string => e.getText()), "#3a: a field with no value").toEqual(["Kein Wert."]);
     toText.action();
     const expression = <PanelModel>dialog.form.getPanelByName("expression");
     const toFields = (<Array<Action>>expression.getTitleActions()).filter((a: Action) => a.id === "sv-filter-preset-edit-as-fields")[0];

@@ -5,7 +5,7 @@ import { Serializer } from "../jsonobject";
 
 export type RichTextEditMode = "none" | "inline" | "block";
 
-export function getDefaultEditMode(owner: Base, name: string, _locStr: LocalizableString): RichTextEditMode {
+export function getDefaultEditMode(owner: Base, name: string, _locStr?: LocalizableString): RichTextEditMode {
   const typeName = owner && typeof owner.getType === "function" ? owner.getType() : undefined;
   const type = typeName && name ? Serializer.findProperty(typeName, name)?.type : undefined;
   if (type === "inlinehtml") return "inline";

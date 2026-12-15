@@ -2,11 +2,10 @@ import type { ActionContainer } from "../actions/container";
 import type { Base } from "../base";
 import type { LocalizableString } from "../localizablestring";
 import type { SurveyModel } from "../survey";
-import type { TextMarkdownEvent } from "../survey-events-api";
 import { getDefaultEditMode, RichTextEditMode } from "./edit-mode";
 import { findUnsupported, UnsupportedRichText } from "./unsupported";
 import { getDisallowedHtml, sanitizeHtml } from "./sanitizer";
-import { applyStringHtml } from "./survey-strings";
+import { setStringEditModeResolver } from "./survey-strings";
 import { setRichTextStrings } from "./rich-text-strings";
 import { RichTextEditorModel } from "./editor-model";
 
@@ -31,15 +30,6 @@ export class RichText {
   }
   public static getDisallowedHtml(html: string): string[] {
     return getDisallowedHtml(html);
-  }
-  public static renderStringHandler(sender: SurveyModel, options: TextMarkdownEvent): void {
-    const owner = (options.item as Base) || options.element;
-    const locStr = owner && typeof owner.getLocalizableString === "function"
-      ? owner.getLocalizableString(options.name)
-      : undefined;
-    const mode = RichText.getStringEditMode(owner, options.name, locStr);
-    if (mode === "none") return;
-    applyStringHtml(options, mode !== "block");
   }
   public static findUnsupported(survey: SurveyModel): UnsupportedRichText[] {
     return findUnsupported(survey);
@@ -69,6 +59,10 @@ export class RichText {
     };
   }
 }
+
+setStringEditModeResolver((owner, name, locStr, defaultMode) => {
+  return RichText.getEditMode(owner, name, locStr, defaultMode);
+});
 
 export { setRichTextStrings };
 export type { UnsupportedRichText };

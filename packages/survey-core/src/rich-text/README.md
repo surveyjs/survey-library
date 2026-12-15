@@ -37,17 +37,11 @@ If the stored value contains markup the editor cannot change (a table, a style, 
 
 ## `RichText` helpers
 
-`RichText` is a static class. Loading survey-core does not subscribe it to anything.
+`RichText` is a static class. Loading survey-core does not subscribe it to `onTextMarkdown`.
 
 ### Render survey strings
 
-Add the built-in handler yourself:
-
-```ts
-survey.onTextMarkdown.add(RichText.renderStringHandler);
-```
-
-Removing it and calling `survey.locStrsChanged()` restores plain text. The handler renders a string only when its edit mode is not `"none"`:
+A localizable string renders as HTML when its serializer type is `"html"` or `"inlinehtml"`. No `onTextMarkdown` handler is required.
 
 - A property whose serializer type is `"html"` renders as a block (`<p>`, lists, line breaks).
 - A property whose type is `"inlinehtml"` renders as one line (marks and links; blocks become `<br>`).
@@ -58,11 +52,13 @@ To opt a property in, change its serializer type:
 ```ts
 Serializer.findProperty("question", "title").type = "inlinehtml";
 Serializer.findProperty("survey", "description").type = "html";
+Serializer.findProperty("page", "description").type = "html";
+Serializer.findProperty("itemvalue", "text").type = "inlinehtml";
 ```
 
-Replace `RichText.getEditMode` to decide per string. It receives the owner, the property name, the `LocalizableString`, and the default mode, and must return `"none"`, `"inline"`, or `"block"`. `RichText.getStringEditMode(owner, name, locStr)` is the resolved mode the handler uses.
+Replace `RichText.getEditMode` to decide per string. It receives the owner, the property name, the `LocalizableString`, and the default mode, and must return `"none"`, `"inline"`, or `"block"`. `RichText.getStringEditMode(owner, name, locStr)` is the resolved mode.
 
-You can also write your own `onTextMarkdown` handler and call `RichText.sanitizeHtml` or `RichText.renderStringHandler` for the strings you want.
+An `onTextMarkdown` handler that sets `options.html` still replaces this rendering for that string. Call `RichText.sanitizeHtml` from the handler when you want the same cleanup.
 
 ### Sanitize
 
@@ -87,7 +83,7 @@ const issues = RichText.findUnsupported(survey);
 // { element, name, locale, text }
 ```
 
-This walks localizable strings that have HTML in any locale, plus `richtext` answers. Supported markup is not reported. Use it before turning the handler on, so existing tables, styles, and scripts are visible before display strips them.
+This walks localizable strings that have HTML in any locale, plus `richtext` answers. Supported markup is not reported. Use it before changing a property type to `html` or `inlinehtml`, so existing tables, styles, and scripts are visible before display strips them.
 
 ### Attach an editor to any element
 

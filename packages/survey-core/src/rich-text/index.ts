@@ -1,5 +1,5 @@
 // Loaded with survey-core. Registers the "richtext" question, its renderer and the toolbar icons.
-// It does not attach event handlers. Survey strings change only when a customer adds renderStringHandler.
+// A localizable string renders as HTML when its serializer type is "html" or "inlinehtml".
 // The UI packages look the editor up on this global.
 
 import { RendererFactory } from "../rendererFactory";

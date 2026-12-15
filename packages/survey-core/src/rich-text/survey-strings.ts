@@ -1,4 +1,7 @@
-import type { TextMarkdownEvent } from "../survey-events-api";
+import type { Base } from "../base";
+import type { LocalizableString } from "../localizablestring";
+import { getDefaultEditMode } from "./edit-mode";
+import type { RichTextEditMode } from "./edit-mode";
 import { sanitizeHtml } from "./sanitizer";
 
 // Canonical tags compare equal to the input, but plain text would show those tags.
@@ -9,7 +12,28 @@ export function renderedHtml(text: string, inline: boolean): string | undefined 
   return undefined;
 }
 
-export function applyStringHtml(options: TextMarkdownEvent, inline: boolean): void {
-  const html = renderedHtml(options.text, inline);
-  if (html !== undefined) options.html = html;
+type StringEditModeResolver = (
+  owner: Base,
+  name: string,
+  locStr: LocalizableString,
+  defaultMode: RichTextEditMode
+) => RichTextEditMode;
+
+// RichText.getEditMode is replaceable. Until that class is loaded, the serializer type decides.
+let stringEditModeResolver: StringEditModeResolver;
+
+export function setStringEditModeResolver(resolver: StringEditModeResolver): void {
+  stringEditModeResolver = resolver;
+}
+
+// html and inlinehtml properties. undefined leaves the string on the plain-text path.
+export function htmlForProperty(owner: Base, name: string, text: string): string | undefined {
+  if (!owner || !name || !text) return undefined;
+  const locStr = typeof owner.getLocalizableString === "function" ? owner.getLocalizableString(name) : undefined;
+  const defaultMode = getDefaultEditMode(owner, name, locStr);
+  const mode = stringEditModeResolver
+    ? stringEditModeResolver(owner, name, locStr, defaultMode)
+    : defaultMode;
+  if (mode === "none") return undefined;
+  return renderedHtml(text, mode !== "block");
 }

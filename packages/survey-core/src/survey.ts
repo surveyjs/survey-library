@@ -102,6 +102,7 @@ import { QuestionMultipleTextModel } from "./question_multipletext";
 import { ITheme, ImageFit, ImageAttachment, patchLegacyCSSVariables } from "./themes";
 import { createBaseThemeStyle, createBoxShadowResetVariables, areBaseThemeVariablesInDocument, ensureBaseThemeStyles } from "./utils/base-theme-init";
 import { registerRecordsSortDialogSurvey } from "./records/records-sort-dialog";
+import { htmlForProperty } from "./rich-text/survey-strings";
 import { IConfirmDialogOptions, PopupModel } from "./popup";
 import { Cover } from "./header";
 import { surveyTimerFunctions } from "./surveytimer";
@@ -9141,6 +9142,12 @@ export class SurveyModel extends SurveyElementCore
       html: null
     };
     this.onTextMarkdown.fire(this, options);
+    // A property typed html or inlinehtml renders here. A handler that sets options.html still wins.
+    if (options.html == null) {
+      const owner = item instanceof Base ? item : element;
+      const html = htmlForProperty(owner, name, text);
+      if (html !== undefined) options.html = html;
+    }
     return options.html;
   }
   public getCorrectedAnswerCount(): number {

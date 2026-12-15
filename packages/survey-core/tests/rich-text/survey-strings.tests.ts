@@ -65,13 +65,12 @@ describe("survey strings", () => {
     const title = survey.getQuestionByName("s1").locTitle;
     expect(title.hasHtml).toBe(false);
     expect(title.renderedHtml).toContain("<em>italic</em>");
-    expect(RichText.renderStringHandler).toBeTypeOf("function");
+    expect((RichText as any).renderStringHandler).toBeUndefined();
   });
 
-  test("the built-in handler renders html as a block and inlinehtml as one line", () => {
+  test("html renders as a block and inlinehtml as one line, with no handler", () => {
     withRichTypes(() => {
       const survey = new SurveyModel(stringsJson);
-      survey.onTextMarkdown.add(RichText.renderStringHandler);
 
       expect(survey.locTitle.hasHtml).toBe(false);
       expect(survey.locTitle.renderedHtml).toContain("<strong>demo</strong>");
@@ -102,32 +101,28 @@ describe("survey strings", () => {
     const s8 = survey.getQuestionByName("s8");
     expect(s8.locDescription.hasHtml).toBe(false);
     expect(s8.locDescription.renderedHtml).toBe("Plain line one\nPlain line two");
-
-    survey.onTextMarkdown.add(RichText.renderStringHandler);
-    survey.locStrsChanged();
-    expect(s8.locDescription.hasHtml).toBe(false);
-    expect(s8.locDescription.renderedHtml).toBe("Plain line one\nPlain line two");
     expect(survey.getQuestionByName("s2").locTitle.hasHtml).toBe(false);
     expect(htmlOf(survey.getQuestionByName("s2").locTitle)).toBe("Plain title");
   });
 
-  test("removing the handler restores the plain path", () => {
+  test("a handler can replace the automatic HTML, and removing it restores that HTML", () => {
     withRichTypes(() => {
       const survey = new SurveyModel(stringsJson);
-      survey.onTextMarkdown.add(RichText.renderStringHandler);
-      expect(survey.getQuestionByName("s6").locTitle.hasHtml).toBe(true);
-      survey.onTextMarkdown.remove(RichText.renderStringHandler);
-      survey.locStrsChanged();
+      const passThrough = (sender: SurveyModel, options: any): void => {
+        options.html = options.text;
+      };
+      expect(survey.getQuestionByName("s6").locTitle.html).toBe("a list<br>in a title");
+      survey.onTextMarkdown.add(passThrough);
       const title = survey.getQuestionByName("s6").locTitle;
-      expect(title.hasHtml).toBe(false);
-      expect(title.renderedHtml).toContain("<ul>");
+      expect(title.html).toContain("<ul>");
+      survey.onTextMarkdown.remove(passThrough);
+      expect(title.html).toBe("a list<br>in a title");
     });
   });
 
   test("disallowed markup is dropped on display and does not run", () => {
     withRichTypes(() => {
       const survey = new SurveyModel(stringsJson);
-      survey.onTextMarkdown.add(RichText.renderStringHandler);
       const s3 = survey.getQuestionByName("s3").locTitle.html;
       expect(s3).toBe("Raw <strong>html</strong> and");
       expect(s3).not.toContain("script");
@@ -150,7 +145,6 @@ describe("survey strings", () => {
       const survey = new SurveyModel(stringsJson);
       survey.onTextMarkdown.add((sender, options) => {
         if (options.name === "title") options.html = "[handler] " + RichText.sanitizeHtml(options.text, { inline: true });
-        else RichText.renderStringHandler(sender, options);
       });
       const s1 = survey.getQuestionByName("s1");
       expect(s1.locTitle.html.indexOf("[handler] ")).toBe(0);
@@ -174,7 +168,6 @@ describe("survey strings", () => {
     const survey = new SurveyModel({
       elements: [{ type: "text", name: "q", isRequired: true, requiredErrorText: "<b>need</b> this" }]
     });
-    survey.onTextMarkdown.add(RichText.renderStringHandler);
     const question = survey.getQuestionByName("q");
     expect(question.locRequiredErrorText.useMarkdown).toBeFalsy();
     expect(question.locRequiredErrorText.hasHtml).toBe(false);
@@ -183,7 +176,7 @@ describe("survey strings", () => {
 
   test("the facade has none of the removed converter names", () => {
     const names = [
-      "textMarkdownHandler", "htmlToMarkdownHandler", "valueToHtml", "htmlToValue",
+      "renderStringHandler", "textMarkdownHandler", "htmlToMarkdownHandler", "valueToHtml", "htmlToValue",
       "markdownToHtml", "htmlToMarkdown", "isLossless", "getUnsupportedMarkdown", "registerFormat", "getFormat"
     ];
     for (let i = 0; i < names.length; i++) {
@@ -200,7 +193,6 @@ describe("edit mode follows the serializer type", () => {
       const survey = new SurveyModel();
       survey.addNewPage("p");
       survey.pages[0].addElement(question);
-      survey.onTextMarkdown.add(RichText.renderStringHandler);
       expect(question.locTitle.html).toBe("one<br>two");
 
       survey.description = "<div>one</div><div>two</div>";

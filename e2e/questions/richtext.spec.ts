@@ -383,7 +383,7 @@ frameworks.forEach((framework) => {
       await expect(floating).toBeVisible();
     });
 
-    test("survey strings render HTML only with the handler", async ({ page }) => {
+    test("html and inlinehtml properties render without a markdown handler", async ({ page }) => {
       await page.evaluate(() => {
         const serializer = (window as any).Survey.Serializer;
         serializer.findProperty("survey", "description").type = "html";
@@ -393,15 +393,6 @@ frameworks.forEach((framework) => {
         title: "Tom & Jerry",
         description: "<em>Italic description</em>",
         elements: [{ type: "richtext", name: "q", title: "<strong>Bold title</strong>" }]
-      });
-      await expect(page.locator(".sd-description em")).toHaveCount(0);
-      await expect(page.locator(".sd-description")).toContainText("Italic description");
-      await expect(page.locator(".sd-question__title strong")).toHaveCount(0);
-
-      await page.evaluate(() => {
-        const survey = (window as any).survey;
-        survey.onTextMarkdown.add((window as any).SurveyRichText.RichText.renderStringHandler);
-        survey.locStrsChanged();
       });
       await expect(page.locator(".sd-description em")).toHaveText("Italic description");
       await expect(page.locator(".sd-question__title strong")).toHaveText("Bold title");

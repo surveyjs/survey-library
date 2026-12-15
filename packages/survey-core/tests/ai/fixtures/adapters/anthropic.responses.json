@@ -1,0 +1,50 @@
+{
+  "tool calls beside text and thinking": {
+    "raw": { "id": "msg_01", "type": "message", "role": "assistant", "model": "claude-opus-5-5", "stop_reason": "tool_use", "stop_sequence": null,
+      "content": [
+        { "type": "thinking", "thinking": "", "signature": "sig" },
+        { "type": "text", "text": "I'll check the outline." },
+        { "type": "tool_use", "id": "toolu_01", "name": "get_outline", "input": {} },
+        { "type": "tool_use", "id": "toolu_02", "name": "reply", "input": { "text": "Done" } }
+      ],
+      "usage": { "input_tokens": 1200, "output_tokens": 80, "cache_read_input_tokens": 0 } },
+    "answer": { "toolCalls": [ { "id": "toolu_01", "name": "get_outline", "args": {} }, { "id": "toolu_02", "name": "reply", "args": { "text": "Done" } } ],
+      "usage": { "inputTokens": 1200, "outputTokens": 80 } }
+  },
+  "text only": {
+    "raw": { "type": "message", "role": "assistant", "stop_reason": "end_turn", "content": [ { "type": "text", "text": "Sure." } ], "usage": { "input_tokens": 10, "output_tokens": 2 } },
+    "answer": { "toolCalls": [], "usage": { "inputTokens": 10, "outputTokens": 2 } }
+  },
+  "redacted thinking, no usage": {
+    "raw": { "type": "message", "role": "assistant", "stop_reason": "tool_use", "content": [ { "type": "redacted_thinking", "data": "x" }, { "type": "tool_use", "id": "toolu_03", "name": "reply", "input": { "text": "ok" } } ] },
+    "answer": { "toolCalls": [ { "id": "toolu_03", "name": "reply", "args": { "text": "ok" } } ] }
+  },
+  "a refusal with its category": {
+    "raw": { "type": "message", "role": "assistant", "stop_reason": "refusal", "stop_details": { "category": "cyber", "explanation": null }, "content": [], "usage": { "input_tokens": 900, "output_tokens": 0 } },
+    "answer": { "error": "The model declined the request: cyber", "usage": { "inputTokens": 900, "outputTokens": 0 } }
+  },
+  "a refusal mid-answer without a category": {
+    "raw": { "type": "message", "role": "assistant", "stop_reason": "refusal", "stop_details": null, "content": [ { "type": "tool_use", "id": "toolu_04", "name": "reply", "input": { "text": "par" } } ] },
+    "answer": { "error": "The model declined the request." }
+  },
+  "cut off by max_tokens": {
+    "raw": { "type": "message", "role": "assistant", "stop_reason": "max_tokens", "content": [ { "type": "tool_use", "id": "toolu_05", "name": "propose_filter", "input": {} } ],
+      "usage": { "input_tokens": 5000, "output_tokens": 16000 } },
+    "answer": { "error": "The model's answer was cut off by its token limit.", "usage": { "inputTokens": 5000, "outputTokens": 16000 } }
+  },
+  "the context window exceeded": {
+    "raw": { "type": "message", "role": "assistant", "stop_reason": "model_context_window_exceeded", "content": [] },
+    "answer": { "error": "The prompt does not fit the model's context window." }
+  },
+  "an unknown stop reason keeps the calls": {
+    "raw": { "type": "message", "role": "assistant", "stop_reason": "pause_turn", "content": [ { "type": "tool_use", "id": "toolu_06", "name": "reply", "input": { "text": "x" } } ] },
+    "answer": { "toolCalls": [ { "id": "toolu_06", "name": "reply", "args": { "text": "x" } } ] }
+  },
+  "an error body": {
+    "raw": { "type": "error", "error": { "type": "overloaded_error", "message": "Overloaded" }, "request_id": "req_1" },
+    "answer": { "error": "Overloaded" }
+  },
+  "an empty object": { "raw": {}, "answer": { "toolCalls": [] } },
+  "not an object": { "raw": "<html>Bad gateway</html>", "answer": { "error": "The model API gave no answer." } },
+  "null": { "raw": null, "answer": { "error": "The model API gave no answer." } }
+}

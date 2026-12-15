@@ -35,6 +35,12 @@ describe("AI is an optional module of survey-core", () => {
     expect(files.length > 100, "#1: the walk works").toBe(true);
     expect(files.filter(f => f.indexOf("src/plugins/ai/") === 0 || f.indexOf("filter-ai-protocol") > -1), "#2").toEqual([]);
   });
+  // a guard: code for particular model APIs reaches only the applications that import survey-core/ai-adapters
+  test("survey-core/ai reaches no adapter of a model API", () => {
+    const files = reachedFiles(path.join(PACKAGE_DIR, "entries/ai.ts"));
+    expect(files.length > 10, "#1: the walk works").toBe(true);
+    expect(files.filter(f => f.indexOf("src/plugins/ai/adapters/") === 0), "#2").toEqual([]);
+  });
   test("the main bundle has no protocol request and no settings.ai", () => {
     expect([(<any>core).FilterAIServerRequest, (<any>core).FilterAIToolExecutor, (<any>settings).ai]).toEqual([undefined, undefined, undefined]);
   });

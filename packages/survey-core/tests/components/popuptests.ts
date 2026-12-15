@@ -12,6 +12,8 @@ import { AnimationOptions, AnimationUtils } from "../../src/utils/animation";
 import { ListModel } from "../../src/list";
 import { Action, IAction } from "../../src/actions/action";
 import { activateLazyRenderingChecks } from "../../src/utils/dom-utils";
+import { SurveyModel } from "../../src/survey";
+import { QuestionDropdownModel } from "../../src/question_dropdown";
 
 import { describe, test, expect, vi, afterEach, afterAll } from "vitest";
 // const popupTemplate = require("html-loader?interpolate!val-loader!../../../../src/knockout/components/popup/popup.html");
@@ -1579,6 +1581,31 @@ describe("Popup", () => {
     targetElement.remove();
   });
 
+  test("The close button's text is localized in the popup's locale", () => {
+    surveyLocalization.currentLocale = "";
+    const model: PopupModel = new PopupModel("sv-list", {}, { showCloseButton: true });
+    const targetElement: HTMLElement = document.createElement("div");
+    const viewModel: PopupBaseViewModel = createPopupViewModelTest(model, targetElement);
+    const deModel: PopupModel = new PopupModel("sv-list", {}, { showCloseButton: true });
+    deModel.locale = "de";
+    const deViewModel: PopupBaseViewModel = createPopupViewModelTest(deModel, targetElement);
+    expect(viewModel.closeButtonText, "en").toBe("Close");
+    const deStrings: any = surveyLocalization.locales["de"];
+    const oldDeText = deStrings.popupCloseButtonText;
+    deStrings.popupCloseButtonText = "Schliessen";
+    try {
+      expect(deViewModel.closeButtonText, "de from the popup model").toBe("Schliessen");
+      viewModel.locale = "de";
+      expect(viewModel.closeButtonText, "de set on the view model").toBe("Schliessen");
+    } finally {
+      if (oldDeText === undefined) delete deStrings.popupCloseButtonText;
+      else deStrings.popupCloseButtonText = oldDeText;
+      viewModel.dispose();
+      deViewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
   test("PopupModel top+center position calculate", () => {
     const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "top", horizontalPosition: "center", showPointer: true });
     const targetElement: HTMLElement = document.createElement("button");
@@ -2670,6 +2697,23 @@ describe("Popup", () => {
         expect(model.isVisible).toBe(false);
       } finally {
         other.remove();
+        cleanUp();
+      }
+    });
+    // A dropdown in the popup - the operator of a filter chip's menu - lets its blur go on to the popup.
+    // survey-js-ui binds both natively (preact/compat makes onBlur a focusout); React's onBlur is a focusout too.
+    test("the focus leaving a dropdown inside the popup hides it", () => {
+      const { model, viewModel, input1, outside, cleanUp } = setup(true);
+      const survey = new SurveyModel({ elements: [{ type: "dropdown", name: "q1", choices: ["a", "b"] }] });
+      const question = <QuestionDropdownModel>survey.getQuestionByName("q1");
+      try {
+        expect(question.dropdownListModel, "#1: made as the dropdown takes the focus").toBeTruthy();
+        input1.addEventListener("focusout", (e: FocusEvent) => { question.onBlur(e); });
+        (viewModel.container.querySelector(".sv-popup") as HTMLElement).addEventListener("focusout", (e: Event) => { viewModel.blur(e); });
+        input1.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
+        expect(model.isVisible, "#2: hidden").toBe(false);
+      } finally {
+        survey.dispose();
         cleanUp();
       }
     });

@@ -275,6 +275,8 @@ export var bulgarianStrings = {
   modalCancelButtonText: "Отмени",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Прилагам",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Затвори",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Въведете за търсене...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var bulgarianStrings = {
   filterPresetTitleExists: "Вече съществува предварителна настройка с това име.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Изберете поне едно поле, по което да филтрирате.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Изберете поне една стойност за всяко избрано поле.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Въведете израз.",
   // [Auto-translated] "The expression is not valid."

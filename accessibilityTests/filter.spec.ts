@@ -23,12 +23,6 @@ const json = (filterProps: any = {}): any => ({
 // The respondent's permissions on presets are off by default: a scenario that adds, edits or deletes one
 // turns them on.
 const editable = { allowAddPresets: true, allowEditPresets: true, allowDeletePresets: true };
-// A dialog by its own class. The close button is the shared popup container's, the same in every
-// dialog of the library, and has no accessible name (axe: button-name): a library issue, not the
-// control's, so it is left out here.
-function dialogContext(selector: string): any {
-  return { include: [[selector]], exclude: [[".sv-popup__close-button"]] };
-}
 function visiblePopup(page: Page, selector: string): Locator {
   return page.locator(".sv-popup__container").filter({ visible: true }).filter({ has: page.locator(selector) });
 }
@@ -73,7 +67,7 @@ frameworks.forEach((framework) => {
       await initSurvey(page, framework, json(editable));
       await page.locator(".sd-filter button[title='All Filters']").click();
       await expect(visiblePopup(page, ".sd-filter-modal__content")).toBeVisible();
-      await checkA11y(page, dialogContext(".sd-filter-modal"), { axeOptions });
+      await checkA11y(page, ".sd-filter-modal", { axeOptions });
     });
     test("the Filters dialog: nothing found", async ({ page }) => {
       await initSurvey(page, framework, json());
@@ -81,14 +75,14 @@ frameworks.forEach((framework) => {
       const dialog = visiblePopup(page, ".sd-filter-modal__content");
       await dialog.getByRole("textbox", { name: "Search in filters and presets" }).fill("zzz");
       await expect(dialog.locator(".sd-filter-modal__nothing-found")).toBeVisible();
-      await checkA11y(page, dialogContext(".sd-filter-modal"), { axeOptions });
+      await checkA11y(page, ".sd-filter-modal", { axeOptions });
     });
     test("New Preset", async ({ page }) => {
       await initSurvey(page, framework, json(editable));
       await page.locator(".sd-filter button[title='All Filters']").click();
       await visiblePopup(page, ".sd-filter-modal__content").getByRole("button", { name: "Add New..." }).click();
       await expect(visiblePopup(page, ".sd-filter-preset-dialog__content")).toBeVisible();
-      await checkA11y(page, dialogContext(".sd-filter-preset-dialog"), { axeOptions });
+      await checkA11y(page, ".sd-filter-preset-dialog", { axeOptions });
     });
     test("Edit Preset", async ({ page }) => {
       // Adults is on, so its pill is picked: Edit Selected... opens it.
@@ -96,7 +90,7 @@ frameworks.forEach((framework) => {
       await page.locator(".sd-filter button[title='All Filters']").click();
       await visiblePopup(page, ".sd-filter-modal__content").getByRole("button", { name: "Edit Selected..." }).click();
       await expect(visiblePopup(page, ".sd-filter-preset-dialog__content")).toBeVisible();
-      await checkA11y(page, dialogContext(".sd-filter-preset-dialog"), { axeOptions });
+      await checkA11y(page, ".sd-filter-preset-dialog", { axeOptions });
     });
   });
 });

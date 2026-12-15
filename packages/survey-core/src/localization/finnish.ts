@@ -275,6 +275,8 @@ export var finnishSurveyStrings = {
   modalCancelButtonText: "Peruuta",
   // "Apply"
   modalApplyButtonText: "Käytä",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Sulje",
   // "Type to search..."
   filterStringPlaceholder: "Hae kirjoittamalla...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var finnishSurveyStrings = {
   filterPresetTitleExists: "Esiasetus tällä nimellä on jo olemassa.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Valitse vähintään yksi suodatettavaksi kenttä.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Valitse vähintään yksi arvo jokaiselle valitulle kentälle.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Syötä lauseke.",
   // [Auto-translated] "The expression is not valid."

@@ -1,7 +1,7 @@
 import type { IQuestion, ISurvey } from "../base-interfaces";
 import type { ValidationContext } from "../question";
-import type { ISurveyDynamicDataWrites } from "../interfaces/survey-callbacks";
-import type { DynamicDataErrorOperation } from "../dynamic-data/dynamic-data-interfaces";
+import type { ISurveyDataSourceWrites } from "../interfaces/survey-callbacks";
+import type { DataSourceErrorOperation } from "../data-source/data-source-interfaces";
 
 // What the data waits read from the records question.
 export interface IRecordsDataWaitsOwner {
@@ -10,7 +10,7 @@ export interface IRecordsDataWaitsOwner {
   readonly id: string;
   readonly isDisposed: boolean;
   readonly survey: ISurvey;
-  // The question's data is read or written: QuestionRecordsModel.isDynamicDataRunning.
+  // The question's data is read or written: QuestionRecordsModel.isDataSourceRunning.
   isDataRunning(): boolean;
   // A write the assigned source has not answered.
   isWriting(): boolean;
@@ -18,12 +18,12 @@ export interface IRecordsDataWaitsOwner {
   validate(context: ValidationContext): void;
 }
 
-/* The survey side that waits for the writes of a records question (ISurveyDynamicDataWrites). It is
+/* The survey side that waits for the writes of a records question (ISurveyDataSourceWrites). It is
    not part of ISurvey, and SurveyModel keeps it private, so a survey is asked for it by its member: a
    custom ISurvey without it is never asked to wait. */
-function getSurveyDynamicDataWrites(survey: ISurvey): ISurveyDynamicDataWrites {
-  const writes = <ISurveyDynamicDataWrites><any>survey;
-  return !!writes && typeof writes.dynamicDataWritesChanged === "function" ? writes : undefined;
+function getSurveyDataSourceWrites(survey: ISurvey): ISurveyDataSourceWrites {
+  const writes = <ISurveyDataSourceWrites><any>survey;
+  return !!writes && typeof writes.dataSourceWritesChanged === "function" ? writes : undefined;
 }
 
 /* A validation that answers through a callback - complete, the next page, the preview,
@@ -36,7 +36,7 @@ function getSurveyDynamicDataWrites(survey: ISurvey): ISurveyDynamicDataWrites {
    synchronous validation (isCurrentPageValid, validate() without a callback) answers at once, as
    before.
    The survey keeps the records questions that have unanswered writes, and a completion waits for
-   them (ISurveyDynamicDataWrites). It is told when the first write starts (onWritesStarted) and when
+   them (ISurveyDataSourceWrites). It is told when the first write starts (onWritesStarted) and when
    the writes have settled with everything else the source was asked for, as the validation waits
    for. A disposed question and one that leaves its survey are taken off. */
 export class RecordsDataWaits {
@@ -90,7 +90,7 @@ export class RecordsDataWaits {
     if (!!error) throw error.error;
   }
   // An error of the source: a write it rejected releases a completion that waits for the writes.
-  public onSourceError(operation: DynamicDataErrorOperation): void {
+  public onSourceError(operation: DataSourceErrorOperation): void {
     if (operation !== "read" && !!this.reportedWritesSurvey) {
       this.hasRejectedWrite = true;
     }
@@ -109,9 +109,9 @@ export class RecordsDataWaits {
     this.reportedWritesSurvey = survey;
     const isFailed = !!this.hasRejectedWrite;
     this.hasRejectedWrite = false;
-    const oldWrites = getSurveyDynamicDataWrites(reported);
-    if (!!oldWrites) oldWrites.dynamicDataWritesChanged(this.owner.question, false, isFailed);
-    const newWrites = getSurveyDynamicDataWrites(survey);
-    if (!!newWrites) newWrites.dynamicDataWritesChanged(this.owner.question, true);
+    const oldWrites = getSurveyDataSourceWrites(reported);
+    if (!!oldWrites) oldWrites.dataSourceWritesChanged(this.owner.question, false, isFailed);
+    const newWrites = getSurveyDataSourceWrites(survey);
+    if (!!newWrites) newWrites.dataSourceWritesChanged(this.owner.question, true);
   }
 }

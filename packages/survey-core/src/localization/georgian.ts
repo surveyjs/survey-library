@@ -275,6 +275,8 @@ export var georgianSurveyStrings = {
   modalCancelButtonText: "გაუქმება",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "მიღება",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "დახურვა",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "ჩაწერეთ ძებნა...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var georgianSurveyStrings = {
   filterPresetTitleExists: "ამ სახელით წინასწარ განსაზღვრული პარამეტრი უკვე არსებობს.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "აირჩიეთ მინიმუმ ერთი ველი ფილტრაციისთვის.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "აირჩიეთ მინიმუმ ერთი მნიშვნელობა თითოეული არჩეული ველისთვის.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "შეიყვანეთ გამოსახულება.",
   // [Auto-translated] "The expression is not valid."

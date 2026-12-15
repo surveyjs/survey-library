@@ -275,6 +275,8 @@ export var latvianSurveyStrings = {
   modalCancelButtonText: "Atcelt",
   // "Apply"
   modalApplyButtonText: "Pielietot",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Aizvērt",
   // "Type to search..."
   filterStringPlaceholder: "Ierakstiet, lai meklētu...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var latvianSurveyStrings = {
   filterPresetTitleExists: "Jau pastāv presets ar šo nosaukumu.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Izvēlieties vismaz vienu lauku, pēc kura filtrēt.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Izvēlieties vismaz vienu vērtību katram izvēlētajam laukam.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Ienāk izteiciens.",
   // [Auto-translated] "The expression is not valid."

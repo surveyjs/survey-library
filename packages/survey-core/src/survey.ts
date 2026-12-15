@@ -93,7 +93,7 @@ import {
   GetLoopQuestionsEvent, ServerValidateQuestionsEvent, MultipleTextItemAddedEvent, MatrixColumnAddedEvent, GetQuestionDisplayValueEvent,
   PopupVisibleChangedEvent, ChoicesSearchEvent, OpenFileChooserEvent, OpenDropdownMenuEvent, ResizeEvent, GetTitleActionsEventMixin, ProgressTextEvent, ScrollingElementToTopEvent,
   IsAnswerCorrectEvent, LoadChoicesFromServerEvent, ProcessTextValueEvent, CreateCustomChoiceItemEvent, MatrixRowDragOverEvent, ExpressionRunningEvent, UIStateChangedEvent,
-  DynamicDataErrorEvent
+  DataSourceErrorEvent
 } from "./survey-events-api";
 import { QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
 import { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
@@ -119,7 +119,7 @@ import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defa
 import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
-import type { DynamicDataErrorOperation } from "./dynamic-data/dynamic-data-interfaces";
+import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
 export var DefaultTheme = DefaultLightTheme;
@@ -244,9 +244,9 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
 // "validators" - the asynchronous validators of the owner question have not finished;
 // "expressions" - an asynchronous expression of the owner has not finished;
 // "webChoices" - a choicesByUrl request of the owner question has not answered;
-// "dynamicData" - the data source of the owner question is reading a page or has an unpushed edit.
+// "dataSource" - the data source of the owner question is reading a page or has an unpushed edit.
 export type SurveyAsyncOperationType =
-  "serverValidation" | "navigationHandler" | "validators" | "expressions" | "webChoices" | "dynamicData";
+  "serverValidation" | "navigationHandler" | "validators" | "expressions" | "webChoices" | "dataSource";
 export interface IRunningAsyncOperation {
   type: SurveyAsyncOperationType;
   // The object that runs the operation: the survey itself for a server validation and a held
@@ -861,6 +861,7 @@ export class SurveyModel extends SurveyElementCore
    * An event that is raised when a cell in a [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model) or [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list) is prepared for rendering or when its row's data changes. Use it to override the default CSS classes applied to the cell's `<td>` element.
    * @see css
    * @see onUpdateMatrixRowCss
+   * @since 3.2.8
    */
   public onUpdateMatrixCellCss: EventBase<SurveyModel, UpdateMatrixCellCssEvent> = this.addEvent<SurveyModel, UpdateMatrixCellCssEvent>();
   /**
@@ -871,6 +872,7 @@ export class SurveyModel extends SurveyElementCore
    * > This event is raised only in the horizontal layout, where each rendered matrix row represents one record. When [`transposeData`](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#transposeData) switches the matrix to the vertical layout, each rendered row represents a matrix column. Use [`onUpdateMatrixCellCss`](#onUpdateMatrixCellCss) to style individual matrix cells in that layout.
    * @see css
    * @see onUpdateMatrixCellCss
+   * @since 3.2.8
    */
   public onUpdateMatrixRowCss: EventBase<SurveyModel, UpdateMatrixRowCssEvent> = this.addEvent<SurveyModel, UpdateMatrixRowCssEvent>();
 
@@ -1099,10 +1101,13 @@ export class SurveyModel extends SurveyElementCore
    */
   public onDynamicPanelValueChanged: EventBase<SurveyModel, DynamicPanelItemValueChangedEvent> = this.addEvent<SurveyModel, DynamicPanelValueChangedEvent>();
 
-  /* Raised when the data source of a dynamic matrix or panel (its dataSource property) reports an error:
-     a page that could not be read, an edit the server rejected, or a number naming a record the loaded
-     page does not hold. The survey does nothing on its own: the records the question shows are kept. */
-  public onDynamicDataError: EventBase<SurveyModel, DynamicDataErrorEvent> = this.addEvent<SurveyModel, DynamicDataErrorEvent>();
+  /**
+   * An event raised when an operation on a question's records fails. Supported by [Multi-Select Matrix](https://surveyjs.io/form-library/documentation/api-reference/matrix-table-with-dropdown-list), [Dynamic Matrix](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model), and [Dynamic Panel](https://surveyjs.io/form-library/documentation/api-reference/dynamic-panel-model).
+   *
+   * Use this event to handle failed [data source](https://surveyjs.io/form-library/documentation/api-reference/dynamic-matrix-table-question-model#dataSource) requests, invalid record filters, or attempts to change a record outside the loaded page.
+   * @since 3.3.1
+   */
+  public onDataSourceError: EventBase<SurveyModel, DataSourceErrorEvent> = this.addEvent<SurveyModel, DataSourceErrorEvent>();
   // Raised when a Filter Control asks the application's model for a filter (Create and Edit in the
   // preset dialogs) - see FilterAIRequestEvent. SurveyJS never calls a model: the handler sends systemPrompt
   // and messages to one and passes the answer to callback. The control offers AI only while this
@@ -3622,6 +3627,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * You can override this setting for individual questions, panels, and pages using their `readOnlyMode` property.
    * @see readOnly
+   * @since 3.2.4
    */
   @property({ defaultValue: "readonly" }) readOnlyMode: "readonly" | "view";
   public getReadOnlyMode(): "readonly" | "view" {
@@ -4128,10 +4134,10 @@ export class SurveyModel extends SurveyElementCore
     });
     // A dynamic matrix or panel over a caller-provided data source: a page it is reading, or an edit
     // the source has not acknowledged. Duck-typed like choicesByUrl above - the flag is
-    // QuestionRecordsModel.isDynamicDataRunning, and the survey does not import the question classes
+    // QuestionRecordsModel.isDataSourceRunning, and the survey does not import the question classes
     // at runtime.
     questions.forEach(question => {
-      if ((<any>question).isDynamicDataRunning === true) res.push({ type: "dynamicData", owner: question });
+      if ((<any>question).isDataSourceRunning === true) res.push({ type: "dataSource", owner: question });
     });
     return res;
   }
@@ -6717,11 +6723,11 @@ export class SurveyModel extends SurveyElementCore
   aiFilterRequest(options: FilterAIRequestEvent): void {
     this.onAIFilterRequest.fire(this, options);
   }
-  // ISurveyDynamicDataCallbacks: the default does nothing - survey-core writes nothing to the
+  // ISurveyDataSourceCallbacks: the default does nothing - survey-core writes nothing to the
   // console for an error an application is expected to handle, the way onServerValidateQuestions
   // failures are the application's business too.
-  dynamicDataError(question: IQuestion, operation: DynamicDataErrorOperation, error: any): void {
-    this.onDynamicDataError.fire(this, { question: <Question>question, operation: operation, error: error });
+  dataSourceError(question: IQuestion, operation: DataSourceErrorOperation, error: any): void {
+    this.onDataSourceError.fire(this, { question: <Question>question, operation: operation, error: error });
   }
   /* A completion the respondent or tryComplete started waits while a records question has a write
      its data source has not answered: a write is part of what is submitted. A pending read does not
@@ -6737,7 +6743,7 @@ export class SurveyModel extends SurveyElementCore
     this.heldCompletionEpoch++;
   }
   /* The records questions that have a write their source has not answered. The questions report it
-     themselves (dynamicDataWritesChanged), nested ones included, so nothing walks the survey and no
+     themselves (dataSourceWritesChanged), nested ones included, so nothing walks the survey and no
      question is built for it. */
   private questionsWithPendingWrites: Array<IQuestion> = [];
   private holdCompletionForSourceWrites(): boolean {
@@ -6745,11 +6751,11 @@ export class SurveyModel extends SurveyElementCore
     this.heldCompletion = { page: this.currentPage, state: this.state };
     return true;
   }
-  /* ISurveyDynamicDataWrites (interfaces/survey-callbacks.ts), not a member of ISurvey and private, so
+  /* ISurveyDataSourceWrites (interfaces/survey-callbacks.ts), not a member of ISurvey and private, so
      it is not API: the records questions reach it by duck typing. A records question's writes started
      or settled. When the last one settles, the held completion runs again, and validates again. A write the source rejected (isFailed) never reached it: the completion is
      dropped, the survey stays where it is and the respondent can complete again. */
-  private dynamicDataWritesChanged(question: IQuestion, hasPendingWrites: boolean, isFailed?: boolean): void {
+  private dataSourceWritesChanged(question: IQuestion, hasPendingWrites: boolean, isFailed?: boolean): void {
     const questions = this.questionsWithPendingWrites;
     const index = questions.indexOf(question);
     if (hasPendingWrites) {
@@ -6766,12 +6772,12 @@ export class SurveyModel extends SurveyElementCore
   }
   /* The asynchronous writes the records questions send to their data sources, in flight, per source
      object. Not a member of ISurvey and private, so it is not API: the data source channel
-     (dynamic-data-channel.ts) reaches it by duck typing, so that the questions of this survey that
+     (data-source-channel.ts) reaches it by duck typing, so that the questions of this survey that
      share a source object read after each other's writes. */
-  private dynamicDataWriteChains: WeakMap<object, Map<object, Promise<void>>>;
-  private getDynamicDataWriteChains(): WeakMap<object, Map<object, Promise<void>>> {
-    if (!this.dynamicDataWriteChains)this.dynamicDataWriteChains = new WeakMap<object, Map<object, Promise<void>>>();
-    return this.dynamicDataWriteChains;
+  private dataSourceWriteChains: WeakMap<object, Map<object, Promise<void>>>;
+  private getDataSourceWriteChains(): WeakMap<object, Map<object, Promise<void>>> {
+    if (!this.dataSourceWriteChains)this.dataSourceWriteChains = new WeakMap<object, Map<object, Promise<void>>>();
+    return this.dataSourceWriteChains;
   }
   /* A records question that left the survey - removed from its page, inside a removed panel or page -
      stops holding a completion: what it writes is no longer submitted. */
@@ -7882,6 +7888,10 @@ export class SurveyModel extends SurveyElementCore
   }
   // Grows when a page, panel or question changes its visibility, or a question its visible rows, columns or inputs
   private visibilityChangeCount: number = 0;
+  // Private: a records question reaches it through ISurveyVisibilityChanges.
+  private getVisibilityChangeCount(): number {
+    return this.visibilityChangeCount;
+  }
   // Set while the load runs its conditions, unless the load runs its whole passes as before
   private calculatedValuesAtLoad: ICalculatedValuesAtLoad;
   private createCalculatedValuesAtLoad(): ICalculatedValuesAtLoad {
@@ -10092,6 +10102,7 @@ export class SurveyModel extends SurveyElementCore
    * The name of a component used to display a loading indicator in drop-down lists.
    *
    * > This property can only be set in JavaScript code on a `SurveyModel` instance. It cannot be specified in the survey JSON schema.
+   * @since 3.2.5
    */
   public get dropdownLoadingComponent(): string {
     return this.dropdownLoadingComponentValue;

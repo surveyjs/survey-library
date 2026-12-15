@@ -275,6 +275,8 @@ export var hungarianSurveyStrings = {
   modalCancelButtonText: "Érvénytelenít",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Alkalmaz",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Bezárás",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Írja be a kereséshez...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var hungarianSurveyStrings = {
   filterPresetTitleExists: "Ezzel a nevével már létezik egy előbeállítás.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Jelöljön ki legalább egy mezőt, amely alapján szűrni szeretné.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Minden kiválasztott mezőhöz jelöljön ki legalább egy értéket.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Adjon meg egy kifejezést.",
   // [Auto-translated] "The expression is not valid."

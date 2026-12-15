@@ -6,6 +6,7 @@ import { settings } from "../src/settings";
 import { Base } from "../src/base";
 import { ValueGetter } from "../src/conditions/conditionProcessValue";
 import { ExpressionRunner } from "../src/expressions/expressionRunner";
+import { Serializer } from "../src/jsonobject";
 
 import { describe, test, expect, vi } from "vitest";
 describe("CalculatedValues", () => {
@@ -1689,6 +1690,9 @@ describe("CalculatedValues: calculateOnComplete", () => {
       FunctionFactory.Instance.unregister("countRun");
     }
   }
+  test("calculateOnComplete is visible in Creator's property grid", () => {
+    expect(Serializer.findProperty("calculatedvalue", "calculateOnComplete").visible).toBe(true);
+  });
   test("The load and edits do not run a flagged value, the completion runs it once", () => {
     withCountRun(() => {
       const survey = new SurveyModel({

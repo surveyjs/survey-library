@@ -8,7 +8,7 @@ export type {
   ISurveyFileCallbacks,
   ISurveyMatrixCallbacks,
   ISurveyDynamicPanelCallbacks,
-  ISurveyDynamicDataCallbacks,
+  ISurveyDataSourceCallbacks,
   ISurveyFilterCallbacks,
   ISurveyChoiceCallbacks,
   ISurveyCssCallbacks,

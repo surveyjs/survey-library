@@ -134,7 +134,7 @@ function listsRow(rows: Array<string> | undefined, row: string): boolean {
   return !rows || rows.indexOf(row) > -1;
 }
 
-// A matrixdropdown row reads the record of that row only (RowsDynamicDataSource.readStoredAt),
+// A matrixdropdown row reads the record of that row only (RowsDataSource.readStoredAt),
 // so a row key holds the columns of the matrixdropdowns that list the row.
 function annotateMergedObject(record: ElementRecord, partners: Array<ElementRecord>): void {
   const merged: MergedObjectKeys = { keys: [], rowFields: new CIMap<CIMultiMap<ElementRecord>>() };

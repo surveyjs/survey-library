@@ -140,6 +140,44 @@ Available since: v2.0.0
 
 **Related APIs:** [`defaultValue`](#defaultValue)
 
+### `dataSource`
+
+**Type**: `IDataSource`
+
+Specifies the data source that supplies rows for this Dynamic Matrix.
+
+Each record represents one row. The matrix sends cell edits, row additions, and row deletions to the source when it supports those operations. The records stay in your database and are not included in [`survey.data`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#data).
+
+Assign `dataSource` in JavaScript code using dot notation. The following code connects a Dynamic Matrix named `orders` to an API that returns `{ items, total }`. The API accepts a zero-based `offset` and an optional `limit`. When `limit` is omitted, it returns all remaining orders.
+
+```js
+const orders = survey.getQuestionByName("orders");
+
+orders.pageSize = 25;
+orders.dataSource = {
+  capabilities: { paging: true },
+
+  async read({ skip, take }) {
+    const params = new URLSearchParams({ offset: String(skip) });
+    if (take > 0) {
+      params.set("limit", String(take));
+    }
+
+    const response = await fetch(`/api/orders?${params}`);
+    if (!response.ok) {
+      throw new Error(`Could not load orders (${response.status}).`);
+    }
+
+    const { items, total } = await response.json();
+    return { records: items, total };
+  }
+};
+```
+
+[`IDataSource` API Reference](https://surveyjs.io/form-library/documentation/api-reference/idatasource (linkStyle))
+
+Available since: v3.3.1
+
 ### `defaultRowValue`
 
 **Type**: `any`

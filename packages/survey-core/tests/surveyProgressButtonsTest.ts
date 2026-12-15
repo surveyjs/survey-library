@@ -507,4 +507,80 @@ describe("ProgressButtons", () => {
     survey.questionsOnPageMode = "standard";
     expect(survey.getProgressTypeComponent(), "back to standard").toBe("sv-progress-pages");
   });
+
+  test("A page with a required dynamic matrix / panel and required inner questions is passed when answered, Bug#12483", () => {
+    const json: any = {
+      showProgressBar: true,
+      pages: [
+        { name: "contactsPage", elements: [{
+          type: "matrixdynamic", name: "contacts", isRequired: true, rowCount: 1,
+          columns: [
+            { name: "name", cellType: "text", isRequired: true },
+            { name: "email", cellType: "text", isRequired: true }
+          ]
+        }] },
+        { name: "peoplePage", elements: [{
+          type: "paneldynamic", name: "people", isRequired: true, panelCount: 1,
+          templateElements: [
+            { type: "text", name: "name", isRequired: true },
+            { type: "text", name: "role", isRequired: true }
+          ]
+        }] },
+        { name: "lastPage", elements: [{ type: "text", name: "notes" }] }
+      ]
+    };
+    const survey = new SurveyModel(json);
+    const progress = new ProgressButtons(survey);
+    survey.mergeData({ contacts: [{ name: "Ann", email: "ann@example.com" }], people: [{ name: "Bob", role: "Dev" }] });
+    expect((<any>survey.getQuestionByName("contacts")).visibleRows.length, "matrix rows are built").toBe(1);
+    expect((<any>survey.getQuestionByName("people")).panels.length, "dynamic panels are built").toBe(1);
+
+    expect(survey.pages[0].getProgressInfo().requiredQuestionCount, "matrix page: required").toBe(2);
+    expect(survey.pages[0].getProgressInfo().requiredAnsweredQuestionCount, "matrix page: required answered").toBe(2);
+    expect(survey.pages[1].getProgressInfo().requiredQuestionCount, "panel page: required").toBe(2);
+    expect(survey.pages[1].getProgressInfo().requiredAnsweredQuestionCount, "panel page: required answered").toBe(2);
+
+    survey.nextPage();
+    survey.nextPage();
+    expect(survey.currentPageNo, "on the last page").toBe(2);
+    expect(progress.isListElementPassed(0), "matrix page is passed").toBe(true);
+    expect(progress.isListElementPassed(1), "dynamic panel page is passed").toBe(true);
+  });
+
+  test("A required container keeps the required count of its inner questions, Bug#12483", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "panel", name: "panel1", isRequired: true, elements: [
+          { type: "text", name: "q1", isRequired: true },
+          { type: "text", name: "q2", isRequired: true }
+        ] },
+        { type: "multipletext", name: "mt", isRequired: true, items: [
+          { name: "a", isRequired: true },
+          { name: "b", isRequired: true }
+        ] },
+        { type: "panel", name: "panel2", isRequired: true, elements: [
+          { type: "text", name: "q3" },
+          { type: "text", name: "q4" }
+        ] }
+      ]
+    });
+    const panel1 = survey.getPanelByName("panel1");
+    const mt = survey.getQuestionByName("mt");
+    const panel2 = survey.getPanelByName("panel2");
+
+    survey.setValue("q1", "x");
+    expect(panel1.getProgressInfo().requiredQuestionCount, "panel: one of two answered, required").toBe(2);
+    expect(panel1.getProgressInfo().requiredAnsweredQuestionCount, "panel: one of two answered, required answered").toBe(1);
+    survey.setValue("q2", "y");
+    expect(panel1.getProgressInfo().requiredAnsweredQuestionCount, "panel: both answered").toBe(2);
+
+    survey.setValue("mt", { a: "1", b: "2" });
+    expect(mt.getProgressInfo().requiredQuestionCount, "multipletext: required").toBe(2);
+    expect(mt.getProgressInfo().requiredAnsweredQuestionCount, "multipletext: required answered").toBe(2);
+
+    expect(panel2.getProgressInfo().requiredQuestionCount, "panel without required inner questions counts as one required").toBe(1);
+    expect(panel2.getProgressInfo().requiredAnsweredQuestionCount, "nothing answered").toBe(0);
+    survey.setValue("q3", "z");
+    expect(panel2.getProgressInfo().requiredAnsweredQuestionCount, "one inner question answered").toBe(1);
+  });
 });

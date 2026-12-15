@@ -275,6 +275,8 @@ export var welshSurveyStrings = {
   modalCancelButtonText: "Canslo",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Cynnig",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Cau",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Teipiwch i chwilio...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var welshSurveyStrings = {
   filterPresetTitleExists: "Mae rhagosodiad gyda'r enw hwn eisoes yn bodoli.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Dewiswch o leiaf un maes i hidlo yn ei ôl.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Dewiswch o leiaf un gwerth ar gyfer pob maes a ddewiswyd.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Rhowch fynegiad.",
   // [Auto-translated] "The expression is not valid."

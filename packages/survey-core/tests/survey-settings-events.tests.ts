@@ -35,7 +35,8 @@ const loadingJson = {
       { type: "text", name: "q1", defaultValue: 1, title: "{cv}" },
       { type: "text", name: "q2", visibleIf: "{q1} = 2" },
       { type: "panel", name: "panel1", visibleIf: "{q1} = 5", elements: [{ type: "text", name: "q3" }] },
-      { type: "checkbox", name: "q4", choices: [1, 2, 3], defaultValue: [2] },
+      // The selected choice shows its panel, whose animation reads the question CSS classes while loading.
+      { type: "checkbox", name: "q4", choices: [1, { value: 2, elements: [{ type: "text", name: "q4inner" }] }, 3], defaultValue: [2] },
       { type: "matrixdynamic", name: "m1", columns: [{ name: "c1", cellType: "text" }], defaultValue: [{ c1: "a" }, { c1: "b" }] },
       { type: "matrixdropdown", name: "m2", rows: ["r1"], columns: [{ name: "c1", cellType: "text" }], defaultValue: { r1: { c1: "x" } } },
       { type: "paneldynamic", name: "pd1", templateElements: [{ type: "text", name: "pq1" }], defaultValue: [{ pq1: "a" }, { pq1: "b" }] },

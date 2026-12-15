@@ -275,6 +275,8 @@ export var philippinesStrings = {
   modalCancelButtonText: "Kanselahin",
   // "Apply"
   modalApplyButtonText: "Mag-apply",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Isara",
   // "Type to search..."
   filterStringPlaceholder: "I-type para maghanap...",
   // "No data to display"
@@ -387,6 +389,8 @@ export var philippinesStrings = {
   filterPresetTitleExists: "May preset na may ganitong pangalan na.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Pumili ng hindi bababa sa isang field para i-filter.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Pumili ng hindi bababa sa isang halaga para sa bawat napiling field.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Ipasok ang isang ekspresyon.",
   // [Auto-translated] "The expression is not valid."

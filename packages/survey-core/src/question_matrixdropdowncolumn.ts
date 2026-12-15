@@ -12,7 +12,7 @@ import { getCurrecyCodes } from "./question_expression";
 import { settings } from "./settings";
 import { MatrixDropdownRowModelBase, QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
-import { IDynamicDataFilterField } from "./dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField } from "./data-source/data-source-filter-fields";
 
 export interface IMatrixColumnOwner extends ILocalizableOwner {
   hasChoices(): boolean;
@@ -563,6 +563,7 @@ export class MatrixDropdownColumn extends Base
    * Sorting configured in code remains available regardless of this property's value.
    *
    * [Demo: Sorting in Matrices](https://surveyjs.io/form-library/examples/sorting-in-matrices/ (linkStyle))
+   * @since 3.3.0
    */
   @property({ defaultValue: true }) allowSort: boolean;
   // Whether the cell's value can be sorted at all, whatever allowSort says: the designer's sort fields offer such a column.
@@ -585,7 +586,7 @@ export class MatrixDropdownColumn extends Base
   public get sortField(): string {
     return this.templateQuestion?.getValueName() || this.name;
   }
-  public getFilterField(): IDynamicDataFilterField {
+  public getFilterField(): IDataSourceFilterField {
     if (!this.isFilterable) return undefined;
     const q = this.templateQuestion;
     return {

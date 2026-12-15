@@ -105,6 +105,18 @@ describe("FilterPresetDialog: Apply", () => {
     expect([dialog.apply(), q.visiblePresets.length], "#4: a field with no value is no condition").toEqual([false, 1]);
     dialog.dispose();
   });
+  test("fields picked with no value in any of them are an error of their own, not the no-field one", () => {
+    const q = control();
+    const dialog = q.createAddPresetDialog([]);
+    dialog.form.setValue("presetTitle", "Mine");
+    expect([dialog.apply(), errors(dialog)], "#1: no field").toEqual([false, ["Select at least one field to filter by."]]);
+    tagbox(dialog).value = ["age", "country"];
+    expect([dialog.apply(), errors(dialog), q.visiblePresets.length], "#2: fields, no value")
+      .toEqual([false, ["Select at least one value for each selected field."], 1]);
+    dialog.editor.survey.getQuestionByName("f0_value").value = 18;
+    expect([dialog.apply(), errors(dialog), q.visiblePresets.length], "#3: a value").toEqual([true, [], 2]);
+    dialog.dispose();
+  });
   test("apply() of a closed dialog does nothing", () => {
     const q = control();
     const dialog = q.createAddPresetDialog(conditions);

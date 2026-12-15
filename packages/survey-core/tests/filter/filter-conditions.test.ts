@@ -5,7 +5,7 @@ import {
 } from "../../src/filter/filter-conditions";
 import { FilterField } from "../../src/filter/filter-field";
 import { ItemValue } from "../../src/itemvalue";
-import { IDynamicDataFilterField } from "../../src/dynamic-data/dynamic-data-filter-fields";
+import { IDataSourceFilterField } from "../../src/data-source/data-source-filter-fields";
 import { IFilterCondition } from "../../src/interfaces/ui-interfaces";
 import { ConditionRunner } from "../../src/conditions/conditionRunner";
 import { surveyLocalization } from "../../src/surveyStrings";
@@ -18,14 +18,14 @@ import "../../src/question_expression";
 
 // A plain field descriptor, no FilterField/templateQuestion needed: conditionsToExpression only
 // reads name/valueName/valueType off it.
-function field(valueName: string, valueType: string = "string"): IDynamicDataFilterField {
+function field(valueName: string, valueType: string = "string"): IDataSourceFilterField {
   return { name: valueName, valueName: valueName, locTitle: undefined, valueType: <any>valueType,
     fieldType: "text", templateQuestion: undefined };
 }
 // A typeless field descriptor: getFilterFieldOperators/getFilterValueEditorJson never touch
 // templateQuestion for a typeless field, so undefined is safe here too - useful for
 // parseFilterExpression tests, which do call getFilterFieldOperators to check the operator.
-function typelessField(valueName: string, valueType: string): IDynamicDataFilterField {
+function typelessField(valueName: string, valueType: string): IDataSourceFilterField {
   return { ...field(valueName, valueType), isTypeless: true };
 }
 const runs = (record: any, expression: string): boolean => new ConditionRunner(expression).runValues(record);
@@ -114,7 +114,7 @@ describe("getFilterFieldOperators", () => {
 });
 
 describe("getFilterFieldOperators: the operators the author allows", () => {
-  const dropdown = (operators: Array<string>): IDynamicDataFilterField => {
+  const dropdown = (operators: Array<string>): IDataSourceFilterField => {
     const f = new FilterField("f");
     f.fieldType = "dropdown";
     f.operators = operators;
@@ -143,7 +143,7 @@ describe("getFilterFieldOperators: the operators the author allows", () => {
     expect(getFilterFieldDefaultOperator(dropdown(["contains"])), "#3").toBe(getFilterFieldDefaultOperator(dropdown([])));
   });
   test("a descriptor of a bound field restricts the same way", () => {
-    const descriptor: IDynamicDataFilterField = { ...typelessField("x", "string"), operators: ["notequal", "equal"] };
+    const descriptor: IDataSourceFilterField = { ...typelessField("x", "string"), operators: ["notequal", "equal"] };
     expect(getFilterFieldOperators(descriptor)).toEqual(["notequal", "equal"]);
   });
   test("a condition with an operator that is not allowed is not one the field can hold", () => {
@@ -325,7 +325,7 @@ describe("parseFilterExpression", () => {
     expect(second[0].value).toEqual(["a", "b"]);
   });
   test("a condition is keyed by valueName, not by the field's name", () => {
-    const boundField: IDynamicDataFilterField = { name: "city", valueName: "mt.city", locTitle: undefined,
+    const boundField: IDataSourceFilterField = { name: "city", valueName: "mt.city", locTitle: undefined,
       valueType: "string", fieldType: "text", templateQuestion: undefined, isTypeless: true };
     expect(parseFilterExpression("{mt.city} = 'Berlin'", [boundField]))
       .toEqual([{ field: "mt.city", operator: "equal", value: "Berlin" }]);

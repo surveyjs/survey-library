@@ -71,6 +71,9 @@ export interface IFilterToolbarsOwner {
   canClearFilter: boolean;
   clearFilter(): void;
   clearFieldCondition(name: string): void;
+  // A click that changes the filter is the respondent's change: its write into a remote source may wait
+  // (QuestionFilterModel.runRespondentChange).
+  runRespondentChange(fn: () => void): void;
   isDesignMode: boolean;
   // The control's own readOnly: the buttons are disabled and open nothing (never in the designer).
   isControlReadOnly: boolean;
@@ -208,7 +211,7 @@ export class FilterToolbars {
         iconName: "icon-cancel-24x24", iconSize: "auto", innerCss: this.cssClasses.searchClear,
         appearance: { style: "neutral", mode: "tertiary", size: "small" }, action: (): void => {
           if (!this.owner.isSearchDisabled) {
-            this.owner.searchString = "";
+            this.owner.runRespondentChange((): void => { this.owner.searchString = ""; });
           }
         } });
       // The row's classes and the row's locale: the row is the control's.
@@ -400,9 +403,9 @@ export class FilterToolbars {
   private getAllFiltersDialogCss(): string {
     return toCssClasses(this.cssClasses.modal, this.owner.isMobile && this.cssClasses.modalMobile);
   }
+  // Called while a preset dialog is open: its frame is the dialog's own.
   private getSubDialogCss(): string {
-    const css = this.cssClasses;
-    return toCssClasses(css.modal, css.presetDialog, this.owner.isMobile && css.modalMobile);
+    return this.subDialogModel.getPopupCss(this.owner.isMobile);
   }
   // The dialog host does not close a dialog on a rotation or a resize: the open dialogs follow the
   // control's isMobile - their frames and the surveys they show.
@@ -434,7 +437,7 @@ export class FilterToolbars {
       new Action({ id: "sv-filter-preset-cancel", title: getLocaleString("modalCancelButtonText", locale), appearance: { style: "brand", mode: "secondary" },
         action: (): void => { dialog.cancel(); } });
     footer.setItems([left,
-      new Action({ id: "sv-filter-preset-apply", title: getLocaleString("filterSaveAsSave", locale), needSpace: true,
+      new Action({ id: "sv-filter-preset-apply", title: dialogModel.applyText, needSpace: true,
         appearance: { style: "brand", mode: "primary" }, enabled: <any>new ComputedUpdater<boolean>((): boolean => dialogModel.canApply),
         action: (): void => { dialog.apply(); } })
     ]);
@@ -548,7 +551,7 @@ export class FilterToolbars {
     if (!this.clearAction) {
       this.clearAction = new Action({ id: "sv-filter-clear", iconName: "icon-close-16x16",
         iconSize: "auto", innerCss: this.cssClasses.clear, appearance: { style: "neutral", mode: "tertiary-surface", showBorder: true }, visible: false,
-        action: (): void => { this.owner.clearFilter(); } });
+        action: (): void => { this.clearFilterByRespondent(); } });
       this.saveAsAction = this.createSaveAsAction();
       this.clearToolbarValue.setItems([this.saveAsAction, this.clearAction], false);
       this.updatePopupChips();
@@ -677,7 +680,7 @@ export class FilterToolbars {
       chip.boxCss = this.cssClasses.chipBox;
       chip.chipCss = this.cssClasses.chip;
       chip.clearAction = this.createChipClearAction("sv-filter-clear-" + key, { style: "brand", mode: "primary" },
-        (): void => { this.owner.clearFieldCondition(key); });
+        (): void => { this.owner.runRespondentChange((): void => { this.owner.clearFieldCondition(key); }); });
       this.setChipPopup(chip, popup);
       // Apply is in the popup's content: the sheet's own footer would add a Cancel under it.
       popup.onFooterActionsCreated.add((_: PopupModel, options: { actions: Array<IAction> }): void => {
@@ -694,6 +697,10 @@ export class FilterToolbars {
     }
     return entry.chip;
   }
+  // Clear, a preset chip's cross, a click on a locked badge: the respondent clears the filter.
+  private clearFilterByRespondent(): void {
+    this.owner.runRespondentChange((): void => { this.owner.clearFilter(); });
+  }
   private onFieldChipClick(key: string): void {
     // No popup in the designer: its styles are the survey's, and nothing in it would work there.
     if (this.owner.isDesignMode) {
@@ -702,7 +709,7 @@ export class FilterToolbars {
     }
     if (this.owner.isControlReadOnly) return;
     if (this.owner.isLocked) {
-      this.owner.clearFilter();
+      this.clearFilterByRespondent();
       return;
     }
     const popup = this.fieldChips[key].chip.popupModel;
@@ -778,7 +785,7 @@ export class FilterToolbars {
         const preset: FilterPreset = row.data;
         if (this.owner.isDesignMode || this.owner.isControlReadOnly) return;
         if (!!preset && preset !== this.owner.activePreset) {
-          this.owner.togglePreset(preset);
+          this.owner.runRespondentChange((): void => { this.owner.togglePreset(preset); });
         }
       } }, { showPointer: false, verticalPosition: "bottom", horizontalPosition: "center" });
       // One preset is painted: the pointer moves the focus, a key moves the highlight off the hovered one.
@@ -793,7 +800,7 @@ export class FilterToolbars {
       chip.boxCss = this.cssClasses.chipBox;
       chip.chipCss = toCssClasses(this.cssClasses.chip, this.cssClasses.chipPreset);
       chip.clearAction = this.createChipClearAction("sv-filter-presets-clear", { style: "neutral", mode: "primary" },
-        (): void => { this.owner.clearFilter(); });
+        (): void => { this.clearFilterByRespondent(); });
       this.setChipPopup(chip, popup);
       this.presetChip = chip;
     }

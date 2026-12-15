@@ -275,6 +275,8 @@ export var polishSurveyStrings = {
   modalCancelButtonText: "Anulować",
   // "Apply"
   modalApplyButtonText: "Zastosować",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Zamknij",
   // "Type to search..."
   filterStringPlaceholder: "Wpisz aby wyszukać...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var polishSurveyStrings = {
   filterPresetTitleExists: "Preset o tej nazwie już istnieje.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Wybierz co najmniej jedno pole do filtrowania.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Wybierz co najmniej jedną wartość dla każdego wybranego pola.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Wprowadź wyrażenie.",
   // [Auto-translated] "The expression is not valid."

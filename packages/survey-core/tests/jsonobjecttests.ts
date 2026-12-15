@@ -928,6 +928,17 @@ describe("JsonSerializationTests", () => {
       .toBe("The property value: 'wrong' is incorrect for property 'customProp'.");
     Serializer.removeProperty("choicesByUrl", "customProp");
   });
+  test("validatePropertyValues accepts a dynamic panel's panelCount above 10, Bug#12504", () => {
+    const survey = new SurveyModel();
+    survey.fromJSON({
+      elements: [
+        { type: "paneldynamic", name: "q1", templateElements: [{ type: "text", name: "q2" }], panelCount: 12 }
+      ]
+    }, { validatePropertyValues: true });
+    const errors = (survey.jsonErrors || []).map(e => e.message);
+    expect(errors, "panelCount 12 is a valid value").toEqual([]);
+    expect(survey.getQuestionByName("q1").panelCount, "the value is applied").toBe(12);
+  });
   test("Unknown property error on deserialization for nested objects (ItemValue/choices in radiogroup), Bug#11251", () => {
     const survey = new SurveyModel();
     survey.fromJSON({

@@ -1,5 +1,6 @@
-import { frameworks, url, initSurvey, test, expect } from "../helper";
+import { frameworks, url, initSurvey, test, expect, getVisibleListItemByText } from "../helper";
 import type { Locator, Page } from "@playwright/test";
+import { assignDeferredSource, getReadRequests } from "../remoteSourceHelper";
 
 const title = "Filter";
 
@@ -182,6 +183,29 @@ frameworks.forEach((framework) => {
       await expect.poll(() => hasFocus(popup), { message: "#10: the focus is in the menu" }).toBe(true);
       await page.mouse.click(5, 795);
       await expect(popup, "#11: the same with the focus in the menu").toBeHidden();
+    });
+
+    // A dropdown in a chip's menu - the operator - lets the focus leaving it reach the menu: one click
+    // outside closes the menu whatever had the focus in it.
+    test("a chip's menu closes on a click outside it after its operator was changed", async ({ page }) => {
+      await initSurvey(page, framework, json());
+      const popup = popupWith(page, ".sd-filter-popup");
+      const changeAgeOperator = async (): Promise<void> => {
+        await chip(page, "Age").click();
+        await expect.poll(() => hasFocus(popup), { message: "the focus is in the menu" }).toBe(true);
+        await popup.locator(".sd-dropdown").click();
+        await getVisibleListItemByText(page, "Less than").click();
+        await expect(popup.locator(".sd-dropdown")).toContainText("Less than");
+      };
+      await changeAgeOperator();
+      await chip(page, "Country").click();
+      await expect(popup, "#1: one menu - the Country chip's").toHaveCount(1);
+      await expect(popup, "#2").toContainText("Germany");
+      await page.mouse.click(5, 795);
+      await expect(popup).toHaveCount(0);
+      await changeAgeOperator();
+      await page.mouse.click(5, 795);
+      await expect(popup, "#3: a click on the page's empty space").toHaveCount(0);
     });
 
     // On a phone a chip's popup is a sheet, whose list paints a selected row under the pointer or the
@@ -536,6 +560,31 @@ frameworks.forEach((framework) => {
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await expect(filters, "Escape gives the focus back to the Filters chip").toBeFocused();
+    });
+  });
+});
+
+frameworks.forEach((framework) => {
+  test.describe(`${framework} ${title} loading overlay`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto(`${url}${framework}`);
+      await page.setViewportSize({ width: 1000, height: 800 });
+    });
+    test("typing into the search while the matrix loads is not interrupted, and the search is read once", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [
+        { type: "filter", name: "f1", targetQuestion: "m", showSearchBar: true, searchFields: ["col1"] },
+        { type: "matrixdynamic", name: "m", rowCount: 0, pageSize: 5, columns: [{ name: "col1", cellType: "text" }] }
+      ] });
+      await assignDeferredSource(page, "m", 12);
+      // The first read stays unanswered: the matrix loads while the respondent types.
+      await expect(page.locator(".sd-records__loading-overlay")).toBeVisible();
+      const input = page.locator(".sd-filter .sd-filter__search input");
+      await input.pressSequentially("v1", { delay: 30 });
+      await expect(input).toHaveValue("v1");
+      await expect(input).toBeFocused();
+      await expect.poll(async () => { const r = await getReadRequests(page); return r[r.length - 1].filter; },
+        { message: "the search reached the source" }).toContain("v1");
+      expect((await getReadRequests(page)).length, "the first read and one read for the whole search").toBe(2);
     });
   });
 });

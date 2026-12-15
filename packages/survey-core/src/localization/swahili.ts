@@ -275,6 +275,8 @@ export var swahiliStrings = {
   modalCancelButtonText: "Katisha",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Tekeleza",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Funga",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Andika ili kutafuta...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var swahiliStrings = {
   filterPresetTitleExists: "Tayari kuna preset yenye jina hili.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Chagua angalau sehemu moja ya kuchuja.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Chagua angalau thamani moja kwa kila sehemu iliyochaguliwa.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Ingiza usemi.",
   // [Auto-translated] "The expression is not valid."

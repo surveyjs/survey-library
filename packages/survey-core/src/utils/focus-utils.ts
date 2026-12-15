@@ -23,18 +23,56 @@ export function findFocusElement(target: FocusElementTarget, containerEl?: HTMLE
   return target();
 }
 
-/* Is the keyboard focus where a late answer may still move it from: on nothing (<body>) or inside
-   the given element (looked up by id when the renderer has not handed it over)? Anywhere else the
-   respondent has gone on, and pulling the focus back would be wrong. A shadow root keeps its own
-   activeElement. */
-export function isFocusInsideOrIdle(elementId: string, element?: HTMLElement): boolean {
+/* The element that has the keyboard focus. A shadow root keeps its own activeElement, and its host is the
+   document's: the open shadow roots are followed down, so a survey rendered into one without
+   settings.environment is found too. */
+export function getActiveElement(): Element {
+  const doc = DomDocumentHelper.getDocument();
+  if (!doc) return null;
+  const root: any = settings.environment.root || doc;
+  let active: Element = (!!root && root.activeElement) || doc.activeElement;
+  while(!!active && !!active.shadowRoot && !!active.shadowRoot.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active;
+}
+// The keyboard focus is on nothing (<body>).
+export function isFocusIdle(): boolean {
   const doc = DomDocumentHelper.getDocument();
   if (!doc) return false;
+  const active = getActiveElement();
+  return !active || active === doc.body;
+}
+// The element a renderer handed over, or the one with the given id when it has not.
+function getRenderedElement(elementId: string, element?: HTMLElement): HTMLElement {
+  if (!!element) return element;
+  const doc = DomDocumentHelper.getDocument();
   const root: any = settings.environment.root || doc;
-  const active: Element = (!!root && root.activeElement) || doc.activeElement;
-  if (!active || active === doc.body) return true;
-  const el = element || (!!root && typeof root.getElementById === "function" ? root.getElementById(elementId) : null);
-  return !!el && el.contains(active);
+  return !!root && typeof root.getElementById === "function" ? root.getElementById(elementId) : null;
+}
+// The focused element, when it is inside the given element (looked up by id when it is not given).
+export function getFocusedElementInside(elementId: string, element?: HTMLElement): HTMLElement {
+  if (isFocusIdle()) return null;
+  const active = getActiveElement();
+  const el = getRenderedElement(elementId, element);
+  return !!active && !!el && el.contains(active) ? <HTMLElement>active : null;
+}
+// The given element (looked up by id when it is not given) contains the target.
+export function isInsideRenderedElement(target: Element, elementId: string, element?: HTMLElement): boolean {
+  const el = getRenderedElement(elementId, element);
+  return !!target && !!el && el.contains(target);
+}
+// The first element that matches the selector inside the given element (looked up by id when it is not given).
+export function findInsideRenderedElement(selector: string, elementId: string, element?: HTMLElement): HTMLElement {
+  const el = getRenderedElement(elementId, element);
+  return !!el ? el.querySelector(selector) : null;
+}
+/* Is the keyboard focus where a late answer may still move it from: on nothing (<body>) or inside
+   the given element (looked up by id when the renderer has not handed it over)? Anywhere else the
+   respondent has gone on, and pulling the focus back would be wrong. */
+export function isFocusInsideOrIdle(elementId: string, element?: HTMLElement): boolean {
+  if (!DomDocumentHelper.getDocument()) return false;
+  return isFocusIdle() || !!getFocusedElementInside(elementId, element);
 }
 
 // https://stackoverflow.com/questions/19669786/check-if-element-is-visible-in-dom

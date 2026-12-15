@@ -397,6 +397,18 @@ export class QuestionCheckboxModel extends QuestionCheckboxBase {
     if (this.hasFilteredValue && (isUnwrapped || !this.valuePropertyName)) return this.renderedValue;
     return super.getFilteredValue(isUnwrapped);
   }
+  // As getFilteredValue: the rendered values (without their valuePropertyName, an unknown one as Other),
+  // unless the original value is asked. Nothing is written: otherValue stays as it is.
+  getExpressionValue(val: any, isOriginalValue?: boolean): any {
+    if (!Array.isArray(val) || !this.hasFilteredValue || (isOriginalValue && !!this.valuePropertyName)) return super.getExpressionValue(val, isOriginalValue);
+    val = this.convertValueFromObject(val);
+    if (this.getStoreOthersAsComment() || !this.showOtherItem) return val;
+    const index = this.getRenderedOtherIndex(val);
+    if (index < 0) return val;
+    const res = val.slice();
+    res[index] = this.otherItem.value;
+    return res;
+  }
   protected getMultipleSelectedItems(): Array<ItemValue> {
     return this.selectedChoices;
   }
@@ -752,17 +764,21 @@ export class QuestionCheckboxModel extends QuestionCheckboxBase {
     if (!val || !Array.isArray(val)) val = [];
     // No choices yet (e.g. choicesByUrl is not loaded): an unknown value may be a choice that has not arrived.
     // Choices hidden by visibleIf are still known, so the text typed for Other is recognised (#12245).
-    if (!this.hasRegularChoices) return val;
-    for (var i = 0; i < val.length; i++) {
-      if (this.isOtherValue(val[i])) return val;
-      if (this.hasUnknownValueItem(val[i], true, false)) {
-        this.otherValue = val[i];
-        var newVal = val.slice();
-        newVal[i] = this.otherItem.value;
-        return newVal;
-      }
+    const index = this.getRenderedOtherIndex(val);
+    if (index < 0) return val;
+    this.otherValue = val[index];
+    const newVal = val.slice();
+    newVal[index] = this.otherItem.value;
+    return newVal;
+  }
+  // The value shown as Other: the first unknown one, unless Other is selected already.
+  private getRenderedOtherIndex(val: Array<any>): number {
+    if (!this.hasRegularChoices) return -1;
+    for (let i = 0; i < val.length; i++) {
+      if (this.isOtherValue(val[i])) return -1;
+      if (this.hasUnknownValueItem(val[i], true, false)) return i;
     }
-    return val;
+    return -1;
   }
   protected renderedValueToDataCore(val: any): any {
     if (!val || !val.length) return val;

@@ -13,7 +13,7 @@ import { QuestionMatrixDropdownModel } from "../../src/question_matrixdropdown";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
 import { QuestionRecordsBar } from "../../src/question_records_bar";
-import { ISortCriterion } from "../../src/dynamic-data/dynamic-data-interfaces";
+import { ISortCriterion } from "../../src/data-source/data-source-interfaces";
 import { settings } from "../../src/settings";
 
 // The released override surface of the matrix base.
@@ -55,7 +55,7 @@ export function checkRecordsQuestionSurface(question: Question): Array<any> {
   const res: Array<any> = [];
   if (question instanceof QuestionRecordsModel) {
     const records: QuestionRecordsModel = question;
-    res.push(records.isDataLoading, records.isDynamicDataRunning);
+    res.push(records.isDataLoading, records.isDataSourceRunning);
   }
   const dd = new QuestionMatrixDropdownModel("dd");
   const md = new QuestionMatrixDynamicModel("md");
@@ -68,8 +68,8 @@ export function checkRecordsQuestionSurface(question: Question): Array<any> {
   res.push(pdSetQuestionValue);
 
   // The dynamic questions keep their public paging and loading state.
-  const mdKeys: Array<DeclaredKeys<QuestionMatrixDynamicModel>> = ["pageIndex", "pageCount", "isCountKnown", "pageSize", "isDataLoading", "isDynamicDataRunning"];
-  const pdKeys: Array<DeclaredKeys<QuestionPanelDynamicModel>> = ["pageIndex", "pageCount", "isCountKnown", "pageSize", "isDataLoading", "isDynamicDataRunning"];
+  const mdKeys: Array<DeclaredKeys<QuestionMatrixDynamicModel>> = ["pageIndex", "pageCount", "isCountKnown", "pageSize", "isDataLoading", "isDataSourceRunning"];
+  const pdKeys: Array<DeclaredKeys<QuestionPanelDynamicModel>> = ["pageIndex", "pageCount", "isCountKnown", "pageSize", "isDataLoading", "isDataSourceRunning"];
   res.push(mdKeys, pdKeys);
 
   // The hooks are not public on the fixed matrix, and it has no data source.

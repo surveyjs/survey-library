@@ -275,6 +275,8 @@ export var greekSurveyStrings = {
   modalCancelButtonText: "Άκυρο",
   // "Apply"
   modalApplyButtonText: "Εφαρμογή",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Κλείσιμο",
   // "Type to search..."
   filterStringPlaceholder: "Πληκτρολογήστε για αναζήτηση...",
   // "No data to display"
@@ -387,6 +389,8 @@ export var greekSurveyStrings = {
   filterPresetTitleExists: "Υπάρχει ήδη μια προεπιλογή με αυτό το όνομα.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Επιλέξτε τουλάχιστον ένα πεδίο για φιλτράρισμα.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Επιλέξτε τουλάχιστον μία τιμή για κάθε επιλεγμένο πεδίο.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Εισάγετε μια έκφραση.",
   // [Auto-translated] "The expression is not valid."

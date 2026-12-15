@@ -275,6 +275,8 @@ export var vietnameseSurveyStrings = {
   modalCancelButtonText: "Hủy",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Áp dụng",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Đóng",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Nhập để tìm kiếm...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var vietnameseSurveyStrings = {
   filterPresetTitleExists: "Một thiết lập sẵn với tên này đã tồn tại.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Chọn ít nhất một trường để lọc.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Chọn ít nhất một giá trị cho mỗi trường đã chọn.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Nhập một biểu thức.",
   // [Auto-translated] "The expression is not valid."

@@ -275,6 +275,8 @@ export var teluguStrings = {
   modalCancelButtonText: "రద్దు",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "సరిపడు",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "మూసివేయండి",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "శోధించడానికి టైప్ చేయండి...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var teluguStrings = {
   filterPresetTitleExists: "ఈ పేరుతో ఒక ప్రీసెట్ ఇప్పటికే ఉంది.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "కనీసం ఒక ఫీల్డ్ ను ఫిల్టర్ చేయడానికి ఎంచుకోండి.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "ప్రతి ఎంచుకున్న ఫీల్డ్ కు కనీసం ఒక విలువను ఎంచుకోండి.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "ఒక వ్యక్తీకరణను నమోదు చేయండి.",
   // [Auto-translated] "The expression is not valid."

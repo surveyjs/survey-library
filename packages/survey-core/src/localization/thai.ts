@@ -275,6 +275,8 @@ export var thaiStrings = {
   modalCancelButtonText: "ยกเลิก",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "ใช้",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "ปิด",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "พิมพ์เพื่อค้นหา...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var thaiStrings = {
   filterPresetTitleExists: "มีพรีเซ็ตที่ใช้ชื่อนี้อยู่แล้ว",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "เลือกอย่างน้อยหนึ่งฟิลด์เพื่อกรอง",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "เลือกค่าอย่างน้อยหนึ่งค่าสําหรับแต่ละฟิลด์ที่เลือก",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "กรอกนิพจน์",
   // [Auto-translated] "The expression is not valid."

@@ -42,7 +42,7 @@ describe("Functions and operators in the AI context (ai-expressions)", () => {
       expect(byName("iif")).toEqual({
         name: "iif", isCustom: false, isAsync: false,
         signature: "iif(condition: condition, valueIfTrue: any, valueIfFalse: any): any",
-        description: "Returns the second argument when the condition holds, otherwise the third.",
+        description: "Chooses between two values based on a condition.",
       });
       expect(byName("sum").signature).toBe("sum(...values: number|array): number");
       expect(byName("displayValue").isAsync).toBe(true);

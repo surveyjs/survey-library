@@ -1,7 +1,7 @@
 import { ILintRule, LintContext } from "../rule";
 import { ElementRecord, getEffectiveType } from "../symbols";
 import { getInputType } from "../value-types";
-import { closestMatch } from "../levenshtein";
+import { ExpressionNameFixer } from "../name-fixer";
 import { didYouMean } from "../message-utils";
 import { userKeys } from "../property-walk";
 import { SurveyLintFixReasons, SurveyLintReasons } from "../reasons";
@@ -56,11 +56,11 @@ function checkSettingsKeys(ctx: LintContext, record: ElementRecord, maskType: st
     report(ctx, record,
       "The maskSettings of \"" + record.name + "\" set \"" + key + "\", which is not a property of the \"" +
       maskType + "\" mask - the runtime drops it silently." +
-      didYouMean(closestMatch(key, known.names)),
+      didYouMean(ExpressionNameFixer.getClosestNames(key, known.names, 1)[0]),
       reasons.unknownSettingsKey,
       record.path + ".maskSettings." + key,
       { key: key, maskType: maskType, maskClass: maskClass },
-      closestMatch(key, known.names));
+      ExpressionNameFixer.getClosestNames(key, known.names, 1)[0]);
   });
 }
 
@@ -108,7 +108,7 @@ function checkRecord(ctx: LintContext, record: ElementRecord): void {
   const maskClass = ctx.metadata.resolveMaskClass(maskType);
   if (!maskClass) {
     const known = ctx.metadata.getMaskTypes();
-    const suggestion = closestMatch(maskType, known);
+    const suggestion = ExpressionNameFixer.getClosestNames(maskType, known, 1)[0];
     report(ctx, record,
       "The maskType \"" + maskType + "\" of \"" + record.name + "\" is not a known mask - the " +
       "runtime falls back to no mask at all." + didYouMean(suggestion),

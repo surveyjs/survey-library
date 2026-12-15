@@ -1,5 +1,5 @@
 import { describe, test, expect, afterEach } from "vitest";
-import { ArrayDynamicDataSource, QuestionMatrixDynamicModel, SurveyModel, settings } from "survey-core";
+import { ArrayDataSource, QuestionMatrixDynamicModel, SurveyModel, settings } from "survey-core";
 import { CollaborationPlugin } from "../../src/plugins/collaboration/index";
 import { ICollabIn, ICollabOut } from "../../src/plugins/collaboration/collab-messages";
 import { createPlugin, disposePlugins } from "./collab-test-helpers";
@@ -218,9 +218,9 @@ describe("value sync: a matrix with a data source", () => {
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 2, columns: [{ name: "c1", cellType: "text" }] }] });
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
     let records: Array<any> = [{ c1: "a" }, { c1: "b" }, { c1: "c" }];
-    matrix.dataSource = new ArrayDynamicDataSource((): Array<any> => records, (val: Array<any>): void => { records = val; });
+    matrix.dataSource = new ArrayDataSource((): Array<any> => records, (val: Array<any>): void => { records = val; });
     const errors: Array<string> = [];
-    survey.onDynamicDataError.add((_sender, o) => errors.push(o.operation));
+    survey.onDataSourceError.add((_sender, o) => errors.push(o.operation));
     const plugin = createPlugin(survey);
     plugin.apply({ type: "value", key: "m", value: [{ c1: "x" }, { c1: "y" }, { c1: "z" }, { c1: "w" }, { c1: "v" }] });
     expect(matrix.rowCount, "#1").toBe(3);

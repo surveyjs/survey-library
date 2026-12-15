@@ -275,6 +275,8 @@ export var romanianSurveyStrings = {
   modalCancelButtonText: "Anula",
   // [Auto-translated] "Apply"
   modalApplyButtonText: "Aplica",
+  // [Auto-translated] "Close"
+  popupCloseButtonText: "Închide",
   // [Auto-translated] "Type to search..."
   filterStringPlaceholder: "Tastați pentru a căuta...",
   // [Auto-translated] "No data to display"
@@ -387,6 +389,8 @@ export var romanianSurveyStrings = {
   filterPresetTitleExists: "Există deja un preset cu acest nume.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Selectați cel puțin un câmp după care să filtrați.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Selectați cel puțin o valoare pentru fiecare câmp selectat.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Introduceți o expresie.",
   // [Auto-translated] "The expression is not valid."

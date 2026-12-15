@@ -28,6 +28,9 @@ const MARKS: { [command: string]: string[] } = {
   strikeThrough: ["s", "strike", "del"]
 };
 
+// Bold, italic, underline and strikethrough are independent. A link is kept the same way.
+const INLINE_MARKS = ["strong", "b", "em", "i", "u", "s", "strike", "del", "a"];
+
 export class RichTextEditorModel {
   public toolbar: ActionContainer;
   public readonly mode: "inline" | "block";
@@ -490,7 +493,7 @@ export class RichTextEditorModel {
     if (command === "bold" || command === "italic" || command === "underline" || command === "strikeThrough") {
       const tags = MARKS[command];
       if (this.markState(range, tags) === "all") clearMarks(this.element, range, tags);
-      else replaceRange(range, markHtml(range, tags));
+      else insertMark(this.element, range, tags[0]);
       this.keepTextSelection(start, end);
     } else if (command === "insertUnorderedList" || command === "insertOrderedList") {
       if (this.mode === "inline") return;
@@ -812,13 +815,59 @@ function overlaps(range: Range, node: Text): boolean {
   }
 }
 
-function markHtml(range: Range, tags: string[]): string {
+// insertHTML replaces an inline element when the selection fills it. The other marks
+// are not inside the extracted text, so they have to be written back around the new one.
+function insertMark(root: HTMLElement, range: Range, tag: string): void {
+  const ancestors = inlineAncestorsCovering(root, range);
+  const html = markHtml(range, tag, ancestors);
+  const target = ancestors.length ? rangeAround(ancestors[ancestors.length - 1]) : range;
+  replaceRange(target, html);
+}
+
+function inlineAncestorsCovering(root: HTMLElement, range: Range): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  let node: Node | null = range.commonAncestorContainer;
+  if (node.nodeType === 3) node = node.parentNode;
+  while(node && node !== root && node.nodeType === 1) {
+    const element = node as HTMLElement;
+    const tag = element.tagName.toLowerCase();
+    if (INLINE_MARKS.indexOf(tag) < 0) break;
+    if (!sameTextExtent(root, range, element)) break;
+    found.push(element);
+    node = node.parentNode;
+  }
+  return found;
+}
+
+function sameTextExtent(root: HTMLElement, range: Range, element: HTMLElement): boolean {
+  const ends = textEnds(root, element);
+  if (!ends) return false;
+  const selStart = textOffset(root, range.startContainer, range.startOffset);
+  const selEnd = textOffset(root, range.endContainer, range.endOffset);
+  return selEnd > selStart && selStart === ends.start && selEnd === ends.end;
+}
+
+function rangeAround(element: HTMLElement): Range {
+  const range = element.ownerDocument.createRange();
+  range.selectNode(element);
+  return range;
+}
+
+function markHtml(range: Range, tag: string, ancestors: HTMLElement[]): string {
   const doc = range.startContainer.ownerDocument;
   // Clone so insertHTML replaces the selection as one undo step. Extracting first
   // deletes the text outside that step, and Ctrl+Z leaves the selection empty.
   const contents = range.cloneContents();
-  const wrapper = doc.createElement(tags[0]);
+  let wrapper = doc.createElement(tag);
   wrapper.appendChild(contents);
+  for (let i = 0; i < ancestors.length; i++) {
+    const source = ancestors[i];
+    const outer = doc.createElement(source.tagName.toLowerCase());
+    const attrs = source.attributes;
+    for (let a = 0; a < attrs.length; a++) outer.setAttribute(attrs[a].name, attrs[a].value);
+    outer.appendChild(wrapper);
+    wrapper = outer;
+  }
   return wrapper.outerHTML;
 }
 

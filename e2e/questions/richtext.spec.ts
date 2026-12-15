@@ -31,9 +31,14 @@ frameworks.forEach((framework) => {
       expect(await questionValue(page)).toBe("<em>hello</em>");
 
       await selectText(editor, "hello", "hello");
+      await tool(page, "Underline").click();
+      await commit(page);
+      expect(await questionValue(page)).toBe("<em><u>hello</u></em>");
+
+      await selectText(editor, "hello", "hello");
       await tool(page, "Strikethrough").click();
       await commit(page);
-      expect(await questionValue(page)).toBe("<s>hello</s>");
+      expect(await questionValue(page)).toBe("<em><u><s>hello</s></u></em>");
     });
 
     test("text without formatting is stored as typed", async ({ page }) => {

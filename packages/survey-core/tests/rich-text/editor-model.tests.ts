@@ -101,6 +101,7 @@ describe("rich text editor model", () => {
     expect(model.toggleState("italic")).toBe("all");
     expect(model.toggleState("underline")).toBe("all");
     expect(model.toggleState("strikeThrough")).toBe("all");
+    expect(element.innerHTML.toLowerCase()).toBe("please <strong><em><u><s>read</s></u></em></strong> the terms");
     expect(model.toolbarOpen).toBe(true);
 
     model.run("removeFormat");
@@ -110,6 +111,48 @@ describe("rich text editor model", () => {
     expect(model.toggleState("underline")).toBe("none");
     expect(model.toggleState("strikeThrough")).toBe("none");
     expect(element.textContent).toBe("Please read the terms");
+  });
+
+  test("style tags stay independent when the selection fills another mark", () => {
+    const question = new QuestionRichTextModel("c");
+    const { element, model } = mount(question);
+    const doc = element.ownerDocument as any;
+    const previous = doc.execCommand;
+    // Blink deletes an inline element when the selection fills it, then inserts only the new HTML.
+    doc.execCommand = (command: string, _ui?: boolean, value?: string): boolean => {
+      if (command !== "insertHTML") return false;
+      const selection = document.getSelection();
+      const target = expandToCoveredInline(element, selection.getRangeAt(0));
+      target.deleteContents();
+      const holder = document.createElement("div");
+      holder.innerHTML = value || "";
+      const frag = document.createDocumentFragment();
+      while(holder.firstChild) frag.appendChild(holder.firstChild);
+      target.insertNode(frag);
+      return true;
+    };
+    try {
+      element.innerHTML = "<em>hello</em>";
+      selectText(element, model, "ell", "ell");
+      model.run("bold");
+      expect(element.innerHTML.toLowerCase()).toBe("<em>h<strong>ell</strong>o</em>");
+
+      element.innerHTML = "<em>hello</em>";
+      selectText(element, model, "hello", "hello");
+      model.run("bold");
+      model.run("underline");
+      model.run("strikeThrough");
+      expect(element.innerHTML.toLowerCase()).toBe("<em><strong><u><s>hello</s></u></strong></em>");
+      model.run("underline");
+      expect(element.innerHTML.toLowerCase()).toBe("<em><strong><s>hello</s></strong></em>");
+
+      element.innerHTML = "<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">hello</a>";
+      selectText(element, model, "hello", "hello");
+      model.run("italic");
+      expect(element.innerHTML.toLowerCase()).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\"><em>hello</em></a>");
+    } finally {
+      doc.execCommand = previous;
+    }
   });
 
   test("Ctrl+Z after bold restores the selected text", () => {
@@ -990,6 +1033,36 @@ function htmlWithCaret(element: HTMLElement): string {
   const html = element.innerHTML;
   if (marker.parentNode) marker.parentNode.removeChild(marker);
   return html;
+}
+
+const COVERED_INLINE = ["strong", "b", "em", "i", "u", "s", "strike", "del", "a"];
+
+function expandToCoveredInline(root: HTMLElement, range: Range): Range {
+  let node: Node | null = range.startContainer;
+  if (node.nodeType === 3) node = node.parentNode;
+  else if (range.startContainer === range.endContainer && range.endOffset === range.startOffset + 1) {
+    const selected = range.startContainer.childNodes[range.startOffset];
+    if (selected) node = selected;
+  }
+  let outermost: HTMLElement | undefined;
+  while(node && node !== root && node.nodeType === 1) {
+    const element = node as HTMLElement;
+    if (COVERED_INLINE.indexOf(element.tagName.toLowerCase()) < 0) break;
+    if (!rangeCoversElement(range, element)) break;
+    outermost = element;
+    node = element.parentNode;
+  }
+  if (!outermost) return range;
+  const next = document.createRange();
+  next.selectNode(outermost);
+  return next;
+}
+
+function rangeCoversElement(range: Range, element: HTMLElement): boolean {
+  const inner = document.createRange();
+  inner.selectNodeContents(element);
+  return range.compareBoundaryPoints(Range.START_TO_START, inner) <= 0
+    && range.compareBoundaryPoints(Range.END_TO_END, inner) >= 0;
 }
 
 function normalizeMarked(html: string): string {

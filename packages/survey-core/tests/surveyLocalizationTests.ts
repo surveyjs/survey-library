@@ -282,7 +282,7 @@ describe("LocalizationsTests", () => {
     expect(getString("moveRowAriaLabel"), "a row, not a queue").toBe("Mover a linha {0}");
     expect(getString("filterClearChip"), "to clear").toBe("Limpar {0}");
     expect(getString("filterEditExpression"), "is translated").toBe("Editar...");
-    expect(getString("timerSec"), "is abbreviated as min").toBe("seg");
+    expect(getString("timerSec"), "is abbreviated as sec").toBe("seg");
     expect(getString("ok")).toBe("OK");
   });
 

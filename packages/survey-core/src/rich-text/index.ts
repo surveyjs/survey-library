@@ -1,16 +1,14 @@
-// Loaded with survey-core. Registers the "richtext" question, its renderer and the toolbar icons.
+// Loaded with survey-core. Registers the "richtext" question and its renderer.
+// Toolbar icons live in images-v2 and arrive with the v2 icon set.
 // A localizable string renders as HTML when its serializer type is "html" or "inlinehtml".
 // The UI packages look the editor up on this global.
 
 import { RendererFactory } from "../rendererFactory";
-import { SvgRegistry } from "../svgbundle";
-import { richTextIcons } from "./icons";
 import { RichTextEditorModel } from "./editor-model";
 import { RichText } from "./api";
 import "../question_richtext";
 
 RendererFactory.Instance.registerRenderer("richtext", "default", "sv-rich-text", true);
-SvgRegistry.registerIcons(richTextIcons);
 
 const host = globalThis as any;
 if (!host.SurveyRichText) host.SurveyRichText = {};

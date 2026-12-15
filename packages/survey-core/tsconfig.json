@@ -18,7 +18,6 @@
     "types": []
   },
   "include": [
-    "./entries/index.ts",
-    "./src/rich-text/svg.d.ts"
+    "./entries/index.ts"
   ]
 }

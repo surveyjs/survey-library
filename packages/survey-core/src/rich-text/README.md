@@ -15,23 +15,23 @@ In a script tag the UMD build is `survey-core.js` and the helpers are also on `S
 `QuestionRichTextModel` extends the comment question. The answer is an HTML string. All comment properties still apply (`placeholder`, `rows`, `maxLength`, `autoGrow`, `allowResize`, `acceptCarriageReturn`, read-only, and display mode).
 
 ```json
-{ "type": "richtext", "name": "notes", "title": "Notes", "richTextToolbarMode": "onFocus" }
+{ "type": "richtext", "name": "notes", "title": "Notes", "toolbarVisibility": "onFocus" }
 ```
 
-`richTextToolbarMode` controls the formatting bar:
+`toolbarVisibility` controls the formatting bar:
 
 | Value | Behavior |
 |---|---|
-| `"static"` | Always visible in the footer. Default. |
+| `"always"` | Always visible in the footer. Default. |
 | `"onFocus"` | Floating bar while the editor has focus. |
-| `"onSelection"` | Floating bar only while text is selected. Default for a matrix cell. |
-| `"none"` | No bar. Bold, italic, underline, and strikethrough still work from the keyboard. |
+| `"onTextSelection"` | Floating bar only while text is selected. Default for a matrix cell. |
+| `"never"` | No bar. Bold, italic, underline, and strikethrough still work from the keyboard. |
 
-`"static"` is the default and is omitted from JSON. A matrix dropdown or dynamic matrix cell defaults to `"onSelection"`.
+`"always"` is the default and is omitted from JSON. A matrix dropdown or dynamic matrix cell defaults to `"onTextSelection"`.
 
 With `acceptCarriageReturn: false` the editor is one line: no paragraphs and no lists. Otherwise it is a block editor.
 
-The toolbar commands are bold, italic, underline, strikethrough, link, bulleted list, numbered list, and clear formatting. Lists are available only in block mode. A link must use `http://`, `https://`, or `mailto:`. A command applied to a selection leaves that selection in place, so the same text can take another format and an on-selection bar stays open.
+The toolbar commands are bold, italic, underline, strikethrough, link, bulleted list, numbered list, and clear formatting. Lists are available only in block mode. A link must use `http://`, `https://`, or `mailto:`. A command applied to a selection leaves that selection in place, so the same text can take another format and a bar shown on text selection stays open.
 
 If the stored value contains markup the editor cannot change (a table, a style, a script), the question opens in source mode and shows the raw HTML. The respondent can choose "Edit as rich text", which drops the unsupported formatting. Blurring the field without that choice leaves the original value unchanged.
 
@@ -105,7 +105,7 @@ handle.toolbarOpen;        // true only while text is selected
 handle.detach();
 ```
 
-This editor does not read or write a question value. The host owns the HTML in the element. The toolbar is on-selection. `onInput` fires for edits; blur does not rewrite the element's HTML.
+This editor does not read or write a question value. The host owns the HTML in the element. The toolbar is shown on text selection. `onInput` fires for edits; blur does not rewrite the element's HTML.
 
 ## Localization
 

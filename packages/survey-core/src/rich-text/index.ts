@@ -20,7 +20,7 @@ host.SurveyRichText.RichTextEditorModel = RichTextEditorModel;
 export { RichText } from "./api";
 export { RichTextEditorModel } from "./editor-model";
 export { QuestionRichTextModel } from "../question_richtext";
-export type { RichTextToolbarMode } from "../question_richtext";
+export type { RichTextToolbarVisibility } from "../question_richtext";
 export { setRichTextStrings } from "./rich-text-strings";
 export type { RichTextEditMode } from "./edit-mode";
 export type { IRichTextEditorHandle, IRichTextEditorOptions, UnsupportedRichText } from "./api";

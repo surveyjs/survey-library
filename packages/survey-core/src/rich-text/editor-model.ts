@@ -4,6 +4,7 @@ import { settings } from "../settings";
 import { SurveyModel } from "../survey";
 import { richTextCss } from "./defaultCss";
 import { QuestionRichTextModel } from "../question_richtext";
+import type { RichTextToolbarVisibility } from "../question_richtext";
 import type { IDialogOptions } from "../popup";
 import DefaultLightPanelless from "../themes/default-light-panelless";
 import { getRichTextString } from "./rich-text-strings";
@@ -63,7 +64,7 @@ export class RichTextEditorModel {
   private onSelectionChange = (): void => this.rememberSelection();
   private onProperty = (sender: any, options: { name: string }): void => {
     if (options.name === "value")this.onExternalValue();
-    if (options.name === "richTextToolbarMode")this.onToolbarMode();
+    if (options.name === "toolbarVisibility")this.onToolbarVisibility();
   };
   private onBoxFocusOut = (event: FocusEvent): void => {
     const next = event.relatedTarget as Node | null;
@@ -117,19 +118,19 @@ export class RichTextEditorModel {
     return getRichTextString("richTextToolbar");
   }
 
-  public get toolbarMode(): "none" | "onFocus" | "onSelection" | "static" {
-    const mode = this.question ? this.question.richTextToolbarMode : undefined;
-    if (mode === "none" || mode === "onFocus" || mode === "onSelection" || mode === "static") return mode;
-    // A question with no mode uses the richtext default. The string editor has no question:
+  public get toolbarVisibility(): RichTextToolbarVisibility {
+    const mode = this.question ? this.question.toolbarVisibility : undefined;
+    if (mode === "always" || mode === "onFocus" || mode === "onTextSelection" || mode === "never") return mode;
+    // A question with no value uses the richtext default. The string editor has no question:
     // its toolbar appears when text is selected.
-    return this.question ? "static" : "onSelection";
+    return this.question ? "always" : "onTextSelection";
   }
 
   public get hasToolbar(): boolean {
-    return this.toolbarMode !== "none";
+    return this.toolbarVisibility !== "never";
   }
 
-  // True while the on-selection toolbar should stay open: a non-collapsed selection
+  // True while the on-text-selection toolbar should stay open: a non-collapsed selection
   // in the editor, focus in the toolbar, or the link dialog.
   public get toolbarOpen(): boolean {
     return this.toolbarOpenState;
@@ -707,18 +708,18 @@ export class RichTextEditorModel {
     return this.sourceFlag;
   }
 
-  private onToolbarMode(): void {
+  private onToolbarVisibility(): void {
     this.applyToolbarChrome();
     this.toolbarOpenState = this.isToolbarOpen();
     this.notify();
   }
 
   private applyToolbarChrome(): void {
-    applyRichTextToolbarChrome(this.toolbar, this.toolbarMode === "static" ? "static" : "floating");
+    applyRichTextToolbarChrome(this.toolbar, this.toolbarVisibility === "always" ? "static" : "floating");
   }
 
   private isToolbarOpen(): boolean {
-    return this.toolbarMode === "onSelection" && (this.selectionOpen || this.toolbarHeld || this.linkDialogOpen);
+    return this.toolbarVisibility === "onTextSelection" && (this.selectionOpen || this.toolbarHeld || this.linkDialogOpen);
   }
 
   private refreshToolbarOpen(): void {

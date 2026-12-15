@@ -95,7 +95,7 @@ export class RichTextCommentComponent extends QuestionAngular<QuestionCommentMod
     return this.editor && this.editor.mode === "block" ? true : null;
   }
   public get staticToolbar(): boolean {
-    return this.toolbarMode === "static";
+    return this.toolbarVisibility === "always";
   }
   public get hasToolbar(): boolean {
     return !!this.editor && !!this.editor.hasToolbar;
@@ -119,19 +119,19 @@ export class RichTextCommentComponent extends QuestionAngular<QuestionCommentMod
     if (this.editor)this.editor.editAnyway();
   }
 
-  private get toolbarMode(): string {
-    return this.editor && this.editor.toolbarMode ? this.editor.toolbarMode : "static";
+  private get toolbarVisibility(): string {
+    return this.editor && this.editor.toolbarVisibility ? this.editor.toolbarVisibility : "always";
   }
   private get toolbarModifierClass(): string {
     const css = this.css;
-    const mode = this.toolbarMode;
-    if (mode === "none") return css.toolbarNone;
-    if (mode === "onSelection") return css.toolbarOnSelection;
+    const mode = this.toolbarVisibility;
+    if (mode === "never") return css.toolbarNone;
+    if (mode === "onTextSelection") return css.toolbarOnSelection;
     if (mode === "onFocus") return css.toolbarOnFocus;
     return css.toolbarStatic;
   }
   private get openClass(): string {
-    return this.toolbarMode === "onSelection" && this.editor && this.editor.toolbarOpen ? this.css.toolbarOpen : "";
+    return this.toolbarVisibility === "onTextSelection" && this.editor && this.editor.toolbarOpen ? this.css.toolbarOpen : "";
   }
 
   public classes(...names: Array<string | undefined | false>): string {

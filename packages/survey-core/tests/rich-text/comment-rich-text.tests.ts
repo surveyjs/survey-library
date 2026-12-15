@@ -17,21 +17,21 @@ afterEach(() => {
 });
 
 describe("the richtext question", () => {
-  test("static toolbar mode is the default and is not serialized", () => {
+  test("always is the default toolbar visibility and is not serialized", () => {
     const survey = new SurveyModel({
       elements: [
         { type: "comment", name: "plain" },
         { type: "richtext", name: "rich" },
-        { type: "richtext", name: "hidden", richTextToolbarMode: "none" },
-        { type: "richtext", name: "focus", richTextToolbarMode: "onFocus" },
-        { type: "richtext", name: "selection", richTextToolbarMode: "onSelection" },
-        { type: "richtext", name: "fixed", richTextToolbarMode: "static" }
+        { type: "richtext", name: "hidden", toolbarVisibility: "never" },
+        { type: "richtext", name: "focus", toolbarVisibility: "onFocus" },
+        { type: "richtext", name: "selection", toolbarVisibility: "onTextSelection" },
+        { type: "richtext", name: "fixed", toolbarVisibility: "always" }
       ]
     });
     const rich = <QuestionRichTextModel>survey.getQuestionByName("rich");
     expect(rich).toBeInstanceOf(QuestionRichTextModel);
     expect(rich.getType()).toBe("richtext");
-    expect(rich.richTextToolbarMode).toBe("static");
+    expect(rich.toolbarVisibility).toBe("always");
     expect(rich.resizeStyle).toBe("vertical");
     expect((<QuestionCommentModel>survey.getQuestionByName("plain")).getType()).toBe("comment");
 
@@ -40,25 +40,26 @@ describe("the richtext question", () => {
     expect(jsonOf("plain").type).toBe("comment");
     expect(jsonOf("plain").allowRichText).toBeUndefined();
     expect(jsonOf("rich").type).toBe("richtext");
-    expect(jsonOf("rich").richTextToolbarMode).toBeUndefined();
+    expect(jsonOf("rich").toolbarVisibility).toBeUndefined();
     expect(jsonOf("rich").allowRichText).toBeUndefined();
-    expect(jsonOf("hidden").richTextToolbarMode).toBe("none");
-    expect(jsonOf("focus").richTextToolbarMode).toBe("onFocus");
-    expect(jsonOf("selection").richTextToolbarMode).toBe("onSelection");
-    expect(jsonOf("fixed").richTextToolbarMode).toBeUndefined();
+    expect(jsonOf("hidden").toolbarVisibility).toBe("never");
+    expect(jsonOf("focus").toolbarVisibility).toBe("onFocus");
+    expect(jsonOf("selection").toolbarVisibility).toBe("onTextSelection");
+    expect(jsonOf("fixed").toolbarVisibility).toBeUndefined();
     expect(JSON.stringify(survey.toJSON())).not.toContain("allowRichText");
     expect(JSON.stringify(survey.toJSON())).not.toContain("textFormat");
 
     const restored = new SurveyModel(survey.toJSON());
-    expect((<QuestionRichTextModel>restored.getQuestionByName("rich")).richTextToolbarMode).toBe("static");
-    expect((<QuestionRichTextModel>restored.getQuestionByName("hidden")).richTextToolbarMode).toBe("none");
-    expect((<QuestionRichTextModel>restored.getQuestionByName("focus")).richTextToolbarMode).toBe("onFocus");
-    expect((<QuestionRichTextModel>restored.getQuestionByName("selection")).richTextToolbarMode).toBe("onSelection");
+    expect((<QuestionRichTextModel>restored.getQuestionByName("rich")).toolbarVisibility).toBe("always");
+    expect((<QuestionRichTextModel>restored.getQuestionByName("hidden")).toolbarVisibility).toBe("never");
+    expect((<QuestionRichTextModel>restored.getQuestionByName("focus")).toolbarVisibility).toBe("onFocus");
+    expect((<QuestionRichTextModel>restored.getQuestionByName("selection")).toolbarVisibility).toBe("onTextSelection");
 
-    const prop = Serializer.findProperty("richtext", "richTextToolbarMode");
-    expect(prop.choices.map((choice: any) => choice.value !== undefined ? choice.value : choice)).toEqual(["none", "onFocus", "onSelection", "static"]);
+    const prop = Serializer.findProperty("richtext", "toolbarVisibility");
+    expect(prop.choices.map((choice: any) => choice.value !== undefined ? choice.value : choice)).toEqual(["always", "onFocus", "onTextSelection", "never"]);
+    expect(Serializer.findProperty("richtext", "richTextToolbarMode")).toBeFalsy();
     expect(Serializer.findProperty("comment", "allowRichText")).toBeFalsy();
-    expect(Serializer.findProperty("comment", "richTextToolbarMode")).toBeFalsy();
+    expect(Serializer.findProperty("comment", "toolbarVisibility")).toBeFalsy();
   });
 
   test("class names come from the question and the grip resizes vertically", () => {

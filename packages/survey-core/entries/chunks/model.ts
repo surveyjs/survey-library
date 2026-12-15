@@ -227,7 +227,7 @@ export { QuestionTagboxModel } from "../../src/question_tagbox";
 export { QuestionRankingModel } from "../../src/question_ranking";
 export { QuestionCommentModel } from "../../src/question_comment";
 export { QuestionRichTextModel } from "../../src/question_richtext";
-export type { RichTextToolbarMode } from "../../src/question_richtext";
+export type { RichTextToolbarVisibility } from "../../src/question_richtext";
 // Value exports on purpose: the module registers the richtext renderer and toolbar icons.
 export { RichText, RichTextEditorModel, setRichTextStrings } from "../../src/rich-text/index";
 export type {

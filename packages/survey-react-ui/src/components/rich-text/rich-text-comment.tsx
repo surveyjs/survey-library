@@ -105,9 +105,9 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
 
   private toolbarModifierClass(): string {
     const css = this.question.cssClasses;
-    const mode = this.model && this.model.toolbarMode ? this.model.toolbarMode : "static";
-    if (mode === "none") return css.toolbarNone;
-    if (mode === "onSelection") return css.toolbarOnSelection;
+    const mode = this.model && this.model.toolbarVisibility ? this.model.toolbarVisibility : "always";
+    if (mode === "never") return css.toolbarNone;
+    if (mode === "onTextSelection") return css.toolbarOnSelection;
     if (mode === "onFocus") return css.toolbarOnFocus;
     return css.toolbarStatic;
   }
@@ -180,9 +180,9 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
         </div>
       );
     }
-    const toolbarMode = this.model.toolbarMode || "static";
-    const openClass = toolbarMode === "onSelection" && this.model.toolbarOpen ? css.toolbarOpen : "";
-    const staticToolbar = toolbarMode === "static";
+    const toolbarVisibility = this.model.toolbarVisibility || "always";
+    const openClass = toolbarVisibility === "onTextSelection" && this.model.toolbarOpen ? css.toolbarOpen : "";
+    const staticToolbar = toolbarVisibility === "always";
     return (
       <div className={this.classes(question.getRootClass(), css.editor, this.toolbarModifierClass(), openClass)}>
         <div

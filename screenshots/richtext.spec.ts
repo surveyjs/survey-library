@@ -53,13 +53,13 @@ frameworks.forEach(framework => {
       await resetFocusToBody(page);
       await compareScreenshot(page, question, "richtext-inline.png");
 
-      await open(page, framework, { richTextToolbarMode: "none" });
+      await open(page, framework, { toolbarVisibility: "never" });
       await page.locator(area).click();
       await compareScreenshot(page, question, "richtext-none.png", hideCaret);
     });
 
     test("Selection toolbar and the link dialog", async ({ page }) => {
-      await open(page, framework, { richTextToolbarMode: "onSelection" });
+      await open(page, framework, { toolbarVisibility: "onTextSelection" });
       await setValue(page, "Select this text");
       await selectText(page.locator(area), "this", "this");
       await compareScreenshot(page, ".sd-body", "richtext-onselection.png", hideCaret);

@@ -120,13 +120,13 @@ const view = computed(() => {
   const tick = stateTick.value;
   const model = editor.value;
   const classes = props.question.cssClasses;
-  const mode = model && model.toolbarMode ? model.toolbarMode : "static";
+  const mode = model && model.toolbarVisibility ? model.toolbarVisibility : "always";
   const editing = !!model && !!model.isEditing;
   const html = model ? model.displayHtml : "";
   const area = model ? model.areaStyle : undefined;
   let modifier = classes.toolbarStatic;
-  if (mode === "none") modifier = classes.toolbarNone;
-  else if (mode === "onSelection") modifier = classes.toolbarOnSelection;
+  if (mode === "never") modifier = classes.toolbarNone;
+  else if (mode === "onTextSelection") modifier = classes.toolbarOnSelection;
   else if (mode === "onFocus") modifier = classes.toolbarOnFocus;
   return {
     tick,
@@ -137,9 +137,9 @@ const view = computed(() => {
     displayHtml: html,
     displayStyle: area ? { minHeight: area.minHeight, height: area.height, overflow: area.overflow } : undefined,
     displayPlaceholder: !html && model && model.placeholder ? model.placeholder : undefined,
-    staticToolbar: mode === "static",
+    staticToolbar: mode === "always",
     modifier,
-    openClass: mode === "onSelection" && model && model.toolbarOpen ? classes.toolbarOpen : ""
+    openClass: mode === "onTextSelection" && model && model.toolbarOpen ? classes.toolbarOpen : ""
   };
 });
 

@@ -60,11 +60,11 @@ afterEach(() => {
 describe("rich text editor model", () => {
   test("importing the plugin registers the richtext question and its renderer", () => {
     expect(Serializer.findProperty("comment", "allowRichText")).toBeFalsy();
-    expect(Serializer.findProperty("comment", "richTextToolbarMode")).toBeFalsy();
+    expect(Serializer.findProperty("comment", "toolbarVisibility")).toBeFalsy();
     const question = new QuestionRichTextModel("c");
     expect(question.getType()).toBe("richtext");
     expect(question.getComponentName()).toBe("sv-rich-text");
-    expect(question.richTextToolbarMode).toBe("static");
+    expect(question.toolbarVisibility).toBe("always");
   });
 
   test("toggle state is all, none, or mixed from the selection", () => {
@@ -81,7 +81,7 @@ describe("rich text editor model", () => {
 
   test("formatting a selection keeps that selection", () => {
     const question = new QuestionRichTextModel("c");
-    question.richTextToolbarMode = "onSelection";
+    question.toolbarVisibility = "onTextSelection";
     const { element, model } = mount(question);
     element.innerHTML = "Please read the terms";
     selectText(element, model, "read", "read");
@@ -412,7 +412,7 @@ describe("rich text editor model", () => {
     element.innerHTML = "keep";
     const handle = RichText.attachEditor(element, { mode: "inline" });
     expect(handle.toolbar.actions.length).toBeGreaterThan(0);
-    expect(new RichTextEditorModel(undefined, { mode: "inline", contentAgnostic: true }).toolbarMode).toBe("onSelection");
+    expect(new RichTextEditorModel(undefined, { mode: "inline", contentAgnostic: true }).toolbarVisibility).toBe("onTextSelection");
     element.dispatchEvent(new Event("input"));
     element.dispatchEvent(new FocusEvent("blur"));
     expect(element.innerHTML).toBe("keep");
@@ -529,16 +529,16 @@ describe("rich text editor model", () => {
     expect(question.value).toBe("<p>one</p><p>two</p>");
   });
 
-  test("a matrix cell defaults to onSelection; an explicit mode is kept", () => {
+  test("a matrix cell defaults to onTextSelection; an explicit mode is kept", () => {
     const survey = new SurveyModel({
       elements: [{
         type: "matrixdropdown",
         name: "m",
         columns: [
           { name: "notes", cellType: "richtext" },
-          { name: "fixed", cellType: "richtext", richTextToolbarMode: "static" },
-          { name: "focus", cellType: "richtext", richTextToolbarMode: "onFocus" },
-          { name: "hidden", cellType: "richtext", richTextToolbarMode: "none" }
+          { name: "fixed", cellType: "richtext", toolbarVisibility: "always" },
+          { name: "focus", cellType: "richtext", toolbarVisibility: "onFocus" },
+          { name: "hidden", cellType: "richtext", toolbarVisibility: "never" }
         ],
         rows: ["Row 1"]
       }]
@@ -550,26 +550,26 @@ describe("rich text editor model", () => {
     };
     const notes = cell("notes");
     expect(notes.inMatrixMode).toBe(true);
-    expect(notes.richTextToolbarMode).toBe("onSelection");
-    expect(new RichTextEditorModel(notes).toolbarMode).toBe("onSelection");
-    expect(cell("fixed").richTextToolbarMode).toBe("static");
-    expect(new RichTextEditorModel(cell("fixed")).toolbarMode).toBe("static");
-    expect(cell("focus").richTextToolbarMode).toBe("onFocus");
-    expect(new RichTextEditorModel(cell("focus")).toolbarMode).toBe("onFocus");
-    expect(cell("hidden").richTextToolbarMode).toBe("none");
-    expect(new RichTextEditorModel(cell("hidden")).toolbarMode).toBe("none");
+    expect(notes.toolbarVisibility).toBe("onTextSelection");
+    expect(new RichTextEditorModel(notes).toolbarVisibility).toBe("onTextSelection");
+    expect(cell("fixed").toolbarVisibility).toBe("always");
+    expect(new RichTextEditorModel(cell("fixed")).toolbarVisibility).toBe("always");
+    expect(cell("focus").toolbarVisibility).toBe("onFocus");
+    expect(new RichTextEditorModel(cell("focus")).toolbarVisibility).toBe("onFocus");
+    expect(cell("hidden").toolbarVisibility).toBe("never");
+    expect(new RichTextEditorModel(cell("hidden")).toolbarVisibility).toBe("never");
 
     const columns = survey.toJSON().pages[0].elements[0].columns;
     const jsonOf = (name: string) => columns.filter((column: any) => column.name === name)[0];
-    expect(jsonOf("notes").richTextToolbarMode).toBeUndefined();
-    expect(jsonOf("fixed").richTextToolbarMode).toBe("static");
-    expect(jsonOf("focus").richTextToolbarMode).toBe("onFocus");
-    expect(jsonOf("hidden").richTextToolbarMode).toBe("none");
+    expect(jsonOf("notes").toolbarVisibility).toBeUndefined();
+    expect(jsonOf("fixed").toolbarVisibility).toBe("always");
+    expect(jsonOf("focus").toolbarVisibility).toBe("onFocus");
+    expect(jsonOf("hidden").toolbarVisibility).toBe("never");
   });
 
-  test("static is the default; none hides the toolbar and still runs shortcuts", () => {
+  test("always is the default; never hides the toolbar and still runs shortcuts", () => {
     const question = new QuestionRichTextModel("c");
-    expect(question.richTextToolbarMode).toBe("static");
+    expect(question.toolbarVisibility).toBe("always");
     const calls: string[] = [];
     const element = document.createElement("div");
     document.body.appendChild(element);
@@ -577,11 +577,11 @@ describe("rich text editor model", () => {
       commands: { exec: (command: string) => { calls.push(command); } }
     });
     model.attach(element);
-    expect(model.toolbarMode).toBe("static");
+    expect(model.toolbarVisibility).toBe("always");
     expect(model.hasToolbar).toBe(true);
     expect(model.toolbarOpen).toBe(false);
-    question.richTextToolbarMode = "none";
-    expect(model.toolbarMode).toBe("none");
+    question.toolbarVisibility = "never";
+    expect(model.toolbarVisibility).toBe("never");
     expect(model.hasToolbar).toBe(false);
     element.innerHTML = "ab";
     selectText(element, model, "ab", "ab");
@@ -593,7 +593,7 @@ describe("rich text editor model", () => {
 
   test("the toolbar uses x-small actions and 16px icons", () => {
     const floating = new QuestionRichTextModel("floating");
-    floating.richTextToolbarMode = "onFocus";
+    floating.toolbarVisibility = "onFocus";
     const floatingModel = new RichTextEditorModel(floating);
     const floatingBold = floatingModel.toolbar.actions.filter(action => action.id === "rich-text-bold")[0];
     expect(floatingBold.iconSize).toBe(16);
@@ -607,20 +607,20 @@ describe("rich text editor model", () => {
     const model = new RichTextEditorModel(question);
     model.attach(element);
     const bold = model.toolbar.actions.filter(action => action.id === "rich-text-bold")[0];
-    expect(model.toolbarMode).toBe("static");
+    expect(model.toolbarVisibility).toBe("always");
     expect(bold.iconSize).toBe(16);
     expect(bold.iconName).toBe("icon-rich-text-bold-16x16");
     expect(bold.getActionBarItemCss().split(" ")).toContain("sd-action--x-small");
     expect(model.toolbar.sizeMode).toBe("small");
 
-    question.richTextToolbarMode = "onFocus";
+    question.toolbarVisibility = "onFocus";
     expect(bold.iconSize).toBe(16);
     expect(bold.iconName).toBe("icon-rich-text-bold-16x16");
     expect(bold.getActionBarItemCss().split(" ")).toContain("sd-action--x-small");
     model.detach();
   });
 
-  test("onSelection opens the toolbar for a selection and keeps it for the toolbar and the link dialog", () => {
+  test("onTextSelection opens the toolbar for a selection and keeps it for the toolbar and the link dialog", () => {
     const previous = settings.showDialog;
     let dialog: any;
     settings.showDialog = ((options: any): any => {
@@ -628,7 +628,7 @@ describe("rich text editor model", () => {
       return undefined;
     }) as any;
     const question = new QuestionRichTextModel("c");
-    question.richTextToolbarMode = "onSelection";
+    question.toolbarVisibility = "onTextSelection";
     const box = document.createElement("div");
     box.className = "sd-rich-text sd-rich-text--toolbar-on-selection";
     const element = document.createElement("div");
@@ -640,7 +640,7 @@ describe("rich text editor model", () => {
     try {
       model.attach(element);
       element.innerHTML = "abcdef";
-      expect(model.toolbarMode).toBe("onSelection");
+      expect(model.toolbarVisibility).toBe("onTextSelection");
       expect(model.toolbarOpen).toBe(false);
 
       selectText(element, model, "abc", "abc");

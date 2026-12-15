@@ -348,7 +348,7 @@ frameworks.forEach((framework) => {
       expect(boldBox.y).toBeGreaterThan(editorBox.y);
 
       await initSurvey(page, framework, {
-        elements: [{ type: "richtext", name: "q", richTextToolbarMode: "none" }]
+        elements: [{ type: "richtext", name: "q", toolbarVisibility: "never" }]
       });
       await expect(tool(page, "Bold")).toHaveCount(0);
       const plain = page.locator(area);
@@ -360,14 +360,14 @@ frameworks.forEach((framework) => {
       expect(await questionValue(page)).toBe("<strong>ab</strong>");
 
       await initSurvey(page, framework, {
-        elements: [{ type: "richtext", name: "q", richTextToolbarMode: "onFocus" }]
+        elements: [{ type: "richtext", name: "q", toolbarVisibility: "onFocus" }]
       });
       await expect(page.locator(".sd-rich-text__toolbar")).toBeHidden();
       await page.locator(area).click();
       await expect(page.locator(".sd-rich-text__toolbar")).toBeVisible();
 
       await initSurvey(page, framework, {
-        elements: [{ type: "richtext", name: "q", richTextToolbarMode: "onSelection" }]
+        elements: [{ type: "richtext", name: "q", toolbarVisibility: "onTextSelection" }]
       });
       await setEditorHtml(page, "select me");
       const floating = page.locator(".sd-rich-text__toolbar");

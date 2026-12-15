@@ -6,16 +6,16 @@ import { Serializer } from "./jsonobject";
 import { matrixDropdownColumnTypes } from "./question_matrixdropdowncolumn";
 import { richTextCss } from "./rich-text/defaultCss";
 
-export type RichTextToolbarMode = "none" | "onFocus" | "onSelection" | "static";
+export type RichTextToolbarVisibility = "always" | "onFocus" | "onTextSelection" | "never";
 
 // A comment that edits and stores HTML. Registered with the rest of survey-core.
 export class QuestionRichTextModel extends QuestionCommentModel {
-  // "none": no toolbar, formatting via keyboard shortcuts only.
+  // "always": always visible, in the editor footer. This is the default.
   // "onFocus": floating toolbar shown while the editor has focus.
-  // "onSelection": floating toolbar shown only while text is selected.
-  // "static": always visible, in the editor footer. This is the default.
-  // A matrix cell defaults to "onSelection": the footer toolbar does not fit the row.
-  @property() richTextToolbarMode: RichTextToolbarMode;
+  // "onTextSelection": floating toolbar shown only while text is selected.
+  // "never": no toolbar, formatting via keyboard shortcuts only.
+  // A matrix cell defaults to "onTextSelection": the footer toolbar does not fit the row.
+  @property() toolbarVisibility: RichTextToolbarVisibility;
 
   public getType(): string {
     return "richtext";
@@ -46,14 +46,14 @@ export class QuestionRichTextModel extends QuestionCommentModel {
 }
 
 // The column and its template question carry the cell default, so a matrix cell and the JSON
-// of its column agree. A question in a matrix detail panel is not a cell and keeps "static".
-function defaultRichTextToolbarMode(obj: any): RichTextToolbarMode {
-  if (!obj) return "static";
+// of its column agree. A question in a matrix detail panel is not a cell and keeps "always".
+function defaultToolbarVisibility(obj: any): RichTextToolbarVisibility {
+  if (!obj) return "always";
   // The template exists before its column is attached to the matrix. isEditableTemplateElement
-  // marks it then, so an explicit "static" is stored instead of matching a "static" default.
-  if (obj.inMatrixMode || obj.isEditableTemplateElement) return "onSelection";
-  if (isMatrixDropdownQuestion(obj.colOwner)) return "onSelection";
-  return "static";
+  // marks it then, so an explicit "always" is stored instead of matching an "always" default.
+  if (obj.inMatrixMode || obj.isEditableTemplateElement) return "onTextSelection";
+  if (isMatrixDropdownQuestion(obj.colOwner)) return "onTextSelection";
+  return "always";
 }
 function isMatrixDropdownQuestion(question: any): boolean {
   return !!question && typeof question.getType === "function" && Serializer.isDescendantOf(question.getType(), "matrixdropdownbase");
@@ -62,10 +62,10 @@ function isMatrixDropdownQuestion(question: any): boolean {
 Serializer.addClass(
   "richtext",
   [{
-    name: "richTextToolbarMode",
-    default: "static",
-    defaultFunc: defaultRichTextToolbarMode,
-    choices: ["none", "onFocus", "onSelection", "static"]
+    name: "toolbarVisibility",
+    default: "always",
+    defaultFunc: defaultToolbarVisibility,
+    choices: ["always", "onFocus", "onTextSelection", "never"]
   }],
   function () {
     return new QuestionRichTextModel("");

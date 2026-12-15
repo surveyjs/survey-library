@@ -1,10 +1,10 @@
-import { property } from "../../decorators";
-import { QuestionCommentModel } from "../../question_comment";
-import { QuestionFactory } from "../../questionfactory";
-import { RendererFactory } from "../../rendererFactory";
-import { Serializer } from "../../jsonobject";
-import { matrixDropdownColumnTypes } from "../../question_matrixdropdowncolumn";
-import { richTextCss } from "./defaultCss";
+import { property } from "./decorators";
+import { QuestionCommentModel } from "./question_comment";
+import { QuestionFactory } from "./questionfactory";
+import { RendererFactory } from "./rendererFactory";
+import { Serializer } from "./jsonobject";
+import { matrixDropdownColumnTypes } from "./question_matrixdropdowncolumn";
+import { richTextCss } from "./rich-text/defaultCss";
 
 export type RichTextToolbarMode = "none" | "onFocus" | "onSelection" | "static";
 

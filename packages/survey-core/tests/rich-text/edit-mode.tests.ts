@@ -4,8 +4,8 @@ import { QuestionTextModel } from "../../src/question_text";
 import { SurveyModel } from "../../src/survey";
 import { PageModel } from "../../src/page";
 import { Serializer } from "../../src/jsonobject";
-import { RichText } from "../../src/plugins/rich-text/index";
-import { getCommentEditMode } from "../../src/plugins/rich-text/edit-mode";
+import { RichText } from "../../src/rich-text/index";
+import { getCommentEditMode } from "../../src/rich-text/edit-mode";
 import { LocalizableString } from "../../src/localizablestring";
 
 describe("getStringEditMode", () => {

@@ -1,4 +1,4 @@
-import type { TextMarkdownEvent } from "../../survey-events-api";
+import type { TextMarkdownEvent } from "../survey-events-api";
 import { sanitizeHtml } from "./sanitizer";
 
 // Canonical tags compare equal to the input, but plain text would show those tags.

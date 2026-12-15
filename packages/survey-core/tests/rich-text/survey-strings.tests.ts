@@ -5,7 +5,7 @@ import { PanelModel } from "../../src/panel";
 import { Serializer } from "../../src/jsonobject";
 import { QuestionTextModel } from "../../src/question_text";
 import { SurveyModel } from "../../src/survey";
-import { RichText } from "../../src/plugins/rich-text/index";
+import { RichText } from "../../src/rich-text/index";
 
 const stringsJson = {
   title: "Rich text <strong>demo</strong>",

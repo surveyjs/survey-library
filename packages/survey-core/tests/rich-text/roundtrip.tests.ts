@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { sanitizeHtml } from "../../src/plugins/rich-text/sanitizer";
-import { renderRuns, RichRun } from "../../src/plugins/rich-text/runs";
+import { sanitizeHtml } from "../../src/rich-text/sanitizer";
+import { renderRuns, RichRun } from "../../src/rich-text/runs";
 
 const corpus = [
   "<b>a</b>",

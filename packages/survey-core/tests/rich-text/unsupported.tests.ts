@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Question } from "../../src/question";
 import { SurveyModel } from "../../src/survey";
-import { RichText } from "../../src/plugins/rich-text/index";
+import { RichText } from "../../src/rich-text/index";
 
 const stored = "<p style=\"color:red\">Red</p><table><tr><td>cell</td></tr></table>";
 

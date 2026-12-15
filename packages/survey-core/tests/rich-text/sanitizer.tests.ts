@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getDisallowedHtml, sanitizeHtml } from "../../src/plugins/rich-text/sanitizer";
+import { getDisallowedHtml, sanitizeHtml } from "../../src/rich-text/sanitizer";
 
 describe("canonical HTML examples", () => {
   test.each([

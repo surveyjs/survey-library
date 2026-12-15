@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { sanitizeHtml } from "../../src/plugins/rich-text/sanitizer";
+import { sanitizeHtml } from "../../src/rich-text/sanitizer";
 
 describe("run normalization", () => {
   test("renames duplicated and nested tags and unwraps a styled span", () => {

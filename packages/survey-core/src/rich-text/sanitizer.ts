@@ -1,4 +1,4 @@
-import { DomWindowHelper } from "../../global_variables_utils";
+import { DomWindowHelper } from "../global_variables_utils";
 import { Marks, Piece, copyMarks, emptyMarks, serializePieces } from "./runs";
 
 export interface SanitizeOptions {

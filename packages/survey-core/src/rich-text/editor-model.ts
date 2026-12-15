@@ -1,11 +1,11 @@
-import type { ActionContainer } from "../../actions/container";
-import { DomDocumentHelper, DomWindowHelper } from "../../global_variables_utils";
-import { settings } from "../../settings";
-import { SurveyModel } from "../../survey";
+import type { ActionContainer } from "../actions/container";
+import { DomDocumentHelper, DomWindowHelper } from "../global_variables_utils";
+import { settings } from "../settings";
+import { SurveyModel } from "../survey";
 import { richTextCss } from "./defaultCss";
-import { QuestionRichTextModel } from "./question";
-import type { IDialogOptions } from "../../popup";
-import DefaultLightPanelless from "../../themes/default-light-panelless";
+import { QuestionRichTextModel } from "../question_richtext";
+import type { IDialogOptions } from "../popup";
+import DefaultLightPanelless from "../themes/default-light-panelless";
 import { getRichTextString } from "./rich-text-strings";
 import { escapeHref, escapeText } from "./runs";
 import { getDisallowedHtml, hrefScheme, sanitizeHtml, schemeAllowed } from "./sanitizer";

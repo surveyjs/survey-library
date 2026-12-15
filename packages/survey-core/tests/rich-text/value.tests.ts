@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getDisallowedHtml, sanitizeHtml } from "../../src/plugins/rich-text/sanitizer";
+import { getDisallowedHtml, sanitizeHtml } from "../../src/rich-text/sanitizer";
 
 describe("values written by other code", () => {
   test("plain text with an ampersand, a less-than and a line feed renders as typed", () => {

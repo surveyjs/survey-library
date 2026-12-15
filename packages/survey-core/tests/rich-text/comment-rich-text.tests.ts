@@ -6,8 +6,8 @@ import { RendererFactory } from "../../src/rendererFactory";
 import { Serializer } from "../../src/jsonobject";
 import { settings } from "../../src/settings";
 import { SurveyModel } from "../../src/survey";
-import { QuestionRichTextModel } from "../../src/plugins/rich-text/question";
-import "../../src/plugins/rich-text/index";
+import { QuestionRichTextModel } from "../../src/question_richtext";
+import "../../src/rich-text/index";
 
 const RICH_RENDERER = "sv-rich-text";
 const VIEW_RENDERER = "sv-comment-view";

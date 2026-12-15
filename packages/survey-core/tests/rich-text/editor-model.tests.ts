@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { Serializer } from "../../src/jsonobject";
 import { SurveyModel } from "../../src/survey";
 import { settings } from "../../src/settings";
-import { RichTextEditorModel } from "../../src/plugins/rich-text/editor-model";
-import { RichText } from "../../src/plugins/rich-text/api";
-import { QuestionRichTextModel } from "../../src/plugins/rich-text/question";
-import "../../src/plugins/rich-text/index";
+import { RichTextEditorModel } from "../../src/rich-text/editor-model";
+import { RichText } from "../../src/rich-text/api";
+import { QuestionRichTextModel } from "../../src/question_richtext";
+import "../../src/rich-text/index";
 
 function mount(question: QuestionRichTextModel, mode?: "inline" | "block"): { element: HTMLDivElement, model: RichTextEditorModel } {
   const element = document.createElement("div");

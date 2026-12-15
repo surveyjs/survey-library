@@ -4,7 +4,9 @@ import { describe, test, expect } from "vitest";
 import * as core from "survey-core";
 import * as ai from "survey-core/ai";
 import * as adapters from "survey-core/ai-adapters";
-import { fromAnthropicResponse, fromOpenAIChatResponse, toAnthropicRequest, toOpenAIChatRequest } from "survey-core/ai-adapters";
+import {
+  fromAnthropicResponse, fromOpenAIChatResponse, fromOpenAIResponsesResponse, toAnthropicRequest, toOpenAIChatRequest, toOpenAIResponsesRequest,
+} from "survey-core/ai-adapters";
 import { AILocalStepClient, AIPromptEventBase, mergeAIPrompts } from "survey-core/ai";
 import type { AIPrompt, AIPromptEvent, AIStreamEvent } from "survey-core/ai";
 import { stepRequest, testBundle } from "./ai-test-bundle";
@@ -50,7 +52,8 @@ async function stepThrough(answer: (prompt: AIPrompt) => any): Promise<Array<AIS
 
 describe("survey-core/ai-adapters, the entry", () => {
   test("exports the adapters; survey-core and survey-core/ai do not", () => {
-    expect(functionsOf(adapters), "#1").toEqual(["fromAnthropicResponse", "fromOpenAIChatResponse", "toAnthropicRequest", "toOpenAIChatRequest"]);
+    expect(functionsOf(adapters), "#1").toEqual(["fromAnthropicResponse", "fromOpenAIChatResponse", "fromOpenAIResponsesResponse",
+      "toAnthropicRequest", "toOpenAIChatRequest", "toOpenAIResponsesRequest"]);
     expect(functionsOf(adapters).filter(name => !!(<any>core)[name] || !!(<any>ai)[name]), "#2").toEqual([]);
   });
 });
@@ -175,5 +178,50 @@ describe("OpenAI Chat Completions", () => {
     });
     expect(sent[0].messages[0].role, "#system first").toBe("system");
     expect(events.filter(e => e.type === "tool_call"), "#call").toEqual([{ type: "tool_call", call: { id: "call_1", name: "set_value", args: { value: "{a} = 1" } } }]);
+  });
+});
+
+describe("OpenAI Responses", () => {
+  test("the request: instructions, input items (function_call with call_id only), tools with strict false, tool_choice required", () => {
+    expect(toOpenAIResponsesRequest(history())).toEqual({
+      instructions: "SYS",
+      input: [
+        { role: "user", content: "U1" },
+        { type: "function_call", call_id: "c1", name: "get_outline", arguments: "{}" },
+        { type: "function_call", call_id: "c2", name: "load_instructions", arguments: "{\"name\":\"more\"}" },
+        { type: "function_call_output", call_id: "c1", output: "R1" },
+        { type: "function_call_output", call_id: "c2", output: "R2" },
+        { role: "user", content: "RETRY" },
+        { type: "function_call", call_id: "c3", name: "reply", arguments: "{}" },
+        { type: "function_call_output", call_id: "c3", output: "STUB" },
+        { role: "user", content: "U2" },
+      ],
+      tools: [
+        { type: "function", name: "get_outline", description: "Outline.", parameters: { type: "object", properties: {} }, strict: false },
+        { type: "function", name: "reply", description: "Shows text.", parameters: { type: "object", properties: { text: { type: "string" } } }, strict: false },
+      ],
+      tool_choice: "required",
+    });
+  });
+  test("the prompt is not changed", () => {
+    const prompt = history();
+    const before = JSON.stringify(prompt);
+    toOpenAIResponsesRequest(prompt);
+    expect(JSON.stringify(prompt)).toBe(before);
+  });
+  test("the answers (fixtures/adapters/openai-responses.responses.json)", () => {
+    const cases = responses("openai-responses");
+    expect(Object.keys(cases).length, "#cases").toBe(10);
+    Object.keys(cases).forEach(name => expect(fromOpenAIResponsesResponse(cases[name].raw), name).toEqual(cases[name].answer));
+  });
+  test("through a local step: a text answer is asked once more, then LLM_INVALID_OUTPUT", async () => {
+    let asked = 0;
+    const events = await stepThrough(prompt => {
+      asked++;
+      expect(toOpenAIResponsesRequest(prompt).instructions.length > 0).toBe(true);
+      return fromOpenAIResponsesResponse({ status: "completed", error: null, output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Sure." }] }] });
+    });
+    expect(asked, "#asked").toBe(2);
+    expect(events.filter(e => e.type === "error"), "#error").toEqual([{ type: "error", error: { code: "LLM_INVALID_OUTPUT", message: "The model produced no valid tool call." } }]);
   });
 });

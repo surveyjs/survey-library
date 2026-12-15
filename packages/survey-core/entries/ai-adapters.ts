@@ -7,6 +7,8 @@ export { toAnthropicRequest, fromAnthropicResponse } from "../src/plugins/ai/ada
 export type { AIAnthropicRequest } from "../src/plugins/ai/adapters/anthropic";
 export { toOpenAIChatRequest, fromOpenAIChatResponse } from "../src/plugins/ai/adapters/openai-chat";
 export type { AIOpenAIChatRequest } from "../src/plugins/ai/adapters/openai-chat";
+export { toOpenAIResponsesRequest, fromOpenAIResponsesResponse } from "../src/plugins/ai/adapters/openai-responses";
+export type { AIOpenAIResponsesRequest } from "../src/plugins/ai/adapters/openai-responses";
 export type { AIAdapterAnswer } from "../src/plugins/ai/adapters/adapter-answer";
 
 import { checkLibraryVersion } from "survey-core";

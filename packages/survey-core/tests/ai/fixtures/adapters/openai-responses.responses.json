@@ -1,0 +1,44 @@
+{
+  "function calls beside a reasoning item": {
+    "raw": { "id": "resp_1", "object": "response", "status": "completed", "error": null, "incomplete_details": null, "model": "gpt-5.4-mini",
+      "output": [
+        { "type": "reasoning", "id": "rs_1", "summary": [] },
+        { "type": "function_call", "id": "fc_1", "call_id": "call_1", "name": "get_outline", "arguments": "{}", "status": "completed" },
+        { "type": "function_call", "id": "fc_2", "call_id": "call_2", "name": "reply", "arguments": "{\"text\":\"Done\"}", "status": "completed" } ],
+      "usage": { "input_tokens": 900, "output_tokens": 60, "total_tokens": 960 } },
+    "answer": { "toolCalls": [ { "id": "call_1", "name": "get_outline", "args": {} }, { "id": "call_2", "name": "reply", "args": { "text": "Done" } } ],
+      "usage": { "inputTokens": 900, "outputTokens": 60 } }
+  },
+  "blank arguments": {
+    "raw": { "status": "completed", "error": null, "output": [ { "type": "function_call", "id": "fc_3", "call_id": "call_3", "name": "get_outline", "arguments": "" } ] },
+    "answer": { "toolCalls": [ { "id": "call_3", "name": "get_outline", "args": {} } ] }
+  },
+  "a message with text only": {
+    "raw": { "status": "completed", "error": null, "output": [ { "type": "message", "role": "assistant", "content": [ { "type": "output_text", "text": "Sure.", "annotations": [] } ] } ],
+      "usage": { "input_tokens": 10, "output_tokens": 2 } },
+    "answer": { "toolCalls": [], "usage": { "inputTokens": 10, "outputTokens": 2 } }
+  },
+  "a refusal": {
+    "raw": { "status": "completed", "error": null, "output": [ { "type": "message", "role": "assistant", "content": [ { "type": "refusal", "refusal": "I can't help with that." } ] } ] },
+    "answer": { "error": "The model declined the request: I can't help with that." }
+  },
+  "cut off by max_output_tokens": {
+    "raw": { "status": "incomplete", "error": null, "incomplete_details": { "reason": "max_output_tokens" },
+      "output": [ { "type": "function_call", "id": "fc_4", "call_id": "call_4", "name": "reply", "arguments": "{\"te" } ] },
+    "answer": { "error": "The model's answer was cut off by its token limit." }
+  },
+  "stopped by the content filter": {
+    "raw": { "status": "incomplete", "error": null, "incomplete_details": { "reason": "content_filter" }, "output": [] },
+    "answer": { "error": "The model's answer was stopped by its content filter." }
+  },
+  "failed": {
+    "raw": { "status": "failed", "error": { "code": "server_error", "message": "The model failed to respond." }, "output": [] },
+    "answer": { "error": "The model failed to respond." }
+  },
+  "an error body": {
+    "raw": { "error": { "message": "Rate limit reached.", "type": "requests", "param": null, "code": "rate_limit_exceeded" } },
+    "answer": { "error": "Rate limit reached." }
+  },
+  "an empty object": { "raw": {}, "answer": { "toolCalls": [] } },
+  "not an object": { "raw": "<html>Bad gateway</html>", "answer": { "error": "The model API gave no answer." } }
+}

@@ -31,7 +31,7 @@ export var portugueseBrSurveyStrings = {
   sortOldestFirstText: "Mais antigos primeiro",
   // "Sorted by {0}"
   sortOrderText: "Ordenado por {0}",
-  // "{0} ({1})"
+  // [Auto-translated] "{0} ({1})"
   sortOrderLevelText: "{0} ({1})",
   // "{0}, then by {1}"
   sortOrderNextText: "{0}, depois por {1}",
@@ -163,7 +163,7 @@ export var portugueseBrSurveyStrings = {
   urlGetChoicesError: "A requisição não retornou dados ou o 'caminho' da requisição não está correto",
   // "The file size should not exceed {0}."
   exceedMaxSize: "O tamanho do arquivo não deve exceder {0}.",
-  // "Bytes, KB, MB, GB, TB"
+  // [Auto-translated] "Bytes, KB, MB, GB, TB"
   fileSizeUnits: "Bytes, KB, MB, GB, TB",
   // "The maximum number of files you can upload is {0}."
   exceedMaxFiles: "O número máximo de arquivos que você pode enviar é {0}.",
@@ -199,7 +199,7 @@ export var portugueseBrSurveyStrings = {
   noRowsText: "Não há linhas.",
   // "Row {rowIndex}"
   rowIndexTemplateTitle: "Linha {rowIndex}",
-  // "{rowTitle}"
+  // [Auto-translated] "{rowTitle}"
   rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Adicionar novo",
@@ -209,7 +209,7 @@ export var portugueseBrSurveyStrings = {
   showDetails: "Mostrar detalhes",
   // "Hide Details"
   hideDetails: "Ocultar detalhes",
-  // "item"
+  // [Auto-translated] "item"
   choices_Item: "item",
   // "Choice option"
   choices_Choice: "Opção de escolha",
@@ -227,7 +227,7 @@ export var portugueseBrSurveyStrings = {
   savingDataSuccess: "Os resultados foram salvos com sucesso!",
   // "Try again"
   saveAgainButton: "Tentar novamente",
-  // "min"
+  // [Auto-translated] "min"
   timerMin: "min",
   // "sec"
   timerSec: "seg",
@@ -295,13 +295,13 @@ export var portugueseBrSurveyStrings = {
   tabTitlePlaceholder: "Novo painel",
   // "More"
   more: "Mais",
-  // "OK"
+  // [Auto-translated] "OK"
   tagboxDoneButtonCaption: "OK",
   // "All choices are selected for ranking"
   selectToRankEmptyRankedAreaText: "Todas as opções foram selecionadas para classificação",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Arraste as opções aqui para classificá-las",
-  // "OK"
+  // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
   cancel: "Cancelar",

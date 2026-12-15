@@ -119,8 +119,8 @@ describe("container events: the survey events of one inner value change", () => 
   const respondent: { [name in ContainerName]?: Array<string> } = Object.assign({
     survey: ["onValueChanging:t", "onValueChanged:t"],
     dynamicPanel: dpPair("t"),
-    // The composite raises onValueChanging once more after onValueChanged, with the new value as the old one.
-    composite: ["onValueChanging:cq", "onValueChanged:cq", "onValueChanging:cq"]
+    // The composite writes once per change, as the survey does.
+    composite: ["onValueChanging:cq", "onValueChanged:cq"]
   }, forMatrices(matrixPair("t")));
   allNames.forEach(name => {
     test(titles[name] + ": the events of a value the respondent types", () => {
@@ -207,7 +207,7 @@ describe("container events: the survey events of one inner value change", () => 
   const triggerOwned: { [name in ContainerName]?: Array<string> } = Object.assign({
     survey: withGo(["onValueChanging:t", "onValueChanged:t"]),
     dynamicPanel: withGo(dpPair("t")),
-    composite: withGo(["onValueChanging:cq", "onValueChanged:cq", "onValueChanging:cq"])
+    composite: withGo(["onValueChanging:cq", "onValueChanged:cq"])
   }, forMatrices(withGo(matrixPair("t"))));
   allNames.forEach(name => {
     test(titles[name] + ": the events of a setvalue trigger writing a key a question owns", () => {
@@ -254,7 +254,8 @@ describe("container events: the survey events of one inner value change", () => 
     // t's events come before src's onDynamicPanelValueChanged.
     dynamicPanel: ["onDynamicPanelValueChanging:src", "onValueChanging:pd", "onValueChanged:pd",
       "onDynamicPanelValueChanging:t", "onValueChanging:pd", "onValueChanged:pd", "onDynamicPanelValueChanged:t", "onDynamicPanelValueChanged:src"],
-    composite: ["onValueChanging:cq", "onValueChanged:cq", "onValueChanging:cq", "onValueChanging:cq", "onValueChanged:cq", "onValueChanging:cq"]
+    // t's events come after all of src's, as in a matrix.
+    composite: ["onValueChanging:cq", "onValueChanged:cq", "onValueChanging:cq", "onValueChanged:cq"]
   }, forMatrices(matrixPair("src").concat(matrixPair("t")))); // t's events come after all of src's.
   allNames.forEach(name => {
     test(titles[name] + ": the events of an inner setValueIf writing a value when the respondent types another", () => {
@@ -271,8 +272,7 @@ describe("container events: the survey events of one inner value change", () => 
   });
 
   /* A composite's inner question changes inside a Dynamic Panel record and inside a matrix cell. The record's events
-     name the composite; the Dynamic Panel raises no onDynamicPanelValueChanging, the matrix raises
-     onMatrixCellValueChanging once more after onMatrixCellValueChanged. */
+     name the composite; the Dynamic Panel raises no onDynamicPanelValueChanging. */
   const nested: Array<{ where: string, json: any, composite: (survey: SurveyModel) => Question, log: Array<string>, data: any }> = [
     { where: "a Dynamic Panel record",
       json: { type: "paneldynamic", name: "pd", panelCount: 1, templateElements: [{ type: "pinevents", name: "c" }] },
@@ -281,7 +281,7 @@ describe("container events: the survey events of one inner value change", () => 
     { where: "a matrix cell",
       json: { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c", cellType: "pinevents" }] },
       composite: survey => (<MatrixDropdownRowModelBase>(<QuestionMatrixDynamicModel>survey.getQuestionByName("m")).visibleRows[0]).getQuestionByColumnName("c"),
-      log: matrixPair("c").concat(["onMatrixCellValueChanging:c"]), data: { m: [{ c: { t: "x" } }] } }
+      log: matrixPair("c"), data: { m: [{ c: { t: "x" } }] } }
   ];
   nested.forEach(item => {
     test("the events of a composite's inner question the respondent changes inside " + item.where, () => {

@@ -27,8 +27,8 @@ import { ConsoleWarnings } from "./console-warnings";
 import { settings } from "./settings";
 import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
 import { ValidationContext } from "./question";
-import { Scope } from "./utils/scope";
-import { isEmptyDataValueRemoved } from "./data/data-compare";
+import { Scope, ValueScope } from "./utils/scope";
+import { isDataValueEqual, isEmptyDataValueRemoved } from "./data/data-compare";
 
 /**
  * An interface used to create custom question types.
@@ -1379,11 +1379,10 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
       this.setIsContentElement(this.contentPanel);
     }
     super.onSurveyLoad();
-    if (!!this.contentPanel) {
-      const val = this.getContentPanelValue();
-      if (!Helpers.isValueEmpty(val)) {
-        this.value = val;
-      }
+    // The content panel's defaults: a converter's value of an empty panel is not one.
+    const val = this.contentPanel?.getValue();
+    if (!Helpers.isValueEmpty(val)) {
+      this.value = this.getContentPanelValue(val);
     }
   }
   private setIsContentElement(panel: PanelModel) {
@@ -1422,35 +1421,33 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     }
   }
   getValue(name: string): any {
-    var val = this.value;
-    return !!val ? val[name] : null;
+    return this.value?.[name];
   }
   protected getQuestionByName(name: string): IQuestion {
     return !!this.contentPanel ? this.contentPanel.getQuestionByName(name) : undefined;
   }
-  // Created on first use: the base constructor calls onCreated, which can get here before this class's field initializers run.
-  private newValueSettingScopeValue: Scope;
-  private get newValueSettingScope(): Scope {
+  /* "push" while the value goes into the questions: their writes back are ignored. "write" while the composite writes:
+     the value is not pushed back, and an inner write (a clear a condition runs) is stored. Created on first use: the
+     base constructor calls onCreated, which can get here before this class's field initializers run. */
+  private newValueSettingScopeValue: ValueScope<string>;
+  private get newValueSettingScope(): ValueScope<string> {
     if (!this.newValueSettingScopeValue) {
-      this.newValueSettingScopeValue = new Scope();
+      this.newValueSettingScopeValue = new ValueScope<string>();
     }
     return this.newValueSettingScopeValue;
   }
   setValue(name: string, newValue: any, locNotification: any, allowNotifyValueChanged?: boolean): any {
-    if (this.newValueSettingScope.isActive) {
+    if (this.newValueSettingScope.value === "push") {
       this.setNewValueIntoQuestion(name, newValue);
       return;
     }
     if (this.isValueChanging(name, newValue)) return;
     const oldValue = this.getValueFromData();
-    this.newValueSettingScope.run(() => {
-      if (!this.isEditingSurveyElement && !!this.contentPanel) {
-        let index = 0;
-        const maxTimes = this.contentPanel.questions.length + 1;
-        while(index < maxTimes && this.updateValueCoreWithPanelValue()) index ++;
-      }
-      this.setNewValueIntoQuestion(name, newValue);
-      super.setValue(name, newValue, locNotification, allowNotifyValueChanged);
+    this.newValueSettingScope.run("push", () => this.setNewValueIntoQuestion(name, newValue));
+    // The composite holds the new value before the callbacks run; without data (a value onCreated sets) it only holds it.
+    this.newValueSettingScope.run("write", () => {
+      this.convertDataValue(name, newValue);
+      if (!!this.data) super.setValue(name, newValue, locNotification, allowNotifyValueChanged);
     });
     this.notifySurveyOnValueChanged(oldValue);
     this.runPanelTriggers(settings.expressionVariables.composite + "." + name, newValue);
@@ -1458,30 +1455,13 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
       this.runCondition(this.getFilteredProperties());
     }
   }
+  // One key of the stored value, through the converters; the push of the value gives the comment to every question on the name.
   setComment(name: string, newValue: string): any {
-    let val = this.getUnbindValue(this.value);
-    const commentName = Helpers.getCommentKey(name);
-    if (!val && !newValue || !!newValue && !!val && val[commentName] === newValue) return;
-    if (!!newValue) {
-      if (!val) { val = {}; }
-      val[commentName] = newValue;
-    } else {
-      delete val[commentName];
-    }
-    const q = <Question>this.getQuestionByName(name);
-    if (!!q && q.comment !== newValue) {
-      q.comment = newValue;
-    }
-    if (!this.newValueSettingScope.isActive) {
-      this.value = val;
-    }
+    if (this.newValueSettingScope.value === "push" || this.getComment(name) === (newValue || "")) return;
+    this.value = this.convertDataValue(Helpers.getCommentKey(name), newValue || undefined);
   }
-  // The rebuild from the content panel reads a question's comment before the value holds it.
   getComment(name: string): string {
-    const q = <Question>this.getQuestionByName(name);
-    if (!!q) return q.comment;
-    const val = this.data?.getValue(this.getValueName());
-    return !!val && val[Helpers.getCommentKey(name)] || "";
+    return this.getValueForContentPanel(this.value)?.[Helpers.getCommentKey(name)] || "";
   }
   private runPanelTriggers(name: string, value: any): void {
     if (!!this.contentPanel) {
@@ -1490,24 +1470,17 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
       });
     }
   }
-  private updateValueCoreWithPanelValue(): boolean {
-    const panelValue = this.getContentPanelValue();
-    if (this.isTwoValueEquals(this.getValueCore(), panelValue)) return false;
-    this.setValueCore(panelValue);
-    return true;
-  }
-  private getContentPanelValue(val?: any): any {
-    if (!val) val = this.contentPanel.getValue();
+  private getContentPanelValue(val: any): any {
     return this.customQuestion.setValueToQuestion(val);
   }
   private getValueForContentPanel(val: any): any {
     return this.customQuestion.getValueFromQuestion(val);
   }
+  // Every question on the value name takes the value, a case-only change included, as in records.
   private setNewValueIntoQuestion(name: string, newValue: any): void {
-    var q = this.getQuestionByName(name);
-    if (!!q && !this.isTwoValueEquals(newValue, q.value)) {
-      q.value = newValue;
-    }
+    this.contentPanel?.questions.forEach(q => {
+      if (q.getValueName() === name && !isDataValueEqual(newValue, q.value)) q.value = newValue;
+    });
   }
   public addConditionObjectsByContext(
     objects: Array<IConditionObject>,
@@ -1529,31 +1502,33 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   protected isListedAsNestedQuestion(includeItSelf: boolean): boolean {
     return includeItSelf && !!this.contentPanel;
   }
+  /* One key of the stored value, in the content panel's shape (valueFromQuestion / valueToQuestion). The composite
+     holds the result before it writes it, as a question holds its value: a record does not push it back. */
   protected convertDataValue(name: string, newValue: any): any {
-    var val = !!this.contentPanel && !this.isEditingSurveyElement ?
-      this.contentPanel.getValue() : this.getValueForContentPanel(this.value);
+    let val = this.getValueForContentPanel(this.value);
     if (!val) val = {};
     if (!val.getType) {
       val = Helpers.getUnbindValue(val);
     }
+    // A converter's stored value may not hold what the panel shows (an opacity without a color): the panel's answers go over it.
+    if (!!this.customQuestion.json.valueFromQuestion && !!this.contentPanel) Object.assign(val, this.contentPanel.getValue());
     if (isEmptyDataValueRemoved(newValue, this.survey) && !this.isEditingSurveyElement) {
       delete val[name];
     } else {
       val[name] = newValue;
     }
-    return this.getContentPanelValue(val);
+    val = this.getContentPanelValue(val);
+    this.setQuestionValue(val);
+    return val;
   }
   protected setQuestionValue(newValue: any, updateIsAnswered = true): void {
     this.setValuesIntoQuestions(newValue);
-    if (!this.isEditingSurveyElement && !!this.contentPanel) {
-      newValue = this.getContentPanelValue();
-    }
     super.setQuestionValue(newValue, updateIsAnswered);
   }
   private setValuesIntoQuestions(newValue: any): void {
-    if (!this.contentPanel || this.newValueSettingScope.isActive) return;
+    if (!this.contentPanel || !!this.newValueSettingScope.value) return;
     newValue = this.getValueForContentPanel(newValue);
-    this.newValueSettingScope.run(() => {
+    this.newValueSettingScope.run("push", () => {
       const questions = this.contentPanel.questions;
       for (var i = 0; i < questions.length; i++) {
         const q = questions[i];

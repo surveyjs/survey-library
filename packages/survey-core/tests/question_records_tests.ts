@@ -2473,8 +2473,9 @@ describe("Records questions: one survey write per operation", () => {
       items: (survey: SurveyModel): Array<any> => (<QuestionMatrixDropdownModel>survey.getQuestionByName("m")).visibleRows,
       // A matrix cell shows no required error on a value change: neither does a cell the respondent clears.
       result: { r0: { c: "v" }, r1: { c: "v" }, r2: { c: "v" } }, prefix: "row", clearError: 0,
-      // A row refuses a cell write that fails its validation on value changing (prepareRecordWrite).
-      atOnceWrites: 4, refusedData: { r0: answered(), r1: answered(), r2: answered() }
+      /* A row refuses a cell write that fails its validation on value changing (prepareRecordWrite). A row writes the
+         cleared field, as a panel does, so each clear goes at once. */
+      atOnceWrites: 7, refusedData: { r0: answered(), r1: answered(), r2: answered() }
     }
   ];
   const errorsOf = (items: Array<any>, name: string): Array<number> => items.map((item: any) => item.getQuestionByName(name).errors.length);

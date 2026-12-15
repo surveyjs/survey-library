@@ -1284,7 +1284,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       if (!!removal) {
         this.onRowsChanged();
         if (this.survey && !!row) {
-          this.matrixCallbacks.matrixRowRemoved(this, { rowIndex: removal.viewIndex, row: row, getRecord: (): any => this.getRemovedRecord(removal) });
+          this.removedRowScope.run(removal, (): void => this.matrixCallbacks.matrixRowRemoved(this, { rowIndex: removal.viewIndex, row: row, getRecord: (): any => this.getRemovedRecord(removal) }));
         }
       }
       this.singleInputOnRemoveItem(target.visibleIndex);

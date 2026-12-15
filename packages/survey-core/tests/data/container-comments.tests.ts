@@ -130,8 +130,9 @@ describe("container comments: the compare before a write", () => {
      { n: null } in turn (survey.data for the survey, survey.setValue of the owner for the others).
      survey.data raises no event and stores the value as given; the records and the composite raise onValueChanging
      for every push, and onValueChanged except for "5" over 5. A matrixdropdown's
-     { r1: { n: "" } } is an empty value by the survey's rule (an object of empty values), so survey.setValue removes m;
-     a matrixdynamic's [{ n: "" }] is not. */
+     { r1: { n: "" } } and a composite's { n: "" } are empty values by the survey's rule (an object of empty values), so
+     survey.setValue removes them; a matrixdynamic's [{ n: "" }] is not. The composite's push leaves an empty question
+     as it is (""), whatever empty value comes. */
   const pushes: Array<any> = [{ n: "5" }, { n: "x" }, { n: "" }, {}, { n: null }];
   const runPush = (c: IContainer, push: (rec: any) => void): Array<IStep> => {
     const q = c.q("n");
@@ -153,7 +154,7 @@ describe("container comments: the compare before a write", () => {
     matrixDetail: recordsPushed,
     fixedCell: fixedPushed,
     fixedDetail: fixedPushed,
-    composite: recordsPushed
+    composite: [step(1, 0, "5", "5"), step(1, 1, "x", "x"), step(1, 1, undefined, ""), step(1, 1, undefined, ""), step(1, 1, undefined, "")]
   };
   all.forEach(name => {
     test(titles[name] + ": the container's value pushed from code over a stored 5", () => {

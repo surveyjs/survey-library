@@ -53,7 +53,7 @@ export interface IMatrixDropdownData extends IObjectValueContext, ILocalizableOw
   onRowChanging(
     row: MatrixDropdownRowModelBase,
     columnName: string,
-    rowValue: any
+    value: any
   ): any;
   isValidateOnValueChanging: boolean;
   checkIfValueInRowDuplicated(
@@ -69,7 +69,7 @@ export interface IMatrixDropdownData extends IObjectValueContext, ILocalizableOw
   validateCell(
     row: MatrixDropdownRowModelBase,
     columnName: string,
-    rowValue: any
+    question: Question
   ): SurveyError;
   columns: Array<MatrixDropdownColumn>;
   createQuestion(
@@ -80,6 +80,12 @@ export interface IMatrixDropdownData extends IObjectValueContext, ILocalizableOw
   onTotalValueChanged(): any;
   isMatrixReadOnly(): boolean;
   onRowVisibilityChanged(row: MatrixDropdownRowModelBase): void;
+}
+// The rowValue of an event about a row or a cell is read once, when a handler asks for it, as getRecord is (addRecordGetter).
+function addRowValueGetter<T>(options: T, read: () => any): T & { rowValue: any } {
+  const define = (value: any): void => { Object.defineProperty(options, "rowValue", { value: value, writable: true, enumerable: true, configurable: true }); };
+  Object.defineProperty(options, "rowValue", { get: (): any => { const value = read(); define(value); return value; }, set: define, enumerable: true, configurable: true });
+  return <T & { rowValue: any }>options;
 }
 
 export class MatrixDropdownCell {
@@ -127,7 +133,7 @@ export class MatrixDropdownCell {
     const matrixQuestion = <Question><any>data;
     res.readOnlyCallback = (): boolean => !this.row.isRowEnabled() ||
       (data.isMatrixReadOnly() && !matrixQuestion.isReadOnly);
-    res.validateValueCallback = (): SurveyError => data.validateCell(row, column.name, row["getValueWithField"](res.getValueName(), res.value));
+    res.validateValueCallback = (): SurveyError => data.validateCell(row, column.name, res);
     CustomPropertiesCollection.getProperties(column.getType()).forEach(
       (property) => {
         let propertyName = property.name;
@@ -418,13 +424,17 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     });
     return res;
   }
-  // The row's value with a field a write is about to store.
-  // A record that is not an object is replaced by the write (mergeItemWrite).
-  private getValueWithField(fieldName: string, val: any): any {
+  // The row's value with a field a write is about to store; a record that is not an object is replaced by the write.
+  public getValueWithField(fieldName: string, val: any): any {
     const res = Helpers.isValueObject(this.value, true) ? this.value : {};
-    if (!isDataValueEqual(res[fieldName], val)) {
-      res[fieldName] = val;
-    }
+    res[fieldName] = val;
+    return res;
+  }
+  // The row's value with what a question holds: it validates its value or its comment before they are stored.
+  public getValueWithQuestion(question: Question): any {
+    const res = this.getValueWithField(question.getValueName(), question.value);
+    const key = Helpers.getCommentKey(question.getValueName());
+    if (!!question.getPropertyValue("comment") || key in res) res[key] = question.getPropertyValue("comment");
     return res;
   }
   public get locText(): LocalizableString {
@@ -589,7 +599,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   private onCellValueChanging(question: Question, name: string, newValue: any, isComment: boolean): any {
     if (!question) return newValue;
     const fieldName = isComment ? Helpers.getCommentKey(name) : name;
-    const changingValue = this.data.onRowChanging(this, fieldName, this.getValueWithField(fieldName, newValue));
+    const changingValue = this.data.onRowChanging(this, fieldName, newValue);
     if (!isDataValueEqual(changingValue, newValue)) {
       this.runSettingValue((): void => {
         if (isComment) {
@@ -949,6 +959,9 @@ export class MatrixDropdownTotalRowModel extends MatrixDropdownRowModelBase {
   // The total row has no record: its value is its cells'.
   public get value(): any {
     return this.getQuestionsValue();
+  }
+  getAllValues(): any {
+    return this.value;
   }
   public setValue(name: string, newValue: any) {
     if (!!this.data && !this.isSettingValue) {
@@ -1681,15 +1694,14 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   protected onMatrixRowCreated(row: MatrixDropdownRowModelBase): void {
     if (!this.survey) return;
-    var options = addRecordGetter({
-      rowValue: row.value,
+    var options = addRowValueGetter(addRecordGetter({
       row: row,
       column: <any>null,
       columnName: <any>null,
       cell: <any>null,
       cellQuestion: <any>null,
       value: <any>null,
-    }, row);
+    }, row), () => row.value);
     for (var i = 0; i < this.columns.length; i++) {
       options.column = this.columns[i];
       options.columnName = options.column.name;
@@ -1873,13 +1885,12 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   getCustomCellType(column: MatrixDropdownColumn, row: MatrixDropdownRowModelBase, cellType: string): string {
     if (!this.survey) return cellType;
-    var options = addRecordGetter({
-      rowValue: row.value,
+    var options = addRowValueGetter(addRecordGetter({
       row: row,
       column: column,
       columnName: column.name,
       cellType: cellType
-    }, row);
+    }, row), () => row.value);
     this.matrixCallbacks.matrixCellCreating(this, options);
     return options.cellType;
   }
@@ -2436,10 +2447,12 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   private buildRowForRecord<T extends MatrixDropdownRowModelBase>(recordIndex: number, createRow: () => T): T {
     return this.buildingRowRecordScope.run(recordIndex, (): T => this.runBuildForRecords(this.isRecordStoredAt(recordIndex), createRow));
   }
+  // While onMatrixRowRemoved runs, the removed row reads the record it held.
+  protected removedRowScope = new ValueScope<IRecordRemoval>();
   // getItemData already gives the copy (unbindRowValue, which copyItemRecord is): a second one would only cost.
   protected getItemRecord(item: QuestionRecordItem): any {
     if (this.isRowBeingBuilt(item)) return this.getStoredRecordValue(this.buildingRowRecordScope.value);
-    return this.getItemData(item);
+    return this.removedRowScope.value?.item === item ? this.getRemovedRecord(this.removedRowScope.value) : this.getItemData(item);
   }
   /* The row the scope is for: in no position yet and never told a record. A row built before it in the
      same batch, a detached row and the total row are not it. */
@@ -3119,33 +3132,28 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   protected isObject(value: any) {
     return value !== null && typeof value === "object";
   }
-  private getOnCellValueChangedOptions(
-    row: MatrixDropdownRowModelBase,
-    columnName: string,
-    rowValue: any
-  ): any {
+  private getOnCellValueChangedOptions(row: MatrixDropdownRowModelBase, columnName: string, value: any, getRowValue: () => any): any {
     const getQuestion = (colName: any) => {
       return row.getQuestionByName(colName);
     };
-    return addRecordGetter({
+    return addRowValueGetter(addRecordGetter({
       row: row,
       columnName: columnName,
-      rowValue: rowValue,
-      value: !!rowValue ? rowValue[columnName] : null,
+      value: value,
       getCellQuestion: getQuestion,
       cellQuestion: row.getQuestionByName(columnName),
       column: this.getColumnByName(columnName)
-    }, row);
+    }, row), getRowValue);
   }
   protected onCellValueChanged(row: MatrixDropdownRowModelBase, columnName: string, rowValue: any, oldCellValue?: any): void {
     if (!this.survey) return;
-    var options = this.getOnCellValueChangedOptions(row, columnName, rowValue);
+    var options = this.getOnCellValueChangedOptions(row, columnName, !!rowValue ? rowValue[columnName] : null, () => rowValue);
     options.oldValue = oldCellValue;
     this.matrixCallbacks.matrixCellValueChanged(this, options);
   }
-  validateCell(row: MatrixDropdownRowModelBase, columnName: string, rowValue: any): SurveyError {
+  validateCell(row: MatrixDropdownRowModelBase, columnName: string, question: Question): SurveyError {
     if (!this.survey) return;
-    var options = this.getOnCellValueChangedOptions(row, columnName, rowValue);
+    var options = this.getOnCellValueChangedOptions(row, columnName, question.value, () => row.getValueWithQuestion(question));
     return this.matrixCallbacks.matrixCellValidate(this, options);
   }
   get isValidateOnValueChanging(): boolean {
@@ -3167,13 +3175,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     const record = this.getListRecordAt(index);
     if (!this.isValueEmpty(record)) add(record);
   }
-  onRowChanging(
-    row: MatrixDropdownRowModelBase,
-    columnName: string,
-    rowValue: any
-  ): any {
-    if (!this.survey && !this.cellValueChangingCallback) return !!rowValue ? rowValue[columnName] : null;
-    var options = this.getOnCellValueChangedOptions(row, columnName, rowValue);
+  onRowChanging(row: MatrixDropdownRowModelBase, columnName: string, value: any): any {
+    if (!this.survey && !this.cellValueChangingCallback) return value;
+    var options = this.getOnCellValueChangedOptions(row, columnName, value, () => row.getValueWithField(columnName, value));
     var oldRowValue = this.getRowValueCore(row, this.createNewValue(), true);
     options.oldValue = !!oldRowValue ? oldRowValue[columnName] : null;
     if (!!this.cellValueChangingCallback) {
@@ -3192,7 +3196,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     var rowObj = !!columnName ? this.getRowObj(row) : null;
     if (!!rowObj) {
       var oldCellValue = rowObj[columnName];
-      const columnValue = isDeletingValue ? null : newRowValue;
+      // An empty cell removes the property: the element never holds "".
+      const columnValue = isDeletingValue ? null : this.isValueEmpty(newRowValue) ? undefined : newRowValue;
       this.writeRecords((): void => Serializer.setObjPropertyValue(rowObj, columnName, columnValue));
       this.onCellValueChanged(row, columnName, rowObj, oldCellValue);
     } else {

@@ -305,7 +305,8 @@ describe("the totals of a fixed matrix follow a rows change under a view", () =>
 });
 
 describe("a nested paged matrix follows its row when the rows of a fixed matrix are reordered", () => {
-  test("no answer, so no list: the page states move with the rows", () => {
+  // The first show of a detail panel stores the nested matrix's padded records, so the fixed matrix has an answer and a list.
+  test("the padded records stored at the first show: the page states move with the rows", () => {
     const survey = new SurveyModel({ elements: [{ type: "matrixdropdown", name: "m", rows: ["a", "b"], columns: [{ name: "x" }],
       detailPanelMode: "underRow", detailElements: [{ type: "matrixdynamic", name: "inner", rowCount: 3, pageSize: 1, columns: [{ name: "c" }] }] }] });
     const matrix = <QuestionMatrixDropdownModel>survey.getQuestionByName("m");
@@ -317,11 +318,11 @@ describe("a nested paged matrix follows its row when the rows of a fixed matrix 
       return question;
     };
     nested("a").pageIndex = 1;
-    expect(matrix["dataListValue"], "#1: no list").toBe(undefined);
+    expect(matrix.value, "#1: row a's padded records").toEqual({ a: { inner: [{}, {}, {}] } });
     matrix.rows = <any>["b", "a"];
     expect(nested("a").pageIndex, "#2: row a keeps page 2").toBe(1);
     expect(nested("b").pageIndex, "#3: row b is on page 1").toBe(0);
-    expect(matrix["dataListValue"], "#4: still no list").toBe(undefined);
+    expect(matrix.value, "#4: both rows' padded records").toEqual({ a: { inner: [{}, {}, {}] }, b: { inner: [{}, {}, {}] } });
   });
 });
 

@@ -1,7 +1,7 @@
-import { describe, expect, test, afterEach } from "vitest";
+import { describe, expect, test, afterEach, vi } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { ComponentCollection, QuestionCompositeModel } from "../../src/question_custom";
-import { ContainerName, IContainer, containerNames, fixedNames, recordNames, titles, createContainer, clearContainers, plain } from "./container-kit";
+import { ContainerName, IContainer, containerNames, fixedNames, recordNames, titles, createContainer, clearContainers, plain, keepEmptyOn } from "./container-kit";
 
 // What each container keeps of a stored value through an inner write, and what its owner reads as its value.
 // The survey's column is the reference: a value that differs from it is marked with "differs" in the tables.
@@ -150,11 +150,24 @@ describe("the record a matrix write hands its events", () => {
         c.survey.onMatrixCellValueChanged.add((_, o) => { seen.changed = plain(o.rowValue); });
         c.survey.onMatrixCellValidate.add((_, o) => { seen.validate = plain(o.rowValue); });
         c.q("t").value = "y";
-        const isCell = name === "matrixCell" || name === "fixedCell";
-        expect("validate" in seen, "#1: a cell is validated").toBe(isCell || "validate" in seen);
-        expect(seen, "#2").toStrictEqual(Object.assign({ changing: written, changed: written }, "validate" in seen ? { validate: written } : {}));
+        const isValidated = name === "matrixCell" || name === "fixedCell" || mode.survey.checkErrorsMode === "onValueChanging";
+        expect("validate" in seen, "#1: a cell is validated; a detail write only on value changing").toBe(isValidated);
+        expect(seen, "#2").toStrictEqual(Object.assign({ changing: written, changed: written }, isValidated ? { validate: written } : {}));
         expect(plain(c.stored())).toStrictEqual(written);
       });
+    });
+  });
+  // Validated on value changing, a comment is checked before it is stored: rowValue holds the new one.
+  (<Array<ContainerName>>["matrixCell", "fixedCell"]).forEach(name => {
+    test(titles[name] + ": onMatrixCellValidate of a comment write validated on value changing sees the new comment", () => {
+      const c = createContainer(name, inner, { survey: { checkErrorsMode: "onValueChanging" } });
+      build(c);
+      c.setValue({ c: "a", "c-Comment": "old", raw: 1 });
+      const seen: Array<any> = [];
+      c.survey.onMatrixCellValidate.add((_, o) => { if (o.columnName === "c") seen.push(o.rowValue["c-Comment"]); });
+      c.q("c").comment = "new";
+      expect(seen[0], "#1: the first validation").toBe("new");
+      expect(plain(c.stored()), "#2").toStrictEqual({ c: "a", "c-Comment": "new", raw: 1 });
     });
   });
   test(titles.dynamicPanel + ": getRecord() of onDynamicPanelValueChanging and onDynamicPanelValueChanged", () => {
@@ -175,14 +188,24 @@ describe("setRowValue and the row.value setter over a record with a key no quest
   const record = { t: "x", raw: 1, "c-Comment": "note" };
   // setRowValue replaces the keys of the row's questions and adds the given ones; a key no question owns stays.
   matrices.forEach(name => {
-    [{ text: "the row built", isBuilt: true }, { text: "the row not built", isBuilt: false }].forEach(mode => {
-      test(titles[name] + ": setRowValue, " + mode.text, () => {
-        const c = createContainer(name, inner);
-        if (mode.isBuilt) build(c);
-        c.setValue(record);
-        (<any>c.owner).setRowValue(0, { t: "y", extra: 2 });
-        expect(plain(c.stored())).toStrictEqual({ raw: 1, "c-Comment": "note", t: "y", extra: 2 });
-      });
+    test(titles[name] + ": setRowValue, the row built", () => {
+      const c = createContainer(name, inner);
+      build(c);
+      c.setValue(record);
+      (<any>c.owner).setRowValue(0, { t: "y", extra: 2 });
+      expect(plain(c.stored())).toStrictEqual({ raw: 1, "c-Comment": "note", t: "y", extra: 2 });
+    });
+    // A record on another page has no row: setRowValue writes it by value (writeRecordWithoutItem).
+    test(titles[name] + ": setRowValue, the record off the page", () => {
+      const isFixed = name === "fixedCell" || name === "fixedDetail";
+      const c = createContainer(name, inner, { owner: Object.assign({ pageSize: 1 }, isFixed ? { rows: ["r1", "r2"] } : { rowCount: 2 }) });
+      c.survey.setValue("m", isFixed ? { r1: { t: "a" }, r2: record } : [{ t: "a" }, record]);
+      build(c);
+      const write = vi.spyOn(<any>c.owner, "writeRecordWithoutItem");
+      (<any>c.owner).setRowValue(1, { t: "y", extra: 2 });
+      expect(write, "#1: no row").toHaveBeenCalledTimes(1);
+      const stored = isFixed ? c.survey.data.m.r2 : c.survey.data.m[1];
+      expect(plain(stored), "#2").toStrictEqual({ raw: 1, "c-Comment": "note", t: "y", extra: 2 });
     });
     // The setter pushes the value into the row's questions; the record is not written.
     test(titles[name] + ": the row.value setter", () => {
@@ -219,5 +242,77 @@ describe("a composite's converters that keep a key no question owns", () => {
     street.value = "b";
     expect(plain(survey.data), "#2").toStrictEqual({ cq: { s: "b", other: 1 } });
     expect(plain(cq.value), "#3").toStrictEqual({ s: "b", other: 1 });
+  });
+  // Creator's coloralpha: "color/opacity" is stored, nothing without a color, so the panel alone holds an opacity set first.
+  test("a converter that can't store part of the panel: an inner write takes the panel's answers", () => {
+    ComponentCollection.Instance.add({ name: "pinlossy",
+      elementsJSON: [{ type: "text", name: "color" }, { type: "text", inputType: "number", name: "opacity", defaultValue: 100 }],
+      valueToQuestion: (val: any): any => !!val && !!val.color ? val.color + "/" + val.opacity : undefined,
+      valueFromQuestion: (val: any): any => typeof val === "string" ? { color: val.split("/")[0], opacity: +val.split("/")[1] } : { color: "", opacity: 100 } });
+    const survey = new SurveyModel({ elements: [{ type: "pinlossy", name: "cq" }] });
+    const cq = <QuestionCompositeModel>survey.getQuestionByName("cq");
+    cq.contentPanel.getQuestionByName("opacity").value = 50;
+    expect(survey.data, "#1: nothing to store").toStrictEqual({});
+    cq.contentPanel.getQuestionByName("color").value = "#f00";
+    expect(survey.data, "#2").toStrictEqual({ cq: "#f00/50" });
+    survey.data = { cq: "#0f0/30" };
+    cq.contentPanel.getQuestionByName("color").value = "#00f";
+    expect(survey.data, "#3").toStrictEqual({ cq: "#00f/30" });
+  });
+  test("a comment goes through the converters", () => {
+    const rename = (val: any, from: string, to: string): any => {
+      const res: any = {};
+      Object.keys(val || {}).forEach(key => { res[to + key.substring(from.length)] = val[key]; });
+      return res;
+    };
+    ComponentCollection.Instance.add({ name: "pinrenamed",
+      elementsJSON: [{ type: "dropdown", name: "street", choices: ["a"], showOtherItem: true }, { type: "text", name: "zip" }],
+      valueToQuestion: (val: any): any => rename(val, "", "x_"), valueFromQuestion: (val: any): any => rename(val, "x_", "") });
+    const survey = new SurveyModel({ elements: [{ type: "pinrenamed", name: "cq" }] });
+    const cq = <QuestionCompositeModel>survey.getQuestionByName("cq");
+    const street = cq.contentPanel.getQuestionByName("street");
+    street.value = "other";
+    street.comment = "my street";
+    cq.contentPanel.getQuestionByName("zip").value = "1";
+    expect(plain(survey.data), "#1").toStrictEqual({ cq: { x_street: "other", "x_street-Comment": "my street", x_zip: "1" } });
+    expect(street.comment, "#2").toBe("my street");
+  });
+  test("the composite's onValueChanged callback reads the new value", () => {
+    const values: Array<any> = [];
+    ComponentCollection.Instance.add({ name: "pincallback", elementsJSON: [{ type: "text", name: "first" }, { type: "text", name: "last" }],
+      onValueChanged: (question: any): void => { values.push(plain(question.value)); } });
+    const survey = new SurveyModel({ elements: [{ type: "pincallback", name: "cq" }] });
+    const cq = <QuestionCompositeModel>survey.getQuestionByName("cq");
+    cq.contentPanel.getQuestionByName("first").value = "John";
+    cq.contentPanel.getQuestionByName("last").value = "Doe";
+    expect(values).toStrictEqual([{ first: "John" }, { first: "John", last: "Doe" }]);
+  });
+});
+describe("a matrix row's one-field write and what the build leaves", () => {
+  afterEach(() => { clearContainers(); });
+  const matrices: Array<ContainerName> = ["matrixCell", "matrixDetail", "fixedCell", "fixedDetail"];
+  // A kept "" goes when the field is written undefined, as survey.setValue removes it; the Dynamic Panel's item for comparison.
+  (<Array<ContainerName>>["survey", "dynamicPanel"]).concat(matrices).forEach(name => {
+    test(titles[name] + ": a kept \"\" removed by a direct setValue(name, undefined), keepEmptyValues on", () => {
+      const c = createContainer(name, inner, { surveyOptions: keepEmptyOn });
+      build(c);
+      c.setValue({ t: "", raw: 1 });
+      expect(plain(c.stored()), "#1: kept").toStrictEqual({ t: "", raw: 1 });
+      const item: any = name === "survey" ? c.survey : name === "dynamicPanel" ? (<any>c.owner).panels[0].data : (<any>c.owner).visibleRows[0];
+      item.setValue("t", undefined);
+      expect(plain(c.stored()), "#2: removed").toStrictEqual({ raw: 1 });
+    });
+  });
+  // A whitespace-only answer is a value: building the rows leaves the records as given.
+  matrices.forEach(name => {
+    test(titles[name] + ": whitespace-only answers stay as given after the rows are built", () => {
+      const isFixed = name === "fixedCell" || name === "fixedDetail";
+      const records = [{ t: "  " }, { t: "  ", kv: "a" }];
+      const c = createContainer(name, inner, { owner: isFixed ? { rows: ["r1", "r2"] } : { rowCount: 2 },
+        data: { m: isFixed ? { r1: records[0], r2: records[1] } : records } });
+      (<any>c.owner).visibleRows.forEach((row: any) => { if (row.hasPanel) row.showDetailPanel(); });
+      expect(plain(c.survey.data), "#1").toStrictEqual({ m: isFixed ? { r1: records[0], r2: records[1] } : records });
+      expect((<any>c.owner).visibleRows[1].getQuestionByName("t").value, "#2: the question").toBe("  ");
+    });
   });
 });

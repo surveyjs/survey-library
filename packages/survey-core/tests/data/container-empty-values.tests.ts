@@ -103,10 +103,10 @@ describe("container empty values: a kept empty value with keepEmptyValues on", (
     return container;
   });
   /* A kept "" is the last value left when a system clear removes another key. A matrixdropdown's value { r1: { t: "" } }
-     is an empty value by the survey's rule (an object of empty values) and its owner writes it inside the clear, so
-     the survey removes m; the other containers keep t: "". */
+     and a composite's { t: "" } are empty values by the survey's rule (an object of empty values) and their owner
+     writes them inside the clear, so the survey removes them; the other containers keep t: "". */
   const keptLeft: Expectations = { survey: { t: "" }, dynamicPanel: { t: "" }, matrixCell: { t: "" }, matrixDetail: { t: "" },
-    fixedCell: undefined, fixedDetail: undefined, composite: { t: "" } };
+    fixedCell: undefined, fixedDetail: undefined, composite: undefined };
   forEachContainer(all, keptLeft, "a kept \"\", then another question cleared by clearValue()", name => {
     const container = createContainer(name, inner, { surveyOptions: keepEmptyOn });
     blurText(container.q("t"), "x");

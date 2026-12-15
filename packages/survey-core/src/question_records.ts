@@ -4580,19 +4580,15 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected getRecordIndexOfUnknownItem(): number {
     return -1;
   }
-  /* A write of an item's record: val is the field value for a panel and the whole proposed row for a
-     matrix row (see QuestionRecordItem.prepareRecordWrite). A refused or ignored write never reaches it
+  /* A write of an item's record: val is the field value, or the whole row of a matrix setRowValue (no name)
+     (see QuestionRecordItem.prepareRecordWrite). A refused or ignored write never reaches it
      (writeItemValue). A temporary object of the records clean-up writes its copy; every other write is
      the type's (writeItemRecordValue). */
   public updateItemValue(item: ISurveyData, name: string, val: any, isDeletingValue: boolean): void {
     const recordItem = <QuestionRecordItem>item;
     const position = this.getItemPosition(recordItem);
-    if (this.recordCleanup.writeRecordCleanupCopy(item, position < 0, name, this.getItemWriteFieldValue(name, val, isDeletingValue))) return;
+    if (this.recordCleanup.writeRecordCleanupCopy(item, position < 0, name, isDeletingValue ? undefined : val)) return;
     this.writeItemRecordValue(recordItem, position, name, val, isDeletingValue);
-  }
-  // The value val stores in the field name; the matrix takes it out of the proposed row.
-  protected getItemWriteFieldValue(name: string, val: any, isDeleting: boolean): any {
-    return isDeleting ? undefined : val;
   }
   // The write of an item at a created position (-1: one being built) into its record: the list write.
   protected writeItemRecordValue(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): void {
@@ -5132,8 +5128,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   getAllValues(): any {
     return this.data.getItemData(this) || {};
   }
-  /* The stored record of this row or panel, as a copy (see QuestionRecordsModel.getItemRecord). A row's
-     value holds only the fields that have a cell or a detail question; the record holds every field,
+  /* The stored record of this row or panel, as a copy (see QuestionRecordsModel.getItemRecord): every field,
      and no index has to be computed for it. */
   public getRecord(): any {
     return !!this.data ? this.data["readItemRecord"](this) : null;
@@ -5147,8 +5142,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
   /* One write of a question of the item into the item's record. A comment is the field
      name + commentSuffix of the same record. The other questions on the same value name take the
-     value first: a matrix row composes the record it proposes from its questions, and a stale twin
-     would put the old value back. The item prepares the write and may refuse it; a field that would
+     value first, as the survey's do. The item prepares the write and may refuse it; a field that would
      not change stops the write before the owner, the triggers and the notification. */
   private writeRecordValue(name: string, newValue: any, isComment: boolean): void {
     if (this.isSettingValue) return;

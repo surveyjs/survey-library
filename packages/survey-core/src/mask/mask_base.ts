@@ -2,7 +2,7 @@ import { Base } from "../base";
 import { ISurvey, ISurveyImpl } from "../base-interfaces";
 import { Serializer } from "../jsonobject";
 import { property } from "../decorators";
-import { IInputMask, IMaskedInputResult, IMaskLocaleChange, ITextInputParams, hasStrongRtlText } from "./mask_utils";
+import { IInputMask, IMaskedInputResult, IMaskedTextParts, IMaskLocaleChange, ITextInputParams, hasStrongRtlText } from "./mask_utils";
 import { getLocaleDataValue, ILocaleData } from "../locale-data";
 import { surveyLocalization } from "../surveyStrings";
 
@@ -249,6 +249,26 @@ export class InputMaskBase extends Base implements IInputMask {
 
   public getUnmaskedValue(src: string): any { return src; }
   public getMaskedValue(src: any): string { return src; }
+  // Only the pattern and datetime masks render a hint of unfilled positions. The input element
+  // adapter displays the filled part in the element and renders the hint separately, so it needs
+  // to split a masked text and to restore the whole text from the filled part.
+  public hasMaskHint(): boolean { return false; }
+  public getMaskedTextParts(text: string): IMaskedTextParts {
+    return { text: text, hint: "" };
+  }
+  public getFullMaskedText(text: string): string { return text; }
+  // The hint starts where a left-to-right text ends, so it can't follow a right-aligned text.
+  public canShowMaskHint(textAlignment: "left" | "right" | "auto"): boolean {
+    if (!this.hasMaskHint() || this.getInputDirection() !== "ltr") return false;
+    const alignment = textAlignment !== "auto" ? textAlignment : this.getTextAlignment();
+    return alignment !== "right";
+  }
+  // The parts of a masked text an element with the given alignment displays: the element shows
+  // the filled part, and the hint is rendered after it.
+  public getDisplayedTextParts(text: string, textAlignment: "left" | "right" | "auto"): IMaskedTextParts {
+    if (typeof text !== "string" || !this.canShowMaskHint(textAlignment)) return { text: text, hint: "" };
+    return this.getMaskedTextParts(text);
+  }
   // A finished entry that the mask can parse but rejects (a number outside min/max). It is not
   // an entry in progress: the question drops it rather than keeping the text as incomplete.
   public isValueOutOfRange(src: string): boolean { return false; }

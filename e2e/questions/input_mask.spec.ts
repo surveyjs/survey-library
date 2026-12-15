@@ -209,25 +209,30 @@ frameworks.forEach((framework) => {
           return (window as any).survey.getAllQuestions()[0].value;
         });
       };
+      const hint = page.locator(".sd-formbox__mask-hint span:last-child");
       await expect(page.locator(".sd-formbox__input").first()).toBeFocused();
-      expect(await page.locator("input").first().inputValue()).toBe("_____");
+      expect(await page.locator("input").first().inputValue()).toBe("");
+      await expect(hint).toHaveText("_____");
       expect(await getQuestionValue()).toBeUndefined();
 
       await page.keyboard.type("123");
-      expect(await page.locator("input").first().inputValue()).toBe("123__");
+      expect(await page.locator("input").first().inputValue()).toBe("123");
+      await expect(hint).toHaveText("__");
       expect(await getQuestionValue()).toBeUndefined();
 
       await page.keyboard.press("Tab");
-      expect(await page.locator("input").first().inputValue()).toBe("123__");
+      expect(await page.locator("input").first().inputValue()).toBe("123");
+      await expect(hint).toHaveText("__");
       expect(await getQuestionValue()).toBeUndefined();
 
       await page.locator("input").first().click();
       await page.keyboard.type("4");
-      expect(await page.locator("input").first().inputValue()).toBe("1234_");
+      expect(await page.locator("input").first().inputValue()).toBe("1234");
       expect(await getQuestionValue()).toBeUndefined();
 
       await page.keyboard.press("Tab");
-      expect(await page.locator("input").first().inputValue()).toBe("1234_");
+      expect(await page.locator("input").first().inputValue()).toBe("1234");
+      await expect(hint).toHaveText("_");
       expect(await getQuestionValue()).toBeUndefined();
 
       await page.locator("input").first().click();
@@ -237,6 +242,7 @@ frameworks.forEach((framework) => {
 
       await page.keyboard.press("Tab");
       expect(await page.locator("input").first().inputValue()).toBe("12345");
+      await expect(page.locator(".sd-formbox__mask-hint")).toHaveCount(0);
       expect(await getQuestionValue()).toBe("12345");
     });
 
@@ -257,15 +263,19 @@ frameworks.forEach((framework) => {
 
       const input = page.locator("input").first();
 
+      const hint = page.locator(".sd-formbox__mask-hint");
       await expect(input).toHaveAttribute("placeholder", "Enter value...");
       await expect(input).toHaveValue("");
+      await expect(hint).toHaveCount(0);
 
       await input.click();
       await expect(input).toBeFocused();
-      await expect(input).toHaveValue("__-__");
+      await expect(input).toHaveValue("");
+      await expect(hint).toHaveText("__-__");
 
       await input.blur();
       await expect(input).toHaveValue("");
+      await expect(hint).toHaveCount(0);
 
       await input.click();
       await expect(input).toBeFocused();
@@ -278,6 +288,47 @@ frameworks.forEach((framework) => {
       await input.click();
       await expect(input).toBeFocused();
       await expect(input).toHaveValue("12-34");
+    });
+
+    test("The unfilled part of a pattern and a datetime mask is rendered as a hint after the entered text", async ({ page }) => {
+      await initSurvey(page, framework, {
+        autoFocusFirstQuestion: true,
+        elements: [
+          { name: "phone", type: "text", maskType: "pattern", maskSettings: { pattern: "+1 (999) 999-9999" } },
+          { name: "date", type: "text", maskType: "datetime", maskSettings: { pattern: "mm/dd/yyyy" } }
+        ]
+      });
+      const phoneInput = page.locator(".sd-formbox__input").nth(0);
+      const dateInput = page.locator(".sd-formbox__input").nth(1);
+      const phoneHint = page.locator(".sd-formbox__mask").nth(0).locator(".sd-formbox__mask-hint");
+      const dateHint = page.locator(".sd-formbox__mask").nth(1).locator(".sd-formbox__mask-hint");
+
+      await expect(phoneInput).toBeFocused();
+      await expect(phoneInput).toHaveValue("+1 (");
+      await expect(phoneHint.locator("span").first()).toHaveText("+1 (");
+      await expect(phoneHint.locator("span").last()).toHaveText("___) ___-____");
+
+      await page.keyboard.type("555");
+      await expect(phoneInput).toHaveValue("+1 (555) ");
+      await expect(phoneHint.locator("span").last()).toHaveText("___-____");
+
+      await page.keyboard.type("1234567");
+      await expect(phoneInput).toHaveValue("+1 (555) 123-4567");
+      await expect(phoneHint).toHaveCount(0);
+
+      await dateInput.click();
+      await expect(dateInput).toHaveValue("");
+      await expect(dateHint.locator("span").last()).toHaveText("mm/dd/yyyy");
+      await page.keyboard.type("1225");
+      await expect(dateInput).toHaveValue("12/25/");
+      await expect(dateHint.locator("span").last()).toHaveText("yyyy");
+      await page.keyboard.type("2000");
+      await expect(dateInput).toHaveValue("12/25/2000");
+      await expect(dateHint).toHaveCount(0);
+
+      await getButtonByText(page, "Complete").click();
+      const surveyResult = await getSurveyResult(page);
+      expect(surveyResult).toEqual({ phone: "15551234567", date: "2000-12-25" });
     });
 
     test("mask and maxlength", async ({ page }) => {

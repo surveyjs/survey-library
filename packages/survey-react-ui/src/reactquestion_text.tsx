@@ -19,7 +19,7 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
     if (this.question.isReadOnlyRenderDiv()) {
       return <div>{this.question.inputValue}</div>;
     }
-    return (
+    const input = (
       <input
         id={this.question.inputId}
         // disabled={this.isDisplayMode}
@@ -54,6 +54,23 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
         aria-errormessage={this.question.a11y_input_ariaErrormessage}
       />
     );
+    if (!this.question.hasMaskHint) return input;
+    return (
+      <div className={this.question.cssClasses.maskWrapper}>
+        {this.renderMaskHint()}
+        {input}
+      </div>
+    );
+  }
+  protected renderMaskHint(): React.JSX.Element | null {
+    const parts = this.question.maskTextParts;
+    if (!parts.hint) return null;
+    return (
+      <div className={this.question.cssClasses.maskHint} aria-hidden="true">
+        <span className={this.question.cssClasses.maskHintOffset}>{parts.text}</span>
+        <span>{parts.hint}</span>
+      </div>
+    );
   }
   protected renderGroup(): React.JSX.Element {
     return this.question.hasVisibleInputActions ? <SurveyActionBar model={this.question.inputActionsContainer}></SurveyActionBar> : null;
@@ -71,7 +88,7 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
     this.question.inputValue = newValue;
   }
   protected getValueCore(): any {
-    return this.question.inputValue;
+    return this.question.renderedInputValue;
   }
   private renderDataList(): React.JSX.Element | null {
     if (!this.question.dataListId) return null;

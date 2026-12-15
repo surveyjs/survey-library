@@ -487,6 +487,117 @@ describe("Input mask", () => {
     testInput.remove();
   });
 
+  const createHintOwner = (inputTextAlignment: "left" | "right" | "auto" = "auto") => {
+    const owner = {
+      text: undefined as string, hint: undefined as string,
+      inputTextAlignment: inputTextAlignment,
+      onMaskTextPartsChanged: (parts: { text: string, hint: string } | undefined): void => {
+        owner.text = parts?.text;
+        owner.hint = parts?.hint;
+      }
+    };
+    return owner;
+  };
+
+  test("InputElementAdapter with an owner displays the filled part and reports the hint", () => {
+    const testInput = document.createElement("input");
+    document.body.appendChild(testInput);
+    const pattern = new InputMaskPattern();
+    pattern.pattern = "+1(999)-999";
+    const owner = createHintOwner();
+    const adapter = new InputElementAdapter(pattern, testInput, "", owner);
+    const send = (data: string | null, inputType: string) => {
+      adapter.beforeInputHandler({ data: data, inputType: inputType, target: testInput, preventDefault: (): void => {} });
+    };
+    expect(testInput.value, "the leading literals of the empty mask").toBe("+1(");
+    expect(owner.hint, "the rest of the empty mask").toBe("___)-___");
+
+    testInput.focus();
+    testInput.setSelectionRange(3, 3);
+    send("1", "insertText");
+    send("2", "insertText");
+    expect(testInput.value, "the entered digits").toBe("+1(12");
+    expect(testInput.selectionStart, "the caret is after the entered digits").toBe(5);
+    expect(owner.text, "the filled part is reported").toBe("+1(12");
+    expect(owner.hint, "the hint follows the entry").toBe("_)-___");
+    expect(adapter.inputElementText, "the whole masked text for the model").toBe("+1(12_)-___");
+
+    send("3", "insertText");
+    expect(testInput.value, "the literals after a complete group").toBe("+1(123)-");
+    expect(owner.hint).toBe("___");
+
+    testInput.setSelectionRange(8, 8);
+    send(null, "deleteContentBackward");
+    expect(testInput.value, "Backspace over a literal keeps the digits").toBe("+1(123)-");
+    expect(testInput.selectionStart, "the caret steps over the literal").toBe(7);
+
+    testInput.setSelectionRange(6, 6);
+    send(null, "deleteContentBackward");
+    expect(testInput.value, "Backspace deletes the last digit").toBe("+1(12");
+    expect(owner.hint).toBe("_)-___");
+
+    adapter.updateInputElementValue("1123456");
+    expect(testInput.value, "a complete value").toBe("+1(123)-456");
+    expect(owner.hint, "a complete value has no hint").toBe("");
+
+    adapter.dispose();
+    expect(owner.hint, "the parts are reset on dispose").toBeUndefined();
+    testInput.remove();
+  });
+
+  test("InputElementAdapter with an owner restores the whole text from the element", () => {
+    const testInput = document.createElement("input");
+    document.body.appendChild(testInput);
+    const pattern = new InputMaskPattern();
+    pattern.pattern = "999-99";
+    const adapter = new InputElementAdapter(pattern, testInput, "", createHintOwner());
+    expect(testInput.value, "the empty mask has no filled part").toBe("");
+
+    const target = { selectionStart: 2, selectionEnd: 2, value: "12" };
+    expect(adapter.createArgs({ data: "3", inputType: "insertText", target: target }).prevValue, "the mask processes the whole text").toBe("12_-__");
+    expect(adapter.getFullMaskedText("12"), "a text from the element").toBe("12_-__");
+    expect(adapter.getFullMaskedText(""), "an empty element without focus stays empty").toBe("");
+    testInput.focus();
+    expect(adapter.getFullMaskedText(""), "a focused empty element shows the empty mask").toBe("___-__");
+
+    adapter.dispose();
+    testInput.remove();
+  });
+
+  test("InputElementAdapter with an owner hides the hint together with the mask for the placeholder", () => {
+    const testInput = document.createElement("input");
+    testInput.placeholder = "test";
+    const pattern = new InputMaskPattern();
+    pattern.pattern = "999-99-99";
+    const owner = createHintOwner();
+    const adapter = new InputElementAdapter(pattern, testInput, "", owner);
+    expect(testInput.value, "the placeholder is shown").toBe("");
+    expect(owner.hint, "no hint over the placeholder").toBe("");
+
+    testInput.dispatchEvent(new Event("focus"));
+    expect(testInput.value, "the empty mask has no filled part").toBe("");
+    expect(owner.hint, "the mask is shown as the hint on focus").toBe("___-__-__");
+
+    testInput.dispatchEvent(new Event("blur"));
+    expect(testInput.value, "the placeholder is shown again").toBe("");
+    expect(owner.hint, "the hint is hidden on blur").toBe("");
+
+    adapter.dispose();
+    testInput.remove();
+  });
+
+  test("InputElementAdapter with an owner aligned to the right displays the whole text", () => {
+    const testInput = document.createElement("input");
+    const pattern = new InputMaskPattern();
+    pattern.pattern = "999-99";
+    const owner = createHintOwner("right");
+    const adapter = new InputElementAdapter(pattern, testInput, "12", owner);
+    expect(testInput.value).toBe("12_-__");
+    expect(owner.hint).toBe("");
+    adapter.dispose();
+    testInput.remove();
+  });
+
   test("Input mask without placeholder attribute - should show mask always", () => {
     const testInput = document.createElement("input");
     const inputMaskPattern = new InputMaskPattern();

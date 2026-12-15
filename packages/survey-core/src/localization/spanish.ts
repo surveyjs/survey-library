@@ -29,7 +29,7 @@ export var spanishSurveyStrings = {
   sortOldestFirstText: "Más antiguos primero",
   // "Sorted by {0}"
   sortOrderText: "Ordenado por {0}",
-  // "{0} ({1})"
+  // [Auto-translated] "{0} ({1})"
   sortOrderLevelText: "{0} ({1})",
   // "{0}, then by {1}"
   sortOrderNextText: "{0}, luego por {1}",
@@ -83,7 +83,7 @@ export var spanishSurveyStrings = {
   indexText: "{0} de {1}",
   // "{0} of {1}"
   panelDynamicProgressText: "Registro {0} de {1}",
-  // "Panel {panelIndex}"
+  // [Auto-translated] "Panel {panelIndex}"
   panelDynamicTabTextFormat: "Panel {panelIndex}",
   // "Answered {0}/{1} questions"
   questionsProgressText: "Respondió a {0}/{1} preguntas",
@@ -161,7 +161,7 @@ export var spanishSurveyStrings = {
   urlGetChoicesError: "La solicitud regresó vacío de data o la propiedad 'trayectoria' no es correcta",
   // "The file size should not exceed {0}."
   exceedMaxSize: "El tamaño del archivo no debe de exceder {0}.",
-  // "Bytes, KB, MB, GB, TB"
+  // [Auto-translated] "Bytes, KB, MB, GB, TB"
   fileSizeUnits: "Bytes, KB, MB, GB, TB",
   // "The maximum number of files you can upload is {0}."
   exceedMaxFiles: "El número máximo de archivos que puede subir es {0}.",
@@ -197,7 +197,7 @@ export var spanishSurveyStrings = {
   noRowsText: "No hay hileras.",
   // "Row {rowIndex}"
   rowIndexTemplateTitle: "Fila {rowIndex}",
-  // "{rowTitle}"
+  // [Auto-translated] "{rowTitle}"
   rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Añadir nuevo",
@@ -225,7 +225,7 @@ export var spanishSurveyStrings = {
   savingDataSuccess: "¡Los resultados se guardaron con éxito!",
   // "Try again"
   saveAgainButton: "Inténtalo de nuevo.",
-  // "min"
+  // [Auto-translated] "min"
   timerMin: "min",
   // "sec"
   timerSec: "s",
@@ -263,7 +263,7 @@ export var spanishSurveyStrings = {
   removeFileCaption: "Elimina este archivo",
   // "Yes"
   booleanCheckedLabel: "Sí",
-  // "No"
+  // [Auto-translated] "No"
   booleanUncheckedLabel: "No",
   // "Are you sure that you want to remove this file: {0}?"
   confirmRemoveFile: "¿Estás seguro de que quieres eliminar este archivo: {0}?",

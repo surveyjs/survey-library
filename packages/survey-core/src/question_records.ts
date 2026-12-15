@@ -1384,12 +1384,12 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const recordCount = this.recordCount;
     if (!this.isEmpty() || recordCount == 0) return;
     const newValue: Array<any> = [];
-    for (let i = 0; i < recordCount; i++) newValue.push(this.composeNewRecord(defaultRecordValue));
+    for (let i = 0; i < recordCount; i++) newValue.push(this.composeNewRecord(defaultRecordValue, undefined, i));
     this.value = newValue;
   }
   // The records of the question's own default value are created records too.
   protected setDefaultIntoValue(val: any): void {
-    const compose = (record: any): any => Helpers.isValueObject(record, true) ? this.composeNewRecord(record) : record;
+    const compose = (record: any, index?: number): any => Helpers.isValueObject(record, true) ? this.composeNewRecord(record, undefined, index) : record;
     if (Array.isArray(val)) val = val.map(compose);
     else if (Helpers.isValueObject(val)) Object.keys(val).forEach((key: string): void => { val[key] = compose(val[key]); });
     super.setDefaultIntoValue(val);
@@ -2610,25 +2610,40 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const record = index > -1 ? this.getListRecordAt(index, padded) : undefined;
     return record !== undefined && record !== padded;
   }
-  /* A new record: the static defaults of the record's template (getRecordTemplateQuestions; on a shared key the
-     first question), then defaultRecord, then copyFrom - a later one wins. Everything is unbound: the record shares
-     no object with the defaults or with the record it copies. */
-  protected composeNewRecord(defaultRecord: any, copyFrom?: any): any {
+  /* A new record at index: copyFrom over defaultRecord, then the static defaults of the record's template for the keys
+     they don't give (getRecordTemplateQuestions; on a shared key the first question). Everything is unbound: the record
+     shares no object with the defaults or with the record it copies. */
+  protected composeNewRecord(defaultRecord: any, copyFrom?: any, index: number = -1): any {
     const record: any = {};
-    this.getRecordTemplateQuestions().forEach((question: Question): void => {
-      const key = question.getValueName();
-      const val = question.getDefaultValue();
-      if (!(key in record) && !this.isValueEmpty(val)) {
-        record[key] = Helpers.getUnbindValue(val);
-      }
-    });
     if (!this.isValueEmpty(defaultRecord)) {
       QuestionRecordsModel.copyRecordValues(record, defaultRecord);
     }
     if (!!copyFrom) {
       QuestionRecordsModel.copyRecordValues(record, copyFrom);
     }
+    const hidden = new Array<Question>();
+    this.getRecordTemplateQuestions().forEach((question: Question): void => {
+      const key = question.getValueName();
+      const val = question.getDefaultValue();
+      if (key in record || this.isValueEmpty(val)) return;
+      record[key] = Helpers.getUnbindValue(val);
+      if (this.isHiddenDefaultCandidate(question)) hidden.push(question);
+    });
+    const visibility = hidden.length > 0 ? this.createRecordElementVisibility(this.getDataFilteredProperties()) : undefined;
+    visibility?.reset(index, record);
+    hidden.forEach((q: Question): void => { if (!visibility.isVisible(q)) delete record[q.getValueName()]; });
     return record;
+  }
+  /* A template question whose static default a created record leaves out while it is hidden there, as in the survey
+     (Question.updateValueWithDefaults). A condition on a key an expression or a defaultValueExpression computes is left to the object. */
+  protected isHiddenDefaultCandidate(q: Question): boolean {
+    if (!q.visibleIf && q.visible || !this.survey || this.isDesignMode || !(this.getRecordSortTemplate()?.questions.indexOf(q) > -1)) return false;
+    const names = !!q.visibleIf ? new ConditionRunner(q.visibleIf).getVariables().map((name: string): string => name.split(".")[1]) : [];
+    return this.canRecordQuestionBeCleared(q, "onHidden") && !this.getRecordTemplateQuestions().some((c: Question): boolean =>
+      (!!c.defaultValueExpression || c.getType() === "expression") && names.indexOf(c.getValueName()) > -1);
+  }
+  protected hasHiddenDefaultCandidate(): boolean {
+    return this.getRecordTemplateQuestions().some((q: Question): boolean => !this.isValueEmpty(q.getDefaultValue()) && this.isHiddenDefaultCandidate(q));
   }
   private static copyRecordValues(dest: any, src: any): void {
     for (const key in src) {

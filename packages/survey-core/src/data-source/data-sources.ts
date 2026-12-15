@@ -192,10 +192,11 @@ export function hasFixedMembership(source: IDataSource): boolean {
    getMinCount: the records the owner always has (the Dynamic Matrix's rowCount). A stored array that
    is shorter reads padded up to it with copies of getDefaultRecord(); the padding is virtual and
    reaches the storage only with a write. The stored array is never truncated to it.
-   getDefaultRecord: what a padded record reads as; undefined without it. */
+   getDefaultRecord: what a padded record at index reads as; undefined without it. Without an index, undefined when
+   the record depends on its index: each padded record is then asked for at its index. */
 export interface IArrayDataSourceOptions {
   getMinCount?: () => number;
-  getDefaultRecord?: () => any;
+  getDefaultRecord?: (index?: number) => any;
 }
 // A local source over an array the caller owns, with every membership write: insert, remove and move.
 // The source owns how the storage reads - the padding included -; the owner owns how a write is
@@ -219,7 +220,7 @@ export class ArrayDataSource extends LocalDataSource {
     const stored = this.readStored();
     if (index < stored.length) return stored[index];
     if (index >= this.getMinCount()) return undefined;
-    return defaultRecord !== undefined ? defaultRecord : this.getDefaultRecord();
+    return defaultRecord !== undefined ? defaultRecord : this.getDefaultRecord(index);
   }
   // Appends copies of the default record until records holds the minimum count; records is modified and returned.
   protected padRecordsToMinCount(records: Array<any>): Array<any> {
@@ -227,15 +228,15 @@ export class ArrayDataSource extends LocalDataSource {
     if (records.length >= minCount) return records;
     const defaultRecord = this.getDefaultRecord();
     for (let i = records.length; i < minCount; i++) {
-      records.push(Helpers.getUnbindValue(defaultRecord));
+      records.push(Helpers.getUnbindValue(defaultRecord !== undefined ? defaultRecord : this.getDefaultRecord(i)));
     }
     return records;
   }
   private getMinCount(): number {
     return !!this.options.getMinCount ? this.options.getMinCount() : 0;
   }
-  private getDefaultRecord(): any {
-    return !!this.options.getDefaultRecord ? this.options.getDefaultRecord() : undefined;
+  private getDefaultRecord(index?: number): any {
+    return !!this.options.getDefaultRecord ? this.options.getDefaultRecord(index) : undefined;
   }
   // Wraps a local variable; the mutations replace it. For tests and standalone use.
   public static fromArray(arr?: Array<any>): ArrayDataSource {

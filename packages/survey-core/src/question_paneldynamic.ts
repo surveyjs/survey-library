@@ -1662,26 +1662,28 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (val == this.panelsCore.length || this.useTemplatePanel) return;
     this.updateBindings("panelCount", val);
     this.prepareValueForPanelCreating();
-    this.prepareNewPanelRecords(val);
+    const hasRecords = this.prepareNewPanelRecords(val);
     const isAddingOnePanel = val - this.panelCount === 1;
     const firstAddedIndex = this.panelCount;
     let isPanelsWalked = false;
     try {
-      this.runCreatingPanels(val - this.panelCount, (): void => {
-        for (let i = this.panelCount; i < val; i++) {
-          const panel = this.createNewPanel();
-          this.panelsCore.push(panel);
-          this.setPanelState(panel, this.panelsCore.length - 1);
+      isPanelsWalked = this.runBuildForRecords(hasRecords || this.isBuildingChildrenForStoredRecords(), (): boolean => {
+        this.runCreatingPanels(val - this.panelCount, (): void => {
+          for (let i = this.panelCount; i < val; i++) {
+            const panel = this.createNewPanel();
+            this.panelsCore.push(panel);
+            this.setPanelState(panel, this.panelsCore.length - 1);
+          }
+        });
+        if (isAddingOnePanel) {
+          this.singleInputOnAddItem(this.panelCountByValueScope.value);
         }
+        if (val < this.panelCount) {
+          this.disposePanels(this.panelsCore.splice(val, this.panelCount - val));
+        }
+        this.dynamicAnimation.disablePanelsAnimations();
+        return this.setValueAfterPanelsCreating();
       });
-      if (isAddingOnePanel) {
-        this.singleInputOnAddItem(this.panelCountByValueScope.value);
-      }
-      if (val < this.panelCount) {
-        this.disposePanels(this.panelsCore.splice(val, this.panelCount - val));
-      }
-      this.dynamicAnimation.disablePanelsAnimations();
-      isPanelsWalked = this.setValueAfterPanelsCreating();
     } finally {
       this.clearPanelsCreating();
     }
@@ -1720,7 +1722,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private syncRecordCount(val: number, createRecord?: (i: number) => any): void {
     const list = this.dataList;
     if (!createRecord && this.isPagingActive) {
-      createRecord = (): any => this.createNewRecord();
+      createRecord = (i: number): any => this.createNewRecord(undefined, i);
     }
     this.runInternalValueChange((): void => {
       list.batch((): void => {
@@ -1844,21 +1846,23 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (this.storedRecordCount === panelCount) return;
     this.syncRecordCount(panelCount, (i: number): any => {
       const panel = this.panels[i];
-      const panelValue = !!panel ? panel.getValue() : this.createNewRecord();
+      const panelValue = !!panel ? panel.getValue() : this.createNewRecord(undefined, i);
       return !Helpers.isValueEmpty(panelValue) ? panelValue : {};
     });
   }
-  /* The panels a count change creates are built from their records: the defaultPanelValue, as an added
-     panel's. They read it from the buffered value, and its store is the store of the new panels' values. */
-  private prepareNewPanelRecords(count: number): void {
-    if (this.panelAddScope.isActive || this.isValueEmpty(this.defaultPanelValue) || !this.canStoreRecordsToCount()) return;
+  /* Given records - the stored ones, then with a defaultPanelValue created ones (createNewRecord) - build their panels
+     as stored, as a matrix row is built. The panels read them from the buffered value, which the build then stores. */
+  private prepareNewPanelRecords(count: number): boolean {
+    if (this.panelAddScope.isActive || !this.canStoreRecordsToCount()) return false;
     const value = Array.isArray(this.addingNewPanelsValue) ? [].concat(this.addingNewPanelsValue) : [];
-    if (value.length !== this.panelsCore.length || value.length >= count) return;
+    if (value.length < this.panelsCore.length) return false;
+    if (value.length >= count || this.isValueEmpty(this.defaultPanelValue)) return value.length >= count;
     while(value.length < count) {
-      value.push(Helpers.getUnbindValue(this.defaultPanelValue));
+      value.push(this.createNewRecord(undefined, value.length));
     }
     this.addingNewPanelsValue = value;
     this.isNewPanelsValueChanged = true;
+    return true;
   }
   /**
    * An expression that dynamically calculates the panel count. Overrides the static [`panelCount`](#panelCount) property.
@@ -2434,7 +2438,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       const recordIndex = index > -1 ? this.getInsertIndexForOperation(index) : list.getInsertIndexAtMaterializedPosition(position);
       if (recordIndex < 0) return null;
       // The template defaults and the default panel value, then the copy from the last entry in the window.
-      const at = this.addRecordRemote(this.createNewRecord(this.getCopySourceRecord()), recordIndex).index;
+      const at = this.addRecordRemote(this.createNewRecord(this.getCopySourceRecord(), recordIndex), recordIndex).index;
       const added = list.indexToMaterializedIndex(at);
       // A record the view hides has no panel: the page and the current panel stay, as in the paged add.
       if (added < 0) return null;
@@ -2463,7 +2467,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private addPanelInPage(index: number): PanelModel {
     const list = this.dataList;
     const target = this.getInsertTarget(index);
-    const record = this.createNewRecord(this.getCopySourceRecord());
+    const record = this.createNewRecord(this.getCopySourceRecord(), target.at);
     this.updateBindings("panelCount", list.count + 1);
     let at = -1;
     this.runInternalValueChange((): void => {
@@ -2484,8 +2488,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      created - the template questions' default values and defaultPanelValue - and then copyFrom. Under
      paging a record is created long before its panel, and the panel of an unvisited page is never
      created at all. */
-  private createNewRecord(copyFrom?: any): any {
-    return this.composeNewRecord(this.defaultPanelValue, copyFrom);
+  private createNewRecord(copyFrom?: any, index?: number): any {
+    return this.composeNewRecord(this.defaultPanelValue, copyFrom, index);
   }
   /* The record copyDefaultValueFromLastEntry copies from in the record-first adds (the paged and the
      remote one), read before the insert: the current panel's in carousel and tab mode, the last entry

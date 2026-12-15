@@ -230,7 +230,8 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   protected getRecordsSourceOptions(): IArrayDataSourceOptions {
     const res = super.getRecordsSourceOptions();
     res.getMinCount = (): number => this.rowCount;
-    res.getDefaultRecord = (): any => this.getDefaultRowValue(false) || {};
+    res.getDefaultRecord = (index?: number): any => index === undefined && this.hasHiddenDefaultCandidate() ? undefined :
+      this.getDefaultRowValue(false, index) || {};
     return res;
   }
   // The write rules are the matrix's: a removal's count-down, and the value shape of each kind of write.
@@ -251,7 +252,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   protected getAssignedRecord(value: any, recordIndex: number): any {
     const record = super.getAssignedRecord(value, recordIndex);
     if (record !== undefined || recordIndex < 0 || recordIndex >= this.rowCount || this.isRemoteData || this.isEditingObjectValue) return record;
-    return this.getDefaultRowValue(false) || {};
+    return this.getDefaultRowValue(false, recordIndex) || {};
   }
   /* The value shape rules of a write, as each kind of write has always had them. A cell edit - the writes are updates - drops a value whose records are all
      empty and keeps minRowCount empty records instead; a row the matrix removes itself drops such a
@@ -1094,7 +1095,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
      defaultRowValue and then the copy from the last entry (getLastEntryRecord), appended to the
      storage as the local path appends to question.value. rowCount follows the window. */
   private addRowCoreRemote(): MatrixDropdownRowModelBase {
-    const defaultValue = this.getDefaultRowValue(true);
+    const defaultValue = this.getDefaultRowValue(true, this.loadedRecordCount);
     const added = this.addRecordRemote(this.isValueEmpty(defaultValue) ? {} : defaultValue, this.loadedRecordCount);
     const index = added.index;
     const newRow = <MatrixDropdownRowModelBase>added.item;
@@ -1127,7 +1128,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
        stores the new record in its one write, and before onMatrixRowAdded, so that the event gets the new row. */
     const isAdded = prevRowCount + 1 == this.rowCount;
     if (isAdded)this.showPageOfInsertedRecord(this.getLastRowRecordIndex());
-    const defaultValue = this.getDefaultRowValue(true);
+    const defaultValue = this.getDefaultRowValue(true, this.getLastRowRecordIndex());
     // An empty new row is stored as an empty record too, as a new panel is (Bug#12147); a live-object value keeps its own.
     const isWalked = this.runBuildStore((): void => {
       if (!defaultValue && this.isEditingObjectValue) return;
@@ -1166,11 +1167,11 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   }
   /* The record a new row starts with, null when nothing applies. A column default goes under the key its
      cell writes (the valueName, else the column name), as defaultRowValue is keyed. */
-  private getDefaultRowValue(isRowAdded: boolean): any {
+  private getDefaultRowValue(isRowAdded: boolean, index?: number): any {
     /* The local add runs after rowCount was already grown, so the count before the add is rowCount - 1; the
        remote add builds the record before the insert. */
     const copyFrom = isRowAdded && this.copyDefaultValueFromLastEntry ? this.getLastEntryRecord(this.rowCount - 1) : undefined;
-    const res = this.composeNewRecord(this.defaultRowValue, copyFrom);
+    const res = this.composeNewRecord(this.defaultRowValue, copyFrom, index);
     return Object.keys(res).length > 0 ? res : null;
   }
   public focusAddBUtton(): void {
@@ -1560,7 +1561,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     if (index < 0 || !isRemote && index >= this.rowCount) return null;
     const val = this.value;
     if (Array.isArray(val) && index < val.length) return this.getUnbindValue(val[index]);
-    return isRemote ? null : this.getDefaultRowValue(false) || {};
+    return isRemote ? null : this.getDefaultRowValue(false, index) || {};
   }
   protected createMatrixRow(value: any): MatrixDynamicRowModel {
     this.markBuildStoreChanged();
@@ -1655,7 +1656,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
             if (isEditingEl) {
               this.getValueForNewRow();
             } else {
-              newValue.push(this.getDefaultRowValue(false));
+              newValue.push(this.getDefaultRowValue(false, i));
             }
           }
         }

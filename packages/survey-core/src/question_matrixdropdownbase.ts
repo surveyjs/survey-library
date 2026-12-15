@@ -2335,7 +2335,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       if (!!row.editingObj || index < 0) return;
       const isStored = this.isRecordStoredAt(index);
       const stored = this.getListRecordAt(index);
-      const record = Helpers.isValueObject(stored, true) ? stored : isStored ? {} : this.composeNewRecord(undefined);
+      const record = Helpers.isValueObject(stored, true) ? stored : isStored ? {} : this.composeNewRecord(undefined, undefined, index);
       const fields = row.getUnstoredFields(record);
       if (isStored && !fields) return;
       changes.push({ index: index, record: Object.assign({}, record, fields) });

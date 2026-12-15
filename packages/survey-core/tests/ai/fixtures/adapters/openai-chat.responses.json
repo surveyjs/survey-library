@@ -25,8 +25,9 @@
   },
   "cut off by the length": {
     "raw": { "choices": [ { "finish_reason": "length", "message": { "role": "assistant", "content": null, "tool_calls": [
-      { "id": "call_5", "type": "function", "function": { "name": "reply", "arguments": "{\"te" } } ] } } ] },
-    "answer": { "error": "The model's answer was cut off by its token limit." }
+      { "id": "call_5", "type": "function", "function": { "name": "reply", "arguments": "{\"te" } } ] } } ],
+      "usage": { "prompt_tokens": 5000, "completion_tokens": 16000 } },
+    "answer": { "error": "The model's answer was cut off by its token limit.", "usage": { "inputTokens": 5000, "outputTokens": 16000 } }
   },
   "stopped by the content filter": {
     "raw": { "choices": [ { "finish_reason": "content_filter", "message": { "role": "assistant", "content": null } } ] },

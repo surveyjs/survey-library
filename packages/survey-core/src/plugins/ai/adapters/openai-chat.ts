@@ -1,5 +1,5 @@
 import type { AIPrompt, AIProviderMessage } from "../service/prompt-types";
-import { AIAdapterAnswer, adapterAnswer, adapterCall, argsText, cutOffText, declinedText, errorBodyText, filteredText } from "./adapter-answer";
+import { AIAdapterAnswer, adapterAnswer, adapterCall, adapterFailure, argsText, cutOffText, declinedText, errorBodyText, filteredText } from "./adapter-answer";
 
 // The prompt's part of a Chat Completions request: the application adds the model and its other settings. Section 9.1
 // (tool calls only) is tool_choice "required"; the tools go without strict, since their schemas have optional properties.
@@ -35,12 +35,13 @@ export function fromOpenAIChatResponse(raw: any): AIAdapterAnswer {
   if (!!failed) return { error: failed };
   const choice = Array.isArray(raw.choices) && !!raw.choices[0] ? raw.choices[0] : {};
   const message = choice.message || {};
-  if (typeof message.refusal === "string" && !!message.refusal) return { error: declinedText(message.refusal) };
-  if (choice.finish_reason === "length") return { error: cutOffText };
-  if (choice.finish_reason === "content_filter") return { error: filteredText };
+  const usage = raw.usage || {};
+  const fail = (text: string) => adapterFailure(text, usage.prompt_tokens, usage.completion_tokens);
+  if (typeof message.refusal === "string" && !!message.refusal) return fail(declinedText(message.refusal));
+  if (choice.finish_reason === "length") return fail(cutOffText);
+  if (choice.finish_reason === "content_filter") return fail(filteredText);
   const toolCalls: Array<any> = Array.isArray(message.tool_calls) ? message.tool_calls : [];
   const calls = toolCalls.filter(c => !!c && !!c.function && typeof c.function.name === "string")
     .map(c => adapterCall(c.id, c.function.name, c.function.arguments));
-  const usage = raw.usage || {};
   return adapterAnswer(calls, usage.prompt_tokens, usage.completion_tokens);
 }

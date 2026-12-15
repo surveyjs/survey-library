@@ -24,8 +24,9 @@
   },
   "cut off by max_output_tokens": {
     "raw": { "status": "incomplete", "error": null, "incomplete_details": { "reason": "max_output_tokens" },
-      "output": [ { "type": "function_call", "id": "fc_4", "call_id": "call_4", "name": "reply", "arguments": "{\"te" } ] },
-    "answer": { "error": "The model's answer was cut off by its token limit." }
+      "output": [ { "type": "function_call", "id": "fc_4", "call_id": "call_4", "name": "reply", "arguments": "{\"te" } ],
+      "usage": { "input_tokens": 5000, "output_tokens": 16000 } },
+    "answer": { "error": "The model's answer was cut off by its token limit.", "usage": { "inputTokens": 5000, "outputTokens": 16000 } }
   },
   "stopped by the content filter": {
     "raw": { "status": "incomplete", "error": null, "incomplete_details": { "reason": "content_filter" }, "output": [] },

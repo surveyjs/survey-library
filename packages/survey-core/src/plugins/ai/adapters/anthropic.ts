@@ -1,5 +1,5 @@
 import type { AIPrompt, AIProviderMessage } from "../service/prompt-types";
-import { AIAdapterAnswer, adapterAnswer, adapterCall, argsObject, contextFullText, cutOffText, declinedText, errorBodyText } from "./adapter-answer";
+import { AIAdapterAnswer, adapterAnswer, adapterCall, adapterFailure, argsObject, contextFullText, cutOffText, declinedText, errorBodyText } from "./adapter-answer";
 
 // Section 9.1 (tool calls only) in Anthropic's terms: newer Claude models reject a forced tool_choice, so the request has
 // "auto" and the system prompt asks for tool calls; a text answer still gets the step core's retry (9.5)
@@ -51,15 +51,16 @@ function toAnthropicTurns(messages: Array<AIProviderMessage>): Array<{ role: "us
 export function fromAnthropicResponse(raw: any): AIAdapterAnswer {
   const failed = errorBodyText(raw);
   if (!!failed) return { error: failed };
+  const usage = raw.usage || {};
+  const fail = (text: string) => adapterFailure(text, usage.input_tokens, usage.output_tokens);
   if (raw.stop_reason === "refusal") {
     const details = raw.stop_details;
-    return { error: declinedText(!!details && typeof details.category === "string" ? details.category : "") };
+    return fail(declinedText(!!details && typeof details.category === "string" ? details.category : ""));
   }
-  if (raw.stop_reason === "max_tokens") return { error: cutOffText };
-  if (raw.stop_reason === "model_context_window_exceeded") return { error: contextFullText };
+  if (raw.stop_reason === "max_tokens") return fail(cutOffText);
+  if (raw.stop_reason === "model_context_window_exceeded") return fail(contextFullText);
   // thinking and text blocks are not kept: the history carries the calls only (PROTOCOL.md section 12, "Reasoning")
   const blocks: Array<any> = Array.isArray(raw.content) ? raw.content : [];
   const calls = blocks.filter(b => !!b && b.type === "tool_use" && typeof b.name === "string").map(b => adapterCall(b.id, b.name, b.input));
-  const usage = raw.usage || {};
   return adapterAnswer(calls, usage.input_tokens, usage.output_tokens);
 }

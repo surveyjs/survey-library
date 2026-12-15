@@ -1,5 +1,5 @@
 import type { AIPrompt } from "../service/prompt-types";
-import { AIAdapterAnswer, adapterAnswer, adapterCall, argsText, cutOffText, declinedText, errorBodyText, filteredText } from "./adapter-answer";
+import { AIAdapterAnswer, adapterAnswer, adapterCall, adapterFailure, argsText, cutOffText, declinedText, errorBodyText, filteredText } from "./adapter-answer";
 
 // The prompt's part of a Responses API request: the application adds the model, store, reasoning and its other settings.
 // Section 9.1 is tool_choice "required"; strict is on by default here, and the schemas have optional properties, so it is
@@ -34,17 +34,18 @@ export function toOpenAIResponsesRequest(prompt: AIPrompt): AIOpenAIResponsesReq
 export function fromOpenAIResponsesResponse(raw: any): AIAdapterAnswer {
   const failed = errorBodyText(raw);
   if (!!failed) return { error: failed };
-  if (raw.status === "failed") return { error: "The model failed." };
+  const usage = raw.usage || {};
+  const fail = (text: string) => adapterFailure(text, usage.input_tokens, usage.output_tokens);
+  if (raw.status === "failed") return fail("The model failed.");
   if (raw.status === "incomplete") {
     const reason = !!raw.incomplete_details ? raw.incomplete_details.reason : "";
-    return { error: reason === "max_output_tokens" ? cutOffText : reason === "content_filter" ? filteredText : "The model's answer is incomplete." };
+    return fail(reason === "max_output_tokens" ? cutOffText : reason === "content_filter" ? filteredText : "The model's answer is incomplete.");
   }
   const output: Array<any> = Array.isArray(raw.output) ? raw.output : [];
   const refusal = refusalOf(output);
-  if (refusal !== undefined) return { error: declinedText(refusal) };
+  if (refusal !== undefined) return fail(declinedText(refusal));
   // reasoning items and text are not kept: the history carries the calls only
   const calls = output.filter(o => !!o && o.type === "function_call" && typeof o.name === "string").map(o => adapterCall(o.call_id, o.name, o.arguments));
-  const usage = raw.usage || {};
   return adapterAnswer(calls, usage.input_tokens, usage.output_tokens);
 }
 // the text of a refusal part in the output's messages; undefined when there is none

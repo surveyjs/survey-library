@@ -1,9 +1,10 @@
-import type { AIPromptAnswer, AIProviderToolCall } from "../service/prompt-types";
+import type { AIPromptAnswer, AIProviderToolCall, AIUsage } from "../service/prompt-types";
 
 // What every from*Response gives (survey-ai-server's PROTOCOL.md section 12): the calls for onPrompt's callback or an AI
 // server's provider, or the error of a refusal, of an answer cut off by a limit, or of the API's error body. A call's id
-// is a string - empty when the API gave none: the step core gives it one.
-export type AIAdapterAnswer = AIPromptAnswer | { error: string };
+// is a string - empty when the API gave none: the step core gives it one. A refusal or a cut-off answer was paid for: its
+// usage comes with the error, and an AI server's provider passes it on with its thrown error, to meter the step.
+export type AIAdapterAnswer = AIPromptAnswer | { error: string, usage?: AIUsage };
 
 export const cutOffText = "The model's answer was cut off by its token limit.";
 export const filteredText = "The model's answer was stopped by its content filter.";
@@ -36,10 +37,19 @@ export function argsText(args: any): string {
 }
 export function adapterAnswer(calls: Array<AIProviderToolCall>, input: any, output: any): AIPromptAnswer {
   const res: AIPromptAnswer = { toolCalls: calls };
-  if (typeof input === "number" || typeof output === "number") {
-    res.usage = { inputTokens: typeof input === "number" ? input : 0, outputTokens: typeof output === "number" ? output : 0 };
-  }
+  const usage = readUsage(input, output);
+  if (!!usage) res.usage = usage;
   return res;
+}
+export function adapterFailure(text: string, input: any, output: any): { error: string, usage?: AIUsage } {
+  const res: { error: string, usage?: AIUsage } = { error: text };
+  const usage = readUsage(input, output);
+  if (!!usage) res.usage = usage;
+  return res;
+}
+function readUsage(input: any, output: any): AIUsage {
+  if (typeof input !== "number" && typeof output !== "number") return undefined;
+  return { inputTokens: typeof input === "number" ? input : 0, outputTokens: typeof output === "number" ? output : 0 };
 }
 // The error a raw answer is: not an object (a proxy's HTML page read as text), or the API's error body passed on as is
 // ({ type: "error", error: { message } } of Anthropic, { error: { message } } of OpenAI); "" for an answer

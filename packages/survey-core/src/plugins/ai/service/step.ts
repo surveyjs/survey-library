@@ -84,7 +84,7 @@ function readCall(c: AIProviderToolCall): AIProviderToolCall {
   return { id: c.id || createAIId(), name: c.name, args: args };
 }
 function asData(v: any): string {
-  return "<survey_data>\n" + JSON.stringify(v).replace(/<\/?survey_data>/gi, s => s.replace("<", "&lt;")) + "\n</survey_data>";
+  return "<survey_data>\n" + JSON.stringify(v).replace(/<\/?survey_data>/gi, s => s.replace(/</g, "&lt;")) + "\n</survey_data>";
 }
 function latestContext(request: AIStepRequest): any {
   const msgs: Array<any> = request.messages || [];

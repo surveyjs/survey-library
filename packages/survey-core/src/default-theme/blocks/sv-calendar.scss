@@ -329,28 +329,23 @@
   align-self: stretch;
   box-sizing: border-box;
   width: max-content;
-  min-width: calc(var(--sjs2-base-unit-size) * 22);
   height: 100%;
   min-height: 0;
   overflow: hidden;
   border-inline-start: var(--sjs2-border-width-x100) solid var(--sjs2-color-border-basic-secondary);
-}
 
-.sv-datetime__time:has(> .sv-time-sections) {
-  min-width: calc(var(--sjs2-base-unit-size) * 18);
-}
+  &:has(.sv-datetime__time-list) {
+    min-width: calc(var(--sjs2-base-unit-size) * 22);
+  }
 
-.sv-datetime__time:has(.sv-time-sections__column:nth-child(3)) {
-  min-width: calc(var(--sjs2-base-unit-size) * 26);
-}
-
-.sv-datetime__time:has(.sv-time-sections__column:nth-child(4)) {
-  min-width: calc(var(--sjs2-base-unit-size) * 34);
+  &:has(.sv-time-sections) {
+    height: 0;
+    min-height: 100%;
+  }
 }
 
 .sv-datetime__time > .sv-list__container,
-.sv-datetime__time > .sv-datetime__time-list,
-.sv-datetime__time > .sv-time-sections {
+.sv-datetime__time > .sv-datetime__time-list {
   position: absolute;
   inset: 0;
   display: flex;
@@ -364,18 +359,33 @@
   flex-direction: column;
 }
 
-.sv-datetime__time > .sv-time-sections {
-  flex-direction: row;
-  align-items: stretch;
-}
-
 .sv-datetimepicker-popup .sv-datetime__time .sv-list,
-.sv-datetimepicker-popup .sv-datetime__time .sd-selectlist,
-.sv-datetime__time .sv-time-sections__column {
+.sv-datetimepicker-popup .sv-datetime__time .sd-selectlist {
   flex: 1 1 auto;
   height: 100%;
   min-height: 0;
   max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.sv-datetime__time .sv-time-sections {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  width: max-content;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+
+.sv-datetime__time .sv-time-sections__column {
+  flex: 1 1 auto;
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  max-height: none;
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -402,9 +412,10 @@
 
 .sv-popup--sheet .sv-datetime__time > .sv-list__container,
 .sv-popup--sheet .sv-datetime__time > .sv-datetime__time-list,
-.sv-popup--sheet .sv-datetime__time > .sv-time-sections {
+.sv-popup--sheet .sv-datetime__time .sv-time-sections {
   position: static;
   inset: auto;
+  display: flex;
   flex: 1 1 auto;
   min-height: 0;
   max-height: 100%;

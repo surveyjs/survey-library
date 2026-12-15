@@ -7480,6 +7480,9 @@ export class SurveyModel extends SurveyElementCore
         var question = questions[i];
         this.validateQuestionOnValueChanged(question);
         question.onSurveyValueChanged(newValue);
+        // A question can complete the value (for example, a partial ranking).
+        // The nested set already notified this name with the final value.
+        if (!this.pendingValueNotifications[valueName]) return;
       }
     }
     this.updateProgressText(true);
@@ -8632,7 +8635,7 @@ export class SurveyModel extends SurveyElementCore
       if (allowNotifyValueChanged) {
         this.notifyValueChanged(name, newValue, questionName);
       }
-      if (locNotification !== "text") {
+      if (this.pendingValueNotifications[name] && locNotification !== "text") {
         this.tryGoNextPageAutomatic(name);
       }
       delete this.pendingValueNotifications[name];

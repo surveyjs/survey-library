@@ -1144,6 +1144,24 @@ describe("question ranking", () => {
     expect(q.unRankingChoices.map((item) => item.value), "unRankingChoices").toEqual(q.visibleChoices.map((item) => item.value).filter((v) => v !== "c" && v !== "a"));
   });
 
+  test.each(["setValue", "defaultValue"])("A partial ranking from %s reports just the completed order, #11672", (source) => {
+    const survey = new SurveyModel({
+      elements: [{ type: "ranking", name: "order", choices: ["a", "b", "c"] }]
+    });
+    const changes: Array<any> = [];
+    survey.onValueChanged.add((sender, options) => {
+      changes.push({ value: options.value, stored: sender.getValue(options.name) });
+    });
+    if (source === "setValue") {
+      survey.setValue("order", ["c"]);
+    } else {
+      survey.getQuestionByName("order").defaultValue = ["c"];
+    }
+    const expected = ["c", "a", "b"];
+    expect(survey.getValue("order")).toEqual(expected);
+    expect(changes).toEqual([{ value: expected, stored: expected }]);
+  });
+
   test("A11Y", () => {
     expect(new QuestionRankingModel("q1").ariaRole, "aria-role").toEqual("group");
   });

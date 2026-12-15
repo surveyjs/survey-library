@@ -1,7 +1,10 @@
-import { ActionContainer, DomDocumentHelper, DomWindowHelper, settings, SurveyModel } from "survey-core";
+import type { ActionContainer } from "../../actions/container";
+import { DomDocumentHelper, DomWindowHelper } from "../../global_variables_utils";
+import { settings } from "../../settings";
+import { SurveyModel } from "../../survey";
 import { richTextCss } from "./defaultCss";
 import { QuestionRichTextModel } from "./question";
-import type { IDialogOptions } from "survey-core";
+import type { IDialogOptions } from "../../popup";
 import DefaultLightPanelless from "../../themes/default-light-panelless";
 import { getRichTextString } from "./rich-text-strings";
 import { escapeHref, escapeText } from "./runs";

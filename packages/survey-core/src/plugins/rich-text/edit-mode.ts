@@ -1,4 +1,7 @@
-import { Base, LocalizableString, QuestionCommentModel, Serializer } from "survey-core";
+import type { Base } from "../../base";
+import type { LocalizableString } from "../../localizablestring";
+import type { QuestionCommentModel } from "../../question_comment";
+import { Serializer } from "../../jsonobject";
 
 export type RichTextEditMode = "none" | "inline" | "block";
 

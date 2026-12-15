@@ -4,6 +4,7 @@ import { createEsmConfig, createUmdConfig, createCssConfig } from "../../rollup.
 import fs from "fs-extra";
 import process from "process";
 import pkg from "./package.json" with { type: "json" };
+import svgo from "rollup-plugin-svgo";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const buildPath = resolve(__dirname, "build");
@@ -67,11 +68,6 @@ const buildPlatformJson = {
       "types": "./typings/entries/collaboration.d.ts",
       "import": "./fesm/collaboration/index.mjs",
       "require": "./collaboration/index.js"
-    },
-    "./rich-text": {
-      "types": "./typings/entries/rich-text.d.ts",
-      "import": "./fesm/rich-text/index.mjs",
-      "require": "./rich-text/index.js"
     },
     "./*.css": "./*.css",
     "./filter-tree.schema.json": "./filter-tree.schema.json",
@@ -162,6 +158,18 @@ if (process.env.emitNonSourceFiles === "true") {
   );
 }
 
+function svgPlugin() {
+  return svgo({
+    plugins: [
+      { name: "removeDimensions", active: true },
+      { name: "removeTitle", active: true },
+      { name: "removeDesc", active: true },
+      { name: "removeUselessDefs", active: true },
+      { name: "removeXMLNS", active: false },
+    ]
+  });
+}
+
 export default (options = {}) => {
 
   const configs = [
@@ -175,6 +183,7 @@ export default (options = {}) => {
       dir: resolve(buildPath, "./fesm"),
       version: pkg.version,
       noEmitOnError: !options.watch,
+      extraPlugins: [svgPlugin()],
     }),
     createUmdConfig({
       input: {
@@ -189,6 +198,7 @@ export default (options = {}) => {
       globals: {},
       version: pkg.version,
       noEmitOnError: !options.watch,
+      extraPlugins: [svgPlugin()],
     }),
     createCssConfig({
       input: {

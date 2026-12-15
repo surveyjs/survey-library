@@ -1,4 +1,8 @@
-import { Base, LocalizableString, QuestionCommentModel, Serializer, SurveyModel } from "survey-core";
+import { Base } from "../../base";
+import type { LocalizableString } from "../../localizablestring";
+import type { QuestionCommentModel } from "../../question_comment";
+import { Serializer } from "../../jsonobject";
+import type { SurveyModel } from "../../survey";
 import { getDisallowedHtml } from "./sanitizer";
 
 export interface UnsupportedRichText {

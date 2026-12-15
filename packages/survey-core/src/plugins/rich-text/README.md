@@ -1,14 +1,14 @@
 # Rich text
 
-The rich-text API is a separate `survey-core/rich-text` plugin. Loading it registers a `richtext` question and the `RichText` helpers. It does not turn existing survey strings into HTML.
+The rich-text API ships in `survey-core`. Loading the library registers a `richtext` question and the `RichText` helpers. It does not turn existing survey strings into HTML.
 
 ## Loading
 
 ```ts
-import { QuestionRichTextModel, RichText } from "survey-core/rich-text";
+import { QuestionRichTextModel, RichText } from "survey-core";
 ```
 
-In a script tag the UMD build is `survey-core/rich-text/index.js` and the global is `SurveyRichText`. The plugin must be loaded after `survey-core`. The editor styles ship in `survey-core.css`. A form that never imports the plugin downloads none of its script.
+In a script tag the UMD build is `survey-core.js` and the helpers are also on `SurveyRichText`. The editor styles ship in `survey-core.css`.
 
 ## `richtext` question
 
@@ -37,7 +37,7 @@ If the stored value contains markup the editor cannot change (a table, a style, 
 
 ## `RichText` helpers
 
-`RichText` is a static class. Importing the plugin does not subscribe it to anything.
+`RichText` is a static class. Loading survey-core does not subscribe it to anything.
 
 ### Render survey strings
 

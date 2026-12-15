@@ -142,7 +142,7 @@ export function getSelectableChoiceCount(record: { choicesInfo?: ChoicesInfo, js
 
 export function isTextInputQuestion(record: { type: string, effectiveType?: string, json: any }): boolean {
   const type = getEffectiveType(record);
-  if (type === "comment") return true;
+  if (type === "comment" || type === "richtext") return true;
   if (type !== "text") return false;
   return getInputValueType(getInputType(record.json)) === "string";
 }

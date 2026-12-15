@@ -1,4 +1,6 @@
-import { Action, ActionContainer, settings } from "survey-core";
+import { Action } from "../../actions/action";
+import { ActionContainer } from "../../actions/container";
+import { settings } from "../../settings";
 import { getRichTextString } from "./rich-text-strings";
 
 export type RichTextCommand = "bold" | "italic" | "underline" | "strikeThrough" | "createLink" | "insertUnorderedList" | "insertOrderedList" | "removeFormat";

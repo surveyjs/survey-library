@@ -1,9 +1,14 @@
-import { property, QuestionCommentModel, QuestionFactory, RendererFactory, Serializer } from "survey-core";
+import { property } from "../../decorators";
+import { QuestionCommentModel } from "../../question_comment";
+import { QuestionFactory } from "../../questionfactory";
+import { RendererFactory } from "../../rendererFactory";
+import { Serializer } from "../../jsonobject";
+import { matrixDropdownColumnTypes } from "../../question_matrixdropdowncolumn";
 import { richTextCss } from "./defaultCss";
 
 export type RichTextToolbarMode = "none" | "onFocus" | "onSelection" | "static";
 
-// A comment that edits and stores HTML. Registered only when the plugin is imported.
+// A comment that edits and stores HTML. Registered with the rest of survey-core.
 export class QuestionRichTextModel extends QuestionCommentModel {
   // "none": no toolbar, formatting via keyboard shortcuts only.
   // "onFocus": floating toolbar shown while the editor has focus.
@@ -71,3 +76,5 @@ Serializer.addClass(
 QuestionFactory.Instance.registerQuestion("richtext", (name) => {
   return new QuestionRichTextModel(name);
 });
+
+matrixDropdownColumnTypes.richtext = {};

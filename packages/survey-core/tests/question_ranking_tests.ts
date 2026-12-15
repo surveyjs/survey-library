@@ -1144,21 +1144,25 @@ describe("question ranking", () => {
     expect(q.unRankingChoices.map((item) => item.value), "unRankingChoices").toEqual(q.visibleChoices.map((item) => item.value).filter((v) => v !== "c" && v !== "a"));
   });
 
-  test.each(["setValue", "defaultValue"])("A partial ranking from %s reports just the completed order, #11672", (source) => {
+  test.each([
+    ["setValue", "order"], ["defaultValue", "order"],
+    ["setValue", "constructor"], ["defaultValue", "constructor"],
+    ["setValue", "toString"], ["defaultValue", "toString"]
+  ])("A partial ranking from %s for %s reports just the completed order, #11672", (source, name) => {
     const survey = new SurveyModel({
-      elements: [{ type: "ranking", name: "order", choices: ["a", "b", "c"] }]
+      elements: [{ type: "ranking", name, choices: ["a", "b", "c"] }]
     });
     const changes: Array<any> = [];
     survey.onValueChanged.add((sender, options) => {
       changes.push({ value: options.value, stored: sender.getValue(options.name) });
     });
     if (source === "setValue") {
-      survey.setValue("order", ["c"]);
+      survey.setValue(name, ["c"]);
     } else {
-      survey.getQuestionByName("order").defaultValue = ["c"];
+      survey.getQuestionByName(name).defaultValue = ["c"];
     }
     const expected = ["c", "a", "b"];
-    expect(survey.getValue("order")).toEqual(expected);
+    expect(survey.getValue(name)).toEqual(expected);
     expect(changes).toEqual([{ value: expected, stored: expected }]);
   });
 

@@ -7472,8 +7472,9 @@ export class SurveyModel extends SurveyElementCore
   }
   // The value-changed step of a set: validate and notify the questions, then progress text, onValueChanged, bindings
   // and elements
-  private notifyValueChanged(valueName: string, newValue: any, questionName: string): void {
-    if (this.isLoadingFromJson) return;
+  // Return false only when a nested set superseded this change before event delivery.
+  private notifyValueChanged(valueName: string, newValue: any, questionName: string): boolean {
+    if (this.isLoadingFromJson) return true;
     var questions = this.getQuestionsByValueName(valueName);
     if (!!questions) {
       for (var i: number = 0; i < questions.length; i++) {
@@ -7482,14 +7483,15 @@ export class SurveyModel extends SurveyElementCore
         question.onSurveyValueChanged(newValue);
         // A question can complete the value (for example, a partial ranking).
         // The nested set already notified this name with the final value.
-        if (!this.pendingValueNotifications[valueName]) return;
+        if (!this.pendingValueNotifications[valueName]) return false;
       }
     }
     this.updateProgressText(true);
     this.fireOnValueChanged(valueName, newValue, !!questionName ? this.getQuestionByName(questionName) : undefined);
-    if (this.isDisposed) return;
+    if (this.isDisposed) return true;
     this.checkElementsBindings(valueName, newValue);
     this.notifyElementsOnAnyValueOrVariableChanged(valueName, questionName, this.getLocStrChangesByName(valueName, newValue));
+    return true;
   }
   private getLocStrChangesByName(name: string, value: any): ChangedKeys {
     const keys = createHash();
@@ -8595,7 +8597,7 @@ export class SurveyModel extends SurveyElementCore
     return this.editingObj.getDefaultPropertyValue(name) === val;
   }
   // A nested set of the same name notifies first and clears the key; the outer call then skips its notification
-  private pendingValueNotifications: any = {};
+  private pendingValueNotifications: HashTable<boolean> = createHash();
   private updateOnSetValue(
     name: string,
     newValue: any,
@@ -8632,10 +8634,9 @@ export class SurveyModel extends SurveyElementCore
       this.checkTriggers(triggerKeys, false, false, false, name);
     }
     if (this.pendingValueNotifications[name]) {
-      if (allowNotifyValueChanged) {
-        this.notifyValueChanged(name, newValue, questionName);
-      }
-      if (this.pendingValueNotifications[name] && locNotification !== "text") {
+      if (allowNotifyValueChanged && !this.notifyValueChanged(name, newValue, questionName)) return;
+      // A listener may have changed page visibility after a nested set checked navigation.
+      if (locNotification !== "text") {
         this.tryGoNextPageAutomatic(name);
       }
       delete this.pendingValueNotifications[name];

@@ -123,6 +123,7 @@
 .sv-time-sections {
   display: flex;
   box-sizing: border-box;
+  height: 100%;
   max-height: calc(var(--sjs2-base-unit-size) * 40);
   padding: var(--sjs2-spacing-x050);
   gap: var(--sjs2-spacing-x050);

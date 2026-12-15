@@ -694,6 +694,34 @@ frameworks.forEach((framework) => {
       await expect(dateInput(page)).toHaveValue("10:00");
     });
 
+    test("scrolls both time columns to the selected value", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({
+        timeView: "multiSection",
+        min: "00:00",
+        max: "23:59",
+        step: 1,
+        defaultValue: "22:45"
+      }));
+      await expect(dateInput(page)).toHaveValue("22:45");
+      await timeButton(page).click();
+      await expect(timeSectionOption(page, "hours", "22")).toHaveClass(/sv-time-sections__item--selected/);
+      await expect(timeSectionOption(page, "minutes", "45")).toHaveClass(/sv-time-sections__item--selected/);
+
+      const column = (section: string) => popupContainer(page).locator("[aria-label='" + section + "']");
+      const scrollTop = (section: string) => column(section).evaluate((el) => (el as HTMLElement).scrollTop);
+      const selectedIsVisible = (section: string, text: string) => timeSectionOption(page, section, text).evaluate((el) => {
+        const scroller = el.parentElement as HTMLElement;
+        const item = el.getBoundingClientRect();
+        const box = scroller.getBoundingClientRect();
+        return item.top >= box.top - 1 && item.bottom <= box.bottom + 1;
+      });
+
+      await expect.poll(() => scrollTop("hours")).toBeGreaterThan(0);
+      await expect.poll(() => scrollTop("minutes")).toBeGreaterThan(0);
+      await expect.poll(() => selectedIsVisible("hours", "22")).toBe(true);
+      await expect.poll(() => selectedIsVisible("minutes", "45")).toBe(true);
+    });
+
     test("selects a day and a time in one popup", async ({ page }) => {
       await initSurvey(page, framework, dateTimeQuestion());
       await openCalendar(page);

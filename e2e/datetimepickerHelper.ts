@@ -96,7 +96,7 @@ export function timeQuestion(props: any = {}): any {
     timePattern: "HH:MM",
     min: "09:00",
     max: "12:00",
-    step: 60
+    step: 20
   }, props));
 }
 
@@ -104,8 +104,7 @@ export function dateTimeQuestion(props: any = {}): any {
   return singleDateQuestion(Object.assign({
     title: "Date and time",
     pickerType: "dateTime",
-    timePattern: "HH:MM",
-    step: 60
+    timePattern: "HH:MM"
   }, props));
 }
 

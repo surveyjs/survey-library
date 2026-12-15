@@ -57,8 +57,8 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
     if (!this.question.hasMaskHint) return input;
     return (
       <div className={this.question.cssClasses.maskWrapper}>
-        {this.renderMaskHint()}
         {input}
+        {this.renderMaskHint()}
       </div>
     );
   }

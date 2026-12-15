@@ -45,13 +45,17 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
   // Reported by the input element adapter. Before it is created the parts come from the model, so
   // the first render is already the final one.
   public get maskTextParts(): IMaskedTextParts {
-    // While an entry is in progress the adapter reports the parts: the model still holds the
-    // previous text. Otherwise the parts come from the model.
+    // The adapter reports the parts, including an empty hint while the placeholder is shown.
+    // Before it is created the parts come from the model.
     const entered = this.getPropertyValue("maskTextParts");
-    if (entered !== undefined && !!this.maskInputAdapter && this.maskInputAdapter.isInputElementFocused) return entered;
+    if (entered !== undefined) return entered;
     return this.getDisplayedTextParts();
   }
   public onMaskTextPartsChanged(parts: IMaskedTextParts | undefined): void {
+    const current = this.getPropertyValue("maskTextParts");
+    if (parts === current) return;
+    // A new object with the same text still notifies the UI, and the render calls this again.
+    if (parts && current && current.text === parts.text && current.hint === parts.hint) return;
     this.setPropertyValue("maskTextParts", parts);
   }
   // The text the element shows: the same text as the hint offset. A rerender reads it back into the

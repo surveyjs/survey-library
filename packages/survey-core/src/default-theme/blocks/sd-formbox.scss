@@ -149,6 +149,7 @@
     overflow: hidden;
     white-space: pre;
     pointer-events: none;
+    z-index: 0;
     direction: ltr;
     color: var(--sjs2-color-component-input-default-placeholder);
     @include sjs2--typography--component--input--content;
@@ -158,9 +159,13 @@
 .sd-formbox__mask-hint-offset {
     visibility: hidden;
 }
-// The hint is rendered before the element, so that the element is painted above it and the
-// placeholder of an element that has no filled part yet can be hidden while the hint is shown.
-.sd-formbox__mask-hint ~ .sd-formbox__input::placeholder {
+// The input stays the first child, so showing the hint does not recreate it. It is painted above
+// the hint, and its placeholder is hidden while the hint is shown.
+.sd-formbox__mask .sd-formbox__input {
+    position: relative;
+    z-index: 1;
+}
+.sd-formbox__mask:has(.sd-formbox__mask-hint) .sd-formbox__input::placeholder {
     color: transparent;
 }
 .sd-formbox__label {

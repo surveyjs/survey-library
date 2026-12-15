@@ -5,10 +5,6 @@
     </div>
     <template v-else>
       <component :is="question.hasMaskHint ? 'div' : NoWrapper" v-bind="question.hasMaskHint ? { class: question.cssClasses.maskWrapper } : {}">
-        <div v-if="question.maskTextParts.hint" :class="question.cssClasses.maskHint" aria-hidden="true">
-          <span :class="question.cssClasses.maskHintOffset">{{ question.maskTextParts.text }}</span>
-          <span>{{ question.maskTextParts.hint }}</span>
-        </div>
         <input
           :disabled="question.isDisabledAttr"
           :readonly="question.isReadOnlyAttr"
@@ -40,6 +36,10 @@
           :aria-invalid="question.a11y_input_ariaInvalid"
           :aria-errormessage="question.a11y_input_ariaErrormessage"
         />
+        <div v-if="question.maskTextParts.hint" :class="question.cssClasses.maskHint" aria-hidden="true">
+          <span :class="question.cssClasses.maskHintOffset">{{ question.maskTextParts.text }}</span>
+          <span>{{ question.maskTextParts.hint }}</span>
+        </div>
       </component>
       <datalist v-if="question.dataListId" :id="question.dataListId">
         <option v-for="(item, index) in question.dataList" :key="index" :value="item"></option>

@@ -1,11 +1,11 @@
 <div [class]="model.getRootClass()" (click)="model.onContainerClick($event);" #contentElement>
   <ng-container *ngIf="!model.isReadOnlyRenderDiv()">
     <div *ngIf="model.hasMaskHint; else textInput" [class]="model.cssClasses.maskWrapper">
+      <ng-container [ngTemplateOutlet]="textInput"></ng-container>
       <div *ngIf="model.maskTextParts.hint" [class]="model.cssClasses.maskHint" aria-hidden="true">
         <span [class]="model.cssClasses.maskHintOffset">{{ model.maskTextParts.text }}</span>
         <span>{{ model.maskTextParts.hint }}</span>
       </div>
-      <ng-container [ngTemplateOutlet]="textInput"></ng-container>
     </div>
     <datalist *ngIf="model.dataListId" [id]="model.dataListId">
       <option *ngFor="let dataListItem of model.dataList" [value]="dataListItem"></option>

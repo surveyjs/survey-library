@@ -26,7 +26,7 @@ export class PreviewNavigationStep extends Base {
 
 export type ProgressButtonsItem = PageModel | PreviewNavigationStep;
 
-const surveyPropertiesAffectingItems = ["isShowingPreview", "showPreviewInNavigation", "showPreviewBeforeComplete", "readOnly", "pages"];
+const surveyPropertiesAffectingItems = ["isShowingPreview", "showPreviewInNavigation", "showPreviewBeforeComplete", "readOnly", "questionsOnPageMode", "pages"];
 
 export class ProgressButtons extends Base {
   constructor(public survey: SurveyModel) {
@@ -55,14 +55,12 @@ export class ProgressButtons extends Base {
     }
     return this.previewStepValue;
   }
-  // With the feature off, the items repeat survey.visiblePages, so a preview keeps its single container page
+  // The real pages, never the preview or single-page container: isShowingPreview changes before the container is updated
   private readonly updateItems = (): void => {
-    if (!this.survey.isPreviewInNavigation) {
-      this.items = this.survey.visiblePages;
-      return;
-    }
     const items: ProgressButtonsItem[] = [].concat(this.survey.navigationPages);
-    items.push(this.previewStep);
+    if (this.survey.isPreviewInNavigation) {
+      items.push(this.previewStep);
+    }
     this.items = items;
   };
   private isPreviewStep(item: ProgressButtonsItem): item is PreviewNavigationStep {

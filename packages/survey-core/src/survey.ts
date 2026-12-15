@@ -4451,14 +4451,20 @@ export class SurveyModel extends SurveyElementCore
   }
   public showPreviewFromNavigation(): boolean {
     if (this.isShowingPreview || !this.isPreviewInNavigation) return false;
-    if (!this.canGoTroughValidation() && !this.canLeavePageWithErrors && !this.validationAllowComplete) {
-      if (!this.validateCurrentPage()) return false;
-      // In single-page mode the current page contains all pages
-      if (!this.isSinglePage && !this.validatePagesAfterCurrent(this.visiblePageCount)) return false;
-    }
     this.resetNavigationButton();
-    if (!this.isValidateOnComplete && this.doServerValidation(true, true)) return false;
-    this.showPreviewCore();
+    const doShowPreview = (): void => {
+      if (!this.isValidateOnComplete && this.doServerValidation(true, true)) return;
+      this.showPreviewCore();
+    };
+    if (this.canLeavePageWithErrors || this.validationAllowComplete) {
+      doShowPreview();
+    } else {
+      // The current and the following pages; async validators report through the callback
+      const pages = this.visiblePages.slice(this.currentPageNo);
+      this.validateElements(pages, true, this.autoFocusFirstError, (hasErrors: boolean) => {
+        if (!hasErrors) doShowPreview();
+      }, true);
+    }
     return this.isShowingPreview;
   }
   public get wasPreviewShown(): boolean {
@@ -4712,6 +4718,7 @@ export class SurveyModel extends SurveyElementCore
     this.completedByTriggers = undefined;
     this.skippedPages = [];
     this.lastActiveQuestion = undefined;
+    this.setPropertyValue("wasPreviewShown", false);
     if (clearData) {
       this.setDataCore(null, true);
     }
@@ -5614,12 +5621,10 @@ export class SurveyModel extends SurveyElementCore
    */
   @property() previewMode: string;
   @property() showPreviewInNavigation: boolean;
-  // An empty title falls back to previewText, so the fallback is not serialized
-  @property({ localizable: { onCreate: (obj: SurveyModel, locStr: LocalizableString) => {
-    locStr.onGetTextCallback = (str: string): string => str || obj.locPreviewText.renderedHtml;
-  } } }) previewNavigationTitle: string;
+  @property({ localizable: { defaultStr: true } }) previewNavigationTitle: string;
+  // A single-page survey has no page sequence to add the preview step to
   public get isPreviewInNavigation(): boolean {
-    return !!this.showPreviewBeforeComplete && !!this.showPreviewInNavigation && this.isEditMode && !this.isDesignMode;
+    return !!this.showPreviewBeforeComplete && !!this.showPreviewInNavigation && this.isEditMode && !this.isDesignMode && !this.isSinglePage;
   }
   protected onFirstPageIsStartedChanged(): void {
     this.isStartedState = this.firstPageIsStartPage && this.pages.length > 1;

@@ -31,6 +31,7 @@ export var englishStrings = {
   sortMoveLevelAriaLabel: "Move sort level {0}",
   completeText: "Complete",
   previewText: "Preview",
+  previewNavigationTitle: "Review",
   editText: "Edit",
   startSurveyText: "Start",
   commentText: "Please leave a comment",

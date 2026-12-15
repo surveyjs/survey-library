@@ -921,7 +921,6 @@ frameworks.forEach(framework => {
         ...json,
         showPreviewBeforeComplete: true,
         showPreviewInNavigation: true,
-        previewNavigationTitle: "Review",
         progressBarShowPageNumbers: true,
         progressBarShowNavigationText: true
       });

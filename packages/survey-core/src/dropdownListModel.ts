@@ -306,9 +306,9 @@ export class DropdownListModel extends Base {
     this.resetKeyboardPreviewState();
   }
 
-  // Same rows a radio or checkbox group renders. The popup list draws this array, so a drag
-  // that reorders it moves those rows too. A custom choice the respondent is typing is not
-  // one of them, so it stays at the end of the list.
+  // Same rows a radio or checkbox group renders. In design mode the popup list draws this
+  // array, so a drag that reorders it moves those rows too. A custom choice the respondent
+  // is typing is not one of them, so it stays at the end of the list.
   protected getRenderedQuestionChoices(): Array<ItemValue> {
     const choices = (this.question as QuestionSelectBase).renderedChoices;
     if (this.allowCustomChoices && this.customItemValue.visible && choices.indexOf(this.customItemValue) < 0) {

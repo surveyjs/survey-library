@@ -275,6 +275,17 @@ describe("LocalizationsTests", () => {
     expect(surveyLocalization.getString("loadingFile", "pt-br"), "get from pt-br").toBe("Carregando...");
   });
 
+  test("pt-br: translations use the right meaning of the English text", () => {
+    const getString = (name: string) => surveyLocalization.getString(name, "pt-br");
+    expect(getString("matrix_row"), "a row of a table, not to row a boat").toBe("Linha");
+    expect(getString("noRowsText"), "rows, not queues").toBe("Não há linhas."); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    expect(getString("moveRowAriaLabel"), "a row, not a queue").toBe("Mover a linha {0}");
+    expect(getString("filterClearChip"), "to clear").toBe("Limpar {0}");
+    expect(getString("filterEditExpression"), "is translated").toBe("Editar...");
+    expect(getString("timerSec"), "is abbreviated as min").toBe("seg");
+    expect(getString("ok")).toBe("OK");
+  });
+
   test("Support language dialect & current locale", () => {
     const locABABTest = {
       prop1: "Prop1 ABABTest",

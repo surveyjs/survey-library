@@ -225,3 +225,17 @@ describe("OpenAI Responses", () => {
     expect(events.filter(e => e.type === "error"), "#error").toEqual([{ type: "error", error: { code: "LLM_INVALID_OUTPUT", message: "The model produced no valid tool call." } }]);
   });
 });
+
+// A regression guard over whole prompts: the two captured filter steps (the AI server's prompt, byte for byte) in each
+// API's terms. A change of an adapter's request shows up here as a diff to review.
+describe("the requests of the captured filter steps", () => {
+  const golden = JSON.parse(fs.readFileSync(path.resolve(__dirname, "fixtures/filter-steps.golden.json"), "utf8"));
+  const prompts: Array<AIPrompt> = golden.steps.map((s: any) => ({ system: s.system, messages: s.messages, tools: s.tools }));
+  const apis: Array<[string, (prompt: AIPrompt) => any]> = [
+    ["anthropic", toAnthropicRequest], ["openai-chat", toOpenAIChatRequest], ["openai-responses", toOpenAIResponsesRequest],
+  ];
+  test.each(apis)("%s", async (api, toRequest) => {
+    expect(prompts.length, "#steps").toBe(2);
+    await expect(JSON.stringify(prompts.map(p => toRequest(p)), null, 2) + "\n").toMatchFileSnapshot("fixtures/adapters/" + api + ".requests.golden.json");
+  });
+});

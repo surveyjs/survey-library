@@ -4,7 +4,7 @@ import { describe, test, expect } from "vitest";
 import * as core from "survey-core";
 import * as ai from "survey-core/ai";
 import * as adapters from "survey-core/ai-adapters";
-import { fromAnthropicResponse, toAnthropicRequest } from "survey-core/ai-adapters";
+import { fromAnthropicResponse, fromOpenAIChatResponse, toAnthropicRequest, toOpenAIChatRequest } from "survey-core/ai-adapters";
 import { AILocalStepClient, AIPromptEventBase, mergeAIPrompts } from "survey-core/ai";
 import type { AIPrompt, AIPromptEvent, AIStreamEvent } from "survey-core/ai";
 import { stepRequest, testBundle } from "./ai-test-bundle";
@@ -50,7 +50,7 @@ async function stepThrough(answer: (prompt: AIPrompt) => any): Promise<Array<AIS
 
 describe("survey-core/ai-adapters, the entry", () => {
   test("exports the adapters; survey-core and survey-core/ai do not", () => {
-    expect(functionsOf(adapters), "#1").toEqual(["fromAnthropicResponse", "toAnthropicRequest"]);
+    expect(functionsOf(adapters), "#1").toEqual(["fromAnthropicResponse", "fromOpenAIChatResponse", "toAnthropicRequest", "toOpenAIChatRequest"]);
     expect(functionsOf(adapters).filter(name => !!(<any>core)[name] || !!(<any>ai)[name]), "#2").toEqual([]);
   });
 });
@@ -116,5 +116,64 @@ describe("Anthropic Messages", () => {
     });
     expect(asked, "#asked").toBe(1);
     expect(events.filter(e => e.type === "error"), "#error").toEqual([{ type: "error", error: { code: "LLM_UNAVAILABLE", message: "The model declined the request: cyber" } }]);
+  });
+});
+
+describe("OpenAI Chat Completions", () => {
+  test("the request: the system message first, the calls with arguments as JSON text, the tools without strict, tool_choice required", () => {
+    expect(toOpenAIChatRequest(history())).toEqual({
+      messages: [
+        { role: "system", content: "SYS" },
+        { role: "user", content: "U1" },
+        { role: "assistant", content: null, tool_calls: [
+          { id: "c1", type: "function", function: { name: "get_outline", arguments: "{}" } },
+          { id: "c2", type: "function", function: { name: "load_instructions", arguments: "{\"name\":\"more\"}" } }] },
+        { role: "tool", tool_call_id: "c1", content: "R1" },
+        { role: "tool", tool_call_id: "c2", content: "R2" },
+        { role: "user", content: "RETRY" },
+        { role: "assistant", content: null, tool_calls: [{ id: "c3", type: "function", function: { name: "reply", arguments: "{}" } }] },
+        { role: "tool", tool_call_id: "c3", content: "STUB" },
+        { role: "user", content: "U2" },
+      ],
+      tools: [
+        { type: "function", function: { name: "get_outline", description: "Outline.", parameters: { type: "object", properties: {} } } },
+        { type: "function", function: { name: "reply", description: "Shows text.", parameters: { type: "object", properties: { text: { type: "string" } } } } },
+      ],
+      tool_choice: "required",
+    });
+  });
+  test("an assistant without calls is left out; args that are not an object are no arguments", () => {
+    const request = toOpenAIChatRequest({ system: "S", tools: [], messages: [
+      { role: "user", content: "A" },
+      { role: "assistant", toolCalls: [] },
+      { role: "assistant", toolCalls: [{ id: "y", name: "reply", args: [1] }] },
+    ] });
+    expect(request.messages).toEqual([
+      { role: "system", content: "S" },
+      { role: "user", content: "A" },
+      { role: "assistant", content: null, tool_calls: [{ id: "y", type: "function", function: { name: "reply", arguments: "{}" } }] },
+    ]);
+  });
+  test("the prompt is not changed", () => {
+    const prompt = history();
+    const before = JSON.stringify(prompt);
+    toOpenAIChatRequest(prompt);
+    expect(JSON.stringify(prompt)).toBe(before);
+  });
+  test("the answers (fixtures/adapters/openai-chat.responses.json)", () => {
+    const cases = responses("openai-chat");
+    expect(Object.keys(cases).length, "#cases").toBe(10);
+    Object.keys(cases).forEach(name => expect(fromOpenAIChatResponse(cases[name].raw), name).toEqual(cases[name].answer));
+  });
+  test("through a local step: arguments as JSON text reach the step as an object", async () => {
+    const sent: Array<any> = [];
+    const events = await stepThrough(prompt => {
+      sent.push(toOpenAIChatRequest(prompt));
+      return fromOpenAIChatResponse({ choices: [{ finish_reason: "tool_calls", message: { role: "assistant", content: null,
+        tool_calls: [{ id: "call_1", type: "function", function: { name: "set_value", arguments: "{\"value\":\"{a} = 1\"}" } }] } }],
+      usage: { prompt_tokens: 5, completion_tokens: 1 } });
+    });
+    expect(sent[0].messages[0].role, "#system first").toBe("system");
+    expect(events.filter(e => e.type === "tool_call"), "#call").toEqual([{ type: "tool_call", call: { id: "call_1", name: "set_value", args: { value: "{a} = 1" } } }]);
   });
 });

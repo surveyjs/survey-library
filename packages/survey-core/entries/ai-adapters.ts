@@ -5,6 +5,8 @@
 
 export { toAnthropicRequest, fromAnthropicResponse } from "../src/plugins/ai/adapters/anthropic";
 export type { AIAnthropicRequest } from "../src/plugins/ai/adapters/anthropic";
+export { toOpenAIChatRequest, fromOpenAIChatResponse } from "../src/plugins/ai/adapters/openai-chat";
+export type { AIOpenAIChatRequest } from "../src/plugins/ai/adapters/openai-chat";
 export type { AIAdapterAnswer } from "../src/plugins/ai/adapters/adapter-answer";
 
 import { checkLibraryVersion } from "survey-core";

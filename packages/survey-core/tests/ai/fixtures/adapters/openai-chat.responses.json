@@ -1,0 +1,46 @@
+{
+  "tool calls, arguments as JSON text": {
+    "raw": { "id": "chatcmpl-1", "object": "chat.completion", "model": "gpt-4.1-mini",
+      "choices": [ { "index": 0, "finish_reason": "tool_calls", "message": { "role": "assistant", "content": null, "refusal": null,
+        "tool_calls": [
+          { "id": "call_1", "type": "function", "function": { "name": "get_outline", "arguments": "{}" } },
+          { "id": "call_2", "type": "function", "function": { "name": "reply", "arguments": "{\"text\":\"Done\"}" } } ] } } ],
+      "usage": { "prompt_tokens": 900, "completion_tokens": 40, "total_tokens": 940 } },
+    "answer": { "toolCalls": [ { "id": "call_1", "name": "get_outline", "args": {} }, { "id": "call_2", "name": "reply", "args": { "text": "Done" } } ],
+      "usage": { "inputTokens": 900, "outputTokens": 40 } }
+  },
+  "blank and broken arguments": {
+    "raw": { "choices": [ { "finish_reason": "tool_calls", "message": { "role": "assistant", "content": null, "tool_calls": [
+      { "id": "call_3", "type": "function", "function": { "name": "get_outline", "arguments": "" } },
+      { "id": "call_4", "type": "function", "function": { "name": "reply", "arguments": "{\"text\":" } } ] } } ] },
+    "answer": { "toolCalls": [ { "id": "call_3", "name": "get_outline", "args": {} }, { "id": "call_4", "name": "reply", "args": "{\"text\":" } ] }
+  },
+  "text only": {
+    "raw": { "choices": [ { "finish_reason": "stop", "message": { "role": "assistant", "content": "Sure.", "refusal": null } } ], "usage": { "prompt_tokens": 10, "completion_tokens": 2 } },
+    "answer": { "toolCalls": [], "usage": { "inputTokens": 10, "outputTokens": 2 } }
+  },
+  "a refusal": {
+    "raw": { "choices": [ { "finish_reason": "stop", "message": { "role": "assistant", "content": null, "refusal": "I can't help with that." } } ] },
+    "answer": { "error": "The model declined the request: I can't help with that." }
+  },
+  "cut off by the length": {
+    "raw": { "choices": [ { "finish_reason": "length", "message": { "role": "assistant", "content": null, "tool_calls": [
+      { "id": "call_5", "type": "function", "function": { "name": "reply", "arguments": "{\"te" } } ] } } ] },
+    "answer": { "error": "The model's answer was cut off by its token limit." }
+  },
+  "stopped by the content filter": {
+    "raw": { "choices": [ { "finish_reason": "content_filter", "message": { "role": "assistant", "content": null } } ] },
+    "answer": { "error": "The model's answer was stopped by its content filter." }
+  },
+  "custom tool calls are not function calls": {
+    "raw": { "choices": [ { "finish_reason": "tool_calls", "message": { "role": "assistant", "content": null, "tool_calls": [
+      { "id": "call_6", "type": "custom", "custom": { "name": "grammar", "input": "x" } } ] } } ] },
+    "answer": { "toolCalls": [] }
+  },
+  "an error body": {
+    "raw": { "error": { "message": "Incorrect API key provided.", "type": "invalid_request_error", "param": null, "code": "invalid_api_key" } },
+    "answer": { "error": "Incorrect API key provided." }
+  },
+  "an empty object": { "raw": {}, "answer": { "toolCalls": [] } },
+  "not an object": { "raw": "<html>Bad gateway</html>", "answer": { "error": "The model API gave no answer." } }
+}

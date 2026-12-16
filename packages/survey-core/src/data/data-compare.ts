@@ -9,6 +9,11 @@ export function isDataValueEqual(x: any, y: any): boolean {
   if (x === null || y === null) return x === y;
   return Helpers.checkIfValuesEqual(x, y, { ignoreOrder: false, caseSensitive: true, trimStrings: false, doNotConvertNumbers: true });
 }
+// The compare before a change notification (onValueChanged and a record's Changed): numbers converted, so a type-only
+// write ("5" over 5) is stored without one.
+export function isDataChangeSilent(value: any, oldValue: any): boolean {
+  return Helpers.checkIfValuesEqual(value, oldValue, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
+}
 // An empty value ("", null, [], {}) removes its key, unless keepEmptyValues is on and no system clear runs
 // (ISurvey.runDeletingEmptyValues). undefined always removes it.
 export function isEmptyDataValueRemoved(val: any, survey: ISurvey): boolean {

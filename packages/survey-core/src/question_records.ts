@@ -9,7 +9,8 @@ import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
 import { findInsideRenderedElement, getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
 import { DataSourceRecordList } from "./data-source/data-source-record-list";
-import { isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
+import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
+import { isPlainObject } from "./survey-settings";
 import { getUnknownDataKeys } from "./data/data-keys";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
@@ -59,7 +60,7 @@ export type KeepItemsReason = "visibility" | "assignment";
 export type NestedWalkItem = QuestionRecordItem | PanelModelBase;
 // Answers true to stop the walk, as a NestedElementVisit does.
 export type NestedWalkItemVisit = (item: NestedWalkItem, position: number, visible: boolean) => boolean | void;
-import type { ISurveyOldValueReads, ISurveyVisibilityChanges } from "./interfaces/survey-callbacks";
+import type { ISurveyVisibilityChanges } from "./interfaces/survey-callbacks";
 import { isExpressionReadingElements } from "./functionsfactory";
 
 export interface IDataSourceRecordUniqueness {
@@ -674,7 +675,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   /* An assignment of the value of a source-backed question is made only by the question itself,
      through setOwnRecordsValue. Any other - value =, a default, setValueExpression, a setvalue or
      copyvalue trigger, user code that runs inside one of the question's own writes - returns here,
-     before survey.questionValueChanging: nothing is stored and no event fires, a parent's included.
+     before anything is stored: no event fires, a parent's included.
      The mark is one-shot and taken at entry, so an assignment made later inside the same write is an
      outside one.
      The same mark tells the store whose assignment it is (isAssigningOwnValue): an invocation makes
@@ -694,15 +695,6 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       return;
     }
     this.ownAssignmentKindScope.run(isOwn, (): void => { super.setNewValue(newValue); });
-  }
-  /* An own record write copies the old records only for a handler that reads them. The survey is asked by
-     its member (ISurveyOldValueReads): a survey without it gets the copy. */
-  protected getOldValueOnSetNewValue(): any {
-    if (this.isAssigningOwnValue) {
-      const reads = <ISurveyOldValueReads><any>this.survey;
-      if (!!reads && typeof reads.isQuestionOldValueRead === "function" && !reads.isQuestionOldValueRead(this)) return undefined;
-    }
-    return super.getOldValueOnSetNewValue();
   }
   protected setOwnRecordsValue(newValue: any): void {
     this.isOwnValueAssignment = true;
@@ -3679,6 +3671,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   private setQuestionValueCore(newValue: any): void {
     const oldRecords = copyRecords(this.getStoredRecords());
+    // survey.setValue ran the records' Changing before it stored the value (onSurveyValueChanging).
+    if (!this.isUpdatingValueFromSurvey) newValue = this.fireAssignedRecordsChanging(oldRecords, newValue);
     if (!this.isAssigningOwnValue) {
       this.outsideValueAssignmentCount++;
     }
@@ -3691,6 +3685,40 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       this.followRecordIndexEvent({ kind: "valueAssigned", oldRecords: asRecords(oldRecords), newRecords: asRecords(this.getStoredRecords()) });
     }
     this.onRecordsValueAssigned(oldRecords, this.clearingValueScope.isActive);
+    this.fireAssignedRecordsEvents(false, oldRecords, this.getStoredRecords());
+  }
+  /* An assignment from code - not the question's own, not survey.data = or a load - fires the record's events of each
+     record at the same index before and after that has an object (fireRecordChanges). Returns whether a Changing
+     handler changed a value. */
+  public onSurveyValueChanging(newValue: any): any {
+    return this.isRemoteData ? newValue : this.fireAssignedRecordsChanging(copyRecords(this.getStoredRecords()), newValue);
+  }
+  // A Changing handler edits a copy, which is returned; the caller's value stays as it was.
+  private fireAssignedRecordsChanging(oldRecords: any, newValue: any): any {
+    if (!this.canFireAssignedRecordsEvents(true)) return newValue;
+    const changing = copyPlainRecords(newValue);
+    return this.fireAssignedRecordsEvents(true, oldRecords, changing) ? changing : newValue;
+  }
+  private canFireAssignedRecordsEvents(isChanging: boolean): boolean {
+    return !this.isAssigningOwnValue && this.hasRecordEventHandler(isChanging) && !this.survey?.isSettingData() && !this.isValueWrittenByOther();
+  }
+  // A question sharing the value writes it: its write announced the change, the others take it as it is - no loop between them.
+  private isValueWrittenByOther(): boolean {
+    return !!this.survey && this.getQuestionsSharingValue(this.getValueName()).some((question: IQuestion): boolean =>
+      question !== this && !!(<QuestionRecordsModel><any>question).dataWriteScope?.isActive);
+  }
+  private fireAssignedRecordsEvents(isChanging: boolean, oldRecords: any, newRecords: any): boolean {
+    if (!this.canFireAssignedRecordsEvents(isChanging)) return false;
+    let isChanged = false;
+    this.forEachItem((item: QuestionRecordItem, position: number): void => {
+      const index = this.getRecordIndexAtCreatedPosition(position);
+      const oldRecord = index > -1 ? this.recordsSource["readRecordInAnswer"](oldRecords, index) : undefined;
+      const newRecord = this.recordsSource["readRecordInAnswer"](newRecords, index);
+      if (oldRecord !== undefined && newRecord !== undefined) {
+        isChanged = this.fireRecordChanges(isChanging, item, oldRecord, newRecord) || isChanged;
+      }
+    });
+    return isChanged;
   }
   /* The list side of a value assignment. Every assignment of the question's value - by the survey,
      a trigger, a default value or one of its own objects - passes through its setQuestionValue, which
@@ -4581,17 +4609,59 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     if (this.recordCleanup.writeRecordCleanupCopy(item, position < 0, name, isDeletingValue ? undefined : val)) return;
     this.writeItemRecordValue(recordItem, position, name, val, isDeletingValue);
   }
-  // The write of an item at a created position (-1: one being built) into its record: the list write.
-  protected writeItemRecordValue(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): void {
-    this.writeItemRecord(item, position, name, val, isDeleting);
+  /* The write of an item at a created position (-1: one being built) into its record: the list write, then the
+     record's Changed of the changed key, or of each changed key of a whole row (setRowValue). */
+  protected writeItemRecordValue(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): { record: any, oldValue: any } {
+    const res = this.writeItemRecord(item, position, name, val, isDeleting);
+    if (!res) return res;
+    if (!name) {
+      this.fireRecordChanges(false, item, res.oldValue, res.record);
+    } else if (!isDataChangeSilent(res.record[name], res.oldValue)) {
+      this.fireRecordEvent(false, item, name, res.record[name], res.oldValue, res.record);
+    }
+    return res;
+  }
+  /* The type's survey event of a record write, Changing or Changed (onDynamicPanelValue..., onMatrixCellValue...), and
+     its options for the write of name. Built only when the event has a handler. */
+  protected abstract getRecordEventName(isChanging: boolean): string;
+  protected abstract createRecordEventOptions(isChanging: boolean, item: QuestionRecordItem, name: string, value: any, oldValue: any, record: any): any;
+  protected hasRecordEventHandler(isChanging: boolean): boolean {
+    return this.hasSurveyHandlers([this.getRecordEventName(isChanging)]);
+  }
+  /* The record's event of a write into a record, whatever its source: Changing before it, Changed after a change.
+     Returns the value to store: a Changing handler's. */
+  protected fireRecordEvent(isChanging: boolean, item: QuestionRecordItem, name: string, value: any, oldValue: any, record?: any): any {
+    const options = this.hasRecordEventHandler(isChanging) ? this.createRecordEventOptions(isChanging, item, name, value, oldValue, record) : undefined;
+    if (!options) return value;
+    options.question = this;
+    (<any>this.survey)?.[this.getRecordEventName(isChanging)]?.fire(this.survey, options);
+    return options.value;
+  }
+  /* A whole record written from code (the owner's value, setRowValue): the record's events of each changed key. A
+     Changing handler's value goes into newRecord; returns whether one changed a value. A record that is not a plain
+     object - null, an object of a class - has no keys to announce. */
+  protected fireRecordChanges(isChanging: boolean, item: QuestionRecordItem, oldRecord: any, newRecord: any): boolean {
+    let isChanged = false;
+    if (!isPlainObject(newRecord) || !!oldRecord && !isPlainObject(oldRecord)) return isChanged;
+    Object.keys(Object.assign({}, oldRecord, newRecord)).forEach((key: string): void => {
+      const value = newRecord[key];
+      const oldValue = !!oldRecord ? oldRecord[key] : undefined;
+      if (isChanging ? isDataValueEqual(value, oldValue) : isDataChangeSilent(value, oldValue)) return;
+      const res = this.fireRecordEvent(isChanging, item, key, value, oldValue, newRecord);
+      if (isChanging && !isDataValueEqual(res, value)) {
+        newRecord[key] = res;
+        isChanged = true;
+      }
+    });
+    return isChanged;
   }
   /* The list write of an item: the record it holds - for an object being built the one
      getRecordIndexOfUnknownItem names - takes the write as mergeItemWrite merges it, as one batch with
      what ensureItemRecord adds before it. The question of the written field touches the record; the
      values new objects write (isAddingNewItems) - their defaults - are not the respondent's and only
      show a record a source holds; so do the ones of a first render (runFirstRenderInOneWrite). Returns the
-     record written and the field value it replaced;
-     undefined when nothing changed. */
+     record written and the field value it replaced (the whole record for a write without a name); undefined when
+     nothing changed. */
   protected writeItemRecord(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): { record: any, oldValue: any } {
     const recordIndex = position < 0 ? this.getRecordIndexOfUnknownItem() : this.getRecordIndexAtCreatedPosition(position);
     if (recordIndex < 0) return undefined;
@@ -4599,7 +4669,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const isDefault = this.isAddingNewItems || this.firstRenderScope.isActive;
     let oldValue: any;
     const write = (): any => this.writeRecordAt(recordIndex, (record: any): void => {
-      oldValue = record[name];
+      oldValue = !name ? Object.assign({}, record) : record[name];
       this.mergeItemWrite(record, item, name, val, isDeleting);
     }, (): void => {
       if (!isDefault) {
@@ -5141,19 +5211,26 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
       this.updateSharedQuestionsValue(name, newValue);
     }
     const write = this.prepareRecordWrite(name, newValue, isComment);
-    if (!write) return;
     const fieldName = isComment ? Helpers.getCommentKey(name) : name;
-    if (!this.isValueChanged(fieldName, write.fieldValue)) return;
+    if (!write || !this.isValueChanged(fieldName, write.fieldValue)) return;
     if (!this.data["writeItemValue"](this, fieldName, write.ownerValue, write.isDeleting)) return;
     this.runTriggersOnSetValue(fieldName, newValue);
     this.notifyRecordWritten();
     this.onRecordWritten(name, isComment);
     this.onRecordChanged();
   }
-  /* Returns undefined to refuse the write. The default hands the owner the field value, unbound: the
-     owner stores it, and the question keeps its own. */
+  /* Returns undefined to refuse the write; a matrix row validates the cell, an unchanged value included. The record's
+     Changing runs first, for a changed field only: a value its handler changes goes back into the question. The owner
+     gets the field value, unbound: it stores it, and the question keeps its own. */
   protected prepareRecordWrite(name: string, newValue: any, isComment: boolean): IRecordItemWrite {
-    return { fieldValue: newValue, ownerValue: Helpers.getUnbindValue(newValue), isDeleting: isComment && !newValue };
+    const fieldName = isComment ? Helpers.getCommentKey(name) : name;
+    const val = !this.isValueChanged(fieldName, newValue) ? newValue :
+      this.data["fireRecordEvent"](true, this, fieldName, newValue, this.getValue(fieldName));
+    const question = <Question>this.getQuestionByName(name);
+    if (!!question && !isDataValueEqual(val, newValue)) {
+      this.runSettingValue((): void => { if (isComment) question.comment = val; else question.value = val; });
+    }
+    return { fieldValue: val, ownerValue: Helpers.getUnbindValue(val), isDeleting: isComment && !val };
   }
   // After a write that reached the owner.
   protected onRecordWritten(name: string, isComment: boolean): void { }
@@ -5385,6 +5462,15 @@ function asRecords(value: any): Array<any> {
    never turned into one. */
 function copyRecords(value: any): any {
   return Array.isArray(value) ? [].concat(value) : value;
+}
+// A value whose plain records are copies of their own, an object of a class kept: a record's edit goes into the copy.
+function copyPlainRecords(value: any): any {
+  const copy = (record: any): any => isPlainObject(record) ? Object.assign({}, record) : record;
+  if (Array.isArray(value)) return value.map(copy);
+  if (!isPlainObject(value)) return value;
+  const res: any = {};
+  Object.keys(value).forEach((key: string): void => { res[key] = copy(value[key]); });
+  return res;
 }
 /* getItem is typed to answer a record item, but the dynamic panel answers its panel's data: in design
    mode the template panel shown takes the survey's data once its survey impl is set again. */

@@ -322,40 +322,6 @@ describe("a single-field write copies the whole array only where a caller needs 
     expect(pd2.value[6].nested.x, "#5: the other way round").toBe(6);
     expect(received[6].nested.x, "#6: the handler's value").toBe(6);
   });
-  test("survey.questionValueChanged gets a copy of the old value for every question, not only for one inside a dynamic panel", () => {
-    const survey = new SurveyModel({ elements: [{ type: "checkbox", name: "c", choices: ["x", "y"] }] });
-    const question = survey.getQuestionByName("c");
-    const oldValues: Array<any> = [];
-    const original = survey.questionValueChanged.bind(survey);
-    survey.questionValueChanged = (q: any, oldValue: any, isComment?: boolean): void => {
-      oldValues.push(oldValue);
-      original(q, oldValue, isComment);
-    };
-    question.value = ["x"];
-    question.value = ["x", "y"];
-    expect(oldValues, "#1").toEqual([[], ["x"]]);
-    expect(oldValues[1] === question.value, "#2: a copy").toBe(false);
-  });
-  test("a survey that cannot tell whether the old value is read gets a copy of it for a dynamic panel write", () => {
-    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "p", templateElements: [{ type: "text", name: "a" }] }] });
-    survey.data = { p: [{ a: 1 }] };
-    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("p");
-    panel.panels;
-    // A custom survey without the member: the instance hides SurveyModel's own.
-    (<any>survey).isQuestionOldValueRead = undefined;
-    const oldValues: Array<any> = [];
-    const original = survey.questionValueChanged.bind(survey);
-    survey.questionValueChanged = (q: any, oldValue: any, isComment?: boolean): void => {
-      if (q === panel) oldValues.push(oldValue);
-      original(q, oldValue, isComment);
-    };
-    const panelOldValues: Array<any> = [];
-    survey.onDynamicPanelValueChanged.add((_, options) => { panelOldValues.push(options.oldValue); });
-    panel.panels[0].getQuestionByName("a").value = 2;
-    expect(oldValues, "#1: the old records, copied").toEqual([[{ a: 1 }]]);
-    expect(panelOldValues, "#2: the handler gets the old value").toEqual([1]);
-    expect(survey.data, "#3").toEqual({ p: [{ a: 2 }] });
-  });
   test("survey.setValue hands the triggers and the conditions a copy of the old value", () => {
     const survey = new SurveyModel({ elements: [{ type: "text", name: "t" }] });
     survey.setValue("rec", [{ a: 1 }]);
@@ -1424,7 +1390,7 @@ describe("the cost of the off-page clean-ups", () => {
   });
 });
 
-describe("a record write of a paged question copies the old records only for a handler that reads them", () => {
+describe("a record write of a paged question copies no old records, a handler that reads them included", () => {
   // Default values: a page build writes them, while the records without a panel compute their expression fields before it (Bug#12156).
   const template = [{ type: "text", name: "a" },
     { type: "text", name: "e1", defaultValueExpression: "{panel.a} + 1" }, { type: "text", name: "e2", defaultValueExpression: "{panel.a} * 2" }];
@@ -1445,26 +1411,20 @@ describe("a record write of a paged question copies the old records only for a h
     writes.mockRestore();
     return res;
   }
-  test("a page move copies the records in Question.setNewValue only while onDynamicPanelValueChanged has a handler", () => {
+  // The old value is the outer record's field before the write: the record holds its own copy of the records.
+  test("a page move copies no records for onDynamicPanelValueChanged: the outer record holds the old ones", () => {
     const withoutHandler = createNested();
-    const oldValues = vi.spyOn(<any>QuestionRecordsModel.prototype, "getOldValueOnSetNewValue");
     const first = countWholeArrayCopies(withoutHandler.question, () => withoutHandler.question.goToPage(5));
     expect(first.writes >= 20, "#1: the expressions of the page are written: " + first.writes).toBe(true);
-    const ownOldValues = oldValues.mock.results.filter((res, i) => oldValues.mock.contexts[i] === withoutHandler.question);
-    expect(ownOldValues.length >= 20, "#2").toBe(true);
-    expect(ownOldValues.every(res => res.value === undefined), "#3: no copy of the old records").toBe(true);
 
     const withHandler = createNested();
     const received: Array<any> = [];
     withHandler.survey.onDynamicPanelValueChanged.add((_, options) => { if (options.name === "pd") received.push(options.oldValue); });
-    oldValues.mockClear();
     const second = countWholeArrayCopies(withHandler.question, () => withHandler.question.goToPage(5));
-    const ownCopies = oldValues.mock.results.filter((res, i) => oldValues.mock.contexts[i] === withHandler.question);
-    oldValues.mockRestore();
     expect(second.writes, "#4").toBe(first.writes);
-    expect(ownCopies.every(res => Array.isArray(res.value) && res.value.length === 100), "#5: each write copies the old records").toBe(true);
-    expect(second.copies - first.copies, "#6: and only those copies are added").toBe(ownCopies.length);
-    expect(received.length, "#7").toBe(ownCopies.length);
+    expect(second.copies, "#6: the handler adds no copy").toBe(first.copies);
+    // The page's writes reach the outer record as one write: one change of its key.
+    expect(received.length, "#7").toBe(1);
     expect(received[0].length, "#8: the handler gets the old records").toBe(100);
     expect(received[0][50].e1, "#9: before the first write").toBeUndefined();
     expect(withHandler.question.value[50].e1, "#10").toBe(51);

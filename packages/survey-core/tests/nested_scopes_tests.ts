@@ -38,7 +38,8 @@ describe("A run that starts again inside itself keeps the outer run's state", ()
       survey.onDynamicPanelValueChanged.add((_, options) => { reported.push(options.value); });
       c.value = "outer";
       expect(c.value, "#1").toBe("inner");
-      expect(reported, "#2").toEqual(["inner", "inner"]);
+      // Each write reports the value it stored: the nested one first.
+      expect(reported, "#2").toEqual(["inner", "outer"]);
     } finally {
       ComponentCollection.Instance.remove("nestedsetcustom");
     }

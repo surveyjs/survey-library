@@ -1801,7 +1801,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     const res = this.recordsSource["readRecordInAnswer"](questionValue, index);
     return res !== undefined ? res : null;
   }
-  /* Still reached with an explicit value: writeBuiltRows, onRowChanging,
+  /* Still reached with an explicit value: writeBuiltRows, updateRowValueInWholeValue,
      runTriggersOnNewRows, verifyValueCore and getRowObj all compose a value of their own and ask for
      one row of it. The record storage of the question is the list; this is a lookup in a value. */
   protected getRowValueCore(

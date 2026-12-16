@@ -754,7 +754,7 @@ describe("Records questions: writes through an item", () => {
   const editLogs: { [type: string]: Array<string> } = {
     matrixdynamic: matrixEditLog,
     matrixdropdown: matrixEditLog,
-    paneldynamic: ["changing:q", "changed:q", "trigger:x", "changing:q", "changed:q", "panelChanged:b=t:x", "panelChanged:a=x"]
+    paneldynamic: ["changing:q", "changed:q", "panelChanged:a=x", "trigger:x", "changing:q", "changed:q", "panelChanged:b=t:x"]
   };
   writeKinds.forEach(kind => {
     test("a child edit stores the record and runs the callbacks and the trigger in their order, " + kind.type, () => {
@@ -2235,7 +2235,7 @@ describe("Records questions: one survey write per operation", () => {
     });
     const nested = new SurveyModel(nestedJson);
     expect(countEvents(nested, () => { nested.data = copy(nestedData); }), "#2: a data load of the nested panels").toEqual({
-      "onDynamicPanelValueChanged:e": 6, "onDynamicPanelValueChanged:inner": 15, "onValueChanging:outer": 2, "onValueChanged:outer": 1
+      "onDynamicPanelValueChanged:e": 6, "onDynamicPanelValueChanged:inner": 6, "onValueChanging:outer": 2, "onValueChanged:outer": 1
     });
     const matrix = new SurveyModel(rowsJson(["r0", "r1", "r2"]));
     matrix.getQuestionByName("m").visibleRows;
@@ -2282,8 +2282,9 @@ describe("Records questions: one survey write per operation", () => {
     survey.setValue("src", "");
     panel.value = [{ extra: "new" }, { extra: "new" }];
     expect(survey.getValue("outer"), "#2: the assignment").toEqual([{ extra: "new" }, { extra: "new" }]);
+    // The assignment changes extra and b of panel 1: its two events read the assigned value.
     survey.setValue("src", "w");
-    expect(reads, "#3").toEqual(["new/w"]);
+    expect(reads, "#3").toEqual(["new/", "new/", "new/w"]);
     expect(survey.runExpression("{outer[1].extra} + '/' + {outer[1].b}"), "#3: after the operation").toBe("new/w");
   });
   [

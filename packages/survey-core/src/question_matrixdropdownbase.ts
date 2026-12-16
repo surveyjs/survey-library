@@ -13,7 +13,7 @@ import { ILocalizableOwner, LocalizableString } from "./localizablestring";
 import { FunctionFactory } from "./functionsfactory";
 import { PanelModel, PanelModelBase } from "./panel";
 import { settings } from "./settings";
-import { getRuntimeSetting } from "./survey-settings";
+import { getRuntimeSetting, isPlainObject } from "./survey-settings";
 import { SurveyModel } from "./survey";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -36,7 +36,7 @@ import { IDataSourceField } from "./data-source/data-source-interfaces";
 import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
 import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
-import { isDataValueEqual, isEmptyDataValueRemoved } from "./data/data-compare";
+import { isEmptyDataValueRemoved } from "./data/data-compare";
 import type { QuestionExpressionModel } from "./question_expression";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
@@ -50,11 +50,6 @@ export interface IMatrixDropdownData extends IObjectValueContext, ILocalizableOw
   getValueGetterContext(): IValueGetterContext;
   getFilteredData(): any;
   updateItemValue(item: ISurveyData, name: string, val: any, isDeletingValue: boolean): any;
-  onRowChanging(
-    row: MatrixDropdownRowModelBase,
-    columnName: string,
-    value: any
-  ): any;
   isValidateOnValueChanging: boolean;
   checkIfValueInRowDuplicated(
     checkedRow: MatrixDropdownRowModelBase,
@@ -572,13 +567,12 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       return valuesHash[key];
     }
   }
-  // The field goes to the owner after the cell-changing callback had its say and, when the matrix validates on value changing, after the cell passed.
+  // The field goes to the owner after the record's Changing and, when the matrix validates on value changing, after the cell passed.
   protected prepareRecordWrite(name: string, newValue: any, isComment: boolean): IRecordItemWrite {
     if (this.creatingDetailPanelScope.isActive) return undefined;
-    const changedQuestion = this.getQuestionByName(name);
-    const val = this.onCellValueChanging(changedQuestion, name, newValue, isComment);
-    if (this.data.isValidateOnValueChanging && !this.validateCellQuestion(changedQuestion)) return undefined;
-    return super.prepareRecordWrite(name, val, isComment);
+    const write = super.prepareRecordWrite(name, newValue, isComment);
+    if (this.data.isValidateOnValueChanging && !this.validateCellQuestion(this.getQuestionByName(name))) return undefined;
+    return write;
   }
   protected onRecordChanged(): void {
     this.data.onRowRecordChanged(this);
@@ -595,22 +589,6 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
   }
 
-  // A value the callback changes goes back into the question.
-  private onCellValueChanging(question: Question, name: string, newValue: any, isComment: boolean): any {
-    if (!question) return newValue;
-    const fieldName = isComment ? Helpers.getCommentKey(name) : name;
-    const changingValue = this.data.onRowChanging(this, fieldName, newValue);
-    if (!isDataValueEqual(changingValue, newValue)) {
-      this.runSettingValue((): void => {
-        if (isComment) {
-          question.comment = changingValue;
-        } else {
-          question.value = changingValue;
-        }
-      });
-    }
-    return changingValue;
-  }
   private validateCellQuestion(question: Question): boolean {
     if (!question) return true;
     if (!question.validateElement(new ValidationContext({ fireCallback: true, isOnValueChanged: !this.data.isValidateOnValueChanging })))
@@ -2463,6 +2441,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   // setRowValue assigned the row before the write: a refusal puts it back as well.
   private setRowValueCore(row: MatrixDropdownRowModelBase, rowValue: any): void {
+    // A Changing handler edits a copy: the caller's row value stays as it was.
+    const changing = isPlainObject(rowValue) ? Object.assign({}, rowValue) : rowValue;
+    if (this.fireRecordChanges(true, row, row.getRecord(), changing)) rowValue = changing;
     row.value = rowValue;
     this.writeItemValue(row, "", rowValue, false);
   }
@@ -3111,11 +3092,21 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       column: this.getColumnByName(columnName)
     }, row), getRowValue);
   }
-  protected onCellValueChanged(row: MatrixDropdownRowModelBase, columnName: string, rowValue: any, oldCellValue?: any): void {
-    if (!this.survey) return;
-    var options = this.getOnCellValueChangedOptions(row, columnName, !!rowValue ? rowValue[columnName] : null, () => rowValue);
-    options.oldValue = oldCellValue;
-    this.matrixCallbacks.matrixCellValueChanged(this, options);
+  protected getRecordEventName(isChanging: boolean): string {
+    return isChanging ? "onMatrixCellValueChanging" : "onMatrixCellValueChanged";
+  }
+  // The Creator's cellValueChangingCallback is a handler of Changing: it runs before the survey's.
+  protected hasRecordEventHandler(isChanging: boolean): boolean {
+    return isChanging && !!this.cellValueChangingCallback || super.hasRecordEventHandler(isChanging);
+  }
+  // rowValue: the record written, or, on Changing, the row's value with the new field.
+  protected createRecordEventOptions(isChanging: boolean, row: MatrixDropdownRowModelBase, columnName: string, value: any, oldValue: any, record: any): any {
+    const options = this.getOnCellValueChangedOptions(row, columnName, value, !!record ? () => record : () => row.getValueWithField(columnName, value));
+    options.oldValue = oldValue;
+    if (isChanging && !!this.cellValueChangingCallback) {
+      options.value = this.cellValueChangingCallback(row, columnName, options.value, options.oldValue);
+    }
+    return options;
   }
   validateCell(row: MatrixDropdownRowModelBase, columnName: string, question: Question): SurveyError {
     if (!this.survey) return;
@@ -3141,43 +3132,26 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     const record = this.getListRecordAt(index);
     if (!this.isValueEmpty(record)) add(record);
   }
-  onRowChanging(row: MatrixDropdownRowModelBase, columnName: string, value: any): any {
-    if (!this.survey && !this.cellValueChangingCallback) return value;
-    var options = this.getOnCellValueChangedOptions(row, columnName, value, () => row.getValueWithField(columnName, value));
-    var oldRowValue = this.getRowValueCore(row, this.createNewValue(), true);
-    options.oldValue = !!oldRowValue ? oldRowValue[columnName] : null;
-    if (!!this.cellValueChangingCallback) {
-      options.value = this.cellValueChangingCallback(row, columnName, options.value, options.oldValue);
-    }
-    if (!!this.survey) {
-      this.matrixCallbacks.matrixCellValueChanging(this, options);
-    }
-    return options.value;
-  }
   /* A cell write goes into a live row object (Creator's property grid), the whole value edited in place
-     (isEditingObjectValue), or the record the row holds - the list write. The cell-changed event and the
-     unique-column check follow a write that changed something. */
-  protected writeItemRecordValue(item: QuestionRecordItem, position: number, columnName: string, newRowValue: any, isDeletingValue: boolean): void {
+     (isEditingObjectValue), or the record the row holds - the list write. */
+  protected writeItemRecord(item: QuestionRecordItem, position: number, columnName: string, newRowValue: any, isDeletingValue: boolean): { record: any, oldValue: any } {
     const row = <MatrixDropdownRowModelBase>item;
-    var rowObj = !!columnName ? this.getRowObj(row) : null;
-    if (!!rowObj) {
-      var oldCellValue = rowObj[columnName];
-      // An empty cell removes the property: the element never holds "".
-      const columnValue = isDeletingValue ? null : this.isValueEmpty(newRowValue) ? undefined : newRowValue;
-      this.writeRecords((): void => Serializer.setObjPropertyValue(rowObj, columnName, columnValue));
-      this.onCellValueChanged(row, columnName, rowObj, oldCellValue);
-    } else {
-      const res = this.isEditingObjectValue ? this.updateRowValueInWholeValue(row, columnName, newRowValue, isDeletingValue) :
-        this.writeItemRecord(row, position, columnName, newRowValue, isDeletingValue);
-      // Nothing changed: the unique-column check is skipped as well, exactly as before.
-      if (!res) return;
-      if (columnName) {
-        this.onCellValueChanged(row, columnName, res.record, res.oldValue);
-      }
+    const rowObj = !!columnName ? this.getRowObj(row) : null;
+    if (!rowObj) return this.isEditingObjectValue ? this.updateRowValueInWholeValue(row, columnName, newRowValue, isDeletingValue) :
+      super.writeItemRecord(row, position, columnName, newRowValue, isDeletingValue);
+    const oldValue = rowObj[columnName];
+    // An empty cell removes the property: the element never holds "".
+    const columnValue = isDeletingValue ? null : this.isValueEmpty(newRowValue) ? undefined : newRowValue;
+    this.writeRecords((): void => Serializer.setObjPropertyValue(rowObj, columnName, columnValue));
+    return { record: rowObj, oldValue: oldValue };
+  }
+  // The unique-column check follows a write that changed something.
+  protected writeItemRecordValue(item: QuestionRecordItem, position: number, columnName: string, newRowValue: any, isDeletingValue: boolean): { record: any, oldValue: any } {
+    const res = super.writeItemRecordValue(item, position, columnName, newRowValue, isDeletingValue);
+    if (!!res && this.getUniqueColumnsNames().indexOf(columnName) > -1) {
+      this.checkRecordsUniqueness(!!this.getRowObj(<MatrixDropdownRowModelBase>item), [columnName]);
     }
-    if (this.getUniqueColumnsNames().indexOf(columnName) > -1) {
-      this.checkRecordsUniqueness(!!rowObj, [columnName]);
-    }
+    return res;
   }
   // A whole row (setRowValue, the write-back on build) has no column name: the fields of the row's questions give way to it.
   protected mergeItemWrite(record: any, item: QuestionRecordItem, columnName: string, newRowValue: any, isDeletingValue: boolean): void {
@@ -3193,7 +3167,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     newRowValue: any, isDeletingValue: boolean): { record: any, oldValue: any } {
     const oldValue = this.createNewValue(true);
     const oldRowValue = this.getRowValueCore(row, oldValue, true);
-    const oldCellValue = oldRowValue?.[columnName];
+    const oldCellValue = !columnName ? oldRowValue : oldRowValue?.[columnName];
     const combine = this.getNewValueOnRowChanged(
       row,
       columnName,

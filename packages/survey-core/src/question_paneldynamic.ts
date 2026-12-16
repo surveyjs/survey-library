@@ -3516,25 +3516,20 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       this.rebuildPanels();
     }
   }
-  public getValueChangingOptions(childQuestion: Question): any {
-    let pnl = childQuestion.parent;
-    while(!!pnl && !!pnl.parent) {
-      pnl = pnl.parent;
-    }
-    if (!pnl) return undefined;
-    const panel = pnl;
-    const position = this.panels.indexOf(<PanelModel>panel);
-    // A question of a removed panel writes nothing: there is no change to announce.
-    const item = <QuestionPanelDynamicItem>(<PanelModel>panel).data;
-    if (position < 0 && !!item && this.leftItems.has(item)) return undefined;
-    return addRecordGetter({
-      question: this,
-      panel: panel,
-      name: childQuestion.name,
-      panelIndex: this.getChangingPanelIndex(<PanelModel>panel, position),
-      panelData: this.getPanelItemDataByIndex(position),
-      oldValue: childQuestion.value
-    }, panel);
+  protected getRecordEventName(isChanging: boolean): string {
+    return isChanging ? "onDynamicPanelValueChanging" : "onDynamicPanelValueChanged";
+  }
+  /* A question of a removed panel writes nothing: there is no change to announce. options.name is the name of the
+     question of the key, its comment key for a comment; a key of no question keeps its own. */
+  protected createRecordEventOptions(isChanging: boolean, item: QuestionPanelDynamicItem, name: string, value: any, oldValue: any): any {
+    const panel = item.panel;
+    const position = this.panels.indexOf(panel);
+    if (position < 0 && this.leftItems.has(item)) return undefined;
+    const valueName = Helpers.getNameOfCommentKey(name);
+    const question = item.getQuestionsByValueName(valueName || name)[0];
+    if (!!question) name = !!valueName ? Helpers.getCommentKey(question.name) : question.name;
+    return addRecordGetter({ question: this, panel: panel, name: name, panelIndex: this.getChangingPanelIndex(panel, position),
+      panelData: this.getPanelItemDataByIndex(position), value: value, oldValue: oldValue }, panel);
   }
   /* A panel that is not among the panels yet is being created for its record: its questions' defaults
      are announced under the index the record takes. The template stays at -1. */
@@ -3602,18 +3597,15 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   /* The questions the validation on value change checks: the one being written, and the ones of the
      writes this one runs inside. A nested write adds its question to a copy, so the outer write
      keeps its own list. A panel that is being built checks none. */
-  protected writeItemRecordValue(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): void {
-    if (position < 0) {
-      super.writeItemRecordValue(item, position, name, val, isDeleting);
-      return;
-    }
+  protected writeItemRecordValue(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): { record: any, oldValue: any } {
+    if (position < 0) return super.writeItemRecordValue(item, position, name, val, isDeleting);
     const prevChangingValueQuestions = this.changingValueQuestionsScope.value;
     const questions = Array.isArray(prevChangingValueQuestions) ? [].concat(prevChangingValueQuestions) : [];
     const q = this.getRecordFieldQuestion(item, name);
     if (!!q) {
       questions.push(q);
     }
-    this.changingValueQuestionsScope.run(questions, (): void => super.writeItemRecordValue(item, position, name, val, isDeleting));
+    return this.changingValueQuestionsScope.run(questions, (): any => super.writeItemRecordValue(item, position, name, val, isDeleting));
   }
   protected get isAddingNewItems(): boolean {
     return this.isAddingNewPanels;

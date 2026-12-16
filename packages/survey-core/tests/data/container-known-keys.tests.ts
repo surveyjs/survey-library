@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { ContainerName, IContainer, clearContainers, containerNames, createContainer, fixedNames, keepEmptyOn, logEvents, plain, blurText, prefixes, titles, toColumn } from "./container-kit";
+import { ContainerName, IContainer, clearContainers, containerNames, createContainer, fixedNames, keepEmptyOn, logEvents, plain, blurText, prefixes, recordNames, titles, toColumn } from "./container-kit";
 import { ComponentCollection } from "../../src/question_custom";
 import { SurveyModel } from "../../src/survey";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { MatrixDropdownRowModelBase } from "../../src/question_matrixdropdownbase";
 import { Question } from "../../src/question";
+import { ItemValue } from "../../src/itemvalue";
 
 // What master does today: these tests record facts, not fixes.
 
@@ -298,8 +299,8 @@ describe("container events: the survey events of one inner value change", () => 
   const matrixCallback = (data: any) => ({ log: matrixPair("t"), data: data, shown: undefined });
   const callback: { [name in ContainerName]: { log: Array<string>, data: any, shown: any } } = {
     survey: { log: ["onValueChanging:t", "onValueChanged:t"], data: { t: "x" }, shown: "x" },
-    // The record stores it with no Dynamic Panel event, and its question is not told.
-    dynamicPanel: { log: ["onValueChanging:pd", "onValueChanged:pd"], data: { pd: [{ t: "x" }] }, shown: undefined },
+    // The record stores it with its events, and its question is not told (the push rule).
+    dynamicPanel: { log: dpPair("t"), data: { pd: [{ t: "x" }] }, shown: undefined },
     // A row stores it as a Dynamic Panel record does, with its cell events, and its question is not told.
     matrixCell: matrixCallback({ m: [{ t: "x" }] }),
     matrixDetail: matrixCallback({ m: [{ t: "x" }] }),
@@ -319,13 +320,16 @@ describe("container events: the survey events of one inner value change", () => 
     });
   });
 
-  // Code assigns the owner's whole value (survey.data for the survey): only the owner's pair fires, no record event.
+  /* Code assigns the owner's whole value (survey.data for the survey): a record at the same index before and after,
+     with a built object, fires its pair for each changed key where the owner stores the value, before the owner's write
+     reaches the survey. A matrixdropdown row that has no record yet gets one: an added record fires none. */
+  const wholePair = (record: Array<string>, owner: string): Array<string> => record.concat(["onValueChanging:" + owner, "onValueChanged:" + owner]);
   const ownerValue: { [name in ContainerName]: { log: Array<string>, value: any } } = {
     // survey.data raises no event.
     survey: { log: [], value: { t: "x" } },
-    dynamicPanel: { log: ["onValueChanging:pd", "onValueChanged:pd"], value: [{ t: "x" }] },
-    matrixCell: { log: ["onValueChanging:m", "onValueChanged:m"], value: [{ t: "x" }] },
-    matrixDetail: { log: ["onValueChanging:m", "onValueChanged:m"], value: [{ t: "x" }] },
+    dynamicPanel: { log: wholePair(["onDynamicPanelValueChanging:t", "onDynamicPanelValueChanged:t"], "pd"), value: [{ t: "x" }] },
+    matrixCell: { log: wholePair(["onMatrixCellValueChanging:t", "onMatrixCellValueChanged:t"], "m"), value: [{ t: "x" }] },
+    matrixDetail: { log: wholePair(["onMatrixCellValueChanging:t", "onMatrixCellValueChanged:t"], "m"), value: [{ t: "x" }] },
     fixedCell: { log: ["onValueChanging:m", "onValueChanged:m"], value: { r1: { t: "x" } } },
     fixedDetail: { log: ["onValueChanging:m", "onValueChanged:m"], value: { r1: { t: "x" } } },
     composite: { log: ["onValueChanging:cq", "onValueChanged:cq"], value: { t: "x" } }
@@ -348,7 +352,7 @@ describe("container events: the survey events of one inner value change", () => 
       const q = container.q("t");
       const log = logEvents(container.survey, events);
       (<QuestionMatrixDynamicModel>container.owner).setRowValue(0, { t: "x" });
-      expect(log.log, "#1").toEqual(["onValueChanging:m", "onValueChanged:m"]);
+      expect(log.log, "#1").toEqual(matrixPair("t"));
       expect(plain(container.survey.data), "#2").toStrictEqual(container.wrap({ t: "x" }));
       expect(q.value, "#3: the question").toBe("x");
     });
@@ -411,9 +415,8 @@ describe("container events: the survey events of one inner value change", () => 
   const triggered: { [name in ContainerName]?: Array<string> } = Object.assign({
     // t's events come between src's onValueChanging and onValueChanged.
     survey: ["onValueChanging:src", "onValueChanging:t", "onValueChanged:t", "onValueChanged:src"],
-    // t's events come before src's onDynamicPanelValueChanged.
-    dynamicPanel: ["onDynamicPanelValueChanging:src", "onValueChanging:pd", "onValueChanged:pd",
-      "onDynamicPanelValueChanging:t", "onValueChanging:pd", "onValueChanged:pd", "onDynamicPanelValueChanged:t", "onDynamicPanelValueChanged:src"],
+    // t's events come after all of src's, as in a matrix.
+    dynamicPanel: dpPair("src").concat(dpPair("t")),
     // t's events come after all of src's, as in a matrix.
     composite: ["onValueChanging:cq", "onValueChanged:cq", "onValueChanging:cq", "onValueChanged:cq"]
   }, forMatrices(matrixPair("src").concat(matrixPair("t")))); // t's events come after all of src's.
@@ -432,12 +435,12 @@ describe("container events: the survey events of one inner value change", () => 
   });
 
   /* A composite's inner question changes inside a Dynamic Panel record and inside a matrix cell. The record's events
-     name the composite; the Dynamic Panel raises no onDynamicPanelValueChanging. */
+     name the composite, the full pair in both. */
   const nested: Array<{ where: string, json: any, composite: (survey: SurveyModel) => Question, log: Array<string>, data: any }> = [
     { where: "a Dynamic Panel record",
       json: { type: "paneldynamic", name: "pd", panelCount: 1, templateElements: [{ type: "pinevents", name: "c" }] },
       composite: survey => <Question>(<QuestionPanelDynamicModel>survey.getQuestionByName("pd")).panels[0].getQuestionByName("c"),
-      log: ["onValueChanging:pd", "onValueChanged:pd", "onDynamicPanelValueChanged:c"], data: { pd: [{ c: { t: "x" } }] } },
+      log: dpPair("c"), data: { pd: [{ c: { t: "x" } }] } },
     { where: "a matrix cell",
       json: { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c", cellType: "pinevents" }] },
       composite: survey => (<MatrixDropdownRowModelBase>(<QuestionMatrixDynamicModel>survey.getQuestionByName("m")).visibleRows[0]).getQuestionByColumnName("c"),
@@ -453,5 +456,339 @@ describe("container events: the survey events of one inner value change", () => 
       expect(log.log, "#1").toEqual(item.log);
       expect(plain(survey.data), "#2").toStrictEqual(item.data);
     });
+  });
+});
+
+// The record events with their values, as "Changing:name:old>new" / "Changed:name:old>new".
+const recordEvents = ["onDynamicPanelValueChanging", "onDynamicPanelValueChanged", "onMatrixCellValueChanging", "onMatrixCellValueChanged"];
+const logRecordValues = (survey: SurveyModel): Array<string> => {
+  const res: Array<string> = [];
+  recordEvents.forEach(event => (<any>survey)[event].add((_: any, options: any) => {
+    res.push(event.replace(/^on(DynamicPanel|MatrixCell)Value/, "") + ":" + (options.name ?? options.columnName) + ":" + options.oldValue + ">" + options.value);
+  }));
+  return res;
+};
+const recordPair = (key: string, oldValue: any, newValue: any): Array<string> =>
+  ["Changing:" + key + ":" + oldValue + ">" + newValue, "Changed:" + key + ":" + oldValue + ">" + newValue];
+const recordsAndFixed = recordNames.concat(fixedNames);
+// The owner's whole value from code, val as the container's record.
+const setOwnerValue = (container: IContainer, val: any): void => { container.owner.value = container.wrap(val)[container.owner.name]; };
+
+describe("container events: every write into a record fires the record's events", () => {
+  afterEach(() => { clearContainers(); });
+  const tuw = [{ type: "text", name: "t" }, { type: "text", name: "u" }, { type: "text", name: "w" }];
+  recordNames.forEach(name => {
+    test(titles[name] + ": a whole value from code fires a pair per changed key of a matched record, none for an added or a removed one", () => {
+      const container = createContainer(name, tuw);
+      container.q("t");
+      container.setValue({ t: "a", u: "b", w: "c" });
+      const log = logRecordValues(container.survey);
+      container.owner.value = [{ t: "x", u: "y", w: "c" }, { t: "n" }];
+      expect(log, "#1").toEqual(["Changing:t:a>x", "Changing:u:b>y", "Changed:t:a>x", "Changed:u:b>y"]);
+      expect(plain(container.survey.data), "#2").toStrictEqual({ [container.owner.name]: [{ t: "x", u: "y", w: "c" }, { t: "n" }] });
+      log.splice(0);
+      container.owner.value = [{ t: "x", u: "y", w: "c" }];
+      expect(log, "#3: a removed record").toEqual([]);
+    });
+  });
+  // The paths that raise the owner's onValueChanged fire the record's events; survey.data = and mergeData raise none.
+  recordsAndFixed.forEach(name => {
+    test(titles[name] + ": survey.setValue of the owner fires the record's pair, survey.data = and mergeData none", () => {
+      const container = createContainer(name, tuw);
+      container.q("t");
+      container.setValue({ t: "a" });
+      const ownerName = container.owner.name;
+      const log = logEvents(container.survey, events);
+      container.survey.setValue(ownerName, container.wrap({ t: "x" })[ownerName]);
+      const prefix = name === "dynamicPanel" ? "onDynamicPanelValue" : "onMatrixCellValue";
+      expect(log.log, "#1: survey.setValue").toEqual(["onValueChanging:" + ownerName, prefix + "Changing:t", prefix + "Changed:t", "onValueChanged:" + ownerName]);
+      log.clear();
+      container.survey.mergeData(container.wrap({ t: "y" }));
+      expect(log.log, "#2: mergeData").toEqual([]);
+      expect(container.q("t").value, "#3").toBe("y");
+      container.survey.data = container.wrap({ t: "z" });
+      expect(log.log, "#4: survey.data =").toEqual([]);
+      expect(container.q("t").value, "#5").toBe("z");
+    });
+  });
+  // A Changing handler's value is stored and shown, whatever the source.
+  const toUpper = (survey: SurveyModel): void => {
+    ["onDynamicPanelValueChanging", "onMatrixCellValueChanging"].forEach(event => (<any>survey)[event].add((_: any, options: any) => {
+      if (options.value === "x") options.value = "X";
+    }));
+  };
+  const sets: { [source: string]: (container: IContainer) => void } = {
+    "the owner's value": container => setOwnerValue(container, { t: "x" }),
+    "survey.setValue": container => container.survey.setValue(container.owner.name, container.wrap({ t: "x" })[container.owner.name]),
+    "setRowValue": container => (<QuestionMatrixDynamicModel>container.owner).setRowValue(0, { t: "x" }),
+    "the respondent": container => blurText(container.q("t"), "x")
+  };
+  recordsAndFixed.forEach(name => {
+    Object.keys(sets).forEach(source => {
+      if (source === "setRowValue" && name !== "matrixCell" && name !== "matrixDetail") return;
+      test(titles[name] + ": a Changing handler's value is stored and shown: " + source, () => {
+        const container = createContainer(name, tuw);
+        const q = container.q("t");
+        container.setValue({ t: "a" });
+        toUpper(container.survey);
+        sets[source](container);
+        expect(plain(container.survey.data), "#1").toStrictEqual(container.wrap({ t: "X" }));
+        expect(q.value, "#2: the question").toBe("X");
+      });
+    });
+  });
+  recordsAndFixed.forEach(name => {
+    test(titles[name] + ": a set that changes nothing fires nothing; a Changed handler writing the value back does not loop", () => {
+      const container = createContainer(name, tuw);
+      const q = container.q("t");
+      container.setValue({ t: "a" });
+      const log = logRecordValues(container.survey);
+      setOwnerValue(container, { t: "a" });
+      q.value = "a";
+      expect(log, "#1").toEqual([]);
+      ["onDynamicPanelValueChanged", "onMatrixCellValueChanged"].forEach(event => (<any>container.survey)[event].add((_: any, options: any) => {
+        q.value = options.value;
+        container.survey.setValue(container.owner.name, container.survey.getValue(container.owner.name));
+      }));
+      blurText(q, "x");
+      expect(log, "#2").toEqual(recordPair("t", "a", "x"));
+      log.splice(0);
+      setOwnerValue(container, { t: "y" });
+      expect(log, "#3").toEqual(recordPair("t", "x", "y"));
+    });
+  });
+  recordsAndFixed.forEach(name => {
+    test(titles[name] + ": a type-only change fires Changing without Changed", () => {
+      const container = createContainer(name, tuw);
+      const q = container.q("t");
+      q.value = 5;
+      const log = logEvents(container.survey, events);
+      q.value = "5";
+      const owner = container.owner.name;
+      const prefix = name === "dynamicPanel" ? "onDynamicPanelValue" : "onMatrixCellValue";
+      expect(log.log, "#1").toEqual([prefix + "Changing:t", "onValueChanging:" + owner]);
+      expect(plain(container.survey.data), "#2").toStrictEqual(container.wrap({ t: "5" }));
+    });
+  });
+  // The value and the comment of t, from each source: the old and the new value of each event.
+  const commented = [{ type: "dropdown", name: "t", choices: ["a", "x"], showCommentArea: true }];
+  const writes: { [source: string]: (container: IContainer, isComment: boolean, val: string) => void } = {
+    "the respondent": (container, isComment, val) => {
+      const q = container.q("t");
+      if (isComment) q.comment = val; else q.value = val;
+    },
+    "the data callback": (container, isComment, val) => {
+      const data = <any>container.q("t").data;
+      if (isComment) data.setComment("t", val, false); else data.setValue("t", val, false);
+    },
+    "the owner's value": (container, isComment, val) => {
+      const record = Object.assign({}, container.stored());
+      record[isComment ? "t-Comment" : "t"] = val;
+      setOwnerValue(container, record);
+    }
+  };
+  recordsAndFixed.forEach(name => {
+    Object.keys(writes).forEach(source => {
+      [false, true].forEach(isComment => {
+        test(titles[name] + ": the old and new " + (isComment ? "comment" : "value") + " in the record's pair: " + source, () => {
+          const container = createContainer(name, commented);
+          container.q("t");
+          container.setValue({ t: "a", "t-Comment": "o" });
+          const log = logRecordValues(container.survey);
+          writes[source](container, isComment, isComment ? "c" : "x");
+          expect(log, "#1").toEqual(isComment ? recordPair("t-Comment", "o", "c") : recordPair("t", "a", "x"));
+          expect(plain(container.stored()), "#2").toStrictEqual(isComment ? { t: "a", "t-Comment": "c" } : { t: "x", "t-Comment": "o" });
+        });
+      });
+    });
+  });
+  recordsAndFixed.forEach(name => {
+    test(titles[name] + ": no options are built for an event without handlers", () => {
+      const container = createContainer(name, tuw);
+      const q = container.q("t");
+      const build = vi.spyOn(<any>container.owner, "createRecordEventOptions");
+      q.value = "x";
+      setOwnerValue(container, { t: "y" });
+      expect(build, "#1: no handlers").not.toHaveBeenCalled();
+      (<any>container.survey)[name === "dynamicPanel" ? "onDynamicPanelValueChanged" : "onMatrixCellValueChanged"].add(() => { });
+      q.value = "z";
+      expect(build, "#2: a Changed handler").toHaveBeenCalledTimes(1);
+    });
+  });
+  [{ type: "paneldynamic", templateElements: [{ type: "text", name: "t" }] },
+    { type: "matrixdynamic", columns: [{ name: "t", cellType: "text" }] }].forEach(json => {
+    test(json.type + ", paged: a whole value from code fires nothing for a record off the page", () => {
+      const survey = new SurveyModel({ elements: [Object.assign({ name: "q", pageSize: 1 }, json)] });
+      survey.data = { q: [{ t: "a" }, { t: "b" }] };
+      const q = <any>survey.getQuestionByName("q");
+      if (json.type === "paneldynamic") q.panels; else q.visibleRows;
+      const log = logRecordValues(survey);
+      q.value = [{ t: "x" }, { t: "y" }];
+      expect(log, "#1").toEqual(recordPair("t", "a", "x"));
+      expect(plain(survey.data), "#2").toStrictEqual({ q: [{ t: "x" }, { t: "y" }] });
+    });
+  });
+  test("a record that is not an object: setRowValue(null) and a null record from code are stored and announce nothing", () => {
+    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", columns: [{ name: "t", cellType: "text" }] },
+      { type: "matrixdropdown", name: "d", rows: ["r1"], columns: [{ name: "t", cellType: "text" }] }] });
+    const m = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    const d = <any>survey.getQuestionByName("d");
+    m.value = [{ t: "a" }, { t: "b" }];
+    d.value = { r1: { t: "a" } };
+    m.visibleRows; d.visibleRows;
+    m.setRowValue(0, null);
+    expect(plain(survey.data), "#1: no handlers").toStrictEqual({ m: [{}, { t: "b" }], d: { r1: { t: "a" } } });
+    const log = logRecordValues(survey);
+    m.value = [null];
+    d.value = { r1: null };
+    expect(plain(survey.data), "#2: with handlers").toStrictEqual({ m: [null] });
+    expect(log, "#3").toEqual([]);
+  });
+  test("matrixdynamic: a whole value of class objects announces no fields of theirs", () => {
+    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m",
+      columns: [{ name: "value", cellType: "text" }, { name: "text", cellType: "text" }] }] });
+    const m = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    const items = [new ItemValue("a"), new ItemValue("b")];
+    m.value = items;
+    m.visibleRows;
+    const log = logRecordValues(survey);
+    const calls: Array<string> = [];
+    m.cellValueChangingCallback = (row: any, columnName: string, value: any): any => { calls.push(columnName); return value; };
+    m.value = [new ItemValue("x"), items[1]];
+    m.value = [].concat(m.value, [new ItemValue("c")]);
+    expect(log, "#1").toEqual([]);
+    expect(calls, "#2").toEqual([]);
+  });
+  test("a Changing handler edits the record stored, not the object the caller passed", () => {
+    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "pd", templateElements: [{ type: "text", name: "t" }] },
+      { type: "matrixdynamic", name: "m", columns: [{ name: "t", cellType: "text" }] }] });
+    survey.data = { pd: [{ t: "a" }], m: [{ t: "a" }] };
+    const pd = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    const m = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    pd.panels; m.visibleRows;
+    survey.onDynamicPanelValueChanging.add((_, options) => { options.value = options.value.toUpperCase(); });
+    survey.onMatrixCellValueChanging.add((_, options) => { options.value = options.value.toUpperCase(); });
+    const value = [{ t: "b" }];
+    const row = { t: "c" };
+    pd.value = value;
+    m.setRowValue(0, row);
+    expect(value, "#1: the owner's value").toStrictEqual([{ t: "b" }]);
+    expect(row, "#2: setRowValue").toStrictEqual({ t: "c" });
+    expect(plain(survey.data), "#3").toStrictEqual({ pd: [{ t: "B" }], m: [{ t: "C" }] });
+  });
+  // survey.setValue: the records' Changing runs before the survey stores the value, inside the owner's pair.
+  const logOwnerAndRecords = (survey: SurveyModel): Array<string> => {
+    const res: Array<string> = [];
+    survey.onValueChanging.add((_, o) => { res.push("Changing:" + o.name + "=" + JSON.stringify(o.value)); });
+    survey.onValueChanged.add((_, o) => { res.push("Changed:" + o.name + "=" + JSON.stringify(o.value)); });
+    ["onDynamicPanelValueChanging", "onDynamicPanelValueChanged", "onMatrixCellValueChanging", "onMatrixCellValueChanged"].forEach(event =>
+      (<any>survey)[event].add((_: any, o: any) => {
+        res.push(event.replace(/^on(DynamicPanel|MatrixCell)Value/, "") + ":" + o.question.name + ":" + o.oldValue + ">" + o.value);
+      }));
+    return res;
+  };
+  const upperCase = (_: any, options: any): void => { options.value = options.value.toUpperCase(); };
+  [{ type: "paneldynamic", templateElements: [{ type: "text", name: "t" }] },
+    { type: "matrixdynamic", columns: [{ name: "t", cellType: "text" }] }].forEach(json => {
+    test(json.type + ": survey.setValue with a Changing handler that edits: one owner pair, the edited value stored", () => {
+      const survey = new SurveyModel({ elements: [Object.assign({ name: "q" }, json)] });
+      survey.setValue("q", [{ t: "a" }]);
+      const q = <any>survey.getQuestionByName("q");
+      if (json.type === "paneldynamic") q.panels; else q.visibleRows;
+      const log = logOwnerAndRecords(survey);
+      survey.onDynamicPanelValueChanging.add(upperCase);
+      survey.onMatrixCellValueChanging.add(upperCase);
+      const value = [{ t: "b" }];
+      survey.setValue("q", value);
+      expect(log, "#1").toEqual(["Changing:q=[{\"t\":\"b\"}]", "Changing:q:a>b", "Changed:q:a>B", "Changed:q=[{\"t\":\"B\"}]"]);
+      expect(plain(survey.data), "#2").toStrictEqual({ q: [{ t: "B" }] });
+      expect(value, "#3: the caller's value").toStrictEqual([{ t: "b" }]);
+    });
+    const shared = { elements: [Object.assign({ name: "q1", valueName: "shared" }, json), Object.assign({ name: "q2", valueName: "shared" }, json)] };
+    const buildShared = (): SurveyModel => {
+      const survey = new SurveyModel(shared);
+      survey.setValue("shared", [{ t: "a" }]);
+      survey.getAllQuestions().forEach((q: any) => { if (json.type === "paneldynamic") q.panels; else q.visibleRows; });
+      return survey;
+    };
+    const cellOf = (survey: SurveyModel, name: string): Question => {
+      const q = <any>survey.getQuestionByName(name);
+      return json.type === "paneldynamic" ? q.panels[0].getQuestionByName("t") : q.visibleRows[0].getQuestionByColumnName("t");
+    };
+    test(json.type + ", a shared value name: the question written fires, the other takes the value without events", () => {
+      const survey = buildShared();
+      const log = logOwnerAndRecords(survey);
+      const append = (_: any, options: any): void => { options.value = options.value + "!"; };
+      survey.onDynamicPanelValueChanging.add(append);
+      survey.onMatrixCellValueChanging.add(append);
+      cellOf(survey, "q1").value = "x";
+      expect(log, "#1").toEqual(["Changing:q1:a>x", "Changing:shared=[{\"t\":\"x!\"}]", "Changed:shared=[{\"t\":\"x!\"}]", "Changed:q1:a>x!"]);
+      expect(plain(survey.data), "#2").toStrictEqual({ shared: [{ t: "x!" }] });
+      expect(cellOf(survey, "q2").value, "#3").toBe("x!");
+    });
+    test(json.type + ", a shared value name: survey.setValue fires the records' events of each question", () => {
+      const survey = buildShared();
+      const log = logOwnerAndRecords(survey);
+      survey.onDynamicPanelValueChanging.add(upperCase);
+      survey.onMatrixCellValueChanging.add(upperCase);
+      survey.setValue("shared", [{ t: "b" }]);
+      expect(log, "#1").toEqual(["Changing:shared=[{\"t\":\"b\"}]", "Changing:q1:a>b", "Changing:q2:a>B",
+        "Changed:q1:a>B", "Changed:q2:a>B", "Changed:shared=[{\"t\":\"B\"}]"]);
+      expect(plain(survey.data), "#2").toStrictEqual({ shared: [{ t: "B" }] });
+      expect([cellOf(survey, "q1").value, cellOf(survey, "q2").value], "#3").toEqual(["B", "B"]);
+    });
+  });
+  test("paneldynamic: options.name is the name of the question, not its value name", () => {
+    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "pd", panelCount: 1,
+      templateElements: [{ type: "dropdown", name: "q1", valueName: "v1", choices: ["a"], showCommentArea: true }] }] });
+    const pd = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    const names: Array<string> = [];
+    survey.onDynamicPanelValueChanging.add((_, options) => { names.push("Changing:" + options.name); });
+    survey.onDynamicPanelValueChanged.add((_, options) => { names.push("Changed:" + options.name); });
+    const q1 = pd.panels[0].getQuestionByName("q1");
+    q1.value = "a";
+    q1.comment = "c";
+    pd.value = [{ v1: "a", "v1-Comment": "d" }];
+    expect(names).toEqual(["Changing:q1", "Changed:q1", "Changing:q1-Comment", "Changed:q1-Comment",
+      "Changing:q1-Comment", "Changed:q1-Comment"]);
+  });
+  test("matrixdynamic: the Creator's cellValueChangingCallback without a survey handler is called and its value stored", () => {
+    const container = createContainer("matrixCell", tuw);
+    const q = container.q("t");
+    const calls: Array<string> = [];
+    (<QuestionMatrixDynamicModel>container.owner).cellValueChangingCallback = (row: any, columnName: string, value: any, oldValue: any): any => {
+      calls.push(columnName + ":" + oldValue + ">" + value);
+      return value + "!";
+    };
+    blurText(q, "x");
+    expect(calls, "#1").toEqual(["t:undefined>x"]);
+    expect(plain(container.survey.data), "#2").toStrictEqual({ m: [{ t: "x!" }] });
+    expect(q.value, "#3").toBe("x!");
+  });
+  // The Creator's property grid: a cell refused as a duplicate takes the stored value back, which no longer has an error.
+  test("matrixdynamic, validated on changing: a cell that takes back its stored value is validated again", () => {
+    const survey = new SurveyModel({ checkErrorsMode: "onValueChanging", elements: [{ type: "matrixdynamic", name: "m", rowCount: 2,
+      columns: [{ name: "t", cellType: "text", isUnique: true }] }] });
+    const m = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
+    m.value = [{ t: "a" }, { t: "b" }];
+    const cell = m.visibleRows[1].getQuestionByColumnName("t");
+    const log = logRecordValues(survey);
+    cell.value = "a";
+    expect(cell.errors.length, "#1: a duplicate").toBe(1);
+    expect(plain(survey.data), "#2: refused").toStrictEqual({ m: [{ t: "a" }, { t: "b" }] });
+    cell.value = "b";
+    expect(cell.errors.length, "#3: the stored value").toBe(0);
+    expect(log, "#4: Changing for the duplicate only").toEqual(["Changing:t:b>a"]);
+  });
+  // report-03b, finding 4: a survey onValueChanged handler sets the composite's value during its write.
+  test("a composite: a value set from a survey onValueChanged handler during the composite's write", () => {
+    const container = createContainer("composite", tuw);
+    const u = container.q("u");
+    container.survey.onValueChanged.add((sender, options) => {
+      if (options.name === "cq" && options.value?.t === "x" && !options.value.u) sender.setValue("cq", { t: "x", u: "set" });
+    });
+    blurText(container.q("t"), "x");
+    expect(plain(container.survey.data), "#1: stored").toStrictEqual({ cq: { t: "x", u: "set" } });
+    expect(u.value, "#2: the inner question is not told").toBeUndefined();
   });
 });

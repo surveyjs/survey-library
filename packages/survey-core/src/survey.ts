@@ -119,7 +119,7 @@ import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defa
 import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
-import { isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
+import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
@@ -6632,14 +6632,6 @@ export class SurveyModel extends SurveyElementCore
       evt.fire(this, options);
     }
   }
-  matrixCellValueChanged(question: QuestionMatrixDropdownModelBase, options: any): void {
-    options.question = question;
-    this.onMatrixCellValueChanged.fire(this, options);
-  }
-  matrixCellValueChanging(question: QuestionMatrixDropdownModelBase, options: MatrixCellValueChangingEvent): void {
-    options.question = question;
-    this.onMatrixCellValueChanging.fire(this, options);
-  }
   get isValidateOnValueChanging(): boolean {
     return this.checkErrorsMode === "onValueChanging";
   }
@@ -7386,7 +7378,7 @@ export class SurveyModel extends SurveyElementCore
     return options.value;
   }
   private getLocNotification(loc: boolean | "text", value: any, oldValue: any): boolean | "text" {
-    if (loc === false && Helpers.checkIfValuesEqual(value, oldValue, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) return true;
+    if (loc === false && isDataChangeSilent(value, oldValue)) return true;
     return loc;
   }
   protected updateQuestionValue(valueName: string, newValue: any) {
@@ -8501,6 +8493,8 @@ export class SurveyModel extends SurveyElementCore
       !isKeptEmptyValueRemoved(storedValue, newValue, this)
     )
       return;
+    // The questions of the value may change it before it is stored: a records question runs its records' Changing.
+    this.getQuestionsByValueName(name)?.forEach((question: Question): void => { newValue = question.onSurveyValueChanging(newValue); });
     var oldValue = this.getValue(name);
     if (this.isValueEmpyOnSetValue(name, newValue)) {
       this.deleteDataValueCore(this.valuesHash, name);
@@ -8517,43 +8511,6 @@ export class SurveyModel extends SurveyElementCore
       allowNotifyValueChanged,
       questionName
     );
-  }
-  // The dynamic panel that fires event for a value change of question: its parent, when the event has handlers.
-  private getDynamicPanelFiring(question: IQuestion, event: EventBase<SurveyModel>): Question {
-    const parentQ = (<Question>question).parentQuestion;
-    return !!parentQ && parentQ.isDescendantOf("paneldynamic") && !event.isEmpty ? parentQ : undefined;
-  }
-  /* The one reader of the old value of questionValueChanged: onDynamicPanelValueChanged (options.oldValue).
-     Private: a records question reaches it through ISurveyOldValueReads. */
-  private isQuestionOldValueRead(question: IQuestion): boolean {
-    return !!this.getDynamicPanelFiring(question, this.onDynamicPanelValueChanged);
-  }
-  private getDynamicPanelOptions(question: IQuestion, event: EventBase<SurveyModel>, isComment?: boolean): any {
-    const q = <Question>question;
-    const parentQ = this.getDynamicPanelFiring(q, event);
-    if (!parentQ) return undefined;
-    const options = parentQ.getValueChangingOptions(q);
-    if (options && isComment) {
-      options.name = Helpers.getCommentKey(q.name);
-    }
-    return options;
-  }
-  questionValueChanging(question: IQuestion, newValue: any, isComment?: boolean): any {
-    const options: any = this.getDynamicPanelOptions(question, this.onDynamicPanelValueChanging, isComment);
-    if (options) {
-      options.value = newValue;
-      this.onDynamicPanelValueChanging.fire(this, options);
-      return options.value;
-    }
-    return newValue;
-  }
-  questionValueChanged(question: IQuestion, oldValue: any, isComment?: boolean): void {
-    const options: any = this.getDynamicPanelOptions(question, this.onDynamicPanelValueChanged, isComment);
-    if (options) {
-      options.value = isComment ? (<Question>question).comment : (<Question>question).value;
-      options.oldValue = oldValue;
-      this.onDynamicPanelValueChanged.fire(this, options);
-    }
   }
   private deletingEmptyValuesScope = new Scope();
   // A clear made by the survey itself, not by the respondent: Question.clearValue(), clearIfInvisible,

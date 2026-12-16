@@ -3387,17 +3387,9 @@ export class Question extends SurveyElement<Question>
   public get isAnsweredBeforeValueChange(): boolean { return !!this.isOldAnswered; }
   private isSettingQuestionValue: boolean;
   protected allowNotifyValueChanged = true;
-  /* The old value goes to survey.questionValueChanged, which hands it to onDynamicPanelValueChanged
-     handlers (ISurveyOldValueReads). It is a copy taken before the write, because an array
-     value is updated in place. A records question skips the copy - one of every record - for its own
-     record writes when nothing reads it (getOldValueOnSetNewValue). */
   protected setNewValue(newValue: any): void {
-    if (this.survey) {
-      newValue = this.survey.questionValueChanging(this, newValue);
-    }
     if (this.isNewValueEqualsToValue(newValue)) return;
     if (!this.checkIsValueCorrect(newValue)) return;
-    const oldValue = this.getOldValueOnSetNewValue();
     this.isOldAnswered = this.isAnswered;
     try {
       this.isSettingQuestionValue = true;
@@ -3413,15 +3405,7 @@ export class Question extends SurveyElement<Question>
     } finally {
       this.isOldAnswered = undefined;
     }
-    if (this.survey) {
-      this.survey.questionValueChanged(this, oldValue);
-    }
   }
-
-  protected getOldValueOnSetNewValue(): any {
-    return this.getUnbindValue(this.value);
-  }
-  public getValueChangingOptions(childQuestion: Question): any { return undefined; }
   private checkIsValueCorrect(val: any): boolean {
     const res = this.isValueEmpty(val, !this.allowSpaceAsAnswer) || this.isDataValueCorrect(val);
     if (!res) {
@@ -3659,16 +3643,8 @@ export class Question extends SurveyElement<Question>
   }
   protected setNewComment(newValue: string): void {
     if (this.questionComment === newValue) return;
-    if (!this.isUpdatingValueFromSurvey && this.survey) {
-      newValue = this.survey.questionValueChanging(this, newValue, true);
-    }
-    if (this.questionComment === newValue) return;
-    const oldValue = this.questionComment;
     this.questionComment = newValue;
     this.setCommentIntoData(newValue);
-    if (!this.isUpdatingValueFromSurvey && this.survey) {
-      this.survey.questionValueChanged(this, oldValue, true);
-    }
   }
   protected setCommentIntoData(newValue: string): void {
     if (this.data != null) {
@@ -3684,6 +3660,10 @@ export class Question extends SurveyElement<Question>
   }
   //IQuestion
   protected isUpdatingValueFromSurvey: boolean;
+  // survey.setValue: the value it is about to store for the question's value name; the question may change it.
+  public onSurveyValueChanging(newValue: any): any {
+    return newValue;
+  }
   updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     newValue = this.getUnbindValue(newValue);
     newValue = this.valueFromDataCore(newValue);

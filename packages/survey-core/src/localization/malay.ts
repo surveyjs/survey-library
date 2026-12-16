@@ -389,6 +389,8 @@ export var malaySurveyStrings = {
   filterPresetTitleExists: "Pratetap dengan nama ini sudah wujud.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Pilih sekurang-kurangnya satu medan untuk ditapis.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Pilih sekurang-kurangnya satu nilai untuk setiap medan yang dipilih.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Masukkan satu ungkapan.",
   // [Auto-translated] "The expression is not valid."

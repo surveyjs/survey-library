@@ -389,6 +389,8 @@ export var kazakhStrings = {
   filterPresetTitleExists: "Осы атаумен алдын ала орнату қазірдің өзінде бар.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Сүзгіден өткізу үшін кем дегенде бір өрісті таңдаңыз.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Әр таңдалған өріс үшін кем дегенде бір мәнді таңдаңыз.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Өрнекті енгізіңіз.",
   // [Auto-translated] "The expression is not valid."

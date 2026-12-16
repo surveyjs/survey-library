@@ -389,6 +389,8 @@ export var hungarianSurveyStrings = {
   filterPresetTitleExists: "Ezzel a nevével már létezik egy előbeállítás.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Jelöljön ki legalább egy mezőt, amely alapján szűrni szeretné.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Minden kiválasztott mezőhöz jelöljön ki legalább egy értéket.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Adjon meg egy kifejezést.",
   // [Auto-translated] "The expression is not valid."

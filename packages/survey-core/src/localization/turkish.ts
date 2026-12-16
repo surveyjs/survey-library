@@ -389,6 +389,8 @@ export var turkishSurveyStrings = {
   filterPresetTitleExists: "Bu isimde bir ön ayar zaten mevcut.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Filtrelemek için en az bir alan seçin.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Her seçili alan için en az bir değer seçin.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Bir ifade girin.",
   // [Auto-translated] "The expression is not valid."

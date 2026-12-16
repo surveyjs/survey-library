@@ -123,6 +123,14 @@ export class FilterPresetDialog extends Base {
   // The control's classes (the "filter" entry of the theme): the dialog is drawn outside the
   // control's own markup.
   public get cssClasses(): any { return this.owner.cssClasses || {}; }
+  // The caption of the main button and the classes of the popup the dialog is shown in - the
+  // dialog's width, the mobile frame on a phone: what a host shows it with (the control's toolbars,
+  // Survey Creator).
+  public get applyText(): string { return this.getString("filterSaveAsSave"); }
+  public getPopupCss(isMobile: boolean): string {
+    const css = this.cssClasses;
+    return toCssClasses(css.modal, css.presetDialog, isMobile && css.modalMobile);
+  }
   public get contentCss(): string { return toCssClasses(this.cssClasses.modalContent, this.cssClasses.presetContent); }
   public get formCss(): string { return toCssClasses(this.cssClasses.editor, this.cssClasses.presetForm); }
   public get editorCss(): string { return toCssClasses(this.cssClasses.editor, this.cssClasses.modalEditor); }
@@ -295,8 +303,10 @@ export class FilterPresetDialog extends Base {
     form.onValidateQuestion.add((_: SurveyModel, options: any): void => {
       if (options.name === "presetTitle") options.error = this.getTitleError(options.value);
     });
+    // No condition: no field picked, or fields picked with no value in any of them - an error of its own.
     form.onValidatePanel.add((_: SurveyModel, options: any): void => {
-      if (options.name === "contains" && this.buffer.conditions.length === 0) options.error = this.getString("filterPresetNoConditions");
+      if (options.name !== "contains" || this.buffer.conditions.length > 0) return;
+      options.error = this.getString(this.getPickedKeys().length > 0 ? "filterPresetNoFieldValues" : "filterPresetNoConditions");
     });
     return form;
   }
@@ -436,7 +446,7 @@ export class FilterEditPresetDialog extends FilterPresetDialog {
   constructor(owner: IFilterEditPresetDialogOwner, presetName: string) {
     super(owner);
     this.isTouched = false;
-    const preset = owner.getEditablePresets().filter((i: FilterPreset): boolean => i.name === presetName)[0];
+    const preset = this.findPreset(owner, presetName);
     if (!!preset) {
       const conditions = owner.getPresetConditions(preset.name);
       this.showBuffer({ preset: preset, title: preset.title, conditions: conditions,
@@ -473,18 +483,62 @@ export class FilterEditPresetDialog extends FilterPresetDialog {
     } else {
       edit.conditions = this.buffer.conditions;
     }
-    this.editOwner.applyPresetEdits([edit]);
+    this.writeEdit(edit);
     return true;
   }
 
+  // The preset the dialog opens on, called from the constructor: one the respondent may change or delete.
+  protected findPreset(owner: IFilterEditPresetDialogOwner, name: string): FilterPreset {
+    return owner.getEditablePresets().filter((i: FilterPreset): boolean => i.name === name)[0];
+  }
+  // Writes the checked preset: into the control, as one change.
+  protected writeEdit(edit: IFilterPresetEdit): void {
+    this.editOwner.applyPresetEdits([edit]);
+  }
+  // The presets whose titles the preset's may not repeat, itself not among them.
+  protected getOtherPresets(): Array<FilterPreset> {
+    return this.owner.visiblePresets;
+  }
   // The preset may keep its own title.
   protected getOtherTitles(): Array<string> {
     const preset = this.preset;
-    return this.owner.visiblePresets.filter((i: FilterPreset): boolean => i !== preset).map((i: FilterPreset): string => i.title);
+    return this.getOtherPresets().filter((i: FilterPreset): boolean => i !== preset).map((i: FilterPreset): string => i.title);
   }
   protected onChanged(): void {
     this.isTouched = true;
   }
 
   private get editOwner(): IFilterEditPresetDialogOwner { return <IFilterEditPresetDialogOwner>this.owner; }
+}
+
+// What the designer's Edit Preset dialog reads from the control besides what Edit Preset takes: every
+// authored preset, whether the presets are shown or not.
+export interface IFilterDesignPresetDialogOwner extends IFilterEditPresetDialogOwner {
+  presets: Array<FilterPreset>;
+}
+
+// The Edit Preset dialog in the designer (Survey Creator): the author edits an authored preset in the
+// same form, whatever the respondent may do to it - never read-only, no Delete (the designer removes
+// presets itself), and AI never (canRequestAI is off in the designer). Apply writes the expression into
+// the preset itself, as the fields write it where it decomposes, and its title only when the author
+// changed what the form opened with: a preset with no title opens with its name and keeps no title.
+// The control's own presets API refuses to write in the designer; this is the designer's way in.
+export class FilterDesignPresetDialog extends FilterEditPresetDialog {
+  public getType(): string { return "filterdesignpresetdialog"; }
+  public get isReadOnly(): boolean { return false; }
+  public get canDelete(): boolean { return false; }
+
+  protected findPreset(owner: IFilterEditPresetDialogOwner, name: string): FilterPreset {
+    return (<IFilterDesignPresetDialogOwner>owner).presets.filter((i: FilterPreset): boolean => i.name === name)[0];
+  }
+  protected writeEdit(edit: IFilterPresetEdit): void {
+    const preset = this.preset;
+    preset.expression = edit.expression !== undefined ? edit.expression : this.owner.getConditionsExpression(edit.conditions);
+    if (edit.title !== preset.title) {
+      preset.title = edit.title;
+    }
+  }
+  protected getOtherPresets(): Array<FilterPreset> {
+    return (<IFilterDesignPresetDialogOwner>this.owner).presets;
+  }
 }

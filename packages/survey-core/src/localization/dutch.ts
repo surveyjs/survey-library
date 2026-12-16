@@ -389,6 +389,8 @@ export var dutchSurveyStrings = {
   filterPresetTitleExists: "Er bestaat al een preset met deze naam.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Selecteer ten minste één veld om op te filteren.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Selecteer ten minste één waarde voor elk geselecteerd veld.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Voer een uitdrukking in.",
   // [Auto-translated] "The expression is not valid."

@@ -389,6 +389,8 @@ export var urduSurveyStrings = {
   filterPresetTitleExists: "اس نام کا ایک پری سیٹ پہلے سے موجود ہے۔",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "فلٹر کرنے کے لیے کم از کم ایک فیلڈ منتخب کریں۔",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "ہر منتخب شدہ فیلڈ کے لیے کم از کم ایک قدر منتخب کریں۔",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "ایک اظہار داخل کریں۔",
   // [Auto-translated] "The expression is not valid."

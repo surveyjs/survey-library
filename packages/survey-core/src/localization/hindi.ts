@@ -389,6 +389,8 @@ export var hindiStrings = {
   filterPresetTitleExists: "इस नाम वाला एक प्रीसेट पहले से मौजूद है।",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "फ़िल्टर करने के लिए कम से कम एक फ़ील्ड चुनें।",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "प्रत्येक चयनित फ़ील्ड के लिए कम से कम एक मान चुनें।",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "एक अभिव्यक्ति दर्ज करें।",
   // [Auto-translated] "The expression is not valid."

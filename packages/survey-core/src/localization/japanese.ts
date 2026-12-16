@@ -389,6 +389,8 @@ export var japaneseSurveyStrings = {
   filterPresetTitleExists: "この名前のプリセットはすでに存在します。",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "フィルター対象のフィールドを少なくとも1つ選択してください。",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "選択した各フィールドに対して少なくとも1つの値を選択してください。",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "式を入力してください。",
   // [Auto-translated] "The expression is not valid."

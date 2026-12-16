@@ -389,6 +389,8 @@ export var catalanSurveyStrings = {
   filterPresetTitleExists: "Ja existeix un predefinit amb aquest nom.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Seleccioneu almenys un camp per filtrar.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Selecciona almenys un valor per a cada camp seleccionat.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Introdueix una expressió.",
   // [Auto-translated] "The expression is not valid."

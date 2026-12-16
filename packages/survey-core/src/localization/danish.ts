@@ -389,6 +389,8 @@ export var danishSurveyStrings = {
   filterPresetTitleExists: "Et preset med dette navn eksisterer allerede.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Vælg mindst ét felt til filtrering.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Vælg mindst én værdi for hvert valgt felt.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Indtast et udtryk.",
   // [Auto-translated] "The expression is not valid."

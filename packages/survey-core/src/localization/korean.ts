@@ -389,6 +389,8 @@ export var koreanStrings = {
   filterPresetTitleExists: "이 이름을 가진 프리셋이 이미 존재합니다.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "필터링할 필드 중 적어도 하나 선택하세요.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "선택된 각 필드에 대해 최소 하나의 값을 선택하십시오.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "식을 입력하세요.",
   // [Auto-translated] "The expression is not valid."

@@ -389,6 +389,8 @@ export var ukrainianSurveyStrings = {
   filterPresetTitleExists: "Пресет із такою назвою вже існує.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Виберіть принаймні одне поле для фільтрації.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Виберіть принаймні одне значення для кожного вибраного поля.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Вводьте вираз.",
   // [Auto-translated] "The expression is not valid."

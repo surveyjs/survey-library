@@ -389,6 +389,8 @@ export var icelandicSurveyStrings = {
   filterPresetTitleExists: "Forstilling með þessu nafni er þegar til.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Veldu að minnsta kosti einn reit til að sía eftir.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Veldu að minnsta kosti eitt gildi fyrir hvern valinn reit.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Sláðu inn tjáningu.",
   // [Auto-translated] "The expression is not valid."

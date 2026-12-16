@@ -257,6 +257,8 @@ export class InputMaskBase extends Base implements IInputMask {
     return { text: text, hint: "" };
   }
   public getFullMaskedText(text: string): string { return text; }
+  // A mask whose filled part is empty still accepts input at its first editable slot.
+  public getFirstEditablePosition(): number { return 0; }
   // The hint starts where a left-to-right text ends, so it can't follow a right-aligned text.
   public canShowMaskHint(textAlignment: "left" | "right" | "auto"): boolean {
     if (!this.hasMaskHint() || this.getInputDirection() !== "ltr") return false;

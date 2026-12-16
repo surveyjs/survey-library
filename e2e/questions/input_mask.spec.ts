@@ -304,9 +304,9 @@ frameworks.forEach((framework) => {
       const dateHint = page.locator(".sd-formbox__mask").nth(1).locator(".sd-formbox__mask-hint");
 
       await expect(phoneInput).toBeFocused();
-      await expect(phoneInput).toHaveValue("+1 (");
-      await expect(phoneHint.locator("span").first()).toHaveText("+1 (");
-      await expect(phoneHint.locator("span").last()).toHaveText("___) ___-____");
+      await expect(phoneInput).toHaveValue("");
+      await expect(phoneHint.locator("span").first()).toHaveText("");
+      await expect(phoneHint.locator("span").last()).toHaveText("+1 (___) ___-____");
 
       await page.keyboard.type("555");
       await expect(phoneInput).toHaveValue("+1 (555) ");

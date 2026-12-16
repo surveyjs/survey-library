@@ -251,12 +251,27 @@ export class InputMaskPattern extends InputMaskBase {
     const full = text || emptyText;
     if (full.length !== emptyText.length) return { text: full, hint: "" };
     const placeholderChar = settings.maskSettings.patternPlaceholderChar;
+    let firstUnfilled = -1;
+    let hasEnteredChar = false;
     for (let index = 0; index < this.literals.length && index < full.length; index++) {
-      if (this.literals[index].type === "regex" && full[index] === placeholderChar) {
-        return { text: full.slice(0, index), hint: full.slice(index) };
+      if (this.literals[index].type !== "regex") continue;
+      if (full[index] === placeholderChar) {
+        if (firstUnfilled < 0) firstUnfilled = index;
+      } else {
+        hasEnteredChar = true;
       }
     }
+    // Leading literals are not an entry. Until a slot is filled the whole mask is the hint.
+    if (!hasEnteredChar) return { text: "", hint: full };
+    if (firstUnfilled >= 0) return { text: full.slice(0, firstUnfilled), hint: full.slice(firstUnfilled) };
     return { text: full, hint: "" };
+  }
+  // Where the caret inserts into a mask whose filled part is empty. Leading literals stay in the hint.
+  public getFirstEditablePosition(): number {
+    for (let index = 0; index < this.literals.length; index++) {
+      if (this.literals[index].type === "regex") return index;
+    }
+    return 0;
   }
   // Every literal renders as one character, so the positions after a filled part render as in
   // the empty mask. Masking the text again would take a digit literal for an entered digit.

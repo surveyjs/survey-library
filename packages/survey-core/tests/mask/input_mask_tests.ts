@@ -509,11 +509,11 @@ describe("Input mask", () => {
     const send = (data: string | null, inputType: string) => {
       adapter.beforeInputHandler({ data: data, inputType: inputType, target: testInput, preventDefault: (): void => {} });
     };
-    expect(testInput.value, "the leading literals of the empty mask").toBe("+1(");
-    expect(owner.hint, "the rest of the empty mask").toBe("___)-___");
+    expect(testInput.value, "an empty mask has no entered text").toBe("");
+    expect(owner.hint, "the whole empty mask is the hint").toBe("+1(___)-___");
 
     testInput.focus();
-    testInput.setSelectionRange(3, 3);
+    testInput.setSelectionRange(0, 0);
     send("1", "insertText");
     send("2", "insertText");
     expect(testInput.value, "the entered digits").toBe("+1(12");

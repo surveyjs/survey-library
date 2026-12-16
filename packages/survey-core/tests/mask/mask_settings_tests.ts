@@ -478,8 +478,8 @@ describe("Question text: Input mask", () => {
     });
     const q = survey.getQuestionByName("q1") as QuestionTextModel;
     q.afterRenderQuestionElement(testInput);
-    expect(testInput.value, "the filled part of the empty mask is rendered").toBe("+");
-    expect(q.maskTextParts.hint, "the rest of the empty mask is the hint").toBe("__-__");
+    expect(testInput.value, "an empty mask has no entered text").toBe("");
+    expect(q.maskTextParts.hint, "the whole empty mask is the hint").toBe("+__-__");
 
     testInput.focus();
     expect(document.activeElement, "the input is focused").toBe(testInput);
@@ -509,7 +509,7 @@ describe("Question text: Input mask", () => {
     });
     const q = survey.getQuestionByName("q1") as QuestionTextModel;
     q.afterRenderQuestionElement(testInput);
-    expect(testInput.value, "the filled part of the empty mask is rendered").toBe("+");
+    expect(testInput.value, "an empty mask has no entered text").toBe("");
 
     testInput.focus();
     // Nothing is entered and the input loses focus. The UI pushes the empty masked text back into the model,
@@ -974,13 +974,13 @@ describe("Question text: Input mask", () => {
     const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", maskType: "pattern", maskSettings: { pattern: "+1(999)-999" } }] });
     const q = survey.getQuestionByName("q1") as QuestionTextModel;
     expect(q.hasMaskHint, "the input is wrapped for the hint").toBe(true);
-    expect(q.renderedInputValue, "the element value before the element is rendered").toBe("+1(");
+    expect(q.renderedInputValue, "the element value before the element is rendered").toBe("");
     expect(q.inputValue, "the model keeps the whole masked text").toBe("+1(___)-___");
 
     q.afterRenderQuestionElement(testInput);
-    expect(testInput.value).toBe("+1(");
-    expect(q.maskTextParts.text, "the text in front of the hint").toBe("+1(");
-    expect(q.maskTextParts.hint).toBe("___)-___");
+    expect(testInput.value).toBe("");
+    expect(q.maskTextParts.text, "nothing is entered yet").toBe("");
+    expect(q.maskTextParts.hint).toBe("+1(___)-___");
 
     testInput.focus();
     q["maskInputAdapter"].updateInputElementText("+1(12");

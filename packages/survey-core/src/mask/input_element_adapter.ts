@@ -156,10 +156,19 @@ export class InputElementAdapter {
   };
 
   public createArgs(event: any): ITextInputParams {
+    let selectionStart = event.target.selectionStart;
+    let selectionEnd = event.target.selectionEnd;
+    // The element is empty while the whole mask is the hint, so the caret sits at 0, in front of
+    // the leading literals. Insert at the first editable slot instead.
+    if (!event.target.value && this.isHintShown && selectionStart === 0 && selectionEnd === 0) {
+      const position = this.inputMaskInstance.getFirstEditablePosition();
+      selectionStart = position;
+      selectionEnd = position;
+    }
     const args: ITextInputParams = {
       insertedChars: normalizeInputDigits(event.data),
-      selectionStart: event.target.selectionStart,
-      selectionEnd: event.target.selectionEnd,
+      selectionStart: selectionStart,
+      selectionEnd: selectionEnd,
       prevValue: this.getFullText(event.target.value),
       inputDirection: "forward"
     };

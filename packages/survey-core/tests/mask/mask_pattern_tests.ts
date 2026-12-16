@@ -522,8 +522,8 @@ describe("Pattern mask", () => {
     expect(mask.hasMaskHint(), "a pattern mask renders a hint").toBe(true);
     expect(mask.getMaskedTextParts("+1(12_)-___-__-__"), "an incomplete text").toEqual({ text: "+1(12", hint: "_)-___-__-__" });
     expect(mask.getMaskedTextParts("+1(123)-___-__-__"), "the literals after a filled group are filled").toEqual({ text: "+1(123)-", hint: "___-__-__" });
-    expect(mask.getMaskedTextParts("+1(___)-___-__-__"), "the empty mask keeps its leading literals").toEqual({ text: "+1(", hint: "___)-___-__-__" });
-    expect(mask.getMaskedTextParts(""), "an empty text is the empty mask").toEqual({ text: "+1(", hint: "___)-___-__-__" });
+    expect(mask.getMaskedTextParts("+1(___)-___-__-__"), "an empty mask is entirely the hint").toEqual({ text: "", hint: "+1(___)-___-__-__" });
+    expect(mask.getMaskedTextParts(""), "an empty text is the empty mask").toEqual({ text: "", hint: "+1(___)-___-__-__" });
     expect(mask.getMaskedTextParts("+1(123)-456-78-90"), "a complete text").toEqual({ text: "+1(123)-456-78-90", hint: "" });
     expect(mask.getMaskedTextParts("abc"), "a text the mask does not render stays as it is").toEqual({ text: "abc", hint: "" });
 

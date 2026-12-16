@@ -3,15 +3,15 @@ import * as path from "path";
 import { describe, test, expect } from "vitest";
 import * as core from "survey-core";
 import * as ai from "survey-core/ai";
-import * as adapters from "survey-core/ai-adapters";
+import * as adapters from "survey-core/ai/adapters";
 import {
   fromAnthropicResponse, fromOpenAIChatResponse, fromOpenAIResponsesResponse, toAnthropicRequest, toOpenAIChatRequest, toOpenAIResponsesRequest,
-} from "survey-core/ai-adapters";
+} from "survey-core/ai/adapters";
 import { AILocalStepClient, AIPromptEventBase, mergeAIPrompts } from "survey-core/ai";
 import type { AIPrompt, AIPromptEvent, AIStreamEvent } from "survey-core/ai";
 import { stepRequest, testBundle } from "./ai-test-bundle";
 
-// survey-core/ai-adapters: the neutral prompt { system, messages, tools } to a model API and its answer back, for the
+// survey-core/ai/adapters: the neutral prompt { system, messages, tools } to a model API and its answer back, for the
 // local prompt assembly (onPrompt) and an AI server's provider. Pure functions: no network, no keys, no SDK.
 
 // fixtures/adapters/<api>.responses.json: raw answers of a model API in the shapes of its documentation and the answer
@@ -50,7 +50,7 @@ async function stepThrough(answer: (prompt: AIPrompt) => any): Promise<Array<AIS
   return events;
 }
 
-describe("survey-core/ai-adapters, the entry", () => {
+describe("survey-core/ai/adapters, the entry", () => {
   test("exports the adapters; survey-core and survey-core/ai do not", () => {
     expect(functionsOf(adapters), "#1").toEqual(["fromAnthropicResponse", "fromOpenAIChatResponse", "fromOpenAIResponsesResponse",
       "toAnthropicRequest", "toOpenAIChatRequest", "toOpenAIResponsesRequest"]);

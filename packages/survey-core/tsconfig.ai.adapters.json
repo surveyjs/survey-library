@@ -8,6 +8,6 @@
       ]
     }
   },
-  "include": ["./entries/ai-adapters.ts"],
+  "include": ["./entries/ai/adapters.ts"],
   "exclude": ["./build"]
 }

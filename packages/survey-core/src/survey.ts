@@ -1109,7 +1109,7 @@ export class SurveyModel extends SurveyElementCore
    * @since 3.3.1
    */
   public onDataSourceError: EventBase<SurveyModel, DataSourceErrorEvent> = this.addEvent<SurveyModel, DataSourceErrorEvent>();
-  // Deprecated: use survey-core/ai's SurveyAIPlugin - the AI server or survey-core/ai-prompts build the prompt.
+  // Deprecated: use survey-core/ai's SurveyAIPlugin - the AI server or survey-core/ai/prompts build the prompt.
   // Raised when a Filter Control asks the application's model for a filter (Create and Edit in the preset dialogs)
   // and no SurveyAIPlugin offers AI - see FilterAIRequestEvent. The handler sends systemPrompt and messages to a
   // model and passes the answer to callback.

@@ -9,7 +9,7 @@ import { AIRequestSendingEvent, IAIRequestHost } from "../ai-events";
 
 // A Filter Control's part of the SurveyJS AI protocol: the "filter" context it sends, the propose_filter tool the
 // model answers with, and the result the preset dialogs show. The prompt is the AI server's, or SurveyAIPlugin
-// builds it from survey-core/ai-prompts.
+// builds it from survey-core/ai/prompts.
 
 export const filterProposeToolName = "propose_filter";
 

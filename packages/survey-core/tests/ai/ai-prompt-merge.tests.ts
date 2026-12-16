@@ -2,7 +2,7 @@ import { describe, test, expect } from "vitest";
 import { mergeAIPrompts } from "../../src/plugins/ai/service/prompt-merge";
 import { testBundle } from "./ai-test-bundle";
 
-// The prompt bundles of an application (survey-core/ai-prompts, survey-creator-core/ai-prompts) are checked and merged
+// The prompt bundles of an application (survey-core/ai/prompts, survey-creator-core/ai/prompts) are checked and merged
 // once: each is self-contained, a context type is one bundle's, and the protocol is what all of them speak.
 const second = (over: any = {}): any => Object.assign({ name: "second", protocol: ["1.0"], files: { "x.md": "X" }, tools: { "1.0": [] },
   contexts: { x: { root: "x.md", always: [], tools: [] } }, limits: { maxSteps: 4, maxLoadsPerStep: 1, caps: {} } }, over);

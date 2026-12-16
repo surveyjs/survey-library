@@ -8,6 +8,6 @@
       ]
     }
   },
-  "include": ["./entries/ai-prompts.ts", "./src/plugins/ai/prompts/raw.d.ts"],
+  "include": ["./entries/ai/prompts.ts", "./src/plugins/ai/prompts/raw.d.ts"],
   "exclude": ["./build"]
 }

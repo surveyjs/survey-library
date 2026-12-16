@@ -1,14 +1,14 @@
 import * as fs from "fs";
 import * as path from "path";
 import { describe, test, expect } from "vitest";
-import { surveyCorePrompts } from "survey-core/ai-prompts";
+import { surveyCorePrompts } from "survey-core/ai/prompts";
 import { buildAIPrompt, mergeAIPrompts, prepareAIStep } from "survey-core/ai";
 
-// Captured from survey-ai-server at stage 3 (HEAD 9fa9522), whose filter prompts survey-core/ai-prompts took over:
+// Captured from survey-ai-server at stage 3 (HEAD 9fa9522), whose filter prompts survey-core/ai/prompts took over:
 // the same request gets the same system prompt, messages and tools, byte for byte.
 const golden = JSON.parse(fs.readFileSync(path.resolve(__dirname, "fixtures/filter-steps.golden.json"), "utf8"));
 
-describe("survey-core/ai-prompts builds the filter prompt of the stage-3 AI server", () => {
+describe("survey-core/ai/prompts builds the filter prompt of the stage-3 AI server", () => {
   test("system prompt, messages and tools of each captured step", () => {
     const prompts = mergeAIPrompts(surveyCorePrompts);
     expect(golden.steps.length, "#0").toBe(2);

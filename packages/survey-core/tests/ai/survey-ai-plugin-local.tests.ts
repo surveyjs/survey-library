@@ -4,9 +4,9 @@ import { SurveyModel } from "../../src/survey";
 import { FilterAIResult } from "../../src/filter/filter-ai";
 import { QuestionFilterModel } from "../../src/question_filter";
 import { AIPromptEvent, SurveyAIPlugin } from "survey-core/ai";
-import { surveyCorePrompts } from "survey-core/ai-prompts";
+import { surveyCorePrompts } from "survey-core/ai/prompts";
 
-// With SurveyAIPlugin({ prompts }) a Filter Control builds the prompt in the browser from survey-core/ai-prompts and
+// With SurveyAIPlugin({ prompts }) a Filter Control builds the prompt in the browser from survey-core/ai/prompts and
 // hands it to onPrompt; the application's model answers through callback, and the control checks the answer as it
 // checks the AI server's.
 const flush = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 10));

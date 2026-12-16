@@ -3,17 +3,17 @@ import { ConditionsParser } from "../../src/conditions/conditionsParser";
 import { expressionGuideSections, expressionGuideVersion } from "../../src/ai/expression-guide";
 import { getExpressionFunctions } from "../../src/ai/expression-context";
 import { FunctionFactory } from "../../src/functionsfactory";
-import { filterGuideSections, renderExpressionSyntax, renderFilterFunctions, surveyCorePrompts } from "survey-core/ai-prompts";
+import { filterGuideSections, renderExpressionSyntax, renderFilterFunctions, surveyCorePrompts } from "survey-core/ai/prompts";
 import { buildAIPrompt, mergeAIPrompts, prepareAIStep } from "survey-core/ai";
 
-// survey-core/ai-prompts: the prompts of survey-core's AI features (the Filter Control's "filter" context), data only.
+// survey-core/ai/prompts: the prompts of survey-core's AI features (the Filter Control's "filter" context), data only.
 const files = surveyCorePrompts.files;
 const filterRequest = (): any => ({ protocol: "1.0", client: { name: "survey-core" }, contextType: "filter", mode: "propose",
   requestId: "q1", conversationId: "c1", step: 0, locale: { ui: "de", editing: "de" },
   messages: [{ role: "user", text: "adults", context: { kind: "filter", currentValue: "", fields: [] } }] });
 const filterPrompt = () => buildAIPrompt(prepareAIStep(mergeAIPrompts(surveyCorePrompts), filterRequest()).plan, filterRequest());
 
-describe("survey-core/ai-prompts: the filter context", () => {
+describe("survey-core/ai/prompts: the filter context", () => {
   test("a self-contained bundle: it merges alone", () => {
     const set = mergeAIPrompts(surveyCorePrompts);
     expect([surveyCorePrompts.name, set.protocol, Object.keys(set.contexts)]).toEqual(["survey-core", ["1.0"], ["filter"]]);

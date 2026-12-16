@@ -11,7 +11,7 @@ import { AIPromptEventBase } from "./ai-prompt-event";
 export interface ISurveyAIPluginOptions {
   // the AI server (survey-ai-server): it builds the prompts, the survey sends only its contexts
   serviceUrl?: string;
-  // the prompts (survey-core/ai-prompts): the survey builds them and onPrompt sends them; they win over serviceUrl
+  // the prompts (survey-core/ai/prompts): the survey builds them and onPrompt sends them; they win over serviceUrl
   prompts?: AIPromptBundle | Array<AIPromptBundle>;
 }
 

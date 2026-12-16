@@ -31,7 +31,7 @@ export interface AIPromptContext {
   localeLine?: string;
   limits?: { maxSteps?: number, maxLoadsPerStep?: number, caps?: { [name: string]: number } };
 }
-// What survey-core/ai-prompts and survey-creator-core/ai-prompts export: the texts and tool schemas of their
+// What survey-core/ai/prompts and survey-creator-core/ai/prompts export: the texts and tool schemas of their
 // contexts. A bundle is self-contained: its contexts name only its own files and tools.
 export interface AIPromptBundle {
   name: string;

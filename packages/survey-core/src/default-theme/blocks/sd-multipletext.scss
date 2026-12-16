@@ -1,14 +1,69 @@
 @use "../variables.scss" as *;
 
 .sd-multipletext {
+  --sd-multipletext-col-count: 1;
   width: 100%;
-  table-layout: fixed;
-  border-spacing: 0;
-  height: 1px;
 }
 
-.sd-multipletext__cell {
-  height: 100%;
+@for $i from 2 through 5 {
+  .sd-multipletext--columns-#{$i} {
+    --sd-multipletext-col-count: #{$i};
+  }
+}
+
+// Rows share the question's tracks through subgrid, so labels in one column
+// use the widest label, and that track stays within 30% of the column.
+.sd-multipletext:not(.sd-multipletext--mobile) {
+  --sd-multipletext-column: calc(
+    (100% - (var(--sd-multipletext-col-count) - 1) * var(--sjs2-spacing-x200))
+    / var(--sd-multipletext-col-count)
+  );
+  --sd-multipletext-title-text-max: calc(
+    (var(--sd-multipletext-column) - 2 * var(--sjs2-layout-component-formbox-medium-padding-horizontal)) * 0.3
+  );
+  --sd-multipletext-title-extra: calc(
+    2 * var(--sjs2-layout-component-input-medium-label-padding-horizontal)
+    + var(--sjs2-layout-component-formbox-medium-gap)
+    + var(--sjs2-border-width-x100)
+  );
+  --sd-multipletext-title-max: calc(
+    var(--sd-multipletext-title-text-max) + var(--sd-multipletext-title-extra)
+  );
+  display: grid;
+  grid-template-columns: repeat(
+    var(--sd-multipletext-col-count),
+    fit-content(var(--sd-multipletext-title-max)) minmax(0, 1fr)
+  );
+
+  .sd-multipletext__row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .sd-multipletext__cell {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: subgrid;
+    min-width: 0;
+  }
+
+  .sd-multipletext__cell--error {
+    display: block;
+  }
+
+  .sd-multipletext__item-container:not(.sd-formbox--view) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+
+    .sd-multipletext__item-title {
+      min-width: 0;
+      max-width: none;
+      height: auto;
+      align-self: stretch;
+    }
+  }
 }
 
 .sd-multipletext__cell:not(:first-of-type) {
@@ -18,8 +73,14 @@
 .sd-multipletext__item-container {
   display: flex;
   align-items: flex-start;
-  height: 100%;
 }
+
+.sd-multipletext__item-title .sv-string-viewer {
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
 .sd-multipletext__item {
   flex-grow: 1;
   display: flex;
@@ -35,8 +96,6 @@
 }
 
 .sd-multipletext__cell {
-  padding-inline-start: 0;
-  padding-inline-end: 0;
   padding-bottom: var(--sjs2-spacing-x100);
   padding-top: var(--sjs2-spacing-x100);
 }

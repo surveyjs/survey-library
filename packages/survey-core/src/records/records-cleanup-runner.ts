@@ -16,7 +16,7 @@ export interface IRecordCleanupRunnerOwner {
   getListRecordAt(index: number): any;
   // The records a clean-up pass changed, written in one batch of the list as the question's own change.
   writeRecordChanges(changes: Array<{ index: number, record: any }>): void;
-  getRecordUnknownKeys(recordIndex: number, record: any, item: QuestionRecordItem): Array<string>;
+  getRecordUnknownKeys(recordIndex: number, record: any): Array<string>;
   getRecordTemplateQuestion(key: string): Question;
   createRecordCleanupObject(index: number, record: any): IRecordCleanupObject;
   getDataFilteredProperties(): HashTable<any>;
@@ -193,7 +193,7 @@ export class RecordCleanupRunner {
   public cleanRecordWithObject(index: number, record: any, clean: (cleanupObject: IRecordCleanupObject) => void): any {
     const owner = this.owner;
     const copy = Object.assign({}, record);
-    owner.getRecordUnknownKeys(index, record, undefined).forEach((key: string): void => { delete copy[key]; });
+    owner.getRecordUnknownKeys(index, record).forEach((key: string): void => { delete copy[key]; });
     const cleanup = { index: index, copy: copy, item: <ISurveyData>undefined, isBuilding: true };
     let cleanupObject: IRecordCleanupObject = undefined;
     try {

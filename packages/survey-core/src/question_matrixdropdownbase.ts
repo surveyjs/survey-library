@@ -714,39 +714,13 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
     return res;
   }
+  // The questions of the record's keys clear their own answers; the owner removes the unknown keys (clearRecordUnknownKeys).
   public clearIncorrectValues(val: any): void {
-    // The keys of the detail panel questions are known once the panel is created.
+    // A detail question's own clean-up needs the detail panel.
     this.ensureDetailPanel();
-    for (var key in val) {
-      // A key is resolved by valueName, the way isUnknownValueKey() does it, so that clearing
-      // removes exactly the keys that verification reports as unknown.
-      var question = this.getQuestionsByValueName(key)[0];
-      if (question) {
-        var qVal = question.value;
-        question.clearIncorrectValues();
-        if (!isDataValueEqual(qVal, question.value)) {
-          this.setValue(key, question.value);
-        }
-      } else {
-        if (this.isUnknownValueKey(key)) {
-          this.deleteUnknownValueKey(key);
-        }
-      }
+    for (const key in val) {
+      this.getQuestionsByValueName(key)[0]?.clearIncorrectValues();
     }
-  }
-  private deleteUnknownValueKey(key: string): void {
-    // setValue() resolves a key by the question name and keeps a key that a question of the row is
-    // named after, even when that question stores its value under another valueName. Such a key has
-    // to be removed from the row value directly, so that clearing removes what verification reports.
-    if (!this.getQuestionByName(key)) {
-      this.setValue(key, null);
-    } else {
-      this.data.updateItemValue(this, key, this.value, true);
-    }
-  }
-  // The matrix's rule, the one a record without a row is checked by (isRecordKeyUnknown).
-  private isUnknownValueKey(key: string): boolean {
-    return this.isOwnRecordKeyUnknown(key);
   }
   public getLocale(): string {
     return this.data ? this.data.getLocale() : "";
@@ -1923,18 +1897,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return true;
   }
   // A row edits an object, not a JSON value, when the survey is used as an object editor.
-  protected getRecordUnknownKeys(index: number, recordValue: any, row: MatrixDropdownRowModelBase): Array<string> {
+  protected getRecordUnknownKeys(index: number, recordValue: any, row?: QuestionRecordItem): Array<string> {
     if (!!recordValue && typeof recordValue.getType === "function") return [];
     return super.getRecordUnknownKeys(index, recordValue, row);
-  }
-  /* QuestionRecordsModel hooks of isRecordKeyUnknown, one rule for a row and a record without a row, as
-     released: a key a column or a detail panel question stores under its value name - a comment key by
-     the name in front of the suffix -, or a key with the totals suffix anywhere in it. */
-  protected isRecordKeyOfType(key: string, row: QuestionRecordItem): boolean {
-    return !!this.getRecordTemplateQuestion(this.getRecordKeyValueName(key)) || key.indexOf(settings.matrix.totalsSuffix) > -1;
-  }
-  protected getRecordKeyValueName(key: string): string {
-    return Helpers.getNameOfCommentKey(key) ?? key;
   }
   // The segment of the row at a position in a location: the segment of the record it holds.
   private getRowDataSegment(position: number): string | number {
@@ -1973,6 +1938,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     const rows = this.generatedVisibleRows;
     for (let i = 0; i < rows.length; i++) {
       rows[i].clearIncorrectValues(this.getRowRecordValue(i));
+      this.clearRecordUnknownKeys(this.getRecordIndexAtRowPosition(i), rows[i]);
     }
   }
   // QuestionRecordsModel hook of updateRecordsExpressionFields: the cell questions of the expression columns.
@@ -3487,7 +3453,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   protected getRecordKeptWithoutObject(index: number): any {
     const record = this.getListRecordAt(index);
     if (!Helpers.isValueObject(record, true)) return record;
-    const keys = this.getRecordUnknownKeys(index, record, undefined);
+    const keys = this.getRecordUnknownKeys(index, record);
     if (keys.length === 0) return record;
     const res = Object.assign({}, record);
     keys.forEach((key: string): void => { delete res[key]; });

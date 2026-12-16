@@ -3911,12 +3911,12 @@ describe("the Multi-Select Matrix rows and their answers", () => {
 });
 
 describe("the shared record rules of the matrices, on the released path", () => {
-  test("a matrix keeps a comment key, a totals key and drops an unknown key, as released", () => {
+  test("a matrix keeps a comment key and drops an unknown key and a key with the totals suffix in the middle", () => {
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 0, columns: [{ name: "a", cellType: "text" }] }] });
     survey.data = { m: [{ a: 1, "a-Comment": "c", "x-total-y": 2, zz: 3, "b-Comment": 4 }] };
     (<QuestionMatrixDynamicModel>survey.getQuestionByName("m")).visibleRows;
     survey.clearIncorrectValues();
-    expect(survey.data).toEqual({ m: [{ "a-Comment": "c", "x-total-y": 2, a: 1 }] });
+    expect(survey.data).toEqual({ m: [{ "a-Comment": "c", a: 1 }] });
   });
   test("a cleared cell removes the row's key, and a write keeps a record holding only null, on and off the page", () => {
     [0, 1].forEach(pageSize => {

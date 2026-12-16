@@ -10,6 +10,7 @@ import { settings } from "./settings";
 import { findInsideRenderedElement, getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
 import { DataSourceRecordList } from "./data-source/data-source-record-list";
 import { isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
+import { getUnknownDataKeys } from "./data/data-keys";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, VariableGetterContext } from "./conditions/conditionProcessValue";
@@ -226,8 +227,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         question.forEachRecordItem(indexes, func);
       },
       getListRecordAt: (index: number): any => question.getListRecordAt(index),
-      getRecordUnknownKeys: (recordIndex: number, record: any, item: QuestionRecordItem): Array<string> =>
-        question.getRecordUnknownKeys(recordIndex, record, item),
+      getRecordUnknownKeys: (recordIndex: number, record: any): Array<string> => question.getRecordUnknownKeys(recordIndex, record),
       createRecordCleanupObject: (index: number, record: any): IRecordCleanupObject => question.createRecordCleanupObject(index, record),
       getDataFilteredProperties: (): HashTable<any> => question.getDataFilteredProperties(),
       isRecordCleanupSkipped: (q: Question): boolean => question.isRecordCleanupSkipped(q),
@@ -651,6 +651,11 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     this.recordCleanup.clearIncorrectValuesWithoutObjects();
   }
   protected abstract clearIncorrectValuesInObjects(): void;
+  // A built record's unknown keys go in one write, after its questions have cleared their own answers.
+  protected clearRecordUnknownKeys(index: number, item: QuestionRecordItem): void {
+    const keys = index < 0 ? [] : this.getRecordUnknownKeys(index, this.getListRecordAt(index), item);
+    if (keys.length > 0)this.writeRecordAt(index, (record: any): void => { keys.forEach((key: string): void => { delete record[key]; }); });
+  }
   // keepEmptyValues: the records are added and removed, never cleared by the respondent. An empty
   // list (the last row or panel removed, the records cleaned) removes the key, as without the setting;
   // records that hold only kept empty values ({ r1: { t: "" } }) are no empty list.
@@ -4487,33 +4492,19 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     return this.formatRecordDisplayValue(keysAsText, record, (key: string): Question =>
       this.getRecordTemplateQuestion(key) || (recordIndex > -1 ? this.getSharedQuestionFromArray(key, recordIndex) : undefined));
   }
-  /* The keys of one record that no question of the type stores - for verifyRecordsUnknownKeys and the
-     clean-ups -, with or without the record's object: the walk is shared, the rule for a key
-     (comments, totals, shared questions) is the type's (isRecordKeyUnknown). */
-  protected getRecordUnknownKeys(recordIndex: number, record: any, item: QuestionRecordItem): Array<string> {
-    if (!Helpers.isValueObject(record, true)) return [];
-    return Object.keys(record).filter((key: string): boolean => this.isRecordKeyUnknown(key, recordIndex, item));
-  }
-  /* One rule for a key of a record, with or without its object: the type's own questions and its
-     released suffix rule know a key (isRecordKeyOfType), and so do another records question on the same
-     value name - asked for the name the type stores the key under (getRecordKeyValueName) -, a
-     question on the same value name that keeps the key in the object of its item (hasValueItemKey, a
-     checkbox choice comment) and a question on the same value name that reads the record
-     (getSharedQuestionFromArray). */
-  protected isRecordKeyUnknown(key: string, recordIndex: number, item: QuestionRecordItem): boolean {
-    if (this.isRecordKeyOfType(key, item)) return false;
-    if (this.isRecordKeyStoredByAnotherQuestion(this.getRecordKeyValueName(key))) return false;
-    if (this.isRecordKeyOfSharedItem(key)) return false;
-    return !this.getSharedQuestionFromArray(key, recordIndex);
+  /* The keys of one record that no question stores, with or without the record's object (verifyRecordsUnknownKeys and
+     the clean-ups). A value name is stored by the template (getRecordTemplateQuestion), the built object (a question
+     added to it), another records question on the same value name, a question on the same value name that keeps it in
+     the object of its item (hasValueItemKey, a checkbox choice comment) or a question on the same value name that reads
+     the record (getSharedQuestionFromArray). */
+  protected getRecordUnknownKeys(recordIndex: number, record: any, item?: QuestionRecordItem): Array<string> {
+    return getUnknownDataKeys(record, (name: string): boolean => !!this.getRecordTemplateQuestion(name) || !!item?.getQuestionsByValueName(name).length ||
+      this.isRecordKeyStoredByAnotherQuestion(name) || this.isRecordKeyOfSharedItem(name) || !!this.getSharedQuestionFromArray(name, recordIndex));
   }
   private isRecordKeyOfSharedItem(key: string): boolean {
     if (!this.survey || !this.valueName) return false;
     return this.getQuestionsSharingValue(this.valueName).some((question: IQuestion): boolean =>
       question !== this && question instanceof Question && question.hasValueItemKey(key));
-  }
-  protected abstract isRecordKeyOfType(key: string, item: QuestionRecordItem): boolean;
-  protected getRecordKeyValueName(key: string): string {
-    return key;
   }
   /* One record of the question's own storage (see getListRecordAt), as the records source reads it,
      without composing the array: a padded record reads defaultRecord when it is given. */
@@ -5336,10 +5327,6 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   // The 0-based number the respondent sees for this object's record (getRecordNumberOf).
   protected getOwnRecordNumber(): number {
     return getRecordNumberOf(this);
-  }
-  // The rule of the owner for a key of this object's record (getRecordUnknownKeys).
-  protected isOwnRecordKeyUnknown(key: string): boolean {
-    return this.data["isRecordKeyUnknown"](key, this.getOwnRecordIndex(), this);
   }
 }
 

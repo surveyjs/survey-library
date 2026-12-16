@@ -1,4 +1,4 @@
-import { getNameOfSuffixedKey, HashTable, Helpers, ISurveyDateProvider } from "./helpers";
+import { HashTable, Helpers, ISurveyDateProvider } from "./helpers";
 import { JsonObject, JsonError, Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { Base, ComputedUpdater } from "./base";
@@ -120,6 +120,7 @@ import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
 import { isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
+import { getUnknownDataKeys } from "./data/data-keys";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
@@ -2290,27 +2291,14 @@ export class SurveyModel extends SurveyElementCore
       this.pages[i].clearIncorrectValues();
     }
     if (!removeNonExistingRootKeys) return;
-    var data = this.data;
-    var hasChanges = false;
-    for (var key in data) {
-      // isKnownRootKey() is the same test setData() runs, so the two never disagree.
-      if (this.isKnownRootKey(key)) continue;
-      hasChanges = true;
-      delete data[key];
-    }
-    if (hasChanges) {
-      /* bypass the data setter: this only filters incorrect keys out of the current state
-      and should not mark pages as shown the way an external data assignment does */
-      this.resetValuesHash();
-      this.setDataCore(data);
-    }
-  }
-  private isCorrectValueWithPostPrefix(
-    key: string,
-    postPrefix: string
-  ): boolean {
-    const name = getNameOfSuffixedKey(key, postPrefix);
-    return !!name && !!this.getQuestionByValueName(name);
+    const data = this.data;
+    const keys = this.getUnknownRootKeys(data);
+    if (keys.length === 0) return;
+    keys.forEach(key => { delete data[key]; });
+    /* bypass the data setter: this only filters incorrect keys out of the current state
+    and should not mark pages as shown the way an external data assignment does */
+    this.resetValuesHash();
+    this.setDataCore(data);
   }
   /**
    * Specifies whether to keep values that cannot be assigned to questions, for example, choices unlisted in the `choices` array.
@@ -5167,22 +5155,18 @@ export class SurveyModel extends SurveyElementCore
   private verifyDataCore(context: IVerifyDataContext): void {
     if (context.checks.reportUnknownProperties) {
       const data = this.data;
-      for (const key in data) {
-        if (this.isKnownRootKey(key)) continue;
-        context.addIssue("unknownProperty", key, data[key], undefined);
-      }
+      this.getUnknownRootKeys(data).forEach(key => context.addIssue("unknownProperty", key, data[key], undefined));
     }
     this.pages.forEach(page => page.verifyDataCore(context));
   }
-  // The root keys clearIncorrectValues(true) keeps: a question found by valueName, a comment or a
-  // totals key of such a question, a calculated value that is a part of the result. Also the key of a value
-  // computed on complete: a calculated value's write deletes the key, and a flagged value writes at completion only.
-  private isKnownRootKey(key: string): boolean {
-    if (!!this.getQuestionByValueName(key)) return true;
-    if (this.isCorrectValueWithPostPrefix(key, settings.commentSuffix) ||
-      this.isCorrectValueWithPostPrefix(key, settings.matrix.totalsSuffix)) return true;
-    const calcValue = this.getCalculatedValueByName(key);
-    return !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
+  /* The root keys setData() reports and clearIncorrectValues(true) removes. A value name is stored by a question, or
+     by a calculated value that is a part of the result or computed on complete (its write deletes the key, and a
+     flagged value writes at completion only). */
+  private getUnknownRootKeys(data: any): Array<string> {
+    return getUnknownDataKeys(data, (name: string): boolean => {
+      const calcValue = this.getCalculatedValueByName(name);
+      return !!this.getQuestionByValueName(name) || !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
+    });
   }
   // The expressionResultMismatch diagnostic. Despite the name it is not limited to expressions:
   // every difference between the response and survey.data after loading is something the model did

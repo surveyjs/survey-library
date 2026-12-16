@@ -26,7 +26,8 @@ import { CustomError } from "./error";
 import { ConsoleWarnings } from "./console-warnings";
 import { settings } from "./settings";
 import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
-import { ValidationContext } from "./question";
+import { IVerifyDataContext, ValidationContext } from "./question";
+import { getUnknownDataKeys } from "./data/data-keys";
 import { Scope, ValueScope } from "./utils/scope";
 import { isDataValueEqual, isEmptyDataValueRemoved } from "./data/data-compare";
 
@@ -1260,15 +1261,40 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     super.clearErrors();
     this.forEachNestedElement(info => info.element.clearErrors(), { build: "none", visibleOnly: false });
   }
-  // The questions of the content panel keep their values one segment deeper, under the key of the
-  // composite question. A key of the composite value that none of them owns is not reported: the
-  // composite question does not check its keys today and clearing one would drop the whole value.
+  // The questions of the content panel keep their values one segment deeper, under the key of the composite question.
   protected forEachNestedElementCore(visit: NestedElementVisit, build: NestedWalkBuild): boolean | void {
     const panel = this.contentPanel;
     return !!panel && visit({ element: panel, role: "content", segment: undefined, location: "nested", visible: true });
   }
   public getFirstQuestionToFocus(withError: boolean): Question {
     return this.getFirstNestedQuestionToFocus(withError) || super.getFirstQuestionToFocus(withError);
+  }
+  // The keys the clean-up removes, by their stored names.
+  protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {
+    if (!super.verifyValueCore(val, context)) return false;
+    const kept = context.checks.reportUnknownProperties ? this.getValueWithoutUnknownKeys(val) : val;
+    if (kept !== val) Object.keys(val).filter(key => kept?.[key] === undefined).forEach(key => context.addIssue("unknownProperty", key, val[key], this));
+    return true;
+  }
+  // After the answers' clean-up, the unknown keys go in one write, outside its system clear: a kept empty answer stays.
+  public clearIncorrectValues(): void {
+    super.clearIncorrectValues();
+    const value = this.value;
+    const kept = this.getValueWithoutUnknownKeys(value);
+    if (kept !== value)this.value = kept;
+  }
+  // Unknown keys are the only incorrect part of the value, and clearIncorrectValues removes them, not the whole value.
+  protected isValueCorrectToClear(): boolean {
+    return true;
+  }
+  // Judged in the content panel's shape, then converted back. The Creator's edited object keeps every key.
+  private getValueWithoutUnknownKeys(val: any): any {
+    const panelValue = this.getValueForContentPanel(val);
+    const keys = this.isEditingSurveyElement || !this.contentPanel ? [] : getUnknownDataKeys(panelValue, (name: string): boolean => !!this.contentPanel.getQuestionByValueName(name));
+    if (keys.length === 0) return val;
+    const res = Object.assign({}, panelValue);
+    keys.forEach(key => { delete res[key]; });
+    return this.getContentPanelValue(res);
   }
   public updateElementCss(reNew?: boolean) {
     super.updateElementCss(reNew);

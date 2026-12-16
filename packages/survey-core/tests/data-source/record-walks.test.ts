@@ -325,10 +325,10 @@ describe("the keys of a record no question stores", () => {
     survey.clearIncorrectValues();
     return survey.data.q;
   };
-  test("matrix: a comment key of a column and a key with the totals suffix anywhere are kept, as released", () => {
+  test("matrix: a comment key of a column is kept, a key with the totals suffix in the middle goes", () => {
     const json = { type: "matrixdynamic", name: "q", rowCount: 0, columns: [{ name: "c", cellType: "text" }] };
     const record = { "c": 1, "x-total-y": 5, "zz-Comment": "a", "c-Comment": "b", "zz": 2 };
-    const expected = { "c": 1, "x-total-y": 5, "c-Comment": "b" };
+    const expected = { "c": 1, "c-Comment": "b" };
     [false, true].forEach(isPaged => {
       expect(run(json, [Object.assign({}, record), Object.assign({}, record)], isPaged), "paged " + isPaged).toEqual([expected, expected]);
     });

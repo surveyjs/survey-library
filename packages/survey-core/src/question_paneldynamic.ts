@@ -1,5 +1,5 @@
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
-import { getNameOfSuffixedKey, HashTable, Helpers } from "./helpers";
+import { HashTable, Helpers } from "./helpers";
 import type { QuestionExpressionModel } from "./question_expression";
 import {
   IElement,
@@ -2837,14 +2837,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     this.verifyRecordsUnknownKeys(val, context);
     return true;
   }
-  /* QuestionRecordsModel hook of isRecordKeyUnknown, as released: a key a question of the record's panel
-     - of the template for a record without a panel - stores under its value name, or a comment or
-     totals key of such a question by its name, the suffix at the end. */
-  protected isRecordKeyOfType(key: string, item: QuestionRecordItem): boolean {
-    const panel = !!item ? (<QuestionPanelDynamicItem>item).panel : this.template;
-    return !!panel.getQuestionByValueName(key) || this.isCorrectValueWithPostPrefix(panel, key, settings.commentSuffix) ||
-      this.isCorrectValueWithPostPrefix(panel, key, settings.matrix.totalsSuffix);
-  }
   // "none" and "rows": the panels that exist; "all": panels, which builds them.
   protected forEachNestedWalkItem(build: NestedWalkBuild, func: NestedWalkItemVisit): boolean | void {
     const panels = build === "all" ? this.panels : this.panelsCore;
@@ -2857,8 +2849,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     return visit({ element: <PanelModel>item, role: "item", segment: segment, location: "nested", visible: visible });
   }
   protected clearIncorrectValuesInObjects(): void {
-    for (var i = 0; i < this.panelsCore.length; i++) {
-      this.clearIncorrectValuesInPanel(i);
+    for (let i = 0; i < this.panelsCore.length; i++) {
+      this.panelsCore[i].clearIncorrectValues();
+      this.clearRecordUnknownKeys(this.getRecordIndexAtCreatedPosition(i), <QuestionPanelDynamicItem>this.panelsCore[i].data);
     }
   }
   /* QuestionRecordsModel hook: a temporary panel for a record without one, built from the template as
@@ -2907,26 +2900,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   // QuestionRecordsModel hook of getQuestionFromRecord.
   protected getItemQuestionByName(item: QuestionRecordItem, name: string): IQuestion {
     return (<QuestionPanelDynamicItem>item).panel.getQuestionByName(name);
-  }
-  /* The unknown keys of a record go in one write. A matrix row removes them one write per key
-     (deleteUnknownValueKey). Both as released, so the number of value-change events differs. */
-  private clearIncorrectValuesInPanel(position: number) {
-    var panel = this.panelsCore[position];
-    panel.clearIncorrectValues();
-    const index = this.getRecordIndexAtCreatedPosition(position);
-    const record = index < 0 ? undefined : this.getListRecordAt(index);
-    if (!record) return;
-    const keys = this.getRecordUnknownKeys(index, record, <QuestionPanelDynamicItem>panel.data);
-    if (keys.length === 0) return;
-    this.writeRecordAt(index, (values: any): void => { keys.forEach((key: string): void => { delete values[key]; }); });
-  }
-  private isCorrectValueWithPostPrefix(
-    panel: PanelModel,
-    key: string,
-    postPrefix: string
-  ): boolean {
-    const name = getNameOfSuffixedKey(key, postPrefix);
-    return !!name && !!panel.getQuestionByName(name);
   }
   public addConditionObjectsByContext(objects: Array<IConditionObject>, context: any): void {
     const contextQ = !!context?.isValidator ? context.errorOwner : context;

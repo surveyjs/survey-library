@@ -906,12 +906,12 @@ describe("setData: custom and composite questions", () => {
     });
     const survey = createSurvey({ elements: [{ type: "compositedd", name: "cq" }] });
     const issues = survey.setData({ cq: { inner: "z", zzz: 1 } });
-    // The unknown key of a composite value is not reported: the composite question does not know
-    // its keys at HEAD and clearing one would drop the whole value.
+    // The composite reports the key no question of its content panel stores, then the inner question its own value.
     expect(shortIssues(issues)).toEqual([
+      { type: "unknownProperty", path: "cq.zzz", value: 1 },
       { type: "invalidChoiceValue", path: "cq.inner", value: "z" }
     ]);
-    expect(issues[0].question, "the inner question")
+    expect(issues[1].question, "the inner question")
       .toBe((<any>survey.getQuestionByName("cq")).contentPanel.questions[0]);
   });
 });

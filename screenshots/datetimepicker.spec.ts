@@ -1,6 +1,6 @@
 import { frameworks, url, initSurvey, compareScreenshot, resetFocusToBody, resizeToMobile, baseTest as test, expect } from "../e2e/helper";
 import type { Locator, Page } from "@playwright/test";
-import { calendarDay, dateTimeQuestion, fixCalendarToday, openCalendar, popupContainer, rangeQuestion, singleDateQuestion, timeButton, timeOption, timeQuestion, timeSectionOption } from "../e2e/datetimepickerHelper";
+import { calendarDay, dateTimeQuestion, fixCalendarToday, openCalendar, popupContainer, rangeQuestion, singleDateQuestion, timeButton, timeOption, timeQuestion, timeSectionOption, timeSectionSelectedClass } from "../e2e/datetimepickerHelper";
 
 const title = "datetimepicker Screenshot";
 
@@ -105,8 +105,8 @@ frameworks.forEach(framework => {
       await timeButton(page).click();
       await timeSectionOption(page, "hours", "10").click();
       await timeSectionOption(page, "minutes", "00").click();
-      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(/sv-time-sections__item--selected/);
-      await expect(timeSectionOption(page, "minutes", "00")).toHaveClass(/sv-time-sections__item--selected/);
+      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(timeSectionSelectedClass);
+      await expect(timeSectionOption(page, "minutes", "00")).toHaveClass(timeSectionSelectedClass);
       await shoot(page, popupContainer(page).locator(".sv-popup__content"), "datetimepicker-time-sections-selected.png");
     });
 
@@ -138,8 +138,8 @@ frameworks.forEach(framework => {
       await timeSectionOption(page, "minutes", "00").click();
       await page.mouse.move(0, 0);
       await expect(calendarDay(page, "9")).toHaveClass(/sv-calendar__day--selected/);
-      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(/sv-time-sections__item--selected/);
-      await expect(timeSectionOption(page, "minutes", "00")).toHaveClass(/sv-time-sections__item--selected/);
+      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(timeSectionSelectedClass);
+      await expect(timeSectionOption(page, "minutes", "00")).toHaveClass(timeSectionSelectedClass);
       await shoot(page, popupContainer(page).locator(".sv-popup__content"), "datetimepicker-datetime-sections-selected.png");
     });
 
@@ -160,7 +160,7 @@ frameworks.forEach(framework => {
       const sheet = page.locator(".sv-popup--sheet");
       await timeSectionOption(page, "hours", "10").click();
       await timeSectionOption(page, "minutes", "00").click();
-      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(/sv-time-sections__item--selected/);
+      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(timeSectionSelectedClass);
       await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-time-sections-mobile.png");
     });
 
@@ -196,7 +196,7 @@ frameworks.forEach(framework => {
       await timeSectionOption(page, "hours", "10").click();
       await timeSectionOption(page, "minutes", "00").click();
       await expect(calendarDay(page, "9")).toHaveClass(/sv-calendar__day--selected/);
-      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(/sv-time-sections__item--selected/);
+      await expect(timeSectionOption(page, "hours", "10")).toHaveClass(timeSectionSelectedClass);
       await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-datetime-sections-mobile.png");
     });
 

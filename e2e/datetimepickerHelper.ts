@@ -116,6 +116,8 @@ export function timeSectionOption(page: Page, section: string, text: string): Lo
   return popupContainer(page).locator("[aria-label='" + section + "'] [role='option']").filter({ hasText: new RegExp("^" + text + "$") });
 }
 
+export const timeSectionSelectedClass = /sd-selectlist__item--selected/;
+
 export function rangeQuestion(props: any = {}): any {
   return singleDateQuestion(Object.assign({
     range: true,

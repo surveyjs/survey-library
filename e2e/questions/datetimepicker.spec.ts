@@ -3,7 +3,7 @@ import {
   calendarButton, calendarDay, calendarRoot, calendarTitle, calendarTitleButton, clearButton, confirmCalendar,
   dateField, dateInput, fixCalendarToday, getDateValue, monthListOffset, navButton, openCalendar,
   popupContainer, rangeQuestion, scrollMonthList, showRangeMonth, singleDateQuestion, timeButton, timeOption,
-  timeQuestion, timeSectionOption, dateTimeQuestion, todayMonthKey,
+  timeQuestion, timeSectionOption, timeSectionSelectedClass, dateTimeQuestion, todayMonthKey,
   waitForMonthList, yearRangeTitle
 } from "../datetimepickerHelper";
 
@@ -704,13 +704,13 @@ frameworks.forEach((framework) => {
       }));
       await expect(dateInput(page)).toHaveValue("22:45");
       await timeButton(page).click();
-      await expect(timeSectionOption(page, "hours", "22")).toHaveClass(/sv-time-sections__item--selected/);
-      await expect(timeSectionOption(page, "minutes", "45")).toHaveClass(/sv-time-sections__item--selected/);
+      await expect(timeSectionOption(page, "hours", "22")).toHaveClass(timeSectionSelectedClass);
+      await expect(timeSectionOption(page, "minutes", "45")).toHaveClass(timeSectionSelectedClass);
 
-      const column = (section: string) => popupContainer(page).locator("[aria-label='" + section + "']");
+      const column = (section: string) => popupContainer(page).locator(".sv-time-sections__column:has([aria-label='" + section + "'])");
       const scrollTop = (section: string) => column(section).evaluate((el) => (el as HTMLElement).scrollTop);
       const selectedIsVisible = (section: string, text: string) => timeSectionOption(page, section, text).evaluate((el) => {
-        const scroller = el.parentElement as HTMLElement;
+        const scroller = el.closest(".sv-time-sections__column") as HTMLElement;
         const item = el.getBoundingClientRect();
         const box = scroller.getBoundingClientRect();
         return item.top >= box.top - 1 && item.bottom <= box.bottom + 1;

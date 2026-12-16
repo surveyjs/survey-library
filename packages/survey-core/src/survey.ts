@@ -4450,8 +4450,14 @@ export class SurveyModel extends SurveyElementCore
     return true;
   }
   public get navigationPages(): Array<PageModel> {
-    return this.pages.filter(page => this.isPageInVisibleList(page));
+    return this.pages.filter(page => this.isPageInNavigation(page));
   }
+  // The preview of answered questions hides empty questions, so a page without answers is invisible there:
+  // the TOC and the progress bar keep it, as the page is still a step the respondent can go back to
+  public isPageInNavigation(page: PageModel): boolean {
+    return this.navigationVisibilityScope.run(() => this.isPageInVisibleList(page));
+  }
+  private navigationVisibilityScope = new Scope();
   public showPreviewFromNavigation(): boolean {
     if (this.isShowingPreview || !this.isPreviewInNavigation) return false;
     this.resetNavigationButton();
@@ -4934,7 +4940,7 @@ export class SurveyModel extends SurveyElementCore
   }
   public get areEmptyElementsHidden(): boolean {
     return (
-      this.isShowingPreview &&
+      !this.navigationVisibilityScope.isActive && this.isShowingPreview &&
       this.showPreviewBeforeComplete && this.previewMode == "answeredQuestions" && this.isAnyQuestionAnswered
     );
   }

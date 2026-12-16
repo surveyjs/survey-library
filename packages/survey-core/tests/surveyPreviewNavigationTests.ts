@@ -419,6 +419,27 @@ describe("Preview in navigation", () => {
     expect(survey.state, "page item").toBe("running");
     expect(survey.currentPage.name).toBe("page2");
   });
+  test("previewMode answeredQuestions keeps the pages without answers in the TOC and the progress bar", () => {
+    const survey = new SurveyModel(createJson({ previewMode: "answeredQuestions" }));
+    const progress = new ProgressButtons(survey);
+    const toc = createTOCListModel(survey);
+    survey.setValue("q1", "a");
+    survey.setValue("q3", "c");
+    survey.currentPage = survey.pages[2];
+    survey.showPreview();
+    expect(survey.state, "preview is shown").toBe("preview");
+    expect(survey.getQuestionByName("q2").isVisible, "the empty question is hidden in preview").toBe(false);
+    expect(survey.navigationPages.map(p => p.name), "navigationPages").toEqual(["page1", "page2", "page3"]);
+    expect(progress.items.map((p: any) => p.name || "preview"), "progress bar").toEqual(["page1", "page2", "page3", "preview"]);
+    expect(toc.visibleItems.map(i => i.id), "TOC").toEqual(["page1", "page2", "page3", "sv-nav-preview-step"]);
+    toc.visibleItems[1].action();
+    expect(survey.state, "the page without answers opens from the TOC").toBe("running");
+    expect(survey.currentPage.name).toBe("page2");
+    survey.showPreview();
+    progress.clickListElement(1);
+    expect(survey.state, "the page without answers opens from the progress bar").toBe("running");
+    expect(survey.currentPage.name).toBe("page2");
+  });
   test("TOC layout element is available in preview", () => {
     const survey = new SurveyModel(createJson({ showTOC: true, headerView: "basic" }));
     const hasToc = () => survey.getContainerContent("left").some(el => el.id === "toc-navigation");

@@ -57,8 +57,8 @@ frameworks.forEach((framework) => {
         await page.evaluate((cssVariables) => {
           (window as any).survey.applyTheme({ "header": { "inheritWidthFrom": "container" }, cssVariables });
         }, cssVariables);
-        await page.locator(".sv_progress-toc .sv-list__item").filter({ hasText: "Review" }).click();
-        await expect(page.locator(".sv_progress-toc .sv-list__item--selected")).toContainText("Review");
+        await page.locator(".sv_progress-toc .sv-list__item").filter({ hasText: "Preview" }).click();
+        await expect(page.locator(".sv_progress-toc .sv-list__item--selected")).toContainText("Preview");
         await compareScreenshot(page, ".sd-root-modern", name);
       });
     });

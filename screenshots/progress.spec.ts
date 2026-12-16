@@ -930,8 +930,8 @@ frameworks.forEach(framework => {
       });
       await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-preview-step.png");
 
-      await page.getByRole("tab", { name: "Review" }).click();
-      await expect(page.locator(".sd-progress-buttons__list-element--current")).toContainText("Review");
+      await page.getByRole("tab", { name: "Preview" }).click();
+      await expect(page.locator(".sd-progress-buttons__list-element--current")).toContainText("Preview");
       await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-preview-step-current.png");
     });
 

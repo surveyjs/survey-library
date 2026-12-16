@@ -148,7 +148,7 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
     );
   }
 
-  // Static mode is an action bar in the comment footer: formatting on the left, the question's
+  // Static mode is a row under the editing area: the formatting action bar on the left, the question's
   // input actions (character counter, reset) on the right. It does not use the floating toolbar box.
   private renderFooter(): React.JSX.Element {
     const question = this.question;

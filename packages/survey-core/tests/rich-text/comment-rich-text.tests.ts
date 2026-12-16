@@ -71,7 +71,8 @@ describe("the richtext question", () => {
     expect(question.cssClasses.area).toBe("sd-rich-text__area");
     expect(question.cssClasses.display).toBe("sd-rich-text__content");
     expect(question.cssClasses.toolbar).toBe("sd-rich-text__toolbar");
-    expect(question.cssClasses.footer).toContain("sd-action-bar");
+    expect(question.cssClasses.footer).toBe("sd-rich-text__footer");
+    expect(question.cssClasses.footerSpace).toBe("sd-rich-text__footer-space");
     expect(question.cssClasses.toolbarStatic).toBe("sd-rich-text--toolbar-static");
     expect(question.cssClasses.grip).toContain("sd-comment__grip");
     expect(question.cssClasses.grip).toContain("sd-rich-text__grip");

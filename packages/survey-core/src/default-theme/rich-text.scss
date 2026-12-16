@@ -96,10 +96,23 @@
   max-width: 100%;
 }
 
-// The static toolbar is itself an action bar. It has to shrink so its buttons wrap
-// and the question's own action bar stays on the right. Its buttons use the formbox
-// action radius, the same radius as the dropdown button.
-.sd-rich-text--toolbar-static > .sd-action-bar > .sd-action-bar {
+// The footer holds the formatting action bar and, when the question has them, its own
+// actions. It is not an action bar: those two bars stay siblings inside it.
+.sd-rich-text__footer {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  gap: var(--sjs2-spacing-x50);
+}
+
+.sd-rich-text__footer-space {
+  margin-inline-start: auto;
+}
+
+// The formatting bar shrinks so its buttons wrap and the question's action bar stays
+// on the right. Its buttons use the formbox action radius, the same radius as the dropdown button.
+.sd-rich-text__footer > .sd-action-bar:not(.sd-formbox__group) {
   flex: 1 1 auto;
   min-width: 0;
   flex-wrap: wrap;

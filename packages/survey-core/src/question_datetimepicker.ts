@@ -1260,7 +1260,9 @@ export class QuestionDateTimePickerModel extends Question {
     const target = event?.target;
     const inside = this.isFocusInsideQuestion(event);
     if (!!target && typeof target.value === "string") {
-      this.setInputText(target, target.value);
+      if (!this.keepCommittedTimeInput(target, target.value)) {
+        this.setInputText(target, target.value);
+      }
       if (!inside)this.settleTimeDraft(target);
     }
     super.onBlurCore(event);
@@ -1387,6 +1389,7 @@ export class QuestionDateTimePickerModel extends Question {
     const item = this.focusedTimeSlot();
     if (!item) return false;
     this.selectTime(item.id, this.timeField(this.getFieldFromEvent(event)));
+    this.writeTimeInput(event, item.id);
     return true;
   }
   private commitFocusedTime(event: any): boolean {
@@ -1426,16 +1429,16 @@ export class QuestionDateTimePickerModel extends Question {
   private createMaskAdapters(): void {
     this.deleteMaskAdapters();
     const elements = this.inputElements;
+    const values = this.timeMaskValues();
     if (this.range) {
-      const value = Array.isArray(this.value) ? this.value : [];
       if (!!elements[0]) {
-        this.maskInputAdapters.push(new InputElementAdapter(this.maskSettings, elements[0], value[0]));
+        this.maskInputAdapters.push(new InputElementAdapter(this.maskSettings, elements[0], values[0]));
       }
       if (!!elements[1]) {
-        this.maskInputAdapters.push(new InputElementAdapter(this.endMask, elements[1], value[1]));
+        this.maskInputAdapters.push(new InputElementAdapter(this.endMask, elements[1], values[1]));
       }
     } else if (!!elements[0]) {
-      this.maskInputAdapters.push(new InputElementAdapter(this.maskSettings, elements[0], this.value));
+      this.maskInputAdapters.push(new InputElementAdapter(this.maskSettings, elements[0], values[0]));
     }
     elements.forEach(input => {
       if (!!input) input.addEventListener("beforeinput", this.onTimeBeforeInput);
@@ -1450,8 +1453,23 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private updateMaskAdapterValues(): void {
     if (this.maskInputAdapters.length === 0) return;
-    const values = this.range ? (Array.isArray(this.value) ? this.value : []) : [this.value];
+    const values = this.timeMaskValues();
     this.maskInputAdapters.forEach((adapter, index) => adapter.updateInputElementValue(values[index]));
+  }
+  private timeMaskValues(): Array<any> {
+    if (!this.range) return [this.value];
+    if (Array.isArray(this.value) && this.value.length === 2) return this.value;
+    return [
+      this.committedTimeValue.start || this.getInputISODate(this._startInputValue),
+      this.committedTimeValue.end || this.getInputISODate(this._endInputValue)
+    ];
+  }
+  private keepCommittedTimeInput(target: any, text: string): boolean {
+    if (!this.isTime || this.hasInputText(text)) return false;
+    const field = this.fieldOf(target);
+    if (!this.committedTimeValue[field]) return false;
+    this.syncTimeInputElement(target, field);
+    return true;
   }
   public afterRenderQuestionElement(el: HTMLElement): void {
     if (!!el) {

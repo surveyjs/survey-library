@@ -382,8 +382,30 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.timeListModel.focusedItem.id).toBe("11:00");
     q.onKeyDown(keyEvent("Enter", 13, end));
     expect(q.endInputValue).toBe("11:00");
+    expect(end.value).toBe("11:00");
     expect(q.value).toEqual(["09:00", "11:00"]);
     expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("Enter on a time range start writes the start field and keeps it on blur", () => {
+    const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
+    const start = document.createElement("input");
+    const end = document.createElement("input");
+    q["inputElements"] = [start, end];
+    q.onKeyDown(keyEvent("ArrowDown", 40, start));
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.timeListModel.focusedItem.id).toBe("09:00");
+    q.onKeyDown(keyEvent("Enter", 13, start));
+    expect(q.startInputValue).toBe("09:00");
+    expect(start.value).toBe("09:00");
+    expect(q.endInputValue).toBe("HH:MM");
+    expect(q.value).toBeUndefined();
+    expect(q.popupModel.isVisible).toBe(false);
+    start.value = "";
+    q.onBlur({ target: start, relatedTarget: end });
+    expect(q.startInputValue).toBe("09:00");
+    expect(start.value).toBe("09:00");
+    expect(q.endInputValue).toBe("HH:MM");
   });
 
   test("An end time list keeps only times later than the selected start", () => {

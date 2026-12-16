@@ -507,6 +507,7 @@ export var defaultCss = {
     itemHover: "sd-item--allowhover sd-radio--allowhover",
     itemControl: "sd-visuallyhidden sd-item__control sd-radio__control",
     itemDecorator: "sd-item__svg sd-radio__svg",
+    itemSvgIconId: "#icon-radio-16x16",
     cleanButtonIconId: "icon-cancel",
     chevronButton: "sd-dropdown_chevron-button",
     chevronButtonSvg: "sd-dropdown_chevron-button-svg",

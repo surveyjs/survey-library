@@ -268,6 +268,8 @@ export class RichTextEditorModel {
       }
     }
     if (key !== "enter" || !this.element) return;
+    // Enter finishes a link the same way a space does, before the line splits.
+    linkifyAroundCaret(this.element, true);
     if (this.mode === "inline") {
       const question = this.question as any;
       const advance = question && typeof question.isAutoAdvanceEnter === "function" && question.isAutoAdvanceEnter(event);
@@ -313,8 +315,20 @@ export class RichTextEditorModel {
     if (!this.saved || !this.element.contains(this.saved.commonAncestorContainer))this.placeCaretAtEnd();
     const html = data.getData("text/html");
     const text = data.getData("text/plain") || "";
-    if (html)this.insertHtml(this.clip(sanitizeHtml(html, { inline: this.inline, paste: true })));
-    else this.insertPlain(this.clip(escapePlain(text)));
+    // A link pasted over a selection becomes that selection's address. The words stay.
+    const pastedLink = soleEditorLink(text);
+    if (pastedLink && this.saved && !this.saved.collapsed) {
+      this.applyLink(pastedLink);
+      return;
+    }
+    const doc = this.element.ownerDocument;
+    if (!html && !hasEditorLink(text)) {
+      this.insertPlain(this.clip(escapePlain(text)));
+    } else {
+      const source = html ? sanitizeHtml(html, { inline: this.inline, paste: true }) : escapePlain(text);
+      const linked = doc ? linkifyFragment(this.clip(source), doc) : this.clip(source);
+      this.insertHtml(linked);
+    }
     this.afterEdit();
   };
 
@@ -323,6 +337,7 @@ export class RichTextEditorModel {
     if (this.element) {
       this.normalizing = true;
       stripEdgeMarkers(this.element);
+      linkifyAroundCaret(this.element, false);
       this.normalizing = false;
     }
     this.afterEdit();
@@ -355,6 +370,10 @@ export class RichTextEditorModel {
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = undefined;
+    }
+    if (this.dirty && this.element && this.saved && this.saved.collapsed && this.element.contains(this.saved.startContainer)) {
+      selectRange(this.saved);
+      linkifyAroundCaret(this.element, true);
     }
     if (this.dirty)this.commit();
     this.dirty = false;
@@ -560,11 +579,20 @@ export class RichTextEditorModel {
       showQuestionNumbers: "off",
       questionErrorLocation: "bottom",
       showNavigationButtons: "none",
-      elements: [{ type: "text", name: "url", title: getRichTextString("richTextLinkUrl"), placeholder: getRichTextString("richTextLinkPlaceholder"), textUpdateMode: "onTyping" }]
+      elements: [
+        { type: "text", name: "url", title: getRichTextString("richTextLinkUrl"), placeholder: getRichTextString("richTextLinkPlaceholder"), textUpdateMode: "onTyping" },
+        { type: "text", name: "text", title: getRichTextString("richTextLinkText"), textUpdateMode: "onTyping" }
+      ]
     });
     survey.applyTheme(DefaultLightPanelless);
     const urlQuestion = survey.getQuestionByName("url");
-    if (existing) urlQuestion.value = existing.getAttribute("href") || "";
+    const textQuestion = survey.getQuestionByName("text");
+    if (existing) {
+      urlQuestion.value = existing.getAttribute("href") || "";
+      textQuestion.value = existing.textContent || "";
+    } else if (range && !range.collapsed) {
+      textQuestion.value = range.toString();
+    }
     const root = dialogRoot(this.element);
     settings.showDialog(<IDialogOptions>{
       componentName: "survey",
@@ -580,7 +608,7 @@ export class RichTextEditorModel {
           urlQuestion.addError(getRichTextString("richTextLinkInvalid"));
           return false;
         }
-        this.applyLink(url);
+        this.applyLink(url, String(textQuestion.value || ""));
         return true;
       },
       onCancel: (): void => { this.restoreSelection(); },
@@ -594,7 +622,7 @@ export class RichTextEditorModel {
     }, root);
   }
 
-  private applyLink(url: string): void {
+  private applyLink(url: string, label?: string): void {
     if (!this.element) return;
     this.restoreSelection();
     const range = this.saved;
@@ -603,12 +631,19 @@ export class RichTextEditorModel {
     const start = textOffset(this.element, range.startContainer, range.startOffset);
     const end = textOffset(this.element, range.endContainer, range.endOffset);
     if (!url) {
-      if (link) unwrapElement(link);
-      this.keepTextSelection(start, end);
+      if (link) {
+        const next = label !== undefined ? label.trim() : "";
+        if (next && next !== (link.textContent || "")) link.textContent = next;
+        const at = textOffset(this.element, link, 0);
+        const length = (link.textContent || "").length;
+        unwrapElement(link);
+        this.keepTextSelection(at, at + length);
+      }
       this.afterEdit();
       return;
     }
-    if (link) {
+    const text = linkLabel(url, label, range);
+    if (link && (link.textContent || "") === text) {
       link.setAttribute("href", url);
       link.setAttribute("target", "_blank");
       link.setAttribute("rel", "noopener noreferrer");
@@ -616,9 +651,18 @@ export class RichTextEditorModel {
       this.afterEdit();
       return;
     }
-    const label = range.collapsed ? url : range.toString();
-    replaceRange(range, "<a href=\"" + escapeHref(url) + "\" target=\"_blank\" rel=\"noopener noreferrer\">" + escapePlain(label) + "</a>");
-    this.keepTextSelection(start, end);
+    if (link) {
+      link.setAttribute("href", url);
+      link.setAttribute("target", "_blank");
+      link.setAttribute("rel", "noopener noreferrer");
+      const at = textOffset(this.element, link, 0);
+      link.textContent = text;
+      selectOffsets(this.element, at, at + text.length);
+      this.afterEdit();
+      return;
+    }
+    replaceRange(range, "<a href=\"" + escapeHref(url) + "\" target=\"_blank\" rel=\"noopener noreferrer\">" + escapePlain(text) + "</a>");
+    this.keepTextSelection(start, start + text.length);
     this.afterEdit();
   }
 
@@ -1974,6 +2018,169 @@ function dialogRoot(element: HTMLElement): HTMLElement {
   const box = element.closest ? element.closest("." + richTextCss.editor) : null;
   if (box) return box as HTMLElement;
   return element.parentElement || element;
+}
+
+// http and https need a dot, so a half-typed host stays plain text. mailto needs an address.
+// These are the schemes schemeAllowed keeps.
+const EDITOR_LINK_SOURCE = "(?:https?:\\/\\/[^\\s<>\"']*\\.[^\\s<>\"']+|mailto:[^\\s<>\"']+@[^\\s<>\"']+\\.[^\\s<>\"']+)";
+const EDITOR_LINK_TRAIL = /[.,;:!?]+$/;
+
+function collectEditorLinks(text: string): Array<{ start: number, end: number, url: string }> {
+  const found: Array<{ start: number, end: number, url: string }> = [];
+  const re = new RegExp(EDITOR_LINK_SOURCE, "gi");
+  let match = re.exec(text);
+  while(match) {
+    if (linkBoundaryBefore(text, match.index)) {
+      const url = match[0].replace(EDITOR_LINK_TRAIL, "");
+      if (url && schemeAllowed(hrefScheme(url)) && new RegExp("^" + EDITOR_LINK_SOURCE + "$", "i").test(url)) {
+        found.push({ start: match.index, end: match.index + url.length, url: url });
+      }
+    }
+    if (!match[0].length) re.lastIndex += 1;
+    match = re.exec(text);
+  }
+  return found;
+}
+
+function linkBoundaryBefore(text: string, index: number): boolean {
+  if (index <= 0) return true;
+  return /[\s([<"']/.test(text.charAt(index - 1));
+}
+
+function hasEditorLink(text: string): boolean {
+  return collectEditorLinks(text).length > 0;
+}
+
+function soleEditorLink(text: string): string | undefined {
+  const value = text.replace(/^\s+|\s+$/g, "").replace(EDITOR_LINK_TRAIL, "");
+  if (!value || /\s/.test(value)) return undefined;
+  const links = collectEditorLinks(value);
+  if (links.length !== 1 || links[0].start !== 0 || links[0].end !== value.length) return undefined;
+  return links[0].url;
+}
+
+function linkLabel(url: string, label: string | undefined, range: Range): string {
+  if (label !== undefined) return label.trim() || url;
+  const selected = range.collapsed ? "" : range.toString();
+  return selected || url;
+}
+
+function linkifyFragment(html: string, doc: Document): string {
+  if (!html) return html;
+  const holder = doc.createElement("div");
+  holder.innerHTML = html;
+  const nodes = textNodesIn(holder);
+  let changed = false;
+  for (let i = 0; i < nodes.length; i++) {
+    if (wrapLinksInText(nodes[i], holder, undefined, 0, true)) changed = true;
+  }
+  return changed ? holder.innerHTML : html;
+}
+
+// A link is wrapped once the caret leaves it, or when closeAtCaret is set (paste and Enter).
+function linkifyAroundCaret(root: HTMLElement, closeAtCaret: boolean): void {
+  if (!DomWindowHelper.isAvailable()) return;
+  const selection = selectionFor(root);
+  if (!selection || selection.rangeCount === 0) return;
+  const range = selection.getRangeAt(0);
+  if (!range.collapsed || !root.contains(range.startContainer)) return;
+  const caret = textOffset(root, range.startContainer, range.startOffset);
+  const nodes = caretLinkNodes(range);
+  let changed = false;
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    if (!node.parentNode) continue;
+    const atCaret = node === range.startContainer;
+    if (wrapLinksInText(node, root, atCaret ? node : undefined, atCaret ? range.startOffset : 0, atCaret ? closeAtCaret : true)) changed = true;
+  }
+  if (changed) selectOffsets(root, caret, caret);
+}
+
+function caretLinkNodes(range: Range): Text[] {
+  const nodes: Text[] = [];
+  if (range.startContainer.nodeType === 3) {
+    const prev = previousText(range.startContainer);
+    if (prev) nodes.push(prev);
+    nodes.push(range.startContainer as Text);
+    return nodes;
+  }
+  const parent = range.startContainer;
+  const before = parent.childNodes[range.startOffset - 1];
+  const after = parent.childNodes[range.startOffset];
+  if (before && before.nodeType === 3) nodes.push(before as Text);
+  if (after && after.nodeType === 3) nodes.push(after as Text);
+  return nodes;
+}
+
+function previousText(node: Node): Text | undefined {
+  let current: Node | null = node.previousSibling;
+  while(current) {
+    if (current.nodeType === 3 && (current.textContent || "")) return current as Text;
+    if (current.nodeType === 1) {
+      const nested = lastText(current);
+      if (nested) return nested;
+    }
+    current = current.previousSibling;
+  }
+  return undefined;
+}
+
+function lastText(node: Node): Text | undefined {
+  const children = node.childNodes;
+  for (let i = children.length - 1; i >= 0; i--) {
+    const child = children[i];
+    if (child.nodeType === 3 && (child.textContent || "")) return child as Text;
+    if (child.nodeType === 1) {
+      const nested = lastText(child);
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+}
+
+function textNodesIn(root: HTMLElement): Text[] {
+  const doc = root.ownerDocument;
+  if (!doc) return [];
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  let node = walker.nextNode();
+  while(node) {
+    nodes.push(node as Text);
+    node = walker.nextNode();
+  }
+  return nodes;
+}
+
+function wrapLinksInText(node: Text, root: HTMLElement, caretNode: Node | undefined, caretOffset: number, closeAtCaret: boolean): boolean {
+  if (!node.parentNode || closest(node, root, ["a"])) return false;
+  const text = node.textContent || "";
+  const found = collectEditorLinks(text);
+  const parts: Array<{ start: number, end: number, url: string }> = [];
+  for (let i = 0; i < found.length; i++) {
+    const part = found[i];
+    if (caretNode === node) {
+      if (caretOffset > part.start && caretOffset < part.end) continue;
+      if (!closeAtCaret && caretOffset === part.end) continue;
+    }
+    parts.push(part);
+  }
+  if (!parts.length) return false;
+  const doc = node.ownerDocument;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const part = parts[i];
+    if (!node.parentNode) break;
+    const middle = node.splitText(part.start);
+    const rest = middle.splitText(part.end - part.start);
+    if (rest.parentNode && !(rest.textContent || "")) rest.parentNode.removeChild(rest);
+    const anchor = doc.createElement("a");
+    anchor.setAttribute("href", part.url);
+    anchor.setAttribute("target", "_blank");
+    anchor.setAttribute("rel", "noopener noreferrer");
+    if (middle.parentNode) middle.parentNode.insertBefore(anchor, middle);
+    anchor.appendChild(middle);
+  }
+  if (node.parentNode && !(node.textContent || "")) node.parentNode.removeChild(node);
+  return true;
 }
 
 function linkContaining(range: Range, root: HTMLElement): HTMLAnchorElement | undefined {

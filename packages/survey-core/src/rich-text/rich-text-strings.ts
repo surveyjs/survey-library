@@ -9,6 +9,7 @@ export const richTextStrings: { [index: string]: string } = {
   richTextNumberedList: "Numbered list",
   richTextClearFormatting: "Clear formatting",
   richTextLinkUrl: "URL",
+  richTextLinkText: "Text",
   richTextLinkPlaceholder: "http://, https://, or mailto:",
   richTextLinkInvalid: "Enter a link that starts with http://, https://, or mailto:",
   richTextSourceMode: "This text contains formatting the editor cannot change. You are editing its source.",

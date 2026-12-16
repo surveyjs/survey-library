@@ -53,6 +53,48 @@ function selectText(element: HTMLElement, model: { syncSelection(): void }, star
   model.syncSelection();
 }
 
+function placeCaret(element: HTMLElement, model: { syncSelection(): void }, atEnd: boolean): void {
+  element.focus();
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  range.collapse(!atEnd);
+  const selection = document.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  model.syncSelection();
+}
+
+function typeText(element: HTMLElement, model: { syncSelection(): void }, text: string): void {
+  const selection = document.getSelection();
+  const range = selection.getRangeAt(0);
+  if (range.collapsed && range.startContainer.nodeType === 3) {
+    const node = range.startContainer as Text;
+    const offset = range.startOffset;
+    node.insertData(offset, text);
+    range.setStart(node, offset + text.length);
+    range.collapse(true);
+  } else {
+    const node = document.createTextNode(text);
+    range.insertNode(node);
+    range.setStart(node, node.length);
+    range.collapse(true);
+  }
+  selection.removeAllRanges();
+  selection.addRange(range);
+  element.dispatchEvent(new Event("input", { bubbles: true }));
+  model.syncSelection();
+}
+
+function pasteText(element: HTMLElement, plain: string, html?: string): void {
+  const event = new Event("paste", { cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: {
+      getData: (type: string): string => type === "text/html" ? (html || "") : type === "text/plain" ? plain : ""
+    }
+  });
+  element.dispatchEvent(event);
+}
+
 afterEach(() => {
   document.body.innerHTML = "";
 });
@@ -690,6 +732,8 @@ describe("rich text editor model", () => {
       selectText(element, model, "this", "this");
       model.run("createLink");
       const url = options.data.survey.getQuestionByName("url");
+      const text = options.data.survey.getQuestionByName("text");
+      expect(text.value).toBe("this");
       url.value = "javascript:alert(1)";
       expect(options.onApply()).toBe(false);
       expect(url.errors.length).toBeGreaterThan(0);
@@ -701,6 +745,114 @@ describe("rich text editor model", () => {
     } finally {
       settings.showDialog = previous;
     }
+  });
+
+  test("the link dialog edits the link text", () => {
+    const previous = settings.showDialog;
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    question.value = "<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">surveyjs</a>";
+    let options: any;
+    settings.showDialog = ((dialog: any): any => {
+      options = dialog;
+      return undefined;
+    }) as any;
+    try {
+      const { element, model } = mount(question);
+      selectText(element, model, "surveyjs", "surveyjs");
+      model.run("createLink");
+      const url = options.data.survey.getQuestionByName("url");
+      const text = options.data.survey.getQuestionByName("text");
+      expect(url.value).toBe("https://surveyjs.io");
+      expect(text.value).toBe("surveyjs");
+      text.value = "docs";
+      expect(options.onApply()).toBe(true);
+      options.onHide();
+      element.dispatchEvent(new FocusEvent("blur"));
+      expect(question.value).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a>");
+
+      selectText(element, model, "docs", "docs");
+      model.run("createLink");
+      const nextUrl = options.data.survey.getQuestionByName("url");
+      const nextText = options.data.survey.getQuestionByName("text");
+      nextUrl.value = "";
+      nextText.value = "docs";
+      expect(options.onApply()).toBe(true);
+      element.dispatchEvent(new FocusEvent("blur"));
+      expect(question.value).toBe("docs");
+    } finally {
+      settings.showDialog = previous;
+    }
+  });
+
+  test("a typed or pasted link becomes an anchor", () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    const { element, model } = mount(question);
+    placeCaret(element, model, true);
+    typeText(element, model, "see https://surveyjs.io");
+    expect(element.querySelector("a")).toBeNull();
+    typeText(element, model, " please");
+    expect(element.querySelector("a").getAttribute("href")).toBe("https://surveyjs.io");
+    expect(element.querySelector("a").textContent).toBe("https://surveyjs.io");
+    expect(element.textContent).toBe("see https://surveyjs.io please");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("see <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">https://surveyjs.io</a> please");
+
+    element.focus();
+    placeCaret(element, model, true);
+    typeText(element, model, " mailto:user@example.com");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toContain("<a href=\"mailto:user@example.com\" target=\"_blank\" rel=\"noopener noreferrer\">mailto:user@example.com</a>");
+
+    const plain = new SurveyModel({ elements: [{ type: "richtext", name: "p" }] });
+    const plainQuestion = plain.getQuestionByName("p") as QuestionRichTextModel;
+    const pasted = mount(plainQuestion);
+    placeCaret(pasted.element, pasted.model, true);
+    pasteText(pasted.element, "Read https://surveyjs.io today.");
+    expect(pasted.element.querySelector("a").getAttribute("href")).toBe("https://surveyjs.io");
+    expect(pasted.element.textContent).toBe("Read https://surveyjs.io today.");
+
+    const skipped = mount(new QuestionRichTextModel("skip"));
+    placeCaret(skipped.element, skipped.model, true);
+    pasteText(skipped.element, "javascript:alert(1)");
+    expect(skipped.element.querySelector("a")).toBeNull();
+    expect(skipped.element.textContent).toBe("javascript:alert(1)");
+  });
+
+  test("pasting a link over a selection keeps the selected text", () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    question.value = "read this";
+    const { element, model } = mount(question);
+    selectText(element, model, "this", "this");
+    pasteText(element, "https://surveyjs.io");
+    expect(element.textContent).toBe("read this");
+    expect(element.querySelector("a").getAttribute("href")).toBe("https://surveyjs.io");
+    expect(element.querySelector("a").textContent).toBe("this");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("read <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">this</a>");
+  });
+
+  test("leaving the field converts a trailing link", () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    const { element, model } = mount(question);
+    placeCaret(element, model, true);
+    typeText(element, model, "https://surveyjs.io");
+    expect(element.querySelector("a")).toBeNull();
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">https://surveyjs.io</a>");
+  });
+
+  test("Enter converts a trailing link before the line splits", () => {
+    const question = new QuestionRichTextModel("c");
+    const { element, model } = mount(question);
+    placeCaret(element, model, true);
+    typeText(element, model, "https://surveyjs.io");
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(element.querySelector("a").getAttribute("href")).toBe("https://surveyjs.io");
+    expect(element.querySelector("a").textContent).toBe("https://surveyjs.io");
   });
 
   test("list buttons follow the selected lines and are never both pressed", () => {

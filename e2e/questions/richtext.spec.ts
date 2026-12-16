@@ -156,13 +156,16 @@ frameworks.forEach((framework) => {
       await page.keyboard.press("Control+A");
       await tool(page, "Link").click();
       const dialog = page.locator(".sv-popup__container").filter({ visible: true });
+      const urlInput = dialog.locator("input").nth(0);
+      const textInput = dialog.locator("input").nth(1);
       await expect(editor.locator("input")).toHaveCount(0);
-      await dialog.locator("input").fill("javascript:alert(1)");
+      await expect(textInput).toHaveValue("surveyjs");
+      await urlInput.fill("javascript:alert(1)");
       await dialog.getByRole("button", { name: "Apply" }).click();
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText("Enter a link that starts with http://, https://, or mailto:");
 
-      await dialog.locator("input").fill("https://surveyjs.io");
+      await urlInput.fill("https://surveyjs.io");
       await dialog.getByRole("button", { name: "Apply" }).click();
       await expect(dialog).toBeHidden();
       await commit(page);
@@ -170,18 +173,20 @@ frameworks.forEach((framework) => {
 
       await selectText(editor, "surveyjs", "surveyjs");
       await tool(page, "Link").click();
-      await expect(dialog.locator("input")).toHaveValue("https://surveyjs.io");
-      await dialog.locator("input").fill("https://surveyjs.io/form-library");
+      await expect(urlInput).toHaveValue("https://surveyjs.io");
+      await expect(textInput).toHaveValue("surveyjs");
+      await urlInput.fill("https://surveyjs.io/form-library");
+      await textInput.fill("library");
       await dialog.getByRole("button", { name: "Apply" }).click();
       await commit(page);
-      expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io/form-library\" target=\"_blank\" rel=\"noopener noreferrer\">surveyjs</a>");
+      expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io/form-library\" target=\"_blank\" rel=\"noopener noreferrer\">library</a>");
 
-      await selectText(editor, "surveyjs", "surveyjs");
+      await selectText(editor, "library", "library");
       await tool(page, "Link").click();
-      await dialog.locator("input").fill("");
+      await urlInput.fill("");
       await dialog.getByRole("button", { name: "Apply" }).click();
       await commit(page);
-      expect(await questionValue(page)).toBe("surveyjs");
+      expect(await questionValue(page)).toBe("library");
     });
 
     test("pasted HTML keeps the text and drops styles and tables", async ({ page }) => {

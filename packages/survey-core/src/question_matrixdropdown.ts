@@ -372,6 +372,8 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
       updateRendered(this.renderedTable);
     }
     this.clearIncorrectValues();
+    // {matrix} and the totals read the records of the rows: a row added or removed changes them.
+    this.runItemsCondition(this.getDataFilteredProperties());
   }
   public getType(): string {
     return "matrixdropdown";

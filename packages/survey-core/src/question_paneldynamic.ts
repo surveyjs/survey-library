@@ -3252,18 +3252,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (!values || !Array.isArray(values)) return values;
     return this.getRecordsDisplayValue(keysAsText, values);
   }
-  /* The record's panel formats it. Under a view - a filter, a sort, paging - a record without a panel
-     is formatted through the template, which gives the same text the panel would when the choices do
-     not depend on the panel. Choices that depend on {panel.x}, and a choicesByUrl whose answer is not
-     in the ChoicesRestful cache yet, give the raw value - reading here never starts a request. Without
-     a view a record has no panel only while the panels were never built: it keeps its values. */
-  protected getRecordDisplayValue(keysAsText: boolean, item: QuestionRecordItem, record: any, recordIndex: number): any {
-    // Without a view a record without a panel is shown as it is stored, as released.
-    if (!item) return this.hasDataListView ? this.formatRecordWithoutObject(keysAsText, record, recordIndex) : record;
-    const panel = (<QuestionPanelDynamicItem>item).panel;
-    return this.formatRecordDisplayValue(keysAsText, record,
-      (key: string): Question => <Question>panel.getQuestionByValueName(key) || this.getSharedQuestionFromArray(key, recordIndex));
-  }
   /* The panels are validated before the duplicate check: a panel's validation resets the errors of its
      key question, and the check adds them. The focus goes where the first error is: the first panel
      with an error of its own, otherwise the first duplicate. */

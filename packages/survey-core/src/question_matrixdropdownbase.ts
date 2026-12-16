@@ -389,17 +389,14 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       super.rebindToRecord(record);
     });
   }
-  public get filteredValue(): any {
-    return this.getQuestionsValue(true);
-  }
   /* What the row's questions hold, a cell before a detail question on the same value name. The comment is the one the
      question writes into its data: a select's other text kept in its value is not. */
-  public getQuestionsValue(isFiltered?: boolean): any {
+  public getQuestionsValue(): any {
     const res: any = {};
     this.questions.forEach(question => {
       const valueName = question.getValueName();
       if (!question.isEmpty() && !(valueName in res)) {
-        res[valueName] = isFiltered ? question.getFilteredValue() : question.value;
+        res[valueName] = question.value;
       }
       const comment = question.getPropertyValue("comment");
       if (!!comment) {
@@ -2494,24 +2491,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     var obj = this.getRowValueCore(row, this.value);
     return !!obj && !!obj.getType ? obj : null;
   }
-  protected getRowDisplayValue(
-    keysAsText: boolean,
-    row: MatrixDropdownRowModelBase,
-    rowValue: any
-  ): any {
-    if (!rowValue) return rowValue;
-    if (!!row.editingObj) return rowValue;
-    return this.formatRecordDisplayValue(keysAsText, rowValue,
-      (key: string): Question => row.getQuestionByName(key) || this.getSharedQuestionByName(key, row));
-  }
-  /* The display values of a record: its row's cells format them, and a record without a row - off
-     the page or never built - is formatted by its columns' template questions, so nothing is built
-     for it. The record is formatted in place: the caller passes a copy it owns. */
-  // A record without a row is formatted as its row would format it: the column, or a question that
-  // shares the value name and stores the field.
+  // A row that edits a survey element shows its value as it is.
   protected getRecordDisplayValue(keysAsText: boolean, row: MatrixDropdownRowModelBase, record: any, recordIndex: number): any {
-    if (!!row) return this.getRowDisplayValue(keysAsText, row, record);
-    return this.formatRecordWithoutObject(keysAsText, record, recordIndex);
+    return !!row?.editingObj ? record : super.getRecordDisplayValue(keysAsText, row, record, recordIndex);
   }
   public getPlainData(options: IPlainDataOptions = { includeEmpty: true }): IQuestionPlainData {
     var questionPlainData = super.getPlainData(options);
@@ -2525,7 +2507,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return questionPlainData;
   }
   private getRowPlainData(row: MatrixDropdownRowModelBase, options: IPlainDataOptions): any {
-    return this.createRecordPlainData(row.dataName, row.text, row.value, this.getRowDisplayValue(false, row, row.value),
+    return this.createRecordPlainData(row.dataName, row.text, row.value, this.getRecordDisplayValue(false, row, row.value, this.getItemRecordIndex(row)),
       row.cells.map((cell: MatrixDropdownCell) => cell.question.getPlainData(options)), row, options);
   }
   /* Under paging every visible record has an entry, in view order: a record on the page as its row
@@ -3116,21 +3098,23 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   get isValidateOnValueChanging(): boolean {
     return !!this.survey ? this.validationCallbacks.isValidateOnValueChanging : false;
   }
-  // An empty matrix, the property grid's and a plain one before its rows exist; before the rows of a view or a page exist the records answer.
+  // An empty matrix and the property grid's.
   protected isValueFilteredData(): boolean {
-    if (this.isEmpty() || this.isEditingSurveyElement) return true;
-    return !this.isPagedByList && !this.areObjectsBuilt() && !this.hasRecordView;
+    return this.isEmpty() || this.isEditingSurveyElement;
   }
-  // A visible row with an answer gives its filteredValue, what its questions hold; a record without a row what is stored, unless it is empty.
-  protected addFilteredRecordValue(index: number, item: QuestionRecordItem, add: (value: any) => void): void {
-    const row = <MatrixDropdownRowModelBase>item;
-    if (!!row) {
-      const value = row.filteredValue;
-      if (row.isVisible && !isRecordEmpty(value)) add(value);
-      return;
+  /* A record with an answer as stored, its row's or not; a key a template question owns is read as an expression reads it.
+     The record is copied only when such a key reads differently: {matrix} is read on every run of an expression. */
+  protected addFilteredRecordValue(index: number, item: QuestionRecordItem, add: (value: any) => void, getTemplate: (key: string) => Question): void {
+    const record = !!item ? this.getItemData(item) : this.getListRecordAt(index);
+    if (this.isValueEmpty(record)) return;
+    let res: any = record;
+    for (const key in record) {
+      const val = getTemplate(key)?.getExpressionValue(record[key]) ?? record[key];
+      if (val === record[key]) continue;
+      if (res === record) res = Object.assign({}, record);
+      res[key] = val;
     }
-    const record = this.getListRecordAt(index);
-    if (!this.isValueEmpty(record)) add(record);
+    add(res);
   }
   /* A cell write goes into a live row object (Creator's property grid), the whole value edited in place
      (isEditingObjectValue), or the record the row holds - the list write. */
@@ -3421,16 +3405,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
         if (errors.length > 0 && (info.role !== "detail" || q.isVisibleInSurvey)) res = res.concat(errors);
       });
     }, { build: "none", visibleOnly: false });
-    return res;
-  }
-  // A row's filteredValue holds the keys its questions store: a record without a row loses the others too.
-  protected getRecordKeptWithoutObject(index: number): any {
-    const record = this.getListRecordAt(index);
-    if (!Helpers.isValueObject(record, true)) return record;
-    const keys = this.getRecordUnknownKeys(index, record);
-    if (keys.length === 0) return record;
-    const res = Object.assign({}, record);
-    keys.forEach((key: string): void => { delete res[key]; });
     return res;
   }
   /* index is a VISIBLE position - what it has always been for this method; under paging a visible

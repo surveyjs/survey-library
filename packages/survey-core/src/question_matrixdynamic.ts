@@ -1463,9 +1463,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   }
   protected getDisplayValueCore(keysAsText: boolean, value: any): any {
     if (!value || !Array.isArray(value)) return value;
-    // Reading the rows builds them, as it always has. Under a view - a filter, a sort, paging - a
-    // record without a row is formatted through the columns' template questions.
-    this.getVisibleRows();
     return this.getRecordsDisplayValue(keysAsText, this.getUnbindValue(value));
   }
   protected getConditionObjectRowName(index: number): string {

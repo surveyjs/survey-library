@@ -25,9 +25,10 @@ import { SurveyError } from "./survey-error";
 import { CustomError } from "./error";
 import { ConsoleWarnings } from "./console-warnings";
 import { settings } from "./settings";
-import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext } from "./conditions/conditionProcessValue";
+import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { IVerifyDataContext, ValidationContext } from "./question";
 import { getUnknownDataKeys } from "./data/data-keys";
+import { formatDataDisplayValue } from "./data/data-questions";
 import { Scope, ValueScope } from "./utils/scope";
 import { isDataValueEqual, isEmptyDataValueRemoved } from "./data/data-compare";
 
@@ -1193,8 +1194,10 @@ export class CompositeValueGetterContext extends QuestionValueGetterContext {
         path.shift();
       }
       params.isRoot = false;
-      return params.isProperty ? new PropertyGetterContext(cq.contentPanel).getValue(params) :
-        new QuestionArrayGetterContext(cq.contentPanel.questions).getValue(params);
+      if (params.isProperty) return new PropertyGetterContext(cq.contentPanel).getValue(params);
+      // A name no content question owns is read from the stored value: comment keys, keys no question owns.
+      const res = new QuestionArrayGetterContext(cq.contentPanel).getValue(params);
+      return res?.isFound ? res : new VariableGetterContext(cq.value).getValue(params);
     }
     return { isFound: false };
   }
@@ -1555,8 +1558,10 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   public getValueGetterContext(): IValueGetterContext {
     return new CompositeValueGetterContext(this);
   }
+  // The value formatted as a record is, unless the component formats it itself.
   protected getDisplayValueCore(keyAsText: boolean, value: any): any {
-    return super.getContentDisplayValueCore(keyAsText, value, <any>this.contentPanel);
+    if (!!this.customQuestion.json.getDisplayValue) return super.getContentDisplayValueCore(keyAsText, value, <any>this.contentPanel);
+    return formatDataDisplayValue(keyAsText, Helpers.getUnbindValue(value), (key: string): Question => this.contentPanel.getQuestionByValueName(key));
   }
   private setAfterRenderCallbacks(panel: PanelModel) {
     if (!panel || !this.customQuestion) return;

@@ -12,9 +12,10 @@ import { DataSourceRecordList } from "./data-source/data-source-record-list";
 import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
 import { isPlainObject } from "./survey-settings";
 import { getUnknownDataKeys } from "./data/data-keys";
+import { formatDataDisplayValue, getDataQuestionName, setDataQuestion } from "./data/data-questions";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
-import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, VariableGetterContext } from "./conditions/conditionProcessValue";
+import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, VariableGetterContext, getUnwrappedName } from "./conditions/conditionProcessValue";
 import { TextContextProcessor } from "./textPreProcessor";
 import { SurveyError } from "./survey-error";
 import { KeyDuplicationError } from "./error";
@@ -612,24 +613,17 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       this.value = this.getValueWithoutHiddenRecords();
     }
   }
-  // A visible record as the filtered data gives it; one without an object is kept unless paging in memory hides it.
+  // A visible record as stored; one without an object is kept unless paging in memory hides it.
   private getValueWithoutHiddenRecords(): any {
     const indexes = this.hasDataListView ? this.getLoadedRecordIndexes() : undefined;
     return this.collectRecordValues((func: (index: number, item: QuestionRecordItem) => void): void => !!indexes ? this.forEachRecordItem(indexes, func) :
       this.forEachItem((item: QuestionRecordItem): void => func(this.getBuiltRecordIndex(item), item)),
     (index: number, item: QuestionRecordItem, add: (value: any) => void): void => {
-      if (!!item) {
-        if (this.isItemVisible(item))this.addFilteredRecordValue(index, item, add);
-      } else if (this.isRecordKeptWithoutObject(index)) {
-        add(this.getRecordKeptWithoutObject(index));
-      }
+      if (!!item ? this.isItemVisible(item) : this.isRecordKeptWithoutObject(index)) add(this.getListRecordAt(index));
     });
   }
   protected isRecordKeptWithoutObject(index: number): boolean {
     return !this.isPagedByList || this.dataList.isRecordVisible(index);
-  }
-  protected getRecordKeptWithoutObject(index: number): any {
-    return this.getListRecordAt(index);
   }
   // After a condition run of the objects: under onHidden the records it hid go; the answers it hid in the records without an object.
   protected clearHiddenAfterItemsRun(isRecordVisibilityChanged: boolean, properties: HashTable<any>): void {
@@ -952,8 +946,24 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   public getFilteredData(): any {
     if (this.isValueFilteredData()) return this.value;
     const visibleOnly = !this.isHiddenRecordInFilteredData();
-    return this.collectRecordValues((func: (index: number, item: QuestionRecordItem) => void): void => this.forEachViewRecord(visibleOnly, func),
-      (index: number, item: QuestionRecordItem, add: (value: any) => void): void => this.addFilteredRecordValue(index, item, add));
+    // A record without an object runs the condition its object would; under paging the list's flags are that condition.
+    let isShown: (index: number) => boolean;
+    const isTaken = (index: number, item: QuestionRecordItem): boolean => !visibleOnly || (!!item ? this.isItemVisible(item) :
+      this.isPagingActive || (isShown = isShown || this.createRecordShownPredicate())(index));
+    // No object and no view: the records are walked as stored, and the list is not created for them.
+    const isStoredWalk = !this.hasDataListView && !this.areObjectsBuilt();
+    // A key's template question, looked up once in a walk, not once in each record.
+    const templates = new Map<string, Question>();
+    const getTemplate = (key: string): Question => {
+      let question = templates.get(key);
+      if (question === undefined) templates.set(key, question = this.getRecordTemplateQuestion(key) || null);
+      return question;
+    };
+    return this.collectRecordValues((func: (index: number, item: QuestionRecordItem) => void): void =>
+      isStoredWalk ? this.forEachStoredRecord(this.loadedRecordCount, func) : this.forEachViewRecord(visibleOnly, func),
+    (index: number, item: QuestionRecordItem, add: (value: any) => void): void => {
+      if (isTaken(index, item))this.addFilteredRecordValue(index, item, add, getTemplate);
+    });
   }
   /**
    * Returns the filter and sort criteria currently in effect for the question's records.
@@ -979,7 +989,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     return false;
   }
   // What a record of the walk gives to the filtered data, through add; item is undefined for a record without an object.
-  protected abstract addFilteredRecordValue(index: number, item: QuestionRecordItem, add: (value: any) => void): void;
+  protected abstract addFilteredRecordValue(index: number, item: QuestionRecordItem, add: (value: any) => void, getTemplate: (key: string) => Question): void;
   /* One walk, the result in the answer's shape, which the own source decides: an array in walk order,
      or keyed by the row value. forEachRecord is the walk, func adds what a record contributes. */
   protected collectRecordValues(forEachRecord: (func: (index: number, item: QuestionRecordItem) => void) => void,
@@ -1097,26 +1107,6 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const item = this.getItemByRecordIndex(index);
     if (!!item) return item;
     return index < this.dataListValue.loadedCount ? this.createRecordItem(index) : null;
-  }
-  /* The display values of one record, formatted key by key in place: getQuestion names the question
-     that formats a key - one of the record's object, of the template or a shared one - and a key
-     without a question keeps its value. With keysAsText a key whose question has another title is
-     renamed to the title. Returns the record. */
-  protected formatRecordDisplayValue(keysAsText: boolean, record: any, getQuestion: (key: string) => Question): any {
-    const keys = Object.keys(record);
-    for (let i = 0; i < keys.length; i++) {
-      const key = keys[i];
-      const question = getQuestion(key);
-      if (!question) continue;
-      const displayValue = question.getDisplayValue(keysAsText, record[key]);
-      if (keysAsText && !!question.title && question.title !== key) {
-        record[question.title] = displayValue;
-        delete record[key];
-      } else {
-        record[key] = displayValue;
-      }
-    }
-    return record;
   }
   /* The total record count a type allows while its list does not page (settings.matrix.maxRowCount,
      settings.panel.maxPanelCount). A type without a record count of its own has no such limit. */
@@ -4511,13 +4501,10 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // The question's own objects on the page, once they are built; the rest of the page validation is shared.
   protected abstract validateBuiltPageObjects(context: ValidationContext): boolean;
-  /* One record of getRecordsDisplayValue, formatted in place: item is the object that holds it, and a
-     record without one is formatted through the question's templates. */
-  protected abstract getRecordDisplayValue(keysAsText: boolean, item: QuestionRecordItem, record: any, recordIndex: number): any;
-  /* A record without an object, formatted by the question that would hold each field: the template's
-     (getRecordTemplateQuestion), then a question that shares the value name and reads the record. */
-  protected formatRecordWithoutObject(keysAsText: boolean, record: any, recordIndex: number): any {
-    return this.formatRecordDisplayValue(keysAsText, record, (key: string): Question =>
+  /* One record of getRecordsDisplayValue, formatted in place. A key is formatted by the question that stores it, by value
+     name: the object's (item, when the record has one), the template's, then one that shares the value name. */
+  protected getRecordDisplayValue(keysAsText: boolean, item: QuestionRecordItem, record: any, recordIndex: number): any {
+    return formatDataDisplayValue(keysAsText, record, (key: string): Question => item?.getQuestionsByValueName(key)[0] ||
       this.getRecordTemplateQuestion(key) || (recordIndex > -1 ? this.getSharedQuestionFromArray(key, recordIndex) : undefined));
   }
   /* The keys of one record that no question stores, with or without the record's object (verifyRecordsUnknownKeys and
@@ -5066,19 +5053,15 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
      sibling has not computed yet) is still looked up as before. */
   private getRecordFieldByTemplate(path: Array<IValueGetterItem>, allValues: any, params: IValueGetterContextGetValueParams): IValueGetterInfo {
     if (path.length !== 1 || path[0].index !== undefined) return undefined;
-    const template: Question = this.item.data["getRecordTemplateQuestion"](path[0].name, true);
+    const unwrapped = getUnwrappedName(path[0].name);
+    const template: Question = this.item.data["getRecordTemplateQuestion"](unwrapped ?? path[0].name, true);
     if (!template) return undefined;
-    const res = new VariableGetterContext(allValues).getValue(params);
+    const res = new VariableGetterContext(allValues).getValue(unwrapped === undefined ? params : Object.assign({}, params, { path: [{ name: unwrapped }] }));
     if (!res || !res.isFound) return undefined;
     return { isFound: true, value: template.getExpressionValue(res.value, params.isOriginalValue), context: res.context, requireStrictCompare: template.requireStrictCompare };
   }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    const qs = this.item.getQuestionsByValueName(name, true);
-    if (qs.length > 0) {
-      res.isFound = true;
-      res.obj = qs[0];
-      res.context = qs[0].getValueGetterContext();
-    }
+    setDataQuestion(res, this.item.getQuestionsByValueName(getDataQuestionName(name), true)[0]);
   }
   /* The neighbour comes from the view, not from the objects that exist: the first panel or row of a
      page has a previous record, it just has no object. The owner answers with the object's item or

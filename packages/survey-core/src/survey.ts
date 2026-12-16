@@ -121,6 +121,7 @@ import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
 import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
+import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
@@ -226,16 +227,7 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
     return undefined;
   }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    const unWrappedNameSuffix = settings.expressionVariables.unwrapPostfix;
-    if (name.endsWith(unWrappedNameSuffix)) {
-      name = name.substring(0, name.length - unWrappedNameSuffix.length);
-    }
-    const question = this.survey.getQuestionByValueName(name, true);
-    if (question) {
-      res.isFound = true;
-      res.obj = question;
-      res.context = question.getValueGetterContext();
-    }
+    setDataQuestion(res, this.survey.getQuestionByValueName(getDataQuestionName(name), true));
   }
   protected isSearchNameRevert(): boolean { return true; }
 }

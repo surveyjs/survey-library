@@ -13,7 +13,8 @@ import { QuestionCustomWidget } from "./questionCustomWidgets";
 import { CustomWidgetCollection } from "./questionCustomWidgets";
 import { settings } from "./settings";
 import { SurveyModel } from "./survey";
-import { PanelModel } from "./panel";
+import { PanelModel, PanelModelBase } from "./panel";
+import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
 import { RendererFactory } from "./rendererFactory";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -87,7 +88,7 @@ export class QuestionValueGetterContext implements IValueGetterContext {
       if (panel && panel.isPanel) {
         path.shift();
         return params.isProperty ? new PropertyGetterContext(panel).getValue(params) :
-          new QuestionArrayGetterContext(panel.questions).getValue(params);
+          new QuestionArrayGetterContext(panel).getValue(params);
       }
     }
     if (!this.question.isEmpty()) {
@@ -167,23 +168,14 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
   }
   getRootObj(): any { return this.getQuestionData(); }
 }
+// The questions of a panel, by value name, as the survey finds a name.
 export class QuestionArrayGetterContext extends ValueGetterContextCore {
-  constructor(private questions: Array<Question>) {
+  constructor(private panel: PanelModelBase) {
     super();
   }
   protected isSearchNameRevert(): boolean { return true; }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    const lowName = name.toLocaleLowerCase();
-    for (let i = 0; i < this.questions.length; i++) {
-      const q = this.questions[i];
-      const qName = q.getValueName().toLocaleLowerCase();
-      if (qName.toLocaleLowerCase() === lowName) {
-        res.isFound = true;
-        res.obj = q;
-        res.context = q.getValueGetterContext();
-        break;
-      }
-    }
+    setDataQuestion(res, this.panel.getQuestionByValueName(getDataQuestionName(name), true));
   }
 }
 

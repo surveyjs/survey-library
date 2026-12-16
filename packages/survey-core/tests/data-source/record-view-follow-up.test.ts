@@ -133,9 +133,11 @@ describe("filtered data and progress of a matrix with a filter, before and after
     const res = (<SurveyModel>matrix.survey).getProgressInfo();
     expect([res.questionCount, res.answeredQuestionCount], "#1: the hidden cell b of record 0 does not count").toEqual([3, 2]);
   });
-  test("without a filter or a sort nothing changes: the value", () => {
+  test("without a filter or a sort: the non-empty records, as once the rows are built", () => {
     const matrix = createMatrix({ columns: [{ name: "a", cellType: "text" }] }, [{ a: 1 }, {}]);
-    expect(matrix.getFilteredData(), "#1").toEqual([{ a: 1 }, {}]);
+    expect(matrix.getFilteredData(), "#1").toEqual([{ a: 1 }]);
+    matrix.visibleRows;
+    expect(matrix.getFilteredData(), "#2").toEqual([{ a: 1 }]);
   });
   test("a row reads {matrix} from the rows at completion, when the record of a hidden row is removed", () => {
     const columns = [{ name: "a", cellType: "text" }, { name: "t", cellType: "expression", expression: "sumInArray({matrix}, 'a')" }];

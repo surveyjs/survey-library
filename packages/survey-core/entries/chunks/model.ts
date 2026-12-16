@@ -265,7 +265,7 @@ export { QuestionRatingModel, RatingItem as RatingItemValue, RatingItem as Rende
 export { QuestionSliderModel, SliderLabelItemValue } from "../../src/question_slider";
 export { QuestionDateTimePickerModel } from "../../src/question_datetimepicker";
 export { TimeSectionsModel } from "../../src/time-sections";
-export type { ITimeSection, ITimeSectionItem } from "../../src/time-sections";
+export type { TimeSectionId } from "../../src/time-sections";
 export { QuestionExpressionModel } from "../../src/question_expression";
 export { QuestionTextBase, CharacterCounter, ICharacterCounterAction } from "../../src/question_textbase";
 export { QuestionTextModel } from "../../src/question_text";

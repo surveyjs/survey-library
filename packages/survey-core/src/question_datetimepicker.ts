@@ -16,7 +16,8 @@ import { CalendarViewModel } from "./calendar/calendar-view-model";
 import { getFirstDayOfWeek, parseISODate } from "./calendar/date-utils";
 import { getLocaleDataValue } from "./locale-data";
 import { ListModel } from "./list";
-import { createTimeItems, filterTimeItems, parseTimeMinutes, TimeListModel } from "./time-list";
+import { TimeListModel } from "./time-list";
+import { createTimeItems, filterTimeItems, parseTimeMinutes } from "./time-helper";
 import { TimeSectionsModel } from "./time-sections";
 import { getFirstDayOfWeekChoices } from "./regional-format";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -1327,7 +1328,6 @@ export class QuestionDateTimePickerModel extends Question {
           this.openPopupForField(field);
         }
         this.timeSectionsValue?.move(right ? 1 : left ? -1 : 0, down ? 1 : up ? -1 : 0);
-        this.timeSectionsValue?.selectFocused();
         this.consumeKey(event);
         return;
       }
@@ -1488,6 +1488,7 @@ export class QuestionDateTimePickerModel extends Question {
     if (!this.isMultiSection || !(this.isDateTime || this.isTime)) return undefined;
     if (!this.timeSectionsValue) {
       this.timeSectionsValue = new TimeSectionsModel((value) => this.selectTime(value));
+      this.applyTimeListCss();
     }
     return this.timeSectionsValue;
   }
@@ -1500,7 +1501,9 @@ export class QuestionDateTimePickerModel extends Question {
     return this.timeListValue.list;
   }
   private applyTimeListCss(classes?: any): void {
-    if (!!this.timeListValue)this.timeListValue.setCssClasses((classes || this.cssClasses)?.list);
+    const listCss = (classes || this.cssClasses)?.list;
+    if (!!this.timeListValue)this.timeListValue.setCssClasses(listCss);
+    if (!!this.timeSectionsValue)this.timeSectionsValue.setCssClasses(listCss);
   }
   public get timeItems(): Array<{ value: string, text: string }> {
     const clock = this.clockOptions();

@@ -380,6 +380,13 @@
   overflow: hidden;
 }
 
+.sv-datetime__time .sv-time-sections .sv-list,
+.sv-datetime__time .sv-time-sections .sd-selectlist {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
 .sv-datetime__time .sv-time-sections__column {
   flex: 1 1 auto;
   align-self: stretch;

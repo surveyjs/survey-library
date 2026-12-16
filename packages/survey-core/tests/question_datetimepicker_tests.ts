@@ -848,6 +848,21 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.inputValue).toBe("2026/11/09");
   });
 
+  test("Selecting a time section keeps the column item objects", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM" });
+    q.togglePopup();
+    const hours = q.timeSectionsModel.hours;
+    const hour = hours.actions.filter(item => item.id === "10")[0];
+    const minutes = q.timeSectionsModel.minutes;
+    const minute = minutes.actions.filter(item => item.id === "0")[0];
+    q.timeSectionsModel.select("hours", "10");
+    expect(q.timeSectionsModel.hours).toBe(hours);
+    expect(hours.actions.filter(item => item.id === "10")[0]).toBe(hour);
+    expect(hours.selectedItem).toBe(hour);
+    expect(q.timeSectionsModel.minutes).toBe(minutes);
+    expect(minutes.actions.filter(item => item.id === "0")[0]).toBe(minute);
+  });
+
   test("MultiSection sets hours and minutes in separate columns", () => {
     const property = Serializer.findProperty("datetimepicker", "timeView");
     const date = createQuestion();
@@ -865,7 +880,7 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.popupModel.showFooter).toBe(true);
     expect(sectionTexts(q, "hours")).toEqual(["09", "10", "11"]);
     expect(sectionTexts(q, "minutes")).toEqual(["00", "30"]);
-    expect(q.timeSectionsModel.sections.map(section => section.id)).toEqual(["hours", "minutes"]);
+    expect(q.timeSectionsModel.sections.map(section => section.listAriaLabel)).toEqual(["hours", "minutes"]);
     expect(selectedSectionText(q, "hours")).toBe("09");
     expect(selectedSectionText(q, "minutes")).toBe("30");
 
@@ -886,9 +901,15 @@ describe("QuestionDateTimePickerModel", () => {
     q.timeSectionsModel.select("minutes", "0");
     expect(q.value).toBe("10:00");
 
+    const minute00 = sectionList(q, "minutes").actions.filter(item => item.id === "0")[0];
+    const minute30 = sectionList(q, "minutes").actions.filter(item => item.id === "30")[0];
     q.timeSectionsModel.select("hours", "11");
     expect(q.value).toBe("11:00");
     expect(sectionTexts(q, "minutes")).toEqual(["00"]);
+    expect(sectionList(q, "minutes").actions.filter(item => item.id === "0")[0]).toBe(minute00);
+    expect(sectionList(q, "minutes").actions.filter(item => item.id === "30")[0]).toBe(minute30);
+    expect(minute00.visible).toBe(true);
+    expect(minute30.visible).toBe(false);
   });
 
   test("MultiSection uses a 12-hour clock and keeps only later times in the end field", () => {
@@ -923,27 +944,46 @@ describe("QuestionDateTimePickerModel", () => {
     q.onKeyDown(keyEvent("ArrowDown", 40));
     expect(q.popupModel.isVisible).toBe(true);
     expect(q.value).toBeUndefined();
+    expect(selectedSectionText(q, "hours")).toBeUndefined();
+    expect(focusedSectionText(q, "hours")).toBe("09");
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(focusedSectionText(q, "hours")).toBe("10");
+    expect(selectedSectionText(q, "hours")).toBeUndefined();
+    q.onKeyDown(keyEvent("ArrowUp", 38));
+    expect(focusedSectionText(q, "hours")).toBe("09");
+    q.onKeyDown(keyEvent("Enter", 13));
     expect(selectedSectionText(q, "hours")).toBe("09");
+    expect(q.isEmpty()).toBe(true);
     q.onKeyDown(keyEvent("ArrowRight", 39));
+    expect(focusedSectionText(q, "hours")).toBeUndefined();
+    expect(focusedSectionText(q, "minutes")).toBe("00");
+    expect(selectedSectionText(q, "minutes")).toBeUndefined();
     expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
     q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(focusedSectionText(q, "minutes")).toBe("30");
+    expect(selectedSectionText(q, "minutes")).toBeUndefined();
     expect(q.isEmpty()).toBe(true);
-    expect(q.popupModel.isVisible).toBe(true);
+    q.onKeyDown(keyEvent("Enter", 13));
+    expect(selectedSectionText(q, "minutes")).toBe("30");
     applyPopup(q);
     expect(q.value).toBe("09:30");
     expect(q.popupModel.isVisible).toBe(false);
   });
 });
 
+function sectionList(q: QuestionDateTimePickerModel, id: string) {
+  return q.timeSectionsModel.sections.filter(list => list.listAriaLabel === id)[0];
+}
 function sectionTexts(q: QuestionDateTimePickerModel, id: string): Array<string> {
-  const section = q.timeSectionsModel.sections.filter(item => item.id === id)[0];
-  return !!section ? section.items.map(item => item.text) : [];
+  const list = sectionList(q, id);
+  return !!list ? list.visibleItems.map(item => item.title) : [];
 }
 function selectedSectionText(q: QuestionDateTimePickerModel, id: string): string {
-  const section = q.timeSectionsModel.sections.filter(item => item.id === id)[0];
-  const item = !!section ? section.items.filter(it => it.selected)[0] : undefined;
-  return !!item ? item.text : undefined;
+  return sectionList(q, id)?.selectedItem?.title;
+}
+function focusedSectionText(q: QuestionDateTimePickerModel, id: string): string {
+  return sectionList(q, id)?.focusedItem?.title;
 }
 function findRangeDay(calendar: CalendarViewModel, date: Date): CalendarItem {
   for (const month of calendar.months) {

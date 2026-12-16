@@ -1,17 +1,10 @@
 import { Base } from "./base";
-import { createTimeItems, parseTimeMinutes } from "./time-list";
+import { Action } from "./actions/action";
+import { ListModel } from "./list";
+import { defaultSelectListCss } from "./selectlistCss";
+import { createTimeItems, parseTimeMinutes } from "./time-helper";
 
-export interface ITimeSectionItem {
-  id: string;
-  text: string;
-  selected: boolean;
-  focused: boolean;
-}
-
-export interface ITimeSection {
-  id: "hours" | "minutes" | "seconds" | "meridiem";
-  items: Array<ITimeSectionItem>;
-}
+export type TimeSectionId = "hours" | "minutes" | "seconds" | "meridiem";
 
 export interface ITimeSectionsUpdate {
   min: string;
@@ -40,7 +33,9 @@ interface IPendingTime {
   meridiem?: "am" | "pm";
 }
 
-// Hours, minutes and, for a 12-hour pattern, AM/PM. Each column lists only values that exist in the slot grid.
+const sectionIds: Array<TimeSectionId> = ["hours", "minutes", "seconds", "meridiem"];
+
+// Hours, minutes and, for a 12-hour pattern, AM/PM. Each column is a ListModel of values that exist in the slot grid.
 export class TimeSectionsModel extends Base {
   private onSelect: (value: string) => void;
   private slots: Array<IClock> = [];
@@ -50,18 +45,41 @@ export class TimeSectionsModel extends Base {
   private hasSeconds: boolean;
   private amLabel: string;
   private pmLabel: string;
-  private focusedSectionId: string;
+  private focusedSectionId: TimeSectionId;
   private focusedItemId: string;
   private changedSection: string;
   private previousMinutes: number;
+  private hoursValue: ListModel;
+  private minutesValue: ListModel;
+  private secondsValue: ListModel;
+  private meridiemValue: ListModel;
+  private itemsStamp: { [id: string]: string } = {};
+  private listCss: any;
 
   constructor(onSelect: (value: string) => void) {
     super();
     this.onSelect = onSelect;
+    this.hoursValue = this.createList("hours");
+    this.minutesValue = this.createList("minutes");
     this.setPropertyValue("sections", []);
   }
-  public get sections(): Array<ITimeSection> {
+  public get hours(): ListModel {
+    return this.hoursValue;
+  }
+  public get minutes(): ListModel {
+    return this.minutesValue;
+  }
+  public get seconds(): ListModel {
+    return this.secondsValue;
+  }
+  public get meridiem(): ListModel {
+    return this.meridiemValue;
+  }
+  public get sections(): Array<ListModel> {
     return this.getPropertyValue("sections") || [];
+  }
+  public get focusedList(): ListModel {
+    return this.listFor(this.focusedSectionId) || this.sections[0];
   }
   public get rootCss(): string {
     return "sv-time-sections";
@@ -69,22 +87,25 @@ export class TimeSectionsModel extends Base {
   public get columnCss(): string {
     return "sv-time-sections__column";
   }
-  public getItemClass(item: ITimeSectionItem): string {
-    let css = "sv-time-sections__item";
-    if (item.selected) css += " sv-time-sections__item--selected";
-    if (item.focused) css += " sv-time-sections__item--focused";
-    return css;
+  public setCssClasses(classes: any): void {
+    const css = { ...defaultSelectListCss, ...(classes || {}) };
+    css.root = defaultSelectListCss.root + " " + this.columnCss;
+    this.listCss = css;
+    sectionIds.forEach(id => {
+      const list = this.listFor(id);
+      if (!!list) list.cssClasses = css;
+    });
   }
   public update(options: ITimeSectionsUpdate): void {
     this.is12 = !!options.is12Hours;
     this.hasSeconds = !!options.hasSeconds;
     this.amLabel = options.amLabel || "AM";
     this.pmLabel = options.pmLabel || "PM";
-    this.slots = readSlots(options);
+    this.slots = this.readSlots(options);
     const selected = options.selectedId || "";
     if (selected !== this.committedId) {
       this.committedId = selected;
-      this.pending = readPending(selected);
+      this.pending = this.readPending(selected);
     }
     this.rebuild();
   }
@@ -92,7 +113,7 @@ export class TimeSectionsModel extends Base {
     this.previousMinutes = this.pendingMinutes();
     this.changedSection = sectionId;
     this.applyPart(sectionId, itemId);
-    this.focusedSectionId = sectionId;
+    this.focusedSectionId = sectionId as TimeSectionId;
     this.focusedItemId = itemId;
     const value = this.resolve();
     if (!!value) {
@@ -105,42 +126,129 @@ export class TimeSectionsModel extends Base {
     return undefined;
   }
   public selectFocused(): string | undefined {
-    if (!this.focusedSectionId || this.focusedItemId === undefined) return undefined;
-    return this.select(this.focusedSectionId, this.focusedItemId);
+    const item = this.focusedList?.focusedItem || this.focusedList?.selectedItem;
+    if (!item || !this.focusedList) return undefined;
+    return this.select(this.focusedList.listAriaLabel, item.id);
   }
   public move(sectionDelta: number, itemDelta: number): void {
     const sections = this.sections;
     if (sections.length === 0) return;
-    let sectionIndex = sections.findIndex(section => section.id === this.focusedSectionId);
-    if (sectionIndex < 0) sectionIndex = 0;
-    if (!this.focusedItemId && itemDelta !== 0 && sectionDelta === 0) {
-      const section = sections[sectionIndex];
-      const item = section.items.filter(it => it.selected)[0] || section.items[0];
-      this.focusedSectionId = section.id;
-      this.focusedItemId = !!item ? item.id : undefined;
+    let index = sections.indexOf(this.focusedList);
+    if (index < 0) index = 0;
+    if (!this.focusedList?.focusedItem && itemDelta !== 0 && sectionDelta === 0) {
+      const list = sections[index];
+      const item = this.visibleItem(list, list.selectedItem?.id) || list.visibleItems[0];
+      this.focusedSectionId = list.listAriaLabel as TimeSectionId;
+      this.focusedItemId = item?.id;
       this.rebuild();
       return;
     }
     if (sectionDelta !== 0) {
-      sectionIndex = (sectionIndex + sectionDelta + sections.length) % sections.length;
-      const section = sections[sectionIndex];
-      const item = section.items.filter(it => it.id === this.focusedItemId)[0]
-        || section.items.filter(it => it.selected)[0]
-        || section.items[0];
-      this.focusedSectionId = section.id;
-      this.focusedItemId = !!item ? item.id : undefined;
+      index = (index + sectionDelta + sections.length) % sections.length;
+      const list = sections[index];
+      const item = this.visibleItem(list, this.focusedItemId)
+        || this.visibleItem(list, list.selectedItem?.id)
+        || list.visibleItems[0];
+      this.focusedSectionId = list.listAriaLabel as TimeSectionId;
+      this.focusedItemId = item?.id;
       this.rebuild();
       return;
     }
-    const section = sections[sectionIndex];
-    const items = section.items;
-    if (items.length === 0) return;
-    let index = items.findIndex(it => it.id === this.focusedItemId);
-    if (index < 0) index = 0;
-    else index = (index + itemDelta + items.length) % items.length;
-    this.focusedSectionId = section.id;
-    this.focusedItemId = items[index].id;
-    this.rebuild();
+    const list = sections[index];
+    if (itemDelta > 0) list.focusNextVisibleItem();
+    else list.focusPrevVisibleItem();
+    this.focusedSectionId = list.listAriaLabel as TimeSectionId;
+    this.focusedItemId = list.focusedItem?.id;
+    list.scrollToFocusedItem();
+  }
+  public scrollToSelected(): void {
+    const focused = this.focusedList;
+    if (!!focused?.focusedItem) {
+      focused.scrollToFocusedItem();
+      return;
+    }
+    this.sections.forEach(list => {
+      if (!!list.selectedItem) list.scrollToSelectedItem();
+    });
+  }
+  public dispose(): void {
+    sectionIds.forEach(id => this.listFor(id)?.dispose());
+    super.dispose();
+  }
+  private createList(sectionId: TimeSectionId): ListModel {
+    const list = new ListModel([], (item) => this.select(sectionId, item.id), true);
+    list.setSearchEnabled(false);
+    list.listAriaLabel = sectionId;
+    if (!!this.listCss) list.cssClasses = this.listCss;
+    return list;
+  }
+  private listFor(sectionId: TimeSectionId): ListModel {
+    if (sectionId === "hours") return this.hoursValue;
+    if (sectionId === "minutes") return this.minutesValue;
+    if (sectionId === "seconds") return this.secondsValue;
+    if (sectionId === "meridiem") return this.meridiemValue;
+    return undefined;
+  }
+  private ensureList(sectionId: TimeSectionId): ListModel {
+    let list = this.listFor(sectionId);
+    if (!!list) return list;
+    list = this.createList(sectionId);
+    if (sectionId === "seconds")this.secondsValue = list;
+    if (sectionId === "meridiem")this.meridiemValue = list;
+    return list;
+  }
+  private rebuild(): void {
+    this.adoptSingleMeridiem();
+    this.syncList("hours", this.hourItemsFrom(this.slots), this.hourItemsFrom(this.columnSlots("hours")));
+    this.syncList("minutes", this.numberItemsFrom("minutes", this.slots), this.numberItemsFrom("minutes", this.columnSlots("minutes")));
+    this.syncList("seconds", this.hasSeconds ? this.numberItemsFrom("seconds", this.slots) : [], this.hasSeconds ? this.numberItemsFrom("seconds", this.columnSlots("seconds")) : []);
+    this.syncList("meridiem", this.is12 ? this.meridiemItemsFrom(this.slots) : [], this.is12 ? this.meridiemItemsFrom(this.columnSlots("meridiem")) : []);
+    this.keepFocus();
+    this.setPropertyValue("sections", this.visibleLists());
+    this.scrollToSelected();
+  }
+  private visibleLists(): Array<ListModel> {
+    return sectionIds.map(id => this.listFor(id)).filter(list => !!list && list.visibleItems.length > 0);
+  }
+  private syncList(sectionId: TimeSectionId, allItems: Array<{ id: string, text: string }>, visibleItems: Array<{ id: string, text: string }>): void {
+    if (allItems.length === 0) {
+      const list = this.listFor(sectionId);
+      if (!!list && list.actions.length > 0) list.setItems([], false);
+      this.itemsStamp[sectionId] = "";
+      return;
+    }
+    const list = this.ensureList(sectionId);
+    const stamp = allItems.map(item => item.id + "\n" + item.text).join("\n");
+    if (stamp !== this.itemsStamp[sectionId]) {
+      this.itemsStamp[sectionId] = stamp;
+      list.setItems(allItems.map(item => new Action({ id: item.id, title: item.text, disableTabStop: true })), false);
+    }
+    const allowed: { [id: string]: boolean } = {};
+    visibleItems.forEach(item => { allowed[item.id] = true; });
+    list.actions.forEach(action => {
+      action.visible = !!allowed[action.id];
+    });
+    const selectedId = this.selectedItemId(sectionId);
+    list.selectedItem = this.visibleItem(list, selectedId);
+    if (this.focusedSectionId === sectionId) {
+      list.focusedItem = this.visibleItem(list, this.focusedItemId) || list.selectedItem as Action;
+    } else {
+      list.resetFocusedItem();
+    }
+  }
+  private keepFocus(): void {
+    const lists = this.visibleLists();
+    if (lists.length === 0) {
+      this.focusedSectionId = undefined;
+      this.focusedItemId = undefined;
+      return;
+    }
+    let list = this.listFor(this.focusedSectionId);
+    if (!list || lists.indexOf(list) < 0) list = lists[0];
+    this.focusedSectionId = list.listAriaLabel as TimeSectionId;
+    if (!this.focusedItemId || !this.visibleItem(list, this.focusedItemId)) {
+      this.focusedItemId = (this.visibleItem(list, list.selectedItem?.id) || list.visibleItems[0])?.id;
+    }
   }
   private resolve(): string | undefined {
     this.adoptSingleMeridiem();
@@ -149,12 +257,12 @@ export class TimeSectionsModel extends Base {
     if (matched.length === 1) return matched[0].value;
     const chosen = this.closestSlot();
     if (!chosen) return undefined;
-    this.pending = readPending(chosen.value);
+    this.pending = this.readPending(chosen.value);
     return chosen.value;
   }
   private closestSlot(): IClock | undefined {
     let candidates = this.slots.filter(slot => this.partEquals(slot, this.changedSection));
-    ["hours", "minutes", "seconds", "meridiem"].forEach(sectionId => {
+    sectionIds.forEach(sectionId => {
       if (sectionId === this.changedSection) return;
       const narrower = candidates.filter(slot => this.partEquals(slot, sectionId));
       if (narrower.length > 0) candidates = narrower;
@@ -162,9 +270,9 @@ export class TimeSectionsModel extends Base {
     if (candidates.length === 0) return undefined;
     if (this.previousMinutes === undefined) return candidates[0];
     let best = candidates[0];
-    let bestDistance = Math.abs(slotMinutes(best) - this.previousMinutes);
+    let bestDistance = Math.abs(this.slotMinutes(best) - this.previousMinutes);
     candidates.forEach(slot => {
-      const distance = Math.abs(slotMinutes(slot) - this.previousMinutes);
+      const distance = Math.abs(this.slotMinutes(slot) - this.previousMinutes);
       if (distance < bestDistance) {
         best = slot;
         bestDistance = distance;
@@ -189,72 +297,29 @@ export class TimeSectionsModel extends Base {
     });
     if (found.length === 1)this.pending.meridiem = found[0];
   }
-  private rebuild(): void {
-    this.adoptSingleMeridiem();
-    const sections: Array<ITimeSection> = [];
-    const hours = this.hourItems();
-    if (hours.length > 0) sections.push({ id: "hours", items: this.decorate("hours", hours) });
-    const minutes = this.numberItems("minutes");
-    if (minutes.length > 0) sections.push({ id: "minutes", items: this.decorate("minutes", minutes) });
-    if (this.hasSeconds) {
-      const seconds = this.numberItems("seconds");
-      if (seconds.length > 0) sections.push({ id: "seconds", items: this.decorate("seconds", seconds) });
-    }
-    if (this.is12) {
-      const meridiem = this.meridiemItems();
-      if (meridiem.length > 0) sections.push({ id: "meridiem", items: this.decorate("meridiem", meridiem) });
-    }
-    this.keepFocus(sections);
-    this.setPropertyValue("sections", sections.map(section => ({
-      id: section.id,
-      items: section.items.map(item => ({
-        id: item.id,
-        text: item.text,
-        selected: item.selected,
-        focused: section.id === this.focusedSectionId && item.id === this.focusedItemId
-      }))
-    })));
-  }
-  private decorate(sectionId: string, items: Array<{ id: string, text: string }>): Array<ITimeSectionItem> {
-    const selectedId = this.selectedItemId(sectionId);
-    return items.map(item => ({ id: item.id, text: item.text, selected: item.id === selectedId, focused: false }));
-  }
-  private keepFocus(sections: Array<ITimeSection>): void {
-    if (!this.focusedSectionId) return;
-    const section = sections.filter(item => item.id === this.focusedSectionId)[0];
-    if (!section || section.items.length === 0) {
-      this.focusedSectionId = undefined;
-      this.focusedItemId = undefined;
-      return;
-    }
-    if (!this.focusedItemId || !section.items.some(item => item.id === this.focusedItemId)) {
-      const selected = section.items.filter(item => item.selected)[0] || section.items[0];
-      this.focusedItemId = selected.id;
-    }
-  }
-  private hourItems(): Array<{ id: string, text: string }> {
+  private hourItemsFrom(slots: Array<IClock>): Array<{ id: string, text: string }> {
     const values: Array<number> = [];
-    this.columnSlots("hours").forEach(slot => {
+    slots.forEach(slot => {
       const hour = this.is12 ? (slot.h % 12 || 12) : slot.h;
       if (values.indexOf(hour) < 0) values.push(hour);
     });
     values.sort((left, right) => (this.is12 ? (left === 12 ? 0 : left) : left) - (this.is12 ? (right === 12 ? 0 : right) : right));
     return values.map(hour => ({ id: String(hour), text: String(hour).padStart(2, "0") }));
   }
-  private numberItems(sectionId: "minutes" | "seconds"): Array<{ id: string, text: string }> {
+  private numberItemsFrom(sectionId: "minutes" | "seconds", slots: Array<IClock>): Array<{ id: string, text: string }> {
     const values: Array<number> = [];
-    this.columnSlots(sectionId).forEach(slot => {
+    slots.forEach(slot => {
       const value = sectionId === "minutes" ? slot.m : slot.s;
       if (values.indexOf(value) < 0) values.push(value);
     });
     values.sort((left, right) => left - right);
     return values.map(value => ({ id: String(value), text: String(value).padStart(2, "0") }));
   }
-  private meridiemItems(): Array<{ id: string, text: string }> {
+  private meridiemItemsFrom(slots: Array<IClock>): Array<{ id: string, text: string }> {
     const items: Array<{ id: string, text: string }> = [];
     let am = false;
     let pm = false;
-    this.columnSlots("meridiem").forEach(slot => {
+    slots.forEach(slot => {
       if (slot.h >= 12) pm = true;
       else am = true;
     });
@@ -317,38 +382,38 @@ export class TimeSectionsModel extends Base {
     if (hour === undefined || this.pending.minute === undefined) return undefined;
     return hour * 60 + this.pending.minute;
   }
-}
-
-function readSlots(options: ITimeSectionsUpdate): Array<IClock> {
-  const after = parseTimeMinutes(options.after);
-  const slots: Array<IClock> = [];
-  createTimeItems(options.min, options.max, options.step, options.hasSeconds, value => value).forEach(item => {
-    const clock = parseClock(item.value);
-    if (!clock) return;
-    if (after !== undefined && slotMinutes(clock) <= after) return;
-    slots.push(clock);
-  });
-  return slots;
-}
-
-function readPending(value: string): IPendingTime {
-  const clock = parseClock(value);
-  if (!clock) return {};
-  return {
-    hour24: clock.h,
-    hour12: clock.h % 12 || 12,
-    minute: clock.m,
-    second: clock.s,
-    meridiem: clock.h >= 12 ? "pm" : "am"
-  };
-}
-
-function parseClock(value: string): IClock | undefined {
-  const match = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value || "");
-  if (!match) return undefined;
-  return { h: Number(match[1]), m: Number(match[2]), s: match[3] !== undefined ? Number(match[3]) : 0, value: match[3] !== undefined ? value : match[1] + ":" + match[2] };
-}
-
-function slotMinutes(slot: IClock): number {
-  return slot.h * 60 + slot.m;
+  private readSlots(options: ITimeSectionsUpdate): Array<IClock> {
+    const after = parseTimeMinutes(options.after);
+    const slots: Array<IClock> = [];
+    createTimeItems(options.min, options.max, options.step, options.hasSeconds, value => value).forEach(item => {
+      const clock = this.parseClock(item.value);
+      if (!clock) return;
+      if (after !== undefined && this.slotMinutes(clock) <= after) return;
+      slots.push(clock);
+    });
+    return slots;
+  }
+  private readPending(value: string): IPendingTime {
+    const clock = this.parseClock(value);
+    if (!clock) return {};
+    return {
+      hour24: clock.h,
+      hour12: clock.h % 12 || 12,
+      minute: clock.m,
+      second: clock.s,
+      meridiem: clock.h >= 12 ? "pm" : "am"
+    };
+  }
+  private parseClock(value: string): IClock | undefined {
+    const match = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value || "");
+    if (!match) return undefined;
+    return { h: Number(match[1]), m: Number(match[2]), s: match[3] !== undefined ? Number(match[3]) : 0, value: match[3] !== undefined ? value : match[1] + ":" + match[2] };
+  }
+  private slotMinutes(slot: IClock): number {
+    return slot.h * 60 + slot.m;
+  }
+  private visibleItem(list: ListModel, itemId: string): Action {
+    if (!itemId) return undefined;
+    return list.visibleItems.filter(action => action.id === itemId)[0];
+  }
 }

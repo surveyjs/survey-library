@@ -59,6 +59,8 @@ export var germanSurveyStrings = {
   completeText: "Abschließen",
   // "Preview"
   previewText: "Vorschau",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Vorschau",
   // "Edit"
   editText: "Bearbeiten",
   // [Auto-translated] "Start"

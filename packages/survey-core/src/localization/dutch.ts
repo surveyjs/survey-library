@@ -59,6 +59,8 @@ export var dutchSurveyStrings = {
   completeText: "Verzenden",
   // "Preview"
   previewText: "Voorbeeld",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Preview",
   // "Edit"
   editText: "Bewerk",
   // [Auto-translated] "Start"

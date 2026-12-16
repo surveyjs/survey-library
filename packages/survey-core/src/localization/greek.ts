@@ -59,6 +59,8 @@ export var greekSurveyStrings = {
   completeText: "Ολοκλήρωση",
   // "Preview"
   previewText: "Προεπισκόπηση",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Προεπισκόπηση",
   // "Edit"
   editText: "Επεξεργασία",
   // "Start"

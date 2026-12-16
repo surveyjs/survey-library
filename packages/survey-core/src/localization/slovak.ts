@@ -59,6 +59,8 @@ export var slovakSurveyStrings = {
   completeText: "Dokončené",
   // "Preview"
   previewText: "Ukážka",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Náhľad",
   // "Edit"
   editText: "Upraviť",
   // "Start"

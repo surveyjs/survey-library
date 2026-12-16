@@ -59,6 +59,8 @@ export var hebrewSurveyStrings = {
   completeText: "סיום",
   // "Preview"
   previewText: "תצוגה מקדימה",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "תצוגה מקדימה",
   // "Edit"
   editText: "לַעֲרוֹך",
   // "Start"

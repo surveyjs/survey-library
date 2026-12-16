@@ -59,6 +59,8 @@ export var malaySurveyStrings = {
   completeText: "Selesai",
   // "Preview"
   previewText: "Pratonton",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Pratonton",
   // [Auto-translated] "Edit"
   editText: "Suntingan",
   // "Start"

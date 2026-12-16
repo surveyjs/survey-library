@@ -59,6 +59,8 @@ export var hungarianSurveyStrings = {
   completeText: "Kész",
   // "Preview"
   previewText: "Előnézet",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Előzetes",
   // "Edit"
   editText: "Szerkesztés",
   // "Start"

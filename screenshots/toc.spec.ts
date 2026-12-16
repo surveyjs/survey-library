@@ -28,5 +28,21 @@ frameworks.forEach((framework) => {
       await expect(tocBox?.height).toBeGreaterThan(300);
       await compareScreenshot(page, ".sv_progress-toc", "toc-first-page-after-start.png");
     });
+    test("Check TOC with the preview item", async ({ page }) => {
+      await page.setViewportSize({ width: 1200, height: 900 });
+      await initSurvey(page, framework, {
+        "title": "Survey",
+        "pages": [
+          { name: "page1", elements: [{ name: "q1", type: "text", defaultValue: "Answer 1" }] },
+          { name: "page2", elements: [{ name: "q2", type: "text", defaultValue: "Answer 2" }] },
+        ],
+        "showTOC": true,
+        "showPreviewBeforeComplete": true,
+        "showPreviewInNavigation": true,
+      });
+      await page.locator(".sv_progress-toc .sv-list__item").filter({ hasText: "Preview" }).click();
+      await expect(page.locator(".sv_progress-toc .sv-list__item--selected")).toContainText("Preview");
+      await compareScreenshot(page, ".sv_progress-toc", "toc-preview.png");
+    });
   });
 });

@@ -59,6 +59,8 @@ export var turkishSurveyStrings = {
   completeText: "Tamamla",
   // "Preview"
   previewText: "Önizleme",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Önizleme",
   // "Edit"
   editText: "Düzenle",
   // "Start"

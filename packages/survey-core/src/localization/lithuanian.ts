@@ -59,6 +59,8 @@ export var lithuaniaSurveyStrings = {
   completeText: "Baigti",
   // "Preview"
   previewText: "Peržiūra",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Peržiūra",
   // "Edit"
   editText: "Redaguoti",
   // "Start"

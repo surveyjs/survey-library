@@ -59,6 +59,8 @@ export var czechSurveyStrings = {
   completeText: "Dokončit",
   // "Preview"
   previewText: "Náhled",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Náhled",
   // "Edit"
   editText: "Upravit",
   // "Start"

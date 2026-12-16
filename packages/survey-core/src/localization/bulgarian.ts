@@ -59,6 +59,8 @@ export var bulgarianStrings = {
   completeText: "Край",
   // "Preview"
   previewText: "Визуализация",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Преглед",
   // "Edit"
   editText: "редактиране",
   // "Start"

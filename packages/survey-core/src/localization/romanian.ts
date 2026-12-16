@@ -59,6 +59,8 @@ export var romanianSurveyStrings = {
   completeText: "Finalizare",
   // "Preview"
   previewText: "previzualizare",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Previzualizare",
   // "Edit"
   editText: "Editați",
   // "Start"

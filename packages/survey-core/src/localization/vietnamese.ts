@@ -59,6 +59,8 @@ export var vietnameseSurveyStrings = {
   completeText: "Hoàn thành",
   // "Preview"
   previewText: "Xem trước",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Xem trước",
   // "Edit"
   editText: "Chỉnh sửa",
   // "Start"

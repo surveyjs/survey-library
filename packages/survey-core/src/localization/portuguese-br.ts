@@ -61,6 +61,8 @@ export var portugueseBrSurveyStrings = {
   completeText: "Concluir",
   // "Preview"
   previewText: "Visualizar",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Prévia",
   // "Edit"
   editText: "Editar",
   // "Start"

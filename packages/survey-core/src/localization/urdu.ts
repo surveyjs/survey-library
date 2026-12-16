@@ -59,6 +59,8 @@ export var urduSurveyStrings = {
   completeText: "مکمل",
   // "Preview"
   previewText: "دیکهنا",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "پیش نظارہ",
   // "Edit"
   editText: "ترمیم",
   // "Start"

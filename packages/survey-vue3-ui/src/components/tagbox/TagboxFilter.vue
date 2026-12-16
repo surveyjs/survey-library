@@ -6,9 +6,9 @@
 
     <div :class="question.cssClasses.hintSuffixWrapper">
       <SvComponent
-        :is="'survey-string'"
+        :is="'sv-string-viewer'"
         v-if="question.showSelectedItemLocText"
-        :locString="question.selectedItemLocText"
+        :model="question.selectedItemLocText"
       />
       <div v-if="renderState.showHintString" :class="question.cssClasses.hintSuffix">
         <span style="visibility: hidden">{{ renderState.inputStringRendered }}</span>

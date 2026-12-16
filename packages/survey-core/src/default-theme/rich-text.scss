@@ -116,6 +116,7 @@
   flex: 1 1 auto;
   min-width: 0;
   flex-wrap: wrap;
+  max-width: fit-content;
 
   .sd-action {
     --sd-action-border-radius: var(--sjs2-radius-component-formbox-action);

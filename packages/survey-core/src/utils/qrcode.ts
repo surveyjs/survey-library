@@ -1,11 +1,27 @@
 import qrcode from "qrcode-generator";
 import { DomDocumentHelper } from "../global_variables_utils";
 
+export type QrCodeErrorCorrection = "L" | "M" | "Q" | "H";
+
 export interface IQrCodeOptions {
   size?: number;
   margin?: number;
+  version?: number;
+  errorCorrection?: QrCodeErrorCorrection;
   darkColor?: string;
   lightColor?: string;
+}
+
+const errorCorrectionLevels: Array<QrCodeErrorCorrection> = ["L", "M", "Q", "H"];
+
+export function normalizeQrCodeVersion(version: number): number {
+  const value = Math.floor(Number(version));
+  return value >= 1 && value <= 40 ? value : 0;
+}
+
+export function normalizeQrCodeErrorCorrection(level: string): QrCodeErrorCorrection {
+  const value = typeof level === "string" ? level.toUpperCase() as QrCodeErrorCorrection : undefined;
+  return errorCorrectionLevels.indexOf(value) > -1 ? value : "M";
 }
 
 const defaultQrCodeOptions = { size: 200, margin: 4, darkColor: "#000000", lightColor: "#ffffff" };
@@ -21,15 +37,21 @@ function toUtf8BinaryString(text: string): string {
   return res;
 }
 
-export function createQrCodeMatrix(text: string): Array<Array<boolean>> | null {
+export function createQrCodeMatrix(text: string, options?: IQrCodeOptions): Array<Array<boolean>> | null {
   if (!text) return null;
-  const qr = qrcode(0, "M");
   try {
+    const version = normalizeQrCodeVersion(options && options.version) as Parameters<typeof qrcode>[0];
+    const level = normalizeQrCodeErrorCorrection(options && options.errorCorrection);
+    const qr = qrcode(version, level);
     qr.addData(toUtf8BinaryString(text), "Byte");
     qr.make();
+    return readQrCodeMatrix(qr);
   } catch{
     return null;
   }
+}
+
+function readQrCodeMatrix(qr: ReturnType<typeof qrcode>): Array<Array<boolean>> {
   const count = qr.getModuleCount();
   const res: Array<Array<boolean>> = [];
   for (let row = 0; row < count; row++) {
@@ -50,7 +72,7 @@ function getOptions(options?: IQrCodeOptions) {
 }
 
 export function createQrCodeSvg(text: string, options?: IQrCodeOptions): string {
-  const matrix = createQrCodeMatrix(text);
+  const matrix = createQrCodeMatrix(text, options);
   if (!matrix) return "";
   const opt = getOptions(options);
   const total = matrix.length + opt.margin * 2;
@@ -80,7 +102,7 @@ export function createQrCodeSvgDataUrl(text: string, options?: IQrCodeOptions): 
 }
 
 export function createQrCodePngDataUrl(text: string, options?: IQrCodeOptions): string {
-  const matrix = createQrCodeMatrix(text);
+  const matrix = createQrCodeMatrix(text, options);
   if (!matrix) return "";
   const canvas = DomDocumentHelper.createElement("canvas") as HTMLCanvasElement;
   const context = canvas?.getContext && canvas.getContext("2d");

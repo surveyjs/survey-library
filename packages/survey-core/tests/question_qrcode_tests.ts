@@ -21,8 +21,19 @@ test("qrcode: serialization", () => {
 
   const q2 = new QuestionQrCodeModel("q2");
   expect(q2.qrSize).toBe(200);
+  expect(q2.version).toBe(0);
+  expect(q2.errorCorrection).toBe("M");
+  expect(q2.margin).toBe(4);
   expect(q2.toJSON()).toEqual({ name: "q2" });
   expect(Serializer.findProperty("qrcode", "text").isLocalizable).toBe(true);
+  ["version", "errorCorrection", "margin"].forEach(name => {
+    expect(Serializer.findProperty("qrcode", name).visible).toBe(false);
+  });
+
+  const q3 = new SurveyModel({
+    elements: [{ type: "qrcode", name: "q3", text: "A", version: 1, errorCorrection: "H", margin: 2 }]
+  }).getQuestionByName("q3");
+  expect(q3.toJSON()).toEqual({ name: "q3", text: "A", version: 1, errorCorrection: "H", margin: 2 });
 });
 
 test("qrcode: localized text", () => {
@@ -89,6 +100,33 @@ test("qrcode: too long text", () => {
   } finally {
     warn.mockRestore();
   }
+});
+
+test("qrcode: version, error correction and margin", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const q = new QuestionQrCodeModel("q1");
+  q.text = "https://surveyjs.io";
+  const auto = q.renderedImageUrl;
+  q.errorCorrection = "H";
+  expect(q.renderedImageUrl).not.toBe(auto);
+  q.errorCorrection = "M";
+  q.margin = 0;
+  expect(svgFromDataUrl(q.renderedImageUrl)).toContain("viewBox=\"0 0 25 25\"");
+  q.margin = 4;
+  q.version = 1;
+  expect(q.renderedImageUrl).toBe("");
+  expect(q.renderedVersion).toBe(1);
+  q.version = 99;
+  expect(q.renderedVersion).toBe(0);
+  expect(q.hasQrCode).toBe(true);
+  warn.mockRestore();
+});
+
+test("createQrCodeMatrix: version and error correction", () => {
+  expect(createQrCodeMatrix("A", { version: 1 }).length).toBe(21);
+  expect(createQrCodeMatrix("https://surveyjs.io", { version: 1 })).toBeNull();
+  expect(createQrCodeMatrix("https://surveyjs.io", { errorCorrection: "H" })).not.toEqual(createQrCodeMatrix("https://surveyjs.io"));
+  expect(createQrCodeMatrix("https://surveyjs.io", { version: 99, errorCorrection: "nope" as any })).toEqual(createQrCodeMatrix("https://surveyjs.io"));
 });
 
 test("createQrCodeMatrix: size and finder patterns", () => {

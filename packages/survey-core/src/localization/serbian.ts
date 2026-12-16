@@ -59,6 +59,8 @@ export var serbianStrings = {
   completeText: "Završi",
   // "Preview"
   previewText: "Pregledaj",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Pregled",
   // "Edit"
   editText: "Izmeni",
   // "Start"

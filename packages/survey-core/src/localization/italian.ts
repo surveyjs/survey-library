@@ -59,6 +59,8 @@ export var italianSurveyStrings = {
   completeText: "Salva",
   // "Preview"
   previewText: "Anteprima",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Anteprima",
   // "Edit"
   editText: "Modifica",
   // "Start"

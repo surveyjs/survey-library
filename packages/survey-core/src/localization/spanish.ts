@@ -59,6 +59,8 @@ export var spanishSurveyStrings = {
   completeText: "Completar",
   // "Preview"
   previewText: "Vista previa",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Vista previa",
   // "Edit"
   editText: "Edita",
   // "Start"

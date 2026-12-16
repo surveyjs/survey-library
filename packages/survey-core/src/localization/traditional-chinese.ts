@@ -59,6 +59,8 @@ export var traditionalChineseSurveyStrings = {
   completeText: "提交問卷",
   // [Auto-translated] "Preview"
   previewText: "預覽",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "預覽",
   // [Auto-translated] "Edit"
   editText: "編輯",
   // [Auto-translated] "Start"

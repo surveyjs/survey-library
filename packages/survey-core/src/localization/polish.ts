@@ -59,6 +59,8 @@ export var polishSurveyStrings = {
   completeText: "Gotowe",
   // "Preview"
   previewText: "Premiera",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Zapowiedź",
   // "Edit"
   editText: "Edycja",
   // [Auto-translated] "Start"

@@ -59,6 +59,8 @@ export var swedishSurveyStrings = {
   completeText: "Slutför",
   // "Preview"
   previewText: "Förhandsvisning",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Förhandsvisning",
   // "Edit"
   editText: "Redigera",
   // "Start"

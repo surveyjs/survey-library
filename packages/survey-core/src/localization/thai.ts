@@ -59,6 +59,8 @@ export var thaiStrings = {
   completeText: "สำเร็จ",
   // "Preview"
   previewText: "ดูตัวอย่าง",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "ตัวอย่าง",
   // "Edit"
   editText: "แก้ไข",
   // "Start"

@@ -59,6 +59,8 @@ export var estonianSurveyStrings = {
   completeText: "Lõpeta",
   // "Preview"
   previewText: "Eelvaade",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Eelvaade",
   // "Edit"
   editText: "Muuda",
   // "Start"

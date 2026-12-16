@@ -59,6 +59,8 @@ export var swahiliStrings = {
   completeText: "Kamili",
   // "Preview"
   previewText: "Hakiki",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Muhtasari",
   // "Edit"
   editText: "Hariri",
   // "Start"

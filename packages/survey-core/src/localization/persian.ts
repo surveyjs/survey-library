@@ -59,6 +59,8 @@ export var persianSurveyStrings = {
   completeText: "تکمیل",
   // "Preview"
   previewText: "پیش نمایش",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "پیش نمایش",
   // "Edit"
   editText: "ویرایش",
   // "Start"

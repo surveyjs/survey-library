@@ -53,7 +53,7 @@
 import SvComponent from "@/SvComponent.vue";
 import type { QuestionTextModel } from "survey-core";
 import { useQuestion } from "./base";
-import { computed, ref, type FunctionalComponent } from "vue";
+import { computed, nextTick, onMounted, ref, type FunctionalComponent } from "vue";
 const props = defineProps<{ question: QuestionTextModel }>();
 // renders the input without a wrapper when the mask has no hint
 const NoWrapper: FunctionalComponent = (_props, { slots }) => slots.default?.();
@@ -62,5 +62,16 @@ defineOptions({
   inheritAttrs: false,
 });
 useQuestion<QuestionTextModel>(props, root);
+// The adapter clears the hint while a parent still holds the Vue update lock, so the template
+// keeps the hint from the first render. Apply the stored parts again once updates are allowed.
+onMounted(() => {
+  nextTick(() => {
+    props.question.updateInputValueFromMask();
+    const parts = props.question.getPropertyValue("maskTextParts");
+    if (parts) {
+      props.question.setPropertyValue("maskTextParts", { text: parts.text, hint: parts.hint });
+    }
+  });
+});
 const inputStyle = computed(() => props.question.inputStyle);
 </script>

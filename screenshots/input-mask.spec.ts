@@ -99,7 +99,7 @@ frameworks.forEach(framework => {
       const body = page.locator(".sd-body");
       const date = page.locator("[data-name='date'] input");
       await typeAt(date, 0, "12");
-      await expect(date).toHaveValue("12/dd/yyyy");
+      await expect(date).toHaveValue("12/");
       await resetFocusToBody(page);
       await compareScreenshot(page, body, "input-mask-ltr.png");
     });

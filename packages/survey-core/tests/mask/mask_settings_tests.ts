@@ -983,14 +983,14 @@ describe("Question text: Input mask", () => {
     expect(q.maskTextParts.hint).toBe("___)-___");
 
     testInput.focus();
-    testInput.value = "+1(12";
+    q["maskInputAdapter"].updateInputElementText("+1(12");
     expect(q.renderedInputValue, "a rerender keeps the text typed before the blur").toBe("+1(12");
     q.onBlur({ target: testInput });
     expect(q.inputValue, "the element text is restored to the whole masked text").toBe("+1(12_)-___");
     expect(q.isEmpty(), "an incomplete entry has no value").toBe(true);
     expect(q.renderedInputValue, "the element keeps the entered part").toBe("+1(12");
 
-    testInput.value = "+1(123)-456";
+    q["maskInputAdapter"].updateInputElementText("+1(123)-456");
     testInput.blur();
     q.onBlur({ target: testInput });
     expect(q.value, "a complete entry").toBe("1123456");

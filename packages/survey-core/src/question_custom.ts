@@ -1558,10 +1558,11 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   public getValueGetterContext(): IValueGetterContext {
     return new CompositeValueGetterContext(this);
   }
-  // The value formatted as a record is, unless the component formats it itself.
+  // The value formatted as a record is, unless the component formats it itself; a converted value in the panel's shape.
   protected getDisplayValueCore(keyAsText: boolean, value: any): any {
     if (!!this.customQuestion.json.getDisplayValue) return super.getContentDisplayValueCore(keyAsText, value, <any>this.contentPanel);
-    return formatDataDisplayValue(keyAsText, Helpers.getUnbindValue(value), (key: string): Question => this.contentPanel.getQuestionByValueName(key));
+    return formatDataDisplayValue(keyAsText, Helpers.getUnbindValue(this.customQuestion.getValueFromQuestion(value)),
+      (key: string): Question => this.contentPanel.getQuestionByValueName(key));
   }
   private setAfterRenderCallbacks(panel: PanelModel) {
     if (!panel || !this.customQuestion) return;

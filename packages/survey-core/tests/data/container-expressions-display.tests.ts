@@ -520,3 +520,21 @@ describe("step 06 review: named behaviour changes", () => {
     expect(plain(m.getDisplayValue(false)), "#2: the rows' cells").toEqual([{ c: "One" }, { c: "Two" }]);
   });
 });
+
+describe("the display of a composite with converters (valueToQuestion / valueFromQuestion)", () => {
+  afterEach(() => { ComponentCollection.Instance.clear(); });
+  test("the stored value is formatted in the content panel's shape, the given one too", () => {
+    ComponentCollection.Instance.add(<any>{ name: "pinconverted", elementsJSON: [
+      { type: "dropdown", name: "item1", title: "Item 1", choices: [{ value: "a", text: "A" }] }, { type: "text", name: "item2" }],
+    valueToQuestion: (val: any): any => !val ? "" : (val.item1 || "") + "," + (val.item2 || ""),
+    valueFromQuestion: (val: any): any => { if (!val) return {}; const res = val.split(","); return { item1: res[0], item2: res[1] || "" }; } });
+    const survey = new SurveyModel({ elements: [{ type: "pinconverted", name: "q1" }] });
+    const q1 = survey.getQuestionByName("q1");
+    q1.value = "a,b";
+    expect(survey.data, "#1: stored through valueToQuestion").toEqual({ q1: "a,b" });
+    expect(plain(q1.getDisplayValue(false)), "#2").toEqual({ item1: "A", item2: "b" });
+    expect(plain(q1.getDisplayValue(true)), "#3: keysAsText").toEqual({ "Item 1": "A", item2: "b" });
+    expect(plain(q1.getDisplayValue(false, "a,z")), "#4: the given value").toEqual({ item1: "A", item2: "z" });
+    expect(plain(survey.getPlainData()[0].displayValue), "#5").toEqual({ "Item 1": "A", item2: "b" });
+  });
+});

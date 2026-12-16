@@ -15,6 +15,8 @@ import { SurveyElement } from "../src/survey-element";
 import { setOldTheme } from "./oldTheme";
 import { CustomWidgetCollection } from "../src/questionCustomWidgets";
 import { Helpers } from "../src/helpers";
+import { DomWindowHelper } from "../src/global_variables_utils";
+import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
 import { FunctionFactory, registerFunction } from "../src/functionsfactory";
 import { describe, test, expect, vi } from "vitest";
 describe("Panel", () => {
@@ -1582,6 +1584,201 @@ describe("Panel", () => {
         expect(rows[2].isNeedRender, "rendered when it mounts").toBe(true);
         survey.dispose();
       }, false);
+    });
+    describe("the expand animation follows the rows rendered while it runs", () => {
+      // jsdom has no layout and reports no animation, so the animation would end inside afterRerender():
+      // keep it running until the test dispatches animationend, and give the content the heights a browser would.
+      let frames: Array<FrameRequestCallback>;
+      let heights: { offset: number, scroll: number };
+      async function runExpandTest(func: (runFrames: () => void) => Promise<void>): Promise<void> {
+        const win = window as any;
+        const prevObserver = win.IntersectionObserver;
+        const prevAnimationEnabled = settings.animationEnabled;
+        const prevGetComputedStyle = win.getComputedStyle;
+        frames = [];
+        heights = { offset: 100, scroll: 100 };
+        MockIntersectionObserver.instances = [];
+        win.IntersectionObserver = MockIntersectionObserver;
+        settings.animationEnabled = true;
+        win.getComputedStyle = (el: HTMLElement) => {
+          const style = prevGetComputedStyle.call(win, el);
+          if (!el.className || el.className.indexOf("expandable-content--enter") < 0 && el.className.indexOf("expandable-content--leave") < 0) return style;
+          return { paddingTop: "0px", paddingBottom: "0px", borderTopWidth: "0px", borderBottomWidth: "0px", marginTop: "0px", marginBottom: "0px",
+            boxSizing: "border-box", animationName: "fadeIn, moveInWithOverflow", animationDuration: "0.5s, 0.15s", animationDelay: "0.15s, 0s" };
+        };
+        const rafSpy = vi.spyOn(DomWindowHelper, "requestAnimationFrame").mockImplementation((cb) => { frames.push(cb); return frames.length; });
+        const cancelSpy = vi.spyOn(DomWindowHelper, "cancelAnimationFrame").mockImplementation((id) => { frames[id - 1] = undefined; });
+        const runFrames = () => {
+          const pending = frames;
+          frames = [];
+          pending.forEach(cb => cb && cb(0));
+        };
+        try {
+          await func(runFrames);
+        } finally {
+          rafSpy.mockRestore();
+          cancelSpy.mockRestore();
+          win.getComputedStyle = prevGetComputedStyle;
+          settings.animationEnabled = prevAnimationEnabled;
+          if (prevObserver) win.IntersectionObserver = prevObserver; else delete win.IntersectionObserver;
+        }
+      }
+      function renderElement(el: SurveyElement): HTMLElement {
+        const root = document.createElement("div");
+        const content = document.createElement("div");
+        const css = el.isPanel ? el.cssClasses.panel : el.cssClasses;
+        content.className = css.expandableContent;
+        Object.defineProperty(content, "offsetHeight", { configurable: true, get: () => heights.offset });
+        Object.defineProperty(content, "scrollHeight", { configurable: true, get: () => heights.scroll });
+        root.appendChild(content);
+        el.enableOnElementRerenderedEvent();
+        el.afterRender(root);
+        return content;
+      }
+      function mountRows(panel: PanelModelBase): Array<HTMLElement> {
+        return panel.rows.map(row => {
+          const div = document.createElement("div");
+          row.setRootElement(div);
+          return div;
+        });
+      }
+      function unmountRows(panel: PanelModelBase): void {
+        // what the renderers do when the content unmounts after a collapse
+        panel.rows.forEach(row => {
+          row.setRootElement(undefined);
+          row.isNeedRender = !row.isLazyRendering();
+        });
+      }
+      function endAnimation(content: HTMLElement): void {
+        content.dispatchEvent(new Event("animationend"));
+        content.dispatchEvent(new Event("animationend"));
+      }
+      async function startExpand(el: SurveyElement, mount: () => void): Promise<void> {
+        el.expand(false);
+        await new Promise<void>(resolve => queueMicrotask(resolve));
+        mount();
+        el.afterRerender();
+      }
+      const heightTo = (content: HTMLElement) => content.style.getPropertyValue("--animation-height-to");
+      test("a collapsed panel with lazy rows", async () => {
+        await runExpandTest(async (runFrames) => {
+          const survey = new SurveyModel({
+            elements: [{ type: "panel", name: "p1", state: "collapsed", elements: [1, 2, 3].map(i => ({ type: "comment", name: "q" + i })) }]
+          });
+          survey.lazyRenderEnabled = true;
+          const panel = <PanelModel>survey.getPanelByName("p1");
+          renderPage(survey);
+          const content = renderElement(panel);
+          const observer = MockIntersectionObserver.instances[1];
+          for (let pass = 1; pass <= 2; pass++) {
+            heights.offset = heights.scroll = 100;
+            let divs: Array<HTMLElement>;
+            await startExpand(panel, () => { divs = mountRows(panel); });
+            expect(panel.rows.map(row => row.isNeedRender), "pass " + pass + ": the rows are skeletons when the animation measures").toEqual([false, false, false]);
+            expect(heightTo(content), "pass " + pass + ": the height is measured from the skeletons").toBe("100px");
+            observer.intersect(divs[0]);
+            observer.intersect(divs[1]);
+            expect(panel.rows.map(row => row.isNeedRender), "pass " + pass + ": two rows render during the animation").toEqual([true, true, false]);
+            heights.scroll = 250;
+            runFrames();
+            expect(heightTo(content), "pass " + pass + ": the animation height follows the rendered rows").toBe("250px");
+            heights.scroll = 240;
+            runFrames();
+            expect(heightTo(content), "pass " + pass + ": the height does not shrink").toBe("250px");
+            endAnimation(content);
+            expect(heightTo(content), "pass " + pass + ": the variables are removed at the end").toBe("");
+            runFrames();
+            expect(frames.length, "pass " + pass + ": nothing follows the height after the animation").toBe(0);
+
+            panel.collapse();
+            await new Promise<void>(resolve => queueMicrotask(resolve));
+            expect(heightTo(content), "pass " + pass + ": the collapse measures the content").toBe("100px");
+            heights.scroll = 400;
+            runFrames();
+            expect(heightTo(content), "pass " + pass + ": the collapse does not follow the content").toBe("100px");
+            endAnimation(content);
+            runFrames();
+            runFrames();
+            expect(frames.length, "pass " + pass + ": the collapse is cleaned up").toBe(0);
+            unmountRows(panel);
+          }
+          survey.dispose();
+        });
+      });
+      test("rows of a panel nested in the expanding panel", async () => {
+        await runExpandTest(async (runFrames) => {
+          const survey = new SurveyModel({
+            elements: [{ type: "panel", name: "p1", state: "collapsed", elements: [
+              { type: "comment", name: "q1" },
+              { type: "panel", name: "p2", elements: [{ type: "comment", name: "q2" }, { type: "comment", name: "q3" }] }
+            ] }]
+          });
+          survey.lazyRenderEnabled = true;
+          const panel = <PanelModel>survey.getPanelByName("p1");
+          const nested = <PanelModel>survey.getPanelByName("p2");
+          renderPage(survey);
+          const content = renderElement(panel);
+          let nestedDivs: Array<HTMLElement>;
+          await startExpand(panel, () => {
+            mountRows(panel);
+            nested.afterRender(document.createElement("div"));
+            nestedDivs = mountRows(nested);
+          });
+          expect(heightTo(content)).toBe("100px");
+          const nestedObserver = MockIntersectionObserver.instances[2];
+          nestedObserver.intersect(nestedDivs[0]);
+          expect(nested.rows[0].isNeedRender, "a nested row renders during the animation").toBe(true);
+          heights.scroll = 180;
+          runFrames();
+          expect(heightTo(content), "the animation height follows the nested row").toBe("180px");
+          endAnimation(content);
+          survey.dispose();
+        });
+      });
+      test("a collapsed dynamic panel", async () => {
+        await runExpandTest(async (runFrames) => {
+          const survey = new SurveyModel({
+            elements: [{ type: "paneldynamic", name: "dp", state: "collapsed", panelCount: 1,
+              templateElements: [{ type: "comment", name: "q1" }, { type: "comment", name: "q2" }] }]
+          });
+          survey.lazyRenderEnabled = true;
+          const question = <QuestionPanelDynamicModel>survey.getQuestionByName("dp");
+          renderPage(survey);
+          const content = renderElement(question);
+          const inner = question.panels[0];
+          let divs: Array<HTMLElement>;
+          await startExpand(question, () => {
+            inner.afterRender(document.createElement("div"));
+            divs = mountRows(inner);
+          });
+          expect(heightTo(content)).toBe("100px");
+          const observer = MockIntersectionObserver.instances[MockIntersectionObserver.instances.length - 1];
+          observer.intersect(divs[1]);
+          expect(inner.rows[1].isNeedRender, "a row of the dynamic panel renders during the animation").toBe(true);
+          heights.scroll = 210;
+          runFrames();
+          expect(heightTo(content), "the animation height follows it").toBe("210px");
+          endAnimation(content);
+          survey.dispose();
+        });
+      });
+      test("no animation, nothing to follow", async () => {
+        await runExpandTest(async () => {
+          settings.animationEnabled = false;
+          const survey = new SurveyModel({
+            elements: [{ type: "panel", name: "p1", state: "collapsed", elements: [{ type: "comment", name: "q1" }] }]
+          });
+          survey.lazyRenderEnabled = true;
+          const panel = <PanelModel>survey.getPanelByName("p1");
+          renderPage(survey);
+          const content = renderElement(panel);
+          await startExpand(panel, () => mountRows(panel));
+          expect(panel.renderedIsExpanded).toBe(true);
+          expect(heightTo(content)).toBe("");
+          expect(frames.length, "no frame is requested").toBe(0);
+          survey.dispose();
+        });
+      });
     });
   });
   test("scrollElementToTop does not dispatch the lazy rendering check without lazy rendering", () => {

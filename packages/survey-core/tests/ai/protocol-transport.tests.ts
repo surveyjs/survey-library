@@ -23,13 +23,13 @@ function sseResponse(events: Array<any>): any {
   return { ok: true, status: 200, body: streamOf([enc.encode(events.map(frame).join(""))]), json: async () => ({}) };
 }
 // a fake server: one array of events (or a function) per step; records the requests
-function fakeFetch(steps: Array<Array<any> | ((req: AIStepRequest) => any)>) {
+function fakeFetch(steps: Array<Array<any> | ((req: AIStepRequest, init: any) => any)>) {
   const requests: Array<{ body: AIStepRequest, headers: any, signal: AbortSignal }> = [];
   const fetchFunc = async (url: string, init: any) => {
     const body = JSON.parse(init.body);
     requests.push({ body: body, headers: init.headers, signal: init.signal });
     const step = steps[requests.length - 1];
-    if (typeof step === "function") return step(body);
+    if (typeof step === "function") return step(body, init);
     return sseResponse(step || []);
   };
   return { fetchFunc, requests };
@@ -166,6 +166,42 @@ describe("AI protocol: agent loop", () => {
     const outcome = await loop.run({ conversation, userText: "x", locale });
     expect([outcome.kind, signal.aborted], "#1").toEqual(["cancelled", true]);
     expect(JSON.stringify(conversation.messages), "#2").toBe(before);
+  });
+  test("cancel while a tool runs: the request ends as cancelled and leaves the conversation, though the tool finishes", async () => {
+    const setCall = { id: "c1", name: "set_property", args: { value: "{age} >= 18" } };
+    const { fetchFunc } = fakeFetch([[{ type: "tool_call", call: setCall }, assistant([setCall]), done]]);
+    let loopRef: AIAgentLoop;
+    const executor = fakeExecutor({ set_property: () => {
+      loopRef.cancel();
+      return { ok: true, data: { validation: validation(true) } };
+    } });
+    const { loop } = createLoop(fetchFunc, executor);
+    loopRef = loop;
+    const conversation = new AIConversation();
+    conversation.messages.push({ role: "user", text: "earlier" });
+    const before = JSON.stringify(conversation.messages);
+    const outcome = await loop.run({ conversation, userText: "x", locale });
+    expect([outcome.kind, executor.calls.length], "#1").toEqual(["cancelled", 1]);
+    expect(JSON.stringify(conversation.messages), "#2").toBe(before);
+  });
+  test("a second run of a loop stops the first: the history holds only the second request", async () => {
+    const reply = (id: string, text: string) => ({ id: id, name: "reply", args: { text: text, kind: "info" } });
+    const replyStep = (id: string, text: string) => [{ type: "reply", call: reply(id, text) }, assistant([reply(id, text)]), done];
+    const { fetchFunc, requests } = fakeFetch([
+      (body: AIStepRequest, init: any) => new Promise((resolve, reject) => {
+        init.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+        setTimeout(() => resolve(sseResponse(replyStep("r1", "one"))), 20);
+      }),
+      replyStep("r2", "two"),
+    ]);
+    const { loop } = createLoop(fetchFunc, fakeExecutor({}));
+    const conversation = new AIConversation();
+    const first = loop.run({ conversation, userText: "one", locale });
+    const second = loop.run({ conversation, userText: "two", locale });
+    const outcomes = await Promise.all([first, second]);
+    expect([outcomes[0].kind, outcomes[1].kind, requests[0].signal.aborted], "#1").toEqual(["cancelled", "reply", true]);
+    expect(requests[1].body.messages.map((m: any) => m.text), "#2").toEqual(["two"]);
+    expect(conversation.messages.map(m => m.role), "#3").toEqual(["user", "assistant"]);
   });
   test("HTTP 429 with an error body: RATE_LIMITED with retryAfterSec; headers from getHeaders on the step", async () => {
     const { fetchFunc, requests } = fakeFetch([() => ({ ok: false, status: 429, json: async () => ({ code: "RATE_LIMITED", message: "slow", retryAfterSec: 7 }) })]);

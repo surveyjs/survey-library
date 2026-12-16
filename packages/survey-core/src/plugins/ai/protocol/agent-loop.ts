@@ -55,7 +55,7 @@ const setupErrors = ["PROTOCOL_UNSUPPORTED", "BUNDLE_UNAVAILABLE", "CONTEXT_TYPE
 
 // One author or respondent request: steps until the server asks back, replies, or a proposed value passes its
 // check (or fails it after the fix attempts). The history lives in the conversation; a cancelled or failed
-// request leaves it as it was.
+// request leaves it as it was. A loop runs one request at a time: a new run stops the running one.
 export class AIAgentLoop {
   private controller: AbortController;
   private stepClient: IAIStepClient;
@@ -71,21 +71,37 @@ export class AIAgentLoop {
     answerTo?: AIStepUserMessage["answerTo"], locale: AIStepRequest["locale"],
   }): Promise<AIRequestOutcome> {
     const conversation = input.conversation;
-    const startLength = conversation.messages.length;
+    if (!!this.controller)this.controller.abort();
     const controller = new AbortController();
     this.controller = controller;
+    // The history may be shared with a request started after this one (a Filter Control's next description), so a
+    // stop or a failure takes out only this request's own messages, and a stop at once: the next request copies the
+    // history as it starts.
+    const added: Array<AIStepMessage> = [];
+    const push = (message: AIStepMessage): void => {
+      conversation.messages.push(message);
+      added.push(message);
+    };
+    const removeAdded = (): void => {
+      added.forEach(message => {
+        const index = conversation.messages.indexOf(message);
+        if (index > -1) conversation.messages.splice(index, 1);
+      });
+      added.length = 0;
+    };
+    controller.signal.addEventListener("abort", removeAdded);
     const userMessage: AIStepUserMessage = { role: "user", text: input.userText || "" };
     if (!!input.context) userMessage.context = input.context;
     if (!!input.restrictions) userMessage.restrictions = input.restrictions;
     if (!!input.answerTo) userMessage.answerTo = input.answerTo;
-    conversation.messages.push(userMessage);
+    push(userMessage);
     const requestId = createAIId();
     const contextType = this.options.contextType;
     const mode: AIMode = this.options.mode || "propose";
     const maxSteps = this.options.maxSteps > 0 ? Math.min(this.options.maxSteps, aiClientMaxSteps) : aiClientMaxSteps;
     let attempt = 0;
     const rollback = (): AIRequestOutcome => {
-      conversation.messages.splice(startLength);
+      removeAdded();
       return { kind: "cancelled" };
     };
     try {
@@ -111,15 +127,15 @@ export class AIAgentLoop {
         const collected = await this.sendStep(request, headers, controller.signal);
         if (controller.signal.aborted) return rollback();
         if (!!collected.error) {
-          conversation.messages.splice(startLength);
+          removeAdded();
           this.reportError(collected.error);
           return { kind: "error", error: collected.error };
         }
         if (!collected.assistant) {
-          conversation.messages.splice(startLength);
+          removeAdded();
           return { kind: "error", error: { code: "INTERNAL", message: "The step ended without an assistant message." } };
         }
-        conversation.messages.push(collected.assistant);
+        push(collected.assistant);
         if (!!collected.askUser) return { kind: "ask_user", call: collected.askUser };
 
         let lastWrite: { value: string, validation: AIValidationResult } = undefined;
@@ -143,20 +159,22 @@ export class AIAgentLoop {
             validation.attemptsLeft = Math.max(0, this.options.getFixAttempts() + 1 - attempt);
             lastWrite = { value: call.args.value, validation: validation };
           }
-          conversation.messages.push({ role: "tool", toolCallId: call.id, name: call.name, result: result });
+          push({ role: "tool", toolCallId: call.id, name: call.name, result: result });
         }
+        // stopped while the last tool ran: what it returned answers nothing
+        if (controller.signal.aborted) return rollback();
         if (mode === "apply") {
           // the writes are in the survey; a reply composed before a failed write is not shown: the model gets
           // the results and replies again
           if (failedWrites > 0 && !!collected.reply && step < maxSteps - 1) {
-            conversation.messages.push({ role: "tool", toolCallId: collected.reply.id, name: "reply",
+            push({ role: "tool", toolCallId: collected.reply.id, name: "reply",
               result: { ok: false, error: "CANCELLED", message: "Not shown to the author: a change failed. Fix it, then reply again." } });
             this.options.onStatus({ phase: "retrying" });
             continue;
           }
           if (!!collected.reply) return { kind: "reply", call: collected.reply };
           if (collected.toolCalls.length === 0) {
-            conversation.messages.splice(startLength);
+            removeAdded();
             return { kind: "error", error: { code: "INTERNAL", message: "The step produced nothing to act on." } };
           }
           continue;
@@ -169,15 +187,15 @@ export class AIAgentLoop {
         }
         if (!!collected.reply) return { kind: "reply", call: collected.reply };
         if (collected.toolCalls.length === 0) {
-          conversation.messages.splice(startLength);
+          removeAdded();
           return { kind: "error", error: { code: "INTERNAL", message: "The step produced nothing to act on." } };
         }
       }
-      conversation.messages.splice(startLength);
+      removeAdded();
       return { kind: "error", error: { code: "STEP_LIMIT", message: "The request took too many steps." } };
     } catch(e) {
       if (isAIAbortError(e) || controller.signal.aborted) return rollback();
-      conversation.messages.splice(startLength);
+      removeAdded();
       return { kind: "error", error: { code: "INTERNAL", message: (e && e.message) || String(e) } };
     } finally {
       if (this.controller === controller)this.controller = undefined;

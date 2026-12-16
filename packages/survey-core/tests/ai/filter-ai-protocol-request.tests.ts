@@ -147,6 +147,28 @@ describe("FilterAIProtocolRequest: a Filter Control asks the AI server of its Su
     await flush();
     expect(results).toEqual([{ status: "answer", conditions: [{ field: "age", operator: "less", value: 5 }], title: "Kids" }]);
   });
+  test("a request stopped by a new one leaves the history: the new one and the next see only answered requests", async () => {
+    const bodies: Array<any> = [];
+    vi.stubGlobal("fetch", (url: string, init: any) => {
+      bodies.push(JSON.parse(init.body));
+      if (bodies.length === 1) {
+        return new Promise((resolve, reject) => {
+          init.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+        });
+      }
+      return Promise.resolve(sse(proposalStep("p" + bodies.length, "{age} < 5", "Kids")));
+    });
+    const request = createFilter().createAIRequest();
+    const said = (body: any): Array<string> => body.messages.map((m: any) => m.role === "user" ? m.text : m.role);
+    request.generate("adults", (): void => { });
+    await flush();
+    request.generate("kids", (): void => { });
+    await flush();
+    request.generate("toddlers", (): void => { });
+    await flush();
+    expect(said(bodies[1]), "#1").toEqual(["kids"]);
+    expect(said(bodies[2]), "#2").toEqual(["kids", "assistant", "tool", "toddlers"]);
+  });
   test("a request disposed while the server answers reports nothing", async () => {
     vi.stubGlobal("fetch", (url: string, init: any) => new Promise((resolve, reject) => {
       init.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));

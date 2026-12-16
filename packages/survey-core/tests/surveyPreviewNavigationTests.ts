@@ -42,10 +42,10 @@ describe("Preview in navigation", () => {
   });
   test("previewNavigationTitle comes from the localization strings", () => {
     const survey = new SurveyModel(createJson());
-    expect(survey.locPreviewNavigationTitle.renderedHtml, "default caption").toBe("Review");
+    expect(survey.locPreviewNavigationTitle.renderedHtml, "default caption").toBe("Preview");
     expect(survey.toJSON().previewNavigationTitle, "default is not serialized").toBeUndefined();
     survey.previewText = "Check answers";
-    expect(survey.locPreviewNavigationTitle.renderedHtml, "does not depend on previewText").toBe("Review");
+    expect(survey.locPreviewNavigationTitle.renderedHtml, "does not depend on previewText").toBe("Preview");
     survey.previewNavigationTitle = "Summary";
     expect(survey.locPreviewNavigationTitle.renderedHtml, "custom title").toBe("Summary");
     expect(survey.toJSON().previewNavigationTitle, "custom title is serialized").toBe("Summary");

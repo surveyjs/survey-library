@@ -7,20 +7,74 @@ import { PageModel } from "./page";
 import { SurveyModel } from "./survey";
 import { getLocaleString } from "./surveyStrings";
 import { toCssClasses } from "./utils/cssClassBuilder";
+import { LocalizableString } from "./localizablestring";
+
+export class PreviewNavigationStep extends Base {
+  constructor(public survey: SurveyModel) {
+    super();
+  }
+  public get locNavigationTitle(): LocalizableString {
+    return this.survey.locPreviewNavigationTitle;
+  }
+  public get renderedNavigationTitle(): string {
+    return this.locNavigationTitle.renderedHtml;
+  }
+  public get navigationDescription(): string {
+    return "";
+  }
+}
+
+export type ProgressButtonsItem = PageModel | PreviewNavigationStep;
+
+const surveyPropertiesAffectingItems = ["isShowingPreview", "showPreviewInNavigation", "showPreviewBeforeComplete", "readOnly", "questionsOnPageMode", "pages"];
 
 export class ProgressButtons extends Base {
   constructor(public survey: SurveyModel) {
     super();
     survey.onPagesVisibleChangedCallback = () => {
       this.visiblePages = survey.visiblePages;
+      this.updateItems();
     };
     survey.onCurrentPageChanged.add(this.onCurrentPageChanged);
     survey.onValueChanged.add(this.onSurveyValueChanged);
+    survey.onPageVisibleChanged.add(this.onPageVisibleChanged);
+    survey.registerFunctionOnPropertiesValueChanged(surveyPropertiesAffectingItems, this.updateItems, this.itemsKey);
     this.visiblePages = survey.visiblePages;
+    this.updateItems();
   }
 
   @propertyArray() visiblePages: PageModel[];
+  @propertyArray() items: ProgressButtonsItem[];
   @property({ defaultValue: 0 }) private valueChangedCounter: number;
+  private readonly itemsKey = "progressButtonsItems" + this.uniqueId;
+  private previewStepValue: PreviewNavigationStep;
+
+  private get previewStep(): PreviewNavigationStep {
+    if (!this.previewStepValue) {
+      this.previewStepValue = new PreviewNavigationStep(this.survey);
+    }
+    return this.previewStepValue;
+  }
+  // The real pages, never the preview or single-page container: isShowingPreview changes before the container is updated
+  private readonly updateItems = (): void => {
+    const items: ProgressButtonsItem[] = [].concat(this.survey.navigationPages);
+    if (this.hasPreviewStep) {
+      items.push(this.previewStep);
+    }
+    this.items = items;
+  };
+  // A single-page survey shows its preview step in the TOC only
+  private get hasPreviewStep(): boolean {
+    return this.survey.isPreviewInNavigation && !this.survey.isSinglePage;
+  }
+  private isPreviewStep(item: ProgressButtonsItem): item is PreviewNavigationStep {
+    return item instanceof PreviewNavigationStep;
+  }
+  public get currentIndex(): number {
+    if (!this.hasPreviewStep) return this.survey.currentPageNo;
+    if (this.survey.state === "preview") return this.items.length - 1;
+    return this.items.indexOf(this.survey.currentPage);
+  }
 
   public isListElementClickable(index: number | any): boolean {
     if (!this.survey.onServerValidateQuestions ||
@@ -28,11 +82,14 @@ export class ProgressButtons extends Base {
       this.survey.checkErrorsMode === "onComplete") {
       return true;
     }
-    return index <= this.survey.currentPageNo + 1;
+    return index <= this.currentIndex + 1;
   }
   public isListElementPassed(index: number): boolean {
-    const page = this.survey.visiblePages[index];
-    return page.wasShown && page.hasValueAnyQuestion(false, false) && this.isAllRequiredAnswered(page);
+    const item = this.items[index];
+    if (this.isPreviewStep(item)) {
+      return this.survey.wasPreviewShown && this.items.every((_, i) => i === index || this.isListElementPassed(i));
+    }
+    return item.wasShown && item.hasValueAnyQuestion(false, false) && this.isAllRequiredAnswered(item);
   }
   private isAllRequiredAnswered(page: PageModel): boolean {
     const info = page.getProgressInfo();
@@ -62,18 +119,20 @@ export class ProgressButtons extends Base {
     return result;
   }
   public getListElementCss(index: number | any): string {
-    if (index >= this.survey.visiblePages.length) return;
+    if (index >= this.items.length) return;
     return toCssClasses(
       this.isListElementPassed(index) && this.survey.css.progressButtonsListElementPassed,
-      this.survey.currentPageNo === index && this.survey.css.progressButtonsListElementCurrent,
+      this.currentIndex === index && this.survey.css.progressButtonsListElementCurrent,
       !this.isListElementClickable(index) && this.survey.css.progressButtonsListElementNonClickable
     );
   }
-  public clickListElement(element: number | PageModel): void {
-    if (!(element instanceof PageModel)) {
-      element = this.survey.visiblePages[element];
+  public clickListElement(element: number | ProgressButtonsItem): void {
+    const item = typeof element === "number" ? this.items[element] : element;
+    if (this.isPreviewStep(item)) {
+      this.survey.showPreviewFromNavigation();
+    } else if (!!item) {
+      this.survey.tryNavigateToPage(item);
     }
-    this.survey.tryNavigateToPage(element);
   }
 
   public get isFitToSurveyWidth(): boolean {
@@ -106,10 +165,10 @@ export class ProgressButtons extends Base {
   public get pageTitleLocation(): "top" | "bottom" | "inline" {
     return this.survey.progressBarNavigationTextLocation || "top";
   }
-  public getItemNumber(page: PageModel): string {
+  public getItemNumber(item: ProgressButtonsItem): string {
     let result = "";
     if (this.showItemNumbers) {
-      result += this.survey.visiblePages.indexOf(page) + 1;
+      result += this.items.indexOf(item) + 1;
     }
     return result;
   }
@@ -126,12 +185,15 @@ export class ProgressButtons extends Base {
     return this.isPageSelected(index) ? 0 : -1;
   }
   public isPageSelected(index: number): boolean {
-    return index === this.survey.currentPageNo;
+    return index === this.currentIndex;
   }
 
   public dispose(): void {
     this.survey.onCurrentPageChanged.remove(this.onCurrentPageChanged);
     this.survey.onValueChanged.remove(this.onSurveyValueChanged);
+    this.survey.onPageVisibleChanged.remove(this.onPageVisibleChanged);
+    this.survey.unRegisterFunctionOnPropertiesValueChanged(surveyPropertiesAffectingItems, this.itemsKey);
+    this.previewStepValue?.dispose();
     super.dispose();
   }
 
@@ -141,13 +203,16 @@ export class ProgressButtons extends Base {
   private readonly onSurveyValueChanged = (): void => {
     this.valueChangedCounter++;
   };
+  private readonly onPageVisibleChanged = (): void => {
+    this.updateItems();
+  };
 
-  public getButtonAriaLabel(page: PageModel): string {
-    const index = this.survey.visiblePages.indexOf(page) + 1;
-    return page.renderedNavigationTitle || this.survey.getLocalizationFormatString("progressbarPage", index);
+  public getButtonAriaLabel(item: ProgressButtonsItem): string {
+    const index = this.items.indexOf(item) + 1;
+    return item.renderedNavigationTitle || this.survey.getLocalizationFormatString("progressbarPage", index);
   }
   public onKeyDown(event: KeyboardEvent): void {
-    const tabs = this.visiblePages;
+    const tabs = this.items;
     if (!tabs.length) return;
 
     const target = event.target as HTMLElement;

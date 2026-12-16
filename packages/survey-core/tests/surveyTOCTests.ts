@@ -1349,6 +1349,23 @@ describe("TOC", () => {
       survey.fromJSON({ pages: [{ name: "p3", elements: [{ type: "text", name: "q3" }] }] });
       expect(list.actions.map(action => action.id), "#3: loading JSON does not rebuild the items").toEqual(itemIds);
     });
+
+    test("two TOC lists of one survey keep their own property listeners", () => {
+      const survey = new SurveyModel({ pages: [{ name: "p1", elements: [{ type: "text", name: "q1" }] }, { name: "p2", elements: [{ type: "text", name: "q2" }] }] });
+      const addPage = (name: string): void => {
+        const page = new PageModel(name);
+        page.addNewQuestion("text", "q_" + name);
+        survey.addPage(page);
+      };
+      const list = createTOCListModel(survey);
+      const tocModel = new TOCModel(survey);
+      addPage("p3");
+      expect(list.actions.map(action => action.id), "#1: the first list is updated").toEqual(["p1", "p2", "p3"]);
+      expect(tocModel.listModel.actions.map(action => action.id), "#2: the second list is updated").toEqual(["p1", "p2", "p3"]);
+      tocModel.dispose();
+      addPage("p4");
+      expect(list.actions.map(action => action.id), "#3: disposing the second list keeps the first one").toEqual(["p1", "p2", "p3", "p4"]);
+    });
   });
 });
 

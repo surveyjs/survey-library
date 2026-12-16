@@ -13,7 +13,7 @@
       >
         <ul :class="css.progressButtonsList" role="presentation">
           <li
-            v-for="(page, index) in model.visiblePages"
+            v-for="(page, index) in model.items"
             :key="'listelement' + page.uniqueId"
             :class="model.getListElementCss(index)"
             :data-page-number="model.getItemNumber(page)"

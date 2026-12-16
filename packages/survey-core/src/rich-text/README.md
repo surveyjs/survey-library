@@ -47,7 +47,15 @@ A localizable string renders as HTML when its serializer type is `"html"` or `"i
 - A property whose type is `"inlinehtml"` renders as one line (marks and links; blocks become `<br>`).
 - Every other property, including ordinary `"text"` titles and descriptions, stays plain. Markdown is not interpreted.
 
-To opt a property in, change its serializer type:
+`setupRichContent` opts the localizable properties of the named classes in at once. A property whose type is `"string"` becomes `"inlinehtml"`. A property whose type is `"text"` becomes `"html"`. With no arguments it does this for every class in the serializer.
+
+```ts
+import { setupRichContent } from "survey-core";
+
+setupRichContent("survey", "page");
+```
+
+To opt a single property in, change its serializer type:
 
 ```ts
 Serializer.findProperty("question", "title").type = "inlinehtml";

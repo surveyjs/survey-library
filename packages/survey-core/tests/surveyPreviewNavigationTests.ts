@@ -1,7 +1,8 @@
 import { SurveyModel } from "../src/survey";
 import { Serializer } from "../src/jsonobject";
 import { ProgressButtons, PreviewNavigationStep } from "../src/progress-buttons";
-import { createTOCListModel } from "../src/surveyToc";
+import { createTOCListModel, TOCModel } from "../src/surveyToc";
+import { SurveyElement } from "../src/survey-element";
 import { FunctionFactory } from "../src/functionsfactory";
 
 import { describe, test, expect } from "vitest";
@@ -150,26 +151,64 @@ describe("Preview in navigation", () => {
       FunctionFactory.Instance.unregister("asyncPreviewFunc");
     }
   });
-  test("single-page mode has no preview step", () => {
+  test("single-page mode has the preview step in the TOC, not in the progress bar", () => {
     const survey = new SurveyModel(createJson({ questionsOnPageMode: "singlePage", showTOC: true, showProgressBar: true, progressBarType: "pages", headerView: "basic" }));
-    expect(survey.isPreviewInNavigation).toBe(false);
-    expect(survey.showPreviewFromNavigation()).toBe(false);
+    expect(survey.isPreviewInNavigation).toBe(true);
     const progress = new ProgressButtons(survey);
     const toc = createTOCListModel(survey);
     expect(progress.items.map((p: any) => p.name), "progress bar").toEqual(["page1", "page2", "page3"]);
-    expect(toc.visibleItems.map(i => i.id), "TOC").toEqual(["page1", "page2", "page3"]);
+    expect(toc.visibleItems.map(i => i.id), "TOC").toEqual(["page1", "page2", "page3", TOCModel.PreviewItemId]);
     const hasProgress = () => ["header", "contentTop", "center"].some(c => survey.getContainerContent(c as any).some(el => el.id === "progress-buttons"));
-    survey.showPreview();
-    expect(survey.state).toBe("preview");
+    const hasToc = () => survey.getContainerContent("left").some(el => el.id === "toc-navigation");
+    expect(hasToc(), "TOC in single-page mode").toBe(true);
+    toc.visibleItems.filter(i => i.id === TOCModel.PreviewItemId)[0].action();
+    expect(survey.state, "the TOC item opens the preview").toBe("preview");
     expect(hasProgress(), "no progress bar in preview").toBe(false);
-    expect(survey.getContainerContent("left").some(el => el.id === "toc-navigation"), "no TOC in preview").toBe(false);
-    survey.cancelPreview();
+    expect(hasToc(), "TOC in preview").toBe(true);
+    expect(toc.selectedItem.id, "the preview item is selected").toBe(TOCModel.PreviewItemId);
+    expect(survey.isShowPrevButton, "Previous returns to the form").toBe(true);
+    survey.performPrevious();
+    expect(survey.state, "Previous leaves preview").toBe("running");
+    expect(survey.activePage.name, "back to the single page").toBe("single-page");
     survey.questionsOnPageMode = "standard";
     expect(progress.items.length, "progress bar: standard mode").toBe(4);
     expect(toc.visibleItems.length, "TOC: standard mode").toBe(4);
     survey.questionsOnPageMode = "singlePage";
     expect(progress.items.length, "progress bar: single-page mode again").toBe(3);
-    expect(toc.visibleItems.length, "TOC: single-page mode again").toBe(3);
+    expect(toc.visibleItems.length, "TOC: single-page mode again").toBe(4);
+  });
+  test("single-page mode: a TOC page item leaves preview and focuses that page once it is rendered", () => {
+    const focusedIds: Array<string> = [];
+    const oldFunc = SurveyElement.FocusElement;
+    SurveyElement.FocusElement = (elId: string): boolean => { focusedIds.push(elId); return true; };
+    try {
+      const survey = new SurveyModel(createJson({ questionsOnPageMode: "singlePage", showTOC: true }));
+      const toc = createTOCListModel(survey);
+      survey.showPreviewFromNavigation();
+      expect(survey.state).toBe("preview");
+      toc.visibleItems.filter(i => i.id === "page2")[0].action();
+      expect(survey.state, "leaves preview").toBe("running");
+      expect(survey.activePage.name, "back to the single page").toBe("single-page");
+      expect(focusedIds, "nothing is focused before the page is rendered").toEqual([]);
+      survey.afterRenderPage(<HTMLElement>{});
+      expect(focusedIds, "the first question of page2 is focused").toEqual([survey.getQuestionByName("q2").inputId]);
+    } finally {
+      SurveyElement.FocusElement = oldFunc;
+    }
+  });
+  test("single-page mode: leaving preview for a page does not affect a later switch to standard mode", () => {
+    const getPageAfterSwitch = (clickPage: boolean): string => {
+      const survey = new SurveyModel(createJson({ questionsOnPageMode: "singlePage" }));
+      survey.showPreviewFromNavigation();
+      if (clickPage) {
+        survey.tryNavigateToPage(survey.pages[0]);
+      } else {
+        survey.cancelPreview();
+      }
+      survey.questionsOnPageMode = "standard";
+      return survey.currentPage.name;
+    };
+    expect(getPageAfterSwitch(true), "same page as after a plain cancel").toBe(getPageAfterSwitch(false));
   });
   test("showPreviewFromNavigation does nothing when the feature is inactive", () => {
     const survey = new SurveyModel(createJson({ showPreviewInNavigation: false }));

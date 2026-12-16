@@ -58,16 +58,20 @@ export class ProgressButtons extends Base {
   // The real pages, never the preview or single-page container: isShowingPreview changes before the container is updated
   private readonly updateItems = (): void => {
     const items: ProgressButtonsItem[] = [].concat(this.survey.navigationPages);
-    if (this.survey.isPreviewInNavigation) {
+    if (this.hasPreviewStep) {
       items.push(this.previewStep);
     }
     this.items = items;
   };
+  // A single-page survey shows its preview step in the TOC only
+  private get hasPreviewStep(): boolean {
+    return this.survey.isPreviewInNavigation && !this.survey.isSinglePage;
+  }
   private isPreviewStep(item: ProgressButtonsItem): item is PreviewNavigationStep {
     return item instanceof PreviewNavigationStep;
   }
   public get currentIndex(): number {
-    if (!this.survey.isPreviewInNavigation) return this.survey.currentPageNo;
+    if (!this.hasPreviewStep) return this.survey.currentPageNo;
     if (this.survey.state === "preview") return this.items.length - 1;
     return this.items.indexOf(this.survey.currentPage);
   }

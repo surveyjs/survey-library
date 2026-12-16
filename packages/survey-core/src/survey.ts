@@ -4417,6 +4417,9 @@ export class SurveyModel extends SurveyElementCore
     if (this.isShowingPreview) {
       if (!this.isPreviewInNavigation || this.navigationPages.indexOf(page) < 0) return false;
       this.cancelPreview(page);
+      if (this.isSinglePage) {
+        this.focusPageAfterRender(page);
+      }
       return true;
     }
     if (!this.performValidationOnPageChanging(page)) return false;
@@ -4470,8 +4473,9 @@ export class SurveyModel extends SurveyElementCore
   public get wasPreviewShown(): boolean {
     return this.getPropertyValue("wasPreviewShown", false);
   }
+  // A single-page survey has no progress bar of pages, so its preview step is in the TOC only
   public get isPreviewStepAvailableInProgressBar(): boolean {
-    return this.isPreviewInNavigation && this.getEffectiveProgressBarType() === "pages";
+    return this.isPreviewInNavigation && !this.isSinglePage && this.getEffectiveProgressBarType() === "pages";
   }
 
   private updateCurrentPage(): void {
@@ -5622,9 +5626,8 @@ export class SurveyModel extends SurveyElementCore
   @property() previewMode: string;
   @property() showPreviewInNavigation: boolean;
   @property({ localizable: { defaultStr: true } }) previewNavigationTitle: string;
-  // A single-page survey has no page sequence to add the preview step to
   public get isPreviewInNavigation(): boolean {
-    return !!this.showPreviewBeforeComplete && !!this.showPreviewInNavigation && this.isEditMode && !this.isDesignMode && !this.isSinglePage;
+    return !!this.showPreviewBeforeComplete && !!this.showPreviewInNavigation && this.isEditMode && !this.isDesignMode;
   }
   protected onFirstPageIsStartedChanged(): void {
     this.isStartedState = this.firstPageIsStartPage && this.pages.length > 1;
@@ -5666,6 +5669,8 @@ export class SurveyModel extends SurveyElementCore
     const previewName = "preview-page";
     let rootPage: PageModel = undefined;
     if (this.isSinglePage) {
+      // The single page has no current page to go to from the preview
+      this.gotoPageFromPreview = null;
       const cPage = this.pageContainerValue;
       if (cPage && cPage.name === previewName) {
         rootPage = <PageModel>cPage.elements[0];
@@ -9766,6 +9771,13 @@ export class SurveyModel extends SurveyElementCore
       this.focusQuestionInfo();
     }
     return true;
+  }
+  // Leaving the preview renders the page again: afterRenderPage focuses the question once its input exists
+  private focusPageAfterRender(page: PageModel): void {
+    const question = page.getFirstQuestionToFocus(false, true);
+    if (!!question) {
+      this.focusingQuestionInfo = { question: question, onError: false };
+    }
   }
   private focusQuestionInfo(): void {
     const question = this.focusingQuestionInfo?.question;

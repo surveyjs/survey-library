@@ -928,11 +928,11 @@ frameworks.forEach(framework => {
       await page.evaluate(() => {
         (<any>window).survey.currentPageNo = 1;
       });
-      await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-preview-step.png");
+      await compareScreenshot(page, ".sd-progress-buttons", "survey-progress-bar-top-preview-step.png");
 
       await page.getByRole("tab", { name: "Preview" }).click();
       await expect(page.locator(".sd-progress-buttons__list-element--current")).toContainText("Preview");
-      await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-preview-step-current.png");
+      await compareScreenshot(page, ".sd-progress-buttons", "survey-progress-bar-top-preview-step-current.png");
     });
 
     test("Check survey with progress top buttons - unnumbered with titles and descriptions", async ({ page }) => {

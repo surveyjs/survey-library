@@ -18,22 +18,23 @@ function restore(saved: Array<{ prop: JsonObjectProperty, type: string }>): void
 }
 
 describe("setupRichContent", () => {
-  test("string properties become inlinehtml and text properties become html", () => {
+  test("a markdown string becomes inlinehtml and a markdown text becomes html", () => {
     const saved = typesOf("survey").concat(typesOf("page"), typesOf("panelbase"));
     try {
       setupRichContent("survey", "page");
 
       expect(Serializer.findProperty("survey", "title").type).toBe("inlinehtml");
       expect(Serializer.findProperty("survey", "description").type).toBe("html");
-      expect(Serializer.findProperty("survey", "startSurveyText").type).toBe("inlinehtml");
       expect(Serializer.findProperty("survey", "completedHtml").type).toBe("html");
+      expect(Serializer.findProperty("survey", "startSurveyText").type).toBe("string");
+      expect(Serializer.findProperty("survey", "pagePrevText").type).toBe("string");
       expect(Serializer.findProperty("survey", "locale").type).toBe("string");
       expect(Serializer.findProperty("survey", "width").type).toBe("string");
 
       expect(Serializer.findProperty("page", "title").type).toBe("html");
       expect(Serializer.findProperty("page", "description").type).toBe("html");
       expect(Serializer.findProperty("page", "navigationTitle").type).toBe("inlinehtml");
-      expect(Serializer.findProperty("page", "navigationDescription").type).toBe("inlinehtml");
+      expect(Serializer.findProperty("page", "navigationDescription").type).toBe("string");
       expect(Serializer.findProperty("panelbase", "title").type).toBe("text");
     } finally {
       restore(saved);
@@ -64,24 +65,28 @@ describe("setupRichContent", () => {
       expect(Serializer.findProperty("itemvalue", "value").type).toBe("string");
       expect(Serializer.findProperty("question", "title").type).toBe("html");
       expect(Serializer.findProperty("question", "description").type).toBe("html");
+      expect(Serializer.findProperty("question", "commentText").type).toBe("inlinehtml");
+      expect(Serializer.findProperty("question", "requiredErrorText").type).toBe("text");
       expect(Serializer.findProperty("question", "name").type).toBe("string");
       expect(Serializer.findProperty("survey", "locale").type).toBe("string");
-      expect(Serializer.findProperty("text", "placeholder").type).toBe("inlinehtml");
+      expect(Serializer.findProperty("text", "placeholder").type).toBe("string");
+      expect(Serializer.findProperty("text", "minErrorText").type).toBe("inlinehtml");
+      expect(Serializer.findProperty("signaturepad", "placeholder").type).toBe("html");
       expect(Serializer.findProperty("text", "dataList").type).toBe("string[]");
     } finally {
       restore(saved);
     }
   });
 
-  test("a localizable custom property follows the same rule", () => {
+  test("a localizable custom property stays plain: its string is created with useMarkdown false", () => {
     Serializer.addProperty("survey", { name: "promo", serializationProperty: "locPromo" });
     Serializer.addProperty("survey", { name: "notes:text", serializationProperty: "locNotes" });
     Serializer.addProperty("survey", { name: "code" });
     const saved = typesOf("survey");
     try {
       setupRichContent("survey");
-      expect(Serializer.findProperty("survey", "promo").type).toBe("inlinehtml");
-      expect(Serializer.findProperty("survey", "notes").type).toBe("html");
+      expect(Serializer.findProperty("survey", "promo").type).toBe("string");
+      expect(Serializer.findProperty("survey", "notes").type).toBe("text");
       expect(Serializer.findProperty("survey", "code").type).toBe("string");
     } finally {
       restore(saved);

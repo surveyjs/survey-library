@@ -32,7 +32,7 @@ import { IAnimationConsumer, AnimationBoolean } from "./utils/animation";
 import { classesToSelector } from "./utils/dom-utils";
 import { scrollElementToViewCore } from "./utils/scroll-utils";
 import { focusElement } from "./utils/focus-utils";
-import { cleanHtmlElementAfterAnimation, prepareElementForVerticalAnimation } from "./utils/animation-dom";
+import { cleanHtmlElementAfterAnimation, followVerticalAnimationHeight, prepareElementForVerticalAnimation } from "./utils/animation-dom";
 import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
 import { PanelModel } from "./panel";
 import { IObjectValueContext, IValueGetterContext } from "./conditions/conditionProcessValue";
@@ -1427,14 +1427,21 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
       this.isAnimatingCollapseExpand = false;
       cleanHtmlElementAfterAnimation(el);
     };
+    let stopFollowingHeight: () => void;
     return {
       getRerenderEvent: () => this.onElementRerendered,
       getEnterOptions: () => {
         const cssClasses = this.isPanel ? this.cssClasses.panel : this.cssClasses;
         return {
           cssClass: cssClasses.contentEnter,
-          onBeforeRunAnimation: beforeRunAnimation,
+          onBeforeRunAnimation: (el) => {
+            beforeRunAnimation(el);
+            stopFollowingHeight?.();
+            stopFollowingHeight = followVerticalAnimationHeight(el);
+          },
           onAfterRunAnimation: (el) => {
+            stopFollowingHeight?.();
+            stopFollowingHeight = undefined;
             afterRunAnimation(el);
             this.onElementExpanded(true);
           },

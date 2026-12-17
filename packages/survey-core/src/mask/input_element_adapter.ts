@@ -1,6 +1,5 @@
 import { InputMaskBase } from "./mask_base";
 import { IMaskedTextParts, ITextInputParams, normalizeInputDigits } from "./mask_utils";
-import { DomDocumentHelper } from "../global_variables_utils";
 
 // An owner renders the hint of unfilled mask positions next to the element. Without an owner the
 // element displays the whole masked text.
@@ -12,11 +11,11 @@ export interface IInputElementAdapterOwner {
 
 export class InputElementAdapter {
   private maskedEmptyValue : string;
-  private isRtlContainer: boolean;
 
-  // the theme aligns a masked text to the right in a right-to-left survey, and the hint can't follow it there
+  // A right-aligned text is the author's choice. A right-to-left survey also aligns the mask to the
+  // right; the hint is the rest of that same left-to-right run.
   private get isHintShown(): boolean {
-    return !!this.owner && !this.isRtlContainer && this.inputMaskInstance.canShowMaskHint(this.owner.inputTextAlignment);
+    return !!this.owner && this.inputMaskInstance.canShowMaskHint(this.owner.inputTextAlignment);
   }
   // The parts of a masked text the element displays: the filled part, and the hint the owner renders.
   public getDisplayedTextParts(text: string): IMaskedTextParts {
@@ -63,7 +62,6 @@ export class InputElementAdapter {
     }
   }
   constructor(private inputMaskInstance: InputMaskBase, private inputElement: HTMLInputElement, value?: any, private owner?: IInputElementAdapterOwner) {
-    this.isRtlContainer = !!owner && DomDocumentHelper.isRtlDirection(inputElement.parentElement || undefined);
     inputMaskInstance.updateUnmaskedValue(value);
     let _value: any = value;
     if (_value === null || _value === undefined) {

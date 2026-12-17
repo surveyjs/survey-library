@@ -388,18 +388,22 @@ export class RichTextEditorModel {
       clearTimeout(this.timer);
       this.timer = undefined;
     }
+    // Selecting the saved caret focuses the editor, and Chrome then keeps the blur from sticking.
+    // A later value stays deferred while the field still shows the old text.
     if (this.dirty && this.element && this.saved && this.saved.collapsed && this.element.contains(this.saved.startContainer)) {
-      selectRange(this.saved);
-      linkifyAroundCaret(this.element, true);
+      linkifyAroundCaret(this.element, true, this.saved);
     }
-    if (this.dirty)this.commit();
-    this.dirty = false;
-    this.editAnywayFlag = false;
+    // An external value arrived while the field was focused. It wins over the unsaved text.
     if (this.deferred !== undefined) {
       const next = this.deferred;
       this.deferred = undefined;
+      this.dirty = false;
       this.renderValue(next);
+    } else if (this.dirty) {
+      this.commit();
+      this.dirty = false;
     }
+    this.editAnywayFlag = false;
     if (this.sourceMode)this.notify();
     this.refreshToolbarOpen();
   }
@@ -2192,22 +2196,26 @@ function linkifyFragment(html: string, doc: Document): string {
 }
 
 // A link is wrapped once the caret leaves it, or when closeAtCaret is set (paste and Enter).
-function linkifyAroundCaret(root: HTMLElement, closeAtCaret: boolean): void {
+// range is set when the caret must not be selected, because selecting it focuses the editor.
+function linkifyAroundCaret(root: HTMLElement, closeAtCaret: boolean, range?: Range): void {
   if (!DomWindowHelper.isAvailable()) return;
-  const selection = selectionFor(root);
-  if (!selection || selection.rangeCount === 0) return;
-  const range = selection.getRangeAt(0);
-  if (!range.collapsed || !root.contains(range.startContainer)) return;
-  const caret = textOffset(root, range.startContainer, range.startOffset);
-  const nodes = caretLinkNodes(range);
+  let caretRange = range;
+  if (!caretRange) {
+    const selection = selectionFor(root);
+    if (!selection || selection.rangeCount === 0) return;
+    caretRange = selection.getRangeAt(0);
+  }
+  if (!caretRange.collapsed || !root.contains(caretRange.startContainer)) return;
+  const caret = textOffset(root, caretRange.startContainer, caretRange.startOffset);
+  const nodes = caretLinkNodes(caretRange);
   let changed = false;
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     if (!node.parentNode) continue;
-    const atCaret = node === range.startContainer;
-    if (wrapLinksInText(node, root, atCaret ? node : undefined, atCaret ? range.startOffset : 0, atCaret ? closeAtCaret : true)) changed = true;
+    const atCaret = node === caretRange.startContainer;
+    if (wrapLinksInText(node, root, atCaret ? node : undefined, atCaret ? caretRange.startOffset : 0, atCaret ? closeAtCaret : true)) changed = true;
   }
-  if (changed) selectOffsets(root, caret, caret);
+  if (changed && !range) selectOffsets(root, caret, caret);
 }
 
 function caretLinkNodes(range: Range): Text[] {

@@ -844,6 +844,36 @@ describe("rich text editor model", () => {
     expect(question.value).toBe("read <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">this</a>");
   });
 
+  test("blur does not select inside the editor", () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    const { element, model } = mount(question);
+    placeCaret(element, model, true);
+    typeText(element, model, "ab");
+    const selection = document.getSelection();
+    const added = vi.spyOn(selection, "addRange");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(added).not.toHaveBeenCalled();
+    added.mockRestore();
+    expect(question.value).toBe("ab");
+  });
+
+  test("an external value replaces unsaved edits when the field blurs", () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    const { element, model } = mount(question);
+    question.value = "<ul><li><strong>abcd</strong></li></ul>";
+    placeCaret(element, model, true);
+    element.innerHTML = "<ul><li><strong>a</strong></li><li><strong>d</strong></li></ul>";
+    element.dispatchEvent(new Event("input"));
+    (model as any).focused = true;
+    question.value = "<ul><li>ab</li></ul>";
+    expect(element.textContent).toBe("ad");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(element.textContent).toBe("ab");
+    expect(question.value).toBe("<ul><li>ab</li></ul>");
+  });
+
   test("leaving the field converts a trailing link", () => {
     const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
     const question = survey.getQuestionByName("c") as QuestionRichTextModel;

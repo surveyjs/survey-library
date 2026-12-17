@@ -17,6 +17,17 @@ import { Scroll } from "./components/scroll";
 addIconsToThemeSet("v2", iconsV2);
 SvgRegistry.registerIcons(iconsV2);
 
+// A survey drawn inside another survey is a div. A form inside a form is invalid HTML,
+// and React reports that nesting as a render error.
+const SurveyFormContext = React.createContext(false);
+
+function SurveyForm(props: { onSubmit: (event: React.FormEvent<HTMLFormElement>) => void, children: React.ReactNode }): React.JSX.Element {
+  const nested = React.useContext(SurveyFormContext);
+  const content = <SurveyFormContext.Provider value={true}>{props.children}</SurveyFormContext.Provider>;
+  if (nested) return <div>{content}</div>;
+  return <form onSubmit={props.onSubmit}>{content}</form>;
+}
+
 export class Survey extends SurveyElementBase<any, any>
   implements ISurveyCreator {
   private previousJSON = {};
@@ -113,7 +124,7 @@ export class Survey extends SurveyElementBase<any, any>
           {<PopupModal></PopupModal>}
           <div className={this.survey.wrapperFormCss}>
             {backgroundImage}
-            <form onSubmit={onSubmit}>
+            <SurveyForm onSubmit={onSubmit}>
               <Scroll disabled={this.survey.formScrollDisabled}>
                 {customHeader}
                 <div className={this.css.container}>
@@ -123,7 +134,7 @@ export class Survey extends SurveyElementBase<any, any>
                   <ComponentsContainer survey={this.survey} container={"footer"} needRenderWrapper={false}></ComponentsContainer>
                 </div>
               </Scroll>
-            </form>
+            </SurveyForm>
             <NotifierComponent notifier={this.survey.notifier} ></NotifierComponent>
           </div>
         </Scroll>

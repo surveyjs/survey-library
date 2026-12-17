@@ -250,11 +250,16 @@ export type { FilterFieldEditorKind } from "../../src/filter/filter-field-kinds"
 export { FilterFieldPopup, filterListItemComponentName } from "../../src/filter/filter-field-popup";
 export { FilterChipsLayout } from "../../src/filter/filter-chips-layout";
 export { FilterModal } from "../../src/filter/filter-modal";
-export type { IFilterAIField, IFilterAIValue, IFilterAIList, IFilterAIContext, IFilterTargetInfo, IFilterAIResponse, FilterAIResult } from "../../src/filter/filter-ai";
-// What Survey Creator's expression assistant writes a preset's filter with: the same context of the
-// control's fields, prompts and check of the answer the control's own preset dialogs use.
+export type {
+  IFilterAIField, IFilterAIValue, IFilterAIList, IFilterAIContext, IFilterTargetInfo, IFilterAIResponse, FilterAIResult, IFilterAIContextOwner,
+  IFilterAIRequestOwner,
+} from "../../src/filter/filter-ai";
+// What Survey Creator's expression assistant writes a preset's filter with (the same context of the control's fields,
+// prompts and check of the answer the control's own preset dialogs use), and what survey-core/ai's protocol request
+// of a Filter Control builds on.
 export {
-  FilterAIFeature, buildFilterAIContext, buildFilterAISystemPrompt, buildFilterAIInstruction, filterAIResponseFormat
+  FilterAIFeature, FilterAIRequest, buildFilterAIContext, buildFilterAISystemPrompt, buildFilterAIInstruction, filterAIResponseFormat,
+  filterAIFixAttempts, toFilterAIAnswer,
 } from "../../src/filter/filter-ai";
 export { FilterPresetDialog, FilterEditPresetDialog } from "../../src/filter/filter-preset-dialog";
 export type {
@@ -301,7 +306,7 @@ export { SurveyModel, DefaultTheme, getBuiltInVariableNames } from "../../src/su
 export { IRunningAsyncOperation, SurveyAsyncOperationType } from "../../src/survey";
 export * from "../../src/survey-events-api";
 export type {
-  AIMessage, AIResponseFormat, AIRequestIssue, AIResponse, AIRequestEvent, ExpressionAIRequestEvent, FilterAIRequestEvent,
+  AIMessage, AIResponseFormat, AIRequestIssue, AIResponse, AIRequestEvent, ExpressionAIRequestEvent, FilterAIRequestEvent, ISurveyAIPlugin,
 } from "../../src/interfaces/ai-interfaces";
 export { isAIObject, getAIFencedText, getAIFencedBlocks, readAIJson } from "../../src/ai/ai-response";
 export { AIRequestSession } from "../../src/ai/ai-request";

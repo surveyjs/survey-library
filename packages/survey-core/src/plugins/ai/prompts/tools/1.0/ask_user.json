@@ -1,0 +1,94 @@
+{
+  "name": "ask_user",
+  "description": "Asks the author one clarifying question with 0-6 options. Options that mean an element carry its address.",
+  "side": "client",
+  "kind": "conversation",
+  "modes": [
+    "propose",
+    "apply"
+  ],
+  "contextTypes": [
+    "expression",
+    "survey",
+    "property",
+    "element",
+    "filter"
+  ],
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "question",
+      "options"
+    ],
+    "properties": {
+      "question": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "options": {
+        "type": "array",
+        "maxItems": 6,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "label"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "address": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "description": "kind=element: {name}; templateElement (in a dynamic panel): {container,name}; column: {matrix,name}; calculatedValue: {name}; page: {name}; survey: {}.",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "survey",
+                    "page",
+                    "element",
+                    "templateElement",
+                    "column",
+                    "calculatedValue"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "container": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "matrix": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          }
+        }
+      },
+      "allowFreeText": {
+        "type": "boolean"
+      }
+    }
+  },
+  "caps": {
+    "question": 300,
+    "options": 6,
+    "label": 120
+  }
+}

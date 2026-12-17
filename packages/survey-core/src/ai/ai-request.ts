@@ -56,6 +56,8 @@ interface IAIRequestRun<TAnswer, TIssue extends AIRequestIssue> {
   isDone: boolean;
 }
 
+// Deprecated with the AI request events (see interfaces/ai-interfaces.ts): the SurveyJS AI protocol's AIAgentLoop
+// replaces it. Bug fixes only until the next major version.
 // One conversation with the application's model through owner.fire: it sends a request, reads the
 // answer, checks it, and sends a rejected answer back while owner.getFixAttempts() allows.
 // A new request aborts the running one; an answer that comes late, twice, after an abort or after

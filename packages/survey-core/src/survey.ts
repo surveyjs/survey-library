@@ -120,7 +120,8 @@ import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
-import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
+import type { FilterAIRequestEvent, ISurveyAIPlugin } from "./interfaces/ai-interfaces";
+import type { FilterAIRequest, IFilterAIRequestOwner } from "./filter/filter-ai";
 
 export var DefaultTheme = DefaultLightTheme;
 
@@ -1108,11 +1109,13 @@ export class SurveyModel extends SurveyElementCore
    * @since 3.3.1
    */
   public onDataSourceError: EventBase<SurveyModel, DataSourceErrorEvent> = this.addEvent<SurveyModel, DataSourceErrorEvent>();
-  // Raised when a Filter Control asks the application's model for a filter (Create and Edit in the
-  // preset dialogs) - see FilterAIRequestEvent. SurveyJS never calls a model: the handler sends systemPrompt
-  // and messages to one and passes the answer to callback. The control offers AI only while this
-  // event has a handler.
+  // Deprecated: use survey-core/ai's SurveyAIPlugin - the AI server or survey-core/ai/prompts build the prompt.
+  // Raised when a Filter Control asks the application's model for a filter (Create and Edit in the preset dialogs)
+  // and no SurveyAIPlugin offers AI - see FilterAIRequestEvent. The handler sends systemPrompt and messages to a
+  // model and passes the answer to callback.
   public onAIFilterRequest: EventBase<SurveyModel, FilterAIRequestEvent> = this.addEvent<SurveyModel, FilterAIRequestEvent>();
+  // survey-core/ai's SurveyAIPlugin puts itself here: the survey's Filter Controls ask AI through it. Not serialized.
+  public aiPlugin: ISurveyAIPlugin;
   /**
    * @deprecated Use the [`onDynamicPanelValueChanged`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onDynamicPanelValueChanged) event instead.
    * @hidden
@@ -6801,10 +6804,13 @@ export class SurveyModel extends SurveyElementCore
     this.doUIStateChanged("filter", question);
   }
   isAIFilterRequestAvailable(): boolean {
-    return !this.onAIFilterRequest.isEmpty;
+    return (!!this.aiPlugin && this.aiPlugin.isFilterAIAvailable()) || !this.onAIFilterRequest.isEmpty;
   }
   aiFilterRequest(options: FilterAIRequestEvent): void {
     this.onAIFilterRequest.fire(this, options);
+  }
+  createFilterAIRequest(owner: IFilterAIRequestOwner & Question): FilterAIRequest {
+    return !!this.aiPlugin && this.aiPlugin.isFilterAIAvailable() ? this.aiPlugin.createFilterAIRequest(owner) : undefined;
   }
   // ISurveyDataSourceCallbacks: the default does nothing - survey-core writes nothing to the
   // console for an error an application is expected to handle, the way onServerValidateQuestions

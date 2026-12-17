@@ -684,9 +684,8 @@ export class QuestionFilterModel extends QuestionNonValue {
     return this.showPresets ? this.presets : [];
   }
   public get canAddPresets(): boolean { return this.showPresets && this.allowAddPresets; }
-  // Whether the application answers AI requests (survey.onAIFilterRequest has a handler): a preset
-  // dialog then offers to write or change a preset's filter with AI. Never in the designer. Read when
-  // a dialog opens.
+  // Whether a preset dialog offers to write or change a preset's filter with AI: survey-core/ai's SurveyAIPlugin
+  // can, or survey.onAIFilterRequest has a handler. Never in the designer. Read when a dialog opens.
   public get canRequestAI(): boolean {
     return !this.isDesignMode && !!this.survey && this.survey.isAIFilterRequestAvailable();
   }
@@ -695,10 +694,11 @@ export class QuestionFilterModel extends QuestionNonValue {
       this.survey.aiFilterRequest(options);
     }
   }
-  // A conversation with the application's model about this control's filter - see FilterAIRequest.
-  // The caller disposes it.
+  // A conversation with a model about this control's filter: SurveyAIPlugin's (the SurveyJS AI protocol) when the
+  // survey has one that offers AI, else the deprecated survey.onAIFilterRequest. The caller disposes it.
   public createAIRequest(): FilterAIRequest {
-    return new FilterAIRequest(this);
+    const request = !!this.survey ? this.survey.createFilterAIRequest(this) : undefined;
+    return request || new FilterAIRequest(this);
   }
   // What the UI lets the respondent do to a preset: the preset's own permission where it has one, the
   // control's otherwise (getPresetPermission). A preset of the respondent's own may always be changed

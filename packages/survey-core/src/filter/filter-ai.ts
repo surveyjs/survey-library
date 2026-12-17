@@ -216,6 +216,7 @@ function getListText(list: IFilterAIList): string {
   return lines.join("\n");
 }
 
+// Deprecated: the prompt of the AI request events. The SurveyJS AI protocol (survey-core/ai) builds it from the libraries' prompts.
 // Same context in, byte-identical prompt out: a host may cache it.
 export function buildFilterAISystemPrompt(context: IFilterAIContext): string {
   const list = context.list;
@@ -258,6 +259,7 @@ export function buildFilterAISystemPrompt(context: IFilterAIContext): string {
 }
 
 const emptyOption = "If the description cannot be expressed with the listed fields, return an empty expression and say why in the explanation.";
+// Deprecated: the prompt of the AI request events. The SurveyJS AI protocol (survey-core/ai) builds it from the libraries' prompts.
 // The last user message of a request: a new filter, a change to the current one (the prompt says what
 // to change), or a rejected answer and its problems.
 export function buildFilterAIInstruction(action: "generate" | "modify" | "fix", prompt: string, expression: string,
@@ -371,6 +373,16 @@ export class FilterAIFeature implements IAIFeature<IFilterAIResponse, AIRequestI
   }
 }
 
+// A checked answer as the control takes it: its conditions where it decomposes into the fields' ones, the filter
+// as text where it parses, an error otherwise. The fields may have changed while the model answered.
+export function toFilterAIAnswer(answer: IFilterAIResponse, fields: Array<IDataSourceFilterField>): FilterAIResult {
+  const expression = answer.expression;
+  const parsed = analyzeFilterExpression(expression, fields);
+  if ("conditions" in parsed) return { status: "answer", conditions: normalizeFilterConditions(parsed.conditions, fields), title: answer.title };
+  if (!canParseFilterExpression(expression)) return { status: "error", error: syntaxMessage };
+  return { status: "expression", expression: expression, title: answer.title };
+}
+
 // How many rejected answers a request sends back to the model before it gives up.
 export const filterAIFixAttempts = 2;
 // What a request ends with: the filter as the control's conditions and the title the model gave it;
@@ -387,15 +399,16 @@ export interface IFilterAIRequestOwner extends IFilterAIContextOwner {
   fireAIRequest(options: FilterAIRequestEvent): void;
 }
 
-// One conversation of a dialog with the application's model (survey.onAIFilterRequest): a new
-// request aborts the running one, and an answer that comes late or after dispose() is ignored - see
-// AIRequestSession. The caller disposes it.
+// One conversation of a dialog with the application's model through the deprecated survey.onAIFilterRequest: a
+// new request aborts the running one, and an answer that comes late or after dispose() is ignored - see
+// AIRequestSession. survey-core/ai's FilterAIProtocolRequest speaks the SurveyJS AI protocol instead. The caller
+// disposes it.
 export class FilterAIRequest {
-  private feature: FilterAIFeature;
+  protected feature: FilterAIFeature;
   private session: AIRequestSession<IFilterAIResponse, AIRequestIssue, FilterAIRequestEvent>;
 
   // The control: the owner, and the question the event names.
-  constructor(private owner: IFilterAIRequestOwner & Question) {
+  constructor(protected owner: IFilterAIRequestOwner & Question) {
     this.feature = new FilterAIFeature((): Array<IDataSourceFilterField> => owner.getFilterFields());
     this.session = new AIRequestSession<IFilterAIResponse, AIRequestIssue, FilterAIRequestEvent>({
       fire: (options: FilterAIRequestEvent): void => { owner.fireAIRequest(options); },
@@ -421,7 +434,7 @@ export class FilterAIRequest {
     this.session.dispose();
   }
 
-  private send(action: "generate" | "modify", prompt: string, expression: string, done: (res: FilterAIResult) => void): void {
+  protected send(action: "generate" | "modify", prompt: string, expression: string, done: (res: FilterAIResult) => void): void {
     const context = buildFilterAIContext(this.owner);
     const request: IAIRequest<IFilterAIResponse, AIRequestIssue> = {
       feature: this.feature,
@@ -441,12 +454,6 @@ export class FilterAIRequest {
     if (result.status === "empty") return { status: "empty", explanation: result.answer.explanation || "" };
     const error = result.issues.filter((issue: AIRequestIssue): boolean => issue.severity === "error")[0];
     if (!!error) return { status: "error", error: error.message };
-    const fields = this.owner.getFilterFields();
-    const expression = result.answer.expression;
-    // validate() let it through, so it parses; the fields may have changed while the model answered
-    const parsed = analyzeFilterExpression(expression, fields);
-    if ("conditions" in parsed) return { status: "answer", conditions: normalizeFilterConditions(parsed.conditions, fields), title: result.answer.title };
-    if (!canParseFilterExpression(expression)) return { status: "error", error: syntaxMessage };
-    return { status: "expression", expression: expression, title: result.answer.title };
+    return toFilterAIAnswer(result.answer, this.owner.getFilterFields());
   }
 }

@@ -1,11 +1,12 @@
+import type { IActionAppearance } from "../actions/action";
 import type { ActionContainer } from "../actions/container";
+import { getActionDropdownButtonTarget } from "../actions/dropdown-action";
 import { DomDocumentHelper, DomWindowHelper } from "../global_variables_utils";
-import { settings } from "../settings";
+import { PopupModel } from "../popup";
 import { SurveyModel } from "../survey";
 import { richTextCss } from "./defaultCss";
 import { QuestionRichTextModel } from "../question_richtext";
 import type { RichTextToolbarVisibility } from "../question_richtext";
-import type { IDialogOptions } from "../popup";
 import DefaultLightPanelless from "../themes/default-light-panelless";
 import { getRichTextString } from "./rich-text-strings";
 import { escapeHref, escapeText } from "./runs";
@@ -57,6 +58,10 @@ export class RichTextEditorModel {
   private selectionOpen = false;
   private toolbarHeld = false;
   private linkDialogOpen = false;
+  private linkPopup: PopupModel | undefined;
+  private linkSurvey: SurveyModel | undefined;
+  private linkGeneration = 0;
+  private linkFilledGeneration = -1;
   private toolbarOpenState = false;
   private box: HTMLElement | undefined;
   private selectionRoots: EventTarget[] = [];
@@ -83,6 +88,7 @@ export class RichTextEditorModel {
     this.commands = options?.commands;
     this.toolbar = createRichTextToolbar(this, this.mode);
     this.applyToolbarChrome();
+    this.setupLinkPopup();
     this.watchDesignMode();
   }
 
@@ -131,7 +137,7 @@ export class RichTextEditorModel {
   }
 
   // True while the on-text-selection toolbar should stay open: a non-collapsed selection
-  // in the editor, focus in the toolbar, or the link dialog.
+  // in the editor, focus in the toolbar, or the link popup.
   public get toolbarOpen(): boolean {
     return this.toolbarOpenState;
   }
@@ -177,6 +183,10 @@ export class RichTextEditorModel {
       this.syncEmpty();
       this.updateCounter();
     }
+    // Strict Mode unmounts this editor and mounts it again. dispose() drops the link
+    // popup; attaching has to build a new one or the Link button opens nothing.
+    this.watchDesignMode();
+    if (!this.linkPopup || this.linkPopup.isDisposed)this.setupLinkPopup();
     this.refreshLink();
   }
 
@@ -200,6 +210,13 @@ export class RichTextEditorModel {
   public dispose(): void {
     this.detach();
     this.unwatchDesignMode();
+    if (this.linkPopup && !this.linkPopup.isDisposed) {
+      this.linkPopup.onVisibilityChanged.remove(this.onLinkPopupVisibility);
+      this.linkPopup.dispose();
+    }
+    this.linkPopup = undefined;
+    if (this.linkSurvey && !this.linkSurvey.isDisposed)this.linkSurvey.dispose();
+    this.linkSurvey = undefined;
   }
 
   public run(command: RichTextCommand): void {
@@ -563,63 +580,160 @@ export class RichTextEditorModel {
   }
 
   private refreshLink(): void {
-    const action = this.toolbar.actions.filter(item => item.id === "rich-text-link")[0];
-    if (action) action.visible = typeof settings.showDialog === "function";
+    const action = this.linkAction();
+    if (action) action.visible = true;
   }
 
-  private openLinkDialog(): void {
-    if (!this.element || typeof settings.showDialog !== "function") return;
-    this.rememberSelection();
-    this.linkDialogOpen = true;
-    this.refreshToolbarOpen();
-    this.restoreSelection();
-    const range = this.saved;
-    const existing = range ? linkContaining(range, this.element) : undefined;
+  // The link button is an action-bar dropdown. Its popup is the URL survey: the address,
+  // the link title, and Remove link. Closing the popup writes the link; an invalid address stays open.
+  private setupLinkPopup(): void {
+    const action = this.linkAction();
+    if (!action) return;
     const survey = new SurveyModel({
       showQuestionNumbers: "off",
       questionErrorLocation: "bottom",
-      showNavigationButtons: "none",
+      showTitle: false,
+      showPageTitles: false,
+      showCompleteButton: false,
+      showPrevButton: false,
+      focusFirstQuestionAutomatic: false,
+      widthMode: "responsive",
       elements: [
-        { type: "text", name: "url", title: getRichTextString("richTextLinkUrl"), placeholder: getRichTextString("richTextLinkPlaceholder"), textUpdateMode: "onTyping" },
-        { type: "text", name: "text", title: getRichTextString("richTextLinkText"), textUpdateMode: "onTyping" }
+        { type: "text", name: "url", title: getRichTextString("richTextLinkUrl"), titleLocation: "top", textUpdateMode: "onTyping" },
+        { type: "text", name: "text", title: getRichTextString("richTextLinkText"), titleLocation: "top", textUpdateMode: "onTyping" }
       ]
     });
-    survey.applyTheme(DefaultLightPanelless);
+    // A 320px sheet is under the mobile breakpoint. Width 0 means this survey never switches to mobile.
+    survey.applyTheme({ cssVariables: { "--sd-mobile-width": "0px" } }, DefaultLightPanelless);
+    survey.showCompleteButton = false;
+    survey.showPrevButton = false;
+    const removeAppearance: IActionAppearance = { style: "neutral", mode: "secondary", size: "x-small", showBorder: false };
+    const remove = survey.addNavigationItem({
+      id: "rich-text-remove-link",
+      title: getRichTextString("richTextRemoveLink"),
+      iconName: "icon-delete-16x16",
+      iconSize: 16,
+      visibleIndex: 0,
+      appearance: removeAppearance,
+      action: (): void => { this.removeLink(); }
+    });
+    // The navigation bar's own appearance is a large bordered button. The link sheet uses the small secondary one.
+    remove.setPredefinedAppearance(removeAppearance);
+    ["sv-nav-start", "sv-nav-prev", "sv-nav-next", "sv-nav-preview", "sv-nav-complete"].forEach((id) => {
+      const item = survey.navigationBar.getActionById(id);
+      if (item) item.visible = false;
+    });
+    const popup = new PopupModel("survey", { model: survey, survey: survey }, {
+      showPointer: false,
+      isModal: false,
+      displayMode: "popup",
+      verticalPosition: "bottom",
+      horizontalPosition: "center",
+      canShrink: false,
+      cssClass: "sd-rich-text__link-popup",
+      getTargetCallback: getActionDropdownButtonTarget
+    });
+    popup.positionMode = "fixed";
+    popup.hideOnFocusOut = true;
+    popup.isFocusedContent = true;
+    popup.onVisibilityChanged.add(this.onLinkPopupVisibility);
+    this.linkSurvey = survey;
+    this.linkPopup = popup;
+    action.component = "sv-action-bar-item-dropdown";
+    action.popupModel = popup;
+    action.visible = true;
+  }
+
+  private linkAction(): any {
+    return this.toolbar.actions.filter(item => item.id === "rich-text-link")[0];
+  }
+
+  private onLinkPopupVisibility = (_sender: PopupModel, options: { isVisible: boolean }): void => {
+    if (options.isVisible) {
+      this.onLinkPopupShown();
+      return;
+    }
+    if (!this.commitLinkPopup()) {
+      queueMicrotask(() => {
+        if (!this.linkPopup || this.linkPopup.isDisposed) return;
+        this.linkPopup.isVisible = true;
+        this.linkPopup.recalculatePosition(true);
+      });
+      return;
+    }
+    this.onLinkPopupHidden();
+  };
+
+  private openLinkDialog(): void {
+    if (!this.element || !this.linkPopup) return;
+    this.rememberSelection();
+    if (this.linkPopup.isVisible) {
+      this.linkPopup.hide();
+      return;
+    }
+    this.linkGeneration += 1;
+    this.linkPopup.show();
+  }
+
+  private onLinkPopupShown(): void {
+    this.linkDialogOpen = true;
+    if (this.linkFilledGeneration !== this.linkGeneration) {
+      this.linkFilledGeneration = this.linkGeneration;
+      this.fillLinkPopup();
+    }
+    this.refreshToolbarOpen();
+  }
+
+  private fillLinkPopup(): void {
+    const survey = this.linkSurvey;
+    if (!survey) return;
     const urlQuestion = survey.getQuestionByName("url");
     const textQuestion = survey.getQuestionByName("text");
+    const remove = survey.navigationBar.getActionById("rich-text-remove-link");
+    urlQuestion.title = getRichTextString("richTextLinkUrl");
+    textQuestion.title = getRichTextString("richTextLinkText");
+    if (remove) remove.title = getRichTextString("richTextRemoveLink");
+    urlQuestion.clearErrors();
+    const range = this.saved;
+    const existing = range && this.element ? linkContaining(range, this.element) : undefined;
     if (existing) {
       urlQuestion.value = existing.getAttribute("href") || "";
       textQuestion.value = existing.textContent || "";
-    } else if (range && !range.collapsed) {
-      textQuestion.value = range.toString();
+    } else {
+      urlQuestion.value = "";
+      textQuestion.value = range && !range.collapsed ? range.toString() : "";
     }
-    const root = dialogRoot(this.element);
-    settings.showDialog(<IDialogOptions>{
-      componentName: "survey",
-      data: { model: survey, survey: survey },
-      title: getRichTextString("richTextLink"),
-      showCloseButton: true,
-      displayMode: "popup",
-      isFocusedContent: true,
-      onApply: (): boolean => {
-        const url = String(urlQuestion.value || "").trim();
-        urlQuestion.clearErrors();
-        if (url && !schemeAllowed(hrefScheme(url))) {
-          urlQuestion.addError(getRichTextString("richTextLinkInvalid"));
-          return false;
-        }
-        this.applyLink(url, String(textQuestion.value || ""));
-        return true;
-      },
-      onCancel: (): void => { this.restoreSelection(); },
-      onHide: (): void => {
-        this.linkDialogOpen = false;
-        const doc = DomDocumentHelper.getDocument();
-        const active = doc && doc.activeElement;
-        if (!this.element || !active || !this.element.contains(active))this.finishBlur();
-        else this.refreshToolbarOpen();
-      }
-    }, root);
+  }
+
+  private commitLinkPopup(): boolean {
+    const survey = this.linkSurvey;
+    if (!survey) return true;
+    const urlQuestion = survey.getQuestionByName("url");
+    const textQuestion = survey.getQuestionByName("text");
+    const url = String(urlQuestion.value || "").trim();
+    urlQuestion.clearErrors();
+    if (url && !schemeAllowed(hrefScheme(url))) {
+      urlQuestion.addError(getRichTextString("richTextLinkInvalid"));
+      return false;
+    }
+    this.applyLink(url, String(textQuestion.value || ""));
+    return true;
+  }
+
+  private removeLink(): void {
+    const survey = this.linkSurvey;
+    if (!survey || !this.linkPopup) return;
+    const urlQuestion = survey.getQuestionByName("url");
+    if (urlQuestion) urlQuestion.value = "";
+    this.linkPopup.hide();
+  }
+
+  private onLinkPopupHidden(): void {
+    this.linkDialogOpen = false;
+    const doc = DomDocumentHelper.getDocument();
+    const active = doc && doc.activeElement;
+    if (!this.element || !active || !this.element.contains(active))this.finishBlur();
+    else this.refreshToolbarOpen();
   }
 
   private applyLink(url: string, label?: string): void {

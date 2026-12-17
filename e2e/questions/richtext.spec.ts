@@ -148,7 +148,7 @@ frameworks.forEach((framework) => {
       expect(await questionValue(page)).toBe("a<br>b");
     });
 
-    test("the link dialog adds, edits and removes a link", async ({ page }) => {
+    test("the link popup adds, edits and removes a link", async ({ page }) => {
       await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
       const editor = page.locator(area);
       await editor.click();
@@ -160,13 +160,15 @@ frameworks.forEach((framework) => {
       const textInput = dialog.locator("input").nth(1);
       await expect(editor.locator("input")).toHaveCount(0);
       await expect(textInput).toHaveValue("surveyjs");
+      await expect(dialog.getByText("URL", { exact: true })).toBeVisible();
+      await expect(dialog.getByText("Link title", { exact: true })).toBeVisible();
       await urlInput.fill("javascript:alert(1)");
-      await dialog.getByRole("button", { name: "Apply" }).click();
+      await page.keyboard.press("Escape");
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText("Enter a link that starts with http://, https://, or mailto:");
 
       await urlInput.fill("https://surveyjs.io");
-      await dialog.getByRole("button", { name: "Apply" }).click();
+      await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await commit(page);
       expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">surveyjs</a>");
@@ -177,14 +179,14 @@ frameworks.forEach((framework) => {
       await expect(textInput).toHaveValue("surveyjs");
       await urlInput.fill("https://surveyjs.io/form-library");
       await textInput.fill("library");
-      await dialog.getByRole("button", { name: "Apply" }).click();
+      await page.keyboard.press("Escape");
       await commit(page);
       expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io/form-library\" target=\"_blank\" rel=\"noopener noreferrer\">library</a>");
 
       await selectText(editor, "library", "library");
       await tool(page, "Link").click();
-      await urlInput.fill("");
-      await dialog.getByRole("button", { name: "Apply" }).click();
+      await dialog.getByRole("button", { name: "Remove link" }).click();
+      await expect(dialog).toBeHidden();
       await commit(page);
       expect(await questionValue(page)).toBe("library");
     });

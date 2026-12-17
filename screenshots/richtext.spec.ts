@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { frameworks, url, initSurvey, compareScreenshot, resetFocusToBody, resizeToMobile, baseTest as test } from "../e2e/helper";
 
 const title = "Rich text Screenshots";
@@ -58,16 +58,23 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, question, "richtext-none.png", hideCaret);
     });
 
-    test("Selection toolbar and the link dialog", async ({ page }) => {
+    test("Selection toolbar and the link popup", async ({ page }) => {
       await open(page, framework, { toolbarVisibility: "onTextSelection" });
       await setValue(page, "Select this text");
       await selectText(page.locator(area), "this", "this");
       await compareScreenshot(page, ".sd-body", "richtext-onselection.png", hideCaret);
 
       await page.getByRole("button", { name: "Link", exact: true }).click();
-      const dialog = page.locator(".sv-popup__container").filter({ visible: true });
-      await dialog.locator("input").fill("https://surveyjs.io");
-      await compareScreenshot(page, dialog, "richtext-link-dialog.png", hideCaret);
+      const popup = page.locator(".sv-popup__container").filter({ visible: true });
+      await expect(popup.getByText("URL", { exact: true })).toBeVisible();
+      const url = popup.locator("input").nth(0);
+      await url.fill("https://surveyjs.io");
+      await compareScreenshot(page, popup, "richtext-link-dialog.png", hideCaret);
+
+      await url.fill("javascript:alert(1)");
+      await page.keyboard.press("Escape");
+      await expect(popup).toContainText("Enter a link that starts with http://, https://, or mailto:");
+      await compareScreenshot(page, popup, "richtext-link-dialog-error.png", hideCaret);
     });
 
     test("Mobile width and a dark theme", async ({ page }) => {

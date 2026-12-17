@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Serializer } from "../../src/jsonobject";
 import { SurveyModel } from "../../src/survey";
-import { settings } from "../../src/settings";
 import { RichTextEditorModel } from "../../src/rich-text/editor-model";
 import { RichText } from "../../src/rich-text/api";
 import { QuestionRichTextModel } from "../../src/question_richtext";
@@ -13,6 +12,10 @@ function mount(question: QuestionRichTextModel, mode?: "inline" | "block"): { el
   const model = new RichTextEditorModel(question, mode ? { mode: mode } : undefined);
   model.attach(element);
   return { element, model };
+}
+
+function linkPopup(model: RichTextEditorModel): any {
+  return model.toolbar.actions.filter(action => action.id === "rich-text-link")[0].popupModel;
 }
 
 function selectText(element: HTMLElement, model: { syncSelection(): void }, start: string, end: string): void {
@@ -662,13 +665,7 @@ describe("rich text editor model", () => {
     model.detach();
   });
 
-  test("onTextSelection opens the toolbar for a selection and keeps it for the toolbar and the link dialog", () => {
-    const previous = settings.showDialog;
-    let dialog: any;
-    settings.showDialog = ((options: any): any => {
-      dialog = options;
-      return undefined;
-    }) as any;
+  test("onTextSelection opens the toolbar for a selection and keeps it for the toolbar and the link popup", () => {
     const question = new QuestionRichTextModel("c");
     question.toolbarVisibility = "onTextSelection";
     const box = document.createElement("div");
@@ -708,81 +705,94 @@ describe("rich text editor model", () => {
       model.syncSelection();
       expect(model.toolbarOpen).toBe(true);
       element.focus();
-      dialog.onHide();
+      linkPopup(model).hide();
       expect(model.toolbarOpen).toBe(false);
     } finally {
-      settings.showDialog = previous;
       model.detach();
     }
   });
 
-  test("the link dialog validates the url and stores a safe link", () => {
-    const previous = settings.showDialog;
+  test("attach restores the link popup after dispose", () => {
     const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
     const question = survey.getQuestionByName("c") as QuestionRichTextModel;
     question.value = "read this";
-    let options: any;
-    settings.showDialog = ((dialog: any): any => {
-      options = dialog;
-      return undefined;
-    }) as any;
-    try {
-      const { element, model } = mount(question);
-      expect(model.toolbar.actions.filter(action => action.id === "rich-text-link")[0].visible).toBe(true);
-      selectText(element, model, "this", "this");
-      model.run("createLink");
-      const url = options.data.survey.getQuestionByName("url");
-      const text = options.data.survey.getQuestionByName("text");
-      expect(text.value).toBe("this");
-      url.value = "javascript:alert(1)";
-      expect(options.onApply()).toBe(false);
-      expect(url.errors.length).toBeGreaterThan(0);
-      url.value = "https://surveyjs.io";
-      expect(options.onApply()).toBe(true);
-      expect(document.getSelection().toString()).toBe("this");
-      element.dispatchEvent(new FocusEvent("blur"));
-      expect(question.value).toBe("read <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">this</a>");
-    } finally {
-      settings.showDialog = previous;
-    }
+    const { element, model } = mount(question);
+    model.dispose();
+    model.attach(element);
+    selectText(element, model, "this", "this");
+    model.run("createLink");
+    const popup = linkPopup(model);
+    expect(popup.isDisposed).toBe(false);
+    expect(popup.isVisible).toBe(true);
+    expect(popup.contentComponentData.survey.getQuestionByName("url").title).toBe("URL");
+    popup.hide();
   });
 
-  test("the link dialog edits the link text", () => {
-    const previous = settings.showDialog;
+  test("the link popup validates the url and stores a safe link", async () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    question.value = "read this";
+    const { element, model } = mount(question);
+    const action = model.toolbar.actions.filter(item => item.id === "rich-text-link")[0];
+    expect(action.visible).toBe(true);
+    expect(action.component).toBe("sv-action-bar-item-dropdown");
+    const popup = action.popupModel;
+    expect(popup.isModal).toBe(false);
+    expect(popup.contentComponentName).toBe("survey");
+    selectText(element, model, "this", "this");
+    model.run("createLink");
+    const linkSurvey = popup.contentComponentData.survey;
+    expect(linkSurvey.themeVariables["--sd-mobile-width"]).toBe("0px");
+    expect(linkSurvey.isMobile).toBe(false);
+    const url = linkSurvey.getQuestionByName("url");
+    const text = linkSurvey.getQuestionByName("text");
+    expect(url.title).toBe("URL");
+    expect(text.title).toBe("Link title");
+    expect(text.value).toBe("this");
+    url.value = "javascript:alert(1)";
+    popup.hide();
+    await Promise.resolve();
+    expect(popup.isVisible).toBe(true);
+    expect(url.errors.length).toBeGreaterThan(0);
+    url.value = "https://surveyjs.io";
+    popup.hide();
+    expect(popup.isVisible).toBe(false);
+    expect(document.getSelection().toString()).toBe("this");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("read <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">this</a>");
+  });
+
+  test("the link popup edits the link text and removes the link", () => {
     const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
     const question = survey.getQuestionByName("c") as QuestionRichTextModel;
     question.value = "<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">surveyjs</a>";
-    let options: any;
-    settings.showDialog = ((dialog: any): any => {
-      options = dialog;
-      return undefined;
-    }) as any;
-    try {
-      const { element, model } = mount(question);
-      selectText(element, model, "surveyjs", "surveyjs");
-      model.run("createLink");
-      const url = options.data.survey.getQuestionByName("url");
-      const text = options.data.survey.getQuestionByName("text");
-      expect(url.value).toBe("https://surveyjs.io");
-      expect(text.value).toBe("surveyjs");
-      text.value = "docs";
-      expect(options.onApply()).toBe(true);
-      options.onHide();
-      element.dispatchEvent(new FocusEvent("blur"));
-      expect(question.value).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a>");
+    const { element, model } = mount(question);
+    selectText(element, model, "surveyjs", "surveyjs");
+    model.run("createLink");
+    const popup = linkPopup(model);
+    const linkSurvey = popup.contentComponentData.survey;
+    const url = linkSurvey.getQuestionByName("url");
+    const text = linkSurvey.getQuestionByName("text");
+    expect(url.value).toBe("https://surveyjs.io");
+    expect(text.value).toBe("surveyjs");
+    text.value = "docs";
+    popup.hide();
+    expect(popup.isVisible).toBe(false);
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a>");
 
-      selectText(element, model, "docs", "docs");
-      model.run("createLink");
-      const nextUrl = options.data.survey.getQuestionByName("url");
-      const nextText = options.data.survey.getQuestionByName("text");
-      nextUrl.value = "";
-      nextText.value = "docs";
-      expect(options.onApply()).toBe(true);
-      element.dispatchEvent(new FocusEvent("blur"));
-      expect(question.value).toBe("docs");
-    } finally {
-      settings.showDialog = previous;
-    }
+    selectText(element, model, "docs", "docs");
+    model.run("createLink");
+    const remove = linkSurvey.navigationBar.getActionById("rich-text-remove-link");
+    expect(remove.title).toBe("Remove link");
+    expect(remove.iconName).toBe("icon-delete-16x16");
+    expect(remove.appearance).toEqual({ style: "neutral", mode: "secondary", size: "x-small", showBorder: false });
+    expect(remove.getActionBarItemCss()).toContain("sd-action--x-small");
+    expect(linkSurvey.navigationBar.getActionById("sv-nav-complete").isVisible).toBe(false);
+    remove.action();
+    expect(popup.isVisible).toBe(false);
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("docs");
   });
 
   test("a typed or pasted link becomes an anchor", () => {

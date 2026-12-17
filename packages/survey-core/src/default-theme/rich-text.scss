@@ -10,17 +10,162 @@
   cursor: ns-resize;
 }
 
-// The link dialog is rendered inside this formbox. A nested formbox is display:contents,
-// which drops the URL field's border. The dialog window grows with the survey body instead
-// of the default 452px, which is narrower than that body.
+// The link popup is rendered inside this formbox. A nested formbox is display:contents,
+// which drops the URL field's border.
 .sd-rich-text .sv-popup .sd-formbox {
   display: flex;
 }
-.sd-rich-text .sv-popup--modal-popup > .sv-popup__container,
-.sd-rich-text .sv-popup--modal-popup > .sv-popup__container > .sv-popup__body-content {
-  width: max-content;
-  min-width: calc(var(--sjs2-base-unit-size) * 78 + var(--sjs2-layout-component-modal-box-padding-horizontal) * 2);
+
+// The link button's dropdown (Figma 7035:14026): a floating sheet, 12px of padding, the URL
+// and link title 12px apart, and Remove link under them. The menu layer covers nothing, so a
+// click outside closes the popup and still reaches the page.
+.sd-rich-text__link-popup.sv-popup--menu-popup {
+  height: 0;
+}
+
+.sd-rich-text__link-popup.sv-popup--menu-popup > .sv-popup__container {
+  width: calc(40 * var(--sjs2-base-unit-size));
+  min-width: calc(40 * var(--sjs2-base-unit-size));
   max-width: calc(100vw - var(--sjs2-spacing-x400) * 2);
+  // The placer writes an inline height. A zero measure must not clip the fields.
+  min-height: min-content;
+  border-radius: var(--sjs2-radius-x150);
+}
+
+.sd-rich-text__link-popup.sv-popup--menu-popup.sv-popup--bottom > .sv-popup__container {
+  margin-top: var(--sjs2-spacing-x100);
+}
+
+.sd-rich-text__link-popup.sv-popup--menu-popup.sv-popup--top > .sv-popup__container {
+  margin-top: calc(-1 * var(--sjs2-spacing-x100));
+}
+
+// The container's width is an inline style the popup writes while placing itself, so the sheet's
+// default width lives on the body, which that style does not touch.
+.sd-rich-text__link-popup .sv-popup__body-content {
+  box-sizing: border-box;
+  width: calc(40 * var(--sjs2-base-unit-size));
+  min-width: calc(40 * var(--sjs2-base-unit-size));
+  max-width: calc(100vw - var(--sjs2-spacing-x400) * 2);
+  height: auto;
+  padding: var(--sjs2-spacing-x150);
+}
+
+.sd-rich-text__link-popup .sv-popup__scrolling-content {
+  height: auto;
+  overflow: visible;
+}
+
+.sd-rich-text__link-popup .sd-root-modern {
+  --sd-mobile-width: 0px;
+  background: transparent;
+
+  &::before {
+    content: none;
+  }
+}
+
+// Question titles share .sd-title with the survey header. Hide the header and the page title only.
+.sd-rich-text__link-popup .sv_custom_header,
+.sd-rich-text__link-popup .sd-header,
+.sd-rich-text__link-popup .sd-container-modern__title,
+.sd-rich-text__link-popup .sd-page__header,
+.sd-rich-text__link-popup .sd-page__title {
+  display: none;
+}
+
+.sd-rich-text__link-popup .sd-body,
+.sd-rich-text__link-popup .sd-page,
+.sd-rich-text__link-popup .sd-page__content,
+.sd-rich-text__link-popup .sd-container-modern {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  max-width: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sd-rich-text__link-popup .sd-body {
+  row-gap: var(--sjs2-spacing-x150);
+}
+
+.sd-rich-text__link-popup .sd-page__content {
+  row-gap: var(--sjs2-spacing-x150);
+}
+
+.sd-rich-text__link-popup .sd-question {
+  --sd-question-title-color: var(--sjs2-color-fg-basic-secondary);
+  --sjs2-color-component-question-default-title: var(--sjs2-color-fg-basic-secondary);
+  --sjs2-typography-font-size-component-question-title: var(--sjs2-typography-font-size-small);
+  --sjs2-typography-line-height-component-question-title: var(--sjs2-typography-line-height-small);
+  --sjs2-typography-font-weight-component-question-title: var(--sjs2-typography-font-weight-basic);
+  --sd-question-header-content-container-row-gap: var(--sjs2-spacing-x100);
+  --sjs2-typography-font-size-component-input-content: var(--sjs2-typography-font-size-small);
+  --sjs2-typography-line-height-component-input-content: var(--sjs2-typography-line-height-small);
+  padding: 0;
+}
+
+.sd-rich-text__link-popup .sd-question__title {
+  padding: 0;
+  color: var(--sjs2-color-fg-basic-secondary);
+  font-size: var(--sjs2-typography-font-size-small);
+  font-weight: var(--sjs2-typography-font-weight-basic);
+  line-height: var(--sjs2-typography-line-height-small);
+}
+
+.sd-rich-text__link-popup .sd-question__header-and-content-container {
+  row-gap: var(--sjs2-spacing-x100);
+  padding: 0;
+}
+
+.sd-rich-text__link-popup .sd-formbox__input {
+  display: flex;
+  align-items: flex-start;
+  flex: 1 0 0;
+  width: auto;
+  padding: var(--sjs2-spacing-x050) var(--sjs2-spacing-x100);
+  min-height: calc(1lh + var(--sjs2-spacing-x050) * 2);
+}
+
+.sd-rich-text__link-popup .sd-error__item {
+  font-size: var(--sjs2-typography-font-size-component-input-content);
+  line-height: var(--sjs2-typography-line-height-component-input-content);
+}
+
+.sd-rich-text__link-popup .sd-body__navigation {
+  padding: var(--sjs2-spacing-x100) 0 0;
+  justify-content: flex-start;
+
+  .sd-action-bar__item {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .sd-action {
+    flex-grow: 0;
+    width: auto;
+    box-shadow: none;
+    --sd-action-padding: var(--sjs2-spacing-x050);
+    --sd-action-gap: 0;
+    --sd-action-title-font-size: var(--sjs2-typography-font-size-small);
+    --sd-action-title-font-weight: var(--sjs2-typography-font-weight-strong);
+    --sd-action-title-line-height: var(--sjs2-typography-line-height-small);
+    --sd-action-title-padding: var(--sjs2-spacing-x050);
+    --sd-action-title-color: var(--sjs2-color-component-action-neutral-secondary-default-label);
+    --sd-action-icon-color: var(--sjs2-color-component-action-neutral-secondary-default-icon);
+    --sd-action-icon-size: var(--sjs2-line-height-x200);
+    --sd-action-icon-padding: var(--sjs2-spacing-x050);
+    --sd-action-background: var(--sjs2-color-component-action-neutral-secondary-default-bg);
+  }
+}
+
+.sd-rich-text__link-popup .sd-navigation__complete-btn,
+.sd-rich-text__link-popup .sd-navigation__prev-btn,
+.sd-rich-text__link-popup .sd-navigation__next-btn,
+.sd-rich-text__link-popup .sd-navigation__preview-btn,
+.sd-rich-text__link-popup .sd-navigation__start-btn {
+  display: none;
 }
 
 .sd-rich-text__area,
@@ -124,7 +269,7 @@
 }
 
 // "on-focus": the floating toolbar follows focus.
-// "on-selection" stays hidden until the model marks the box open (a selection, the toolbar or the link dialog).
+// "on-selection" stays hidden until the model marks the box open (a selection, the toolbar or the link popup).
 .sd-rich-text:focus-within .sd-rich-text__toolbar {
   display: block;
 }

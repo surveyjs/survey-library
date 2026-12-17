@@ -1,6 +1,5 @@
 import { Action } from "../actions/action";
 import { ActionContainer } from "../actions/container";
-import { settings } from "../settings";
 import { getRichTextString } from "./rich-text-strings";
 
 export type RichTextCommand = "bold" | "italic" | "underline" | "strikeThrough" | "createLink" | "insertUnorderedList" | "insertOrderedList" | "removeFormat";
@@ -22,7 +21,6 @@ export function createRichTextToolbar(host: IRichTextToolbarHost, mode: "inline"
     button(host, "rich-text-list-numbered", "richTextNumberedList", "insertOrderedList"),
     button(host, "rich-text-clear", "richTextClearFormatting", "removeFormat")
   ];
-  actions[4].visible = typeof settings.showDialog === "function";
   actions[5].visible = mode === "block";
   actions[6].visible = mode === "block";
   toolbar.actions = actions;

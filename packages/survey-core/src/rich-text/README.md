@@ -122,4 +122,4 @@ RichText.setRichTextStrings({
 });
 ```
 
-The keys are `richTextToolbar`, `richTextBold`, `richTextItalic`, `richTextUnderline`, `richTextStrikethrough`, `richTextLink`, `richTextBulletedList`, `richTextNumberedList`, `richTextClearFormatting`, `richTextLinkUrl`, `richTextLinkText`, `richTextLinkPlaceholder`, `richTextLinkInvalid`, `richTextSourceMode`, and `richTextEditAnyway`.
+The keys are `richTextToolbar`, `richTextBold`, `richTextItalic`, `richTextUnderline`, `richTextStrikethrough`, `richTextLink`, `richTextBulletedList`, `richTextNumberedList`, `richTextClearFormatting`, `richTextLinkUrl`, `richTextLinkText`, `richTextRemoveLink`, `richTextLinkPlaceholder`, `richTextLinkInvalid`, `richTextSourceMode`, and `richTextEditAnyway`.

@@ -707,10 +707,10 @@ frameworks.forEach((framework) => {
       await expect(timeSectionOption(page, "hours", "22")).toHaveClass(timeSectionSelectedClass);
       await expect(timeSectionOption(page, "minutes", "45")).toHaveClass(timeSectionSelectedClass);
 
-      const column = (section: string) => popupContainer(page).locator(".sv-time-sections__column:has([aria-label='" + section + "'])");
-      const scrollTop = (section: string) => column(section).evaluate((el) => (el as HTMLElement).scrollTop);
+      const scroller = (section: string) => popupContainer(page).locator(".sd-selectlist[aria-label='" + section + "']");
+      const scrollTop = (section: string) => scroller(section).evaluate((el) => (el as HTMLElement).scrollTop);
       const selectedIsVisible = (section: string, text: string) => timeSectionOption(page, section, text).evaluate((el) => {
-        const scroller = el.closest(".sv-time-sections__column") as HTMLElement;
+        const scroller = el.closest(".sd-selectlist") as HTMLElement;
         const item = el.getBoundingClientRect();
         const box = scroller.getBoundingClientRect();
         return item.top >= box.top - 1 && item.bottom <= box.bottom + 1;

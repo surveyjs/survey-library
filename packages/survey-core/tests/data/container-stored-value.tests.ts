@@ -316,3 +316,83 @@ describe("a matrix row's one-field write and what the build leaves", () => {
     });
   });
 });
+// A composite holding a records question: the records the inner question pads are no answer, as the survey's own
+// records question with empty records is empty. cq.value stays the stored object.
+describe("a composite's emptiness: each content question by its own rule", () => {
+  afterEach(() => { clearContainers(); });
+  const addCmp = (inner: any): void => { ComponentCollection.Instance.add({ name: "pinempty", elementsJSON: [{ type: "text", name: "a" }, inner] }); };
+  const innerMatrix = { type: "matrixdynamic", name: "m", columns: [{ name: "c", cellType: "text" }] };
+  const innerPanel = { type: "paneldynamic", name: "p", panelCount: 1, templateElements: [{ type: "text", name: "t" }] };
+  const create = (inner: any): { survey: SurveyModel, cq: QuestionCompositeModel } => {
+    addCmp(inner);
+    const survey = new SurveyModel({ elements: [{ type: "pinempty", name: "cq", isRequired: true }] });
+    return { survey: survey, cq: <QuestionCompositeModel>survey.getQuestionByName("cq") };
+  };
+  ([["an inner matrix", innerMatrix, { m: [{}, {}] }], ["an inner Dynamic Panel", innerPanel, { p: [{}] }]] as Array<[string, any, any]>).forEach(([title, inner, stored]) => {
+    test(title + " with untouched records: empty, required fails, not counted as answered", () => {
+      const { survey, cq } = create(inner);
+      expect(plain(cq.value), "#1: the stored object").toStrictEqual(stored);
+      expect(plain(survey.data), "#2").toStrictEqual({ cq: stored });
+      expect(cq.isEmpty(), "#3").toBe(true);
+      expect(cq.isAnswered, "#4").toBe(false);
+      expect(survey.getProgressInfo().answeredQuestionCount, "#5").toBe(0);
+      expect(survey.validate(), "#6: required").toBe(false);
+      expect(cq.errors.map(e => e.getErrorType()), "#7").toEqual(["required"]);
+    });
+    test(title + ": typed into a, then cleared, is empty again", () => {
+      const { survey, cq } = create(inner);
+      const a = cq.contentPanel.getQuestionByName("a");
+      a.value = "x";
+      expect(cq.isEmpty(), "#1").toBe(false);
+      expect(cq.isAnswered, "#2").toBe(true);
+      a.value = undefined;
+      expect(plain(cq.value), "#3").toStrictEqual(stored);
+      expect(cq.isEmpty(), "#4").toBe(true);
+      expect(cq.isAnswered, "#5").toBe(false);
+      expect(survey.getProgressInfo().answeredQuestionCount, "#6").toBe(0);
+    });
+  });
+  test("an answered inner matrix cell is an answer", () => {
+    const { survey, cq } = create(innerMatrix);
+    (<any>cq.contentPanel.getQuestionByName("m")).visibleRows[0].cells[0].question.value = "x";
+    expect(cq.isEmpty(), "#1").toBe(false);
+    expect(survey.getProgressInfo().answeredQuestionCount, "#2").toBe(1);
+    expect(survey.validate(), "#3").toBe(true);
+  });
+  test("a key no question owns is an answer", () => {
+    const { survey, cq } = create(innerMatrix);
+    cq.value = { zz: 1 };
+    expect(cq.isEmpty(), "#1").toBe(false);
+    expect(survey.validate(), "#2").toBe(true);
+  });
+  test("a comment alone is no answer, as at the top level", () => {
+    const { survey, cq } = create(innerMatrix);
+    cq.contentPanel.getQuestionByName("a").comment = "hello";
+    expect(plain(cq.value), "#1").toStrictEqual({ m: [{}, {}], "a-Comment": "hello" });
+    expect(cq.isEmpty(), "#2").toBe(true);
+    expect(survey.validate(), "#3").toBe(false);
+  });
+  // The matrix row's record holds the padded records of a detail matrix once its panel is shown: no answer.
+  test("a required matrix whose detail matrix holds only its padded records is empty", () => {
+    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "md", isRequired: true, rowCount: 1, detailPanelMode: "underRow",
+      columns: [{ name: "a", cellType: "text" }], detailElements: [innerMatrix] }] });
+    const md = <any>survey.getQuestionByName("md");
+    md.visibleRows[0].showDetailPanel();
+    expect(plain(survey.data), "#1: the padded records are stored").toStrictEqual({ md: [{ m: [{}, {}] }] });
+    expect(md.visibleRows[0].isEmpty, "#2: the row").toBe(true);
+    expect(md.isEmpty(), "#3").toBe(true);
+    expect(survey.validate(), "#4: required").toBe(false);
+    md.visibleRows[0].detailPanel.getQuestionByName("m").visibleRows[0].cells[0].question.value = "x";
+    expect(md.visibleRows[0].isEmpty, "#5: an answered inner cell").toBe(false);
+    expect(survey.validate(), "#6").toBe(true);
+  });
+  // Found, the same on master: a Dynamic Panel record holding only an inner matrix's padded records counts as given
+  // (a Dynamic Panel record is empty only without keys).
+  test("found, as on master: a Dynamic Panel record with an inner matrix's padded records counts as answered", () => {
+    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "pd", isRequired: true, panelCount: 1, templateElements: [innerMatrix] }] });
+    const pd = <any>survey.getQuestionByName("pd");
+    expect(plain(survey.data), "#1").toStrictEqual({ pd: [{ m: [{}, {}] }] });
+    expect(pd.isEmpty(), "#2").toBe(false);
+    expect(survey.validate(), "#3").toBe(true);
+  });
+});

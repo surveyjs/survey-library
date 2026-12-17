@@ -442,7 +442,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   }
   // A record whose answers are all empty, as a row with no answer.
   protected isEmptyRecord(record: any): boolean {
-    return this.isValueEmpty(record, !this.allowSpaceAsAnswer);
+    return this.isValueEmpty(record, !this.allowSpaceAsAnswer) || isRecordEmpty(record);
   }
   /**
    * Specifies a key column. Set this property to a column name, and the question will display `keyDuplicationError` if a user tries to enter a duplicate value in this column.
@@ -505,11 +505,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   protected getRecordAccessibilityTitle(index: number, visibleIndex: number): string {
     return (visibleIndex + 1).toString();
   }
-  protected valueFromData(val: any): any {
-    // No value at all, not isEmpty(): records that are all empty are a value to pad (Bug#12147).
-    if (this.minRowCount < 1 || this.isEditingSurveyElement || this.isValueEmpty(this.value)) return super.valueFromData(val);
-    return this.correctValueForMinMaxRows(val);
-  }
   // Bug#12147: the rows the respondent has not touched get their records when the matrix is first rendered.
   protected onFirstRenderingCore(): void {
     super.onFirstRenderingCore();
@@ -534,7 +529,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   protected correctValueForMinMaxRows(val: any): any {
     if (this.isRemoteData) return val;
     if (!Array.isArray(val)) val = [];
-    for (var i = val.length; i < this.minRowCount; i++) val.push({});
+    for (var i = val.length; i < this.minRowCount; i++) val.push(this.getDefaultRowValue(false, i) || {});
     return val;
   }
   /* Both numbers are created positions; under paging of the whole view, clamped to the records shown as
@@ -1711,9 +1706,12 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     // window: the window is one page of a larger table.
     if (this.isRemoteData) return;
     if (this.isClearingEmptyRecords) return;
-    if (!val || !Array.isArray(val)) return;
-    var newRowCount = val.length;
-    if (newRowCount == this.rowCount) return;
+    /* A value shorter than minRowCount, a cleared one too (clearValue, survey.clear()), rebuilds the rows: the build
+       stores the padded records, created with their defaults. */
+    if (!val && this.clearingValueScope.isActive && this.minRowCount > 0 && !this.isEditingSurveyElement) val = [];
+    if (!Array.isArray(val)) return;
+    var newRowCount = this.isEditingSurveyElement ? val.length : Math.max(val.length, this.minRowCount);
+    if (newRowCount == this.rowCount && val.length >= newRowCount) return;
     if (!this.setRowCountValueFromData && newRowCount < this.initialRowCount)
       return;
     if (this.isEditingObjectValueChanged()) return;

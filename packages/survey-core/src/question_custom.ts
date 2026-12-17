@@ -1262,6 +1262,13 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     if (kept !== val) Object.keys(val).filter(key => kept?.[key] === undefined).forEach(key => context.addIssue("unknownProperty", key, val[key], this));
     return true;
   }
+  // Empty when each content question is empty by its own rule (a comment alone is no answer) and no unowned key holds a value.
+  public isEmpty(): boolean {
+    const val = this.getValueForContentPanel(this.value);
+    if (!this.contentPanel || !Helpers.isValueObject(val)) return super.isEmpty();
+    return Object.keys(val).every(key => this.contentPanel.getQuestionByValueName(key)?.isEmpty() ??
+      (!!this.contentPanel.getQuestionByValueName(Helpers.getNameOfCommentKey(key) || "") || this.isValueEmpty(val[key])));
+  }
   // After the answers' clean-up, the unknown keys go in one write, outside its system clear: a kept empty answer stays.
   public clearIncorrectValues(): void {
     super.clearIncorrectValues();

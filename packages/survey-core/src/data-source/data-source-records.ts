@@ -37,12 +37,13 @@ export function createIndexes(count: number): Array<number> {
   }
   return res;
 }
-/* The released rule of a row: a record is empty when it holds no value but undefined or null. One rule
-   for an object and for a stored record without one (a cleared cell removes the row's key). */
+/* The released rule of a row: a record is empty when it holds no value but undefined or null, or the empty records of
+   a records question. One rule for an object and for a stored record without one (a cleared cell removes the row's key). */
 export function isRecordEmpty(record: any): boolean {
   if (Helpers.isValueEmpty(record)) return true;
   for (const key in record) {
-    if (record[key] !== undefined && record[key] !== null) return false;
+    const val = record[key];
+    if (val !== undefined && val !== null && !(Array.isArray(val) && val.every(r => Helpers.isValueObject(r, true) && isRecordEmpty(r)))) return false;
   }
   return true;
 }

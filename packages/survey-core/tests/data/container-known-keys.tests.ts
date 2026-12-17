@@ -792,3 +792,99 @@ describe("container events: every write into a record fires the record's events"
     expect(u.value, "#2: the inner question is not told").toBeUndefined();
   });
 });
+// A write nested in another write of the same key of the same record (a clear the outer write's conditions run, a
+// handler of the survey's onValueChanged) leaves the Changed to the outer write: one event, the stored value, the old
+// value before the outer write. The survey's own rule (pendingValueNotifications) is the reference.
+describe("container events: a nested write of the same key fires one Changed with the stored value", () => {
+  afterEach(() => { clearContainers(); });
+  const addCmp = (): void => {
+    ComponentCollection.Instance.add({ name: "pinnested", elementsJSON: [{ type: "text", name: "a" }, { type: "text", name: "b", visibleIf: "{composite.a} = 1" }] });
+  };
+  const answer = (cq: any): void => {
+    cq.contentPanel.getQuestionByName("a").value = 1;
+    cq.contentPanel.getQuestionByName("b").value = "x";
+  };
+  test("a composite in a Dynamic Panel: the clear of a hidden inner question", () => {
+    addCmp();
+    const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [
+      { type: "paneldynamic", name: "pd", panelCount: 1, templateElements: [{ type: "pinnested", name: "cq" }] }] });
+    const cq = (<any>survey.getQuestionByName("pd")).panels[0].getQuestionByName("cq");
+    answer(cq);
+    const log: Array<any> = [];
+    survey.onDynamicPanelValueChanged.add((_, options) => { log.push([options.name, plain(options.value), plain(options.oldValue)]); });
+    cq.contentPanel.getQuestionByName("a").value = 3;
+    expect(log, "#1").toStrictEqual([["cq", { a: 3 }, { a: 1, b: "x" }]]);
+    expect(plain(survey.data), "#2").toStrictEqual({ pd: [{ cq: { a: 3 } }] });
+  });
+  (<Array<"cell" | "detail">>["cell", "detail"]).forEach(place => {
+    test("a composite in a matrix " + place + ": the clear of a hidden inner question", () => {
+      addCmp();
+      const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [place === "cell" ?
+        { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "cq", cellType: "pinnested" }] } :
+        { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c", cellType: "text" }], detailPanelMode: "underRow",
+          detailElements: [{ type: "pinnested", name: "cq" }] }] });
+      const row = (<any>survey.getQuestionByName("m")).visibleRows[0];
+      if (place === "detail") row.showDetailPanel();
+      const cq = place === "cell" ? row.cells[0].question : row.detailPanel.getQuestionByName("cq");
+      answer(cq);
+      const log: Array<any> = [];
+      survey.onMatrixCellValueChanged.add((_, options) => { log.push([options.columnName, plain(options.value), plain(options.oldValue)]); });
+      cq.contentPanel.getQuestionByName("a").value = 3;
+      expect(log, "#1").toStrictEqual([["cq", { a: 3 }, { a: 1, b: "x" }]]);
+      expect(plain(survey.data), "#2").toStrictEqual({ m: [{ cq: { a: 3 } }] });
+    });
+  });
+  test("the reference: a composite at the top level fires onValueChanged once with the stored value", () => {
+    addCmp();
+    const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [{ type: "pinnested", name: "cq" }] });
+    const cq = survey.getQuestionByName("cq");
+    answer(cq);
+    const log: Array<any> = [];
+    survey.onValueChanged.add((_, options) => { log.push([options.name, plain(options.value)]); });
+    cq.contentPanel.getQuestionByName("a").value = 3;
+    expect(log, "#1").toStrictEqual([["cq", { a: 3 }]]);
+  });
+  (<Array<"pd" | "matrix">>["pd", "matrix"]).forEach(kind => {
+    test("without a composite: a survey onValueChanged handler writes the same question of the record again [" + kind + "]", () => {
+      const survey = new SurveyModel({ elements: [kind === "pd" ?
+        { type: "paneldynamic", name: "q", panelCount: 1, templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] } :
+        { type: "matrixdynamic", name: "q", rowCount: 1, columns: [{ name: "a", cellType: "text" }, { name: "b", cellType: "text" }] }] });
+      const q = <any>survey.getQuestionByName("q");
+      const input = (name: string): any => kind === "pd" ? q.panels[0].getQuestionByName(name) : q.visibleRows[0].getQuestionByName(name);
+      survey.onValueChanged.add(() => { if (input("a").value === "1") input("a").value = "2"; if (!input("b").value) input("b").value = "B"; });
+      const log: Array<any> = [];
+      (kind === "pd" ? survey.onDynamicPanelValueChanged : survey.onMatrixCellValueChanged)
+        .add((_, options: any) => { log.push([options.name || options.columnName, options.value, options.oldValue]); });
+      input("a").value = "1";
+      // b is another key: it fires its own event.
+      expect(log, "#1").toStrictEqual([["b", "B", undefined], ["a", "2", undefined]]);
+      expect(plain(survey.data), "#2").toStrictEqual({ q: [{ a: "2", b: "B" }] });
+    });
+    test("without a composite: a handler that restores the old value fires one Changed with it [" + kind + "]", () => {
+      const survey = new SurveyModel({ elements: [kind === "pd" ?
+        { type: "paneldynamic", name: "q", panelCount: 1, templateElements: [{ type: "text", name: "a", defaultValue: "0" }] } :
+        { type: "matrixdynamic", name: "q", rowCount: 1, columns: [{ name: "a", cellType: "text", defaultValue: "0" }] }] });
+      const q = <any>survey.getQuestionByName("q");
+      const input = (): any => kind === "pd" ? q.panels[0].getQuestionByName("a") : q.visibleRows[0].getQuestionByName("a");
+      survey.onValueChanged.add(() => { if (input().value === "bad") input().value = "0"; });
+      const log: Array<any> = [];
+      (kind === "pd" ? survey.onDynamicPanelValueChanged : survey.onMatrixCellValueChanged)
+        .add((_, options: any) => { log.push([options.name || options.columnName, options.value]); });
+      input().value = "bad";
+      expect(log, "#1").toStrictEqual([["a", "0"]]);
+      expect(plain(survey.data), "#2").toStrictEqual({ q: [{ a: "0" }] });
+    });
+  });
+  test("a whole row write (setRowValue) whose conditions clear a key it holds fires each key once", () => {
+    const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [{ type: "matrixdynamic", name: "m", rowCount: 1,
+      columns: [{ name: "a", cellType: "text" }, { name: "b", cellType: "text", visibleIf: "{row.a} = 1" }] }] });
+    const m = <any>survey.getQuestionByName("m");
+    survey.data = { m: [{ a: 1, b: "y" }] };
+    m.visibleRows;
+    const log: Array<any> = [];
+    survey.onMatrixCellValueChanged.add((_, options: any) => { log.push([options.columnName, plain(options.value)]); });
+    m.setRowValue(0, { a: 3, b: "x" });
+    expect(log, "#1").toStrictEqual([["a", 3], ["b", undefined]]);
+    expect(plain(survey.data), "#2").toStrictEqual({ m: [{ a: 3 }] });
+  });
+});

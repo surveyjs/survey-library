@@ -664,8 +664,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     }
     this.clearingValueScope.run((): void => super.clearValue(keepComment, fromUI));
   }
-  // The records the respondent touched go with the value (see isTouchedSetDropped).
-  private clearingValueScope: Scope = new Scope();
+  // The records the respondent touched go with the value (isTouchedSetDropped); a matrix pads a cleared value to minRowCount.
+  protected clearingValueScope: Scope = new Scope();
   /* An assignment of the value of a source-backed question is made only by the question itself,
      through setOwnRecordsValue. Any other - value =, a default, setValueExpression, a setvalue or
      copyvalue trigger, user code that runs inside one of the question's own writes - returns here,
@@ -4596,14 +4596,21 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     if (this.recordCleanup.writeRecordCleanupCopy(item, position < 0, name, isDeletingValue ? undefined : val)) return;
     this.writeItemRecordValue(recordItem, position, name, val, isDeletingValue);
   }
+  /* A nested write of a key a write announces (the key, or any key of a whole row; a clear its conditions run, a
+     handler's write) leaves the Changed to it, as the survey does: the outer write reports the stored value once. */
+  private announcedWriteScope: ValueScope<{ item: QuestionRecordItem, name: string, nested: boolean }> = new ValueScope();
   /* The write of an item at a created position (-1: one being built) into its record: the list write, then the
      record's Changed of the changed key, or of each changed key of a whole row (setRowValue). */
   protected writeItemRecordValue(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): { record: any, oldValue: any } {
-    const res = this.writeItemRecord(item, position, name, val, isDeleting);
-    if (!res) return res;
+    const outer = this.announcedWriteScope.value;
+    const scope = { item: item, name: name, nested: false };
+    const res = this.announcedWriteScope.run(scope, () => this.writeItemRecord(item, position, name, val, isDeleting));
+    const isNested = !!res && !!name && outer?.item === item && (!outer.name || outer.name === name);
+    if (isNested) outer.nested = true;
+    if (!res || isNested) return res;
     if (!name) {
       this.fireRecordChanges(false, item, res.oldValue, res.record);
-    } else if (!isDataChangeSilent(res.record[name], res.oldValue)) {
+    } else if (scope.nested || !isDataChangeSilent(res.record[name], res.oldValue)) {
       this.fireRecordEvent(false, item, name, res.record[name], res.oldValue, res.record);
     }
     return res;
@@ -4675,7 +4682,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         record = isDefault ? this.runShowingRecords(write) : write();
       });
     }));
-    return record !== undefined ? { record: record, oldValue: oldValue } : undefined;
+    // A nested write (a clear the write's conditions run) may have stored over it: the record as stored now.
+    return record !== undefined ? { record: this.getListRecordAt(recordIndex) || record, oldValue: oldValue } : undefined;
   }
   // The write of one field into a copy of the record.
   protected mergeItemWrite(record: any, item: QuestionRecordItem, name: string, val: any, isDeleting: boolean): void {

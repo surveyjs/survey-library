@@ -2,6 +2,7 @@ import { describe, expect, test, afterEach } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { Question } from "../../src/question";
 import { MatrixDropdownRowModelBase } from "../../src/question_matrixdropdownbase";
+import { ArrayDataSource } from "../../src/data-source/data-sources";
 import { ContainerName, IContainer, containerNames, fixedNames, titles, createContainer, clearContainers, plain } from "./container-kit";
 
 // What master does today when a container's value goes into its questions: pushed from code into a built container,
@@ -401,5 +402,94 @@ describe("container fill: what a records question computes and what it is given"
     expect(survey.data.q, "#1").toEqual([{ a: "x" }, { a: "x" }, { a: "x" }]);
     expect(q.pageIndex, "#2: the page of the new record").toBe(1);
     expect(added, "#3: onMatrixRowAdded").toBe(1);
+  });
+});
+// A record the matrix pads to reach minRowCount is a created record (composeNewRecord): it shows its column and detail
+// defaults and reaches survey.data when the rows are built, on every path that pads. A loaded row shows no default for a
+// key it lacks (04).
+describe("container fill: a record padded to minRowCount is a created record", () => {
+  const json = (options: any = {}): any => ({ elements: [Object.assign({ type: "matrixdynamic", name: "m", minRowCount: 2, detailPanelMode: "underRow",
+    detailElements: [{ type: "text", name: "dq", defaultValue: "dd" }],
+    columns: [{ name: "a", cellType: "text", defaultValue: "ad" }, { name: "b", cellType: "dropdown", choices: [1, 2], defaultValue: 2 }] }, options)] });
+  const cells = (m: any): Array<Array<any>> => m.visibleRows.map((row: any) => row.cells.map((cell: any) => cell.question.value));
+  const padded = { a: "ad", b: 2, dq: "dd" };
+  const assign: { [name: string]: (survey: SurveyModel) => void } = {
+    "survey.data =": survey => { survey.data = { m: [{ a: "x" }] }; },
+    "survey.setValue": survey => { survey.setValue("m", [{ a: "x" }]); },
+    "survey.mergeData": survey => { survey.mergeData({ m: [{ a: "x" }] }); }
+  };
+  Object.keys(assign).forEach(path => {
+    test(path + ": the padded row shows its defaults and is stored when the rows are built", () => {
+      const survey = new SurveyModel(json());
+      const m = <any>survey.getQuestionByName("m");
+      assign[path](survey);
+      expect(cells(m), "#1").toEqual([["x", undefined], ["ad", 2]]);
+      expect(plain(survey.data), "#2").toStrictEqual({ m: [{ a: "x" }, padded] });
+      m.visibleRows[1].showDetailPanel();
+      expect(m.visibleRows[1].detailPanel.getQuestionByName("dq").value, "#3: the detail default").toBe("dd");
+    });
+  });
+  Object.keys(assign).forEach(path => {
+    test(path + " after the rows are built: the padded row shows its defaults and is stored", () => {
+      const survey = new SurveyModel(json());
+      const m = <any>survey.getQuestionByName("m");
+      m.visibleRows;
+      assign[path](survey);
+      expect(cells(m), "#1").toEqual([["x", undefined], ["ad", 2]]);
+      expect(plain(survey.data), "#2").toStrictEqual({ m: [{ a: "x" }, padded] });
+    });
+  });
+  [[2, 2], [3, 1]].forEach(counts => {
+    test("survey.clear() after the rows are built: minRowCount padded rows show their defaults and are stored, rowCount " + counts[0] + ", minRowCount " + counts[1], () => {
+      const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: counts[0], minRowCount: counts[1], columns: [{ name: "a", cellType: "text", defaultValue: "ad" }] }] });
+      const m = <any>survey.getQuestionByName("m");
+      m.visibleRows;
+      survey.clear();
+      const padded = Array.from({ length: counts[1] }, () => ({ a: "ad" }));
+      expect(cells(m), "#1").toEqual(padded.map(() => ["ad"]));
+      expect(plain(survey.data), "#2").toStrictEqual({ m: padded });
+    });
+  });
+  test("survey.data = an empty array: every row is padded", () => {
+    const survey = new SurveyModel(json());
+    const m = <any>survey.getQuestionByName("m");
+    survey.data = { m: [] };
+    expect(cells(m), "#1").toEqual([["ad", 2], ["ad", 2]]);
+    expect(plain(survey.data), "#2").toStrictEqual({ m: [padded, padded] });
+  });
+  test("survey.clear() gives the padded rows their defaults", () => {
+    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 2, minRowCount: 1, columns: [{ name: "a", cellType: "text", defaultValue: "ad" }] }] });
+    const m = <any>survey.getQuestionByName("m");
+    m.onFirstRendering();
+    m.visibleRows[0].cells[0].question.value = "z";
+    survey.clear();
+    expect(cells(m), "#1").toEqual([["ad"]]);
+    expect(plain(survey.data), "#2").toStrictEqual({ m: [{ a: "ad" }] });
+  });
+  test("a write that pads gives the padded record its defaults", () => {
+    const survey = new SurveyModel(json());
+    const m = <any>survey.getQuestionByName("m");
+    m.visibleRows;
+    m.value = [{ a: "x" }];
+    m.visibleRows[0].cells[0].question.value = "y";
+    expect(plain(survey.data), "#1").toStrictEqual({ m: [{ a: "y" }, padded] });
+  });
+  test("clearInvisibleValues onHidden: a padded record holds no default of a detail question its condition hides", () => {
+    const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [{ type: "matrixdynamic", name: "m", minRowCount: 2, detailPanelMode: "underRow",
+      columns: [{ name: "a", cellType: "text" }, { name: "b", cellType: "text", defaultValue: "bd" }],
+      detailElements: [{ type: "text", name: "h", defaultValue: "hd", visibleIf: "{row.a} = 'x'" }] }] });
+    const m = <any>survey.getQuestionByName("m");
+    survey.data = { m: [{ a: "y" }] };
+    expect(cells(m), "#1").toEqual([["y", undefined], [undefined, "bd"]]);
+    expect(plain(survey.data), "#2").toStrictEqual({ m: [{ a: "y" }, { b: "bd" }] });
+  });
+  test("remote data is not padded", () => {
+    const survey = new SurveyModel(json());
+    const m = <any>survey.getQuestionByName("m");
+    const source = ArrayDataSource.fromArray([{ a: "x" }]);
+    m.dataSource = source;
+    m.visibleRows;
+    expect(source.array.length, "#1: one record, as given (remote data counts as new: it gets its defaults)").toBe(1);
+    expect(m.visibleRows.length, "#2").toBe(1);
   });
 });

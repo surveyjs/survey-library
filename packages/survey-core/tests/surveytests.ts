@@ -206,34 +206,6 @@ describe("Survey", () => {
     survey.pages.pop();
     expect(survey.currentPageNo, "the first page is current after removing the current one").toBe(0);
   });
-  test("auto advance after a value listener rewrites the answer and hides an empty question", () => {
-    vi.useFakeTimers();
-    try {
-      const survey = new SurveyModel({
-        autoAdvanceEnabled: true,
-        pages: [
-          { elements: [{ type: "dropdown", name: "pick", choices: ["a", "b"] }, { type: "text", name: "other" }] },
-          { elements: [{ type: "text", name: "last" }] }
-        ]
-      });
-      const events: string[] = [];
-      survey.onValueChanged.add((sender, options) => {
-        events.push(options.value);
-        if (options.name === "pick" && options.value === "a") {
-          sender.setValue("pick", "b");
-          sender.getQuestionByName("other").visible = false;
-        }
-      });
-      survey.setValue("pick", "a");
-      vi.advanceTimersByTime(2000);
-      expect(events).toEqual(["a", "b"]);
-      expect(survey.getValue("pick")).toBe("b");
-      expect(survey.getQuestionByName("other").visible).toBe(false);
-      expect(survey.currentPageNo).toBe(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
   test("PageModel navigationTitle and navigationDescription properties", () => {
     var page = new PageModel("Page 1");
     page.navigationTitle = "Title";

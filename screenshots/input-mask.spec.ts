@@ -3,8 +3,8 @@ import { frameworks, url, initSurvey, resetFocusToBody, compareScreenshot, baseT
 
 const title = "Input mask Screenshot";
 
-// A masked value is rendered as a left-to-right run whatever the survey direction (tier 01 of the
-// mask RTL series). The empty and the half-typed states are where the bidi reordering used to show.
+// A masked value stays a left-to-right run in a right-to-left survey. The hint of unfilled positions
+// is packed to the right edge with that run. The empty and half-typed states are where this shows.
 const maskedQuestions = [
   { type: "text", name: "date", title: "Date", maskType: "datetime" },
   { type: "text", name: "phone", title: "Phone", maskType: "pattern", maskSettings: { pattern: "+1 (999) 999-9999" } },
@@ -47,15 +47,15 @@ frameworks.forEach(framework => {
       const body = page.locator(".sd-body");
       const date = page.locator("[data-name='date'] input");
       const phone = page.locator("[data-name='phone'] input");
-      await expect(date).toHaveValue("dd/mm/yyyy");
-      await expect(phone).toHaveValue("+1 (___) ___-____");
+      await expect(date).toHaveValue("");
+      await expect(phone).toHaveValue("");
       await resetFocusToBody(page);
       await compareScreenshot(page, body, "input-mask-rtl-empty.png");
 
       await typeAt(date, 0, "12");
       await typeAt(phone, 0, "555");
-      await expect(date).toHaveValue("12/mm/yyyy");
-      await expect(phone).toHaveValue("+1 (555) ___-____");
+      await expect(date).toHaveValue("12/");
+      await expect(phone).toHaveValue("+1 (555) ");
       await resetFocusToBody(page);
       await compareScreenshot(page, body, "input-mask-rtl-half-typed.png");
 
@@ -80,7 +80,7 @@ frameworks.forEach(framework => {
       const body = page.locator(".sd-body");
       const date = page.locator("[data-name='date'] input");
       await typeAt(date, 0, "12");
-      await expect(date).toHaveValue("12/dd/yyyy");
+      await expect(date).toHaveValue("12/");
       await resetFocusToBody(page);
       await compareScreenshot(page, body, "input-mask-rtl-container.png");
 

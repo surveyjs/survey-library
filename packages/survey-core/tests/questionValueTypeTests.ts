@@ -472,7 +472,7 @@ describe("getQuestionValueTypeInfo agrees with Question.getValueType()", () => {
   // The types the JSON-side table deliberately has no value type for. A type is added here on purpose;
   // any other built-in question type fails the test below until the table classifies it.
   const unclassifiedTypes = [
-    "html", "image", "expression", "nonvalue", "filter", "empty", "textbase", "matrixdropdownbase",
+    "html", "image", "qrcode", "expression", "nonvalue", "filter", "empty", "textbase", "matrixdropdownbase",
     // The runtime answers array or string by multiSelect; typing it in the table changes the linter's output.
     "imagemap",
   ];

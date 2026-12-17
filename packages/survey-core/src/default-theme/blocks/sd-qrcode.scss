@@ -1,0 +1,22 @@
+@use "../variables.scss" as *;
+
+.sd-qrcode__image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.sd-qrcode__no-image {
+  background: $background-dim-light;
+  width: var(--sjs2-size-x500);
+  height: var(--sjs2-size-x500);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sd-qrcode__no-image use {
+  fill: $foreground-light;
+  opacity: 0.5;
+}

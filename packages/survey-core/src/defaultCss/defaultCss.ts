@@ -306,6 +306,14 @@ export var defaultCss = {
     noImageSvgIconId: "icon-no-image",
     withFrame: ""
   },
+  qrcode: {
+    mainRoot: "sd-element sd-question sd-question--qrcode",
+    root: "sd-qrcode",
+    image: "sd-qrcode__image",
+    noImage: "sd-qrcode__no-image",
+    noImageSvgIconId: "icon-no-image",
+    withFrame: ""
+  },
   html: {
     mainRoot: "sd-element sd-question sd-row__question sd-question--html",
     root: "sd-html",

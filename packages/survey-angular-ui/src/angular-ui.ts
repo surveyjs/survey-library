@@ -124,6 +124,7 @@ export * from "./questions/matrixheadersortbutton.component";
 export * from "./questions/expression.component";
 export * from "./questions/question-view.component";
 export * from "./questions/image.component";
+export * from "./questions/qrcode.component";
 export * from "./components/brand-info/brand-info.component";
 export * from "./components/question-error/question-error.component";
 export * from "./components/question-hint/question-hint.component";

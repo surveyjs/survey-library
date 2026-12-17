@@ -1,6 +1,7 @@
 import { registerMarkupTests } from "./helper";
 export * from "./etalon_components";
 export * from "./etalon_image";
+export * from "./etalon_qrcode";
 export * from "./etalon_text";
 export * from "./etalon_dropdown";
 export * from "./etalon_tagbox";

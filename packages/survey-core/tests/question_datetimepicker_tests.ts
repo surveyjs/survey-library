@@ -870,6 +870,18 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.inputValue).toBe("2026/11/09");
   });
 
+  test("A click on a time column does not paint the keyboard focus ring", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "09:00", max: "11:00", step: 30 });
+    q.togglePopup();
+    q.timeSectionsModel.select("hours", "10");
+    const hours = q.timeSectionsModel.hours;
+    const hour = hours.actions.filter(item => item.id === "10")[0];
+    expect(hours.focusedItem).toBe(hour);
+    expect(hours.getItemClass(hour)).not.toContain(hours.cssClasses.itemFocused);
+    q.onKeyDown(keyEvent("ArrowDown", 40));
+    expect(hours.getItemClass(hours.focusedItem)).toContain(hours.cssClasses.itemFocused);
+  });
+
   test("Selecting a time section keeps the column item objects", () => {
     const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM" });
     q.togglePopup();

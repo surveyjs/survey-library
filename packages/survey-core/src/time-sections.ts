@@ -47,6 +47,8 @@ export class TimeSectionsModel extends Base {
   private pmLabel: string;
   private focusedSectionId: TimeSectionId;
   private focusedItemId: string;
+  // The blue ring is the keyboard highlight. A click still remembers the item for the next arrow.
+  private keyboardFocus = false;
   private changedSection: string;
   private previousMinutes: number;
   private hoursValue: ListModel;
@@ -109,6 +111,12 @@ export class TimeSectionsModel extends Base {
     }
     this.rebuild();
   }
+  public selectFocused(): string | undefined {
+    this.keyboardFocus = true;
+    const item = this.focusedList?.focusedItem || this.focusedList?.selectedItem;
+    if (!item || !this.focusedList) return undefined;
+    return this.select(this.focusedList.listAriaLabel, item.id);
+  }
   public select(sectionId: string, itemId: string): string | undefined {
     this.previousMinutes = this.pendingMinutes();
     this.changedSection = sectionId;
@@ -125,12 +133,8 @@ export class TimeSectionsModel extends Base {
     this.rebuild();
     return undefined;
   }
-  public selectFocused(): string | undefined {
-    const item = this.focusedList?.focusedItem || this.focusedList?.selectedItem;
-    if (!item || !this.focusedList) return undefined;
-    return this.select(this.focusedList.listAriaLabel, item.id);
-  }
   public move(sectionDelta: number, itemDelta: number): void {
+    this.keyboardFocus = true;
     const sections = this.sections;
     if (sections.length === 0) return;
     let index = sections.indexOf(this.focusedList);
@@ -176,7 +180,12 @@ export class TimeSectionsModel extends Base {
     super.dispose();
   }
   private createList(sectionId: TimeSectionId): ListModel {
-    const list = new ListModel([], (item) => this.select(sectionId, item.id), true);
+    const list = new ListModel([], (item) => {
+      this.keyboardFocus = false;
+      this.select(sectionId, item.id);
+    }, true);
+    const isItemFocused = list.isItemFocused.bind(list);
+    list.isItemFocused = (item) => this.keyboardFocus && isItemFocused(item);
     list.setSearchEnabled(false);
     list.listAriaLabel = sectionId;
     if (!!this.listCss) list.cssClasses = this.listCss;

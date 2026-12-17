@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import "../../src/survey";
 import { JsonObjectProperty, Serializer } from "../../src/jsonobject";
-import { setupRichContent } from "../../src/rich-text/setup-rich-content";
+import { SurveyModel } from "../../src/survey";
+import { richContentProperties, setupRichContent } from "../../src/rich-text/setup-rich-content";
 
 function typesOf(className: string): Array<{ prop: JsonObjectProperty, type: string }> {
   const cls = Serializer.findClass(className);
@@ -15,6 +16,26 @@ function restore(saved: Array<{ prop: JsonObjectProperty, type: string }>): void
   for (let i = 0; i < saved.length; i++) {
     if (saved[i].prop.type !== saved[i].type) saved[i].prop.type = saved[i].type;
   }
+}
+
+function createSample(className: string): any {
+  const direct = Serializer.createClass(className);
+  if (direct) return direct;
+  const children = Serializer.getChildrenClasses(className, true);
+  for (let i = 0; i < children.length; i++) {
+    const child = Serializer.createClass(children[i].name);
+    if (child) return child;
+  }
+  if (className.toLowerCase() === "survey") return new SurveyModel();
+  return null;
+}
+
+function hasMarkdown(sample: any, prop: JsonObjectProperty): boolean {
+  let loc = prop.serializationProperty ? sample[prop.serializationProperty] : undefined;
+  if (!loc && typeof sample.getLocalizableString === "function") {
+    loc = sample.getLocalizableString(prop.name);
+  }
+  return !!loc && !!loc.useMarkdown;
 }
 
 describe("setupRichContent", () => {
@@ -76,6 +97,50 @@ describe("setupRichContent", () => {
     } finally {
       restore(saved);
     }
+  });
+
+  test("a string or text property with useMarkdown is listed in richContentProperties", () => {
+    const names = Serializer.getAllClasses();
+    const missing: string[] = [];
+    const extra: string[] = [];
+    const checked: { [key: string]: boolean } = {};
+    for (let i = 0; i < names.length; i++) {
+      const className = names[i];
+      const cls = Serializer.findClass(className);
+      if (!cls) continue;
+      const sample = createSample(className);
+      if (!sample) continue;
+      try {
+        const props = cls.properties;
+        const declared = richContentProperties[className];
+        for (let j = 0; j < props.length; j++) {
+          const prop = props[j];
+          if (!prop.isLocalizable || prop.isArray) continue;
+          if (prop.type !== "string" && prop.type !== "text") continue;
+          const listed = !!declared && declared.indexOf(prop.name) > -1;
+          const key = className + "." + prop.name;
+          checked[key] = true;
+          if (hasMarkdown(sample, prop)) {
+            if (!listed) missing.push(key);
+          } else if (listed) {
+            extra.push(key);
+          }
+        }
+      } finally {
+        if (typeof sample.dispose === "function") sample.dispose();
+      }
+    }
+    const listedClasses = Object.keys(richContentProperties);
+    for (let i = 0; i < listedClasses.length; i++) {
+      const className = listedClasses[i];
+      const propNames = richContentProperties[className];
+      for (let j = 0; j < propNames.length; j++) {
+        const key = className + "." + propNames[j];
+        if (!checked[key]) extra.push(key);
+      }
+    }
+    expect(missing).toEqual([]);
+    expect(extra).toEqual([]);
   });
 
   test("a localizable custom property stays plain: its string is created with useMarkdown false", () => {

@@ -12,6 +12,16 @@
         evt.stopPropagation();
       }
     "
+    v-on:mousedown="
+      (args: any) => {
+        item.doMouseDown(args);
+      }
+    "
+    v-on:focus="
+      (event) => {
+        item.doFocus(event);
+      }
+    "
     v-bind:disabled="item.disabled"
     v-bind:title="item.getTooltip()"
     v-bind:data-sv-tooltip="item.getTooltip()"

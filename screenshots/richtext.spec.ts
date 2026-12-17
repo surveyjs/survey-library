@@ -102,6 +102,27 @@ frameworks.forEach(framework => {
       await resetFocusToBody(page);
       await compareScreenshot(page, question, "richtext-dark.png");
     });
+
+    test("Special choice items render HTML like regular choices", async ({ page }) => {
+      await page.evaluate(() => {
+        (window as any).Survey.setupRichContent("itemvalue", "selectbase", "checkbox");
+      });
+      await initSurvey(page, framework, {
+        showQuestionNumbers: "off",
+        width: "900px",
+        elements: [{
+          type: "checkbox", name: "q", title: "Choices",
+          choices: [{ value: 1, text: "<strong>Bold</strong> choice" }],
+          showSelectAllItem: true, selectAllText: "<strong>Select</strong> all",
+          showNoneItem: true, noneText: "<strong>None</strong>",
+          showRefuseItem: true, refuseText: "<em>Refuse</em> to answer",
+          showDontKnowItem: true, dontKnowText: "<em>Don't</em> know",
+          showOtherItem: true, otherText: "<strong>Other</strong> (describe)"
+        }]
+      });
+      await expect(page.locator(question).locator("strong", { hasText: "None" })).toBeVisible();
+      await compareScreenshot(page, question, "richtext-special-choice-items.png");
+    });
   });
 });
 

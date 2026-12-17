@@ -2,7 +2,7 @@ import type { ActionContainer } from "../actions/container";
 import type { Base } from "../base";
 import type { LocalizableString } from "../localizablestring";
 import type { SurveyModel } from "../survey";
-import { getDefaultEditMode, RichTextEditMode } from "./edit-mode";
+import { getDefaultEditMode, getPropertyOwner, RichTextEditMode } from "./edit-mode";
 import { findUnsupported, UnsupportedRichText } from "./unsupported";
 import { getDisallowedHtml, sanitizeHtml } from "./sanitizer";
 import { setStringEditModeResolver } from "./survey-strings";
@@ -37,7 +37,8 @@ export class RichText {
   public static getEditMode(owner: Base, name: string, locStr: LocalizableString, defaultMode: RichTextEditMode): RichTextEditMode {
     return defaultMode;
   }
-  public static getStringEditMode(owner: Base, name: string, locStr: LocalizableString): RichTextEditMode {
+  public static getStringEditMode(stringOwner: Base, name: string, locStr: LocalizableString): RichTextEditMode {
+    const owner = getPropertyOwner(stringOwner, name);
     return RichText.getEditMode(owner, name, locStr, getDefaultEditMode(owner, name, locStr));
   }
   public static attachEditor(element: HTMLElement, options: IRichTextEditorOptions): IRichTextEditorHandle {

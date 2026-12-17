@@ -5,7 +5,8 @@ import { PanelModel } from "../../src/panel";
 import { Serializer } from "../../src/jsonobject";
 import { QuestionTextModel } from "../../src/question_text";
 import { SurveyModel } from "../../src/survey";
-import { RichText } from "../../src/rich-text/index";
+import { RichText, setupRichContent } from "../../src/rich-text/index";
+import "../../src/question_checkbox";
 
 const stringsJson = {
   title: "Rich text <strong>demo</strong>",
@@ -181,6 +182,46 @@ describe("survey strings", () => {
     ];
     for (let i = 0; i < names.length; i++) {
       expect((RichText as any)[names[i]], names[i]).toBeUndefined();
+    }
+  });
+});
+
+describe("special choice items", () => {
+  // None, Other, Refuse, Don't know and Select All keep their text in a question property
+  // (noneText, otherText...), while the localizable string belongs to the item.
+  test("render and edit as their question's property, like a regular choice", () => {
+    const classes = ["itemvalue", "selectbase", "checkbox"];
+    const saved = [];
+    classes.forEach(name => Serializer.findClass(name).properties.forEach(prop => saved.push({ prop: prop, type: prop.type })));
+    try {
+      setupRichContent(...classes);
+      const survey = new SurveyModel({
+        elements: [{
+          type: "checkbox", name: "q", choices: [{ value: 1, text: "<strong>One</strong>" }],
+          showNoneItem: true, noneText: "<strong>None</strong>",
+          showOtherItem: true, otherText: "<strong>Other</strong> (describe)",
+          showRefuseItem: true, refuseText: "<em>Refuse</em>",
+          showDontKnowItem: true, dontKnowText: "<em>Don't know</em>",
+          showSelectAllItem: true, selectAllText: "<strong>All</strong>"
+        }]
+      });
+      const q = survey.getQuestionByName("q") as any;
+      expect(q.choices[0].locText.html).toBe("<strong>One</strong>");
+      const expected = {
+        noneItem: "<strong>None</strong>",
+        otherItem: "<strong>Other</strong> (describe)",
+        refuseItem: "<em>Refuse</em>",
+        dontKnowItem: "<em>Don't know</em>",
+        selectAllItem: "<strong>All</strong>"
+      };
+      Object.keys(expected).forEach(key => {
+        const locText = q[key].locText;
+        expect(locText.hasHtml, key).toBe(true);
+        expect(locText.html, key).toBe(expected[key]);
+        expect(RichText.getStringEditMode(locText.owner, locText.name, locText), key).toBe("inline");
+      });
+    } finally {
+      saved.forEach(item => item.prop.type = item.type);
     }
   });
 });

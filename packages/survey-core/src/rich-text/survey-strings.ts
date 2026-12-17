@@ -1,6 +1,6 @@
 import type { Base } from "../base";
 import type { LocalizableString } from "../localizablestring";
-import { getDefaultEditMode } from "./edit-mode";
+import { getDefaultEditMode, getPropertyOwner } from "./edit-mode";
 import type { RichTextEditMode } from "./edit-mode";
 import { sanitizeHtml } from "./sanitizer";
 
@@ -27,8 +27,9 @@ export function setStringEditModeResolver(resolver: StringEditModeResolver): voi
 }
 
 // html and inlinehtml properties. undefined leaves the string on the plain-text path.
-export function htmlForProperty(owner: Base, name: string, text: string): string | undefined {
-  if (!owner || !name || !text) return undefined;
+export function htmlForProperty(stringOwner: Base, name: string, text: string): string | undefined {
+  if (!stringOwner || !name || !text) return undefined;
+  const owner = getPropertyOwner(stringOwner, name);
   const locStr = typeof owner.getLocalizableString === "function" ? owner.getLocalizableString(name) : undefined;
   const defaultMode = getDefaultEditMode(owner, name, locStr);
   const mode = stringEditModeResolver

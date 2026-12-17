@@ -269,10 +269,6 @@ $datalist-chevron-uri: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2
     .sd-formbox__input--mask {
         text-align: right;
     }
-    // The hint is a left-to-right run, packed to the same edge as the right-aligned mask text.
-    .sd-formbox__mask-hint {
-        justify-content: flex-end;
-    }
     .sd-formbox__input--mask::placeholder {
         unicode-bidi: plaintext;
     }

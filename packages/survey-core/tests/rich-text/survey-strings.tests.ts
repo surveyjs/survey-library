@@ -226,6 +226,75 @@ describe("special choice items", () => {
   });
 });
 
+describe("error messages", () => {
+  const errorsJson = {
+    elements: [
+      { type: "text", name: "regex", validators: [{ type: "regex", regex: "^\\d+$", text: "<strong>Digits</strong> only" }] },
+      { type: "text", name: "defaultText", validators: [{ type: "email" }] },
+      { type: "text", name: "min", inputType: "number", min: 5, minErrorText: "<em>At least</em> {0}" },
+      { type: "checkbox", name: "other", choices: [1], showOtherItem: true, otherErrorText: "<strong>Describe</strong> it" },
+      { type: "text", name: "required", isRequired: true, requiredErrorText: "<b>need</b> this" }
+    ]
+  };
+  function validatedSurvey(): SurveyModel {
+    const survey = new SurveyModel(errorsJson);
+    survey.setValue("regex", "abc");
+    survey.setValue("defaultText", "abc");
+    survey.setValue("min", 2);
+    survey.setValue("other", ["other"]);
+    survey.validate(true);
+    return survey;
+  }
+  function errorText(survey: SurveyModel, name: string): LocalizableString {
+    const errors = survey.getQuestionByName(name).errors;
+    expect(errors.length, name).toBe(1);
+    return errors[0].locText;
+  }
+  function withRichErrorTypes(run: () => void): void {
+    const classes = ["surveyvalidator", "selectbase", "text"];
+    const saved = [];
+    classes.forEach(name => Serializer.findClass(name).properties.forEach(prop => saved.push({ prop: prop, type: prop.type })));
+    try {
+      setupRichContent(...classes);
+      run();
+    } finally {
+      saved.forEach(item => item.prop.type = item.type);
+    }
+  }
+
+  test("an error renders as HTML when the property its text comes from is rich", () => {
+    withRichErrorTypes(() => {
+      const survey = validatedSurvey();
+      expect(errorText(survey, "regex").html).toBe("<strong>Digits</strong> only");
+      expect(errorText(survey, "min").html).toBe("<em>At least</em> 5");
+      expect(errorText(survey, "other").html).toBe("<strong>Describe</strong> it");
+      const defaultText = errorText(survey, "defaultText");
+      expect(defaultText.hasHtml).toBe(false);
+      expect(defaultText.renderedHtml).toBe("Please enter a valid e-mail address.");
+    });
+  });
+
+  test("an error stays plain text when its property is not rich", () => {
+    const survey = validatedSurvey();
+    ["regex", "min", "other"].forEach(name => expect(errorText(survey, name).hasHtml, name).toBe(false));
+    expect(errorText(survey, "regex").renderedHtml).toBe("<strong>Digits</strong> only");
+    withRichErrorTypes(() => {
+      const required = errorText(validatedSurvey(), "required");
+      expect(required.hasHtml).toBe(false);
+      expect(required.renderedHtml).toBe("<b>need</b> this");
+      expect(required.allowLineBreaks).toBe(false);
+    });
+  });
+
+  test("a validator's own text renders as the validator's property", () => {
+    withRichErrorTypes(() => {
+      const survey = new SurveyModel(errorsJson);
+      const validator = survey.getQuestionByName("regex").validators[0];
+      expect(validator.locText.html).toBe("<strong>Digits</strong> only");
+    });
+  });
+});
+
 describe("edit mode follows the serializer type", () => {
   test("html stays a block and inlinehtml flattens it, text stays plain", () => {
     withRichTypes(() => {

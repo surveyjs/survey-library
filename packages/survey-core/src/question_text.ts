@@ -603,7 +603,8 @@ export class QuestionTextModel extends QuestionTextBase {
             this.minErrorText,
             this.getCalculatedMinMax(this.renderedMin)
           ),
-          this
+          this,
+          this.getLocalizableString("minErrorText")
         );
         minError.onUpdateErrorTextCallback = err => {
           err.text = this.getMinMaxErrorText(
@@ -619,7 +620,8 @@ export class QuestionTextModel extends QuestionTextBase {
             this.maxErrorText,
             this.getCalculatedMinMax(this.renderedMax)
           ),
-          this
+          this,
+          this.getLocalizableString("maxErrorText")
         );
         maxError.onUpdateErrorTextCallback = err => {
           err.text = this.getMinMaxErrorText(
@@ -630,7 +632,7 @@ export class QuestionTextModel extends QuestionTextBase {
         errors.push(maxError);
       }
       if (this.isStepNumberIncorrect) {
-        errors.push(new CustomError(this.getStepErrorText(), this));
+        errors.push(new CustomError(this.getStepErrorText(), this, this.getLocalizableString("stepErrorText")));
       }
       if (errors.length === 0 && !!this.dateValidationMessage) {
         errors.push(new CustomError(this.dateValidationMessage, this));

@@ -123,6 +123,37 @@ frameworks.forEach(framework => {
       await expect(page.locator(question).locator("strong", { hasText: "None" })).toBeVisible();
       await compareScreenshot(page, question, "richtext-special-choice-items.png");
     });
+
+    test("Error messages render HTML from rich error properties", async ({ page }) => {
+      await page.evaluate(() => {
+        (window as any).Survey.setupRichContent("surveyvalidator", "selectbase", "text");
+      });
+      await initSurvey(page, framework, {
+        showQuestionNumbers: "off",
+        width: "900px",
+        elements: [
+          {
+            type: "text", name: "validator", title: "Validator text",
+            validators: [{ type: "regex", regex: "^\\d+$", text: "<strong><em><u><s>Digits</s></u></em></strong> only" }]
+          },
+          { type: "text", name: "min", title: "Minimum", inputType: "number", min: 5, minErrorText: "Enter <em>at least</em> {0}" },
+          {
+            type: "checkbox", name: "other", title: "Other comment", choices: [1],
+            showOtherItem: true, otherErrorText: "<strong>Describe</strong> your answer"
+          }
+        ]
+      });
+      await page.evaluate(() => {
+        const model = (window as any).survey;
+        model.setValue("validator", "abc");
+        model.setValue("min", 2);
+        model.setValue("other", ["other"]);
+        model.validate(true);
+      });
+      await expect(page.locator(".sd-question__erbox strong", { hasText: "Describe" })).toBeVisible();
+      await resetFocusToBody(page);
+      await compareScreenshot(page, ".sd-body", "richtext-errors.png");
+    });
   });
 });
 

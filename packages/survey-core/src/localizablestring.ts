@@ -35,6 +35,13 @@ export interface ILocalizableString {
   getLocales(): Array<string>;
   getIsMultiple(): boolean;
 }
+// The locale a change wrote (as passed to setLocaleText; "" for the current default text) and its stored
+// texts before and after the change. A missing text is undefined.
+export interface ILocalizableStringChange {
+  locale: string;
+  oldValue: string;
+  newValue: string;
+}
 export class LocalizableString implements ILocalizableString {
   public static SerializeAsObject: boolean = false;
   public static get defaultLocale(): string {
@@ -88,7 +95,9 @@ export class LocalizableString implements ILocalizableString {
   public isProcessedByOwner: boolean;
   public storeDefaultText: boolean;
   public serializeCallBackText: boolean;
-  public onStrChanged: (oldValue: string, newValue: string) => void;
+  // oldValue/newValue: the text in the current locale; locChange: the text in the locale that changed.
+  // A change that also removes other locales' texts reports each removed text first, as a change of its own.
+  public onStrChanged: (oldValue: string, newValue: string, locChange?: ILocalizableStringChange) => void;
   public lastChangedLoc: string;
   public onSearchChanged: () => void;
   public sharedData: LocalizableString;
@@ -302,7 +311,7 @@ export class LocalizableString implements ILocalizableString {
       const oldValue = this.getValue(loc);
       if (oldValue !== undefined) {
         this.deleteValue(loc);
-        this.fireStrChanged(loc, oldValue);
+        this.fireStrChanged(loc, oldValue, loc, oldValue);
       }
       return;
     }
@@ -312,7 +321,7 @@ export class LocalizableString implements ILocalizableString {
       let oldValue = this.getValue(dl);
       if (!!dl && !this.isValueEmpty(oldValue)) {
         this.setValue(dl, value);
-        this.fireStrChanged(dl, oldValue);
+        this.fireStrChanged(dl, oldValue, dl, oldValue);
       }
       return;
     }
@@ -323,8 +332,10 @@ export class LocalizableString implements ILocalizableString {
     )
       return;
     var curLoc = this.curLocale;
+    const changedLoc = loc;
     if (!loc) loc = this.defaultLoc;
     var oldValue = this.onStrChanged && loc === curLoc ? this.pureText : undefined;
+    const oldLocValue = this.getValue(loc);
     delete (<any>this).htmlValues[loc];
     if (this.isValueEmpty(value)) {
       this.deleteValue(loc);
@@ -340,7 +351,7 @@ export class LocalizableString implements ILocalizableString {
         }
       }
     }
-    this.fireStrChanged(loc, oldValue);
+    this.fireStrChanged(loc, oldValue, changedLoc, oldLocValue);
   }
   private isValueEmpty(val: string): boolean {
     if (val === undefined || val === null) return true;
@@ -362,12 +373,13 @@ export class LocalizableString implements ILocalizableString {
       return val == this.getLocaleText(this.defaultLoc);
     }
   }
-  private fireStrChanged(loc: string, oldValue: string) {
+  // loc: the key the text is stored under; changedLoc and oldLocValue: the locale reported in locChange and its old text
+  private fireStrChanged(loc: string, oldValue: string, changedLoc: string, oldLocValue: string) {
     const isNotified = this.strChangedCore(undefined, true);
     if (!this.onStrChanged) return;
     const value = this.pureText;
     if (loc !== this.curLocale || oldValue !== value) {
-      this.onStrChanged(oldValue, value);
+      this.onStrChanged(oldValue, value, { locale: changedLoc, oldValue: oldLocValue, newValue: this.getValue(loc) });
       // The text changed: a component that read it renders it again, also when nobody has read it yet
       // (strChanged skipped it) or when it renders as before (a component may show the raw text)
       if (!isNotified) {
@@ -538,8 +550,14 @@ export class LocalizableString implements ILocalizableString {
     var keys = this.getValuesKeys();
     for (var i = 0; i < keys.length; i++) {
       if (keys[i] == this.defaultLoc) continue;
-      if (this.getValue(keys[i]) == defaultValue) {
+      const val = this.getValue(keys[i]);
+      if (val == defaultValue) {
         this.deleteValue(keys[i]);
+        // Reported before the default text's change: undoing them in reverse order restores the default text first,
+        // and then the translation can be stored again (a translation equal to the default text is not stored)
+        if (!!this.onStrChanged) {
+          this.onStrChanged(keys[i] === this.curLocale ? val : undefined, this.pureText, { locale: keys[i], oldValue: val, newValue: undefined });
+        }
       }
     }
   }

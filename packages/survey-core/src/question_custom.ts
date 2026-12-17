@@ -20,7 +20,7 @@ import { ItemValue } from "./itemvalue";
 import type { ISelectQuestion } from "./question_baseselect";
 import { TextContextProcessor } from "./textPreProcessor";
 import { toCssClasses } from "./utils/cssClassBuilder";
-import { LocalizableString } from "./localizablestring";
+import { ILocalizableStringChange, LocalizableString } from "./localizablestring";
 import { SurveyError } from "./survey-error";
 import { CustomError } from "./error";
 import { ConsoleWarnings } from "./console-warnings";
@@ -869,6 +869,10 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
   public getOriginalObj(): Base {
     return this.questionWrapper;
   }
+  // An inherited property (inheritBaseProps) is the content question's string
+  public getLocalizableString(name: string): LocalizableString {
+    return super.getLocalizableString(name) || this.getOriginalLocalizableString(name);
+  }
   public getOriginalByProperty(propName: string): Base {
     const inProps = this.customQuestion?.json?.inheritBaseProps;
     let isInheritedProp = inProps === true || (Array.isArray(inProps) && inProps.indexOf(propName) > -1);
@@ -879,10 +883,10 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
     this.questionWrapper = this.createQuestion();
     this.createDynamicProperties(this.questionWrapper);
     if (this.getDynamicProperties().length > 0) {
-      this.questionWrapper.onPropertyValueChangedCallback = (name: string, oldValue: any, newValue: any, sender: Base, arrayChanges: ArrayChanges): void => {
+      this.questionWrapper.onPropertyValueChangedCallback = (name: string, oldValue: any, newValue: any, sender: Base, arrayChanges: ArrayChanges, locChange?: ILocalizableStringChange): void => {
         const prop = this.getDynamicProperty(name);
         if (prop) {
-          this.propertyValueChanged(name, oldValue, newValue, arrayChanges);
+          this.propertyValueChanged(name, oldValue, newValue, arrayChanges, undefined, locChange);
         }
       };
     }

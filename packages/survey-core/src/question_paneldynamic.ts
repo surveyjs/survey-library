@@ -285,10 +285,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       // Its elements added or removed too: the panels a batch creates after the change have it.
       this.dropNewPanelsJson();
       if (options.name === "title") {
-        this.propertyValueChanged("templateTitle", options.oldValue, options.newValue);
+        this.propertyValueChanged("templateTitle", options.oldValue, options.newValue, undefined, undefined, options.locChange);
       }
       if (options.name === "description") {
-        this.propertyValueChanged("templateDescription", options.oldValue, options.newValue);
+        this.propertyValueChanged("templateDescription", options.oldValue, options.newValue, undefined, undefined, options.locChange);
       }
     });
     this.addExpressionProperty("panelCountExpression",

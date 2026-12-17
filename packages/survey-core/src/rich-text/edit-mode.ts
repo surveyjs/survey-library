@@ -10,12 +10,27 @@ function hasProperty(obj: Base, name: string): boolean {
   return !!typeName && !!name && !!Serializer.findProperty(typeName, name);
 }
 
-// The None, Other, Refuse, Don't know and Select All items own their text string, but its property
-// (noneText, otherText...) is declared on the question. Resolve the object that declares the property.
-export function getPropertyOwner(owner: Base, name: string): Base {
-  if (!owner || hasProperty(owner, name)) return owner;
-  const locOwner = (owner as any).locOwner;
-  return hasProperty(locOwner, name) ? locOwner : owner;
+function isTypeOf(obj: any, typeName: string): boolean {
+  return !!obj && typeof obj.getType === "function" && obj.getType() === typeName;
+}
+
+const panelDynamicNames: { [name: string]: string } = { title: "templateTitle", description: "templateDescription" };
+
+// A string can belong to one object while its property is declared on another one. Resolve the property:
+// - the None, Other, Refuse, Don't know and Select All items: noneText, otherText... of the question;
+// - a column's template question and the input of a multiple text item: title of the column or the item;
+// - the template of a dynamic panel and the panels made from it: templateTitle and templateDescription.
+export function getDeclaredProperty(owner: Base, name: string): { owner: Base, name: string } {
+  const obj = owner as any;
+  if (!obj) return { owner: owner, name: name };
+  if (obj.isPanel) {
+    const question = !obj.parent && !!panelDynamicNames[name] ? obj.parentQuestion : undefined;
+    if (isTypeOf(question, "paneldynamic")) return { owner: question, name: panelDynamicNames[name] };
+  }
+  const holder = isTypeOf(obj.locOwner, "matrixdropdowncolumn") ? obj.locOwner : isTypeOf(obj.data, "multipletextitem") ? obj.data : undefined;
+  if (holder && hasProperty(holder, name)) return { owner: holder, name: name };
+  if (!hasProperty(owner, name) && hasProperty(obj.locOwner, name)) return { owner: obj.locOwner, name: name };
+  return { owner: owner, name: name };
 }
 
 export function getDefaultEditMode(owner: Base, name: string, _locStr?: LocalizableString): RichTextEditMode {

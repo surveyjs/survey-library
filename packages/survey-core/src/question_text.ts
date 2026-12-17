@@ -1008,6 +1008,9 @@ export class QuestionTextModel extends QuestionTextBase {
     const root = getRootNode(this.input);
     if (!root) return;
     const elementIsFocused = event.target === root.activeElement;
+    // A number input reports an empty text for "12-". Keyup restores the number (updateNumericValue), and until
+    // then the empty text is not an answer.
+    if (elementIsFocused && this.inputType === "number" && event.target.validity?.badInput) return;
     if (!elementIsFocused || this.isInputTextUpdate) {
       this.updateValueOnEvent(event);
     }

@@ -25,7 +25,7 @@ In a script tag the UMD build is `survey-core.js` and the helpers are also on `S
 | `"always"` | Always visible in the footer. Default. |
 | `"onFocus"` | Floating bar while the editor has focus. |
 | `"onTextSelection"` | Floating bar only while text is selected. Default for a matrix cell. |
-| `"never"` | No bar. Bold, italic, underline, and strikethrough still work from the keyboard. |
+| `"never"` | No bar. Bold, italic, and underline still work from the keyboard (Ctrl/Cmd+B, I, U). |
 
 `"always"` is the default and is omitted from JSON. A matrix dropdown or dynamic matrix cell defaults to `"onTextSelection"`.
 
@@ -46,6 +46,8 @@ A localizable string renders as HTML when its serializer type is `"html"` or `"i
 - A property whose serializer type is `"html"` renders as a block (`<p>`, lists, line breaks).
 - A property whose type is `"inlinehtml"` renders as one line (marks and links; blocks become `<br>`).
 - Every other property, including ordinary `"text"` titles and descriptions, stays plain. Markdown is not interpreted.
+
+Rendering needs a browser DOM. Without one (server-side rendering), these strings are rendered as plain text, so a server response shows the tags until the page renders in the browser.
 
 `setupRichContent` opts the localizable properties of the named classes in at once. A property whose type is `"string"` becomes `"inlinehtml"`. A property whose type is `"text"` becomes `"html"`. With no arguments it does this for every class in the serializer.
 

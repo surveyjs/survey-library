@@ -1212,6 +1212,406 @@ describe("rich text editor model", () => {
   });
 });
 
+describe("rich text editor keeps the answer", () => {
+  const anchor = (text: string, url = "https://surveyjs.io"): string => "<a href=\"" + url + "\" target=\"_blank\" rel=\"noopener noreferrer\">" + text + "</a>";
+  function create(json: any = {}, surveyJson: any = {}): { survey: SurveyModel, question: QuestionRichTextModel, element: HTMLDivElement, model: RichTextEditorModel } {
+    const survey = new SurveyModel({ ...surveyJson, elements: [{ type: "richtext", name: "c", ...json }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    const { element, model } = mount(question);
+    element.tabIndex = 0;
+    return { survey, question, element, model };
+  }
+  function edit(element: HTMLElement, html: string): void {
+    element.innerHTML = html;
+    element.dispatchEvent(new Event("input"));
+  }
+  function press(element: HTMLElement, init: KeyboardEventInit): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+    element.dispatchEvent(event);
+    return event;
+  }
+  function openLink(element: HTMLElement, model: RichTextEditorModel, start: string, end: string): { popup: any, url: any, text: any } {
+    selectText(element, model, start, end);
+    model.run("createLink");
+    const popup = linkPopup(model);
+    const linkSurvey = popup.contentComponentData.survey;
+    return { popup: popup, url: linkSurvey.getQuestionByName("url"), text: linkSurvey.getQuestionByName("text") };
+  }
+
+  test("text typed before the editor is unmounted is stored", () => {
+    const { question, element, model } = create();
+    edit(element, "typed");
+    model.dispose();
+    expect(question.value).toBe("typed");
+  });
+
+  test("unmounting does not replace a newer external value", () => {
+    const { question, element, model } = create();
+    element.dispatchEvent(new FocusEvent("focus"));
+    edit(element, "typed");
+    question.value = "external";
+    model.dispose();
+    expect(question.value).toBe("external");
+  });
+
+  test("unmounting does not bring back an answer that hiding the question cleared", () => {
+    const { survey, question, element, model } = create({}, { clearInvisibleValues: "onHidden" });
+    question.value = "first";
+    edit(element, "typed");
+    question.visible = false;
+    expect(question.isEmpty()).toBe(true);
+    model.dispose();
+    expect(survey.data).toEqual({});
+  });
+
+  test("pasted plain text goes to insertText as typed", () => {
+    const { element, model } = create();
+    const doc = document as any;
+    const previous = doc.execCommand;
+    const inserted: string[] = [];
+    doc.execCommand = (command: string, _ui: boolean, value: string): boolean => {
+      if (command === "insertText") inserted.push(value);
+      return true;
+    };
+    try {
+      placeCaret(element, model, true);
+      pasteText(element, "R&D and a<b\r\nnext &amp; line");
+    } finally {
+      doc.execCommand = previous;
+    }
+    expect(inserted).toEqual(["R&D and a<b\nnext &amp; line"]);
+  });
+
+  test("pasted Windows line breaks are not doubled next to a link", () => {
+    const { question, element, model } = create();
+    placeCaret(element, model, true);
+    pasteText(element, "a\r\nhttps://surveyjs.io\r\nb");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("a<br>" + anchor("https://surveyjs.io") + "<br>b");
+  });
+
+  test("a link over two paragraphs keeps the paragraphs", () => {
+    const { question, element, model } = create({ defaultValue: "<p>one</p><p>two</p>" });
+    selectText(element, model, "one", "two");
+    pasteText(element, "https://surveyjs.io");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("<p>" + anchor("one") + "</p><p>" + anchor("two") + "</p>");
+  });
+
+  test("a link keeps the formatting of the selected text", () => {
+    const { question, element, model } = create({ defaultValue: "a <strong>b</strong> c" });
+    const { popup, url } = openLink(element, model, "a ", " c");
+    url.value = "https://surveyjs.io";
+    popup.hide();
+    expect(element.querySelectorAll("a").length).toBe(1);
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe(anchor("a <strong>b</strong> c"));
+  });
+
+  test("a link over a part of a mark leaves no empty marks", () => {
+    const { question, element, model } = create({ defaultValue: "x <strong>one two</strong> y" });
+    selectText(element, model, "two", "y");
+    pasteText(element, "https://surveyjs.io");
+    expect(element.querySelectorAll("a").length).toBe(1);
+    expect(element.textContent).toBe("x one two y");
+    expect(Array.from(element.querySelectorAll("strong")).map(item => item.textContent)).toEqual(["one ", "two"]);
+    expect(element.querySelector("a").textContent).toBe("two y");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toContain("<strong>two</strong> y</a>");
+  });
+
+  test("a link keeps the space at the edge of the selection outside the link", () => {
+    const { question, element, model } = create({ defaultValue: "hello world foo" });
+    const { popup, url } = openLink(element, model, "world ", "world ");
+    url.value = "https://surveyjs.io";
+    popup.hide();
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("hello " + anchor("world") + " foo");
+  });
+
+  test("a new link title replaces the selected text and keeps the space around it", () => {
+    const { question, element, model } = create({ defaultValue: "<p>hello world foo</p><p>next</p>" });
+    const { popup, url, text } = openLink(element, model, "world ", "world ");
+    url.value = "https://surveyjs.io";
+    text.value = "docs";
+    popup.hide();
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("<p>hello " + anchor("docs") + " foo</p><p>next</p>");
+  });
+
+  test("a new link title for several paragraphs leaves one link and no empty paragraph", () => {
+    const { element, model } = create({ defaultValue: "<p>one</p><p>two</p><p>three</p>" });
+    const { popup, url, text } = openLink(element, model, "one", "two");
+    url.value = "https://surveyjs.io";
+    text.value = "docs";
+    popup.hide();
+    expect(element.innerHTML).toBe("<p>" + anchor("docs") + "</p><p>three</p>");
+  });
+
+  test("pasting a link over a part of a link changes the address and keeps the text", () => {
+    const { question, element, model } = create({ defaultValue: anchor("read the docs") });
+    selectText(element, model, "docs", "docs");
+    pasteText(element, "https://surveyjs.io/docs");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe(anchor("read the docs", "https://surveyjs.io/docs"));
+  });
+
+  test("Enter that confirms an IME composition does not split the line", () => {
+    const { element, model } = create({ defaultValue: "abc" });
+    placeCaretAtEnd(element, model);
+    expect(press(element, { key: "Enter", isComposing: true }).defaultPrevented).toBe(false);
+    expect(press(element, { key: "Enter", keyCode: 229 }).defaultPrevented).toBe(false);
+    expect(element.innerHTML).toBe("abc");
+  });
+
+  test("text typed after an external value stays on blur in onTyping mode", () => {
+    vi.useFakeTimers();
+    try {
+      const { question, element } = create({ textUpdateMode: "onTyping" });
+      element.dispatchEvent(new FocusEvent("focus"));
+      question.value = "external";
+      edit(element, "typed");
+      vi.advanceTimersByTime(200);
+      expect(question.value).toBe("typed");
+      element.dispatchEvent(new FocusEvent("blur"));
+      expect(question.value).toBe("typed");
+      expect(element.innerHTML).toBe("typed");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("an external value that is taken back is not shown on blur", () => {
+    const { question, element } = create({ defaultValue: "first" });
+    element.dispatchEvent(new FocusEvent("focus"));
+    question.value = "second";
+    question.value = "first";
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(element.innerHTML).toBe("first");
+  });
+
+  test("Enter with auto-advance stores the typed text before it advances", () => {
+    const survey = new SurveyModel({
+      autoAdvanceEnabled: true,
+      pages: [
+        { elements: [{ type: "richtext", name: "c", acceptCarriageReturn: false }] },
+        { elements: [{ type: "text", name: "next" }] }
+      ]
+    });
+    const { element, model } = mount(survey.getQuestionByName("c") as QuestionRichTextModel);
+    placeCaret(element, model, true);
+    typeText(element, model, "typed");
+    vi.useFakeTimers();
+    try {
+      press(element, { key: "Enter" });
+      vi.advanceTimersByTime(1000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(survey.data).toEqual({ c: "typed" });
+    expect(survey.currentPageNo).toBe(1);
+    expect(element.querySelector("br")).toBeNull();
+  });
+});
+
+describe("rich text editor follows the question", () => {
+  function create(json: any = {}, surveyJson: any = {}): { question: QuestionRichTextModel, element: HTMLDivElement, model: RichTextEditorModel } {
+    const survey = new SurveyModel({ ...surveyJson, elements: [{ type: "richtext", name: "c", ...json }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    const { element, model } = mount(question);
+    element.tabIndex = 0;
+    return { question, element, model };
+  }
+  function enter(element: HTMLElement, shift = false): void {
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: shift, bubbles: true, cancelable: true }));
+  }
+  const counter = (question: QuestionRichTextModel): string => question.characterCounter.remainingCharacterCounter;
+
+  test("a mark without a selection becomes the style of the next typed text", () => {
+    const { element, model } = create({ defaultValue: "abc" });
+    const doc = document as any;
+    const previous = doc.execCommand;
+    const calls: string[] = [];
+    doc.execCommand = (command: string): boolean => { calls.push(command); return true; };
+    const button = model.toolbar.actions.filter(action => action.id === "rich-text-bold")[0];
+    try {
+      placeCaretAtEnd(element, model);
+      model.run("bold");
+      expect(calls.filter(command => command === "bold").length).toBe(1);
+      expect(model.toggleState("bold")).toBe("all");
+      expect(button.ariaPressed).toBe(true);
+      const added = vi.spyOn(document.getSelection(), "addRange");
+      model.run("italic");
+      expect(model.toggleState("bold")).toBe("all");
+      expect(model.toggleState("italic")).toBe("all");
+      // Selecting the same caret again would drop the typing style in the browser.
+      expect(added).not.toHaveBeenCalled();
+      added.mockRestore();
+      model.run("bold");
+      expect(model.toggleState("bold")).toBe("none");
+      expect(element.innerHTML).toBe("abc");
+
+      placeCaret(element, model, false);
+      expect(model.toggleState("italic")).toBe("none");
+    } finally {
+      doc.execCommand = previous;
+    }
+  });
+
+  test("a mark that the browser writes as a style stays a mark", () => {
+    const { question, element, model } = create();
+    element.innerHTML = "a <i style=\"font-weight: bold;\">b</i>c<b style=\"text-decoration-line: underline line-through;\">d</b>";
+    placeCaretAtEnd(element, model);
+    element.dispatchEvent(new Event("input"));
+    expect(element.querySelector("[style]")).toBeNull();
+    expect(document.getSelection().getRangeAt(0).startContainer.textContent).toBe("d");
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("a <strong><em>b</em></strong>c<strong><u><s>d</s></u></strong>");
+  });
+
+  test("typing does not remove the other styles of HTML that the editor does not own", () => {
+    const element = document.createElement("div");
+    document.body.appendChild(element);
+    element.innerHTML = "<span style=\"color: red;\">a</span><i style=\"color: red; font-weight: bold;\">b</i>";
+    const handle = RichText.attachEditor(element, { mode: "inline" });
+    element.dispatchEvent(new Event("input"));
+    expect(element.innerHTML).toBe("<span style=\"color: red;\">a</span><i style=\"color: red;\"><strong>b</strong></i>");
+    handle.detach();
+  });
+
+  test("a mark without a selection does not add empty tags when the browser has no editing commands", () => {
+    const { element, model } = create({ defaultValue: "abc" });
+    placeCaretAtEnd(element, model);
+    model.run("bold");
+    expect(element.innerHTML).toBe("abc");
+    expect(model.toggleState("bold")).toBe("none");
+  });
+
+  test("Enter and Shift+Enter in block mode do not pass maxLength", () => {
+    const { question, element, model } = create({ defaultValue: "abc", maxLength: 3 });
+    placeCaretAtEnd(element, model);
+    enter(element);
+    expect(element.innerHTML).toBe("abc");
+    enter(element, true);
+    expect(element.innerHTML).toBe("abc");
+    expect(counter(question)).toBe("3/3");
+  });
+
+  test("a new paragraph counts as one character before and after typing in it", () => {
+    const { question, element, model } = create({ defaultValue: "abc", maxLength: 5 });
+    placeCaretAtEnd(element, model);
+    enter(element);
+    expect(counter(question)).toBe("4/5");
+    element.innerHTML = "<p>abc</p><p>d</p>";
+    element.dispatchEvent(new Event("input"));
+    expect(counter(question)).toBe("5/5");
+  });
+
+  test("Enter leaves an empty list item at maxLength", () => {
+    const { element, model } = create({ maxLength: 2 });
+    element.innerHTML = "<ul><li>a</li><li><br></li></ul>";
+    const caret = document.createRange();
+    caret.setStart(element.querySelectorAll("li")[1], 0);
+    document.getSelection().removeAllRanges();
+    document.getSelection().addRange(caret);
+    model.syncSelection();
+    enter(element);
+    expect(element.querySelectorAll("li").length).toBe(1);
+    expect(element.querySelectorAll("p").length).toBe(1);
+  });
+
+  test("the counter ignores tags when the value or maxLength changes in code", () => {
+    const { question } = create({ maxLength: 20 });
+    question.value = "<strong>abc</strong>";
+    expect(counter(question)).toBe("3/20");
+    question.maxLength = 30;
+    expect(counter(question)).toBe("3/30");
+    question.value = "a &amp; b";
+    expect(counter(question)).toBe("5/30");
+    question.clearValue();
+    expect(counter(question)).toBe("0/30");
+  });
+
+  test("validateVisitedEmptyFields reports a required question that was left empty", () => {
+    const surveyJson = { checkErrorsMode: "onValueChanged", validateVisitedEmptyFields: true };
+    const visited = create({ isRequired: true }, surveyJson);
+    visited.element.dispatchEvent(new FocusEvent("focus"));
+    expect(visited.question.errors.length).toBe(0);
+    visited.element.dispatchEvent(new FocusEvent("blur"));
+    expect(visited.question.errors.length).toBe(1);
+
+    const filled = create({ isRequired: true }, surveyJson);
+    filled.element.dispatchEvent(new FocusEvent("focus"));
+    filled.element.innerHTML = "typed";
+    filled.element.dispatchEvent(new Event("input"));
+    filled.element.dispatchEvent(new FocusEvent("blur"));
+    expect(filled.question.value).toBe("typed");
+    expect(filled.question.errors.length).toBe(0);
+  });
+
+  test("closing the link dialog leaves the focus where it went", () => {
+    const { question, element, model } = create({ defaultValue: "read this" });
+    const other = document.createElement("input");
+    document.body.appendChild(other);
+    const open = (): any => {
+      element.focus();
+      selectText(element, model, "this", "this");
+      model.run("createLink");
+      return linkPopup(model);
+    };
+    const popup = open();
+    other.focus();
+    popup.hide();
+    expect(document.activeElement).toBe(other);
+    expect(element.innerHTML).toBe("read this");
+
+    open();
+    popup.contentComponentData.survey.getQuestionByName("url").value = "https://surveyjs.io";
+    other.focus();
+    popup.hide();
+    expect(document.activeElement).toBe(other);
+    expect(element.querySelector("a").textContent).toBe("this");
+    expect(question.value).toContain("https://surveyjs.io");
+
+    // The browser hides the popup while the focus is on its way: nothing has it yet.
+    open();
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    element.blur();
+    input.focus();
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: other }));
+    input.blur();
+    popup.hide();
+    expect(document.activeElement).not.toBe(element);
+  });
+
+  test("closing the link dialog without a link returns the focus to the editor", () => {
+    const { element, model } = create({ defaultValue: "read this" });
+    element.focus();
+    selectText(element, model, "this", "this");
+    model.run("createLink");
+    const dialog = document.createElement("div");
+    dialog.className = "sd-rich-text__link-popup";
+    const input = document.createElement("input");
+    dialog.appendChild(input);
+    document.body.appendChild(dialog);
+    input.focus();
+    linkPopup(model).hide();
+    expect(document.activeElement).toBe(element);
+    expect(element.innerHTML).toBe("read this");
+  });
+
+  test("keyboard hints promise Enter only when Enter advances", () => {
+    const hints = (acceptCarriageReturn: boolean): string[] => {
+      const { question } = create({ acceptCarriageReturn: acceptCarriageReturn }, { autoAdvanceEnabled: true, showKeyboardHints: true });
+      return (question as any).getKeyboardHintsCore().map((hint: any) => hint.keyLabels.join("+"));
+    };
+    expect(hints(true).some(keys => keys.toLowerCase().indexOf("enter") > -1)).toBe(false);
+    expect(hints(true).length).toBe(3);
+    expect(hints(false).some(keys => keys.toLowerCase().indexOf("enter") > -1)).toBe(true);
+  });
+});
+
 function loadMarked(element: HTMLElement, model: { syncSelection(): void }, marked: string): void {
   let html = "";
   let inTag = false;

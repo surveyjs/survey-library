@@ -12,6 +12,7 @@ import { getRichTextString } from "./rich-text-strings";
 import { escapeHref, escapeText } from "./runs";
 import { getDisallowedHtml, hrefScheme, sanitizeHtml, schemeAllowed } from "./sanitizer";
 import { applyRichTextToolbarChrome, createRichTextLinkPreview, createRichTextToolbar, RichTextCommand } from "./toolbar";
+import { visibleText } from "./visible-text";
 
 export type ToggleState = "all" | "none" | "mixed";
 
@@ -61,6 +62,11 @@ export class RichTextEditorModel {
   private selectionOpen = false;
   private toolbarHeld = false;
   private linkDialogOpen = false;
+  // Where the focus went when it left the link dialog: null is nowhere, undefined is that it did not leave.
+  private dialogFocusTarget: HTMLElement | null | undefined;
+  private dialogFocusRoot: (Document | ShadowRoot) | undefined;
+  // The marks switched at a caret with no selection. The browser applies them to the next typed text.
+  private typingStyle: { node: Node, offset: number, marks: { [tag: string]: boolean } } | undefined;
   private linkPopup: PopupModel | undefined;
   private linkSurvey: SurveyModel | undefined;
   private linkGeneration = 0;
@@ -217,6 +223,8 @@ export class RichTextEditorModel {
 
   public detach(): void {
     if (this.timer) clearTimeout(this.timer);
+    this.timer = undefined;
+    this.commitOnDetach();
     if (this.element) {
       this.element.removeEventListener("keydown", this.onKeyDown);
       this.element.removeEventListener("beforeinput", this.onBeforeInput as any);
@@ -234,11 +242,27 @@ export class RichTextEditorModel {
     this.linkPreviewOpenState = false;
     this.linkPopupTarget = undefined;
     if (this.linkPopup && !this.linkPopup.isDisposed)this.bindLinkPopup(this.linkAction());
+    this.unwatchDialogFocus();
     this.unbindSelection();
     this.unbindBox();
     if (this.question)this.question.onPropertyChanged.remove(this.onProperty);
     this.element = undefined;
     this.saved = undefined;
+    this.typingStyle = undefined;
+    this.focused = false;
+    this.dirty = false;
+    this.deferred = undefined;
+  }
+
+  // The page can change with no blur: a timer, nextPage() in code, an expression that hides the question.
+  // An external value wins over the unsaved text, as it does on blur, and a value cleared by hiding stays cleared.
+  private commitOnDetach(): void {
+    const question = this.question as any;
+    if (!this.dirty || this.deferred !== undefined || !question || question.isDisposed) return;
+    if (question.isClearValueOnHidden && !question.isVisibleInSurvey) return;
+    // The new value can render the question again, and that can detach this editor again.
+    this.dirty = false;
+    this.commit();
   }
 
   public dispose(): void {
@@ -266,6 +290,9 @@ export class RichTextEditorModel {
     this.restoreSelection();
     if (this.commands) {
       this.commands.exec(command);
+    } else if (this.saved && this.saved.collapsed && !!MARKS[command]) {
+      this.switchTypingStyle(command);
+      return;
     } else {
       this.apply(command);
     }
@@ -294,6 +321,8 @@ export class RichTextEditorModel {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
+    // The key belongs to an input method: Enter accepts its text and does not split the line.
+    if (event.isComposing || event.keyCode === 229) return;
     const meta = event.ctrlKey || event.metaKey;
     const key = (event.key || "").toLowerCase();
     if (meta && key === "b") {
@@ -327,6 +356,7 @@ export class RichTextEditorModel {
       const question = this.question as any;
       const advance = question && typeof question.isAutoAdvanceEnter === "function" && question.isAutoAdvanceEnter(event);
       event.preventDefault();
+      if (advance && this.dirty)this.commit();
       if (advance && !question.isEmpty() && typeof question.requestAutoAdvance === "function" && question.requestAutoAdvance()) return;
       this.rememberSelection();
       if (!this.saved || !this.hasRoomForBreak()) return;
@@ -337,12 +367,18 @@ export class RichTextEditorModel {
     event.preventDefault();
     // The caret is already in the editor. Restoring an older range would split somewhere else.
     this.rememberSelection();
-    if (!this.saved) return;
+    if (!this.saved || !this.leavesList(event) && !this.hasRoomForBreak()) return;
     // Shift+Enter inserts a <br>. Pad it, or Chromium leaves the caret on the same line
     // until a second break gives the first one something to paint.
     editEnter(this.element, this.saved, !!event.shiftKey, !!event.shiftKey);
     this.afterEdit();
   };
+
+  // Enter in an empty list item replaces the item with a paragraph. The text does not grow.
+  private leavesList(event: KeyboardEvent): boolean {
+    const item = !event.shiftKey && this.element && this.saved ? closest(this.saved.startContainer, this.element, ["li"]) : undefined;
+    return !!item && !(item.textContent || "").trim();
+  }
 
   private onBeforeInput = (event: any): void => {
     const max = this.limit();
@@ -390,13 +426,16 @@ export class RichTextEditorModel {
     if (this.element) {
       this.normalizing = true;
       stripEdgeMarkers(this.element);
+      stylesToMarks(this.element);
       linkifyAroundCaret(this.element, false);
       this.normalizing = false;
     }
     this.afterEdit();
   };
 
-  private onFocus = (): void => {
+  private onFocus = (event?: FocusEvent): void => {
+    // The focus that comes back from the toolbar continues the same visit.
+    if (!this.focused && this.question)this.question.onFocus(event);
     this.focused = true;
     this.toolbarHeld = false;
     this.sourceValue = undefined;
@@ -413,10 +452,11 @@ export class RichTextEditorModel {
       this.refreshToolbarOpen();
       return;
     }
-    this.finishBlur();
+    this.finishBlur(event);
   };
 
-  private finishBlur(): void {
+  private finishBlur(event?: FocusEvent): void {
+    const wasFocused = this.focused;
     this.focused = false;
     this.toolbarHeld = false;
     this.selectionOpen = false;
@@ -439,6 +479,7 @@ export class RichTextEditorModel {
       this.commit();
       this.dirty = false;
     }
+    if (wasFocused && this.question)this.question.onBlur(event);
     this.editAnywayFlag = false;
     if (this.sourceMode)this.notify();
     this.refreshToolbarOpen();
@@ -456,6 +497,8 @@ export class RichTextEditorModel {
     if (!this.element || !this.question || this.contentAgnostic) return;
     stripEdgeMarkers(this.element);
     const html = sanitizeHtml(this.element.innerHTML, { inline: this.inline });
+    // The text on the screen is newer than the external value that waits for the blur.
+    this.deferred = undefined;
     const current = this.question.value === undefined || this.question.value === null ? "" : String(this.question.value);
     if (html === current || html === this.lastCommitted && current === html) return;
     if (html === current) return;
@@ -471,7 +514,10 @@ export class RichTextEditorModel {
     this.editAnywayFlag = false;
     this.sourceValue = undefined;
     const next = this.currentValue();
-    if (next === this.lastCommitted) return;
+    if (next === this.lastCommitted) {
+      this.deferred = undefined;
+      return;
+    }
     if (this.focused) {
       this.deferred = next;
       return;
@@ -529,6 +575,7 @@ export class RichTextEditorModel {
       return;
     }
     this.saved = range.cloneRange();
+    if (this.typingStyle && !this.isTypingCaret(range))this.typingStyle = undefined;
     this.updatePressed();
     this.selectionOpen = !range.collapsed;
     this.refreshToolbarOpen();
@@ -537,7 +584,31 @@ export class RichTextEditorModel {
   private restoreSelection(): void {
     if (!this.element || !this.saved) return;
     this.element.focus();
+    // Selecting the same caret again drops the browser's typing style.
+    if (this.typingStyle && this.isTypingCaret(this.saved)) return;
     selectRange(this.saved);
+  }
+
+  private isTypingCaret(range: Range): boolean {
+    const style = this.typingStyle;
+    return !!style && range.collapsed && range.startContainer === style.node && range.startOffset === style.offset;
+  }
+
+  // With no selection a mark is the style of the text typed next. The browser keeps that style itself:
+  // an empty tag would leave the caret outside it, and a caret can not be put after the end of a mark.
+  private switchTypingStyle(command: RichTextCommand): void {
+    const range = this.saved;
+    if (!range) return;
+    const tags = MARKS[command];
+    const on = this.markState(range, tags) === "all";
+    const doc = range.startContainer.ownerDocument as any;
+    if (!doc || typeof doc.execCommand !== "function") return;
+    doc.execCommand("styleWithCSS", false, "false");
+    if (!doc.execCommand(command)) return;
+    const marks = this.isTypingCaret(range) ? this.typingStyle.marks : {};
+    marks[tags[0]] = !on;
+    this.typingStyle = { node: range.startContainer, offset: range.startOffset, marks: marks };
+    this.updatePressed();
   }
 
   private placeCaretAtEnd(): void {
@@ -590,7 +661,11 @@ export class RichTextEditorModel {
 
   private markState(range: Range, tags: string[]): ToggleState {
     if (!this.element) return "none";
-    if (range.collapsed) return closest(range.startContainer, this.element, tags) ? "all" : "none";
+    if (range.collapsed) {
+      const typed = this.isTypingCaret(range) ? this.typingStyle.marks[tags[0]] : undefined;
+      const on = typed !== undefined ? typed : !!closest(range.startContainer, this.element, tags);
+      return on ? "all" : "none";
+    }
     const nodes = textNodes(this.element, range);
     if (nodes.length === 0) return "none";
     let all = true;
@@ -926,6 +1001,7 @@ export class RichTextEditorModel {
 
   private onLinkPopupShown(): void {
     this.linkDialogOpen = true;
+    this.watchDialogFocus();
     if (this.linkFilledGeneration !== this.linkGeneration) {
       this.linkFilledGeneration = this.linkGeneration;
       this.fillLinkPopup();
@@ -965,8 +1041,51 @@ export class RichTextEditorModel {
       urlQuestion.addError(getRichTextString("richTextLinkInvalid"));
       return false;
     }
-    this.applyLink(url, String(textQuestion.value || ""));
+    const target = this.getDialogFocusTarget();
+    const label = String(textQuestion.value || "");
+    if (this.changesLink(url, label)) {
+      this.applyLink(url, label);
+      // Writing the link selects text in the editor and takes the focus. Give it back.
+      if (target) target.focus({ preventScroll: true });
+      else if (target === null && this.element)this.element.blur();
+    } else if (target === undefined) {
+      this.restoreSelection();
+    }
     return true;
+  }
+
+  private changesLink(url: string, label: string): boolean {
+    const link = this.element && this.saved ? linkContaining(this.saved, this.element) : undefined;
+    if (!link) return !!url;
+    return link.getAttribute("href") !== url || label.trim() !== (link.textContent || "").trim();
+  }
+
+  // The popup hides when the focus leaves it, and the document has no active element at that moment.
+  // Only the event knows where the focus goes.
+  private onDialogFocusOut = (event: FocusEvent): void => {
+    const next = event.relatedTarget as HTMLElement | null;
+    this.dialogFocusTarget = this.isDialogFocus(next) ? undefined : next;
+  };
+
+  private isDialogFocus(node: Node | null): boolean {
+    return !!node && (this.nodeInPreview(node) || !!this.element && this.element.contains(node));
+  }
+
+  private watchDialogFocus(): void {
+    this.unwatchDialogFocus();
+    this.dialogFocusRoot = this.element ? selectionRootOf(this.element) : undefined;
+    if (this.dialogFocusRoot)this.dialogFocusRoot.addEventListener("focusout", this.onDialogFocusOut as any, true);
+  }
+
+  private unwatchDialogFocus(): void {
+    if (this.dialogFocusRoot)this.dialogFocusRoot.removeEventListener("focusout", this.onDialogFocusOut as any, true);
+    this.dialogFocusRoot = undefined;
+    this.dialogFocusTarget = undefined;
+  }
+
+  private getDialogFocusTarget(): HTMLElement | null | undefined {
+    const active = this.dialogFocusRoot ? this.dialogFocusRoot.activeElement as HTMLElement : null;
+    return this.isDialogFocus(active) ? undefined : this.dialogFocusTarget;
   }
 
   private removeLink(): void {
@@ -980,6 +1099,7 @@ export class RichTextEditorModel {
   private onLinkPopupHidden(): void {
     this.linkDialogOpen = false;
     this.linkPopupTarget = undefined;
+    this.unwatchDialogFocus();
     const doc = DomDocumentHelper.getDocument();
     const active = doc && doc.activeElement;
     if (!this.element || !active || !this.element.contains(active))this.finishBlur();
@@ -1008,8 +1128,9 @@ export class RichTextEditorModel {
       this.afterEdit();
       return;
     }
-    const text = linkLabel(url, label, range);
-    if (link && (link.textContent || "") === text) {
+    // Only the dialog gives a label. A link pasted over a part of another one changes its address.
+    const text = link && label === undefined ? link.textContent || "" : linkLabel(url, label);
+    if (link && (link.textContent || "").trim() === text.trim()) {
       link.setAttribute("href", url);
       link.setAttribute("target", "_blank");
       link.setAttribute("rel", "noopener noreferrer");
@@ -1024,6 +1145,12 @@ export class RichTextEditorModel {
       const at = textOffset(this.element, link, 0);
       link.textContent = text;
       selectOffsets(this.element, at, at + text.length);
+      this.afterEdit();
+      return;
+    }
+    const linked = wrapLink(this.element, start, end, url, label === undefined ? undefined : text);
+    if (linked) {
+      this.keepTextSelection(linked.start, linked.end);
       this.afterEdit();
       return;
     }
@@ -1045,8 +1172,10 @@ export class RichTextEditorModel {
     const exec = (doc as any).execCommand;
     if (typeof exec === "function") {
       try {
-        const text = html.replace(/<br>/g, "\n");
-        if (exec.call(doc, "insertText", false, text)) return;
+        // insertText takes characters: the references of the escaped text would be inserted as they are.
+        const holder = doc.createElement("div");
+        holder.innerHTML = html;
+        if (exec.call(doc, "insertText", false, visibleText(holder))) return;
       } catch(e) {
         // jsdom has no editing host commands.
       }
@@ -1951,6 +2080,44 @@ function lineInner(line: Line): string {
 
 const EDGE_MARKER = "\u200b";
 
+// Chrome can merge nested marks when one of them ends: <b><i>x</i></b> becomes <i style="font-weight: bold">x</i>.
+// The sanitizer drops styles, so the style has to be a mark again.
+function stylesToMarks(root: HTMLElement): void {
+  const styled = root.querySelectorAll("[style]");
+  if (!styled.length) return;
+  const selection = selectionFor(root);
+  const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : undefined;
+  const inside = !!range && root.contains(range.commonAncestorContainer);
+  const start = inside ? textOffset(root, range.startContainer, range.startOffset) : 0;
+  const end = inside ? textOffset(root, range.endContainer, range.endOffset) : 0;
+  let changed = false;
+  for (let i = 0; i < styled.length; i++) {
+    const element = styled[i] as HTMLElement;
+    const tags = styleMarks(element.style);
+    if (!tags.length) continue;
+    ["font-weight", "font-style", "text-decoration", "text-decoration-line"].forEach(name => element.style.removeProperty(name));
+    if (!element.style.length) element.removeAttribute("style");
+    for (let j = 0; j < tags.length; j++) {
+      const mark = root.ownerDocument.createElement(tags[j]);
+      while(element.firstChild) mark.appendChild(element.firstChild);
+      element.appendChild(mark);
+      changed = true;
+    }
+  }
+  if (changed && inside) selectOffsets(root, start, end);
+}
+
+function styleMarks(style: CSSStyleDeclaration): string[] {
+  const weight = style.fontWeight;
+  const line = style.getPropertyValue("text-decoration-line") || style.getPropertyValue("text-decoration");
+  const tags: string[] = [];
+  if (weight === "bold" || weight === "bolder" || parseInt(weight, 10) >= 600) tags.push("strong");
+  if (style.fontStyle === "italic") tags.push("em");
+  if (line.indexOf("underline") >= 0) tags.push("u");
+  if (line.indexOf("line-through") >= 0) tags.push("s");
+  return tags;
+}
+
 function replaceElementContents(root: HTMLElement, html: string): void {
   const doc = root.ownerDocument;
   // Chrome nests inserted blocks inside a list when that list is the whole editor.
@@ -2331,32 +2498,6 @@ function placeCaret(element: HTMLElement): void {
   selectRange(range);
 }
 
-const BLOCK_TAGS: { [tag: string]: boolean } = { p: true, li: true, div: true, h1: true, h2: true, h3: true, h4: true, h5: true, h6: true };
-
-function visibleText(root: HTMLElement): string {
-  let out = "";
-  const walk = (node: Node, isRoot: boolean): void => {
-    if (node.nodeType === 3) {
-      const text = node.textContent || "";
-      if (!text) return;
-      out += text;
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    const tag = (node as Element).tagName.toLowerCase();
-    if (tag === "br") {
-      if ((node as HTMLElement).hasAttribute("data-rt-pad")) return;
-      out += "\n";
-      return;
-    }
-    if (!isRoot && BLOCK_TAGS[tag] && out) out += "\n";
-    const children = node.childNodes;
-    for (let i = 0; i < children.length; i++) walk(children[i], false);
-  };
-  walk(root, true);
-  return out;
-}
-
 function isVisuallyEmpty(root: HTMLElement): boolean {
   return visibleText(root).replace(/\n/g, "").length === 0;
 }
@@ -2371,7 +2512,7 @@ function rangeVisibleLength(range: Range): number {
 }
 
 function escapePlain(text: string): string {
-  const lines = text.split("\n");
+  const lines = text.split(/\r\n|\r|\n/);
   const encoded: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     let line = "";
@@ -2426,10 +2567,78 @@ function soleEditorLink(text: string): string | undefined {
   return links[0].url;
 }
 
-function linkLabel(url: string, label: string | undefined, range: Range): string {
-  if (label !== undefined) return label.trim() || url;
-  const selected = range.collapsed ? "" : range.toString();
-  return selected || url;
+function linkLabel(url: string, label: string | undefined): string {
+  return (label || "").trim() || url;
+}
+
+// Puts the selected text into a link, one for each paragraph or list item, and keeps its marks. The
+// spaces at the edges stay outside. A label that differs from the text replaces it.
+// Returns the offsets of the linked text, or undefined when no text is selected.
+function wrapLink(root: HTMLElement, from: number, to: number, url: string, label?: string): { start: number, end: number } | undefined {
+  const selected = (root.textContent || "").slice(from, to);
+  const trimmed = selected.trim();
+  if (!trimmed) return undefined;
+  const start = from + selected.indexOf(trimmed);
+  const end = start + trimmed.length;
+  const doc = root.ownerDocument;
+  const copy = doc.createElement("div");
+  copy.innerHTML = root.innerHTML;
+  clearMarks(copy, rangeFromOffsets(copy, start, end), ["a"]);
+  const links = linkRanges(copy, rangeFromOffsets(copy, start, end)).map(range => wrapRange(range, url));
+  let linked = end;
+  if (label !== undefined && label !== trimmed) {
+    for (let i = links.length - 1; i > 0; i--) removeWithBlock(copy, links[i]);
+    links[0].textContent = label;
+    linked = start + label.length;
+  }
+  removeEmptyMarks(copy);
+  replaceElementContents(root, copy.innerHTML);
+  return { start: start, end: linked };
+}
+
+function linkRanges(root: HTMLElement, range: Range): Range[] {
+  const ranges: Range[] = [];
+  let scope: HTMLElement | undefined;
+  textNodes(root, range).forEach(node => {
+    const next = scopeElement(root, node);
+    let current = ranges[ranges.length - 1];
+    if (!current || next !== scope) {
+      if (!(node.textContent || "").trim()) return;
+      scope = next;
+      current = root.ownerDocument.createRange();
+      current.setStart(node, node === range.startContainer ? range.startOffset : 0);
+      ranges.push(current);
+    }
+    current.setEnd(node, node === range.endContainer ? range.endOffset : nodeLength(node));
+  });
+  return ranges;
+}
+
+function wrapRange(range: Range, url: string): HTMLElement {
+  const anchor = range.startContainer.ownerDocument.createElement("a");
+  anchor.setAttribute("href", url);
+  anchor.setAttribute("target", "_blank");
+  anchor.setAttribute("rel", "noopener noreferrer");
+  anchor.appendChild(range.extractContents());
+  range.insertNode(anchor);
+  return anchor;
+}
+
+function removeWithBlock(root: HTMLElement, element: HTMLElement): void {
+  const block = scopeElement(root, element);
+  element.parentNode.removeChild(element);
+  if (block === root || (block.textContent || "").trim()) return;
+  const list = block.parentElement;
+  list.removeChild(block);
+  if (list !== root && !list.children.length) list.parentNode.removeChild(list);
+}
+
+function removeEmptyMarks(root: HTMLElement): void {
+  const marks = root.querySelectorAll(INLINE_MARKS.join(","));
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const mark = marks[i];
+    if (!mark.textContent && !mark.querySelector("br") && mark.parentNode) mark.parentNode.removeChild(mark);
+  }
 }
 
 function linkifyFragment(html: string, doc: Document): string {

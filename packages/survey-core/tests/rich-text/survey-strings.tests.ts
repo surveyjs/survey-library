@@ -7,6 +7,10 @@ import { QuestionTextModel } from "../../src/question_text";
 import { SurveyModel } from "../../src/survey";
 import { RichText, setupRichContent } from "../../src/rich-text/index";
 import "../../src/question_checkbox";
+import "../../src/question_imagepicker";
+import "../../src/question_matrixdynamic";
+import "../../src/question_multipletext";
+import "../../src/question_paneldynamic";
 
 const stringsJson = {
   title: "Rich text <strong>demo</strong>",
@@ -315,6 +319,75 @@ describe("edit mode follows the serializer type", () => {
       const panel = new PanelModel("panel");
       expect(RichText.getStringEditMode(panel, "description", panel.locDescription)).toBe("none");
       expect(Serializer.findProperty("comment", "allowRichText")).toBeFalsy();
+    });
+  });
+});
+
+describe("rich strings of nested objects", () => {
+  const html = "<strong>x</strong> y";
+  const json = {
+    elements: [
+      { type: "imagepicker", name: "images", choices: [{ value: 1, text: html }] },
+      { type: "matrixdynamic", name: "matrix", columns: [{ name: "col", title: html, cellType: "text" }], rowCount: 1 },
+      { type: "multipletext", name: "texts", items: [{ name: "item", title: html }] },
+      {
+        type: "paneldynamic", name: "panels", panelCount: 1, templateTitle: html, templateDescription: html,
+        templateElements: [{ type: "panel", name: "inner", title: html, elements: [{ type: "text", name: "q", title: html }] }]
+      }
+    ]
+  };
+  function withRich(classes: string[], run: (survey: SurveyModel) => void): void {
+    const saved: Array<{ prop: any, type: string }> = [];
+    classes.forEach(name => Serializer.findClass(name).properties.forEach(prop => saved.push({ prop: prop, type: prop.type })));
+    try {
+      setupRichContent(...classes);
+      run(new SurveyModel(json));
+    } finally {
+      saved.forEach(item => item.prop.type = item.type);
+    }
+  }
+  function strings(survey: SurveyModel): { [name: string]: LocalizableString } {
+    const get = (name: string): any => survey.getQuestionByName(name);
+    const panel = get("panels").panels[0];
+    return {
+      image: get("images").choices[0].locText,
+      column: get("matrix").columns[0].locTitle,
+      item: get("texts").items[0].locTitle,
+      panelTitle: panel.locTitle,
+      panelDescription: panel.locDescription,
+      innerPanel: panel.elements[0].locTitle,
+      innerQuestion: panel.questions[0].locTitle
+    };
+  }
+  function richNames(survey: SurveyModel): string[] {
+    const all = strings(survey);
+    return Object.keys(all).filter(name => all[name].hasHtml);
+  }
+
+  test("each one follows the property it was declared with", () => {
+    withRich(["itemvalue"], survey => expect(richNames(survey)).toEqual(["image"]));
+    withRich(["matrixdropdowncolumn"], survey => expect(richNames(survey)).toEqual(["column"]));
+    withRich(["multipletextitem"], survey => expect(richNames(survey)).toEqual(["item"]));
+    withRich(["paneldynamic"], survey => expect(richNames(survey)).toEqual(["panelTitle", "panelDescription"]));
+    withRich(["panelbase"], survey => expect(richNames(survey)).toEqual(["innerPanel"]));
+    withRich(["question"], survey => expect(richNames(survey)).toEqual(["innerQuestion"]));
+  });
+
+  test("the edit mode follows the same property", () => {
+    withRich(["matrixdropdowncolumn", "multipletextitem", "paneldynamic"], survey => {
+      const mode = (loc: LocalizableString): string => RichText.getStringEditMode(<any>loc.owner, loc.name, loc);
+      const all = strings(survey);
+      ["column", "item", "panelTitle", "panelDescription"].forEach(name => expect(mode(all[name]), name).not.toBe("none"));
+      expect(mode((survey.getQuestionByName("panels") as any).template.locTitle)).not.toBe("none");
+      ["innerPanel", "innerQuestion"].forEach(name => expect(mode(all[name]), name).toBe("none"));
+    });
+  });
+
+  test("a character reference without tags renders as its character", () => {
+    withRichTypes(() => {
+      const survey = new SurveyModel({ elements: [{ type: "text", name: "q", title: "AT&amp;T" }, { type: "text", name: "q2", title: "a&lt;b" }] });
+      expect(survey.getQuestionByName("q").locTitle.html).toBe("AT&amp;T");
+      expect(survey.getQuestionByName("q2").locTitle.html).toBe("a&lt;b");
     });
   });
 });

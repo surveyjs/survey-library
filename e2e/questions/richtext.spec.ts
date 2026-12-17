@@ -225,6 +225,102 @@ frameworks.forEach((framework) => {
       expect(await questionValue(page)).toBe("library");
     });
 
+    test("a link keeps paragraphs, marks and the space at the edge, and undo reverts it", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      await setEditorHtml(page, "<p>one <strong>two</strong></p><p>three four</p>");
+      const editor = page.locator(area);
+      await expect(editor).toContainText("four");
+      await selectText(editor, "one", "three ");
+      await tool(page, "Link").click();
+      const dialog = page.locator(".sv-popup__container").filter({ visible: true });
+      await dialog.locator("input").nth(0).fill("https://surveyjs.io");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(editor.locator("a")).toHaveText(["one two", "three"]);
+      await commit(page);
+      const start = "<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">";
+      expect(await questionValue(page)).toBe("<p>" + start + "one <strong>two</strong></a></p><p>" + start + "three</a> four</p>");
+
+      await editor.focus();
+      await page.keyboard.press("Control+Z");
+      await expect(editor.locator("a")).toHaveCount(0);
+      await expect(editor.locator("strong")).toHaveText("two");
+    });
+
+    test("a click on another question closes the link dialog and keeps the focus there", async ({ page }) => {
+      await initSurvey(page, framework, {
+        elements: [{ type: "richtext", name: "q" }, { type: "text", name: "other", startWithNewLine: false }]
+      });
+      const editor = page.locator(area);
+      await editor.click();
+      await page.keyboard.type("surveyjs");
+      const dialog = page.locator(".sv-popup__container").filter({ visible: true });
+      const other = page.locator("[data-name='other'] input");
+      const openDialog = async (): Promise<void> => {
+        await selectText(editor, "surveyjs", "surveyjs");
+        await tool(page, "Link").click();
+        await expect(dialog.locator("input").nth(0)).toBeFocused();
+      };
+      await openDialog();
+      await other.click();
+      await expect(dialog).toBeHidden();
+      await expect(other).toBeFocused();
+      await page.keyboard.type("a");
+      await expect(other).toHaveValue("a");
+      await expect(editor).toHaveText("surveyjs");
+
+      await openDialog();
+      await dialog.locator("input").nth(0).fill("https://surveyjs.io");
+      await other.click();
+      await expect(dialog).toBeHidden();
+      await expect(other).toBeFocused();
+      await page.keyboard.type("b");
+      await expect(other).toHaveValue("ab");
+      expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">surveyjs</a>");
+    });
+
+    test("a mark without a selection applies to the next typed text", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      const editor = page.locator(area);
+      await editor.click();
+      await page.keyboard.type("a ");
+      await page.keyboard.press("Control+B");
+      await tool(page, "Italic").click();
+      await expect(tool(page, "Bold")).toHaveAttribute("aria-pressed", "true");
+      await expect(tool(page, "Italic")).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.type("b");
+      await expect(tool(page, "Bold")).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Control+B");
+      await page.keyboard.press("Control+I");
+      await expect(tool(page, "Bold")).toHaveAttribute("aria-pressed", "false");
+      await page.keyboard.type("c");
+      await commit(page);
+      expect(await questionValue(page)).toBe("a <strong><em>b</em></strong>c");
+    });
+
+    test("pasted plain text keeps its characters and line breaks", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      const editor = page.locator(area);
+      await editor.click();
+      await editor.evaluate((element) => {
+        const data = new DataTransfer();
+        data.setData("text/plain", "R&D and a<b");
+        element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+      });
+      await expect(editor).toHaveText("R&D and a<b");
+    });
+
+    test("typed text is stored when the page changes without a blur", async ({ page }) => {
+      await initSurvey(page, framework, {
+        pages: [{ elements: [{ type: "richtext", name: "q" }] }, { elements: [{ type: "text", name: "other" }] }]
+      });
+      await page.locator(area).click();
+      await page.keyboard.type("typed");
+      await page.evaluate(() => { (window as any).survey.currentPageNo = 1; });
+      await expect(page.locator(area)).toHaveCount(0);
+      expect(await questionValue(page)).toBe("typed");
+    });
+
     test("pasted HTML keeps the text and drops styles and tables", async ({ page }) => {
       await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
       const editor = page.locator(area);

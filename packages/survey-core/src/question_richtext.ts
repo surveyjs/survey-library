@@ -5,6 +5,7 @@ import { RendererFactory } from "./rendererFactory";
 import { Serializer } from "./jsonobject";
 import { matrixDropdownColumnTypes } from "./question_matrixdropdowncolumn";
 import { richTextCss } from "./rich-text/defaultCss";
+import { getVisibleText } from "./rich-text/visible-text";
 import { keyboardHint, IKeyboardHintData } from "./keyboard-hints";
 
 export type RichTextToolbarVisibility = "always" | "onFocus" | "onTextSelection" | "never";
@@ -28,7 +29,12 @@ export class QuestionRichTextModel extends QuestionCommentModel {
       keyboardHint(this, "keyboardHintItalicText", ["ctrlI"]),
       keyboardHint(this, "keyboardHintUnderlineText", ["ctrlU"])
     ];
-    return hints.concat(super.getKeyboardHintsCore());
+    // Enter starts a paragraph or a list item in the block editor. Only the one-line editor advances on it.
+    return this.acceptCarriageReturn ? hints : hints.concat(super.getKeyboardHintsCore());
+  }
+  // The limit and the counter are for the text a respondent sees, not for its tags.
+  public updateRemainingCharacterCounter(newValue: string): void {
+    super.updateRemainingCharacterCounter(getVisibleText(newValue, !this.acceptCarriageReturn));
   }
   // Comment theme classes (form box, input, grip). Rich-text names are added in updateCssClasses.
   protected getCssType(): string {

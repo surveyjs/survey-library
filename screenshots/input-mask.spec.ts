@@ -1,5 +1,5 @@
 import { expect, Locator } from "@playwright/test";
-import { frameworks, url, initSurvey, resetFocusToBody, compareScreenshot, baseTest as test, loadSurveyLocales } from "../e2e/helper";
+import { frameworks, url, initSurvey, resetFocusToBody, compareScreenshot, getButtonByText, baseTest as test, loadSurveyLocales } from "../e2e/helper";
 
 const title = "Input mask Screenshot";
 
@@ -102,6 +102,42 @@ frameworks.forEach(framework => {
       await expect(date).toHaveValue("12/");
       await resetFocusToBody(page);
       await compareScreenshot(page, body, "input-mask-ltr.png");
+    });
+
+    test("Check a card number pattern with a placeholder", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, {
+        showQuestionNumbers: false,
+        width: "600px",
+        elements: [{
+          type: "text",
+          name: "cardNumber",
+          title: "Card number",
+          isRequired: true,
+          maskType: "pattern",
+          maskSettings: { pattern: "9999 9999 9999 9999" },
+          placeholder: "1234 5678 9012 3456",
+        }]
+      });
+      const question = page.locator("[data-name='cardNumber']");
+      const card = question.locator("input");
+      await expect(card).toHaveAttribute("placeholder", "1234 5678 9012 3456");
+      await expect(card).toHaveValue("");
+      await resetFocusToBody(page);
+      await compareScreenshot(page, question, "input-mask-card-placeholder.png");
+
+      await getButtonByText(page, "Complete").click();
+      await expect(question).toHaveClass(/sd-question--error/);
+      await compareScreenshot(page, question, "input-mask-card-empty-error.png");
+
+      await typeAt(card, 0, "1234");
+      await expect(card).toHaveValue("1234 ");
+      await resetFocusToBody(page);
+      await compareScreenshot(page, question, "input-mask-card-partial.png");
+
+      await getButtonByText(page, "Complete").click();
+      await expect(question).toHaveClass(/sd-question--error/);
+      await compareScreenshot(page, question, "input-mask-card-partial-error.png");
     });
   });
 });

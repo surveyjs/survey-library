@@ -3,7 +3,7 @@ import { Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { QuestionFactory } from "./questionfactory";
 import { ConsoleWarnings } from "./console-warnings";
-import { createQrCodeSvgDataUrl, normalizeQrCodeErrorCorrection, normalizeQrCodeVersion, QrCodeErrorCorrection } from "./utils/qrcode";
+import { createQrCodePngDataUrl, createQrCodeSvg, createQrCodeSvgDataUrl, IQrCodeOptions, normalizeQrCodeErrorCorrection, normalizeQrCodeVersion, QrCodeErrorCorrection } from "./utils/qrcode";
 
 export class QuestionQrCodeModel extends QuestionNonValue {
   private imageUrlCache: { key: string, url: string };
@@ -38,16 +38,30 @@ export class QuestionQrCodeModel extends QuestionNonValue {
     const margin = Number(this.margin);
     return margin >= 0 ? margin : 4;
   }
+  private getQrCodeOptions(): IQrCodeOptions {
+    return {
+      size: this.renderedSize,
+      version: this.renderedVersion,
+      errorCorrection: this.renderedErrorCorrection,
+      margin: this.renderedMargin
+    };
+  }
+  public getSvg(): string {
+    return createQrCodeSvg(this.renderedText, this.getQrCodeOptions());
+  }
+  public getSvgDataUrl(): string {
+    return this.renderedImageUrl;
+  }
+  public getPngDataUrl(): string {
+    return createQrCodePngDataUrl(this.renderedText, this.getQrCodeOptions());
+  }
   public get renderedImageUrl(): string {
     const text = this.renderedText;
-    const size = this.renderedSize;
-    const version = this.renderedVersion;
-    const errorCorrection = this.renderedErrorCorrection;
-    const margin = this.renderedMargin;
-    const key = text + "\n" + size + "\n" + version + "\n" + errorCorrection + "\n" + margin;
+    const options = this.getQrCodeOptions();
+    const key = text + "\n" + options.size + "\n" + options.version + "\n" + options.errorCorrection + "\n" + options.margin;
     const cache = this.imageUrlCache;
     if (!!cache && cache.key === key) return cache.url;
-    const url = createQrCodeSvgDataUrl(text, { size: size, version: version, errorCorrection: errorCorrection, margin: margin });
+    const url = createQrCodeSvgDataUrl(text, options);
     if (!url && !!text) {
       ConsoleWarnings.warn("The QR code of the question \"" + this.name + "\" cannot hold " + text.length + " characters. Shorten the text or raise version.");
     }

@@ -186,6 +186,34 @@ test("createQrCodeSvg", () => {
   expect(defaultSvg).toContain("fill=\"#ffffff\"");
 });
 
+test("qrcode: getSvg, getSvgDataUrl, getPngDataUrl", () => {
+  const q = new QuestionQrCodeModel("q1");
+  expect(q.getSvg()).toBe("");
+  expect(q.getSvgDataUrl()).toBe("");
+  expect(q.getPngDataUrl()).toBe("");
+
+  q.text = "https://surveyjs.io";
+  q.qrSize = 120;
+  q.margin = 2;
+  expect(q.getSvg()).toBe(createQrCodeSvg("https://surveyjs.io", { size: 120, margin: 2 }));
+  expect(q.getSvgDataUrl()).toBe(q.renderedImageUrl);
+  expect(q.getSvgDataUrl()).toBe(createQrCodeSvgDataUrl("https://surveyjs.io", { size: 120, margin: 2, version: 0, errorCorrection: "M" }));
+
+  const rects: Array<Array<number>> = [];
+  const context: any = { fillRect: (x: number, y: number, w: number, h: number) => rects.push([x, y, w, h]) };
+  const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context);
+  const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation(function (this: HTMLCanvasElement) {
+    return "data:image/png;base64,size" + this.width + "x" + this.height;
+  });
+  try {
+    expect(q.getPngDataUrl()).toBe("data:image/png;base64,size120x120");
+    expect(q.getPngDataUrl()).toBe(createQrCodePngDataUrl("https://surveyjs.io", { size: 120, margin: 2, version: 0, errorCorrection: "M" }));
+  } finally {
+    getContext.mockRestore();
+    toDataURL.mockRestore();
+  }
+});
+
 test("createQrCodePngDataUrl", () => {
   const rects: Array<Array<number>> = [];
   const context: any = { fillRect: (x: number, y: number, w: number, h: number) => rects.push([x, y, w, h]) };

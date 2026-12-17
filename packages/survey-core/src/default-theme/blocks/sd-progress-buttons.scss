@@ -539,6 +539,17 @@
     min-width: 0;
     max-width: 100%;
     margin-top: 0;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  // center the title vertically when the step has no visible description
+  .sd-progress-buttons__list li:not(:has(.sd-progress-buttons__page-description:not(:empty))) {
+    .sd-progress-buttons__page-title {
+      grid-row: 1 / 3;
+    }
   }
 }
 

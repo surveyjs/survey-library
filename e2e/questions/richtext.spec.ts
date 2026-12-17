@@ -148,6 +148,40 @@ frameworks.forEach((framework) => {
       expect(await questionValue(page)).toBe("a<br>b");
     });
 
+    test("hovering a link copies the address, edits it and removes it", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      await setEditorHtml(page, "see <a href=\"https://surveyjs.io/form-library\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a> today");
+      const editor = page.locator(area);
+      const link = editor.locator("a");
+      await expect(link).toBeVisible();
+      await link.hover();
+      const preview = page.locator(".sd-rich-text__link-preview");
+      await expect(preview).toBeVisible();
+      await expect(preview).toContainText("https://surveyjs.io/form-library");
+      await preview.getByRole("button", { name: "Copy link", exact: true }).click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("https://surveyjs.io/form-library");
+
+      await preview.getByRole("button", { name: "Edit link", exact: true }).click();
+      const dialog = page.locator(".sv-popup__container").filter({ visible: true });
+      const urlInput = dialog.locator("input").nth(0);
+      const textInput = dialog.locator("input").nth(1);
+      await expect(urlInput).toHaveValue("https://surveyjs.io/form-library");
+      await expect(textInput).toHaveValue("docs");
+      await urlInput.fill("https://surveyjs.io");
+      await textInput.fill("site");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await commit(page);
+      expect(await questionValue(page)).toBe("see <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">site</a> today");
+
+      await editor.locator("a").hover();
+      await expect(preview.getByRole("button", { name: "https://surveyjs.io", exact: true })).toBeVisible();
+      await preview.getByRole("button", { name: "Remove link", exact: true }).click();
+      await expect(editor.locator("a")).toHaveCount(0);
+      await commit(page);
+      expect(await questionValue(page)).toBe("see site today");
+    });
+
     test("the link popup adds, edits and removes a link", async ({ page }) => {
       await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
       const editor = page.locator(area);

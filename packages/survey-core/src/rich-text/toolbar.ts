@@ -2,6 +2,14 @@ import { Action } from "../actions/action";
 import { ActionContainer } from "../actions/container";
 import { getRichTextString } from "./rich-text-strings";
 
+export interface IRichTextLinkPreviewHost {
+  copyLink(): void;
+  editLink(): void;
+  deleteLink(): void;
+  keepSelection(event: any): void;
+  aimLinkPopup(event: any): void;
+}
+
 export type RichTextCommand = "bold" | "italic" | "underline" | "strikeThrough" | "createLink" | "insertUnorderedList" | "insertOrderedList" | "removeFormat";
 
 export interface IRichTextToolbarHost {
@@ -40,6 +48,47 @@ export function applyRichTextToolbarChrome(toolbar: ActionContainer, chrome: "fl
     action.iconName = String(action.iconName).replace(/-\d+x\d+$/, "-" + size + "x" + size);
     action.iconSize = size;
   }
+}
+
+// Hovering a link. Copy, the address, edit, delete. Edit is the link button's dropdown.
+export function createRichTextLinkPreview(host: IRichTextLinkPreviewHost): ActionContainer {
+  const preview = new ActionContainer();
+  const copy = getRichTextString("richTextCopyLink");
+  const edit = getRichTextString("richTextEditLink");
+  const remove = getRichTextString("richTextRemoveLink");
+  preview.actions = [
+    iconButton(host, "rich-text-link-copy", copy, "icon-copy-16x16", () => host.copyLink(), false),
+    new Action({
+      id: "rich-text-link-preview-url",
+      title: "",
+      showTitle: true,
+      css: "sd-rich-text__link-preview-url",
+      disableTabStop: true,
+      // The address is a label. Copy, edit and delete are the buttons beside it.
+      action: (): void => undefined,
+      onMouseDown: (event: any) => host.keepSelection(event)
+    }),
+    iconButton(host, "rich-text-link-edit", edit, "icon-edit-16x16", () => host.editLink(), true),
+    iconButton(host, "rich-text-link-delete", remove, "icon-delete-16x16", () => host.deleteLink(), false)
+  ];
+  applyRichTextToolbarChrome(preview, "floating");
+  return preview;
+}
+
+function iconButton(host: IRichTextLinkPreviewHost, id: string, label: string, iconName: string, action: () => void, aimsPopup: boolean): Action {
+  return new Action({
+    id: id,
+    title: label,
+    ariaLabel: label,
+    iconName: iconName,
+    iconSize: 16,
+    showTitle: false,
+    action: action,
+    onMouseDown: (event: any) => {
+      if (aimsPopup) host.aimLinkPopup(event);
+      else host.keepSelection(event);
+    }
+  });
 }
 
 function button(host: IRichTextToolbarHost, id: string, labelKey: string, command: RichTextCommand): Action {

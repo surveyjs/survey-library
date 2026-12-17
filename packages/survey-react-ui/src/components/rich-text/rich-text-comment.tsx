@@ -137,6 +137,21 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
       : null;
   }
 
+  private renderLinkPreview(): React.JSX.Element | null {
+    if (!this.model || !this.model.linkPreviewOpen) return null;
+    return (
+      <div
+        className={this.question.cssClasses.linkPreview}
+        style={this.model.linkPreviewStyle}
+        onMouseEnter={() => this.model.holdLinkPreview()}
+        onMouseLeave={() => this.model.releaseLinkPreview()}
+        onMouseDown={(event) => event.preventDefault()}
+      >
+        {ReactElementFactory.Instance.createElement("sv-action-bar", { model: this.model.linkPreview })}
+      </div>
+    );
+  }
+
   private renderToolbar(floating: boolean): React.JSX.Element {
     const bar = ReactElementFactory.Instance.createElement("sv-action-bar", { model: this.model.toolbar });
     if (!floating) return bar;
@@ -202,6 +217,7 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
           id={question.inputId}
           style={this.model.areaStyle}
         />
+        {this.renderLinkPreview()}
         {staticToolbar ? this.renderFooter() : this.renderCounter()}
         {!staticToolbar && this.model.hasToolbar ? this.renderToolbar(true) : null}
         {this.renderSizer()}

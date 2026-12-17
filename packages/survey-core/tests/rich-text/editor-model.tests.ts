@@ -795,6 +795,89 @@ describe("rich text editor model", () => {
     expect(question.value).toBe("docs");
   });
 
+  test("hovering a link shows copy, the address, edit and delete", async () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    question.value = "see <a href=\"https://surveyjs.io/form-library\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a> today";
+    const { element, model } = mount(question);
+    const anchor = element.querySelector("a") as HTMLAnchorElement;
+    const toolbarLink = model.toolbar.actions.filter(item => item.id === "rich-text-link")[0];
+    const popup = toolbarLink.popupModel;
+    anchor.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect(model.linkPreviewOpen).toBe(true);
+    const ids = model.linkPreview.actions.map(item => item.id);
+    expect(ids).toEqual(["rich-text-link-copy", "rich-text-link-preview-url", "rich-text-link-edit", "rich-text-link-delete"]);
+    const copy = model.linkPreview.actions[0];
+    const url = model.linkPreview.actions[1];
+    const edit = model.linkPreview.actions[2];
+    const remove = model.linkPreview.actions[3];
+    expect(copy.iconName).toBe("icon-copy-16x16");
+    expect(copy.showTitle).toBe(false);
+    expect(url.title).toBe("https://surveyjs.io/form-library");
+    expect(url.showTitle).toBe(true);
+    expect(url.iconName).toBeFalsy();
+    expect(edit.iconName).toBe("icon-edit-16x16");
+    expect(edit.component).toBe("sv-action-bar-item-dropdown");
+    expect(edit.popupModel).toBe(popup);
+    expect(toolbarLink.popupModel).toBeFalsy();
+    expect(remove.iconName).toBe("icon-delete-16x16");
+    expect([copy, edit, remove].map(item => item.getActionBarItemCss()).join(" ")).toContain("sd-action--x-small");
+
+    const writeText = vi.fn(() => Promise.resolve());
+    (navigator as any).clipboard = { writeText: writeText };
+    copy.action();
+    expect(writeText).toHaveBeenCalledWith("https://surveyjs.io/form-library");
+
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+    edit.setInputElement(button);
+    edit.action();
+    expect(popup.isVisible).toBe(true);
+    expect(popup.getTargetCallback(document.createElement("div"))).toBe(button);
+    const linkSurvey = popup.contentComponentData.survey;
+    expect(linkSurvey.getQuestionByName("url").value).toBe("https://surveyjs.io/form-library");
+    expect(linkSurvey.getQuestionByName("text").value).toBe("docs");
+    popup.hide();
+    await Promise.resolve();
+
+    anchor.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    remove.action();
+    expect(element.querySelector("a")).toBeNull();
+    expect(element.textContent).toBe("see docs today");
+    expect(model.linkPreviewOpen).toBe(false);
+    expect(toolbarLink.component).toBe("sv-action-bar-item-dropdown");
+    expect(toolbarLink.popupModel.isVisible).toBe(false);
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("see docs today");
+    button.remove();
+    element.remove();
+  });
+
+  test("the link preview stays under the pointer and closes after it leaves", () => {
+    vi.useFakeTimers();
+    try {
+      const question = new QuestionRichTextModel("c");
+      question.value = "<a href=\"https://surveyjs.io\">docs</a>";
+      const { element, model } = mount(question);
+      const anchor = element.querySelector("a") as HTMLAnchorElement;
+      anchor.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      expect(model.linkPreviewOpen).toBe(true);
+      element.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }));
+      expect(model.linkPreviewOpen).toBe(true);
+      model.holdLinkPreview();
+      vi.advanceTimersByTime(300);
+      expect(model.linkPreviewOpen).toBe(true);
+      model.releaseLinkPreview();
+      vi.advanceTimersByTime(300);
+      expect(model.linkPreviewOpen).toBe(false);
+      const toolbarLink = model.toolbar.actions.filter(item => item.id === "rich-text-link")[0];
+      expect(toolbarLink.popupModel).toBeTruthy();
+      element.remove();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("a typed or pasted link becomes an anchor", () => {
     const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
     const question = survey.getQuestionByName("c") as QuestionRichTextModel;

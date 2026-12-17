@@ -37,6 +37,16 @@
       :style="view.model.areaStyle"
     ></div>
     <div
+      v-if="view.model && view.model.linkPreviewOpen"
+      :class="view.css.linkPreview"
+      :style="view.model.linkPreviewStyle"
+      @mouseenter="view.model.holdLinkPreview()"
+      @mouseleave="view.model.releaseLinkPreview()"
+      @mousedown.prevent
+    >
+      <SvComponent :is="'sv-action-bar'" :model="view.model.linkPreview"></SvComponent>
+    </div>
+    <div
       v-if="view.staticToolbar"
       :class="view.css.footer"
       role="toolbar"

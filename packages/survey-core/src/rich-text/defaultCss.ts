@@ -16,5 +16,6 @@ export const richTextCss = {
   toolbarOnSelection: "sd-rich-text--toolbar-on-selection",
   toolbarStatic: "sd-rich-text--toolbar-static",
   toolbarOpen: "sd-rich-text--toolbar-open",
+  linkPreview: "sd-rich-text__link-preview",
   grip: "sd-rich-text__grip"
 };

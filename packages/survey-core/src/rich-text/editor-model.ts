@@ -11,7 +11,7 @@ import DefaultLightPanelless from "../themes/default-light-panelless";
 import { getRichTextString } from "./rich-text-strings";
 import { escapeHref, escapeText } from "./runs";
 import { getDisallowedHtml, hrefScheme, sanitizeHtml, schemeAllowed } from "./sanitizer";
-import { applyRichTextToolbarChrome, createRichTextToolbar, RichTextCommand } from "./toolbar";
+import { applyRichTextToolbarChrome, createRichTextLinkPreview, createRichTextToolbar, RichTextCommand } from "./toolbar";
 
 export type ToggleState = "all" | "none" | "mixed";
 
@@ -35,9 +35,12 @@ const MARKS: { [command: string]: string[] } = {
 
 // Bold, italic, underline and strikethrough are independent. A link is kept the same way.
 const INLINE_MARKS = ["strong", "b", "em", "i", "u", "s", "strike", "del", "a"];
+// Long enough for the pointer to cross the gap between the link and the bar under it.
+const LINK_PREVIEW_HIDE_MS = 200;
 
 export class RichTextEditorModel {
   public toolbar: ActionContainer;
+  public linkPreview: ActionContainer;
   public readonly mode: "inline" | "block";
   private readonly question?: QuestionRichTextModel;
   private readonly contentAgnostic: boolean;
@@ -62,6 +65,13 @@ export class RichTextEditorModel {
   private linkSurvey: SurveyModel | undefined;
   private linkGeneration = 0;
   private linkFilledGeneration = -1;
+  private linkPopupOwner: any;
+  private linkPopupTarget: HTMLElement | undefined;
+  private hoveredLink: HTMLAnchorElement | undefined;
+  private linkPreviewOpenState = false;
+  private linkPreviewStyleValue: { top: string, left: string } = { top: "0px", left: "0px" };
+  private previewHeld = false;
+  private previewHideTimer: any;
   private toolbarOpenState = false;
   private box: HTMLElement | undefined;
   private selectionRoots: EventTarget[] = [];
@@ -87,6 +97,9 @@ export class RichTextEditorModel {
     this.onInputCallback = options?.onInput;
     this.commands = options?.commands;
     this.toolbar = createRichTextToolbar(this, this.mode);
+    this.ensureLinkPreview();
+    const linkButton = this.linkAction();
+    if (linkButton) linkButton.onMouseDown = (event: any) => this.aimLinkPopup(event);
     this.applyToolbarChrome();
     this.setupLinkPopup();
     this.watchDesignMode();
@@ -142,6 +155,14 @@ export class RichTextEditorModel {
     return this.toolbarOpenState;
   }
 
+  public get linkPreviewOpen(): boolean {
+    return this.linkPreviewOpenState;
+  }
+
+  public get linkPreviewStyle(): { top: string, left: string } {
+    return this.linkPreviewStyleValue;
+  }
+
   public get placeholder(): string {
     return this.question && this.question.renderedPlaceholder ? this.question.renderedPlaceholder : "";
   }
@@ -172,6 +193,9 @@ export class RichTextEditorModel {
     element.addEventListener("paste", this.onPaste as any);
     element.addEventListener("focus", this.onFocus);
     element.addEventListener("blur", this.onBlur);
+    element.addEventListener("mouseover", this.onAreaMouseOver);
+    element.addEventListener("mouseout", this.onAreaMouseOut);
+    element.addEventListener("scroll", this.onAreaScroll);
     this.bindSelection();
     this.bindBox();
     if (this.question && !this.contentAgnostic) {
@@ -184,8 +208,9 @@ export class RichTextEditorModel {
       this.updateCounter();
     }
     // Strict Mode unmounts this editor and mounts it again. dispose() drops the link
-    // popup; attaching has to build a new one or the Link button opens nothing.
+    // popup and the hover bar; attaching has to build them again.
     this.watchDesignMode();
+    this.ensureLinkPreview();
     if (!this.linkPopup || this.linkPopup.isDisposed)this.setupLinkPopup();
     this.refreshLink();
   }
@@ -199,7 +224,16 @@ export class RichTextEditorModel {
       this.element.removeEventListener("paste", this.onPaste as any);
       this.element.removeEventListener("focus", this.onFocus);
       this.element.removeEventListener("blur", this.onBlur);
+      this.element.removeEventListener("mouseover", this.onAreaMouseOver);
+      this.element.removeEventListener("mouseout", this.onAreaMouseOut);
+      this.element.removeEventListener("scroll", this.onAreaScroll);
     }
+    this.clearPreviewTimer();
+    this.hoveredLink = undefined;
+    this.previewHeld = false;
+    this.linkPreviewOpenState = false;
+    this.linkPopupTarget = undefined;
+    if (this.linkPopup && !this.linkPopup.isDisposed)this.bindLinkPopup(this.linkAction());
     this.unbindSelection();
     this.unbindBox();
     if (this.question)this.question.onPropertyChanged.remove(this.onProperty);
@@ -217,6 +251,8 @@ export class RichTextEditorModel {
     this.linkPopup = undefined;
     if (this.linkSurvey && !this.linkSurvey.isDisposed)this.linkSurvey.dispose();
     this.linkSurvey = undefined;
+    this.linkPopupOwner = undefined;
+    if (this.linkPreview)this.linkPreview.dispose();
   }
 
   public run(command: RichTextCommand): void {
@@ -224,7 +260,7 @@ export class RichTextEditorModel {
     const action = this.toolbar.actions.filter(item => item.id && item.id.indexOf(commandId(command)) >= 0)[0];
     if (action && action.visible === false) return;
     if (command === "createLink") {
-      this.openLinkDialog();
+      this.openLinkDialog(false);
       return;
     }
     this.restoreSelection();
@@ -635,7 +671,7 @@ export class RichTextEditorModel {
       horizontalPosition: "center",
       canShrink: false,
       cssClass: "sd-rich-text__link-popup",
-      getTargetCallback: getActionDropdownButtonTarget
+      getTargetCallback: (container: HTMLElement) => this.resolveLinkPopupTarget(container)
     });
     popup.positionMode = "fixed";
     popup.hideOnFocusOut = true;
@@ -643,13 +679,222 @@ export class RichTextEditorModel {
     popup.onVisibilityChanged.add(this.onLinkPopupVisibility);
     this.linkSurvey = survey;
     this.linkPopup = popup;
-    action.component = "sv-action-bar-item-dropdown";
-    action.popupModel = popup;
+    this.linkPopupOwner = undefined;
+    this.bindLinkPopup(action);
     action.visible = true;
   }
 
   private linkAction(): any {
     return this.toolbar.actions.filter(item => item.id === "rich-text-link")[0];
+  }
+
+  private ensureLinkPreview(): void {
+    if (this.linkPreview && !this.linkPreview.isDisposed && this.linkPreview.actions.length > 0) return;
+    this.linkPreview = createRichTextLinkPreview({
+      copyLink: () => this.copyHoveredLink(),
+      editLink: () => this.editHoveredLink(),
+      deleteLink: () => this.deleteHoveredLink(),
+      keepSelection: (event: any) => this.keepSelection(event),
+      aimLinkPopup: (event: any) => this.aimLinkPopup(event)
+    });
+    applyRichTextToolbarChrome(this.linkPreview, "floating");
+  }
+
+  private previewAction(id: string): any {
+    return this.linkPreview.actions.filter(item => item.id === id)[0];
+  }
+
+  // The popup is rendered beside whichever button owns it, so it can sit under that button.
+  // The toolbar owns it until a link is hovered; then the edit button does, because a hidden toolbar
+  // would hide the popup with it.
+  private bindLinkPopup(action: any): void {
+    if (!action || !this.linkPopup || this.linkPopup.isDisposed) return;
+    if (this.linkPopupOwner === action) return;
+    if (this.linkPopupOwner) {
+      // Drop the dropdown before the model. A render in between would mount Popup with no model.
+      this.linkPopupOwner.component = undefined;
+      this.linkPopupOwner.popupModel = undefined;
+    }
+    action.popupModel = this.linkPopup;
+    action.component = "sv-action-bar-item-dropdown";
+    this.linkPopupOwner = action;
+  }
+
+  private resolveLinkPopupTarget(container: HTMLElement): HTMLElement {
+    const target = this.linkPopupTarget;
+    if (target && target.isConnected) return target;
+    return getActionDropdownButtonTarget(container);
+  }
+
+  public aimLinkPopup(event: any): void {
+    this.keepSelection(event);
+    const node = event && (event.currentTarget || event.target);
+    const button = node && node.closest ? (node.closest("button") || node) : node;
+    if (button && button.tagName === "BUTTON")this.linkPopupTarget = button;
+  }
+
+  public holdLinkPreview(): void {
+    this.previewHeld = true;
+    this.clearPreviewTimer();
+  }
+
+  public releaseLinkPreview(): void {
+    this.previewHeld = false;
+    this.schedulePreviewHide();
+  }
+
+  private onAreaMouseOver = (event: MouseEvent): void => {
+    const anchor = this.anchorFromNode(event.target as Node);
+    if (!anchor) return;
+    this.holdLinkPreview();
+    this.showLinkPreview(anchor);
+  };
+
+  private onAreaMouseOut = (event: MouseEvent): void => {
+    if (!this.hoveredLink) return;
+    const next = event.relatedTarget as Node | null;
+    if (this.nodeInLink(next) || this.nodeInPreview(next)) return;
+    this.releaseLinkPreview();
+  };
+
+  private onAreaScroll = (): void => {
+    if (!this.linkPreviewOpenState || !this.hoveredLink || !this.element || !this.element.contains(this.hoveredLink)) return;
+    this.positionLinkPreview(this.hoveredLink);
+    this.notify();
+  };
+
+  private showLinkPreview(anchor: HTMLAnchorElement): void {
+    if (this.linkDialogOpen || !this.element || !this.element.contains(anchor)) return;
+    const href = anchor.getAttribute("href") || "";
+    if (this.hoveredLink === anchor && this.linkPreviewOpenState) {
+      const url = this.previewAction("rich-text-link-preview-url");
+      if (url && url.title !== href) {
+        url.title = href;
+        url.tooltip = href;
+        this.notify();
+      }
+      return;
+    }
+    this.hoveredLink = anchor;
+    this.previewHeld = true;
+    const url = this.previewAction("rich-text-link-preview-url");
+    if (url) {
+      url.title = href;
+      url.tooltip = href;
+    }
+    this.refreshPreviewLabels();
+    this.positionLinkPreview(anchor);
+    this.bindLinkPopup(this.previewAction("rich-text-link-edit"));
+    this.linkPreviewOpenState = true;
+    this.notify();
+  }
+
+  private hideLinkPreview(): void {
+    this.clearPreviewTimer();
+    if (this.linkDialogOpen) return;
+    const wasOpen = this.linkPreviewOpenState;
+    this.hoveredLink = undefined;
+    this.previewHeld = false;
+    this.linkPreviewOpenState = false;
+    this.bindLinkPopup(this.linkAction());
+    if (wasOpen)this.notify();
+  }
+
+  private schedulePreviewHide(): void {
+    this.clearPreviewTimer();
+    this.previewHideTimer = setTimeout(() => {
+      this.previewHideTimer = undefined;
+      if (!this.previewHeld)this.hideLinkPreview();
+    }, LINK_PREVIEW_HIDE_MS);
+  }
+
+  private clearPreviewTimer(): void {
+    if (!this.previewHideTimer) return;
+    clearTimeout(this.previewHideTimer);
+    this.previewHideTimer = undefined;
+  }
+
+  private refreshPreviewLabels(): void {
+    this.retitlePreview("rich-text-link-copy", getRichTextString("richTextCopyLink"));
+    this.retitlePreview("rich-text-link-edit", getRichTextString("richTextEditLink"));
+    this.retitlePreview("rich-text-link-delete", getRichTextString("richTextRemoveLink"));
+  }
+
+  private retitlePreview(id: string, title: string): void {
+    const action = this.previewAction(id);
+    if (!action) return;
+    action.title = title;
+    action.ariaLabel = title;
+  }
+
+  private copyHoveredLink(): void {
+    const href = this.hoveredLink && this.element && this.element.contains(this.hoveredLink) ? (this.hoveredLink.getAttribute("href") || "") : "";
+    if (!href) return;
+    const clipboard = (DomWindowHelper.getWindow() as any)?.navigator?.clipboard;
+    const pending = clipboard && clipboard.writeText ? clipboard.writeText(href) : undefined;
+    if (pending && pending.catch) pending.catch(() => { });
+  }
+
+  private editHoveredLink(): void {
+    if (!this.captureHoveredLink()) return;
+    const button = this.previewAction("rich-text-link-edit")?.getInputElement();
+    if (button && button.isConnected)this.linkPopupTarget = button;
+    this.openLinkDialog(true);
+  }
+
+  private deleteHoveredLink(): void {
+    if (!this.captureHoveredLink()) return;
+    this.applyLink("");
+    this.previewHeld = false;
+    this.hideLinkPreview();
+  }
+
+  private captureHoveredLink(): boolean {
+    const link = this.hoveredLink;
+    if (!this.element || !link || !this.element.contains(link)) return false;
+    const doc = link.ownerDocument;
+    if (!doc) return false;
+    const range = doc.createRange();
+    range.selectNodeContents(link);
+    this.saved = range.cloneRange();
+    return true;
+  }
+
+  private positionLinkPreview(anchor: HTMLAnchorElement): void {
+    const box = this.box || this.element;
+    if (!box) return;
+    const linkRect = anchor.getBoundingClientRect();
+    const boxRect = box.getBoundingClientRect();
+    const style = DomDocumentHelper.getComputedStyle(box);
+    const parsed = style ? parseFloat(style.getPropertyValue("--sjs2-base-unit-size")) : 0;
+    const unit = parsed > 0 ? parsed : 8;
+    // Figma 7036:13278 is 290px, 36.25 of the 8px unit.
+    const width = Math.min(36.25 * unit, boxRect.width || 36.25 * unit);
+    const gap = 0.5 * unit;
+    let left = linkRect.left - boxRect.left;
+    const maxLeft = Math.max(0, boxRect.width - width);
+    if (left > maxLeft) left = maxLeft;
+    if (left < 0) left = 0;
+    this.linkPreviewStyleValue = { top: Math.round(linkRect.bottom - boxRect.top + gap) + "px", left: Math.round(left) + "px" };
+  }
+
+  private anchorFromNode(node: Node | null): HTMLAnchorElement | undefined {
+    if (!node || !this.element) return undefined;
+    const element = node.nodeType === 1 ? node as HTMLElement : node.parentElement;
+    if (!element || !element.closest) return undefined;
+    const anchor = element.closest("a");
+    if (!anchor || !this.element.contains(anchor)) return undefined;
+    return anchor as HTMLAnchorElement;
+  }
+
+  private nodeInLink(node: Node | null): boolean {
+    return !!node && !!this.hoveredLink && (node === this.hoveredLink || this.hoveredLink.contains(node));
+  }
+
+  private nodeInPreview(node: Node | null): boolean {
+    const element = !node ? undefined : node.nodeType === 1 ? node as HTMLElement : node.parentElement;
+    if (!element || !element.closest) return false;
+    return !!element.closest("." + richTextCss.linkPreview) || !!element.closest(".sd-rich-text__link-popup");
   }
 
   private onLinkPopupVisibility = (_sender: PopupModel, options: { isVisible: boolean }): void => {
@@ -668,9 +913,9 @@ export class RichTextEditorModel {
     this.onLinkPopupHidden();
   };
 
-  private openLinkDialog(): void {
+  private openLinkDialog(keepRange: boolean): void {
     if (!this.element || !this.linkPopup) return;
-    this.rememberSelection();
+    if (!keepRange)this.rememberSelection();
     if (this.linkPopup.isVisible) {
       this.linkPopup.hide();
       return;
@@ -734,10 +979,13 @@ export class RichTextEditorModel {
 
   private onLinkPopupHidden(): void {
     this.linkDialogOpen = false;
+    this.linkPopupTarget = undefined;
     const doc = DomDocumentHelper.getDocument();
     const active = doc && doc.activeElement;
     if (!this.element || !active || !this.element.contains(active))this.finishBlur();
     else this.refreshToolbarOpen();
+    // The edit button owns the popup while the bar is open. Give it back once the dialog closes.
+    if (!this.previewHeld)this.hideLinkPreview();
   }
 
   private applyLink(url: string, label?: string): void {
@@ -878,6 +1126,7 @@ export class RichTextEditorModel {
 
   private applyToolbarChrome(): void {
     applyRichTextToolbarChrome(this.toolbar, this.toolbarVisibility === "always" ? "static" : "floating");
+    if (this.linkPreview)applyRichTextToolbarChrome(this.linkPreview, "floating");
   }
 
   private isToolbarOpen(): boolean {

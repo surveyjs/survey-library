@@ -58,6 +58,17 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, question, "richtext-none.png", hideCaret);
     });
 
+    test("Link hover preview", async ({ page }) => {
+      await open(page, framework);
+      await setValue(page, "<p>Read <a href=\"https://sandbox.demos.surveyjs.io/view/hrbavokgr7\">the docs</a> today.</p>");
+      await resetFocusToBody(page);
+      const link = page.locator(area).locator("a");
+      await expect(link).toBeVisible();
+      await link.hover();
+      await expect(page.locator(".sd-rich-text__link-preview")).toBeVisible();
+      await compareScreenshot(page, question, "richtext-link-preview.png", hideCaret);
+    });
+
     test("Selection toolbar and the link popup", async ({ page }) => {
       await open(page, framework, { toolbarVisibility: "onTextSelection" });
       await setValue(page, "Select this text");

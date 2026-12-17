@@ -31,7 +31,7 @@ In a script tag the UMD build is `survey-core.js` and the helpers are also on `S
 
 With `acceptCarriageReturn: false` the editor is one line: no paragraphs and no lists. Otherwise it is a block editor.
 
-The toolbar commands are bold, italic, underline, strikethrough, link, bulleted list, numbered list, and clear formatting. Lists are available only in block mode. A link must use `http://`, `https://`, or `mailto:`. Typing one converts it after a space or Enter, and when the field blurs. Pasting one converts it immediately. Pasting a link over selected text keeps that text and uses the pasted address. The link dialog edits the address and the link text. A command applied to a selection leaves that selection in place, so the same text can take another format and a bar shown on text selection stays open.
+The toolbar commands are bold, italic, underline, strikethrough, link, bulleted list, numbered list, and clear formatting. Lists are available only in block mode. A link must use `http://`, `https://`, or `mailto:`. Typing one converts it after a space or Enter, and when the field blurs. Pasting one converts it immediately. Pasting a link over selected text keeps that text and uses the pasted address. Hovering a link shows a bar under it: copy the address, the address, edit, and delete. Edit opens the link dialog, which edits the address and the link text. A command applied to a selection leaves that selection in place, so the same text can take another format and a bar shown on text selection stays open.
 
 If the stored value contains markup the editor cannot change (a table, a style, a script), the question opens in source mode and shows the raw HTML. The respondent can choose "Edit as rich text", which drops the unsupported formatting. Blurring the field without that choice leaves the original value unchanged.
 
@@ -122,4 +122,4 @@ RichText.setRichTextStrings({
 });
 ```
 
-The keys are `richTextToolbar`, `richTextBold`, `richTextItalic`, `richTextUnderline`, `richTextStrikethrough`, `richTextLink`, `richTextBulletedList`, `richTextNumberedList`, `richTextClearFormatting`, `richTextLinkUrl`, `richTextLinkText`, `richTextRemoveLink`, `richTextLinkPlaceholder`, `richTextLinkInvalid`, `richTextSourceMode`, and `richTextEditAnyway`.
+The keys are `richTextToolbar`, `richTextBold`, `richTextItalic`, `richTextUnderline`, `richTextStrikethrough`, `richTextLink`, `richTextBulletedList`, `richTextNumberedList`, `richTextClearFormatting`, `richTextLinkUrl`, `richTextLinkText`, `richTextRemoveLink`, `richTextCopyLink`, `richTextEditLink`, `richTextLinkPlaceholder`, `richTextLinkInvalid`, `richTextSourceMode`, and `richTextEditAnyway`.

@@ -283,3 +283,63 @@
 .sd-rich-text--toolbar-on-selection.sd-rich-text--toolbar-open:focus-within .sd-rich-text__toolbar {
   display: block;
 }
+
+// Hovering a link (Figma 7036:13050). The same sheet as the floating toolbar: copy, the address, edit, delete.
+// 290px is 36.25 of the 8px unit. The address takes the room between the icon buttons and truncates.
+.sd-rich-text__link-preview {
+  position: absolute;
+  z-index: 21;
+  box-sizing: border-box;
+  display: flex;
+  width: min(calc(36.25 * var(--sjs2-base-unit-size)), 100%);
+  padding: var(--sjs2-spacing-x050);
+  border-radius: calc(var(--sjs2-radius-component-action) + var(--sjs2-spacing-x050));
+  border: var(--sjs2-border-width-x100) solid var(--sjs2-color-border-basic-secondary);
+  background: var(--sjs2-color-utility-sheet);
+  box-shadow: var(--sjs2-border-effect-floating-default);
+}
+
+.sd-rich-text__link-preview .sd-action-bar {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  width: 100%;
+  min-width: 0;
+  --sd-action-bar-gap: 0px;
+}
+
+.sd-rich-text__link-preview-url {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sd-rich-text__link-preview-url .sd-action-bar__item-content,
+.sd-rich-text__link-preview-url .sd-action {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  justify-content: flex-start;
+}
+
+.sd-rich-text__link-preview-url .sd-action {
+  --sd-action-padding: 0;
+  --sd-action-background: transparent;
+  --sd-action-hover-background: transparent;
+  --sd-action-title-padding: var(--sjs2-spacing-x100) var(--sjs2-spacing-x050);
+  --sd-action-title-font-size: var(--sjs2-typography-font-size-small);
+  --sd-action-title-line-height: var(--sjs2-typography-line-height-small);
+  --sd-action-title-font-weight: var(--sjs2-typography-font-weight-basic);
+  --sd-action-title-color: var(--sjs2-color-fg-basic-primary);
+  --sd-action-hover-title-color: var(--sjs2-color-fg-basic-primary);
+  cursor: default;
+}
+
+.sd-rich-text__link-preview-url .sd-action:active {
+  transform: none;
+}
+
+.sd-rich-text__link-preview-url .sd-action__title {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

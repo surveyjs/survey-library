@@ -11,6 +11,8 @@ export const richTextStrings: { [index: string]: string } = {
   richTextLinkUrl: "URL",
   richTextLinkText: "Link title",
   richTextRemoveLink: "Remove link",
+  richTextCopyLink: "Copy link",
+  richTextEditLink: "Edit link",
   richTextLinkPlaceholder: "http://, https://, or mailto:",
   richTextLinkInvalid: "Enter a link that starts with http://, https://, or mailto:",
   richTextSourceMode: "This text contains formatting the editor cannot change. You are editing its source.",

@@ -32,6 +32,16 @@
     [attr.data-placeholder]="areaPlaceholder"
     [id]="model.inputId"
   ></div>
+  <div
+    *ngIf="linkPreviewOpen"
+    [class]="css.linkPreview"
+    [ngStyle]="linkPreviewStyle"
+    (mouseenter)="holdLinkPreview()"
+    (mouseleave)="releaseLinkPreview()"
+    (mousedown)="$event.preventDefault()"
+  >
+    <sv-ng-action-bar [model]="linkPreview"></sv-ng-action-bar>
+  </div>
   <div *ngIf="staticToolbar" [class]="css.footer" role="toolbar" [attr.aria-label]="toolbarLabel" [attr.aria-controls]="model.inputId">
     <sv-ng-action-bar [model]="toolbar"></sv-ng-action-bar>
     <div *ngIf="model.hasVisibleInputActions" [class]="css.footerSpace"></div>

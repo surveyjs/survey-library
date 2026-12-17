@@ -49,7 +49,7 @@
                     "required": [
                       "kind"
                     ],
-                    "description": "Where an object is. kind=element: {name}. templateElement: {container,name}. column: {matrix,name}. calculatedValue: {name}. page: {name}. choice: {question,value,list?}. validator: {owner,index,type}. trigger: {index,type,expressionHash}.",
+                    "description": "kind=element: {name}; templateElement (in a dynamic panel): {container,name}; column: {matrix,name}; calculatedValue: {name}; page: {name}; survey: {}.",
                     "properties": {
                       "kind": {
                         "type": "string",
@@ -59,12 +59,7 @@
                           "element",
                           "templateElement",
                           "column",
-                          "calculatedValue",
-                          "choice",
-                          "validator",
-                          "trigger",
-                          "logicItem",
-                          "translation"
+                          "calculatedValue"
                         ]
                       },
                       "name": {
@@ -76,81 +71,6 @@
                         "maxLength": 200
                       },
                       "matrix": {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      "question": {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      "value": {
-                        "type": [
-                          "string",
-                          "number"
-                        ]
-                      },
-                      "list": {
-                        "type": "string",
-                        "enum": [
-                          "choices",
-                          "rows",
-                          "columns"
-                        ]
-                      },
-                      "owner": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "kind"
-                        ],
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "survey",
-                              "page",
-                              "element",
-                              "templateElement",
-                              "column",
-                              "calculatedValue"
-                            ]
-                          },
-                          "name": {
-                            "type": "string",
-                            "maxLength": 200
-                          },
-                          "container": {
-                            "type": "string",
-                            "maxLength": 200
-                          },
-                          "matrix": {
-                            "type": "string",
-                            "maxLength": 200
-                          }
-                        }
-                      },
-                      "index": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 1000
-                      },
-                      "type": {
-                        "type": "string",
-                        "maxLength": 100
-                      },
-                      "expressionHash": {
-                        "type": "string",
-                        "maxLength": 8
-                      },
-                      "id": {
-                        "type": "string",
-                        "maxLength": 400
-                      },
-                      "locale": {
-                        "type": "string",
-                        "maxLength": 20
-                      },
-                      "path": {
                         "type": "string",
                         "maxLength": 200
                       }
@@ -288,7 +208,7 @@
                     "required": [
                       "kind"
                     ],
-                    "description": "Where an object is. kind=element: {name}. templateElement: {container,name}. column: {matrix,name}. calculatedValue: {name}. page: {name}. choice: {question,value,list?}. validator: {owner,index,type}. trigger: {index,type,expressionHash}.",
+                    "description": "kind=element: {name}; templateElement (in a dynamic panel): {container,name}; column: {matrix,name}; calculatedValue: {name}; page: {name}; survey: {}.",
                     "properties": {
                       "kind": {
                         "type": "string",
@@ -298,12 +218,7 @@
                           "element",
                           "templateElement",
                           "column",
-                          "calculatedValue",
-                          "choice",
-                          "validator",
-                          "trigger",
-                          "logicItem",
-                          "translation"
+                          "calculatedValue"
                         ]
                       },
                       "name": {
@@ -315,81 +230,6 @@
                         "maxLength": 200
                       },
                       "matrix": {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      "question": {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      "value": {
-                        "type": [
-                          "string",
-                          "number"
-                        ]
-                      },
-                      "list": {
-                        "type": "string",
-                        "enum": [
-                          "choices",
-                          "rows",
-                          "columns"
-                        ]
-                      },
-                      "owner": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "kind"
-                        ],
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "survey",
-                              "page",
-                              "element",
-                              "templateElement",
-                              "column",
-                              "calculatedValue"
-                            ]
-                          },
-                          "name": {
-                            "type": "string",
-                            "maxLength": 200
-                          },
-                          "container": {
-                            "type": "string",
-                            "maxLength": 200
-                          },
-                          "matrix": {
-                            "type": "string",
-                            "maxLength": 200
-                          }
-                        }
-                      },
-                      "index": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 1000
-                      },
-                      "type": {
-                        "type": "string",
-                        "maxLength": 100
-                      },
-                      "expressionHash": {
-                        "type": "string",
-                        "maxLength": 8
-                      },
-                      "id": {
-                        "type": "string",
-                        "maxLength": 400
-                      },
-                      "locale": {
-                        "type": "string",
-                        "maxLength": 20
-                      },
-                      "path": {
                         "type": "string",
                         "maxLength": 200
                       }

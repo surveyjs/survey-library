@@ -20,17 +20,24 @@ describe("mergeAIPrompts", () => {
   test("load_instructions lists the names the bundle's contexts may load; the bundle itself is not changed", () => {
     const bundle = testBundle();
     const tool = mergeAIPrompts(bundle).contexts.ctx.tools["1.0"].filter(t => t.name === "load_instructions")[0];
-    expect(tool.inputSchema.properties.name.enum, "#1").toEqual(["more"]);
+    expect(tool.inputSchema.properties.name.enum, "#1").toEqual(["more", "skill"]);
     expect(bundle.tools["1.0"][4].inputSchema.properties.name.enum, "#2").toEqual(["__FILLED_BY_GENERATOR__"]);
   });
   test("a context resolves its tools in its own bundle", () => {
     const b = second({ contexts: { x: { root: "x.md", always: [], tools: ["reply"] } } });
     expect(() => mergeAIPrompts([testBundle(), b])).toThrow("SurveyJS AI: the context \"x\" of second misses the tool reply.");
   });
-  test("a file a context names must be in its bundle", () => {
+  test("a skill's tools are its bundle's too", () => {
+    const b = second({ contexts: { x: { root: "x.md", always: [], tools: [], loadable: { s: { file: "x.md", tools: ["reply"] } } } } });
+    expect(() => mergeAIPrompts([testBundle(), b])).toThrow("SurveyJS AI: the context \"x\" of second misses the tool reply.");
+  });
+  test("a file a context names must be in its bundle, a skill's file too", () => {
     const b = testBundle();
     delete b.files["ctx/more.md"];
-    expect(() => mergeAIPrompts(b)).toThrow("SurveyJS AI: the context \"ctx\" of test-bundle misses the file ctx/more.md.");
+    expect(() => mergeAIPrompts(b), "#1").toThrow("SurveyJS AI: the context \"ctx\" of test-bundle misses the file ctx/more.md.");
+    const c = testBundle();
+    delete c.files["ctx/skill.md"];
+    expect(() => mergeAIPrompts(c), "#2").toThrow("SurveyJS AI: the context \"ctx\" of test-bundle misses the file ctx/skill.md.");
   });
   test("a context type in two bundles, no shared protocol, no bundle: errors", () => {
     expect(() => mergeAIPrompts([testBundle(), second({ name: "dup", contexts: { ctx: { root: "x.md", always: [], tools: [] } } })]), "#1")

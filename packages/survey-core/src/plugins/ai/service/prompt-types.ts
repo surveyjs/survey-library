@@ -13,6 +13,9 @@ export interface AIToolSchema {
   inputSchema: any;
   // the argument that holds an expression: a call whose expression does not parse is dropped
   parseArg?: string;
+  // the operation of restrictions.allowedOperations a call needs: a tool whose operation the request's restrictions do
+  // not allow is not offered
+  operation?: string;
   caps?: { [name: string]: number };
 }
 export interface AIPromptLimits {
@@ -20,12 +23,16 @@ export interface AIPromptLimits {
   maxLoadsPerStep: number;
   caps: { [name: string]: number };
 }
+// An instruction file the model loads by name (load_instructions): a path, or a skill - its file and the tools it
+// brings, offered from the next model call of the step on
+export type AILoadable = string | { file: string, tools?: Array<string> };
 export interface AIPromptContext {
   root: string;
   always: Array<string>;
-  loadable?: { [name: string]: string };
+  loadable?: { [name: string]: AILoadable };
   // a file added by a field of the request's context (the property context: one per propertyKind)
   variants?: { key: string, files: { [value: string]: string } };
+  // the tools every prompt of the context offers; a skill adds its own when it is loaded
   tools: Array<string>;
   // the last line of the system prompt: {ui} and {editing} are the request's locales
   localeLine?: string;

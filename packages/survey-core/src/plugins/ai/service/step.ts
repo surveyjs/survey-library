@@ -2,6 +2,7 @@ import { ConditionsParser } from "survey-core";
 import type { AIErrorBody, AIStepRequest, AIToolCall } from "../protocol/types";
 import { createAIId } from "../protocol/agent-loop";
 import { validateBySchema } from "./schema";
+import { loadableEntry } from "./prompt-merge";
 import type { AIMergedContext, AIPrompt, AIPromptLimits, AIPromptSet, AIProviderMessage, AIProviderToolCall, AISendPrompt, AIToolSchema, AIUsage } from "./prompt-types";
 
 // One step of the SurveyJS AI protocol without its transport, moved from survey-ai-server's handler (PROTOCOL.md
@@ -51,7 +52,7 @@ export interface AIStepPlan {
   contextType: string;
   context: AIMergedContext;
   limits: AIPromptLimits;
-  // the context's tools of the request's mode
+  // every tool of the request's mode the context may offer: its own and those its skills bring (offeredTools: one call's)
   tools: Array<AIToolSchema>;
 }
 export interface AIStepPreparation {
@@ -67,9 +68,34 @@ export function prepareAIStep(prompts: AIPromptSet, request: AIStepRequest): AIS
   // own keys only: "constructor" or "__proto__" is not a context
   const context = hasOwn(prompts.contexts, request.contextType) ? prompts.contexts[request.contextType] : undefined;
   if (!context) return { error: { code: "CONTEXT_TYPE_UNSUPPORTED", message: "Unknown context type.", supported: supported } };
-  const tools = toolsFor(context, protocol).filter(t => context.context.tools.indexOf(t.name) > -1 && t.modes.indexOf(request.mode) > -1);
+  const loadable = context.context.loadable || {};
+  const names = Object.keys(loadable).reduce((res: Array<string>, n) => res.concat(loadableEntry(loadable[n]).tools), context.context.tools.slice());
+  const tools = toolsFor(context, protocol).filter(t => names.indexOf(t.name) > -1 && t.modes.indexOf(request.mode) > -1);
   return { plan: { protocol: protocol, contextType: request.contextType, context: context, limits: context.limits, tools: tools } };
 }
+
+// the loadable names of the context among the given ones (an unknown name or an Object.prototype member is not)
+function ownLoadable(plan: AIStepPlan, names: Array<string>): Array<string> {
+  return names.filter(n => hasOwn(plan.context.context.loadable, n));
+}
+// the skill that brings a tool: the first loadable name whose entry lists it
+function skillOf(plan: AIStepPlan, toolName: string): string {
+  const loadable = plan.context.context.loadable || {};
+  return Object.keys(loadable).filter(n => loadableEntry(loadable[n]).tools.indexOf(toolName) > -1)[0];
+}
+function isAllowed(tool: AIToolSchema, restrictions: any): boolean {
+  const allowed = !!restrictions && Array.isArray(restrictions.allowedOperations) ? restrictions.allowedOperations : undefined;
+  return !tool.operation || !allowed || allowed.indexOf(tool.operation) > -1;
+}
+// The tools one model call offers (sections 9.3, 6): the context's own and those the loaded skills bring, without the
+// tools whose operation the request's restrictions do not allow. The client still checks every write: this only keeps
+// the prompt small.
+export function offeredTools(plan: AIStepPlan, loaded: Array<string>, restrictions?: any): Array<AIToolSchema> {
+  const loadable = plan.context.context.loadable || {};
+  const names = ownLoadable(plan, loaded).reduce((res: Array<string>, n) => res.concat(loadableEntry(loadable[n]).tools), plan.context.context.tools.slice());
+  return plan.tools.filter(t => names.indexOf(t.name) > -1 && isAllowed(t, restrictions));
+}
+const providerTools = (tools: Array<AIToolSchema>) => tools.map(t => ({ name: t.name, description: t.description, parameters: t.inputSchema }));
 
 // section 9.6: data goes inside a delimiter; a delimiter inside the data is escaped
 // A model API without call ids, or with the arguments as a JSON string (OpenAI's form), is read here, so an adapter
@@ -86,10 +112,23 @@ function readCall(c: AIProviderToolCall): AIProviderToolCall {
 function asData(v: any): string {
   return "<survey_data>\n" + JSON.stringify(v).replace(/<\/?survey_data>/gi, s => s.replace(/</g, "&lt;")) + "\n</survey_data>";
 }
-function latestContext(request: AIStepRequest): any {
+function latestContextMessage(request: AIStepRequest): any {
   const msgs: Array<any> = request.messages || [];
-  for (let i = msgs.length - 1; i >= 0; i--) if (!!msgs[i] && msgs[i].role === "user" && !!msgs[i].context) return msgs[i].context;
+  for (let i = msgs.length - 1; i >= 0; i--) if (!!msgs[i] && msgs[i].role === "user" && !!msgs[i].context) return msgs[i];
   return undefined;
+}
+function latestContext(request: AIStepRequest): any {
+  const m = latestContextMessage(request);
+  return !!m ? m.context : undefined;
+}
+// the restrictions come with the context (section 6)
+function latestRestrictions(request: AIStepRequest): any {
+  const m = latestContextMessage(request);
+  return !!m ? m.restrictions : undefined;
+}
+// a tool result of an earlier request: the model reads again what it needs, the survey may have changed since
+function earlierResult(result: any): any {
+  return !!result && result.ok === false ? { ok: false, error: result.error } : { ok: true, data: "(a result of an earlier request)" };
 }
 // the instruction names loaded at the request's earlier steps
 function loadedNames(request: AIStepRequest): Array<string> {
@@ -116,13 +155,18 @@ function withoutInstructions(context: any): any {
   Object.keys(context).forEach(key => { if (key !== "instructions") res[key] = context[key]; });
   return res;
 }
-// History -> provider messages. Only the newest context is sent in full; every tool call gets a result
-// (ask_user / reply are answered by the next user message, so they get a placeholder).
+// History -> provider messages. Only the newest context is sent in full, and only the current request's tool results
+// (those after the last user message): an earlier request's are stubs. Every tool call gets a result (ask_user / reply
+// are answered by the next user message, so they get a placeholder).
 function toProviderMessages(request: AIStepRequest): Array<AIProviderMessage> {
   const res: Array<AIProviderMessage> = [];
   const msgs: Array<any> = request.messages || [];
   let lastContextIndex = -1;
-  msgs.forEach((m, i) => { if (!!m && m.role === "user" && !!m.context) lastContextIndex = i; });
+  let lastUserIndex = -1;
+  msgs.forEach((m, i) => {
+    if (!!m && m.role === "user") lastUserIndex = i;
+    if (!!m && m.role === "user" && !!m.context) lastContextIndex = i;
+  });
   for (let i = 0; i < msgs.length; i++) {
     const m = msgs[i];
     if (m.role === "user") {
@@ -138,7 +182,7 @@ function toProviderMessages(request: AIStepRequest): Array<AIProviderMessage> {
       let j = i + 1;
       for (; j < msgs.length && msgs[j].role === "tool"; j++) {
         answered.push(msgs[j].toolCallId);
-        res.push({ role: "tool", toolCallId: msgs[j].toolCallId, content: asData(msgs[j].result) });
+        res.push({ role: "tool", toolCallId: msgs[j].toolCallId, content: asData(j < lastUserIndex ? earlierResult(msgs[j].result) : msgs[j].result) });
       }
       m.toolCalls.forEach((c: AIToolCall) => {
         if (answered.indexOf(c.id) < 0) {
@@ -165,11 +209,12 @@ export function buildAIPrompt(plan: AIStepPlan, request: AIStepRequest, log?: (e
     .split("{ui}").join(locale.ui || "en").split("{editing}").join(locale.editing || "default");
   const texts: Array<string> = ctx.always.map(f => files[f]).concat([files[ctx.root]]);
   if (!!variant) texts.push(variant);
-  loadedNames(request).filter(n => hasOwn(loadable, n)).forEach(n => texts.push(files[loadable[n]]));
+  const loaded = ownLoadable(plan, loadedNames(request));
+  loaded.forEach(n => texts.push(files[loadableEntry(loadable[n]).file]));
   return {
     system: texts.join("\n\n---\n\n") + "\n\n---\n\n" + localeLine + contextInstructionsSection(latest, log),
     messages: toProviderMessages(request),
-    tools: plan.tools.map(t => ({ name: t.name, description: t.description, parameters: t.inputSchema })),
+    tools: providerTools(offeredTools(plan, loaded, latestRestrictions(request))),
   };
 }
 
@@ -186,23 +231,25 @@ export interface AIStepResult {
   loaded: Array<string>;
   usage: AIUsage;
 }
-// One step (sections 9.1, 9.3, 9.5): the model's calls of load_instructions are answered here; every other call is
-// checked and a wrong one dropped; if nothing is left the model is asked once more with the reasons. A failure of
-// the model rejects: the caller reports it.
+// One step (sections 9.1, 9.3, 9.5): the model's calls of load_instructions are answered here (a skill's tools are
+// offered from the next model call on); every other call is checked and a wrong one dropped; if nothing is left the
+// model is asked once more with the reasons. A failure of the model rejects: the caller reports it.
 export async function runAIStep(plan: AIStepPlan, request: AIStepRequest, sendPrompt: AISendPrompt,
   options: { signal: AbortSignal, onLoading?: () => void, log?: (e: object) => void }): Promise<AIStepResult> {
   const log = options.log || ((): void => { });
   const prompt = buildAIPrompt(plan, request, log);
   const files = plan.context.files;
   const loadable = plan.context.context.loadable || {};
-  const loadedEarlier = loadedNames(request);
+  const loadedEarlier = ownLoadable(plan, loadedNames(request));
+  const restrictions = latestRestrictions(request);
   const caps = plan.limits.caps;
   const messages = prompt.messages;
   const loaded: Array<string> = [];
   const usage: AIUsage = { inputTokens: 0, outputTokens: 0 };
+  let offered = offeredTools(plan, loadedEarlier, restrictions);
   let retried = false;
   for (let loads = 0; ;) {
-    const out = await sendPrompt(detachPrompt({ system: prompt.system, messages: messages, tools: prompt.tools }), options.signal);
+    const out = await sendPrompt(detachPrompt({ system: prompt.system, messages: messages, tools: providerTools(offered) }), options.signal);
     const calls = (!!out && Array.isArray(out.toolCalls) ? out.toolCalls : []).map(readCall);
     if (!!out && !!out.usage) {
       usage.inputTokens += out.usage.inputTokens || 0;
@@ -215,10 +262,11 @@ export async function runAIStep(plan: AIStepPlan, request: AIStepRequest, sendPr
       loadCalls.forEach(c => {
         loads++;
         const name = !!c.args ? c.args.name : undefined;
-        const file = hasOwn(loadable, name) ? files[loadable[name]] : undefined;
+        const file = hasOwn(loadable, name) ? files[loadableEntry(loadable[name]).file] : undefined;
         if (file !== undefined && loaded.indexOf(name) < 0 && loadedEarlier.indexOf(name) < 0) loaded.push(name);
         messages.push({ role: "tool", toolCallId: c.id, content: file !== undefined ? file : JSON.stringify({ ok: false, error: "NOT_FOUND", message: "Unknown instruction file." }) });
       });
+      offered = offeredTools(plan, loadedEarlier.concat(loaded), restrictions);
       continue;
     }
     const kept: Array<AIToolCall> = [];
@@ -226,20 +274,26 @@ export async function runAIStep(plan: AIStepPlan, request: AIStepRequest, sendPr
     let terminal = false;
     calls.forEach(c => {
       if (!c) return;
-      const schema = plan.tools.filter(t => t.name === c.name)[0];
+      const schema = offered.filter(t => t.name === c.name)[0];
+      // a tool of the context that is not offered: its operation is not allowed, or its skill is not loaded yet
+      const known = !schema ? plan.tools.filter(t => t.name === c.name)[0] : undefined;
+      const skill = !!known && isAllowed(known, restrictions) ? skillOf(plan, c.name) : undefined;
       const errors: Array<string> = !!schema && schema.side === "client" && c.args !== undefined ? validateBySchema(schema.inputSchema, c.args) : [];
       // a tool whose argument is an expression names it (parseArg): one that does not parse is dropped
       const parseArg = !!schema && typeof schema.parseArg === "string" ? schema.parseArg : "";
       const expression = !!parseArg && !!c.args && typeof c.args[parseArg] === "string" ? c.args[parseArg].trim() : "";
-      const why = !schema || schema.side !== "client" ? "unknown_tool"
-        : c.args === undefined ? "bad_json"
-          : errors.length > 0 ? "schema"
-            : !!expression && !new ConditionsParser().parseExpression(expression) ? "unparsable_expression"
-              : (c.name === "ask_user" || c.name === "reply") && terminal ? "second_terminal"
-                : kept.length >= caps.toolCallsPerStep ? "too_many_calls" : "";
+      const why = !!known && !isAllowed(known, restrictions) ? "not_allowed"
+        : !!skill ? "not_loaded"
+          : !schema || schema.side !== "client" ? "unknown_tool"
+            : c.args === undefined ? "bad_json"
+              : errors.length > 0 ? "schema"
+                : !!expression && !new ConditionsParser().parseExpression(expression) ? "unparsable_expression"
+                  : (c.name === "ask_user" || c.name === "reply") && terminal ? "second_terminal"
+                    : kept.length >= caps.toolCallsPerStep ? "too_many_calls" : "";
       // the retry says what was wrong, so the model can fix the call rather than answer something else
       if (!!why) {
-        dropped.push(c.name + ": " + (why === "schema" ? errors.slice(0, 3).join("; ") : why));
+        const reason = why === "schema" ? errors.slice(0, 3).join("; ") : why === "not_loaded" ? why + " (load_instructions \"" + skill + "\" first)" : why;
+        dropped.push(c.name + ": " + reason);
         log({ code: "DROPPED", tool: c.name, why: why });
         return;
       }

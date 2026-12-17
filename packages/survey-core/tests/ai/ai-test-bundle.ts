@@ -6,13 +6,14 @@ function tool(name: string, inputSchema: any, extra: any = {}): AIToolSchema {
   return Object.assign({ name: name, description: name + " 1.0", side: "client", kind: "conversation", modes: ["propose", "apply"],
     contextTypes: ["ctx", "other"], inputSchema: inputSchema }, extra);
 }
-// Two contexts: "ctx" has a variant, a loadable file, a server tool, an expression tool, a tool of one mode and a tool
-// of protocol 1.1, and limits of its own; "other" has its own locale line.
+// Two contexts: "ctx" has a variant, a loadable file, a skill (a loadable file that brings a tool of an operation), a
+// server tool, an expression tool, a tool of one mode and a tool of protocol 1.1, and limits of its own; "other" has
+// its own locale line.
 export function testBundle(): AIPromptBundle {
   return {
     name: "test-bundle",
     protocol: ["1.0", "1.1"],
-    files: { "shared/safety.md": "SAFETY", "ctx/root.md": "ROOT", "ctx/kind-a.md": "KIND A", "ctx/more.md": "MORE", "other/root.md": "OTHER ROOT" },
+    files: { "shared/safety.md": "SAFETY", "ctx/root.md": "ROOT", "ctx/kind-a.md": "KIND A", "ctx/more.md": "MORE", "ctx/skill.md": "SKILL", "other/root.md": "OTHER ROOT" },
     tools: {
       "1.0": [
         tool("ask_user", object({ question: { type: "string", maxLength: 300 } }, ["question"])),
@@ -20,6 +21,7 @@ export function testBundle(): AIPromptBundle {
         tool("set_value", object({ value: { type: "string" } }, ["value"]), { kind: "write", parseArg: "value" }),
         tool("apply_only", object({}), { kind: "write", modes: ["apply"] }),
         tool("load_instructions", object({ name: { type: "string", enum: ["__FILLED_BY_GENERATOR__"] } }, ["name"]), { side: "server", kind: "instructions" }),
+        tool("skill_tool", object({ n: { type: "number" } }), { kind: "write", operation: "addElement" }),
       ],
       "1.1": [
         tool("set_value", object({ value: { type: "string" } }, ["value"]), { kind: "write", parseArg: "value", description: "set_value 1.1" }),
@@ -28,7 +30,7 @@ export function testBundle(): AIPromptBundle {
     },
     contexts: {
       ctx: {
-        root: "ctx/root.md", always: ["shared/safety.md"], loadable: { more: "ctx/more.md" },
+        root: "ctx/root.md", always: ["shared/safety.md"], loadable: { more: "ctx/more.md", skill: { file: "ctx/skill.md", tools: ["skill_tool"] } },
         variants: { key: "kind", files: { a: "ctx/kind-a.md" } },
         tools: ["ask_user", "reply", "set_value", "apply_only", "load_instructions", "new_in_11"],
         limits: { maxSteps: 3, caps: { toolCallsPerStep: 2 } },

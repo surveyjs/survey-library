@@ -1,4 +1,4 @@
-import type { AIMergedContext, AIPromptBundle, AIPromptLimits, AIPromptSet, AIToolSchema } from "./prompt-types";
+import type { AILoadable, AIMergedContext, AIPromptBundle, AIPromptLimits, AIPromptSet, AIToolSchema } from "./prompt-types";
 
 const loadToolName = "load_instructions";
 
@@ -19,10 +19,12 @@ export function mergeAIPrompts(bundles: AIPromptBundle | Array<AIPromptBundle>):
       const ctx = bundle.contexts[type];
       const loadable = ctx.loadable || {};
       const variants = !!ctx.variants ? Object.keys(ctx.variants.files).map(k => ctx.variants.files[k]) : [];
-      [ctx.root].concat(ctx.always, Object.keys(loadable).map(k => loadable[k]), variants).forEach(file => {
+      const loads = Object.keys(loadable).map(k => loadableEntry(loadable[k]));
+      [ctx.root].concat(ctx.always, loads.map(l => l.file), variants).forEach(file => {
         if (typeof bundle.files[file] !== "string") throw new Error("SurveyJS AI: the context \"" + type + "\" of " + bundle.name + " misses the file " + file + ".");
       });
-      ctx.tools.forEach(name => {
+      // its own tools and the tools its skills bring
+      loads.reduce((names: Array<string>, l) => names.concat(l.tools), ctx.tools.slice()).forEach(name => {
         if (!Object.keys(tools).some(v => tools[v].some(t => t.name === name))) {
           throw new Error("SurveyJS AI: the context \"" + type + "\" of " + bundle.name + " misses the tool " + name + ".");
         }
@@ -32,6 +34,11 @@ export function mergeAIPrompts(bundles: AIPromptBundle | Array<AIPromptBundle>):
   });
   if (protocol.length === 0) throw new Error("SurveyJS AI: the prompt bundles share no protocol version.");
   return { protocol: protocol, contexts: contexts };
+}
+
+// a loadable name's file and the tools it brings (a plain file brings none)
+export function loadableEntry(entry: AILoadable): { file: string, tools: Array<string> } {
+  return typeof entry === "string" ? { file: entry, tools: [] } : { file: entry.file, tools: (entry.tools || []).slice() };
 }
 
 // a context may raise its bundle's limits (the survey assistant: more steps and calls per step)

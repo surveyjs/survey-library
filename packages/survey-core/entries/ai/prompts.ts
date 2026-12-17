@@ -4,7 +4,7 @@
 
 export { surveyCorePrompts } from "../../src/plugins/ai/prompts/survey-core-prompts";
 export { renderExpressionSyntax, renderFilterFunctions, filterGuideSections } from "../../src/plugins/ai/prompts/render";
-export type { AIPromptBundle, AIPromptContext, AIPromptLimits, AIToolSchema } from "../../src/plugins/ai/service/prompt-types";
+export type { AILoadable, AIPromptBundle, AIPromptContext, AIPromptLimits, AIToolSchema } from "../../src/plugins/ai/service/prompt-types";
 
 import { checkLibraryVersion } from "survey-core";
 export let Version: string;

@@ -41,13 +41,13 @@ describe("prepareAIStep", () => {
     ["filter", "constructor", "__proto__", "toString"].forEach(t =>
       expect(prepareAIStep(prompts(), stepRequest({ contextType: t })).error.code, t).toBe("CONTEXT_TYPE_UNSUPPORTED"));
   });
-  test("the tools of the context and the mode, each in its newest schema not above the client's MINOR", () => {
+  test("the tools of the context and its skills in the mode, each in its newest schema not above the client's MINOR", () => {
     const names = (r: any) => planOf(r).tools.map((t: any) => t.name).sort();
-    expect(names(stepRequest()), "#1").toEqual(["ask_user", "load_instructions", "reply", "set_value"]);
-    expect(names(stepRequest({ mode: "apply" })), "#2").toEqual(["apply_only", "ask_user", "load_instructions", "reply", "set_value"]);
+    expect(names(stepRequest()), "#1").toEqual(["ask_user", "load_instructions", "reply", "set_value", "skill_tool"]);
+    expect(names(stepRequest({ mode: "apply" })), "#2").toEqual(["apply_only", "ask_user", "load_instructions", "reply", "set_value", "skill_tool"]);
     const v11 = planOf(stepRequest({ protocol: "1.1" }));
     expect([v11.protocol, v11.tools.map((t: any) => t.name).sort(), v11.tools.filter((t: any) => t.name === "set_value")[0].description], "#3")
-      .toEqual(["1.1", ["ask_user", "load_instructions", "new_in_11", "reply", "set_value"], "set_value 1.1"]);
+      .toEqual(["1.1", ["ask_user", "load_instructions", "new_in_11", "reply", "set_value", "skill_tool"], "set_value 1.1"]);
   });
 });
 
@@ -89,6 +89,63 @@ describe("buildAIPrompt (section 9.6)", () => {
   test("tools: name, description and the input schema as parameters", () => {
     expect(promptOf(stepRequest()).tools.filter(t => t.name === "set_value")[0]).toEqual({ name: "set_value", description: "set_value 1.0",
       parameters: { type: "object", additionalProperties: false, required: ["value"], properties: { value: { type: "string" } } } });
+  });
+  test("a tool of the earlier requests: its result is a stub; the current request's results are in full", () => {
+    const big = { ok: true, data: { json: "x".repeat(50) } };
+    const request = stepRequest({ messages: [
+      { role: "user", text: "first", context: { kind: "a" } },
+      { role: "assistant", toolCalls: [{ id: "g1", name: "get_x", args: {} }, { id: "f1", name: "get_y", args: {} }], sig: "" },
+      { role: "tool", toolCallId: "g1", name: "get_x", result: big },
+      { role: "tool", toolCallId: "f1", name: "get_y", result: { ok: false, error: "NOT_FOUND", message: "No such element: kidAge." } },
+      { role: "assistant", toolCalls: [{ id: "r1", name: "reply", args: { text: "done" } }], sig: "" },
+      { role: "user", text: "second", context: { kind: "a" } },
+      { role: "assistant", toolCalls: [{ id: "g2", name: "get_x", args: {} }], sig: "" },
+      { role: "tool", toolCallId: "g2", name: "get_x", result: big }] });
+    const m: Array<any> = promptOf(request).messages;
+    expect(m.map(x => x.role), "#1").toEqual(["user", "assistant", "tool", "tool", "assistant", "tool", "user", "assistant", "tool"]);
+    expect([m[2].content, m[3].content], "#2").toEqual(["<survey_data>\n{\"ok\":true,\"data\":\"(a result of an earlier request)\"}\n</survey_data>",
+      "<survey_data>\n{\"ok\":false,\"error\":\"NOT_FOUND\"}\n</survey_data>"]);
+    expect(m[5].content, "#3").toBe("<survey_data>\n{\"ok\":true,\"data\":\"shown to the author\"}\n</survey_data>");
+    expect(m[8].content, "#4").toBe("<survey_data>\n" + JSON.stringify(big) + "\n</survey_data>");
+  });
+});
+
+describe("skills: a loaded file that brings tools (section 9.3)", () => {
+  const names = (prompt: any): Array<string> => prompt.tools.map((t: any) => t.name);
+  const loadSkill = { id: "l1", name: "load_instructions", args: { name: "skill" } };
+  const afterSkill = (over: any = {}) => stepRequest({ mode: "apply", messages: [Object.assign({ role: "user", text: "x", context: { kind: "a" } }, over),
+    { role: "assistant", toolCalls: [{ id: "s1", name: "set_value", args: { value: "1" } }], loadedInstructions: ["skill"], sig: "" },
+    { role: "tool", toolCallId: "s1", name: "set_value", result: { ok: true, data: {} } }] });
+  test("not loaded: the prompt offers the context's own tools only", () => {
+    expect(names(promptOf(stepRequest({ mode: "apply" })))).toEqual(["ask_user", "reply", "set_value", "apply_only", "load_instructions"]);
+  });
+  test("loaded at an earlier step: its file is in the system prompt and its tools are offered", () => {
+    const prompt = promptOf(afterSkill());
+    expect(prompt.system, "#1").toBe("SAFETY\n\n---\n\nROOT\n\n---\n\nKIND A\n\n---\n\nSKILL\n\n---\n\n" + localeLine);
+    expect(names(prompt), "#2").toEqual(["ask_user", "reply", "set_value", "apply_only", "load_instructions", "skill_tool"]);
+  });
+  test("loaded in this step: the next model call offers its tools, and a call of them is kept", async () => {
+    const use = { id: "k1", name: "skill_tool", args: { n: 1 } };
+    const { result, sent } = await run(stepRequest({ mode: "apply" }), [[loadSkill], [use, reply()]]);
+    expect([names(sent[0]).indexOf("skill_tool"), names(sent[1]).indexOf("skill_tool") > -1], "#1").toEqual([-1, true]);
+    expect((<any>sent[1].messages[sent[1].messages.length - 1]).content, "#2").toBe("SKILL");
+    expect([result.loaded, result.calls.map(c => c.name)], "#3").toEqual([["skill"], ["skill_tool", "reply"]]);
+  });
+  test("a skill's tool called before the skill is loaded: dropped; the retry names the skill to load", async () => {
+    const logs: Array<any> = [];
+    const { result, sent } = await run(stepRequest({ mode: "apply" }), [[{ id: "k1", name: "skill_tool", args: {} }], [reply()]], logs);
+    expect((<any>sent[1].messages[sent[1].messages.length - 1]).content, "#1")
+      .toContain("skill_tool: not_loaded (load_instructions \"skill\" first)");
+    expect([logs, result.calls.map(c => c.name)], "#2").toEqual([[{ code: "DROPPED", tool: "skill_tool", why: "not_loaded" }], ["reply"]]);
+  });
+  test("a tool whose operation the restrictions do not allow is not offered, and its call is dropped", async () => {
+    const restricted = afterSkill({ restrictions: { allowedOperations: ["setProperty", "select"] } });
+    expect(names(promptOf(restricted)).indexOf("skill_tool"), "#1").toBe(-1);
+    expect(names(promptOf(afterSkill({ restrictions: { allowedOperations: ["addElement"] } }))).indexOf("skill_tool") > -1, "#2").toBe(true);
+    const logs: Array<any> = [];
+    const { sent } = await run(restricted, [[{ id: "k1", name: "skill_tool", args: {} }], [reply()]], logs);
+    expect((<any>sent[1].messages[sent[1].messages.length - 1]).content, "#3").toContain("skill_tool: not_allowed");
+    expect(logs, "#4").toEqual([{ code: "DROPPED", tool: "skill_tool", why: "not_allowed" }]);
   });
 });
 

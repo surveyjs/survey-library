@@ -139,6 +139,10 @@
   overflow-y: auto;
 }
 
+.sv-time-sections .sd-selectlist__item {
+  text-align: center;
+}
+
 .sv-time-sections .sd-selectlist__item-body {
   padding-block: var(--sjs2-spacing-x100);
 }

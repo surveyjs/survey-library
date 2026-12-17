@@ -870,6 +870,33 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.inputValue).toBe("2026/11/09");
   });
 
+  test("A time column scrollbar is marked only after the user scrolls that column", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "00:00", max: "23:59", step: 1 });
+    q.togglePopup();
+    const column = document.createElement("div");
+    column.className = "sv-time-sections__column";
+    column.innerHTML = "<ul class=\"sd-selectlist\"></ul>";
+    const scroller = column.firstElementChild as HTMLElement;
+    const hours = q.timeSectionsModel.hours;
+    hours.initListContainerHtmlElement(column);
+
+    scroller.dispatchEvent(new Event("scroll"));
+    expect(scroller.classList.contains("sv-time-sections--scrolling")).toBe(false);
+
+    vi.useFakeTimers();
+    column.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+    expect(scroller.classList.contains("sv-time-sections--scrolling")).toBe(true);
+    vi.advanceTimersByTime(800);
+    expect(scroller.classList.contains("sv-time-sections--scrolling")).toBe(false);
+
+    column.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+    scroller.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersByTime(400);
+    expect(scroller.classList.contains("sv-time-sections--scrolling")).toBe(true);
+    vi.advanceTimersByTime(800);
+    expect(scroller.classList.contains("sv-time-sections--scrolling")).toBe(false);
+  });
+
   test("A click on a time column does not paint the keyboard focus ring", () => {
     const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "09:00", max: "11:00", step: 30 });
     q.togglePopup();

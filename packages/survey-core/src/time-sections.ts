@@ -33,6 +33,14 @@ interface IPendingTime {
   meridiem?: "am" | "pm";
 }
 
+interface IColumnScroll {
+  column: HTMLElement;
+  scroller: HTMLElement;
+  reveal: () => void;
+  keep: () => void;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
 const sectionIds: Array<TimeSectionId> = ["hours", "minutes", "seconds", "meridiem"];
 
 // Hours, minutes and, for a 12-hour pattern, AM/PM. Each column is a ListModel of values that exist in the slot grid.
@@ -57,6 +65,8 @@ export class TimeSectionsModel extends Base {
   private meridiemValue: ListModel;
   private itemsStamp: { [id: string]: string } = {};
   private listCss: any;
+  // The gutter stays reserved. This class only paints the thumb while the user wheels or drags the column.
+  private columnScroll = new Map<ListModel, IColumnScroll>();
 
   constructor(onSelect: (value: string) => void) {
     super();
@@ -176,7 +186,12 @@ export class TimeSectionsModel extends Base {
     });
   }
   public dispose(): void {
-    sectionIds.forEach(id => this.listFor(id)?.dispose());
+    sectionIds.forEach(id => {
+      const list = this.listFor(id);
+      if (!list) return;
+      this.releaseColumnScroll(list);
+      list.dispose();
+    });
     super.dispose();
   }
   private createList(sectionId: TimeSectionId): ListModel {
@@ -184,12 +199,53 @@ export class TimeSectionsModel extends Base {
       this.keyboardFocus = false;
       this.select(sectionId, item.id);
     }, true);
+    this.watchColumnScroll(list);
     const isItemFocused = list.isItemFocused.bind(list);
     list.isItemFocused = (item) => this.keyboardFocus && isItemFocused(item);
     list.setSearchEnabled(false);
     list.listAriaLabel = sectionId;
     if (!!this.listCss) list.cssClasses = this.listCss;
     return list;
+  }
+  private watchColumnScroll(list: ListModel): void {
+    const init = list.initListContainerHtmlElement.bind(list);
+    list.initListContainerHtmlElement = (element: HTMLElement) => {
+      this.releaseColumnScroll(list);
+      init(element);
+      if (!element) return;
+      const column = (element.closest("." + this.columnCss) as HTMLElement) || element;
+      const scroller = (column.querySelector("." + list.cssClasses.itemsContainer) as HTMLElement) || column;
+      const reveal = () => this.revealColumnScroll(list);
+      // scrollIntoView moves the list too. The thumb stays hidden until a wheel or a touch.
+      const keep = () => {
+        if (!scroller.classList.contains("sv-time-sections--scrolling")) return;
+        this.revealColumnScroll(list);
+      };
+      column.addEventListener("wheel", reveal, { passive: true });
+      column.addEventListener("touchmove", reveal, { passive: true });
+      scroller.addEventListener("scroll", keep);
+      this.columnScroll.set(list, { column: column, scroller: scroller, reveal: reveal, keep: keep });
+    };
+  }
+  private revealColumnScroll(list: ListModel): void {
+    const state = this.columnScroll.get(list);
+    if (!state) return;
+    state.scroller.classList.add("sv-time-sections--scrolling");
+    if (state.timer) clearTimeout(state.timer);
+    state.timer = setTimeout(() => {
+      state.scroller.classList.remove("sv-time-sections--scrolling");
+      state.timer = undefined;
+    }, 800);
+  }
+  private releaseColumnScroll(list: ListModel): void {
+    const state = this.columnScroll.get(list);
+    if (!state) return;
+    state.column.removeEventListener("wheel", state.reveal);
+    state.column.removeEventListener("touchmove", state.reveal);
+    state.scroller.removeEventListener("scroll", state.keep);
+    if (state.timer) clearTimeout(state.timer);
+    state.scroller.classList.remove("sv-time-sections--scrolling");
+    this.columnScroll.delete(list);
   }
   private listFor(sectionId: TimeSectionId): ListModel {
     if (sectionId === "hours") return this.hoursValue;

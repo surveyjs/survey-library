@@ -139,6 +139,31 @@
   overflow-y: auto;
 }
 
+// The thin gutter is always there. The thumb is painted only while the hovered column is being scrolled.
+.sv-time-sections .sd-selectlist {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.sv-time-sections__column:hover .sd-selectlist.sv-time-sections--scrolling {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sjs2-color-utility-scrollbar) transparent;
+}
+
+.sv-popup__scrolling-content .sv-time-sections .sd-selectlist::-webkit-scrollbar {
+  width: 6px;
+  background-color: transparent;
+}
+
+.sv-popup__scrolling-content .sv-time-sections .sd-selectlist::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+
+.sv-popup__scrolling-content .sv-time-sections__column:hover .sd-selectlist.sv-time-sections--scrolling::-webkit-scrollbar-thumb {
+  background-color: var(--sjs2-color-utility-scrollbar);
+}
+
 .sv-time-sections .sd-selectlist__item {
   text-align: center;
 }

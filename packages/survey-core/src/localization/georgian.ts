@@ -59,6 +59,8 @@ export var georgianSurveyStrings = {
   completeText: "დასრულება",
   // [Auto-translated] "Preview"
   previewText: "გადახედვა",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "წინასწარი ნახვა",
   // [Auto-translated] "Edit"
   editText: "რედაქტირება",
   // [Auto-translated] "Start"

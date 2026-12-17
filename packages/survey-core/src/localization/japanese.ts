@@ -59,6 +59,8 @@ export var japaneseSurveyStrings = {
   completeText: "完了",
   // "Preview"
   previewText: "プレビュー",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "プレビュー",
   // "Edit"
   editText: "編集",
   // "Start"

@@ -59,6 +59,8 @@ export var norwegianSurveyStrings = {
   completeText: "Fullfør",
   // "Preview"
   previewText: "Forhåndsvisning",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Forhåndsvisning",
   // "Edit"
   editText: "Redigere",
   // [Auto-translated] "Start"

@@ -59,6 +59,8 @@ export var basqueSurveyStrings = {
   completeText: "Bukatu",
   // "Preview"
   previewText: "Aurrebista",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Aurrebista",
   // "Edit"
   editText: "Editatu",
   // "Start"

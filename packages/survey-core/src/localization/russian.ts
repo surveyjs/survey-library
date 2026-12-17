@@ -59,6 +59,8 @@ export var russianSurveyStrings = {
   completeText: "Готово",
   // "Preview"
   previewText: "Предварительный просмотр",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Предварительный просмотр",
   // "Edit"
   editText: "Редактирование",
   // "Start"

@@ -7,7 +7,7 @@ role="tablist" [attr.aria-label]="model.progressBarAriaLabel"
       [class]="survey.css.progressButtonsListContainer" role="presentation">
       <ul [class]="survey.css.progressButtonsList" role="presentation">
         <li
-          *ngFor="let page of model.visiblePages; index as index"
+          *ngFor="let page of model.items; index as index"
           [class]="model.getListElementCss(index)"
           [attr.data-page-number]="model.getItemNumber(page)"
           role="presentation">

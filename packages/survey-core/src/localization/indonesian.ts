@@ -59,6 +59,8 @@ export var indonesianStrings = {
   completeText: "Selesai",
   // "Preview"
   previewText: "Pratinjau",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Pratinjau",
   // "Edit"
   editText: "Sunting",
   // "Start"

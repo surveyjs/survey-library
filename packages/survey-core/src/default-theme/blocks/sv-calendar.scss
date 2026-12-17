@@ -139,25 +139,8 @@
   overflow-y: auto;
 }
 
-.sv-time-sections__item {
-  padding: var(--sjs2-spacing-x100) var(--sjs2-spacing-x200);
-  border-radius: var(--sjs2-radius-component-drop-item);
-  text-align: center;
-  cursor: pointer;
-  color: $font-questiontitle-color;
-  @include sjs2--typography--default;
-}
-
-.sv-time-sections__item:hover,
-.sv-time-sections__item--focused:not(.sv-time-sections__item--selected) {
-  background-color: $background-dark;
-}
-
-.sv-time-sections__item--selected,
-.sv-time-sections__item--selected:hover {
-  background-color: $primary;
-  color: $primary-foreground;
-  @include sjs2--typography--default-strong;
+.sv-time-sections .sd-selectlist__item-body {
+  padding-block: var(--sjs2-spacing-x100);
 }
 
 .sv-datetimepicker-popup.sv-popup--sheet .sv-calendar {

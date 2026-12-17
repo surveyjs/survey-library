@@ -5,6 +5,7 @@ import { RendererFactory } from "./rendererFactory";
 import { Serializer } from "./jsonobject";
 import { matrixDropdownColumnTypes } from "./question_matrixdropdowncolumn";
 import { richTextCss } from "./rich-text/defaultCss";
+import { keyboardHint, IKeyboardHintData } from "./keyboard-hints";
 
 export type RichTextToolbarVisibility = "always" | "onFocus" | "onTextSelection" | "never";
 
@@ -19,6 +20,15 @@ export class QuestionRichTextModel extends QuestionCommentModel {
 
   public getType(): string {
     return "richtext";
+  }
+  // The editor treats Ctrl and Cmd the same. The chip shows Ctrl, like the other hint keys.
+  protected getKeyboardHintsCore(): IKeyboardHintData[] {
+    const hints = [
+      keyboardHint(this, "keyboardHintBoldText", ["ctrlB"]),
+      keyboardHint(this, "keyboardHintItalicText", ["ctrlI"]),
+      keyboardHint(this, "keyboardHintUnderlineText", ["ctrlU"])
+    ];
+    return hints.concat(super.getKeyboardHintsCore());
   }
   // Comment theme classes (form box, input, grip). Rich-text names are added in updateCssClasses.
   protected getCssType(): string {

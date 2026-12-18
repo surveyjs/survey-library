@@ -18,8 +18,12 @@ export class InputElementAdapter {
     return !!this.owner && this.inputMaskInstance.canShowMaskHint(this.owner.inputTextAlignment);
   }
   // The parts of a masked text the element displays: the filled part, and the hint the owner renders.
+  // An author's placeholder stays until a slot is filled. The empty mask is not a hint over it.
   public getDisplayedTextParts(text: string): IMaskedTextParts {
-    return typeof text === "string" && this.isHintShown ? this.inputMaskInstance.getMaskedTextParts(text) : { text: text, hint: "" };
+    if (typeof text !== "string" || !this.isHintShown) return { text: text, hint: "" };
+    const parts = this.inputMaskInstance.getMaskedTextParts(text);
+    if (!!this.inputElement?.placeholder && !parts.text) return { text: "", hint: "" };
+    return parts;
   }
   private notifyTextParts(parts: IMaskedTextParts | undefined): void {
     // a mask without a hint would rerender the owner on every keystroke for nothing

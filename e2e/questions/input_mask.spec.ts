@@ -284,7 +284,7 @@ frameworks.forEach((framework) => {
       await input.click();
       await expect(input).toBeFocused();
       await expect(input).toHaveValue("");
-      await expect(hint).toHaveText("__-__");
+      await expect(hint).toHaveCount(0);
 
       await input.blur();
       await expect(input).toHaveValue("");
@@ -292,8 +292,12 @@ frameworks.forEach((framework) => {
 
       await input.click();
       await expect(input).toBeFocused();
-      await page.keyboard.type("1234");
+      await page.keyboard.type("1");
+      await expect(input).toHaveValue("1");
+      await expect(hint.locator("span").last()).toHaveText("_-__");
+      await page.keyboard.type("234");
       await expect(input).toHaveValue("12-34");
+      await expect(hint).toHaveCount(0);
 
       await input.blur();
       await expect(input).toHaveValue("12-34");

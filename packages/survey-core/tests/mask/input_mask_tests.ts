@@ -576,7 +576,15 @@ describe("Input mask", () => {
 
     testInput.dispatchEvent(new Event("focus"));
     expect(testInput.value, "the empty mask has no filled part").toBe("");
-    expect(owner.hint, "the mask is shown as the hint on focus").toBe("___-__-__");
+    expect(owner.hint, "the placeholder stays until a slot is filled").toBe("");
+
+    adapter.beforeInputHandler({ data: "1", inputType: "insertText", target: testInput, preventDefault: (): void => {} });
+    expect(testInput.value, "the entered digit").toBe("1");
+    expect(owner.hint, "the hint follows the first digit").toBe("__-__-__");
+
+    adapter.beforeInputHandler({ data: null, inputType: "deleteContentBackward", target: testInput, preventDefault: (): void => {} });
+    expect(testInput.value, "the input is empty again").toBe("");
+    expect(owner.hint, "the placeholder returns when the entry is cleared").toBe("");
 
     testInput.dispatchEvent(new Event("blur"));
     expect(testInput.value, "the placeholder is shown again").toBe("");

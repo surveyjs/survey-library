@@ -955,7 +955,7 @@ describe("Question text: Input mask", () => {
 
     testInput.dispatchEvent(new Event("focus"));
     expect(testInput.value, "the empty mask has no filled part").toBe("");
-    expect(q.maskTextParts.hint, "the german empty mask is shown as the hint on focus").toBe("TT.MM.JJJJ");
+    expect(q.maskTextParts.hint, "the placeholder stays until a part is filled").toBe("");
 
     testInput.setSelectionRange(0, 0);
     testInput.dispatchEvent(new Event("click"));
@@ -964,6 +964,10 @@ describe("Question text: Input mask", () => {
     testInput.dispatchEvent(new Event("blur"));
     expect(testInput.value, "the placeholder is shown again on blur").toBe("");
     expect(q.maskTextParts.hint, "the hint is hidden with the mask").toBe("");
+
+    testInput.dispatchEvent(new Event("focus"));
+    q["maskInputAdapter"].beforeInputHandler({ data: "1", inputType: "insertText", target: testInput, preventDefault: (): void => {} });
+    expect(q.maskTextParts.hint, "the hint follows the first digit").not.toBe("");
 
     testInput.remove();
   });

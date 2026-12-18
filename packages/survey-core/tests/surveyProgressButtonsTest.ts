@@ -618,4 +618,28 @@ describe("ProgressButtons", () => {
     expect(progress.items.map(page => page.name), "items after pages are hidden").toEqual(["page1", "page5"]);
     expect(navigationPages, "calculated again after the change").toHaveBeenCalledTimes(2);
   });
+  test("ProgressButtons marks inline steps without a navigation description", () => {
+    const survey = new SurveyModel({
+      showProgressBar: true,
+      progressBarType: "pages",
+      progressBarShowNavigationText: true,
+      progressBarNavigationTextLocation: "inline",
+      pages: [
+        { name: "page1", navigationTitle: "Step 1", elements: [{ type: "text", name: "q1" }] },
+        { name: "page2", navigationTitle: "Step 2", navigationDescription: "Details", elements: [{ type: "text", name: "q2" }] }
+      ]
+    });
+    const progress = new ProgressButtons(survey);
+    const noDescription = survey.css.progressButtonsListElementNoDescription;
+    expect(noDescription, "the css class is defined").toBe("sd-progress-buttons__list-element--no-description");
+    expect(progress.getListElementCss(0), "inline step without a description").toContain(noDescription);
+    expect(progress.getListElementCss(1), "inline step with a description").not.toContain(noDescription);
+
+    survey.progressBarNavigationTextLocation = "top";
+    expect(progress.getListElementCss(0), "not inline: no class").not.toContain(noDescription);
+
+    survey.progressBarNavigationTextLocation = "inline";
+    survey.progressBarShowNavigationText = false;
+    expect(progress.getListElementCss(0), "navigation text is hidden: no class").not.toContain(noDescription);
+  });
 });

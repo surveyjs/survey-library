@@ -177,6 +177,8 @@ export var defaultCss = {
     "sd-progress-buttons__list-element--current",
   progressButtonsListElementNonClickable:
     "sd-progress-buttons__list-element--nonclickable",
+  progressButtonsListElementNoDescription:
+    "sd-progress-buttons__list-element--no-description",
   progressButtonsPageTitle: "sd-progress-buttons__page-title",
   progressButtonsPageDescription: "sd-progress-buttons__page-description",
   progressTextInBar: "sd-hidden",

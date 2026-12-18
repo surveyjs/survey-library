@@ -161,6 +161,8 @@ export var englishStrings = {
   questionTitlePatternText: "Question Title",
   modalCancelButtonText: "Cancel",
   modalApplyButtonText: "Apply",
+  todayButtonText: "Today",
+  nowButtonText: "Now",
   popupCloseButtonText: "Close",
   filterStringPlaceholder: "Type to search...",
   emptyMessage: "No data to display",

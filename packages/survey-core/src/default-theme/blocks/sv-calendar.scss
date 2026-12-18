@@ -325,8 +325,12 @@
   }
 
   .sv-popup__body-footer .sd-action-bar {
-    width: auto;
-    margin-inline-start: auto;
+    width: 100%;
+  }
+
+  // Today / Now stays on the start edge. Apply stays on the end edge.
+  .sv-datetimepicker-footer-shortcut {
+    margin-inline-end: auto;
   }
 }
 

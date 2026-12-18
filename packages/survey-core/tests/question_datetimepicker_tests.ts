@@ -645,6 +645,78 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.popupModel.isVisible).toBe(false);
   });
 
+  test("Today selects the current day and leaves the value until Apply", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 17));
+    const q = createQuestion();
+    q.value = "2026-11-09";
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    const today = actions.filter(action => action.id === "sv-datetimepicker-today")[0];
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply"]);
+    expect(today.title).toBe("Today");
+    expect(today.css).toBe("sv-datetimepicker-footer-shortcut");
+    q.calendar.zoom = "month";
+    today.action();
+    expect(q.calendar.zoom).toBe("day");
+    expect(q.calendar.value.getTime()).toBe(d(2026, 11, 18).getTime());
+    expect(q.calendar.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+    expect(q.value).toBe("2026-11-09");
+    expect(q.popupModel.isVisible).toBe(true);
+    actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    expect(q.value).toBe("2026-11-18");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("Today does not select a day outside min and max", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18));
+    const q = createQuestion({ min: "2026-11-01", max: "2026-11-10" });
+    q.value = "2026-11-09";
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    actions.filter(action => action.id === "sv-datetimepicker-today")[0].action();
+    expect(q.calendar.value.getTime()).toBe(d(2026, 11, 9).getTime());
+    expect(q.value).toBe("2026-11-09");
+  });
+
+  test("Now selects the nearest time slot and leaves the value until Apply", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 17));
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "09:00", max: "12:00", step: 15 });
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    const now = actions.filter(action => action.id === "sv-datetimepicker-now")[0];
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-now", "sv-datetimepicker-apply"]);
+    expect(now.title).toBe("Now");
+    expect(now.css).toBe("sv-datetimepicker-footer-shortcut");
+    now.action();
+    expect(q.value).toBeFalsy();
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.timeSectionsModel.hours.selectedItem.id).toBe("10");
+    expect(q.timeSectionsModel.minutes.selectedItem.id).toBe("15");
+    actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    expect(q.value).toBe("10:15");
+  });
+
+  test("Now on a date and time sets today and the current slot", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 17));
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 15 });
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    const now = actions.filter(action => action.id === "sv-datetimepicker-now")[0];
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-now", "sv-datetimepicker-apply"]);
+    expect(now.title).toBe("Now");
+    now.action();
+    expect(q.isEmpty()).toBe(true);
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.calendar.value.getTime()).toBe(d(2026, 11, 18).getTime());
+    expect(q.timeListModel.selectedItem.id).toBe("10:15");
+    actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    expect(q.value).toBe("2026-11-18T10:15");
+  });
+
   test("Opening the popup resets the calendar view", () => {
     const q = createQuestion();
     q.value = "2026-11-09";
@@ -907,6 +979,18 @@ describe("QuestionDateTimePickerModel", () => {
     expect(hours.getItemClass(hour)).not.toContain(hours.cssClasses.itemFocused);
     q.onKeyDown(keyEvent("ArrowDown", 40));
     expect(hours.getItemClass(hours.focusedItem)).toContain(hours.cssClasses.itemFocused);
+  });
+
+  test("Selecting a time section scrolls that column to the selected item", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "00:00", max: "23:30", step: 30 });
+    q.togglePopup();
+    const minutes = q.timeSectionsModel.minutes;
+    const scrollMinutes = vi.spyOn(minutes, "scrollToSelectedItem");
+    const scrollFocused = vi.spyOn(minutes, "scrollToFocusedItem");
+    q.timeSectionsModel.select("minutes", "30");
+    expect(minutes.selectedItem.id).toBe("30");
+    expect(scrollMinutes).toHaveBeenCalled();
+    expect(scrollFocused).not.toHaveBeenCalled();
   });
 
   test("Selecting a time section keeps the column item objects", () => {
@@ -1527,24 +1611,24 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.popupModel.isVisible).toBe(false);
   });
 
-  test("The mobile footer has Apply, and Clear only for a range", () => {
+  test("The mobile footer has Today and Apply, and Clear only for a range", () => {
     const q = createQuestion();
     const actions = mobileFooterActions(q);
     q.isMobile = true;
     q.popupModel.show();
-    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply"]);
     q.isMobile = false;
     expect(q.popupModel.showFooter).toBe(true);
-    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply"]);
 
     const range = createQuestion({ range: true });
     const rangeActions = mobileFooterActions(range);
     range.isMobile = true;
     range.popupModel.show();
-    expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply", "sv-datetimepicker-reset"]);
+    expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply", "sv-datetimepicker-reset"]);
     range.isMobile = false;
     expect(range.popupModel.showFooter).toBe(true);
-    expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+    expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply"]);
   });
 
   test("An open time popup closes when another popup opens", () => {
@@ -1572,7 +1656,7 @@ describe("QuestionDateTimePickerModel range", () => {
     list.isMobile = true;
     list.popupModel.show();
     expect(list.popupModel.showFooter).toBe(true);
-    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-now", "sv-datetimepicker-apply"]);
     list.selectTime("09:30");
     expect(list.value).toBeFalsy();
     actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
@@ -1591,7 +1675,7 @@ describe("QuestionDateTimePickerModel range", () => {
     columns.isMobile = true;
     columns.popupModel.show();
     expect(columns.popupModel.showFooter).toBe(true);
-    expect(columnActions.map(action => action.id)).toEqual(["sv-datetimepicker-apply"]);
+    expect(columnActions.map(action => action.id)).toEqual(["sv-datetimepicker-now", "sv-datetimepicker-apply"]);
     columns.selectTime("09:30");
     expect(columns.value).toBeFalsy();
     columnActions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();

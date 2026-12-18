@@ -1,4 +1,4 @@
-import { HashTable, Helpers } from "./helpers";
+import { createDate, HashTable, Helpers } from "./helpers";
 import { Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { LocalizableString } from "./localizablestring";
@@ -13,7 +13,7 @@ import { Action, IAction } from "./actions/action";
 import { ActionContainer } from "./actions/container";
 import { CalendarModel } from "./calendar/calendar";
 import { CalendarViewModel } from "./calendar/calendar-view-model";
-import { getFirstDayOfWeek, parseISODate } from "./calendar/date-utils";
+import { getFirstDayOfWeek, getToday, parseISODate } from "./calendar/date-utils";
 import { getLocaleDataValue } from "./locale-data";
 import { ListModel } from "./list";
 import { TimeListModel } from "./time-list";
@@ -403,7 +403,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private getPopupFooterActions(): Array<IAction> {
     if (this.isTimeListDropdown) return [];
-    const actions: Array<IAction> = [{
+    const actions: Array<IAction> = [this.getPopupShortcutAction(), {
       id: "sv-datetimepicker-apply",
       title: this.getLocalizationFormatString("modalApplyButtonText"),
       appearance: { style: "brand", mode: "primary", size: this.isMobile ? "large" : "small" },
@@ -418,6 +418,54 @@ export class QuestionDateTimePickerModel extends Question {
       });
     }
     return actions;
+  }
+  // Today for a date, Now for a time or a date-time. The shortcut only fills the popup; Apply writes the value.
+  private getPopupShortcutAction(): IAction {
+    const isNow = this.isTime || this.isDateTime;
+    return {
+      id: isNow ? "sv-datetimepicker-now" : "sv-datetimepicker-today",
+      title: this.getLocalizationFormatString(isNow ? "nowButtonText" : "todayButtonText"),
+      css: "sv-datetimepicker-footer-shortcut",
+      appearance: { style: "brand", mode: "secondary", size: this.isMobile ? "large" : "small" },
+      action: () => isNow ? this.selectNow() : this.selectToday()
+    };
+  }
+  private selectToday(): void {
+    const today = getToday();
+    if (this.calendar.isPeriodDisabled(today, today)) return;
+    if (this.calendar.zoom !== "day")this.calendar.zoom = "day";
+    this.calendar.selectDate(today);
+  }
+  private selectNow(): void {
+    if (!this.isTime)this.selectToday();
+    const slot = this.nearestNowSlot();
+    if (!!slot)this.selectTime(slot);
+  }
+  // The closest slot on the clock grid. An equal distance keeps the earlier slot.
+  private nearestNowSlot(): string {
+    const clock = this.clockOptions();
+    const now = createDate("datetime-now");
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    let items = createTimeItems(clock.min, clock.max, clock.step, clock.hasSeconds, value => value);
+    const after = parseTimeMinutes(this.laterTimeBound());
+    if (after !== undefined) {
+      items = items.filter(item => {
+        const minutes = parseTimeMinutes(item.value);
+        return minutes !== undefined && minutes > after;
+      });
+    }
+    let best: string = undefined;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    items.forEach(item => {
+      const minutes = parseTimeMinutes(item.value);
+      if (minutes === undefined) return;
+      const distance = Math.abs(minutes - nowMinutes);
+      if (distance < bestDistance) {
+        best = item.value;
+        bestDistance = distance;
+      }
+    });
+    return best;
   }
   private applyPopupSelection(): void {
     if (this.isDateTime) {

@@ -176,8 +176,9 @@ export class TimeSectionsModel extends Base {
     list.scrollToFocusedItem();
   }
   public scrollToSelected(): void {
+    // A click keeps a focused item but does not paint the focus class, so the focused scroll finds nothing.
     const focused = this.focusedList;
-    if (!!focused?.focusedItem) {
+    if (this.keyboardFocus && !!focused?.focusedItem) {
       focused.scrollToFocusedItem();
       return;
     }

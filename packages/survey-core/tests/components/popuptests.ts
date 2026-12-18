@@ -567,6 +567,28 @@ describe("Popup", () => {
     container.remove();
     viewModel.dispose();
   });
+  test("Escape in a popup drawn inside another popup closes the inner one only", () => {
+    const outer = new PopupModel("survey", {});
+    const inner = new PopupModel("survey", {});
+    const outerView = new PopupDropdownViewModel(outer);
+    const innerView = new PopupDropdownViewModel(inner);
+    const outerEl = document.createElement("div");
+    const innerEl = document.createElement("div");
+    const input = document.createElement("input");
+    innerEl.appendChild(input);
+    outerEl.appendChild(innerEl);
+    document.body.appendChild(outerEl);
+    outer.isVisible = true;
+    inner.isVisible = true;
+    innerEl.addEventListener("keydown", (event) => innerView.onKeyDown(event));
+    outerEl.addEventListener("keydown", (event) => outerView.onKeyDown(event));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(inner.isVisible, "the inner popup closes").toBe(false);
+    expect(outer.isVisible, "the outer popup stays").toBe(true);
+    outerEl.remove();
+    innerView.dispose();
+    outerView.dispose();
+  });
   test("Escape on a dropdown editor in a modal whose list is shown closes the list only: the editor keeps the focus", () => {
     const model: PopupModel = new PopupModel("survey", {});
     model.isModal = true;

@@ -120,6 +120,7 @@ export {
 export {
   ILocalizableOwner,
   ILocalizableString,
+  ILocalizableStringChange,
   LocalizableString,
   LocalizableStrings
 } from "../../src/localizablestring";

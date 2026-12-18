@@ -1,7 +1,7 @@
 import { SurveyModel } from "../src/survey";
 import { ProgressButtons } from "../src/progress-buttons";
 
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
 describe("ProgressButtons", () => {
   test("ProgressButtons list elements", () => {
     const json: any = {
@@ -582,5 +582,64 @@ describe("ProgressButtons", () => {
     expect(panel2.getProgressInfo().requiredAnsweredQuestionCount, "nothing answered").toBe(0);
     survey.setValue("q3", "z");
     expect(panel2.getProgressInfo().requiredAnsweredQuestionCount, "one inner question answered").toBe(1);
+  });
+  const pagesShownByAnswerJson = {
+    showQuestionNumbers: "on",
+    pages: [
+      { name: "page1", elements: [{ type: "radiogroup", name: "q1", choices: ["a", "b"] }] },
+      { name: "page2", visibleIf: "{q1} = 'a'", elements: [{ type: "text", name: "q2" }] },
+      { name: "page3", visibleIf: "{q1} = 'a'", elements: [{ type: "text", name: "q3" }] },
+      { name: "page4", visibleIf: "{q1} = 'a'", elements: [{ type: "text", name: "q4" }] },
+      { name: "page5", elements: [{ type: "text", name: "q5" }] }
+    ]
+  };
+  test("The progress bar model keeps visible indexes updated once per condition run when pages change visibility", () => {
+    const survey = new SurveyModel(pagesShownByAnswerJson);
+    const progress: ProgressButtons = survey.progressBar;
+    expect(progress.items.map(page => page.name), "pages before the answer").toEqual(["page1", "page5"]);
+    expect(survey.onPageVisibleChanged.isEmpty, "the progress bar does not handle onPageVisibleChanged").toBe(true);
+    const q5 = survey.getQuestionByName("q5");
+    const setVisibleIndex = vi.spyOn(q5, "setVisibleIndex");
+    survey.setValue("q1", "a");
+    expect(setVisibleIndex, "one visible index update for three pages shown").toHaveBeenCalledTimes(1);
+    expect(q5.visibleIndex, "q5 index after the shown pages").toBe(4);
+    expect(progress.items.map(page => page.name), "pages after the answer").toEqual(["page1", "page2", "page3", "page4", "page5"]);
+  });
+  test("Progress bar items are calculated when read, not on every page visibility change", () => {
+    const survey = new SurveyModel(pagesShownByAnswerJson);
+    const progress: ProgressButtons = survey.progressBar;
+    const navigationPages = vi.spyOn(survey, "navigationPages", "get");
+    survey.setValue("q1", "a");
+    expect(navigationPages, "three pages are shown, the items are not read").toHaveBeenCalledTimes(0);
+    expect(progress.items.map(page => page.name), "items after pages are shown").toEqual(["page1", "page2", "page3", "page4", "page5"]);
+    expect(progress.items.map(page => page.name), "items read again").toEqual(["page1", "page2", "page3", "page4", "page5"]);
+    expect(navigationPages, "one calculation for two reads").toHaveBeenCalledTimes(1);
+    survey.setValue("q1", "b");
+    expect(progress.items.map(page => page.name), "items after pages are hidden").toEqual(["page1", "page5"]);
+    expect(navigationPages, "calculated again after the change").toHaveBeenCalledTimes(2);
+  });
+  test("ProgressButtons marks inline steps without a navigation description", () => {
+    const survey = new SurveyModel({
+      showProgressBar: true,
+      progressBarType: "pages",
+      progressBarShowNavigationText: true,
+      progressBarNavigationTextLocation: "inline",
+      pages: [
+        { name: "page1", navigationTitle: "Step 1", elements: [{ type: "text", name: "q1" }] },
+        { name: "page2", navigationTitle: "Step 2", navigationDescription: "Details", elements: [{ type: "text", name: "q2" }] }
+      ]
+    });
+    const progress = new ProgressButtons(survey);
+    const noDescription = survey.css.progressButtonsListElementNoDescription;
+    expect(noDescription, "the css class is defined").toBe("sd-progress-buttons__list-element--no-description");
+    expect(progress.getListElementCss(0), "inline step without a description").toContain(noDescription);
+    expect(progress.getListElementCss(1), "inline step with a description").not.toContain(noDescription);
+
+    survey.progressBarNavigationTextLocation = "top";
+    expect(progress.getListElementCss(0), "not inline: no class").not.toContain(noDescription);
+
+    survey.progressBarNavigationTextLocation = "inline";
+    survey.progressBarShowNavigationText = false;
+    expect(progress.getListElementCss(0), "navigation text is hidden: no class").not.toContain(noDescription);
   });
 });

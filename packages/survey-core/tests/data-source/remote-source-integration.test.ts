@@ -3734,7 +3734,7 @@ describe("Remote data source: survey clean-ups and outside assignments leave the
     expectUntouched(survey, question, source, before);
   });
   test("matrix: completing with rowsVisibleIf hiding a row and a hidden column sends nothing", async () => {
-    const json = { rowsVisibleIf: "{row.col1} != 'v1'", columns: [{ name: "col1" }, { name: "col2" }, { name: "hidden1", visibleIf: "false" }] };
+    const json = { rowsVisibleIf: "{row.col1} != 'v1'", cellType: "text", columns: [{ name: "col1" }, { name: "col2" }, { name: "hidden1", visibleIf: "false" }] };
     const { survey, question, source } = await createOwned("matrix", ownedRecords(5), json);
     const before = takeState(question);
     expect(survey.tryComplete(), "#1").toBe(true);

@@ -1,4 +1,4 @@
-import { ILocalizableOwner, LocalizableString } from "./localizablestring";
+import { ILocalizableOwner, ILocalizableStringChange, LocalizableString } from "./localizablestring";
 import { Helpers, HashTable } from "./helpers";
 import {
   CustomPropertiesCollection,
@@ -1195,12 +1195,14 @@ export class Base implements IObjectValueContext {
     this.setPropertyValueCore(this.propertyHash, name, null);
     delete this.propertyHash[name];
   }
+  // locChange: set when a localizable string changed - the locale that changed and its texts
   public onPropertyValueChangedCallback(
     name: string,
     oldValue: any,
     newValue: any,
     sender: Base,
-    arrayChanges: ArrayChanges
+    arrayChanges: ArrayChanges,
+    locChange?: ILocalizableStringChange
   ) { }
   public itemValuePropertyChanged(
     item: ItemValue,
@@ -1227,23 +1229,27 @@ export class Base implements IObjectValueContext {
     }
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges): void { }
-  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base): void {
+  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base, locChange?: ILocalizableStringChange): void {
     if (this.isLoadingFromJson) return;
     this.updateBindings(name, newValue);
     this.onPropertyValueChanged(name, oldValue, newValue, arrayChanges);
-    this.onPropertyChanged.fire(this, {
+    const options: any = {
       name: name,
       oldValue: oldValue,
       newValue: newValue,
       arrayChanges: arrayChanges,
       target: target
-    });
+    };
+    // An owner that re-fires a change of its inner element (a column's template question) passes locChange on
+    if (!!locChange) options.locChange = locChange;
+    this.onPropertyChanged.fire(this, options);
     this.doPropertyValueChangedCallback(
       name,
       oldValue,
       newValue,
       arrayChanges,
-      this
+      this,
+      locChange
     );
     this.checkConditionPropertyChanged(name);
     const handlers = this.propChangeHandlers?.get(name);
@@ -1263,11 +1269,12 @@ export class Base implements IObjectValueContext {
     oldValue: any,
     newValue: any,
     arrayChanges?: ArrayChanges,
-    target?: Base
+    target?: Base,
+    locChange?: ILocalizableStringChange
   ) {
     const fireCallback = (obj: Base): void => {
       if (!!obj && !!obj.onPropertyValueChangedCallback) {
-        obj.onPropertyValueChangedCallback(name, oldValue, newValue, target, arrayChanges);
+        obj.onPropertyValueChangedCallback(name, oldValue, newValue, target, arrayChanges, locChange);
       }
     };
     if (this.isInternal) {
@@ -1684,8 +1691,8 @@ export class Base implements IObjectValueContext {
   protected createLocalizableStringCore(owner: ILocalizableOwner, name: string, supportsMarkdown: boolean, locName?: string): LocalizableString {
     const locStr = new LocalizableString(owner, supportsMarkdown, name, locName);
     if (!!name) {
-      locStr.onStrChanged = (oldValue: string, newValue: string) => {
-        this.propertyValueChanged(name, oldValue, newValue);
+      locStr.onStrChanged = (oldValue: string, newValue: string, locChange?: ILocalizableStringChange) => {
+        this.propertyValueChanged(name, oldValue, newValue, undefined, undefined, locChange);
       };
       // The text, or a value it shows, has changed: a component that read the string (getLocStringText) renders it
       // again. The string keeps its value outside the property hash, so setPropertyValueCore does not notify the UI.
@@ -1706,6 +1713,14 @@ export class Base implements IObjectValueContext {
   public getLocalizableString(name: string): LocalizableString {
     const ls = this.localizableStrings;
     return !!ls ? ls[name] : null;
+  }
+  // The string of a property this object takes from its original object (getOriginalByProperty):
+  // a matrix column's title is its template question's string
+  protected getOriginalLocalizableString(name: string): LocalizableString {
+    const obj = this.getOriginalObj();
+    if (!obj || obj === this) return null;
+    const orgObj = this.getOriginalByProperty(name);
+    return !!orgObj && orgObj !== this ? orgObj.getLocalizableString(name) : null;
   }
   protected getOrCreateLocStr(name: string, supportsMarkdown: boolean = false, defaultStr: boolean | string = false, onCreate?: (newLocStr: LocalizableString) => void): LocalizableString {
     let locStr = this.getLocalizableString(name);

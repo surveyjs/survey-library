@@ -11,8 +11,8 @@ import {
 } from "../src/data-source/data-source-interfaces";
 import { ConsoleWarnings } from "../src/console-warnings";
 
-/* A row (or a dynamic panel) gives its whole record through getRecord(), on any page: row.value holds
-   only the fields with a cell, and getRowValue takes a created position that no public member maps a
+/* A row (or a dynamic panel) gives its whole record through getRecord(), on any page: row.value is the
+   same stored record, and getRowValue takes a created position that no public member maps a
    row to (prompt 05). Seven records { a: "r<i>", id: 100 + i, flag }, three per page: page 2 (index 1)
    shows r3-r5, page 3 (index 2) the short page r6. Only "a" has a column or a question. */
 
@@ -79,12 +79,12 @@ const ids = (recs: Array<any>): Array<any> => recs.map(r => !!r ? r.id : r);
 
 describe("getRecord: the row's own record on any page", () => {
   storages.forEach((storage: Storage) => {
-    test(`matrixdynamic, ${storage}: pages 2 and 3 give their own records, with the fields that have no column`, async () => {
+    test(`matrixdynamic, ${storage}: pages 2 and 3 give their own records, with the fields that have no column, row.value too`, async () => {
       const q = createMatrix();
       await load(q, storage);
       await goTo(q, 1);
       expect(rowRecords(q), "#1: page 2, every field").toEqual(records().slice(3, 6));
-      expect(q.visibleRows[0].value, "#2: row.value keeps only the column").toEqual({ a: "r3" });
+      expect(q.visibleRows[0].value, "#2: row.value holds every stored field").toEqual(records()[3]);
       await goTo(q, 2);
       expect(rowRecords(q), "#3: page 3, the short page").toEqual(records().slice(6));
     });
@@ -262,7 +262,7 @@ describe("getRecord in the events about a row", () => {
     q.validate();
     expect(got, "#3: the page's cells").toEqual(["validate 103", "validate 104", "validate 105"]);
   });
-  // options.rowValue is {} in onMatrixCellCreating: the cells give the row its value, and none exists yet.
+  // options.rowValue in onMatrixCellCreating is the record the row is built for, read when the handler asks.
   test("onMatrixCellCreating: a cell type chosen by a field without a column, on page 2 of a server source", async () => {
     const q = createMatrix();
     const rowValues: Array<any> = [];
@@ -273,7 +273,7 @@ describe("getRecord in the events about a row", () => {
     await load(q, "server");
     await goTo(q, 1);
     expect(q.visibleRows.map(row => row.cells[0].question.getType()), "#1: r4 has the flag").toEqual(["text", "comment", "text"]);
-    expect(rowValues.slice(-3), "#2: rowValue has nothing to give").toEqual([{}, {}, {}]);
+    expect(rowValues.slice(-3), "#2: rowValue holds the record").toEqual(records().slice(3, 6));
   });
   test("a server source: onMatrixRowRemoving / onMatrixRowRemoved on page 2", async () => {
     const q = createMatrix();

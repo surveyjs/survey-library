@@ -40,7 +40,7 @@ const loadingJson = {
       { type: "matrixdynamic", name: "m1", columns: [{ name: "c1", cellType: "text" }], defaultValue: [{ c1: "a" }, { c1: "b" }] },
       { type: "matrixdropdown", name: "m2", rows: ["r1"], columns: [{ name: "c1", cellType: "text" }], defaultValue: { r1: { c1: "x" } } },
       { type: "paneldynamic", name: "pd1", templateElements: [{ type: "text", name: "pq1" }], defaultValue: [{ pq1: "a" }, { pq1: "b" }] },
-      // A template question with a default value raises the dynamic panel value events from the template (panelIndex -1).
+      // A template question with a default value writes no record: no dynamic panel value event.
       { type: "paneldynamic", name: "pd2", templateElements: [{ type: "text", name: "pq2", defaultValue: "k" }] },
       { type: "multipletext", name: "mt", items: [{ name: "i1" }] },
       { type: "expression", name: "e1", expression: "{q1} * 2" },
@@ -56,8 +56,7 @@ const loadingEvents: Array<string> = [
   "onShowingChoiceItem", "onMultipleTextItemAdded", "onValueChanging", "onValueChanged", "onExpressionRunning",
   "onTriggerExecuted", "onVariableChanged", "onQuestionVisibleChanged", "onPanelVisibleChanged", "onPageVisibleChanged",
   "onCurrentPageChanging", "onCurrentPageChanged", "onDynamicPanelAdded", "onUIStateChanged", "onEndLoadingFromJson",
-  "onUpdateQuestionCssClasses", "onGetExpressionDisplayValue",
-  "onDynamicPanelValueChanging", "onDynamicPanelValueChanged", "onDynamicPanelItemValueChanged"
+  "onUpdateQuestionCssClasses", "onGetExpressionDisplayValue"
 ];
 function describeCall(options: any): string {
   if (!options || typeof options !== "object") return String(options);

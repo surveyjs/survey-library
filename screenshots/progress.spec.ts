@@ -1019,6 +1019,25 @@ frameworks.forEach(framework => {
       await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-inline-navigation-text-with-descriptions.png");
     });
 
+    test("Check survey with progress buttons - inline navigation text centers titles of steps without descriptions", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      // steps with a description stack the title over it; steps without one center the title against the marker
+      const mixedJson = {
+        ...inlineTitlesJson,
+        pages: inlineTitlesJson.pages.map((p, index) => index % 2 === 1 ? { ...p, navigationDescription: "Step details" } : p)
+      };
+      await initSurvey(page, framework, mixedJson);
+      await applyHeaderAccentBackgroundColor(page);
+      await page.evaluate(() => {
+        (<any>window).survey.progressBarType = "pages";
+        (<any>window).survey.progressBarShowNavigationText = true;
+        (<any>window).survey.progressBarNavigationTextLocation = "inline";
+        (<any>window).survey.currentPageNo = 2;
+      });
+
+      await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-inline-navigation-text-mixed-descriptions.png");
+    });
+
     test("Check survey with progress buttons - inline navigation text on a narrow screen shows a horizontal scroll", async ({ page }) => {
       // keep the survey above the 600px mobile breakpoint (below it navigation titles are hidden)
       await page.setViewportSize({ width: 720, height: 900 });

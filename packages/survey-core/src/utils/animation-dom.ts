@@ -1,4 +1,4 @@
-import { DomDocumentHelper } from "../global_variables_utils";
+import { DomDocumentHelper, DomWindowHelper } from "../global_variables_utils";
 
 export interface IVerticalDimensions {
   paddingTop: string;
@@ -49,6 +49,39 @@ export function setPropertiesOnElementForAnimation(el: HTMLElement, styles: any,
 
 export function prepareElementForVerticalAnimation(el: HTMLElement): void {
   setPropertiesOnElementForAnimation(el, getVerticalDimensions(el));
+}
+
+// Rows can render inside content that animates in (lazy rendering) and grow it past the height measured before the
+// animation started. The keyframes hold that height until the animation ends, so the content would overflow it and
+// then jump to its real height. While the content animates in, raise --animation-height-to on every frame, before the
+// frame is painted. A ResizeObserver would change the layout inside its own callback, which WebKit reports as a
+// "ResizeObserver loop" error. Returns the function that stops following.
+export function followVerticalAnimationHeight(el: HTMLElement): () => void {
+  if (!el || !DomWindowHelper.isAvailable()) return () => { };
+  let frame: number;
+  const update = () => {
+    updateVerticalAnimationHeight(el);
+    frame = DomWindowHelper.requestAnimationFrame(update);
+  };
+  frame = DomWindowHelper.requestAnimationFrame(update);
+  return () => DomWindowHelper.cancelAnimationFrame(frame);
+}
+
+function updateVerticalAnimationHeight(el: HTMLElement): void {
+  const style = el.style;
+  const heightTo = parseFloat(style.getPropertyValue("--animation-height-to"));
+  const computedStyle = DomDocumentHelper.getComputedStyle(el);
+  if (isNaN(heightTo) || !computedStyle) return;
+  // scrollHeight includes the padding the keyframes apply at this moment; replace it with the final one
+  let height = el.scrollHeight - (parseFloat(computedStyle.paddingTop) || 0) - (parseFloat(computedStyle.paddingBottom) || 0);
+  if (computedStyle.boxSizing != "content-box") {
+    ["padding-top", "padding-bottom", "border-top-width", "border-bottom-width"].forEach((name) => {
+      height += parseFloat(style.getPropertyValue("--animation-" + name)) || 0;
+    });
+  }
+  if (height > heightTo + 0.5) {
+    style.setProperty("--animation-height-to", height + "px");
+  }
 }
 
 export function cleanHtmlElementAfterAnimation(el: HTMLElement): void {

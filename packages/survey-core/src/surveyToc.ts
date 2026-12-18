@@ -122,7 +122,7 @@ function getTOCItems(survey: SurveyModel, onAction: () => void) {
         }
       },
       visible: <any>new ComputedUpdater(() => {
-        return page.isVisible && !((<any>page)["isStartPage"]);
+        return survey.isPageInNavigation(page as PageModel) && !((<any>page)["isStartPage"]);
       })
     });
   });

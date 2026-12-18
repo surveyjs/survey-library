@@ -23,7 +23,7 @@ import {
 import { SurveyError } from "./survey-error";
 import { Helpers, HashTable } from "./helpers";
 import { settings } from "./settings";
-import { ILocalizableOwner, LocalizableString } from "./localizablestring";
+import { ILocalizableOwner, ILocalizableStringChange, LocalizableString } from "./localizablestring";
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { ActionContainer } from "./actions/container";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -32,7 +32,7 @@ import { IAnimationConsumer, AnimationBoolean } from "./utils/animation";
 import { classesToSelector } from "./utils/dom-utils";
 import { scrollElementToViewCore } from "./utils/scroll-utils";
 import { focusElement } from "./utils/focus-utils";
-import { cleanHtmlElementAfterAnimation, prepareElementForVerticalAnimation } from "./utils/animation-dom";
+import { cleanHtmlElementAfterAnimation, followVerticalAnimationHeight, prepareElementForVerticalAnimation } from "./utils/animation-dom";
 import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
 import { PanelModel } from "./panel";
 import { IObjectValueContext, IValueGetterContext } from "./conditions/conditionProcessValue";
@@ -127,8 +127,8 @@ export abstract class SurveyElementCore extends Base implements ILocalizableOwne
       this.updateDescriptionVisibility();
     }
   }
-  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base): void {
-    super.propertyValueChanged(name, oldValue, newValue, arrayChanges, target);
+  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base, locChange?: ILocalizableStringChange): void {
+    super.propertyValueChanged(name, oldValue, newValue, arrayChanges, target, locChange);
     // beforeShowInplaceDescriptionEditorCallback may check the title
     if (name === "title" && this.isDesignMode) {
       this.updateDescriptionVisibility();
@@ -1428,14 +1428,21 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
       this.isAnimatingCollapseExpand = false;
       cleanHtmlElementAfterAnimation(el);
     };
+    let stopFollowingHeight: () => void;
     return {
       getRerenderEvent: () => this.onElementRerendered,
       getEnterOptions: () => {
         const cssClasses = this.isPanel ? this.cssClasses.panel : this.cssClasses;
         return {
           cssClass: cssClasses.contentEnter,
-          onBeforeRunAnimation: beforeRunAnimation,
+          onBeforeRunAnimation: (el) => {
+            beforeRunAnimation(el);
+            stopFollowingHeight?.();
+            stopFollowingHeight = followVerticalAnimationHeight(el);
+          },
           onAfterRunAnimation: (el) => {
+            stopFollowingHeight?.();
+            stopFollowingHeight = undefined;
             afterRunAnimation(el);
             this.onElementExpanded(true);
           },

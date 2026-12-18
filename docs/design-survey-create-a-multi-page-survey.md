@@ -4,20 +4,9 @@ description: SurveyJS Form Library lets you add multiple pages to your survey. L
 ---
 # Create a Multi-Page Survey
 
-This step-by-step tutorial will help you create a survey with multiple pages.
+This step-by-step tutorial will help you create a multi-page survey with SurveyJS Form Library. You'll show or hide pages based on respondents' answers, configure page navigation, and add a start page, a preview page, and a completion message. Then you'll render the survey.
 
-- [Add Multiple Pages to a Survey](#add-multiple-pages-to-a-survey)
-- [Configure Page Visibility](#configure-page-visibility)
-- [Configure Page Navigation](#configure-page-navigation)
-  - [Switch Between Pages](#switch-between-pages)
-  - [Page Navigation UI](#page-navigation-ui)
-- [Configure Special Pages](#configure-special-pages)
-  - [Start Page](#start-page)
-  - [Complete Page](#complete-page)
-  - [Preview Page](#preview-page)
-- [Render the Survey](#render-the-survey)
-
-The survey below illustrates the result:
+The live example below shows the finished survey:
 
 <details>
   <summary>View Live Example</summary>
@@ -36,7 +25,7 @@ A page is a container for other survey elements ([panels and questions](https://
 
 To configure pages, define the [`pages`](https://surveyjs.io/Documentation/Library?id=surveymodel#pages) array in the [survey model](https://surveyjs.io/Documentation/Library?id=design-survey-create-a-simple-survey#create-a-survey-model). Each object in this array configures a single [Page](https://surveyjs.io/Documentation/Library?id=pagemodel). Within the object, specify the [`elements`](https://surveyjs.io/Documentation/Library?id=pagemodel#elements) array to configure the page's questions and panels.
 
-The following model defines a four-page survey that contains the [Radiogroup](https://surveyjs.io/Documentation/Library?id=questionradiogroupmodel), [Comment](https://surveyjs.io/Documentation/Library?id=questioncommentmodel), and [Rating](https://surveyjs.io/Documentation/Library?id=questionratingmodel) question types. The pages are shown in order. The next step is to implement logic that hides specific pages based on the `"satisfaction-score"` question value.
+The following model defines a four-page survey that contains the [Radio Button Group](https://surveyjs.io/Documentation/Library?id=questionradiogroupmodel), [Long Text](https://surveyjs.io/Documentation/Library?id=questioncommentmodel), and [Rating Scale](https://surveyjs.io/Documentation/Library?id=questionratingmodel) question types. The pages are shown in order. The next step is to implement logic that hides specific pages based on the `"satisfaction-score"` question value.
 
 ```js
 const surveyJson = {
@@ -190,9 +179,133 @@ const surveyJson = {
 
 ## Configure Page Navigation
 
-### Switch Between Pages
+### Navigation Buttons
 
-To switch between pages, use the [`currentPage`](https://surveyjs.io/Documentation/Library?id=surveymodel#currentPage) property. It contains the page the respondent currently works with. You can set this property to one of the following values:
+Respondents click the Next and Previous buttons to move between pages and the Complete button to submit the survey. Use the [`pageNextText`](/form-library/documentation/api-reference/survey-data-model#pageNextText), [`pagePrevText`](/form-library/documentation/api-reference/survey-data-model#pagePrevText), and [`completeText`](/form-library/documentation/api-reference/survey-data-model#completeText) properties to change the button captions.
+
+```js
+const surveyJson = {
+  pageNextText: "Forward",
+  pagePrevText: "Back",
+  completeText: "Submit"
+};
+```
+
+If you want to hide all navigation buttons, disable the [`showNavigationButtons`](/form-library/documentation/api-reference/survey-data-model#showNavigationButtons) property. You can then implement custom navigation using the methods described in [Switch Between Pages in Code](#switch-between-pages-in-code).
+
+You can also set [`autoAdvanceEnabled`](/form-library/documentation/api-reference/survey-data-model#autoAdvanceEnabled) to `true` to advance respondents after they answer the questions on a page and their answers pass validation. [`autoAdvanceAllowComplete`](/form-library/documentation/api-reference/survey-data-model#autoAdvanceAllowComplete) controls whether the survey can complete automatically after the last page.
+
+```js
+const surveyJson = {
+  showNavigationButtons: false,
+  autoAdvanceEnabled: true,
+  autoAdvanceAllowComplete: true
+};
+```
+
+If you only want to hide the Previous button, set [`showPrevButton`](/form-library/documentation/api-reference/survey-data-model#showPrevButton) to `false`. Respondents can still edit earlier answers from the [preview page](#preview-page) when it is enabled.
+
+```js
+const surveyJson = {
+  showPrevButton: false
+};
+```
+
+The tutorial survey uses `pageNextText` and `completeText` to rename the buttons and `showPrevButton` to hide Previous.
+
+<details>
+  <summary>View Full Survey Model</summary>
+
+```js
+const surveyJson = {
+  pages: [{
+    elements: [{
+      name: "satisfaction-score",
+      title: "How would you describe your experience with our product?",
+      type: "radiogroup",
+      choices: [
+        { value: 5, text: "Fully satisfying" },
+        { value: 4, text: "Generally satisfying" },
+        { value: 3, text: "Rather unsatisfying" },
+        { value: 2, text: "Not satisfying at all" }
+      ],
+      isRequired: true
+    }]
+  }, {
+    elements: [{
+      name: "what-would-make-you-more-satisfied",
+      title: "What can we do to make your experience more satisfying?",
+      type: "comment",
+      visibleIf: "{satisfaction-score} = 4"
+    }, {
+      name: "nps-score",
+      title: "On a scale of zero to ten, how likely are you to recommend us to a friend or colleague?",
+      type: "rating",
+      rateMin: 0,
+      rateMax: 10
+    }],
+    visibleIf: "{satisfaction-score} >= 4"
+  }, {
+    elements: [{
+      name: "how-can-we-improve",
+      title: "How can we improve your experience with our product?",
+      type: "comment"
+    }],
+    visibleIf: "{satisfaction-score} = 3"
+  }, {
+    elements: [{
+      name: "disappointing-experience",
+      title: "Please let us know why you had such a disappointing experience with our product",
+      type: "comment"
+    }],
+    visibleIf: "{satisfaction-score} =< 2"
+  }],
+  pageNextText: "Forward",
+  completeText: "Submit",
+  showPrevButton: false
+};
+```
+
+</details>
+
+### Table of Contents
+
+A table of contents lists the survey pages and lets respondents jump directly to a page.
+
+<img src="images/table-of-contents.png" alt="Table of contents in SurveyJS Form Library" width="1544" height="726">
+
+Enable the [`showTOC`](/form-library/documentation/api-reference/survey-data-model#showTOC) property to display the table of contents and use [`tocLocation`](/form-library/documentation/api-reference/survey-data-model#tocLocation) to position it.
+
+```js
+const surveyJson = {
+  showTOC: true,
+  tocLocation: "left"
+};
+```
+
+[Demo: Table of Contents](/form-library/examples/table-of-contents/ (linkStyle))
+
+### Progress Bar
+
+A progress bar shows how far respondents have progressed through the survey.
+
+<img src="images/progress-bar.png" alt="Progress bar in SurveyJS Form Library" width="1544" height="616">
+
+Enable the [`showProgressBar`](/form-library/documentation/api-reference/survey-data-model#showProgressBar) property to display it and use [`progressBarLocation`](/form-library/documentation/api-reference/survey-data-model#progressBarLocation) to position it. When [`progressBarType`](/form-library/documentation/api-reference/survey-data-model#progressBarType) is `"pages"`, respondents can also use the progress bar to switch between pages.
+
+```js
+const surveyJson = {
+  showProgressBar: true,
+  progressBarLocation: "aboveHeader",
+  progressBarType: "pages"
+};
+```
+
+[Demo: Progress Indicators](/form-library/examples/configure-form-navigation-with-progress-indicators/ (linkStyle))
+
+### Switch Between Pages in Code
+
+To switch between pages programmatically, use the [`currentPage`](https://surveyjs.io/Documentation/Library?id=surveymodel#currentPage) property. It contains the page the respondent currently works with. You can set this property to one of the following values:
 
 ```js
 const survey = new Survey.Model(surveyJson);
@@ -257,105 +370,7 @@ survey.doComplete();
 
 In this tutorial, the survey uses out-of-the-box page navigation and does not demonstrate the described API members. However, the given information should help you implement custom page navigation if you find it more suitable in your scenario.
 
-[View Demo](https://surveyjs.io/Examples/Library?id=survey-customnavigation (linkStyle))
-
-### Page Navigation UI
-
-Respondents can click the Next, Previous, and Complete buttons to navigate survey pages. To change button captions, you can specify the [SurveyModel](https://surveyjs.io/Documentation/Library?id=surveymodel)'s [`pageNextText`](https://surveyjs.io/Documentation/Library?id=surveymodel#pagePrevText), [`pagePrevText`](https://surveyjs.io/Documentation/Library?id=surveymodel#pageNextText), and [`completeText`](https://surveyjs.io/Documentation/Library?id=surveymodel#completeText) properties.
-
-```js
-const surveyJson = {
-  pageNextText: "Forward",
-  pagePrevText: "Back",
-  completeText: "Submit"
-};
-```
-
-If you want to hide the buttons, set the [`showNavigationButtons`](https://surveyjs.io/Documentation/Library?id=surveymodel#showNavigationButtons) property to `false`. In this case, you can use the API described in the [Switch Between Pages](#switch-between-pages) article to implement custom page navigation. Alternatively, you can enable the [`autoAdvanceEnabled`](https://surveyjs.io/Documentation/Library?id=surveymodel#autoAdvanceEnabled) and [`autoAdvanceAllowComplete`](https://surveyjs.io/Documentation/Library?id=surveymodel#autoAdvanceAllowComplete) properties to proceed to the next page or complete the survey automatically when all questions are answered.
-
-```js
-const surveyJson = {
-  showNavigationButtons: false,
-  autoAdvanceEnabled: true,
-  autoAdvanceAllowComplete: true
-};
-```
-
-If you only want to hide the Previous button, disable the [`showPrevButton`](https://surveyjs.io/Documentation/Library?id=surveymodel#showPrevButton) property. Note that respondents will still be able to edit their previous answers on the [preview page](#preview-page) if you add it to your survey.
-
-```js
-const surveyJson = {
-  showPrevButton: false,
-};
-```
-
-You can also indicate survey progress on a progress bar. To display and position it on the page, set the [`showProgressBar`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#showProgressBar) property to `true` and specify the [`progressBarLocation`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#progressBarLocation) property:
-
-```js
-const surveyJson = {
-  showProgressBar: true,
-  progressBarLocation: "aboveheader"
-};
-```
-
-[View Demo](https://surveyjs.io/form-library/examples/navigation-default/ (linkStyle)) 
-
-The example in this tutorial uses only the `pageNextText`, `completeText`, and `showPrevButton` properties:
-
-<details>
-  <summary>View Full Survey Model</summary>
-
-```js
-const surveyJson = {
-  pages: [{
-    elements: [{
-      name: "satisfaction-score",
-      title: "How would you describe your experience with our product?",
-      type: "radiogroup",
-      choices: [
-        { value: 5, text: "Fully satisfying" },
-        { value: 4, text: "Generally satisfying" },
-        { value: 3, text: "Neutral" },
-        { value: 2, text: "Rather unsatisfying" },
-        { value: 1, text: "Not satisfying at all" }
-      ],
-      isRequired: true
-    }]
-  }, {
-    elements: [{
-      name: "what-would-make-you-more-satisfied",
-      title: "What can we do to make your experience more satisfying?",
-      type: "comment",
-      visibleIf: "{satisfaction-score} = 4"
-    }, {
-      name: "nps-score",
-      title: "On a scale of zero to ten, how likely are you to recommend our product to a friend or colleague?",
-      type: "rating",
-      rateMin: 0,
-      rateMax: 10
-    }],
-    visibleIf: "{satisfaction-score} >= 4"
-  }, {
-    elements: [{
-      name: "how-can-we-improve",
-      title: "In your opinion, how could we improve our product?",
-      type: "comment"
-    }],
-    visibleIf: "{satisfaction-score} = 3"
-  }, {
-    elements: [{
-      name: "disappointing-experience",
-      title: "Please let us know why you had such a disappointing experience with our product",
-      type: "comment"
-    }],
-    visibleIf: "{satisfaction-score} =< 2"
-  }],
-  pageNextText: "Forward",
-  completeText: "Submit",
-  showPrevButton: false,
-};
-```
-</details>
+[Demo: External Form Navigation](/form-library/examples/external-form-navigation-system/ (linkStyle))
 
 ## Configure Special Pages
 
@@ -388,7 +403,7 @@ const surveyJson = {
 };
 ```
 
-[View Demo](https://surveyjs.io/form-library/examples/make-quiz-javascript/ (linkStyle))
+[Demo: Make a Quiz](/form-library/examples/make-quiz-javascript/ (linkStyle))
 
 If you need to access the start page in code, you can use the [`startPage`](https://surveyjs.io/Documentation/Library?id=surveymodel#startPage) property:
 
@@ -561,7 +576,9 @@ const surveyJson = {
 
 ### Preview Page
 
-A preview page allows respondents to preview and correct their answers before the survey is completed. The preview page displays all visible survey pages as panels. Each panel has an Edit button that sends the respondent back to the corresponding page.
+A preview page allows respondents to review and correct their answers before the survey is completed. The preview page displays all visible survey pages as panels. Each panel has an Edit button that sends the respondent back to the corresponding page.
+
+<img src="images/preview-page.png" alt="Preview page" width="772" height="606">
 
 To enable the preview page, set the [`showPreviewBeforeComplete`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#showPreviewBeforeComplete) property to `true`. By default, the preview page displays all visible questions. If it should display only answered questions, change the [`previewMode`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#previewMode) property value to `"answeredQuestions"`.
 
@@ -572,7 +589,7 @@ const surveyJson = {
 };
 ```
 
-[View Demo](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+[Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
 
 When the preview page is enabled, the last page in the survey displays a Preview button instead of a Complete button. Set the [`previewText`](https://surveyjs.io/Documentation/Library?id=surveymodel#previewText) property if you want to change the Preview button caption:
 
@@ -582,7 +599,26 @@ const surveyJson = {
 };
 ```
 
-You can also call the following methods to control preview page visibility in code:
+If your survey displays a [table of contents](#table-of-contents) or a [page-based progress bar](#progress-bar), enable the [`showPreviewInNavigation`](/form-library/documentation/api-reference/survey-data-model#showPreviewInNavigation) property to add the preview page as the final step. The step is titled **Preview** by default in English. Use the localizable [`previewNavigationTitle`](/form-library/documentation/api-reference/survey-data-model#previewNavigationTitle) property to customize the title in both controls. To display the title in the progress bar, enable [`progressBarShowNavigationText`](/form-library/documentation/api-reference/survey-data-model#progressBarShowNavigationText).
+
+The following example shows the preview step as **Answer summary** in both controls:
+
+```js
+const surveyJson = {
+  // ...
+  showPreviewBeforeComplete: true,
+  showPreviewInNavigation: true,
+  showTOC: true,
+  showProgressBar: true,
+  progressBarType: "pages",
+  progressBarShowNavigationText: true,
+  previewNavigationTitle: "Answer summary"
+};
+```
+
+[Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+
+To control preview page visibility in code, call the following methods:
 
 - [`showPreview()`](https://surveyjs.io/Documentation/Library?id=surveymodel#showPreview)       
 Shows the preview page. Fails and returns `false` if the current page has validation errors.

@@ -719,7 +719,9 @@ describe("Page window: clearIncorrectValues clears incorrect answers on every pa
           const json: any = { elements: [kind.json(cellType)] };
           if (storeOthersAsComment === false) json.storeOthersAsComment = false;
           const res = clearPagedAndUnpaged(json, kind.data(cellType));
-          expect(res.paged, cellType + ", storeOthersAsComment " + storeOthersAsComment).toEqual(res.unpaged);
+          // A matrix stores the comment an other value derives when it builds the row (build timing): a page not shown has none.
+          const unpaged = kind.name === "dynamic panel" ? res.unpaged : JSON.parse(JSON.stringify(res.unpaged, (key, val) => key === "c-Comment" ? undefined : val));
+          expect(res.paged, cellType + ", storeOthersAsComment " + storeOthersAsComment).toEqual(unpaged);
         });
       });
     });
@@ -1075,13 +1077,14 @@ describe("clearInvisibleValues and a column or template question hidden on other
     expect(res.paged, "#1").toEqual(res.unpaged);
     expect(res.paged[0], "#2").toEqual([{ a: 1 }, { a: 2 }, { a: 3, c: 1 }]);
   });
-  test("a paged Multi-Select Matrix drops unknown keys of other pages' records at complete", () => {
+  test("a paged Multi-Select Matrix keeps the keys no question owns of other pages' records when it drops a hidden row at complete", () => {
     const json = { type: "matrixdropdown", name: "q", rows: ["r1", { value: "r2", visibleIf: "{hasB} = 'yes'" }, "r3"],
       columns: [{ name: "a", cellType: "text" }, { name: "c", cellType: "text" }] };
     const data = { r1: { a: 1, c: "C", b: 1 }, r2: { a: 2, c: "C", b: 2 }, r3: { a: 3, c: "C", b: 3, dq: "x" } };
     const res = run("onComplete", json, data, { hasB: "no" }, ["complete"]);
     expect(res.paged, "#1").toEqual(res.unpaged);
-    expect(res.paged[0].r3, "#2").toEqual({ a: 3, c: "C" });
+    expect(res.paged[0].r3, "#2").toEqual({ a: 3, c: "C", b: 3, dq: "x" });
+    expect(res.paged[0].r2, "#3: the hidden row").toBeUndefined();
   });
   const innerPanelJson = (): any => ({ type: "paneldynamic", name: "q", templateElements: [{ type: "text", name: "a" },
     { type: "panel", name: "inner", visibleIf: "{hasB} = 'yes'", elements: [{ type: "text", name: "b" }] }] });
@@ -1231,19 +1234,21 @@ describe("clearInvisibleValues and a column or template question hidden on other
     expect(res.paged, "#1").toEqual(res.unpaged);
     expect(res.paged[0], "#2: at the hide").toEqual([{ a: 1 }, { a: 2 }, { a: 3 }]);
   });
-  test("under onHidden, answers hidden since load are kept, as without paging", () => {
+  test("under onHidden, answers hidden since load are kept until complete, as without paging", () => {
     const steps = [{ name: "limit", value: 5 }, "complete"];
     const matrix = run("onHidden", matrixJson("{hasB} = 'yes'"), records(), { hasB: "no" }, steps);
     expect(matrix.paged, "matrix").toEqual(matrix.unpaged);
-    expect(matrix.paged[1], "matrix: kept after complete").toEqual(records());
+    expect(matrix.paged[0], "matrix: kept until complete").toEqual(records());
+    expect(matrix.paged[1], "matrix: cleared at complete").toEqual([{ a: 1 }, { a: 2 }, { a: 3 }]);
     const panel = run("onHidden", panelJson("{hasB} = 'yes'"), records(), { hasB: "no" }, steps);
     expect(panel.paged, "panel").toEqual(panel.unpaged);
     expect(panel.paged[0], "panel: kept until complete").toEqual(records());
   });
-  test("under onComplete, a matrix keeps hidden-column answers, as without paging", () => {
+  test("under onComplete, a matrix clears hidden-column answers at complete, as without paging", () => {
     const res = run("onComplete", matrixJson("{hasB} = 'yes'"), records(), { hasB: "yes" }, hideAndComplete);
     expect(res.paged, "#1").toEqual(res.unpaged);
-    expect(res.paged[1], "#2").toEqual(records());
+    expect(res.paged[0], "#2: kept until complete").toEqual(records());
+    expect(res.paged[1], "#3").toEqual([{ a: 1 }, { a: 2 }, { a: 3 }]);
   });
   test("under onComplete, a panel clears them at complete", () => {
     const res = run("onComplete", panelJson("{hasB} = 'yes'"), records(), { hasB: "yes" }, hideAndComplete);

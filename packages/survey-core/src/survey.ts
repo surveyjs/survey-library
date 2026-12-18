@@ -1,4 +1,4 @@
-import { getNameOfSuffixedKey, HashTable, Helpers, ISurveyDateProvider } from "./helpers";
+import { HashTable, Helpers, ISurveyDateProvider } from "./helpers";
 import { JsonObject, JsonError, Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { Base, ComputedUpdater } from "./base";
@@ -120,6 +120,9 @@ import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defa
 import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
+import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
+import { getUnknownDataKeys } from "./data/data-keys";
+import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
@@ -225,16 +228,7 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
     return undefined;
   }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    const unWrappedNameSuffix = settings.expressionVariables.unwrapPostfix;
-    if (name.endsWith(unWrappedNameSuffix)) {
-      name = name.substring(0, name.length - unWrappedNameSuffix.length);
-    }
-    const question = this.survey.getQuestionByValueName(name, true);
-    if (question) {
-      res.isFound = true;
-      res.obj = question;
-      res.context = question.getValueGetterContext();
-    }
+    setDataQuestion(res, this.survey.getQuestionByValueName(getDataQuestionName(name), true));
   }
   protected isSearchNameRevert(): boolean { return true; }
 }
@@ -2290,27 +2284,14 @@ export class SurveyModel extends SurveyElementCore
       this.pages[i].clearIncorrectValues();
     }
     if (!removeNonExistingRootKeys) return;
-    var data = this.data;
-    var hasChanges = false;
-    for (var key in data) {
-      // isKnownRootKey() is the same test setData() runs, so the two never disagree.
-      if (this.isKnownRootKey(key)) continue;
-      hasChanges = true;
-      delete data[key];
-    }
-    if (hasChanges) {
-      /* bypass the data setter: this only filters incorrect keys out of the current state
-      and should not mark pages as shown the way an external data assignment does */
-      this.resetValuesHash();
-      this.setDataCore(data);
-    }
-  }
-  private isCorrectValueWithPostPrefix(
-    key: string,
-    postPrefix: string
-  ): boolean {
-    const name = getNameOfSuffixedKey(key, postPrefix);
-    return !!name && !!this.getQuestionByValueName(name);
+    const data = this.data;
+    const keys = this.getUnknownRootKeys(data);
+    if (keys.length === 0) return;
+    keys.forEach(key => { delete data[key]; });
+    /* bypass the data setter: this only filters incorrect keys out of the current state
+    and should not mark pages as shown the way an external data assignment does */
+    this.resetValuesHash();
+    this.setDataCore(data);
   }
   /**
    * Specifies whether to keep values that cannot be assigned to questions, for example, choices unlisted in the `choices` array.
@@ -4451,8 +4432,14 @@ export class SurveyModel extends SurveyElementCore
     return true;
   }
   public get navigationPages(): Array<PageModel> {
-    return this.pages.filter(page => this.isPageInVisibleList(page));
+    return this.pages.filter(page => this.isPageInNavigation(page));
   }
+  // The preview of answered questions hides empty questions, so a page without answers is invisible there:
+  // the TOC and the progress bar keep it, as the page is still a step the respondent can go back to
+  public isPageInNavigation(page: PageModel): boolean {
+    return this.navigationVisibilityScope.run(() => this.isPageInVisibleList(page));
+  }
+  private navigationVisibilityScope = new Scope();
   public showPreviewFromNavigation(): boolean {
     if (this.isShowingPreview || !this.isPreviewInNavigation) return false;
     this.resetNavigationButton();
@@ -4935,7 +4922,7 @@ export class SurveyModel extends SurveyElementCore
   }
   public get areEmptyElementsHidden(): boolean {
     return (
-      this.isShowingPreview &&
+      !this.navigationVisibilityScope.isActive && this.isShowingPreview &&
       this.showPreviewBeforeComplete && this.previewMode == "answeredQuestions" && this.isAnyQuestionAnswered
     );
   }
@@ -5214,22 +5201,18 @@ export class SurveyModel extends SurveyElementCore
   private verifyDataCore(context: IVerifyDataContext): void {
     if (context.checks.reportUnknownProperties) {
       const data = this.data;
-      for (const key in data) {
-        if (this.isKnownRootKey(key)) continue;
-        context.addIssue("unknownProperty", key, data[key], undefined);
-      }
+      this.getUnknownRootKeys(data).forEach(key => context.addIssue("unknownProperty", key, data[key], undefined));
     }
     this.pages.forEach(page => page.verifyDataCore(context));
   }
-  // The root keys clearIncorrectValues(true) keeps: a question found by valueName, a comment or a
-  // totals key of such a question, a calculated value that is a part of the result. Also the key of a value
-  // computed on complete: a calculated value's write deletes the key, and a flagged value writes at completion only.
-  private isKnownRootKey(key: string): boolean {
-    if (!!this.getQuestionByValueName(key)) return true;
-    if (this.isCorrectValueWithPostPrefix(key, settings.commentSuffix) ||
-      this.isCorrectValueWithPostPrefix(key, settings.matrix.totalsSuffix)) return true;
-    const calcValue = this.getCalculatedValueByName(key);
-    return !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
+  /* The root keys setData() reports and clearIncorrectValues(true) removes. A value name is stored by a question, or
+     by a calculated value that is a part of the result or computed on complete (its write deletes the key, and a
+     flagged value writes at completion only). */
+  private getUnknownRootKeys(data: any): Array<string> {
+    return getUnknownDataKeys(data, (name: string): boolean => {
+      const calcValue = this.getCalculatedValueByName(name);
+      return !!this.getQuestionByValueName(name) || !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
+    });
   }
   // The expressionResultMismatch diagnostic. Despite the name it is not limited to expressions:
   // every difference between the response and survey.data after loading is something the model did
@@ -5635,6 +5618,8 @@ export class SurveyModel extends SurveyElementCore
    * Default value: `false`
    *
    * [Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+   *
+   * [Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
    * @see previewNavigationTitle
    */
   @property() showPreviewInNavigation: boolean;
@@ -5646,6 +5631,8 @@ export class SurveyModel extends SurveyElementCore
    * Enable [`progressBarShowNavigationText`](#progressBarShowNavigationText) to display the title in the progress bar.
    *
    * [Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+   *
+   * [Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
    * @see previewText
    */
   @property({ localizable: { defaultStr: true } }) previewNavigationTitle: string;
@@ -6725,14 +6712,6 @@ export class SurveyModel extends SurveyElementCore
       evt.fire(this, options);
     }
   }
-  matrixCellValueChanged(question: QuestionMatrixDropdownModelBase, options: any): void {
-    options.question = question;
-    this.onMatrixCellValueChanged.fire(this, options);
-  }
-  matrixCellValueChanging(question: QuestionMatrixDropdownModelBase, options: MatrixCellValueChangingEvent): void {
-    options.question = question;
-    this.onMatrixCellValueChanging.fire(this, options);
-  }
   get isValidateOnValueChanging(): boolean {
     return this.checkErrorsMode === "onValueChanging";
   }
@@ -7479,7 +7458,7 @@ export class SurveyModel extends SurveyElementCore
     return options.value;
   }
   private getLocNotification(loc: boolean | "text", value: any, oldValue: any): boolean | "text" {
-    if (loc === false && Helpers.checkIfValuesEqual(value, oldValue, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) return true;
+    if (loc === false && isDataChangeSilent(value, oldValue)) return true;
     return loc;
   }
   protected updateQuestionValue(valueName: string, newValue: any) {
@@ -8585,13 +8564,17 @@ export class SurveyModel extends SurveyElementCore
       newValue = this.questionOnValueChanging(name, newQuestionValue);
     }
     if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue)) return;
+    // Compared only: the stored value is read without the copy getValue makes.
+    const storedValue = !this.editingObj && !!name ? this.getDataValueCore(this.valuesHash, name) : undefined;
     if (
       !this.editingObj &&
-      this.isValueEqual(name, newValue) &&
+      isDataValueEqual(newValue, storedValue) &&
       this.isTwoValueEquals(newValue, newQuestionValue) &&
-      !this.isKeptEmptyValueRemoved(name, newValue)
+      !isKeptEmptyValueRemoved(storedValue, newValue, this)
     )
       return;
+    // The questions of the value may change it before it is stored: a records question runs its records' Changing.
+    this.getQuestionsByValueName(name)?.forEach((question: Question): void => { newValue = question.onSurveyValueChanging(newValue); });
     var oldValue = this.getValue(name);
     if (this.isValueEmpyOnSetValue(name, newValue)) {
       this.deleteDataValueCore(this.valuesHash, name);
@@ -8609,43 +8592,6 @@ export class SurveyModel extends SurveyElementCore
       questionName
     );
   }
-  // The dynamic panel that fires event for a value change of question: its parent, when the event has handlers.
-  private getDynamicPanelFiring(question: IQuestion, event: EventBase<SurveyModel>): Question {
-    const parentQ = (<Question>question).parentQuestion;
-    return !!parentQ && parentQ.isDescendantOf("paneldynamic") && !event.isEmpty ? parentQ : undefined;
-  }
-  /* The one reader of the old value of questionValueChanged: onDynamicPanelValueChanged (options.oldValue).
-     Private: a records question reaches it through ISurveyOldValueReads. */
-  private isQuestionOldValueRead(question: IQuestion): boolean {
-    return !!this.getDynamicPanelFiring(question, this.onDynamicPanelValueChanged);
-  }
-  private getDynamicPanelOptions(question: IQuestion, event: EventBase<SurveyModel>, isComment?: boolean): any {
-    const q = <Question>question;
-    const parentQ = this.getDynamicPanelFiring(q, event);
-    if (!parentQ) return undefined;
-    const options = parentQ.getValueChangingOptions(q);
-    if (options && isComment) {
-      options.name = Helpers.getCommentKey(q.name);
-    }
-    return options;
-  }
-  questionValueChanging(question: IQuestion, newValue: any, isComment?: boolean): any {
-    const options: any = this.getDynamicPanelOptions(question, this.onDynamicPanelValueChanging, isComment);
-    if (options) {
-      options.value = newValue;
-      this.onDynamicPanelValueChanging.fire(this, options);
-      return options.value;
-    }
-    return newValue;
-  }
-  questionValueChanged(question: IQuestion, oldValue: any, isComment?: boolean): void {
-    const options: any = this.getDynamicPanelOptions(question, this.onDynamicPanelValueChanged, isComment);
-    if (options) {
-      options.value = isComment ? (<Question>question).comment : (<Question>question).value;
-      options.oldValue = oldValue;
-      this.onDynamicPanelValueChanged.fire(this, options);
-    }
-  }
   private deletingEmptyValuesScope = new Scope();
   // A clear made by the survey itself, not by the respondent: Question.clearValue(), clearIfInvisible,
   // clearIncorrectValues, removing a row or a panel. An empty value set while it runs removes the key from
@@ -8653,21 +8599,14 @@ export class SurveyModel extends SurveyElementCore
   runDeletingEmptyValues<T>(func: () => T): T {
     return this.deletingEmptyValuesScope.run(func);
   }
-  // keepEmptyValues: an empty value ("", null, [], {}) set outside a system clear stays in the data.
-  // undefined always removes the key: it is what Question.clearValue() assigns.
-  private isEmptyValueKeptOnSetValue(val: any): boolean {
-    return val !== undefined && !this.deletingEmptyValuesScope.isActive && !!this.runtimeSettings.keepEmptyValues;
+  get isDeletingEmptyValues(): boolean {
+    return this.deletingEmptyValuesScope.isActive;
   }
-  // An empty value the key kept equals undefined and null (isValueEqual), yet a system clear removes it.
-  private isKeptEmptyValueRemoved(name: string, newValue: any): boolean {
-    if (!name || !this.runtimeSettings.keepEmptyValues) return false;
-    return this.getDataValueCore(this.valuesHash, name) !== undefined && this.isValueEmpyOnSetValue(name, newValue);
-  }
+  // Under editingObj an empty value is removed when it is the property's default.
   private isValueEmpyOnSetValue(name: string, val: any): boolean {
+    if (!this.editingObj) return isEmptyDataValueRemoved(val, this);
     if (!this.isValueEmpty(val, false)) return false;
-    if (!this.editingObj && this.isEmptyValueKeptOnSetValue(val)) return false;
-    if (!this.editingObj || val === null || val === undefined) return true;
-    return this.editingObj.getDefaultPropertyValue(name) === val;
+    return val === null || val === undefined || this.editingObj.getDefaultPropertyValue(name) === val;
   }
   // A nested set of the same name notifies first and clears the key; the outer call then skips its notification
   private pendingValueNotifications: any = {};
@@ -8715,14 +8654,6 @@ export class SurveyModel extends SurveyElementCore
       }
       delete this.pendingValueNotifications[name];
     }
-  }
-  private isValueEqual(name: string, newValue: any): boolean {
-    if (newValue === "" || newValue === undefined) newValue = null;
-    // Compared only: the stored value is read without the copy getValue makes.
-    var oldValue = !name ? null : this.getDataValueCore(this.valuesHash, name);
-    if (oldValue === "" || oldValue === undefined) oldValue = null;
-    if (newValue === null || oldValue === null) return newValue === oldValue;
-    return this.isTwoValueEquals(newValue, oldValue);
   }
   protected doOnPageAdded(page: PageModel): void {
     page.setSurveyImpl(this);

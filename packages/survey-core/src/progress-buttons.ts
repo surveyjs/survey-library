@@ -37,14 +37,17 @@ export class ProgressButtons extends Base {
     };
     survey.onCurrentPageChanged.add(this.onCurrentPageChanged);
     survey.onValueChanged.add(this.onSurveyValueChanged);
-    survey.onPageVisibleChanged.add(this.onPageVisibleChanged);
     survey.registerFunctionOnPropertiesValueChanged(surveyPropertiesAffectingItems, this.updateItems, this.itemsKey);
     this.visiblePages = survey.visiblePages;
     this.updateItems();
   }
 
   @propertyArray() visiblePages: PageModel[];
-  @propertyArray() items: ProgressButtonsItem[];
+  // Lazy: the survey can change page visibility many times during one condition run, and a survey without
+  // a page progress bar never reads the items. updateItems only marks them for recalculation.
+  public get items(): ProgressButtonsItem[] {
+    return this.getPropertyValue("items", undefined, () => this.calcItems());
+  }
   @property({ defaultValue: 0 }) private valueChangedCounter: number;
   private readonly itemsKey = "progressButtonsItems" + this.uniqueId;
   private previewStepValue: PreviewNavigationStep;
@@ -56,12 +59,15 @@ export class ProgressButtons extends Base {
     return this.previewStepValue;
   }
   // The real pages, never the preview or single-page container: isShowingPreview changes before the container is updated
-  private readonly updateItems = (): void => {
+  private calcItems(): ProgressButtonsItem[] {
     const items: ProgressButtonsItem[] = [].concat(this.survey.navigationPages);
     if (this.hasPreviewStep) {
       items.push(this.previewStep);
     }
-    this.items = items;
+    return items;
+  }
+  private readonly updateItems = (): void => {
+    this.resetPropertyValue("items");
   };
   // A single-page survey shows its preview step in the TOC only
   private get hasPreviewStep(): boolean {
@@ -123,8 +129,14 @@ export class ProgressButtons extends Base {
     return toCssClasses(
       this.isListElementPassed(index) && this.survey.css.progressButtonsListElementPassed,
       this.currentIndex === index && this.survey.css.progressButtonsListElementCurrent,
-      !this.isListElementClickable(index) && this.survey.css.progressButtonsListElementNonClickable
+      !this.isListElementClickable(index) && this.survey.css.progressButtonsListElementNonClickable,
+      this.isInlineItemWithoutDescription(index) && this.survey.css.progressButtonsListElementNoDescription
     );
+  }
+  // An inline label centers the title against the marker when the step has no description.
+  // Decided here, not with :empty in CSS: renderers differ in the whitespace they leave in an empty description.
+  private isInlineItemWithoutDescription(index: number): boolean {
+    return this.pageTitleLocation === "inline" && this.showItemDescriptions && !this.items[index].navigationDescription;
   }
   public clickListElement(element: number | ProgressButtonsItem): void {
     const item = typeof element === "number" ? this.items[element] : element;
@@ -191,7 +203,6 @@ export class ProgressButtons extends Base {
   public dispose(): void {
     this.survey.onCurrentPageChanged.remove(this.onCurrentPageChanged);
     this.survey.onValueChanged.remove(this.onSurveyValueChanged);
-    this.survey.onPageVisibleChanged.remove(this.onPageVisibleChanged);
     this.survey.unRegisterFunctionOnPropertiesValueChanged(surveyPropertiesAffectingItems, this.itemsKey);
     this.previewStepValue?.dispose();
     super.dispose();
@@ -202,9 +213,6 @@ export class ProgressButtons extends Base {
   };
   private readonly onSurveyValueChanged = (): void => {
     this.valueChangedCounter++;
-  };
-  private readonly onPageVisibleChanged = (): void => {
-    this.updateItems();
   };
 
   public getButtonAriaLabel(item: ProgressButtonsItem): string {

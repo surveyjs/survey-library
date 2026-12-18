@@ -1185,6 +1185,41 @@ describe("question text tests", () => {
     expect(result6, "Should keep '-' in a negative exponent of a negative number").toBe("-1E-5");
   });
 
+  test("Numeric input validation - a misplaced '-' does not clear the value while typing", () => {
+    const survey = new SurveyModel({ textUpdateMode: "onTyping", elements: [{ type: "text", name: "q1", inputType: "number" }] });
+    const q = <QuestionTextModel>survey.getQuestionByName("q1");
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    let badInput = false;
+    Object.defineProperty(input, "validity", { get: () => ({ badInput: badInput }) });
+    try {
+      q["input"] = input;
+      input.focus();
+      input.value = "12";
+      q.onChange({ target: input });
+      expect(q.value, "valid text").toBe(12);
+
+      const values: Array<any> = [];
+      survey.onValueChanged.add((_, options) => { values.push(options.value); });
+      q.onKeyDown({ key: "-", target: input, preventDefault: () => {} });
+      // The browser reports an empty value for "12-".
+      input.value = "";
+      badInput = true;
+      q.onChange({ target: input });
+      badInput = false;
+      q.onKeyUp({ key: "-", target: input });
+      expect(input.value).toBe("12");
+      expect(q.value).toBe(12);
+      expect(values).toEqual([]);
+
+      input.value = "";
+      q.onChange({ target: input });
+      expect(q.isEmpty(), "a cleared input").toBe(true);
+    } finally {
+      input.remove();
+    }
+  });
+
   test("Numeric input validation - prevent '-' when min >= 0", () => {
     const q = new QuestionTextModel("q1");
     q.inputType = "number";

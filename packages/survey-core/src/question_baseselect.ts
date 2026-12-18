@@ -2155,7 +2155,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   protected onCheckForErrors(errors: Array<SurveyError>, isOnValueChanged: boolean, fireCallback: boolean): void {
     super.onCheckForErrors(errors, isOnValueChanged, fireCallback);
     if (this.hasEmptyComments() && (!isOnValueChanged || this.prevOtherErrorValue)) {
-      const otherEmptyError = new OtherEmptyError(this.otherErrorText, this);
+      const otherEmptyError = new OtherEmptyError(this.otherErrorText, this, this.getLocalizableString("otherErrorText"));
       otherEmptyError.onUpdateErrorTextCallback = err => { err.text = this.otherErrorText; };
       errors.push(otherEmptyError);
     }

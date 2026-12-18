@@ -240,6 +240,9 @@ export var englishStrings = {
   keyboardHintMoveText: "to move",
   keyboardHintOpenText: "to open",
   keyboardHintCloseText: "to close",
+  keyboardHintBoldText: "to bold",
+  keyboardHintItalicText: "to italicize",
+  keyboardHintUnderlineText: "to underline",
   expressionFunctions: {
     age: {
       description: "Calculates the number of full years since a birth date.",

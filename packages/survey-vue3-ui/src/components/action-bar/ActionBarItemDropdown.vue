@@ -12,6 +12,16 @@
         evt.stopPropagation();
       }
     "
+    v-on:mousedown="
+      (args: any) => {
+        item.doMouseDown(args);
+      }
+    "
+    v-on:focus="
+      (event) => {
+        item.doFocus(event);
+      }
+    "
     v-bind:disabled="item.disabled"
     v-bind:title="item.getTooltip()"
     v-bind:data-sv-tooltip="item.getTooltip()"
@@ -30,7 +40,7 @@
     ></SvComponent>
     <StringViewer v-if="item.hasTitle" :model="item.locTitle" :textClass="item.getActionBarItemTitleCss()" />
   </button>
-  <SvComponent :is="'sv-popup'" :model="item.popupModel"></SvComponent>
+  <SvComponent v-if="item.popupModel" :is="'sv-popup'" :model="item.popupModel"></SvComponent>
 </template>
 <script lang="ts">
 export default {

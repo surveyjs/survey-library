@@ -145,6 +145,100 @@ describe("Survey", () => {
     expect(survey3.calculateWidthMode(), "calculate width for survey with matrices in input per page mode").toBe("static");
   });
 
+  test("Survey widthMode for 'questionPerPage' follows current question", () => {
+    var survey = new SurveyModel({
+      questionsOnPageMode: "questionPerPage",
+      pages: [
+        {
+          elements: [
+            { type: "text", name: "q1", title: "Single input" },
+            {
+              type: "radiogroup",
+              name: "q2",
+              title: "Radio group",
+              choices: ["A", "B", "C"]
+            },
+            {
+              type: "matrix",
+              name: "q3",
+              title: "Matrix",
+              columns: ["Col 1", "Col 2", "Col 3"],
+              rows: ["Row 1", "Row 2"]
+            }
+          ]
+        }
+      ]
+    });
+    expect(survey.widthMode).toBe("auto");
+    expect(survey.calculatedWidthMode, "text step is static").toBe("static");
+    expect(survey.bodyCss).toContain(survey.css.body + "--static");
+
+    survey.nextPage();
+    expect(survey.currentSingleElement?.name).toBe("q2");
+    expect(survey.calculatedWidthMode, "radiogroup step is static").toBe("static");
+    expect(survey.bodyCss).toContain(survey.css.body + "--static");
+
+    survey.nextPage();
+    expect(survey.currentSingleElement?.name).toBe("q3");
+    expect(survey.calculatedWidthMode, "matrix step is responsive").toBe("responsive");
+    expect(survey.bodyCss).toContain(survey.css.body + "--responsive");
+
+    survey.prevPage();
+    expect(survey.currentSingleElement?.name).toBe("q2");
+    expect(survey.calculatedWidthMode, "navigating back to radiogroup returns to static").toBe("static");
+
+    survey.questionsOnPageMode = "standard";
+    expect(survey.calculatedWidthMode, "standard mode with matrix is responsive").toBe("responsive");
+
+    survey.questionsOnPageMode = "questionPerPage";
+    expect(survey.calculatedWidthMode, "switching back to questionPerPage starts on q1 (static)").toBe("static");
+  });
+
+  test("Survey widthMode for 'questionPerPage' with start page and preview", () => {
+    var survey = new SurveyModel({
+      questionsOnPageMode: "questionPerPage",
+      firstPageIsStartPage: true,
+      showPreviewBeforeComplete: true,
+      pages: [
+        {
+          elements: [
+            { type: "html", name: "intro", html: "Welcome" }
+          ]
+        },
+        {
+          elements: [
+            { type: "text", name: "q1" },
+            {
+              type: "matrix",
+              name: "q2",
+              columns: ["Col 1", "Col 2"],
+              rows: ["Row 1"]
+            }
+          ]
+        }
+      ]
+    });
+    expect(survey.isStartPageActive).toBe(true);
+    expect(survey.calculatedWidthMode, "start page without responsive elements is static").toBe("static");
+
+    survey.start();
+    expect(survey.currentSingleElement?.name).toBe("q1");
+    expect(survey.calculatedWidthMode, "text step after start is static").toBe("static");
+
+    survey.nextPage();
+    expect(survey.currentSingleElement?.name).toBe("q2");
+    expect(survey.calculatedWidthMode, "matrix step is responsive").toBe("responsive");
+
+    survey.prevPage();
+    expect(survey.calculatedWidthMode).toBe("static");
+
+    survey.showPreview();
+    expect(survey.calculatedWidthMode, "preview mode includes matrix so it is responsive").toBe("responsive");
+
+    survey.cancelPreview();
+    expect(survey.calculatedWidthMode, "canceling preview returns to static for q1").toBe("static");
+  });
+
   test("Survey widthMode - css", () => {
     var survey = new SurveyModel({
       "elements": [

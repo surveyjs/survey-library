@@ -614,6 +614,21 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
   public get footerRow(): QuestionMatrixDropdownRenderedRow {
     return this.footerRowValue;
   }
+  public getColumnCount(): number {
+    if (!!this.headerRow && this.headerRow.cells.length > 0) {
+      return this.headerRow.cells.length;
+    }
+    const rows = this.rows || [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (row.isErrorsRow || row.isDetailRow || row.cells.length === 0) continue;
+      if (row.cells.length === 1 && row.cells[0].colSpans > 1) {
+        return row.cells[0].colSpans;
+      }
+      return row.cells.length;
+    }
+    return 0;
+  }
   public get isRowsDragAndDrop(): boolean {
     const matrix = getDynamicMatrix(this.matrix);
     return matrix?.isRowsDragAndDrop && matrix.isColumnLayoutHorizontal && !matrix.isMobile;

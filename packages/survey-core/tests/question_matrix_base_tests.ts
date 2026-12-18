@@ -103,6 +103,26 @@ describe("Matrix table CSS and cell aria labels", () => {
     survey.setIsMobile(true);
     expect(matrix.getTableBodyCss(), "alternate rows are not applied on mobile").toBe("bodyClass");
   });
+  test("root style sets --sd-table-col-count from the rendered columns", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrix", name: "q1", columns: ["col1", "col2"], rows: ["row1"] },
+        { type: "matrix", name: "q2", columns: ["col1", "col2"] },
+        { type: "matrixdropdown", name: "q3", columns: ["col1", "col2"], rows: ["row1"] },
+        { type: "matrixdynamic", name: "q4", columns: [{ name: "col1" }, { name: "col2" }], rowCount: 1 },
+      ],
+    });
+    const matrix = <QuestionMatrixModel>survey.getQuestionByName("q1");
+    const matrixWithoutRows = <QuestionMatrixModel>survey.getQuestionByName("q2");
+    const matrixdropdown = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q3");
+    const matrixdynamic = <QuestionMatrixDynamicModel>survey.getQuestionByName("q4");
+    expect(matrix.getRootStyle(), "single-select matrix counts the row title column").toEqual({ "--sd-table-col-count": 3 });
+    expect(matrixWithoutRows.getRootStyle(), "single-select matrix without rows").toEqual({ "--sd-table-col-count": 2 });
+    expect(matrixdropdown.getRootStyle(), "dropdown matrix counts the row title column").toEqual({ "--sd-table-col-count": 3 });
+    expect(matrixdynamic.getRootStyle(), "dynamic matrix counts the remove column").toEqual({ "--sd-table-col-count": 3 });
+    matrixdropdown.columns[0].visible = false;
+    expect(matrixdropdown.getRootStyle(), "hidden column is not counted").toEqual({ "--sd-table-col-count": 2 });
+  });
   test("table css reflects showHeader, verticalAlign, alternateRows and the footer in a dynamic matrix", () => {
     const survey = new SurveyModel({
       elements: [{ type: "matrixdynamic", name: "q1", columns: [{ name: "col1" }], rowCount: 1 }],

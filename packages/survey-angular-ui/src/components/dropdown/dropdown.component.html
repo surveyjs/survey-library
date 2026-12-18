@@ -23,7 +23,7 @@
                     <ng-template
                         [component]="{ name: model.inputFieldComponentName, data: { model: renderState.getSelectedAction(), question: model } }"></ng-template>
                 </ng-container>
-                <sv-ng-string *ngIf="model.showSelectedItemLocText" [model]="model.selectedItemLocText"></sv-ng-string>
+                <sv-ng-string-viewer *ngIf="model.showSelectedItemLocText" [model]="model.selectedItemLocText"></sv-ng-string-viewer>
                 <input #inputElement *ngIf="renderState.needRenderInput" type="text" autocomplete="off" [(ngModel)]="inputStringRendered"
                     [class]="model.cssClasses.filterStringInput" [attr.id]="model.getInputId()"
                     [attr.inputmode]="renderState.inputMode" [attr.tabindex]="renderState.noTabIndex ? null : -1"
@@ -55,7 +55,7 @@
                 [component]="{ name: model.inputFieldComponentName, data: { model: renderState.getSelectedAction(), question: model } }"></ng-template>
         </div>
         <div *ngIf="!model.showInputFieldComponent && model.readOnlyText" [class]="model.cssClasses.controlValue">
-            <sv-ng-string [model]="model.locReadOnlyText"></sv-ng-string>
+            <sv-ng-string-viewer [model]="model.locReadOnlyText"></sv-ng-string-viewer>
         </div>
         <sv-ng-action-bar [model]="renderState.editorButtons"></sv-ng-action-bar>
     </div>

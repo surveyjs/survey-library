@@ -105,13 +105,15 @@ describe("RowsDataSource: writes", () => {
     expect(stored.value.a === answer.a, "#5: a record not written stays the same object").toBe(true);
     expect(answer, "#6: the old answer is not changed").toEqual({ a: { x: 1 }, notRow: 5 });
   });
-  test("an empty record deletes its key", () => {
+  test("a record with no key left deletes its key; a kept empty value keeps it", () => {
     const stored = createSource(["a", "b"], { a: { x: 1 }, b: { x: 2 } });
     stored.source.update(0, { x: null });
+    expect(stored.value, "#0: stored as given").toEqual({ a: { x: null }, b: { x: 2 } });
+    stored.source.update(0, {});
     expect(stored.value, "#1").toEqual({ b: { x: 2 } });
     stored.source.update(1, undefined);
     expect(stored.value, "#2: nothing left is an empty answer; what that means is the owner's").toEqual({});
-    expect(stored.writes.map(write => write.changed), "#3").toEqual([[0], [1]]);
+    expect(stored.writes.map(write => write.changed), "#3").toEqual([[0], [0], [1]]);
   });
   test("an update of one of two rows with one key writes the key", () => {
     const stored = createSource(["a", "b", "a"], { a: { x: 1 } });

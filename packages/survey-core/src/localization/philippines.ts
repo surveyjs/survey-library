@@ -59,6 +59,8 @@ export var philippinesStrings = {
   completeText: "Kumpleto",
   // "Preview"
   previewText: "Silipin",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Preview",
   // "Edit"
   editText: "I-edit",
   // "Start"

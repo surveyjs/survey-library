@@ -61,6 +61,8 @@ export var haitianCreoleStrings = {
   completeText: "Ranpli",
   // [Auto-translated] "Preview"
   previewText: "Preview",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Aperçu",
   // [Auto-translated] "Edit"
   editText: "modifye",
   // "Start"

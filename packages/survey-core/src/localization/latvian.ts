@@ -59,6 +59,8 @@ export var latvianSurveyStrings = {
   completeText: "Iesniegt",
   // "Preview"
   previewText: "Priekšskatījums",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Priekšskatījums",
   // "Edit"
   editText: "Rediģēt",
   // "Start"

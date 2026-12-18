@@ -59,6 +59,8 @@ export var macedonianSurveyStrings = {
   completeText: "Заврши",
   // "Preview"
   previewText: "Преглед",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Преглед",
   // "Edit"
   editText: "Уредување",
   // "Start"

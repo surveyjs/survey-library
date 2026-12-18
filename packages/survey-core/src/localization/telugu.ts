@@ -59,6 +59,8 @@ export var teluguStrings = {
   completeText: "పూర్తి చేయండి",
   // "Preview"
   previewText: "ముందుగా వీక్షించు",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "ప్రివ్యూ",
   // "Edit"
   editText: "మార్పులు చెయ్యి",
   // "Start"

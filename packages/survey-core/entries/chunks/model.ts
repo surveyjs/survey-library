@@ -120,6 +120,7 @@ export {
 export {
   ILocalizableOwner,
   ILocalizableString,
+  ILocalizableStringChange,
   LocalizableString,
   LocalizableStrings
 } from "../../src/localizablestring";
@@ -294,7 +295,8 @@ export { SurveyProgressTextModel } from "../../src/surveyProgressTextModel";
 export { SurveyNavigationLayoutModel } from "../../src/surveyNavigationLayoutModel";
 export * from "../../src/surveyToc";
 export { SurveyProgressModel } from "../../src/surveyProgress";
-export { ProgressButtons } from "../../src/progress-buttons";
+export { ProgressButtons, PreviewNavigationStep } from "../../src/progress-buttons";
+export type { ProgressButtonsItem } from "../../src/progress-buttons";
 export * from "../../src/themes";
 export { SurveyModel, DefaultTheme, getBuiltInVariableNames } from "../../src/survey";
 export { IRunningAsyncOperation, SurveyAsyncOperationType } from "../../src/survey";

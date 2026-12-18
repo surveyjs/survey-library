@@ -177,6 +177,8 @@ export var defaultCss = {
     "sd-progress-buttons__list-element--current",
   progressButtonsListElementNonClickable:
     "sd-progress-buttons__list-element--nonclickable",
+  progressButtonsListElementNoDescription:
+    "sd-progress-buttons__list-element--no-description",
   progressButtonsPageTitle: "sd-progress-buttons__page-title",
   progressButtonsPageDescription: "sd-progress-buttons__page-description",
   progressTextInBar: "sd-hidden",
@@ -510,6 +512,7 @@ export var defaultCss = {
     itemHover: "sd-item--allowhover sd-radio--allowhover",
     itemControl: "sd-visuallyhidden sd-item__control sd-radio__control",
     itemDecorator: "sd-item__svg sd-radio__svg",
+    itemSvgIconId: "#icon-radio-16x16",
     cleanButtonIconId: "icon-cancel",
     chevronButton: "sd-dropdown_chevron-button",
     chevronButtonSvg: "sd-dropdown_chevron-button-svg",

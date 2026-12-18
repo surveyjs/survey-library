@@ -3985,8 +3985,8 @@ describe("Survey", () => {
       survey.doComplete();
       expect(survey.data, "#2").toEqual({ p: [{ j: "b" }] });
     });
-    test("a matrix detail panel: completion clears no hidden detail question, as before", () => {
-      const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c" }],
+    test("a matrix detail panel never shown: completion clears no hidden detail question, as before", () => {
+      const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c", cellType: "text" }],
         detailPanelMode: "underRow", detailElements: [
           { type: "text", name: "j" },
           { type: "text", name: "y", visibleIf: "{row.j} <> 'b'" },
@@ -9818,9 +9818,10 @@ describe("Survey", () => {
     expect(plainData.data.length, "Two rows in matrix").toBe(2);
     expect(plainData.data[0].name).toEqual("Row 1");
     expect(plainData.data[0].title).toEqual("Row 1 Title");
+    // A row's plain value is its stored record: "2" was stored as a string, as plainData.value shows it.
     expect(plainData.data[0].value).toEqual({
       "Column 1": 1,
-      "Column 2": 2,
+      "Column 2": "2",
       "Column 3": 3,
     });
     expect(plainData.data[0].displayValue).toEqual({
@@ -9831,7 +9832,7 @@ describe("Survey", () => {
     expect(plainData.data[1].name).toEqual("Row 2");
     expect(plainData.data[1].value).toEqual({
       "Column 1": 4,
-      "Column 2": 5,
+      "Column 2": "5",
       "Column 3": 4,
     });
     expect(plainData.data[1].displayValue).toEqual({

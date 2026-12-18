@@ -59,6 +59,8 @@ export var danishSurveyStrings = {
   completeText: "Færdig",
   // "Preview"
   previewText: "Forpremiere",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Forhåndsvisning",
   // "Edit"
   editText: "Redigér",
   // [Auto-translated] "Start"

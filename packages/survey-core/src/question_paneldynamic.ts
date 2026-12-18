@@ -1,5 +1,5 @@
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
-import { getNameOfSuffixedKey, HashTable, Helpers } from "./helpers";
+import { HashTable, Helpers } from "./helpers";
 import type { QuestionExpressionModel } from "./question_expression";
 import {
   IElement,
@@ -145,10 +145,7 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
   public get questions(): Array<Question> {
     return this.panel.questions;
   }
-  public getComment(name: string): string {
-    var result = this.getValue(Helpers.getCommentKey(name));
-    return result ? result : "";
-  }
+  // A nested matrix of a panel not rendered keeps its rows unbuilt (initDataUI).
   protected updateQuestionFromRecord(question: Question, record: any): void {
     super.updateQuestionFromRecord(question, record);
     question.initDataUI();
@@ -158,12 +155,6 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
     if (!!this.panel && this.data["hasSurveyHandlers"](["onUpdatePanelCssClasses"])) {
       this.panel["clearCssClasses"]();
     }
-  }
-  /* A question of a new panel takes its record from the survey data (setSurveyImpl), not as a value
-     assigned to it: an empty field is taken as it is, a missing comment stays unset, and the value is
-     not changed directly - the same update an assignment from outside gives the panel. */
-  protected fillQuestionFromRecord(question: Question, record: any): void {
-    this.updateQuestionFromRecord(question, record);
   }
   /* The panel is kept for another record (QuestionPanelDynamicModel.rebindPanels). The base resets and
      fills its questions; what the panel and its nested panels hold themselves goes too: their errors, and
@@ -285,10 +276,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       // Its elements added or removed too: the panels a batch creates after the change have it.
       this.dropNewPanelsJson();
       if (options.name === "title") {
-        this.propertyValueChanged("templateTitle", options.oldValue, options.newValue);
+        this.propertyValueChanged("templateTitle", options.oldValue, options.newValue, undefined, undefined, options.locChange);
       }
       if (options.name === "description") {
-        this.propertyValueChanged("templateDescription", options.oldValue, options.newValue);
+        this.propertyValueChanged("templateDescription", options.oldValue, options.newValue, undefined, undefined, options.locChange);
       }
     });
     this.addExpressionProperty("panelCountExpression",
@@ -688,19 +679,12 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private get isRebuildingPanels(): boolean {
     return this.rebuildingPanelsScope.isActive;
   }
-  /* The panels of the view are built for records the value holds: without a view the same records got
-     their panels while the survey loaded its data, which writes no static default into them and
-     clears no answer a first condition run hides. Their questions ask it (Question). */
-  private storedRecordsBuildScope: ValueScope<boolean> = new ValueScope<boolean>(false);
-  protected isBuildingChildrenForStoredRecords(): boolean {
-    return this.storedRecordsBuildScope.value;
-  }
   /* The panels func creates are stored with the values they wrote and their first conditions run. The
      records of a data source are shown with what the panels compute, defaults included, and it goes
      with their next update (runShowingRecords). */
   private buildPanels(func: () => void, areRecordsStored: boolean): boolean {
     try {
-      return this.storedRecordsBuildScope.run(areRecordsStored && !this.isRemoteData, (): boolean => {
+      return this.runBuildForRecords(areRecordsStored, (): boolean => {
         this.prepareValueForPanelCreating();
         this.panelsBeforeCreating = [].concat(this.panelsCore);
         func();
@@ -1678,26 +1662,28 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (val == this.panelsCore.length || this.useTemplatePanel) return;
     this.updateBindings("panelCount", val);
     this.prepareValueForPanelCreating();
-    this.prepareNewPanelRecords(val);
+    const hasRecords = this.prepareNewPanelRecords(val);
     const isAddingOnePanel = val - this.panelCount === 1;
     const firstAddedIndex = this.panelCount;
     let isPanelsWalked = false;
     try {
-      this.runCreatingPanels(val - this.panelCount, (): void => {
-        for (let i = this.panelCount; i < val; i++) {
-          const panel = this.createNewPanel();
-          this.panelsCore.push(panel);
-          this.setPanelState(panel, this.panelsCore.length - 1);
+      isPanelsWalked = this.runBuildForRecords(hasRecords || this.isBuildingChildrenForStoredRecords(), (): boolean => {
+        this.runCreatingPanels(val - this.panelCount, (): void => {
+          for (let i = this.panelCount; i < val; i++) {
+            const panel = this.createNewPanel();
+            this.panelsCore.push(panel);
+            this.setPanelState(panel, this.panelsCore.length - 1);
+          }
+        });
+        if (isAddingOnePanel) {
+          this.singleInputOnAddItem(this.panelCountByValueScope.value);
         }
+        if (val < this.panelCount) {
+          this.disposePanels(this.panelsCore.splice(val, this.panelCount - val));
+        }
+        this.dynamicAnimation.disablePanelsAnimations();
+        return this.setValueAfterPanelsCreating();
       });
-      if (isAddingOnePanel) {
-        this.singleInputOnAddItem(this.panelCountByValueScope.value);
-      }
-      if (val < this.panelCount) {
-        this.disposePanels(this.panelsCore.splice(val, this.panelCount - val));
-      }
-      this.dynamicAnimation.disablePanelsAnimations();
-      isPanelsWalked = this.setValueAfterPanelsCreating();
     } finally {
       this.clearPanelsCreating();
     }
@@ -1736,7 +1722,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private syncRecordCount(val: number, createRecord?: (i: number) => any): void {
     const list = this.dataList;
     if (!createRecord && this.isPagingActive) {
-      createRecord = (): any => this.createNewRecord();
+      createRecord = (i: number): any => this.createNewRecord(undefined, i);
     }
     this.runInternalValueChange((): void => {
       list.batch((): void => {
@@ -1860,21 +1846,23 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (this.storedRecordCount === panelCount) return;
     this.syncRecordCount(panelCount, (i: number): any => {
       const panel = this.panels[i];
-      const panelValue = !!panel ? panel.getValue() : this.createNewRecord();
+      const panelValue = !!panel ? panel.getValue() : this.createNewRecord(undefined, i);
       return !Helpers.isValueEmpty(panelValue) ? panelValue : {};
     });
   }
-  /* The panels a count change creates are built from their records: the defaultPanelValue, as an added
-     panel's. They read it from the buffered value, and its store is the store of the new panels' values. */
-  private prepareNewPanelRecords(count: number): void {
-    if (this.panelAddScope.isActive || this.isValueEmpty(this.defaultPanelValue) || !this.canStoreRecordsToCount()) return;
+  /* Given records - the stored ones, then with a defaultPanelValue created ones (createNewRecord) - build their panels
+     as stored, as a matrix row is built. The panels read them from the buffered value, which the build then stores. */
+  private prepareNewPanelRecords(count: number): boolean {
+    if (this.panelAddScope.isActive || !this.canStoreRecordsToCount()) return false;
     const value = Array.isArray(this.addingNewPanelsValue) ? [].concat(this.addingNewPanelsValue) : [];
-    if (value.length !== this.panelsCore.length || value.length >= count) return;
+    if (value.length < this.panelsCore.length) return false;
+    if (value.length >= count || this.isValueEmpty(this.defaultPanelValue)) return value.length >= count;
     while(value.length < count) {
-      value.push(this.composeNewRecord([], undefined, undefined, this.defaultPanelValue));
+      value.push(this.createNewRecord(undefined, value.length));
     }
     this.addingNewPanelsValue = value;
     this.isNewPanelsValueChanged = true;
+    return true;
   }
   /**
    * An expression that dynamically calculates the panel count. Overrides the static [`panelCount`](#panelCount) property.
@@ -2450,7 +2438,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       const recordIndex = index > -1 ? this.getInsertIndexForOperation(index) : list.getInsertIndexAtMaterializedPosition(position);
       if (recordIndex < 0) return null;
       // The template defaults and the default panel value, then the copy from the last entry in the window.
-      const at = this.addRecordRemote(this.createNewRecord(this.getCopySourceRecord()), recordIndex).index;
+      const at = this.addRecordRemote(this.createNewRecord(this.getCopySourceRecord(), recordIndex), recordIndex).index;
       const added = list.indexToMaterializedIndex(at);
       // A record the view hides has no panel: the page and the current panel stay, as in the paged add.
       if (added < 0) return null;
@@ -2479,7 +2467,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private addPanelInPage(index: number): PanelModel {
     const list = this.dataList;
     const target = this.getInsertTarget(index);
-    const record = this.createNewRecord(this.getCopySourceRecord());
+    const record = this.createNewRecord(this.getCopySourceRecord(), target.at);
     this.updateBindings("panelCount", list.count + 1);
     let at = -1;
     this.runInternalValueChange((): void => {
@@ -2500,9 +2488,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      created - the template questions' default values and defaultPanelValue - and then copyFrom. Under
      paging a record is created long before its panel, and the panel of an unvisited page is never
      created at all. */
-  private createNewRecord(copyFrom?: any): any {
-    return this.composeNewRecord(this.template.questions, (q: Question): Question => q, (q: Question): string => q.getValueName(),
-      this.defaultPanelValue, copyFrom);
+  private createNewRecord(copyFrom?: any, index?: number): any {
+    return this.composeNewRecord(this.defaultPanelValue, copyFrom, index);
   }
   /* The record copyDefaultValueFromLastEntry copies from in the record-first adds (the paged and the
      remote one), read before the insert: the current panel's in carousel and tab mode, the last entry
@@ -2566,7 +2553,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
         copyFrom = fromIndex > -1 ? list.getRecord(fromIndex) || {} : undefined;
       }
       if (this.isValueEmpty(this.defaultPanelValue) && !copyFrom) return undefined;
-      return Object.assign({}, list.getRecord(recordIndex), this.composeNewRecord([], undefined, undefined, this.defaultPanelValue, copyFrom));
+      return Object.assign({}, list.getRecord(recordIndex), Helpers.getUnbindValue(this.defaultPanelValue), Helpers.getUnbindValue(copyFrom));
     }, undefined, (): void => this.storeRecordsToCountCore());
   }
   private panelAddScope: Scope = new Scope();
@@ -2850,14 +2837,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     this.verifyRecordsUnknownKeys(val, context);
     return true;
   }
-  /* QuestionRecordsModel hook of isRecordKeyUnknown, as released: a key a question of the record's panel
-     - of the template for a record without a panel - stores under its value name, or a comment or
-     totals key of such a question by its name, the suffix at the end. */
-  protected isRecordKeyOfType(key: string, item: QuestionRecordItem): boolean {
-    const panel = !!item ? (<QuestionPanelDynamicItem>item).panel : this.template;
-    return !!panel.getQuestionByValueName(key) || this.isCorrectValueWithPostPrefix(panel, key, settings.commentSuffix) ||
-      this.isCorrectValueWithPostPrefix(panel, key, settings.matrix.totalsSuffix);
-  }
   // "none" and "rows": the panels that exist; "all": panels, which builds them.
   protected forEachNestedWalkItem(build: NestedWalkBuild, func: NestedWalkItemVisit): boolean | void {
     const panels = build === "all" ? this.panels : this.panelsCore;
@@ -2870,8 +2849,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     return visit({ element: <PanelModel>item, role: "item", segment: segment, location: "nested", visible: visible });
   }
   protected clearIncorrectValuesInObjects(): void {
-    for (var i = 0; i < this.panelsCore.length; i++) {
-      this.clearIncorrectValuesInPanel(i);
+    for (let i = 0; i < this.panelsCore.length; i++) {
+      this.panelsCore[i].clearIncorrectValues();
+      this.clearRecordUnknownKeys(this.getRecordIndexAtCreatedPosition(i), <QuestionPanelDynamicItem>this.panelsCore[i].data);
     }
   }
   /* QuestionRecordsModel hook: a temporary panel for a record without one, built from the template as
@@ -2903,7 +2883,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       },
       clearIncorrectValues: (): void => { panel.clearIncorrectValues(); },
       validate: (): boolean => this.validateRecordObjectQuietly((context: ValidationContext): boolean => panel.validateElement(context)),
-      clearValueIfInvisible: (reason: string): void => { this.clearValueInPanelIfInvisible(panel, reason); },
       dispose: (): void => { panel.dispose(); }
     };
   }
@@ -2921,26 +2900,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   // QuestionRecordsModel hook of getQuestionFromRecord.
   protected getItemQuestionByName(item: QuestionRecordItem, name: string): IQuestion {
     return (<QuestionPanelDynamicItem>item).panel.getQuestionByName(name);
-  }
-  /* The unknown keys of a record go in one write. A matrix row removes them one write per key
-     (deleteUnknownValueKey). Both as released, so the number of value-change events differs. */
-  private clearIncorrectValuesInPanel(position: number) {
-    var panel = this.panelsCore[position];
-    panel.clearIncorrectValues();
-    const index = this.getRecordIndexAtCreatedPosition(position);
-    const record = index < 0 ? undefined : this.getListRecordAt(index);
-    if (!record) return;
-    const keys = this.getRecordUnknownKeys(index, record, <QuestionPanelDynamicItem>panel.data);
-    if (keys.length === 0) return;
-    this.writeRecordAt(index, (values: any): void => { keys.forEach((key: string): void => { delete values[key]; }); });
-  }
-  private isCorrectValueWithPostPrefix(
-    panel: PanelModel,
-    key: string,
-    postPrefix: string
-  ): boolean {
-    const name = getNameOfSuffixedKey(key, postPrefix);
-    return !!name && !!panel.getQuestionByName(name);
   }
   public addConditionObjectsByContext(objects: Array<IConditionObject>, context: any): void {
     const contextQ = !!context?.isValidator ? context.errorOwner : context;
@@ -3114,9 +3073,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   protected runItemsCondition(properties: HashTable<any>): void {
     // One paging sync and one render for the whole run, a page rebuild included.
     this.runWithOneRender((): void => {
-      if (!this.rebuildStalePage(properties).isRebuilt) {
-        this.runPanelsCondition(this.panelsCore, properties);
-      }
+      const stalePage = this.rebuildStalePage(properties);
+      const isChanged = stalePage.isRebuilt || this.runPanelsCondition(this.panelsCore, properties) || stalePage.isChanged;
+      this.clearHiddenAfterItemsRun(isChanged, properties);
     });
   }
   protected getRecordVisibleIfPropertyName(): string {
@@ -3131,7 +3090,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (!this.data) return;
     this.runCondition(this.getDataFilteredProperties());
   }
-  protected runPanelsCondition(panels: PanelModel[], properties: HashTable<any>): void {
+  // Returns whether a panel was shown or hidden.
+  protected runPanelsCondition(panels: PanelModel[], properties: HashTable<any>): boolean {
     /* Every paging sync and page render requested during the run - by the "visible" handler, which
        fires inside panel.runCondition(), by the call below, by anything a condition reaches - collapses
        into one after the loop. */
@@ -3139,33 +3099,30 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (isPanelsCore) {
       this.onBuiltItemsWalked();
     }
-    let visibleIndex = 0;
+    let isChanged = false;
     this.runWithOneRender((): void => this.runInternalValueChange((): void => this.runComputedWrites((): void => {
       for (var i = 0; i < panels.length; i++) {
         const panel = panels[i];
         const panelName = settings.expressionVariables.panel;
         const newProps = Helpers.createCopy(properties);
         newProps[panelName] = panel;
+        const wasVisible = panel.visible;
         panel.runCondition(newProps);
+        isChanged = isChanged || wasVisible !== panel.visible;
         // The owner-visibility layer of the list: visiblePanels stays incrementally maintained by the
         // "visible" property-changed handler, this only keeps the list flags in step with it - for
         // the panels of the question at once after the loop (setItemRecordsVisible, as the matrix's rows).
         if (!isPanelsCore)this.setPanelRecordVisible(panel);
-        if (panel.isVisible) {
-          visibleIndex++;
-        }
       }
       if (isPanelsCore)this.setItemRecordsVisible(panels.length, (position: number): boolean => panels[position].visible);
     })));
-    if (isPanelsCore) {
-      this.clearHiddenAnswersWithoutObjects(properties);
-    }
+    return isChanged;
   }
   // QuestionRecordsModel hook of updateRecordsExpressionFields: the expression questions of the template.
   protected getRecordExpressionQuestions(): Array<QuestionExpressionModel> {
     return this.template.questions.filter((q: Question): boolean => q.getType() === "expression") as Array<QuestionExpressionModel>;
   }
-  // QuestionRecordsModel hooks of clearHiddenAnswersWithoutObjects: the template questions and the panels around them.
+  // Hooks of the hidden answers in records without an object (HiddenAnswerTracker): the template questions and the panels around them.
   protected getRecordConditionalInputs(): Array<Question> {
     const template = this.template;
     return template.questions.filter((q: Question): boolean => {
@@ -3283,89 +3240,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     }
     return true;
   }
-  protected clearValueOnHidding(isClearOnHidden: boolean): void {
-    if (this.isRemoteData) return;
-    if (!isClearOnHidden) {
-      if (!!this.survey && this.survey.getQuestionClearIfInvisible("onHidden") === "none") return;
-      this.clearValueInPanelsIfInvisible("onHiddenContainer");
-    }
-    super.clearValueOnHidding(isClearOnHidden);
-  }
-  // The questions of the panels are cleared as the elements of a hidden container.
-  protected clearObjectsIfInvisible(reason: string): void {
-    this.clearValueInPanelsIfInvisible(reason === "onHidden" ? "onHiddenContainer" : reason);
-  }
-  private clearValueInPanelsIfInvisible(reason: string): void {
-    for (var i = 0; i < this.panelsCore.length; i++) {
-      this.clearValueInPanelIfInvisible(this.panelsCore[i], reason);
-    }
-    this.clearValueInRecordsWithoutPanel(reason);
-    this.clearValueInRecordsWithoutPanelAtComplete(reason);
-  }
-  private clearValueInPanelIfInvisible(panel: PanelModel, reason: string): void {
-    panel.questions.forEach((q: Question): void => {
-      if (q.visible && !panel.isVisible) return;
-      q.clearValueIfInvisible(reason);
-    });
-  }
-  /* Under paging in memory only the page has panels: the invisible answers of the records without one
-     are cleared over the stored records, the way a panel clears its own questions
-     (Question.clearValueIfInvisible), by the walk of QuestionRecordsModel
-     (collectRecordChangesWithoutObjects), and the changes are written once, as one of the question's
-     own changes. The template holds the questions of a record and the panels around them. The matrix
-     has no such walk at clear time - its cells clear their answers only when they are hidden under
-     onHidden (clearHiddenAnswersWithoutObjects follows that for the records without a row), and it
-     drops a hidden row whole (clearInvisibleValuesInRows).
-     - A record the list filter excludes has no object without paging either and keeps its answers.
-     - A record the visibility condition hides keeps the answers of its questions that are visible
-       themselves; the others go, as in a hidden panel.
-     - A question is visible in a record when its visible / visibleIf and those of the template
-       panels around it pass over the record (isRecordInputContainerVisible); the question and the record are its
-       parents too (onHiddenContainer).
-     - Clearing removes the value name and its comment key, the keys clearValue() removes. A question
-       without an answer is not judged: no condition runs for it.
-     - A question that holds records or panels of its own is one question here: cleared whole when it
-       is invisible, left as it is otherwise - its own clean-up does not run in a record without an
-       object (a paging limitation). The same holds for any other clean-up inside one question.
-     Cost: the walk's, only when the survey clears invisible values. */
-  private clearValueInRecordsWithoutPanel(reason: string): void {
-    if (!this.canCleanRecordsWithoutObjects() || this.isEmpty()) return;
-    const properties = this.getDataFilteredProperties();
-    this.decideRecordsVisibility();
-    const questions = this.template.questions.filter((q: Question): boolean => this.canRecordQuestionBeCleared(q, reason));
-    if (questions.length === 0) return;
-    const survey = this.survey;
-    const list = this.dataList;
-    const isStartPage = !!this.page && this.page.isStartPage;
-    const changes = this.collectRecordChangesWithoutObjects(properties, (index: number, record: any, visibility: IRecordElementVisibility): any => {
-      // The parents every question of the record has: the question that owns the records and the record.
-      const areQuestionAndRecordVisible = this.isVisible && list.isRecordVisible(index);
-      let cleared: any;
-      questions.forEach((q: Question): void => {
-        if (!this.hasRecordQuestionAnswer(cleared || record, q.getValueName())) return;
-        const isSelfVisible = visibility.isVisible(q);
-        if (isSelfVisible && !list.isRecordVisible(index)) return;
-        const isParentVisible = areQuestionAndRecordVisible && this.isRecordInputContainerVisible(visibility, q);
-        const canClear = reason === "onHiddenContainer" && !isParentVisible ||
-          !(isSelfVisible && isParentVisible) && !isStartPage && !survey.hasVisibleQuestionByValueName(q);
-        if (!canClear) return;
-        cleared = this.removeRecordAnswer(record, cleared, q.getValueName());
-      });
-      return cleared;
-    });
-    this.runInternalValueChange((): void => this.writeRecordChanges(changes));
-  }
-  /* At complete a built panel's questions run their own clean-up (a select question drops an answer
-     its choices do not have): a record without a panel gets it after the invisible answers are cleared,
-     over its stored answers, or from a temporary panel where a question's clean-up depends on the record
-     (cleanRecordsWithoutObjectsAtComplete). Cost: a pass over the template questions per record, and a
-     temporary panel only for a record that holds an answer of such a question (or one it computes), or an
-     answer only a built question can judge. */
-  // The survey passes "none" at completion when its own setting is "none": a question's clearIfInvisible still decides.
-  private clearValueInRecordsWithoutPanelAtComplete(reason: string): void {
-    if (reason !== "onComplete" && reason !== "none") return;
-    this.cleanRecordsWithoutObjectsAtComplete(this.template, (cleanupObject: IRecordCleanupObject): void => cleanupObject.clearValueIfInvisible(reason));
-  }
   // What puts a panel into visiblePanels.
   protected isItemVisible(item: QuestionRecordItem): boolean {
     return (<QuestionPanelDynamicItem>item).panel.visible;
@@ -3377,18 +3251,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     var values = this.getUnbindValue(value);
     if (!values || !Array.isArray(values)) return values;
     return this.getRecordsDisplayValue(keysAsText, values);
-  }
-  /* The record's panel formats it. Under a view - a filter, a sort, paging - a record without a panel
-     is formatted through the template, which gives the same text the panel would when the choices do
-     not depend on the panel. Choices that depend on {panel.x}, and a choicesByUrl whose answer is not
-     in the ChoicesRestful cache yet, give the raw value - reading here never starts a request. Without
-     a view a record has no panel only while the panels were never built: it keeps its values. */
-  protected getRecordDisplayValue(keysAsText: boolean, item: QuestionRecordItem, record: any, recordIndex: number): any {
-    // Without a view a record without a panel is shown as it is stored, as released.
-    if (!item) return this.hasDataListView ? this.formatRecordWithoutObject(keysAsText, record, recordIndex) : record;
-    const panel = (<QuestionPanelDynamicItem>item).panel;
-    return this.formatRecordDisplayValue(keysAsText, record,
-      (key: string): Question => <Question>panel.getQuestionByValueName(key) || this.getSharedQuestionFromArray(key, recordIndex));
   }
   /* The panels are validated before the duplicate check: a panel's validation resets the errors of its
      key question, and the check adds them. The focus goes where the first error is: the first panel
@@ -3580,7 +3442,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const oldPanels = this.panelsCore.splice(0, this.panelsCore.length);
     this.markPanelsLeft(oldPanels);
     this.hasPanelBuildFirstTime = false;
-    const build = (): void => this.storedRecordsBuildScope.run(!isCleared, (): void => this.buildPanelsFirstTime(true));
+    const build = (): void => this.runBuildForRecords(!isCleared, (): void => this.buildPanelsFirstTime(true));
     this.panelCountByValueScope.run(true, (): void => {
       if (isCleared) {
         this.clearedBuildScope.run(build);
@@ -3642,25 +3504,20 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       this.rebuildPanels();
     }
   }
-  public getValueChangingOptions(childQuestion: Question): any {
-    let pnl = childQuestion.parent;
-    while(!!pnl && !!pnl.parent) {
-      pnl = pnl.parent;
-    }
-    if (!pnl) return undefined;
-    const panel = pnl;
-    const position = this.panels.indexOf(<PanelModel>panel);
-    // A question of a removed panel writes nothing: there is no change to announce.
-    const item = <QuestionPanelDynamicItem>(<PanelModel>panel).data;
-    if (position < 0 && !!item && this.leftItems.has(item)) return undefined;
-    return addRecordGetter({
-      question: this,
-      panel: panel,
-      name: childQuestion.name,
-      panelIndex: this.getChangingPanelIndex(<PanelModel>panel, position),
-      panelData: this.getPanelItemDataByIndex(position),
-      oldValue: childQuestion.value
-    }, panel);
+  protected getRecordEventName(isChanging: boolean): string {
+    return isChanging ? "onDynamicPanelValueChanging" : "onDynamicPanelValueChanged";
+  }
+  /* A question of a removed panel writes nothing: there is no change to announce. options.name is the name of the
+     question of the key, its comment key for a comment; a key of no question keeps its own. */
+  protected createRecordEventOptions(isChanging: boolean, item: QuestionPanelDynamicItem, name: string, value: any, oldValue: any): any {
+    const panel = item.panel;
+    const position = this.panels.indexOf(panel);
+    if (position < 0 && this.leftItems.has(item)) return undefined;
+    const valueName = Helpers.getNameOfCommentKey(name);
+    const question = item.getQuestionsByValueName(valueName || name)[0];
+    if (!!question) name = !!valueName ? Helpers.getCommentKey(question.name) : question.name;
+    return addRecordGetter({ question: this, panel: panel, name: name, panelIndex: this.getChangingPanelIndex(panel, position),
+      panelData: this.getPanelItemDataByIndex(position), value: value, oldValue: oldValue }, panel);
   }
   /* A panel that is not among the panels yet is being created for its record: its questions' defaults
      are announced under the index the record takes. The template stays at -1. */
@@ -3728,18 +3585,15 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   /* The questions the validation on value change checks: the one being written, and the ones of the
      writes this one runs inside. A nested write adds its question to a copy, so the outer write
      keeps its own list. A panel that is being built checks none. */
-  protected writeItemRecordValue(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): void {
-    if (position < 0) {
-      super.writeItemRecordValue(item, position, name, val, isDeleting);
-      return;
-    }
+  protected writeItemRecordValue(item: QuestionRecordItem, position: number, name: string, val: any, isDeleting: boolean): { record: any, oldValue: any } {
+    if (position < 0) return super.writeItemRecordValue(item, position, name, val, isDeleting);
     const prevChangingValueQuestions = this.changingValueQuestionsScope.value;
     const questions = Array.isArray(prevChangingValueQuestions) ? [].concat(prevChangingValueQuestions) : [];
     const q = this.getRecordFieldQuestion(item, name);
     if (!!q) {
       questions.push(q);
     }
-    this.changingValueQuestionsScope.run(questions, (): void => super.writeItemRecordValue(item, position, name, val, isDeleting));
+    return this.changingValueQuestionsScope.run(questions, (): any => super.writeItemRecordValue(item, position, name, val, isDeleting));
   }
   protected get isAddingNewItems(): boolean {
     return this.isAddingNewPanels;

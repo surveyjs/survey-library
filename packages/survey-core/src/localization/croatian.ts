@@ -59,6 +59,8 @@ export var croatianStrings = {
   completeText: "Kompletan",
   // "Preview"
   previewText: "Pregled",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Pregled",
   // "Edit"
   editText: "Uređivanje",
   // "Start"

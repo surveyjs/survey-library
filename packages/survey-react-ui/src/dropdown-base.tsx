@@ -1,10 +1,11 @@
 import * as React from "react";
-import { Base, Helpers, Question, DropdownListModel, DropdownRenderState, settings, ItemValue } from "survey-core";
+import { Base, Helpers, Question, DropdownListModel, DropdownRenderState, settings, ItemValue, LocalizableString } from "survey-core";
 import { Popup } from "./components/popup/popup";
 import { ReactElementFactory } from "./element-factory";
 import { SurveyQuestionCommentValueItem } from "./reactquestion_comment";
 import { SurveyQuestionUncontrolledElement } from "./reactquestion_element";
 import { SurveyActionBar } from "./components/action-bar/action-bar";
+import { SurveyLocStringViewer } from "./string-viewer";
 
 export class SurveyQuestionDropdownBase<T extends Question> extends SurveyQuestionUncontrolledElement<T> {
   inputElement: HTMLInputElement | null;
@@ -57,7 +58,7 @@ export class SurveyQuestionDropdownBase<T extends Question> extends SurveyQuesti
     }
     if (this.question.readOnlyText) {
       return (<div className={this.question.cssClasses.controlValue}>
-        {this.renderLocString(this.question.locReadOnlyText)}
+        {this.renderLocStringViewer(this.question.locReadOnlyText)}
       </div>);
     }
     return null;
@@ -101,9 +102,12 @@ export class SurveyQuestionDropdownBase<T extends Question> extends SurveyQuesti
       const actionItem = this.renderState.getSelectedAction();
       return ReactElementFactory.Instance.createElement(this.question.inputFieldComponentName, { item: actionItem, question: this.question });
     } else if (this.question.showSelectedItemLocText) {
-      return this.renderLocString(this.question.selectedItemLocText);
+      return this.renderLocStringViewer(this.question.selectedItemLocText);
     }
     return null;
+  }
+  private renderLocStringViewer(locStr: LocalizableString) {
+    return <SurveyLocStringViewer model={locStr}></SurveyLocStringViewer>;
   }
 
   protected renderInput(): React.JSX.Element {

@@ -59,6 +59,8 @@ export var icelandicSurveyStrings = {
   completeText: "Lokið",
   // "Preview"
   previewText: "Forskoða",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Forskoðun",
   // "Edit"
   editText: "Breyta",
   // "Start"

@@ -73,11 +73,13 @@ describe("SurveyModel.getRunningAsyncOperations", () => {
       }],
     });
     survey.setValue("q1", "ok");
+    // Wait for the validation to land, not for a fixed time: a busy test worker delays the timers
+    const completed = new Promise<void>(resolve => { survey.onComplete.add(() => resolve()); });
     survey.tryComplete();
     const operations = survey.getRunningAsyncOperations();
     expect(operations.map(operation => operation.type)).toEqual(["validators"]);
     expect((<any>operations[0].owner).name, "the question that validates").toBe("q1");
-    await delay(15);
+    await completed;
     expect(types(survey)).toEqual([]);
     expect(survey.state).toBe("completed");
   });
@@ -93,11 +95,16 @@ describe("SurveyModel.getRunningAsyncOperations", () => {
         { type: "expression", name: "rate", expression: "asyncCoreOpsRate({q1})" },
       ],
     });
+    // The run started on loading is still in flight, so setValue re-runs the expression only after it
+    // lands (#12548): two timers in a row. Wait for the result, not for a fixed time.
+    const rateSet = new Promise<void>(resolve => {
+      survey.onValueChanged.add((_, options) => { if (options.name === "rate") resolve(); });
+    });
     survey.setValue("q1", "EUR");
     const operations = survey.getRunningAsyncOperations();
     expect(operations.map(operation => operation.type)).toEqual(["expressions"]);
     expect((<any>operations[0].owner).name, "the expression question that waits").toBe("rate");
-    await delay(15);
+    await rateSet;
     expect(types(survey)).toEqual([]);
     expect(survey.getValue("rate")).toBe(1.1);
   });

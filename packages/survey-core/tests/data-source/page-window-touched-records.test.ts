@@ -2194,11 +2194,11 @@ describe("Paged dynamic panel: clearing invisible values gives the unpaged answe
       { type: "panel", name: "box", visibleIf: "{panel.show} = 'yes'", elements: [{ type: "text", name: "secret" }] }];
     expect(expectSameAsUnpaged({ templateElements: template }, sixRecords(showOnThree)).pd).toEqual(onlyThreeKeepsSecret);
   });
-  test("a record templateVisibleIf hides keeps its visible answers and loses the invisible ones", () => {
+  test("a record templateVisibleIf hides goes at complete; a visible record loses its invisible answers", () => {
     const template = [{ type: "text", name: "show" }, { type: "text", name: "a" }, { type: "text", name: "secret", visibleIf: "{panel.a} = 'x'" }];
     const data = sixRecords((i: number): any => ({ show: i % 2 === 1 ? "hide" : "no", a: "y", secret: "s" + i }));
     expect(expectSameAsUnpaged({ templateVisibleIf: "{panel.show} != 'hide'", templateElements: template }, data).pd)
-      .toEqual(sixRecords((i: number): any => ({ show: i % 2 === 1 ? "hide" : "no", a: "y" })));
+      .toEqual([{ show: "no", a: "y" }, { show: "no", a: "y" }, { show: "no", a: "y" }]);
   });
   test("clearIfInvisible none keeps every answer", () => {
     const template = [{ type: "text", name: "show" }, { type: "text", name: "secret", visibleIf: "{panel.show} = 'yes'", clearIfInvisible: "none" }];

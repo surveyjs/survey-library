@@ -269,7 +269,7 @@ export function checkRecordsQuestionSurface(question: Question): Array<any> {
   // @ts-expect-error protected
   const ddShared1: DeclaredKeys<QuestionMatrixDropdownModel> = "getDataSource";
   // @ts-expect-error protected
-  const ddShared2: DeclaredKeys<QuestionMatrixDropdownModel> = "formatRecordDisplayValue";
+  const ddShared2: DeclaredKeys<QuestionMatrixDropdownModel> = "getRecordDisplayValue";
   // @ts-expect-error protected
   const ddShared3: DeclaredKeys<QuestionMatrixDropdownModel> = "getRecordCountLimit";
   // @ts-expect-error protected
@@ -283,7 +283,7 @@ export function checkRecordsQuestionSurface(question: Question): Array<any> {
   // @ts-expect-error protected
   const mdShared1: DeclaredKeys<QuestionMatrixDynamicModel> = "getDataSource";
   // @ts-expect-error protected
-  const mdShared2: DeclaredKeys<QuestionMatrixDynamicModel> = "formatRecordDisplayValue";
+  const mdShared2: DeclaredKeys<QuestionMatrixDynamicModel> = "getRecordDisplayValue";
   // @ts-expect-error protected
   const mdShared3: DeclaredKeys<QuestionMatrixDynamicModel> = "getRecordCountLimit";
   // @ts-expect-error protected
@@ -297,7 +297,7 @@ export function checkRecordsQuestionSurface(question: Question): Array<any> {
   // @ts-expect-error protected
   const pdShared1: DeclaredKeys<QuestionPanelDynamicModel> = "getDataSource";
   // @ts-expect-error protected
-  const pdShared2: DeclaredKeys<QuestionPanelDynamicModel> = "formatRecordDisplayValue";
+  const pdShared2: DeclaredKeys<QuestionPanelDynamicModel> = "getRecordDisplayValue";
   // @ts-expect-error protected
   const pdShared3: DeclaredKeys<QuestionPanelDynamicModel> = "getRecordCountLimit";
   // @ts-expect-error protected

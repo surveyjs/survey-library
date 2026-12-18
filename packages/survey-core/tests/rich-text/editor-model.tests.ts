@@ -628,6 +628,37 @@ describe("rich text editor model", () => {
     expect(jsonOf("hidden").toolbarVisibility).toBe("never");
   });
 
+  test("a floating toolbar is the same fixed popup as the link dialog", () => {
+    const question = new QuestionRichTextModel("c");
+    question.toolbarVisibility = "onFocus";
+    const element = document.createElement("div");
+    document.body.appendChild(element);
+    const model = new RichTextEditorModel(question);
+    try {
+      model.attach(element);
+      expect(model.toolbarPopup.positionMode).toBe("flex");
+      expect(model.toolbarPopup.horizontalPosition).toBe("center");
+      expect(model.toolbarPopup.displayMode).toBe("popup");
+      expect(model.toolbarPopup.contentComponentName).toBe("sv-action-bar");
+      expect(model.toolbarPopup.isVisible).toBe(false);
+      element.dispatchEvent(new FocusEvent("focus"));
+      expect(model.toolbarPopup.isVisible).toBe(true);
+      element.dispatchEvent(new FocusEvent("blur"));
+      expect(model.toolbarPopup.isVisible).toBe(false);
+
+      const always = new QuestionRichTextModel("a");
+      const plain = document.createElement("div");
+      document.body.appendChild(plain);
+      const footer = new RichTextEditorModel(always);
+      footer.attach(plain);
+      plain.dispatchEvent(new FocusEvent("focus"));
+      expect(footer.toolbarPopup.isVisible).toBe(false);
+      footer.detach();
+    } finally {
+      model.detach();
+    }
+  });
+
   test("always is the default; never hides the toolbar and still runs shortcuts", () => {
     const question = new QuestionRichTextModel("c");
     expect(question.toolbarVisibility).toBe("always");

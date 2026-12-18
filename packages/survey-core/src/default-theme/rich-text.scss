@@ -241,6 +241,48 @@
   max-width: 100%;
 }
 
+// The floating bar is a popup, like the link dialog, so a matrix table does not clip it.
+// The popup writes an inline width. max-content keeps every button on the sheet.
+.sd-rich-text__toolbar-popup.sv-popup--menu-popup {
+  height: 0;
+}
+
+.sd-rich-text__toolbar-popup.sv-popup--menu-popup > .sv-popup__container {
+  width: max-content;
+  min-width: 0;
+  max-width: calc(100vw - var(--sjs2-spacing-x400) * 2);
+  height: auto;
+  min-height: 0;
+  padding: var(--sjs2-spacing-x050);
+  border-radius: calc(var(--sjs2-radius-component-action) + var(--sjs2-spacing-x050));
+  overflow: visible;
+}
+
+.sd-rich-text__toolbar-popup.sv-popup--menu-popup.sv-popup--bottom > .sv-popup__container {
+  margin-top: 2px;
+}
+
+.sd-rich-text__toolbar-popup.sv-popup--menu-popup.sv-popup--top > .sv-popup__container {
+  margin-top: calc(-1 * 2px);
+}
+
+// The link dialog is rendered inside this popup. Keep these rules on the toolbar sheet only.
+.sd-rich-text__toolbar-popup > .sv-popup__container > .sv-popup__body-content,
+.sd-rich-text__toolbar-popup > .sv-popup__container > .sv-popup__body-content > .sv-popup__scrolling-content,
+.sd-rich-text__toolbar-popup > .sv-popup__container > .sv-popup__body-content > .sv-popup__scrolling-content > .sv-popup__content {
+  width: max-content;
+  max-width: calc(100vw - var(--sjs2-spacing-x400) * 2);
+  height: auto;
+  padding: 0;
+  overflow: visible;
+}
+
+.sd-rich-text__toolbar-popup > .sv-popup__container > .sv-popup__body-content > .sv-popup__scrolling-content > .sv-popup__content > .sd-action-bar {
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100vw - var(--sjs2-spacing-x400) * 2);
+}
+
 // The footer holds the formatting action bar and, when the question has them, its own
 // actions. It is not an action bar: those two bars stay siblings inside it.
 .sd-rich-text__footer {

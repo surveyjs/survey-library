@@ -48,9 +48,7 @@
     <sv-ng-action-bar *ngIf="model.hasVisibleInputActions" [model]="model.inputActionsContainer"></sv-ng-action-bar>
   </div>
   <sv-ng-action-bar *ngIf="!staticToolbar && model.hasVisibleInputActions" [model]="model.inputActionsContainer"></sv-ng-action-bar>
-  <div *ngIf="!staticToolbar && hasToolbar" [class]="css.toolbar" role="toolbar" [attr.aria-label]="toolbarLabel" [attr.aria-controls]="model.inputId">
-    <sv-ng-action-bar [model]="toolbar"></sv-ng-action-bar>
-  </div>
+  <sv-ng-popup *ngIf="!staticToolbar && hasToolbar && toolbarPopup" [popupModel]="toolbarPopup"></sv-ng-popup>
   <div *ngIf="model.resizeStyle !== 'none'" [class]="model.cssClasses.grip" #grip>
     <svg [iconName]="gripIconId" [size]="'auto'" sv-ng-svg-icon></svg>
   </div>

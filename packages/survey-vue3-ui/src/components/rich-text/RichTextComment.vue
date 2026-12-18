@@ -66,15 +66,11 @@
       :is="'sv-action-bar'"
       :model="question.inputActionsContainer"
     ></SvComponent>
-    <div
-      v-if="!view.staticToolbar && view.model.hasToolbar"
-      :class="view.css.toolbar"
-      role="toolbar"
-      :aria-label="view.model.toolbarLabel"
-      :aria-controls="question.inputId"
-    >
-      <SvComponent :is="'sv-action-bar'" :model="view.model.toolbar"></SvComponent>
-    </div>
+    <SvComponent
+      v-if="!view.staticToolbar && view.model.hasToolbar && view.model.toolbarPopup"
+      :is="'sv-popup'"
+      :model="view.model.toolbarPopup"
+    ></SvComponent>
     <div v-if="question.resizeStyle !== 'none'" :class="question.cssClasses.grip" ref="gripRef">
       <SvComponent :is="'sv-svg-icon'" :iconName="question.cssClasses.gripIconId" :size="'auto'"></SvComponent>
     </div>

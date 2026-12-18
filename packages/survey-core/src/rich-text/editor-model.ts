@@ -80,6 +80,7 @@ export class RichTextEditorModel {
   private previewHideTimer: any;
   private toolbarOpenState = false;
   private box: HTMLElement | undefined;
+  public toolbarPopup: PopupModel;
   private selectionRoots: EventTarget[] = [];
   public onState?: () => void;
   private onSelectionChange = (): void => this.rememberSelection();
@@ -107,6 +108,7 @@ export class RichTextEditorModel {
     const linkButton = this.linkAction();
     if (linkButton) linkButton.onMouseDown = (event: any) => this.aimLinkPopup(event);
     this.applyToolbarChrome();
+    this.setupToolbarPopup();
     this.setupLinkPopup();
     this.watchDesignMode();
   }
@@ -217,6 +219,7 @@ export class RichTextEditorModel {
     // popup and the hover bar; attaching has to build them again.
     this.watchDesignMode();
     this.ensureLinkPreview();
+    if (!this.toolbarPopup || this.toolbarPopup.isDisposed)this.setupToolbarPopup();
     if (!this.linkPopup || this.linkPopup.isDisposed)this.setupLinkPopup();
     this.refreshLink();
   }
@@ -245,6 +248,7 @@ export class RichTextEditorModel {
     this.unwatchDialogFocus();
     this.unbindSelection();
     this.unbindBox();
+    if (this.toolbarPopup && !this.toolbarPopup.isDisposed)this.toolbarPopup.hide();
     if (this.question)this.question.onPropertyChanged.remove(this.onProperty);
     this.element = undefined;
     this.saved = undefined;
@@ -273,6 +277,7 @@ export class RichTextEditorModel {
       this.linkPopup.dispose();
     }
     this.linkPopup = undefined;
+    if (this.toolbarPopup && !this.toolbarPopup.isDisposed)this.toolbarPopup.dispose();
     if (this.linkSurvey && !this.linkSurvey.isDisposed)this.linkSurvey.dispose();
     this.linkSurvey = undefined;
     this.linkPopupOwner = undefined;
@@ -754,7 +759,8 @@ export class RichTextEditorModel {
       cssClass: "sd-rich-text__link-popup",
       getTargetCallback: (container: HTMLElement) => this.resolveLinkPopupTarget(container)
     });
-    popup.positionMode = "fixed";
+    // "flex" lets the sheet move left when the button sits near the window edge.
+    popup.positionMode = "flex";
     popup.hideOnFocusOut = true;
     popup.isFocusedContent = true;
     popup.onVisibilityChanged.add(this.onLinkPopupVisibility);
@@ -1257,6 +1263,7 @@ export class RichTextEditorModel {
     this.applyToolbarChrome();
     this.toolbarOpenState = this.isToolbarOpen();
     this.notify();
+    this.syncToolbarPopup();
   }
 
   private applyToolbarChrome(): void {
@@ -1270,9 +1277,54 @@ export class RichTextEditorModel {
 
   private refreshToolbarOpen(): void {
     const open = this.isToolbarOpen();
-    if (open === this.toolbarOpenState) return;
-    this.toolbarOpenState = open;
-    this.notify();
+    if (open !== this.toolbarOpenState) {
+      this.toolbarOpenState = open;
+      this.notify();
+    }
+    this.syncToolbarPopup();
+  }
+
+  // The floating bar is the same kind of popup as the link dialog: fixed, so a matrix table
+  // does not clip it, and placed again when it does not fit the window.
+  private setupToolbarPopup(): void {
+    const popup = new PopupModel("sv-action-bar", { model: this.toolbar }, {
+      showPointer: false,
+      isModal: false,
+      displayMode: "popup",
+      verticalPosition: "bottom",
+      horizontalPosition: "center",
+      canShrink: false,
+      cssClass: "sd-rich-text__toolbar-popup",
+      getTargetCallback: () => (this.box || this.element) as HTMLElement
+    });
+    // "center" sits the sheet under the field. "flex" lets the popup move it when it does not fit.
+    popup.positionMode = "flex";
+    popup.isFocusedContent = false;
+    popup.isFocusedContainer = false;
+    popup.shouldUpdatePositionOnScroll = () => true;
+    this.toolbarPopup = popup;
+  }
+
+  private syncToolbarPopup(): void {
+    const popup = this.toolbarPopup;
+    if (!popup || popup.isDisposed) return;
+    const open = this.isFloatingToolbarOpen();
+    if (open === popup.isVisible) {
+      if (open)popup.recalculatePosition(false);
+      return;
+    }
+    if (open) {
+      popup.show();
+      popup.recalculatePositionAfterRender(true);
+    } else {
+      popup.hide();
+    }
+  }
+
+  private isFloatingToolbarOpen(): boolean {
+    if (this.toolbarVisibility === "onTextSelection") return this.toolbarOpenState;
+    if (this.toolbarVisibility === "onFocus") return this.focused || this.toolbarHeld || this.linkDialogOpen;
+    return false;
   }
 
   private bindBox(): void {

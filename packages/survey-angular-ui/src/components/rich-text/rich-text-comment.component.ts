@@ -103,6 +103,9 @@ export class RichTextCommentComponent extends QuestionAngular<QuestionCommentMod
   public get toolbar(): any {
     return this.editor ? this.editor.toolbar : undefined;
   }
+  public get toolbarPopup(): any {
+    return this.editor ? this.editor.toolbarPopup : undefined;
+  }
   public get linkPreview(): any {
     return this.editor ? this.editor.linkPreview : undefined;
   }

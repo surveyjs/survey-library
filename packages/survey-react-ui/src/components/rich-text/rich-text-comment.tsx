@@ -5,6 +5,7 @@ import { ReactQuestionFactory } from "../../reactquestion_factory";
 import { ReactElementFactory } from "../../element-factory";
 import { TextAreaComponent } from "../text-area";
 import { SvgIcon } from "../svg-icon/svg-icon";
+import { Popup } from "../popup/popup";
 
 function editorModel(question: QuestionCommentModel): any {
   const host = globalThis as any;
@@ -153,14 +154,8 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
   }
 
   private renderToolbar(floating: boolean): React.JSX.Element {
-    const bar = ReactElementFactory.Instance.createElement("sv-action-bar", { model: this.model.toolbar });
-    if (!floating) return bar;
-    const question = this.question;
-    return (
-      <div className={question.cssClasses.toolbar} role="toolbar" aria-label={this.model.toolbarLabel} aria-controls={question.inputId}>
-        {bar}
-      </div>
-    );
+    if (!floating) return ReactElementFactory.Instance.createElement("sv-action-bar", { model: this.model.toolbar });
+    return <Popup model={this.model.toolbarPopup}></Popup>;
   }
 
   // Static mode is a row under the editing area: the formatting action bar on the left, the question's

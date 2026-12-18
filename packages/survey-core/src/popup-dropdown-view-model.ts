@@ -196,6 +196,12 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     }
     return top < -marginTop || top > areaHeight;
   }
+  // A popup clamped at the window's right edge measures as fitting: it is as wide as the room left. It keeps that
+  // width while it reaches the edge, so placing it again (a ResizeObserver callback, a scroll) does not drop the
+  // clamp. Its content's own width is measured after a delayed reset (updatePosition), which renders it unclamped.
+  private isClampedAtWindowEdge(right: number): boolean {
+    return !!this.width && this.width !== "auto" && right >= DomWindowHelper.getInnerWidth() - 1;
+  }
   private _updatePosition(closeIfTopOutOfView = false) {
     const screen = this.getAvailableAreaRect();
     const area = closeIfTopOutOfView ? this.getScrollAreaRect(screen) : screen;
@@ -297,7 +303,9 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
           { left: marginLeft, right: marginRight }
         );
         if (!!newHorizontalDimensions) {
-          if (!this.setSize("width", newHorizontalDimensions.width ? newHorizontalDimensions.width + "px" : undefined)) return;
+          const newWidth = newHorizontalDimensions.width ? newHorizontalDimensions.width + "px" : undefined;
+          const keepsClamp = !newWidth && this.isClampedAtWindowEdge(pos.left + width + marginLeft + marginRight);
+          if (!keepsClamp && !this.setSize("width", newWidth)) return;
           pos.left = newHorizontalDimensions.left;
         }
       }
@@ -405,9 +413,8 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     this._isPositionSetValue = true;
   }
   // A shown popup follows the size of its container: content that resizes it (a wider pane, a filtered list) is
-  // placed again in the frame that lays it out. Placed by updatePosition's timers and then by the renderer, the new
-  // size showed for a frame at the old position. The observer's callback runs after layout and before paint, while
-  // a renderer may apply left and top in a later frame (React), so they are written to the container too.
+  // placed again as soon as it is laid out, not by updatePosition's timers. Like any placement, the callback only
+  // sets the model's properties: the container is the renderer's, and each renderer applies them.
   private containerSizeObserver: ResizeObserver = undefined;
   private containerSize: string = undefined;
   private getPopupContainerElement(): HTMLElement {
@@ -461,11 +468,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     }
     if (this.sizeChangedOnResize) {
       this.updatePosition(false, true);
-      return;
     }
-    if (!this.model.isVisible || !this.left || !this.top) return;
-    popupContainer.style.left = this.left;
-    popupContainer.style.top = this.top;
   }
   private get shouldCreateResizeCallback(): boolean {
     return !!DomWindowHelper.getVisualViewport() && this.isOverlay;
@@ -504,6 +507,10 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
   public updatePosition(isResetHeight: boolean, isDelayUpdating = true, closeIfTopOutOfView = false): void {
     if (isResetHeight) {
       this.height = "auto";
+      // measured after the renderer applies it: an immediate measure would see the clamped popup
+      if (isDelayUpdating && !this.model.setWidthByTarget) {
+        this.width = "auto";
+      }
     }
 
     if (isDelayUpdating) {

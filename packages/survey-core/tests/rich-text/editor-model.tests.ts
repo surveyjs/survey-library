@@ -124,6 +124,22 @@ describe("rich text editor model", () => {
     expect(model.toggleState("bold")).toBe("mixed");
   });
 
+  test("the link button is pressed when the selection is a link", () => {
+    const question = new QuestionRichTextModel("c");
+    const { element, model } = mount(question);
+    element.innerHTML = "see <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a> today";
+    const link = model.toolbar.actions.filter(action => action.id === "rich-text-link")[0];
+    selectText(element, model, "docs", "docs");
+    expect(link.ariaPressed).toBe(true);
+    expect(link.active).toBe(true);
+    selectText(element, model, "see", "see");
+    expect(link.ariaPressed).toBe(false);
+    expect(link.active).toBe(false);
+    selectText(element, model, "see", "docs");
+    expect(link.ariaPressed).toBe(false);
+    expect(link.active).toBe(false);
+  });
+
   test("formatting a selection keeps that selection", () => {
     const question = new QuestionRichTextModel("c");
     question.toolbarVisibility = "onTextSelection";

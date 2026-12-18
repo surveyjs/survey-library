@@ -628,6 +628,12 @@ export class RichTextEditorModel {
     ];
     for (let i = 0; i < this.toolbar.actions.length; i++) {
       const action = this.toolbar.actions[i];
+      if (action.id === commandId("createLink")) {
+        const pressed = !!this.element && !!this.saved && this.markState(this.saved, ["a"]) === "all";
+        action.ariaPressed = pressed;
+        action.active = pressed;
+        continue;
+      }
       const command = commands.filter(item => action.id === commandId(item))[0];
       if (!command) continue;
       const pressed = this.toggleState(command) === "all";

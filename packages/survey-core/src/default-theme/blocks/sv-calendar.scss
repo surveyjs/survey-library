@@ -139,11 +139,15 @@
   overflow-y: auto;
 }
 
-// The thin gutter is always there. The thumb is painted only while the hovered column is being scrolled.
+// The thin gutter is always there. End padding keeps only what the gutter does not
+// cover, so both sides match and the label sits on the geometric middle.
+// The thumb is painted only while the hovered column is being scrolled.
 .sv-time-sections .sd-selectlist {
+  --sv-time-sections-scrollbar: 6px;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
+  padding-inline-end: max(0px, calc(var(--sjs2-layout-component-drop-box-padding-horizontal) - var(--sv-time-sections-scrollbar)));
 }
 
 .sv-time-sections__column:hover .sd-selectlist.sv-time-sections--scrolling {
@@ -152,7 +156,7 @@
 }
 
 .sv-popup__scrolling-content .sv-time-sections .sd-selectlist::-webkit-scrollbar {
-  width: 6px;
+  width: var(--sv-time-sections-scrollbar);
   background-color: transparent;
 }
 

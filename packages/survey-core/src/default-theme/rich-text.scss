@@ -1,3 +1,5 @@
+@use "variables.scss" as *;
+
 // Included by default.scss, so these rules ship in survey-core.css.
 
 .sd-rich-text.sd-formbox {
@@ -8,12 +10,6 @@
 // The grip is the comment handle. Rich text changes the height of the editing area only.
 .sd-rich-text .sd-rich-text__grip {
   cursor: ns-resize;
-}
-
-// The link popup is rendered inside this formbox. A nested formbox is display:contents,
-// which drops the URL field's border.
-.sd-rich-text .sv-popup .sd-formbox {
-  display: flex;
 }
 
 // The link button's dropdown (Figma 7035:14026): a floating sheet, 12px of padding, the URL
@@ -56,84 +52,181 @@
   overflow: visible;
 }
 
-.sd-rich-text__link-popup .sd-root-modern {
+// The dialog survey uses its own class names, so creator rules for .sd-page, .sd-formbox
+// and the other survey classes do not restyle it. These rules replace that layout.
+.sd-rich-text__link-survey {
   --sd-mobile-width: 0px;
+  --sjs2-typography-font-size-component-input-content: var(--sjs2-typography-font-size-small);
+  --sjs2-typography-line-height-component-input-content: var(--sjs2-typography-line-height-small);
+  width: 100%;
+  position: relative;
   background: transparent;
-
-  &::before {
-    content: none;
-  }
+  font-family: $font-family;
 }
 
-// Question titles share .sd-title with the survey header. Hide the header and the page title only.
-.sd-rich-text__link-popup .sv_custom_header,
-.sd-rich-text__link-popup .sd-header,
-.sd-rich-text__link-popup .sd-container-modern__title,
-.sd-rich-text__link-popup .sd-page__header,
-.sd-rich-text__link-popup .sd-page__title {
+.sd-rich-text__link-survey-title,
+.sd-rich-text__link-page-header,
+.sd-rich-text__link-page-title {
   display: none;
 }
 
-.sd-rich-text__link-popup .sd-body,
-.sd-rich-text__link-popup .sd-page,
-.sd-rich-text__link-popup .sd-page__content,
-.sd-rich-text__link-popup .sd-container-modern {
+.sd-rich-text__link-container,
+.sd-rich-text__link-body,
+.sd-rich-text__link-page,
+.sd-rich-text__link-page-content {
   margin: 0;
   padding: 0;
   min-width: 0;
   max-width: none;
   background: transparent;
   box-shadow: none;
+  box-sizing: border-box;
 }
 
-.sd-rich-text__link-popup .sd-body {
+.sd-rich-text__link-container,
+.sd-rich-text__link-body,
+.sd-rich-text__link-page,
+.sd-rich-text__link-page-content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.sd-rich-text__link-body,
+.sd-rich-text__link-page-content {
   row-gap: var(--sjs2-spacing-x150);
 }
 
-.sd-rich-text__link-popup .sd-page__content {
-  row-gap: var(--sjs2-spacing-x150);
+.sd-rich-text__link-page {
+  align-items: flex-start;
 }
 
-.sd-rich-text__link-popup .sd-question {
-  --sd-question-title-color: var(--sjs2-color-fg-basic-secondary);
-  --sjs2-color-component-question-default-title: var(--sjs2-color-fg-basic-secondary);
-  --sjs2-typography-font-size-component-question-title: var(--sjs2-typography-font-size-small);
-  --sjs2-typography-line-height-component-question-title: var(--sjs2-typography-line-height-small);
-  --sjs2-typography-font-weight-component-question-title: var(--sjs2-typography-font-weight-basic);
-  --sd-question-header-content-container-row-gap: var(--sjs2-spacing-x100);
-  --sjs2-typography-font-size-component-input-content: var(--sjs2-typography-font-size-small);
-  --sjs2-typography-line-height-component-input-content: var(--sjs2-typography-line-height-small);
+.sd-rich-text__link-row {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sd-rich-text__link-question {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
   padding: 0;
 }
 
-.sd-rich-text__link-popup .sd-question__title {
+.sd-rich-text__link-question-container,
+.sd-rich-text__link-question-header-content,
+.sd-rich-text__link-question-header {
+  display: flex;
+  flex-direction: column;
+}
+
+.sd-rich-text__link-question-container {
+  height: 100%;
+  padding: 0;
+}
+
+.sd-rich-text__link-question-header-content {
+  flex: 1;
+  padding: 0;
+  row-gap: var(--sjs2-spacing-x100);
+}
+
+.sd-rich-text__link-question-title {
+  display: flex;
   padding: 0;
   color: var(--sjs2-color-fg-basic-secondary);
+  font-family: var(--sjs2-typography-font-family-component-question-title), $font-family-fallbacks;
   font-size: var(--sjs2-typography-font-size-small);
   font-weight: var(--sjs2-typography-font-weight-basic);
   line-height: var(--sjs2-typography-line-height-small);
 }
 
-.sd-rich-text__link-popup .sd-question__header-and-content-container {
-  row-gap: var(--sjs2-spacing-x100);
-  padding: 0;
+.sd-rich-text__link-question-content {
+  width: 100%;
+  min-width: 0;
 }
 
-.sd-rich-text__link-popup .sd-formbox__input {
+.sd-rich-text__link-field {
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--sjs2-layout-component-formbox-medium-gap);
+  padding: var(--sjs2-layout-component-formbox-medium-padding-vertical)
+    var(--sjs2-layout-component-formbox-medium-padding-horizontal);
+  background: var(--sjs2-color-component-formbox-default-bg);
+  border: none;
+  border-radius: var(--sjs2-radius-component-formbox);
+  text-align: start;
+  box-shadow:
+    var(--sjs2-border-effect-component-formbox-default),
+    var(--sjs2-border-effect-component-formbox-focused-reset);
+}
+
+.sd-rich-text__link-field:where(:hover) {
+  background: var(--sjs2-color-component-formbox-hovered-bg);
+  box-shadow:
+    var(--sjs2-border-effect-component-formbox-hovered),
+    var(--sjs2-border-effect-component-formbox-focused-reset);
+}
+
+.sd-rich-text__link-field:where(:focus-within) {
+  background: var(--sjs2-color-component-formbox-focused-bg);
+  box-shadow:
+    var(--sjs2-border-effect-component-formbox-default-reset),
+    var(--sjs2-border-effect-component-formbox-focused),
+    var(--sjs2-border-effect-component-formbox-a11y);
+}
+
+.sd-rich-text__link-field--error {
+  background: var(--sjs2-color-component-formbox-invalid-bg);
+  box-shadow: var(--sjs2-border-effect-component-formbox-invalid);
+}
+
+.sd-rich-text__link-field--error:where(:focus-within) {
+  background: var(--sjs2-color-component-formbox-invalid-focused-bg);
+  box-shadow: var(--sjs2-border-effect-component-formbox-invalid-focused);
+}
+
+.sd-rich-text__link-input {
+  box-sizing: border-box;
+  appearance: none;
+  background: none;
+  border: none;
   display: flex;
   align-items: flex-start;
   flex: 1 0 0;
   width: auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--sjs2-color-component-input-default-value);
+  text-overflow: ellipsis;
+  font-family: var(--sjs2-typography-font-family-component-input-content), $font-family-fallbacks;
+  font-size: var(--sjs2-typography-font-size-component-input-content);
+  font-weight: var(--sjs2-typography-font-weight-component-input-content);
+  line-height: var(--sjs2-typography-line-height-component-input-content);
   padding: var(--sjs2-spacing-x050) var(--sjs2-spacing-x100);
   min-height: calc(1lh + var(--sjs2-spacing-x050) * 2);
+
+  &::placeholder {
+    color: var(--sjs2-color-component-input-default-placeholder);
+  }
+
+  &:focus {
+    outline: none;
+  }
 }
 
 .sd-rich-text__link-popup .sd-error__item {
+  font-family: $font-family;
   font-size: var(--sjs2-typography-font-size-component-input-content);
   line-height: var(--sjs2-typography-line-height-component-input-content);
 }
 
-.sd-rich-text__link-popup .sd-body__navigation {
+.sd-rich-text__link-navigation {
+  box-sizing: border-box;
   padding: var(--sjs2-spacing-x100) 0 0;
   justify-content: flex-start;
 

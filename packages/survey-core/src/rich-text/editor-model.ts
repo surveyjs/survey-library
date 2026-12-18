@@ -4,7 +4,7 @@ import { getActionDropdownButtonTarget } from "../actions/dropdown-action";
 import { DomDocumentHelper, DomWindowHelper } from "../global_variables_utils";
 import { PopupModel } from "../popup";
 import { SurveyModel } from "../survey";
-import { richTextCss } from "./defaultCss";
+import { richTextCss, richTextLinkSurveyCss } from "./defaultCss";
 import { QuestionRichTextModel } from "../question_richtext";
 import type { RichTextToolbarVisibility } from "../question_richtext";
 import DefaultLightPanelless from "../themes/default-light-panelless";
@@ -731,6 +731,8 @@ export class RichTextEditorModel {
     });
     // A 320px sheet is under the mobile breakpoint. Width 0 means this survey never switches to mobile.
     survey.applyTheme({ cssVariables: { "--sd-mobile-width": "0px" } }, DefaultLightPanelless);
+    // Creator restyles .sd-page, .sd-formbox and the other survey classes. These names stay outside those rules.
+    survey.css = richTextLinkSurveyCss;
     survey.showCompleteButton = false;
     survey.showPrevButton = false;
     const removeAppearance: IActionAppearance = { style: "neutral", mode: "secondary", size: "x-small", showBorder: false };

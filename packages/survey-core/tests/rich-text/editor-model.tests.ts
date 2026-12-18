@@ -791,8 +791,14 @@ describe("rich text editor model", () => {
     const linkSurvey = popup.contentComponentData.survey;
     expect(linkSurvey.themeVariables["--sd-mobile-width"]).toBe("0px");
     expect(linkSurvey.isMobile).toBe(false);
+    expect(linkSurvey.currentPage.cssRoot).toContain("sd-rich-text__link-page");
+    expect(linkSurvey.currentPage.cssRoot).not.toContain("sd-page");
     const url = linkSurvey.getQuestionByName("url");
     const text = linkSurvey.getQuestionByName("text");
+    expect(url.getRootClass()).toContain("sd-rich-text__link-field");
+    expect(url.getRootClass()).not.toContain("sd-formbox");
+    expect(url.getControlClass()).toContain("sd-rich-text__link-input");
+    expect(url.getControlClass()).not.toContain("sd-formbox__input");
     expect(url.title).toBe("URL");
     expect(text.title).toBe("Link title");
     expect(text.value).toBe("this");

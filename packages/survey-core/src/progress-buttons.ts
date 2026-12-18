@@ -129,8 +129,14 @@ export class ProgressButtons extends Base {
     return toCssClasses(
       this.isListElementPassed(index) && this.survey.css.progressButtonsListElementPassed,
       this.currentIndex === index && this.survey.css.progressButtonsListElementCurrent,
-      !this.isListElementClickable(index) && this.survey.css.progressButtonsListElementNonClickable
+      !this.isListElementClickable(index) && this.survey.css.progressButtonsListElementNonClickable,
+      this.isInlineItemWithoutDescription(index) && this.survey.css.progressButtonsListElementNoDescription
     );
+  }
+  // An inline label centers the title against the marker when the step has no description.
+  // Decided here, not with :empty in CSS: renderers differ in the whitespace they leave in an empty description.
+  private isInlineItemWithoutDescription(index: number): boolean {
+    return this.pageTitleLocation === "inline" && this.showItemDescriptions && !this.items[index].navigationDescription;
   }
   public clickListElement(element: number | ProgressButtonsItem): void {
     const item = typeof element === "number" ? this.items[element] : element;

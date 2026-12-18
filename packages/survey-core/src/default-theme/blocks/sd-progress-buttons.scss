@@ -539,16 +539,16 @@
     min-width: 0;
     max-width: 100%;
     margin-top: 0;
-
-    &:empty {
-      display: none;
-    }
   }
 
-  // center the title vertically when the step has no visible description
-  .sd-progress-buttons__list li:not(:has(.sd-progress-buttons__page-description:not(:empty))) {
+  // a step without a description: the title spans both rows, so it is centered against the marker
+  .sd-progress-buttons__list-element--no-description {
     .sd-progress-buttons__page-title {
       grid-row: 1 / 3;
+    }
+
+    .sd-progress-buttons__page-description {
+      display: none;
     }
   }
 }

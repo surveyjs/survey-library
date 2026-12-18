@@ -133,6 +133,8 @@ export class TimeSectionsModel extends Base {
     this.applyPart(sectionId, itemId);
     this.focusedSectionId = sectionId as TimeSectionId;
     this.focusedItemId = itemId;
+    // An empty time is incomplete until every column has a value. The first click fills the rest.
+    if (!this.committedId)this.fillEmptySections();
     const value = this.resolve();
     if (!!value) {
       const committed = this.committedId;
@@ -180,10 +182,11 @@ export class TimeSectionsModel extends Base {
     const focused = this.focusedList;
     if (this.keyboardFocus && !!focused?.focusedItem) {
       focused.scrollToFocusedItem();
-      return;
     }
     this.sections.forEach(list => {
-      if (!!list.selectedItem) list.scrollToSelectedItem();
+      if (!list.selectedItem) return;
+      if (this.keyboardFocus && list === focused && !!focused?.focusedItem) return;
+      list.scrollToSelectedItem();
     });
   }
   public dispose(): void {
@@ -315,6 +318,22 @@ export class TimeSectionsModel extends Base {
     if (!this.focusedItemId || !this.visibleItem(list, this.focusedItemId)) {
       this.focusedItemId = (this.visibleItem(list, list.selectedItem?.id) || list.visibleItems[0])?.id;
     }
+  }
+  private fillEmptySections(): void {
+    this.adoptSingleMeridiem();
+    sectionIds.forEach(sectionId => {
+      if (this.selectedItemId(sectionId) !== undefined) return;
+      const items = this.availableItems(sectionId);
+      if (items.length === 0) return;
+      this.applyPart(sectionId, items[0].id);
+    });
+  }
+  private availableItems(sectionId: TimeSectionId): Array<{ id: string, text: string }> {
+    if (sectionId === "hours") return this.hourItemsFrom(this.columnSlots("hours"));
+    if (sectionId === "minutes") return this.numberItemsFrom("minutes", this.columnSlots("minutes"));
+    if (sectionId === "seconds") return this.hasSeconds ? this.numberItemsFrom("seconds", this.columnSlots("seconds")) : [];
+    if (sectionId === "meridiem") return this.is12 ? this.meridiemItemsFrom(this.columnSlots("meridiem")) : [];
+    return [];
   }
   private resolve(): string | undefined {
     this.adoptSingleMeridiem();

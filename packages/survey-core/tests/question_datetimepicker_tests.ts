@@ -989,8 +989,44 @@ describe("QuestionDateTimePickerModel", () => {
     const scrollFocused = vi.spyOn(minutes, "scrollToFocusedItem");
     q.timeSectionsModel.select("minutes", "30");
     expect(minutes.selectedItem.id).toBe("30");
+    expect(q.timeSectionsModel.hours.selectedItem.id).toBe("0");
     expect(scrollMinutes).toHaveBeenCalled();
     expect(scrollFocused).not.toHaveBeenCalled();
+  });
+
+  test("An empty time fills the other columns with the first available item and scrolls to them", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "09:00", max: "11:00", step: 30 });
+    q.togglePopup();
+    const hours = q.timeSectionsModel.hours;
+    const minutes = q.timeSectionsModel.minutes;
+    const scrollHours = vi.spyOn(hours, "scrollToSelectedItem");
+    const scrollMinutes = vi.spyOn(minutes, "scrollToSelectedItem");
+
+    q.timeSectionsModel.select("hours", "10");
+    expect(hours.selectedItem.id).toBe("10");
+    expect(minutes.selectedItem.id).toBe("0");
+    expect(scrollHours).toHaveBeenCalled();
+    expect(scrollMinutes).toHaveBeenCalled();
+
+    q.value = undefined;
+    q.togglePopup();
+    q.timeSectionsModel.select("minutes", "30");
+    expect(q.timeSectionsModel.hours.selectedItem.id).toBe("9");
+    expect(q.timeSectionsModel.minutes.selectedItem.id).toBe("30");
+    applyPopup(q);
+    expect(q.value).toBe("09:30");
+  });
+
+  test("An empty 12-hour time fills minutes, seconds and AM/PM from the first available items", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "hh:MM:ss TT", min: "09:00:00", max: "15:00:00", step: 60 });
+    q.togglePopup();
+    q.timeSectionsModel.select("hours", "1");
+    expect(q.timeSectionsModel.hours.selectedItem.id).toBe("1");
+    expect(q.timeSectionsModel.minutes.selectedItem.id).toBe("0");
+    expect(q.timeSectionsModel.seconds.selectedItem.id).toBe("0");
+    expect(q.timeSectionsModel.meridiem.selectedItem.id).toBe("pm");
+    applyPopup(q);
+    expect(q.value).toBe("13:00:00");
   });
 
   test("Selecting a time section keeps the column item objects", () => {
@@ -1042,8 +1078,8 @@ describe("QuestionDateTimePickerModel", () => {
 
     q.value = undefined;
     q.timeSectionsModel.select("hours", "10");
-    expect(q.value).toBeUndefined();
-    q.timeSectionsModel.select("minutes", "0");
+    expect(selectedSectionText(q, "hours")).toBe("10");
+    expect(selectedSectionText(q, "minutes")).toBe("00");
     expect(q.value).toBe("10:00");
 
     const minute00 = sectionList(q, "minutes").actions.filter(item => item.id === "0")[0];
@@ -1098,16 +1134,17 @@ describe("QuestionDateTimePickerModel", () => {
     expect(focusedSectionText(q, "hours")).toBe("09");
     q.onKeyDown(keyEvent("Enter", 13));
     expect(selectedSectionText(q, "hours")).toBe("09");
+    expect(selectedSectionText(q, "minutes")).toBe("00");
     expect(q.isEmpty()).toBe(true);
     q.onKeyDown(keyEvent("ArrowRight", 39));
     expect(focusedSectionText(q, "hours")).toBeUndefined();
     expect(focusedSectionText(q, "minutes")).toBe("00");
-    expect(selectedSectionText(q, "minutes")).toBeUndefined();
+    expect(selectedSectionText(q, "minutes")).toBe("00");
     expect(q.isEmpty()).toBe(true);
     expect(q.popupModel.isVisible).toBe(true);
     q.onKeyDown(keyEvent("ArrowDown", 40));
     expect(focusedSectionText(q, "minutes")).toBe("30");
-    expect(selectedSectionText(q, "minutes")).toBeUndefined();
+    expect(selectedSectionText(q, "minutes")).toBe("00");
     expect(q.isEmpty()).toBe(true);
     q.onKeyDown(keyEvent("Enter", 13));
     expect(selectedSectionText(q, "minutes")).toBe("30");
@@ -1733,6 +1770,7 @@ describe("QuestionDateTimePickerModel date and time", () => {
     q.calendar.viewDate = d(2026, 11, 1);
     q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 21)));
     q.timeSectionsModel.select("hours", "10");
+    expect(selectedSectionText(q, "minutes")).toBe("00");
     expect(q.isEmpty()).toBe(true);
     q.timeSectionsModel.select("minutes", "0");
     expect(q.isEmpty()).toBe(true);

@@ -97,7 +97,7 @@ export class List extends SurveyElementBase<IListProps, any> {
     }
     return items.map((item: IAction, itemIndex: number) => {
       return (
-        <ListItem model={this.model} item={item} key={"item" + itemIndex}></ListItem>
+        <ListItem model={this.model} item={item} key={item.id ?? ("item" + itemIndex)}></ListItem>
       );
     });
   }

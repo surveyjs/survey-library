@@ -401,7 +401,46 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       this.visualViewportChangedCallback();
     }
     this.subscribeOnScrollEvents();
+    if (!this.isOverlay)this.observeContainerSize();
     this._isPositionSetValue = true;
+  }
+  // A shown popup follows the size of its container: content that resizes it (a wider pane, a filtered list) is
+  // placed again in the frame that lays it out. Placed by updatePosition's timers and then by the renderer, the new
+  // size showed for a frame at the old position. The observer's callback runs after layout and before paint, while
+  // a renderer may apply left and top in a later frame (React), so they are written to the container too.
+  private containerSizeObserver: ResizeObserver = undefined;
+  private containerSize: string = undefined;
+  private getPopupContainerElement(): HTMLElement {
+    return <HTMLElement>this.container?.querySelector(this.containerSelector);
+  }
+  private getContainerSize(popupContainer: HTMLElement): string {
+    const rect = popupContainer.getBoundingClientRect();
+    return rect.width + "x" + rect.height;
+  }
+  private observeContainerSize(): void {
+    this.unobserveContainerSize();
+    const win: any = DomWindowHelper.getWindow();
+    const popupContainer = this.getPopupContainerElement();
+    if (!popupContainer || !win || typeof win.ResizeObserver !== "function") return;
+    this.containerSize = this.getContainerSize(popupContainer);
+    this.containerSizeObserver = new win.ResizeObserver(() => this.onContainerResized());
+    this.containerSizeObserver.observe(popupContainer);
+  }
+  private unobserveContainerSize(): void {
+    if (!!this.containerSizeObserver)this.containerSizeObserver.disconnect();
+    this.containerSizeObserver = undefined;
+    this.containerSize = undefined;
+  }
+  private onContainerResized(): void {
+    const popupContainer = this.getPopupContainerElement();
+    if (!popupContainer || this.isOverlay || !this.model.isVisible) return;
+    const size = this.getContainerSize(popupContainer);
+    if (size === this.containerSize) return;
+    this.containerSize = size;
+    this._updatePosition();
+    if (!this.model.isVisible || !this.left || !this.top) return;
+    popupContainer.style.left = this.left;
+    popupContainer.style.top = this.top;
   }
   private get shouldCreateResizeCallback(): boolean {
     return !!DomWindowHelper.getVisualViewport() && this.isOverlay;
@@ -453,6 +492,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
 
   public updateOnHiding(): void {
     this.cancelScrollPositionUpdate();
+    this.unobserveContainerSize();
     super.updateOnHiding();
     DomWindowHelper.removeEventListener("resize", this.resizeWindowCallback);
     if (this.shouldCreateResizeCallback) {

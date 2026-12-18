@@ -1281,6 +1281,66 @@ describe("Popup", () => {
     }
   });
 
+  test("PopupDropdownViewModel places itself again in the frame its container changes size", () => {
+    const observers: Array<{ callback: () => void, element: Element, disconnected: boolean }> = [];
+    const win = <any>window;
+    const prevResizeObserver = win.ResizeObserver;
+    win.ResizeObserver = class {
+      private entry: { callback: () => void, element: Element, disconnected: boolean };
+      constructor(callback: () => void) {
+        this.entry = { callback, element: undefined, disconnected: false };
+        observers.push(this.entry);
+      }
+      observe(element: Element) { this.entry.element = element; }
+      disconnect() { this.entry.disconnected = true; }
+    };
+    const model: PopupModel = new PopupModel("sv-list", {});
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.top = "100px";
+    targetElement.style.left = "500px";
+    targetElement.style.width = "40px";
+    targetElement.style.height = "40px";
+    addElementIntoBody(targetElement);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      const setContainerWidth = (width: number) => {
+        stubElementLayout(popupContainer, { width, height: 100 });
+        stubElementLayout(scrollContent, { width, height: 100 });
+      };
+      setContainerWidth(200);
+      (<any>window).innerHeight = 800;
+      (<any>window).innerWidth = 1000;
+      model.isVisible = true;
+      viewModel.updateOnShowing();
+      expect(viewModel.left, "the popup ends at its target").toBe("300px");
+      expect(observers.length, "one observer").toBe(1);
+      expect(observers[0].element, "it observes the container").toBe(popupContainer);
+
+      observers[0].callback();
+      expect(viewModel.left, "the same size keeps the position").toBe("300px");
+
+      // the content widens the container: no timer, no renderer
+      setContainerWidth(260);
+      observers[0].callback();
+      expect(viewModel.left, "the wider popup still ends at its target").toBe("240px");
+      expect(popupContainer.style.left, "written in the same frame").toBe("240px");
+      expect(popupContainer.style.top).toBe(viewModel.top);
+
+      viewModel.updateOnHiding();
+      expect(observers[0].disconnected, "the hidden popup stops observing").toBe(true);
+    } finally {
+      win.ResizeObserver = prevResizeObserver;
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
   test("PopupDropdownViewModel closes when a scroll puts its top edge out of view", () => {
     const model: PopupModel = new PopupModel("sv-list", {});
     model.shouldUpdatePositionOnScroll = () => true;

@@ -1281,7 +1281,7 @@ describe("Popup", () => {
     }
   });
 
-  test("PopupDropdownViewModel places itself again in the frame its container changes size", () => {
+  test("PopupDropdownViewModel places itself again in the ResizeObserver callback when its container changes size", () => {
     const observers: Array<{ callback: () => void, element: Element, disconnected: boolean }> = [];
     const win = <any>window;
     const prevResizeObserver = win.ResizeObserver;
@@ -1332,9 +1332,23 @@ describe("Popup", () => {
       expect(popupContainer.style.left, "written in the same frame").toBe("240px");
       expect(popupContainer.style.top).toBe(viewModel.top);
 
+      // the content grows past the window's bottom: a new height set in the callback would resize the observed
+      // container in it (a "ResizeObserver loop" error), so it goes the usual way, through updatePosition's timer
+      vi.useFakeTimers();
+      stubElementLayout(popupContainer, { width: 260, height: 750 });
+      stubElementLayout(scrollContent, { width: 260, height: 750 });
+      const heightBefore = viewModel.height;
+      popupContainer.style.left = "";
+      observers[0].callback();
+      expect(viewModel.height, "not sized in the callback").toBe(heightBefore);
+      expect(popupContainer.style.left, "nor placed in it").toBe("");
+      vi.advanceTimersByTime(1);
+      expect(viewModel.height, "sized by the timer").not.toBe(heightBefore);
+
       viewModel.updateOnHiding();
       expect(observers[0].disconnected, "the hidden popup stops observing").toBe(true);
     } finally {
+      vi.useRealTimers();
       win.ResizeObserver = prevResizeObserver;
       viewModel.dispose();
       targetElement.remove();

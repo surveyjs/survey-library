@@ -218,7 +218,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     let height = popupContainer.offsetHeight - scrollContent.offsetHeight + scrollContent.scrollHeight;
     const width = popupContainer.getBoundingClientRect().width;
     const widthTargetRect = (this.model.setWidthByTarget && this.getWidthTargetRect(area)) || targetElementRect;
-    this.model.setWidthByTarget && (this.minWidth = widthTargetRect.width + "px");
+    if (this.model.setWidthByTarget && !this.setSize("minWidth", widthTargetRect.width + "px")) return;
     let verticalPosition = this.model.verticalPosition;
 
     let actualHorizontalPosition = this.getActualHorizontalPosition();
@@ -280,12 +280,12 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
           this.hidePopup();
           return;
         }
-        this.height = newVerticalDimensions.height + "px";
+        if (!this.setSize("height", newVerticalDimensions.height + "px")) return;
         pos.top = newVerticalDimensions.top;
       }
 
       if (this.model.setWidthByTarget) {
-        this.width = widthTargetRect.width + "px";
+        if (!this.setSize("width", widthTargetRect.width + "px")) return;
         pos.left = widthTargetRect.left;
       } else {
         const newHorizontalDimensions = PopupUtils.updateHorizontalDimensions(
@@ -297,7 +297,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
           { left: marginLeft, right: marginRight }
         );
         if (!!newHorizontalDimensions) {
-          this.width = newHorizontalDimensions.width ? newHorizontalDimensions.width + "px" : undefined;
+          if (!this.setSize("width", newHorizontalDimensions.width ? newHorizontalDimensions.width + "px" : undefined)) return;
           pos.left = newHorizontalDimensions.left;
         }
       }
@@ -431,13 +431,38 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     this.containerSizeObserver = undefined;
     this.containerSize = undefined;
   }
+  // In the observer's callback the popup is placed again but not sized: a new height or width would resize the
+  // observed container inside its own callback (Angular and React 17 render it synchronously), and the browser
+  // reports a "ResizeObserver loop" error. A popup that needs a new size - clipped by a window edge, or as wide
+  // as its target - is placed the usual way instead, by updatePosition's timer.
+  private placingOnResize = false;
+  private sizeChangedOnResize = false;
+  private setSize(name: "height" | "width" | "minWidth", value: string): boolean {
+    // "auto" and no value both leave the size to the content
+    if (this.placingOnResize && (this[name] || "auto") !== (value || "auto")) {
+      this.sizeChangedOnResize = true;
+      return false;
+    }
+    this[name] = value;
+    return true;
+  }
   private onContainerResized(): void {
     const popupContainer = this.getPopupContainerElement();
     if (!popupContainer || this.isOverlay || !this.model.isVisible) return;
     const size = this.getContainerSize(popupContainer);
     if (size === this.containerSize) return;
     this.containerSize = size;
-    this._updatePosition();
+    this.placingOnResize = true;
+    this.sizeChangedOnResize = false;
+    try {
+      this._updatePosition();
+    } finally {
+      this.placingOnResize = false;
+    }
+    if (this.sizeChangedOnResize) {
+      this.updatePosition(false, true);
+      return;
+    }
     if (!this.model.isVisible || !this.left || !this.top) return;
     popupContainer.style.left = this.left;
     popupContainer.style.top = this.top;

@@ -508,7 +508,7 @@ frameworks.forEach((framework) => {
       await expect(dateField(page, 1).getByRole("button", { name: "Clear" })).toHaveCount(0);
     });
 
-    test("opens a mobile sheet with the question header and Apply", async ({ page }) => {
+    test("opens a mobile sheet with the question header, Today and Apply", async ({ page }) => {
       await initSurvey(page, framework, singleDateQuestion({
         title: "Date",
         description: "Pick a single day."
@@ -520,7 +520,8 @@ frameworks.forEach((framework) => {
       await expect(sheet).toBeVisible();
       await expect(sheet.locator(".sv-popup__body-header-title")).toHaveText("Date");
       await expect(sheet.locator(".sv-popup__body-header-description")).toHaveText("Pick a single day.");
-      await expect(sheet.locator(".sv-popup__body-footer").getByRole("button")).toHaveCount(1);
+      await expect(sheet.locator(".sv-popup__body-footer").getByRole("button")).toHaveCount(2);
+      await expect(sheet.getByRole("button", { name: "Today" })).toBeVisible();
       await expect(sheet.getByRole("button", { name: "Apply" })).toBeVisible();
       await expect(sheet.locator(".sv-popup__body-footer")).toHaveCSS("border-top-style", "none");
       await expect(calendarTitle(page)).toHaveText("November 2026");
@@ -764,7 +765,8 @@ frameworks.forEach((framework) => {
 
       await calendarDay(page, "9").click();
       expect(await getDateValue(page)).toBeFalsy();
-      await popupContainer(page).locator(".sv-popup__body-footer button").click();
+      // Today is the first footer button. Apply stays the primary one, and its caption is localized.
+      await popupContainer(page).locator(".sv-popup__body-footer .sd-action--primary").click();
       expect(await getDateValue(page)).toBe("2026-11-09");
       await expect(popupContainer(page)).not.toBeVisible();
     });

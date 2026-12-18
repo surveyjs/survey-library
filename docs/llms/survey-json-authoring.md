@@ -1,6 +1,6 @@
 # SurveyJS survey JSON: an authoring guide
 
-Generated from survey-core 3.3.1 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
+Generated from survey-core 3.3.2 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
 
 ## Output rules
 
@@ -15,7 +15,7 @@ When you are asked for a survey, reply with **one JSON object and nothing else**
 - Give every question a `name` that is unique in the document; it is the key in the result data.
 - An expression may only reference the `name` of a question that exists in the document.
 
-Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.3.1/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
+Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.3.2/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
 
 ## The shape of a survey
 
@@ -122,6 +122,7 @@ The `SurveyModel` object contains properties and methods that allow you to contr
 | `pageNextText` *(loc)* | `string` |  | Gets or sets a caption for the Next button. |
 | `pagePrevText` *(loc)* | `string` |  | Gets or sets a caption for the Previous button. |
 | `partialSendEnabled` | `boolean` |  | Specifies whether to save survey results when respondents switch between pages. |
+| `previewNavigationTitle` *(loc)* | `string` |  | Specifies the localizable title of the preview step in the table of contents and the page-based progress bar. |
 | `previewText` *(loc)* | `string` |  | Gets or sets a caption for the Preview button. |
 | `progressBarShowNavigationText` | `boolean` |  | Specifies whether the progress bar displays navigation titles and descriptions. |
 | `progressBarShowPageNumbers` | `boolean` |  | Specifies whether the progress bar displays page numbers. |
@@ -136,6 +137,7 @@ The `SurveyModel` object contains properties and methods that allow you to contr
 | `showPageTitles` | `boolean` | `true` | Specifies whether to display page titles. |
 | `showPrevButton` | `boolean` | `true` | Specifies whether to display the Previous button. |
 | `showPreviewBeforeComplete` | `boolean` | `false` | Specifies whether to show a preview of given answers before they are submitted. |
+| `showPreviewInNavigation` | `boolean` |  | Specifies whether to add the Preview page as the final step to the table of contents and the page-based progress bar. |
 | `showProgressBar` | `boolean` | `false` | Specifies the visibility of the progress bar. |
 | `showTimer` | `boolean` |  | Specifies the timer's visibility. |
 | `showTitle` | `boolean` | `true` | Specifies whether to display the survey title. |

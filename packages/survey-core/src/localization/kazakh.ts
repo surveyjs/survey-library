@@ -59,6 +59,8 @@ export var kazakhStrings = {
   completeText: "Дайын",
   // "Preview"
   previewText: "Алдын ала қарау",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Алдын ала қарау",
   // "Edit"
   editText: "Редакциялау",
   // "Start"

@@ -100,14 +100,14 @@ describe("a dynamic matrix count change walks the rows once fewer", () => {
   test("addRow: the run after the add is skipped when the store's pass walked the rows", () => {
     const { survey, matrix } = createMatrix();
     matrix.addRow();
-    expect(runs, "#1 (master: 22)").toBe(17);
+    expect(runs, "#1 (master: 22)").toBe(13);
     expect(survey.data, "#2").toEqual({ outer: 1, "m-total": { x: 6 }, m: [computedRecord, computedRecord, computedRecord] });
     expect(cells(matrix), "#3").toEqual([computedRow, "a=1 b!= e=3 x=2 d=[1,3] ri=", "a=1 b!= e=3 x=2 d=[1,3] ri="]);
   });
   test("addRow with defaultRowValue", () => {
     const { survey, matrix } = createMatrix({ defaultRowValue: { a: 5 } });
     matrix.addRow();
-    expect(runs, "#1 (master: 22)").toBe(17);
+    expect(runs, "#1 (master: 22)").toBe(13);
     const record = { a: 5, e: 11, x: 6 };
     expect(survey.data, "#2").toEqual({ outer: 1, "m-total": { x: 18 }, m: [record, record, record] });
     expect(cells(matrix)[2], "#3").toBe("a=5 b= e=11 x=6 d=[1,2,3] ri=");
@@ -115,7 +115,7 @@ describe("a dynamic matrix count change walks the rows once fewer", () => {
   test("addRow, columns that compute nothing: the store's pass walks after the run, nothing is skipped after it", () => {
     const { survey, matrix } = createMatrix({ columns: plainColumns });
     matrix.addRow();
-    expect(runs, "#1 (master: 10)").toBe(8);
+    expect(runs, "#1 (master: 10)").toBe(5);
     expect(survey.data, "#2").toEqual({ outer: 1, m: [{}, {}, {}] });
   });
   test("addRow under paging: the count change walks the page as before, the run after the add is skipped", () => {
@@ -125,7 +125,7 @@ describe("a dynamic matrix count change walks the rows once fewer", () => {
     matrix.onFirstRendering();
     runs = 0;
     matrix.addRow();
-    expect(runs, "#1 (master: 17)").toBe(15);
+    expect(runs, "#1 (master: 17)").toBe(12);
     expect(survey.data.m, "#2").toEqual([computedRecord, computedRecord, computedRecord, computedRecord]);
     expect(cells(matrix), "#3").toEqual(["a=1 b!= e=3 x=2 d=[1,3] ri=", "a=1 b!= e=3 x=2 d=[1,3] ri="]);
   });
@@ -155,15 +155,17 @@ describe("a dynamic matrix walks its rows as before where no store follows a cou
     expect(res.survey.data.m, "#4").toEqual([{ a: 2, e: 6, x: 4 }, { a: 3, e: 8, x: 5 }, { a: 4, e: 10, x: 6 }]);
     res = createMatrix();
     res.matrix.addRowByIndex({ a: 7 }, 0);
-    expect(runs, "#5 addRowByIndex").toBe(24);
+    expect(runs, "#5 addRowByIndex").toBe(18);
     expect(res.survey.data.m, "#6").toEqual([{ a: 7, e: 15, x: 8 }, computedRecord, computedRecord]);
+    expect(res.survey.data["m-total"], "#6a").toEqual({ x: 12 });
     res = createMatrix({ rowCount: 3 });
     res.matrix.removeRow(0);
     expect(runs, "#7 removeRow").toBe(8);
     expect(res.survey.data.m, "#8").toEqual([computedRecord, computedRecord]);
+    expect(res.survey.data["m-total"], "#8a").toEqual({ x: 4 });
     res = createMatrix();
     res.matrix.rowCount = 1;
-    expect(runs, "#9 rowCount down").toBe(14);
+    expect(runs, "#9 rowCount down").toBe(10);
     expect(res.survey.data, "#10").toEqual({ outer: 1, "m-total": { x: 2 }, m: [computedRecord] });
     res = createMatrix({}, false);
     res.survey.setValue("outer", 5);
@@ -179,7 +181,7 @@ describe("a dynamic matrix count change runs the whole matrix after the store wh
     registerFunctions();
     const { matrix } = createMatrix({ columns: [].concat(computingColumns, [readerColumn]) });
     matrix.addRow();
-    expect(runs, "#1 as master").toBe(22);
+    expect(runs, "#1 (master: 22)").toBe(18);
     expect(cells(matrix).map((row: string): string => row.split(" ").pop()), "#2 g shows in every row").toEqual(["g=", "g=", "g="]);
   });
   test("the rowCount setter: a kept row's condition reads the row count through a function", () => {
@@ -200,7 +202,7 @@ describe("a dynamic matrix count change runs the whole matrix after the store wh
     registerFunctions("parameters");
     const { matrix } = createMatrix({ columns: [].concat(computingColumns, [readerColumn]) });
     matrix.addRow();
-    expect(runs, "#1").toBe(17);
+    expect(runs, "#1").toBe(13);
   });
 });
 

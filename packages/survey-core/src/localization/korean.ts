@@ -59,6 +59,8 @@ export var koreanStrings = {
   completeText: "완료",
   // "Preview"
   previewText: "미리보기",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "미리보기",
   // "Edit"
   editText: "수정",
   // "Start"

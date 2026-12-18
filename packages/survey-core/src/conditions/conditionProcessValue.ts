@@ -74,6 +74,12 @@ export interface IReturnValue {
   // The context that answered the name.
   context?: IValueGetterContext;
 }
+// The name in front of the unwrap postfix ("q" for "q-unwrapped"); undefined for a name without it.
+export function getUnwrappedName(name: string): string {
+  const postfix = settings.expressionVariables.unwrapPostfix;
+  if (!postfix || !name.endsWith(postfix)) return undefined;
+  return name.substring(0, name.length - postfix.length);
+}
 // The changed-keys objects are keyed by value names, so a question named "hasOwnProperty" shadows
 // the method: always check own keys through Object.prototype (Bug#11858)
 function hasOwnKey(obj: any, key: string): boolean {
@@ -296,7 +302,7 @@ export class ChangedKeys {
   // as the whole name, as the shortest path prefix, or as the base of an unwrapped name.
   private isContextNameChanged(contextKeys: HashTable<any>, info: IValueGetterNameInfo, isClearedKeyChanged: boolean): boolean {
     const first = info.lowerPrefixes[0];
-    const unwrapped = this.getUnwrappedBaseName(info.firstName);
+    const unwrapped = getUnwrappedName(info.firstName);
     const lowerUnwrapped = unwrapped !== undefined ? unwrapped.toLowerCase() : undefined;
     for (const key in contextKeys) {
       if (!hasOwnKey(contextKeys, key)) continue;
@@ -340,14 +346,8 @@ export class ChangedKeys {
     const newValue = this.getValueFromObject(v, name);
     return !Helpers.checkIfValuesEqual(oldValue, newValue, { ignoreOrder: false, caseSensitive: false, trimStrings: false });
   }
-  private getUnwrappedBaseName(first: string): string {
-    const postfix = settings.expressionVariables.unwrapPostfix;
-    if (!postfix) return undefined;
-    if (!first.endsWith(postfix)) return undefined;
-    return first.substring(0, first.length - postfix.length);
-  }
   private isUnwrappedNameChanged(lowerKeys: HashTable<Array<string>>, first: string): boolean {
-    const baseName = this.getUnwrappedBaseName(first);
+    const baseName = getUnwrappedName(first);
     return baseName !== undefined && !!lowerKeys[baseName.toLowerCase()];
   }
   // The shortest path prefix ("m" for "m.row1") that is a key, in lower case. Only it decides.

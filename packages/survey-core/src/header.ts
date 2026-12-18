@@ -370,7 +370,8 @@ export class Cover extends Base implements ILayoutElementModel {
   }
 
   private isAdvancedHeaderInContainer(layoutElement: ISurveyLayoutElement, container: LayoutElementContainer): boolean {
-    const canShowHeader = this.survey.state === "running" || this.survey.state === "starting" || (this.survey.showHeaderOnCompletePage === true && this.survey.state === "completed");
+    const canShowHeader = this.survey.state === "running" || this.survey.state === "starting" || (this.survey.showHeaderOnCompletePage === true && this.survey.state === "completed")
+      || this.survey.state === "preview" && this.survey.isPreviewInNavigation;
     if (!canShowHeader) return false;
     if (this.survey.showTOC && !this.hasBackground) {
       return container === "contentTop";

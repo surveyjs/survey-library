@@ -1077,6 +1077,8 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   protected getQuestionComment(): string {
     if (this.showCommentArea) return super.getQuestionComment();
     if (!!this.otherValueCore) return this.otherValueCore;
+    // Both stores hold the same empty value: either branch below returns it.
+    if (super.getQuestionComment() === this.otherValueCore) return this.otherValueCore;
     if (this.showCommentArea || this.getStoreOthersAsComment())
       return super.getQuestionComment();
     return this.otherValueCore;

@@ -59,6 +59,8 @@ export var ukrainianSurveyStrings = {
   completeText: "Завершити",
   // "Preview"
   previewText: "Попередній перегляд",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Попередній перегляд",
   // "Edit"
   editText: "Редагувати",
   // "Start"

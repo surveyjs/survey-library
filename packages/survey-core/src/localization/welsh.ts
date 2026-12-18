@@ -59,6 +59,8 @@ export var welshSurveyStrings = {
   completeText: "Cwblhau",
   // "Preview"
   previewText: "Rhagolwg",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Rhagolwg",
   // "Edit"
   editText: "Golygu",
   // "Start"

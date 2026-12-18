@@ -59,6 +59,8 @@ export var portugueseSurveyStrings = {
   completeText: "Finalizar",
   // "Preview"
   previewText: "Pré-visualização",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Prévia",
   // "Edit"
   editText: "Editar",
   // "Start"

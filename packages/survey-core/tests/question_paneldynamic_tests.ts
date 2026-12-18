@@ -11817,10 +11817,10 @@ describe("the value a new panel's default announces", () => {
     expect(log, "#1").toEqual([["q2", 1, 12]]);
     expect(panel.value, "#2").toEqual([{ q1: "a", q2: 10 }, { q2: 12 }, { q1: "b", q2: 11 }]);
   });
-  test("a template question's own edit keeps panel index -1, as released", () => {
+  test("a template question's own edit writes no record and raises no event", () => {
     const { survey, panel, log } = createSurvey({}, [{ q1: "a" }]);
     panel.template.getQuestionByName("q1").value = "x";
-    expect(log, "#1").toEqual([["q1", -1, "x"]]);
+    expect(log, "#1").toEqual([]);
     expect(survey.data, "#2: nothing is stored").toEqual({ p: [{ q1: "a", q2: 10 }] });
   });
 });

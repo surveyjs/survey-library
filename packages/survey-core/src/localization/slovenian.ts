@@ -59,6 +59,8 @@ export var slovenianStrings = {
   completeText: "Zaključi",
   // "Preview"
   previewText: "Predogled",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Predogled",
   // "Edit"
   editText: "Uredi",
   // "Start"

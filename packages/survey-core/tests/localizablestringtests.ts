@@ -1,5 +1,6 @@
 import {
   ILocalizableOwner,
+  ILocalizableStringChange,
   LocalizableString,
   LocalizableStrings,
 } from "../src/localizablestring";
@@ -12,6 +13,8 @@ import { englishStrings } from "../src/localization/english";
 import { Base } from "../src/base";
 import { SurveyElement, SurveyElementCore } from "../src/survey-element";
 import { QuestionTextModel } from "../src/question_text";
+import { SurveyModel } from "../src/survey";
+import { ComponentCollection } from "../src/question_custom";
 
 import { describe, test, expect } from "vitest";
 describe("LocalizableString", () => {
@@ -860,5 +863,143 @@ describe("LocalizableString", () => {
     expect(q1.locTitle.getStringViewerClassName(), "question title class name").toBe("sv-string-viewer sv-string-viewer--multiline");
     expect(q1.locTitle.getStringViewerClassName("testClass"), "question title class name, use custom class name").toBe("testClass");
     expect(q1.locTitle.getStringViewerClassName(""), "question title class name, use empty custom class name").toBe("");
+  });
+});
+describe("LocalizableString change notification reports the changed locale", () => {
+  const createSurvey = (title: any): { survey: SurveyModel, q1: QuestionTextModel, calls: Array<any> } => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", title: title }] });
+    const q1 = <QuestionTextModel>survey.getQuestionByName("q1");
+    const calls: Array<any> = [];
+    survey.onPropertyValueChangedCallback = (name: string, oldValue: any, newValue: any, sender: Base, arrayChanges: any, locChange?: ILocalizableStringChange): void => {
+      if (sender === q1 && name === "title") {
+        calls.push({ oldValue: oldValue, newValue: newValue, locChange: locChange });
+      }
+    };
+    return { survey, q1, calls };
+  };
+  test("a set in the current language", () => {
+    const { q1, calls } = createSurvey("q1 en");
+    q1.title = "q1 en edited";
+    expect(calls.length).toBe(1);
+    expect(calls[0].oldValue, "the existing oldValue is kept").toBe("q1 en");
+    expect(calls[0].newValue, "the existing newValue is kept").toBe("q1 en edited");
+    expect(calls[0].locChange, "the current default text is written through the empty locale").toEqual({ locale: "", oldValue: "q1 en", newValue: "q1 en edited" });
+  });
+  test("a set in the current language, the survey locale is not the default one", () => {
+    const { survey, q1, calls } = createSurvey({ default: "q1 en", de: "q1 de" });
+    survey.locale = "de";
+    q1.title = "q1 de edited";
+    expect(calls.length).toBe(1);
+    expect(calls[0].locChange).toEqual({ locale: "de", oldValue: "q1 de", newValue: "q1 de edited" });
+    survey.locale = "";
+  });
+  test("a set in another language", () => {
+    const { q1, calls } = createSurvey({ default: "q1 en", de: "q1 de" });
+    q1.locTitle.setLocaleText("de", "q1 de edited");
+    q1.locTitle.setLocaleText("fr", "q1 fr");
+    expect(calls.length).toBe(2);
+    expect(calls[0].oldValue, "the existing oldValue is kept: not the current locale").toBeUndefined();
+    expect(calls[0].newValue, "the existing newValue is kept: the current locale's text").toBe("q1 en");
+    expect(calls[0].locChange).toEqual({ locale: "de", oldValue: "q1 de", newValue: "q1 de edited" });
+    expect(calls[1].locChange).toEqual({ locale: "fr", oldValue: undefined, newValue: "q1 fr" });
+  });
+  test("a deletion", () => {
+    const { q1, calls } = createSurvey({ default: "q1 en", de: "q1 de" });
+    q1.locTitle.setLocaleText("de", undefined);
+    expect(calls.length).toBe(1);
+    expect(calls[0].oldValue, "the existing oldValue is kept: the deleted text").toBe("q1 de");
+    expect(calls[0].newValue, "the existing newValue is kept: the current locale's text").toBe("q1 en");
+    expect(calls[0].locChange).toEqual({ locale: "de", oldValue: "q1 de", newValue: undefined });
+    q1.locTitle.setLocaleText("default", undefined);
+    expect(calls.length).toBe(2);
+    expect(calls[1].locChange).toEqual({ locale: "default", oldValue: "q1 en", newValue: undefined });
+    expect(q1.locTitle.getJson()).toBeNull();
+  });
+  test("a default text change that deletes an equal translation reports the deletion first", () => {
+    const { q1, calls } = createSurvey({ default: "q1 en", de: "q1 de", fr: "q1 fr" });
+    q1.title = "q1 de";
+    expect(q1.locTitle.getJson(), "the equal de translation is deleted").toEqual({ default: "q1 de", fr: "q1 fr" });
+    expect(calls.length).toBe(2);
+    expect(calls[0].locChange).toEqual({ locale: "de", oldValue: "q1 de", newValue: undefined });
+    expect(calls[1].locChange).toEqual({ locale: "", oldValue: "q1 en", newValue: "q1 de" });
+  });
+  test("clearing the default text stored under surveyLocalization.defaultLocale", () => {
+    const locStr = new LocalizableString(null);
+    locStr.setJson({ en: "text en", de: "text de" }, true);
+    const changes: Array<ILocalizableStringChange> = [];
+    locStr.onStrChanged = (oldValue: string, newValue: string, locChange?: ILocalizableStringChange): void => {
+      changes.push(locChange);
+    };
+    locStr.setLocaleText("", "");
+    expect(locStr.getLocaleText("en")).toBe("");
+    expect(changes).toEqual([{ locale: "en", oldValue: "text en", newValue: "" }]);
+  });
+  test("an owner that re-fires its inner element's change passes the change on: matrix column, dynamic panel template, custom question", () => {
+    ComponentCollection.Instance.add({ name: "text8274", inheritBaseProps: ["placeholder"], questionJSON: { type: "text" } });
+    try {
+      const survey = new SurveyModel({ elements: [
+        { type: "matrixdropdown", name: "m1", columns: [{ name: "col1", title: { default: "c1 en", de: "c1 de" } }] },
+        { type: "paneldynamic", name: "pd1", templateTitle: { default: "tt en", de: "tt de" } },
+        { type: "text8274", name: "cq1", placeholder: { default: "p en", de: "p de" } }
+      ] });
+      const calls: Array<any> = [];
+      survey.onPropertyValueChangedCallback = (name: string, oldValue: any, newValue: any, sender: Base, arrayChanges: any, locChange?: ILocalizableStringChange): void => {
+        calls.push({ name: name, type: sender.getType(), locChange: locChange });
+      };
+      const column = (<any>survey.getQuestionByName("m1")).columns[0];
+      column.locTitle.setLocaleText("de", undefined);
+      expect(calls.filter(c => c.type === "matrixdropdowncolumn"), "column").toEqual([
+        { name: "title", type: "matrixdropdowncolumn", locChange: { locale: "de", oldValue: "c1 de", newValue: undefined } }]);
+      calls.length = 0;
+      (<any>survey.getQuestionByName("pd1")).locTemplateTitle.setLocaleText("de", "tt de edited");
+      expect(calls.filter(c => c.type === "paneldynamic"), "dynamic panel").toEqual([
+        { name: "templateTitle", type: "paneldynamic", locChange: { locale: "de", oldValue: "tt de", newValue: "tt de edited" } }]);
+      calls.length = 0;
+      const cq: any = survey.getQuestionByName("cq1");
+      cq.contentQuestion.locPlaceholder.setLocaleText("de", undefined);
+      expect(calls.filter(c => c.type === "text8274"), "custom question").toEqual([
+        { name: "placeholder", type: "text8274", locChange: { locale: "de", oldValue: "p de", newValue: undefined } }]);
+    } finally {
+      ComponentCollection.Instance.clear();
+    }
+  });
+  test("getLocalizableString returns the string a matrix column or a custom question takes from its inner question", () => {
+    ComponentCollection.Instance.add({ name: "text8274", inheritBaseProps: ["placeholder"], questionJSON: { type: "text" } });
+    try {
+      const json = { elements: [
+        { type: "matrixdynamic", name: "m1", columns: [{ name: "col1", cellType: "text", title: "c1", placeholder: "p1" }, { name: "col2" }] },
+        { type: "text8274", name: "cq1", title: "cq title", placeholder: "cq placeholder" }
+      ] };
+      const survey = new SurveyModel(json);
+      const columns = (<any>survey.getQuestionByName("m1")).columns;
+      expect(columns[0].getLocalizableString("title") === columns[0].locTitle, "column title").toBe(true);
+      expect(columns[0].getLocalizableString("title") === columns[0].templateQuestion.locTitle, "column title is the template question's").toBe(true);
+      expect(columns[0].getLocalizableString("placeholder") === columns[0].templateQuestion.locPlaceholder, "cell type property").toBe(true);
+      expect(columns[0].getLocalizableString("placeholder")?.text).toBe("p1");
+      expect(!columns[0].getLocalizableString("unknownProperty"), "no such property").toBe(true);
+      const cq: any = survey.getQuestionByName("cq1");
+      expect(cq.getLocalizableString("placeholder") === cq.contentQuestion.locPlaceholder, "inherited property").toBe(true);
+      expect(cq.getLocalizableString("placeholder")?.text).toBe("cq placeholder");
+      expect(cq.getLocalizableString("title") === cq.locTitle, "own property").toBe(true);
+      expect(cq.getLocalizableString("title") !== cq.contentQuestion.locTitle, "own property is not the content question's").toBe(true);
+      expect(survey.toJSON(), "serialization does not change").toEqual({ pages: [{ name: "page1", elements: json.elements }] });
+    } finally {
+      ComponentCollection.Instance.clear();
+    }
+  });
+  test("LocalizableString.onStrChanged receives the change as the third argument", () => {
+    const locStr = new LocalizableString(null);
+    const changes: Array<ILocalizableStringChange> = [];
+    locStr.onStrChanged = (oldValue: string, newValue: string, locChange?: ILocalizableStringChange): void => {
+      changes.push(locChange);
+    };
+    locStr.text = "en";
+    locStr.setLocaleText("de", "de");
+    locStr.clearLocale("de");
+    expect(changes).toEqual([
+      { locale: "", oldValue: undefined, newValue: "en" },
+      { locale: "de", oldValue: undefined, newValue: "de" },
+      { locale: "de", oldValue: "de", newValue: undefined }
+    ]);
   });
 });

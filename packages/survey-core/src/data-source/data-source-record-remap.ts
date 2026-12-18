@@ -1,5 +1,5 @@
 import { IDataSourceRecordListChange } from "./data-source-interfaces";
-import { isRecordValueChanged } from "./data-source-records";
+import { isDataValueEqual } from "../data/data-compare";
 
 /* A record index names a record only as long as nothing is inserted, removed or moved in front of
    it. Everything that keeps record indexes across the list's own writes - the frozen membership of
@@ -80,7 +80,7 @@ function getRecordsRemapByKey(oldRecords: Array<any>, newRecords: Array<any>, ke
 function getRecordsRemapByContent(oldRecords: Array<any>, newRecords: Array<any>): (index: number) => number {
   const oldLen = oldRecords.length;
   const newLen = newRecords.length;
-  const isSame = (a: any, b: any): boolean => !isRecordValueChanged(a, b);
+  const isSame = isDataValueEqual;
   let prefix = 0;
   while(prefix < oldLen && prefix < newLen && isSame(oldRecords[prefix], newRecords[prefix])) prefix++;
   let suffix = 0;

@@ -102,15 +102,23 @@ function createFresh(matrix: QuestionMatrixDynamicModel, columns: Array<any>, js
   res.pageIndex = matrix.pageIndex;
   return render(res);
 }
+/* isValueChangedDirectly tells how a cell got its value, not what it shows: a fresh cell computes it over its
+   new row, a rebound one is given its record, as a cell the survey pushes a value to. */
+const valueSource = { isValueChangedDirectly: "how the value came: computed in a fresh row or pushed to a rebound one" };
+function getRebindState(matrix: QuestionMatrixDynamicModel): any {
+  const state = getMatrixState(matrix);
+  state.rows.forEach((row: any): void => row.cells.forEach((cell: any): void => { delete cell.isValueChangedDirectly; }));
+  return state;
+}
 function expectSameAsFresh(matrix: QuestionMatrixDynamicModel, columns: Array<any>, json?: any, surveyJson?: any, message: string = ""): void {
   const fresh = createFresh(matrix, columns, json, surveyJson);
   // A UI reads the table again after a change: a rebuild drops the old one.
-  expect(getMatrixState(render(matrix)), message).toEqual(getMatrixState(fresh));
+  expect(getRebindState(render(matrix)), message).toEqual(getRebindState(fresh));
   // The private fields too: what the public state does not show (getQuestionFieldDiffs).
   matrix.visibleRows.forEach((row: MatrixDropdownRowModelBase, i: number): void => {
     row.cells.forEach((cell: any, j: number): void => {
       const freshQuestion = fresh.visibleRows[i].cells[j].question;
-      expect(getQuestionFieldDiffs(cell.question, freshQuestion), message + ": the fields of row " + i + ", " + cell.question.name).toEqual({});
+      expect(getQuestionFieldDiffs(cell.question, freshQuestion, valueSource), message + ": the fields of row " + i + ", " + cell.question.name).toEqual({});
     });
   });
 }

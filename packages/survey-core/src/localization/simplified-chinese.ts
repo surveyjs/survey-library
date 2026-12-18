@@ -59,6 +59,8 @@ export var simplifiedChineseSurveyStrings = {
   completeText: "提交问卷",
   // "Preview"
   previewText: "预览",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "预览",
   // "Edit"
   editText: "编辑",
   // "Start"

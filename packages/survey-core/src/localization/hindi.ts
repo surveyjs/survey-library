@@ -59,6 +59,8 @@ export var hindiStrings = {
   completeText: "पूरा",
   // "Preview"
   previewText: "पूर्वसमीक्षा",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "पूर्वावलोकन",
   // "Edit"
   editText: "संपादित",
   // "Start"

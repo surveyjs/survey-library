@@ -191,6 +191,10 @@ export class MatrixDropdownColumn extends Base
   public getOriginalObj(): Base {
     return this.templateQuestion;
   }
+  // The title and the properties of the cell type are the template question's strings
+  public getLocalizableString(name: string): LocalizableString {
+    return super.getLocalizableString(name) || this.getOriginalLocalizableString(name);
+  }
   getClassNameProperty(): string {
     return "cellType";
   }
@@ -850,7 +854,8 @@ export class MatrixDropdownColumn extends Base
       options.oldValue,
       options.newValue,
       options.arrayChanges,
-      options.target
+      options.target,
+      options.locChange
     );
   };
   private onTemplateNestedPropertyChanged = (sender: Base, options: any): void => {

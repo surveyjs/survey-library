@@ -59,6 +59,8 @@ export var arabicSurveyStrings = {
   completeText: "إرسال البيانات",
   // "Preview"
   previewText: "معاينة",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "معاينة",
   // "Edit"
   editText: "تعديل",
   // "Start"

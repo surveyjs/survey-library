@@ -67,12 +67,13 @@ describe("displayValue: every record is formatted by its own object or by the te
     expect(panel.panels.length, "#1").toBe(2);
     expect(panel.displayValue, "#2").toEqual([{ a: "One" }, { a: "Two" }]);
   });
-  test("panel whose panels were never built: the records keep their values", () => {
+  test("panel whose panels were never built: the records are formatted through the template, and no panel is built", () => {
     const survey = new SurveyModel({ pages: [{ elements: [{ type: "text", name: "q1" }] }, { elements: [{ type: "paneldynamic", name: "p",
       templateElements: [{ type: "dropdown", name: "a", choices: choices }] }] }] });
     survey.data = { p: [{ a: 1 }, { a: 2 }] };
     const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("p");
-    expect(panel.displayValue, "#1").toEqual([{ a: 1 }, { a: 2 }]);
+    expect(panel.displayValue, "#1").toEqual([{ a: "One" }, { a: "Two" }]);
+    expect(panel["panelsCore"].length, "#2").toBe(0);
   });
 });
 
@@ -325,10 +326,10 @@ describe("the keys of a record no question stores", () => {
     survey.clearIncorrectValues();
     return survey.data.q;
   };
-  test("matrix: a comment key of a column and a key with the totals suffix anywhere are kept, as released", () => {
+  test("matrix: a comment key of a column is kept, a key with the totals suffix in the middle goes", () => {
     const json = { type: "matrixdynamic", name: "q", rowCount: 0, columns: [{ name: "c", cellType: "text" }] };
     const record = { "c": 1, "x-total-y": 5, "zz-Comment": "a", "c-Comment": "b", "zz": 2 };
-    const expected = { "c": 1, "x-total-y": 5, "c-Comment": "b" };
+    const expected = { "c": 1, "c-Comment": "b" };
     [false, true].forEach(isPaged => {
       expect(run(json, [Object.assign({}, record), Object.assign({}, record)], isPaged), "paged " + isPaged).toEqual([expected, expected]);
     });
@@ -356,7 +357,7 @@ describe("the question that formats a field of a record without a row", () => {
     };
     const paged = displayValue(1);
     expect(paged[1], "#1: the record on the other page, formatted by the column and the detail panel question").toEqual({ c: "One", d: "Two" });
-    // A row formats a detail panel field once its detail panel exists, as released.
-    expect(displayValue(0)[1], "#2: a row whose detail panel was never shown").toEqual({ c: "One", d: 2 });
+    // A detail panel that was never shown is reached through the template.
+    expect(displayValue(0)[1], "#2: a row whose detail panel was never shown").toEqual({ c: "One", d: "Two" });
   });
 });

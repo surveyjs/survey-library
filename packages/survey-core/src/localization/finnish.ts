@@ -59,6 +59,8 @@ export var finnishSurveyStrings = {
   completeText: "Valmis",
   // "Preview"
   previewText: "Esikatselu",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Esikatselu",
   // "Edit"
   editText: "Muokkaa",
   // "Start"

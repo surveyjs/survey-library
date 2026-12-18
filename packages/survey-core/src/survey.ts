@@ -5640,6 +5640,8 @@ export class SurveyModel extends SurveyElementCore
    * Default value: `false`
    *
    * [Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+   *
+   * [Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
    * @see previewNavigationTitle
    */
   @property() showPreviewInNavigation: boolean;
@@ -5651,6 +5653,8 @@ export class SurveyModel extends SurveyElementCore
    * Enable [`progressBarShowNavigationText`](#progressBarShowNavigationText) to display the title in the progress bar.
    *
    * [Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+   *
+   * [Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
    * @see previewText
    */
   @property({ localizable: { defaultStr: true } }) previewNavigationTitle: string;

@@ -141,13 +141,16 @@
 
 // The thin gutter is always there. End padding keeps only what the gutter does not
 // cover, so both sides match and the label sits on the geometric middle.
+// Not max(0px, calc(...)): Sass unwraps a calc() nested in max(), and the Angular
+// example build fails on the bare subtraction. A negative padding is invalid and
+// becomes 0, so a drop-box padding smaller than the gutter still floors at zero.
 // The thumb is painted only while the hovered column is being scrolled.
 .sv-time-sections .sd-selectlist {
   --sv-time-sections-scrollbar: 6px;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  padding-inline-end: max(0px, calc(var(--sjs2-layout-component-drop-box-padding-horizontal) - var(--sv-time-sections-scrollbar)));
+  padding-inline-end: calc(var(--sjs2-layout-component-drop-box-padding-horizontal) - var(--sv-time-sections-scrollbar));
 }
 
 .sv-time-sections__column:hover .sd-selectlist.sv-time-sections--scrolling {

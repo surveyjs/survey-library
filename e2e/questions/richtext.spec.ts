@@ -499,15 +499,16 @@ frameworks.forEach((framework) => {
       await initSurvey(page, framework, {
         elements: [{ type: "richtext", name: "q", toolbarVisibility: "onFocus" }]
       });
-      await expect(page.locator(".sd-rich-text__toolbar")).toBeHidden();
+      const focusedBar = page.locator(".sd-rich-text__toolbar-popup .sv-popup__container");
+      await expect(focusedBar).toBeHidden();
       await page.locator(area).click();
-      await expect(page.locator(".sd-rich-text__toolbar")).toBeVisible();
+      await expect(focusedBar).toBeVisible();
 
       await initSurvey(page, framework, {
         elements: [{ type: "richtext", name: "q", toolbarVisibility: "onTextSelection" }]
       });
       await setEditorHtml(page, "select me");
-      const floating = page.locator(".sd-rich-text__toolbar");
+      const floating = page.locator(".sd-rich-text__toolbar-popup .sv-popup__container");
       const selectionEditor = page.locator(area);
       await expect(selectionEditor).toContainText("select me");
       await selectionEditor.click();

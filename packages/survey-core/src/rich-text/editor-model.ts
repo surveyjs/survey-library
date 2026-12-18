@@ -1279,8 +1279,16 @@ export class RichTextEditorModel {
 
   private refreshToolbarOpen(): void {
     const open = this.isToolbarOpen();
-    if (open !== this.toolbarOpenState) {
+    const selectionChanged = open !== this.toolbarOpenState;
+    if (selectionChanged) {
       this.toolbarOpenState = open;
+    }
+    // React, Vue and Angular redraw from onState. Showing the popup is not enough:
+    // onFocus never flips toolbarOpen, so the renderer has to be told the sheet opened.
+    const popup = this.toolbarPopup;
+    const floating = this.isFloatingToolbarOpen();
+    const floatingChanged = !!popup && !popup.isDisposed && floating !== popup.isVisible;
+    if (selectionChanged || floatingChanged) {
       this.notify();
     }
     this.syncToolbarPopup();

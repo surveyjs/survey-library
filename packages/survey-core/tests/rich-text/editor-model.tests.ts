@@ -659,6 +659,30 @@ describe("rich text editor model", () => {
     }
   });
 
+  test("focusing an onFocus editor notifies the renderer so the floating toolbar can appear", async () => {
+    const question = new QuestionRichTextModel("c");
+    question.toolbarVisibility = "onFocus";
+    const element = document.createElement("div");
+    document.body.appendChild(element);
+    const model = new RichTextEditorModel(question);
+    let updates = 0;
+    model.onState = () => { updates += 1; };
+    try {
+      model.attach(element);
+      element.dispatchEvent(new FocusEvent("focus"));
+      expect(model.toolbarPopup.isVisible).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(updates).toBeGreaterThan(0);
+      const afterFocus = updates;
+      element.dispatchEvent(new FocusEvent("blur"));
+      expect(model.toolbarPopup.isVisible).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(updates).toBeGreaterThan(afterFocus);
+    } finally {
+      model.detach();
+    }
+  });
+
   test("always is the default; never hides the toolbar and still runs shortcuts", () => {
     const question = new QuestionRichTextModel("c");
     expect(question.toolbarVisibility).toBe("always");

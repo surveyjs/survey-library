@@ -109,7 +109,7 @@ interface IFunctionCachedInfo {
 }
 export class FunctionFactory {
   public static Instance: FunctionFactory = new FunctionFactory();
-  private functionHash: HashTable<IFunctionInfo> = {};
+  private functionHash: HashTable<IFunctionInfo> = Object.create(null);
   private functionCache: HashTable<Array<IFunctionCachedInfo>> = {};
   static {
     getTextParams = (factory: FunctionFactory, name: string): IFunctionTextParams | undefined => factory.functionHash[name]?.textParams;
@@ -150,7 +150,7 @@ export class FunctionFactory {
     return !!funcInfo ? funcInfo.resultDependsOn : undefined;
   }
   public clear(): void {
-    this.functionHash = {};
+    this.functionHash = Object.create(null);
     this.clearCache();
   }
   public clearCache(functionName?: string): void {

@@ -1,5 +1,6 @@
 import { IExpressionValidationResult } from "../../src/base";
 import { ExpressionErrorType } from "../../src/expressions/expressionError";
+import { FunctionFactory } from "../../src/functionsfactory";
 import { Helpers } from "../../src/helpers";
 import { SurveyModel } from "../../src/survey";
 
@@ -8,6 +9,24 @@ describe("Expression Validation", () => {
   function convertIExpressionErrors(errors: IExpressionValidationResult[]): (IExpressionValidationResult & { name: string })[] {
     return errors.map(error => ({ ...error, name: (<any>error.obj).name }));
   }
+
+  test("an inherited property is an unknown expression function even at runtime", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "expression", name: "result", expression: "toString(1)" }]
+    });
+    expect(survey.validateExpressions()[0].errors).toContainEqual({
+      errorType: ExpressionErrorType.UnknownFunction, functionName: "toString"
+    });
+    expect(survey.getQuestionByName("result").isEmpty()).toBe(true);
+  });
+
+  test("clearing the function registry removes an explicitly registered toString", () => {
+    const factory = new FunctionFactory();
+    factory.register("toString", () => "custom");
+    expect(factory.hasFunction("toString")).toBe(true);
+    factory.clear();
+    expect(factory.hasFunction("toString")).toBe(false);
+  });
 
   test("Test validateExpression in Object", () => {
 

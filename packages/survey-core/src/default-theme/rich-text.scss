@@ -124,6 +124,8 @@
 .sd-rich-text__link-question-container {
   height: 100%;
   padding: 0;
+  // Same gap a panelless question puts between the input and an error under it.
+  row-gap: var(--sjs2-layout-component-panel-simple-box-gap-vertical);
 }
 
 .sd-rich-text__link-question-header-content {

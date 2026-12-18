@@ -636,7 +636,7 @@ describe("rich text editor model", () => {
     const model = new RichTextEditorModel(question);
     try {
       model.attach(element);
-      expect(model.toolbarPopup.positionMode).toBe("flex");
+      expect(model.toolbarPopup.positionMode).toBe("fixed");
       expect(model.toolbarPopup.horizontalPosition).toBe("center");
       expect(model.toolbarPopup.displayMode).toBe("popup");
       expect(model.toolbarPopup.contentComponentName).toBe("sv-action-bar");

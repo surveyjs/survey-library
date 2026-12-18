@@ -4,6 +4,7 @@ import { frameworks, url, initSurvey, compareScreenshot, resetFocusToBody, resiz
 const title = "Rich text Screenshots";
 const question = ".sd-question";
 const area = ".sd-rich-text__area";
+const linkPopup = ".sv-popup.sd-rich-text__link-popup > .sv-popup__container";
 const hideCaret = { caret: "hide" as const };
 const formatted = "<p>A <strong>bold</strong> and <em>italic</em> line.</p><p><s>Struck</s> and <a href=\"https://surveyjs.io\">a link</a>.</p><ul><li>One</li><li>Two</li></ul>";
 
@@ -76,7 +77,7 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, ".sd-body", "richtext-onselection.png", hideCaret);
 
       await page.getByRole("button", { name: "Link", exact: true }).click();
-      const popup = page.locator(".sv-popup__container").filter({ visible: true });
+      const popup = page.locator(linkPopup).filter({ visible: true });
       await expect(popup.getByText("URL", { exact: true })).toBeVisible();
       const url = popup.locator("input").nth(0);
       await url.fill("https://surveyjs.io");

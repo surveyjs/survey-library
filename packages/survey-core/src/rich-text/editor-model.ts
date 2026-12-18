@@ -1307,8 +1307,8 @@ export class RichTextEditorModel {
       cssClass: "sd-rich-text__toolbar-popup",
       getTargetCallback: () => (this.box || this.element) as HTMLElement
     });
-    // "center" sits the sheet under the field. "flex" lets the popup move it when it does not fit.
-    popup.positionMode = "flex";
+    // "center" with "fixed" lines the sheet up with the left edge of the field.
+    popup.positionMode = "fixed";
     popup.isFocusedContent = false;
     popup.isFocusedContainer = false;
     popup.shouldUpdatePositionOnScroll = () => true;

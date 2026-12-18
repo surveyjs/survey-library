@@ -3,6 +3,7 @@ import { frameworks, url, initSurvey, getSurveyData, test, expect } from "../hel
 
 const title = "rich text";
 const area = ".sd-rich-text__area";
+const linkPopup = ".sv-popup.sd-rich-text__link-popup > .sv-popup__container";
 
 frameworks.forEach((framework) => {
   test.describe(`${framework} ${title}`, () => {
@@ -162,7 +163,7 @@ frameworks.forEach((framework) => {
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("https://surveyjs.io/form-library");
 
       await preview.getByRole("button", { name: "Edit link", exact: true }).click();
-      const dialog = page.locator(".sv-popup__container").filter({ visible: true });
+      const dialog = page.locator(linkPopup).filter({ visible: true });
       const urlInput = dialog.locator("input").nth(0);
       const textInput = dialog.locator("input").nth(1);
       await expect(urlInput).toHaveValue("https://surveyjs.io/form-library");
@@ -189,7 +190,7 @@ frameworks.forEach((framework) => {
       await page.keyboard.type("surveyjs");
       await page.keyboard.press("Control+A");
       await tool(page, "Link").click();
-      const dialog = page.locator(".sv-popup__container").filter({ visible: true });
+      const dialog = page.locator(linkPopup).filter({ visible: true });
       const urlInput = dialog.locator("input").nth(0);
       const textInput = dialog.locator("input").nth(1);
       await expect(editor.locator("input")).toHaveCount(0);
@@ -232,7 +233,7 @@ frameworks.forEach((framework) => {
       await expect(editor).toContainText("four");
       await selectText(editor, "one", "three ");
       await tool(page, "Link").click();
-      const dialog = page.locator(".sv-popup__container").filter({ visible: true });
+      const dialog = page.locator(linkPopup).filter({ visible: true });
       await dialog.locator("input").nth(0).fill("https://surveyjs.io");
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
@@ -254,7 +255,7 @@ frameworks.forEach((framework) => {
       const editor = page.locator(area);
       await editor.click();
       await page.keyboard.type("surveyjs");
-      const dialog = page.locator(".sv-popup__container").filter({ visible: true });
+      const dialog = page.locator(linkPopup).filter({ visible: true });
       const other = page.locator("[data-name='other'] input");
       const openDialog = async (): Promise<void> => {
         await selectText(editor, "surveyjs", "surveyjs");

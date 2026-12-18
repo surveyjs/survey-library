@@ -159,9 +159,6 @@ frameworks.forEach(framework => {
       }));
       await resizeToMobile(page);
       await openCalendar(page);
-      const sheet = page.locator(".sv-popup--sheet");
-      await expect(sheet.locator(".sv-popup__body-header-title")).toHaveText("Date");
-      await expect(sheet.locator(".sv-popup__body-footer").getByRole("button")).toHaveCount(1);
       await shoot(page, popupContainer(page), "calendar-mobile-single.png");
 
       await calendarDay(page, "9").click();

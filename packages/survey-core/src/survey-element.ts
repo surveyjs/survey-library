@@ -23,7 +23,7 @@ import {
 import { SurveyError } from "./survey-error";
 import { Helpers, HashTable } from "./helpers";
 import { settings } from "./settings";
-import { ILocalizableOwner, LocalizableString } from "./localizablestring";
+import { ILocalizableOwner, ILocalizableStringChange, LocalizableString } from "./localizablestring";
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { ActionContainer } from "./actions/container";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -126,8 +126,8 @@ export abstract class SurveyElementCore extends Base implements ILocalizableOwne
       this.updateDescriptionVisibility();
     }
   }
-  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base): void {
-    super.propertyValueChanged(name, oldValue, newValue, arrayChanges, target);
+  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base, locChange?: ILocalizableStringChange): void {
+    super.propertyValueChanged(name, oldValue, newValue, arrayChanges, target, locChange);
     // beforeShowInplaceDescriptionEditorCallback may check the title
     if (name === "title" && this.isDesignMode) {
       this.updateDescriptionVisibility();

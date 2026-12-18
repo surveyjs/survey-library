@@ -56,7 +56,8 @@
     border-bottom: 1px solid $foreground;
     border-radius: 0;
     &,
-    .sd-formbox__input {
+    .sd-formbox__input,
+    .sd-formbox__mask-hint {
         padding-left: 0;
         padding-right: 0;
     }
@@ -129,6 +130,43 @@
     &::-webkit-datetime-edit-fields-wrapper {
         padding: 0;
     }
+}
+// The element displays the entered part of a masked text. The hint of unfilled positions is laid
+// over the element in the placeholder color, behind an invisible copy of the entered part, so it
+// has to share the box and the typography of the element.
+.sd-formbox__mask {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
+.sd-formbox__mask-hint {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: pre;
+    pointer-events: none;
+    z-index: 0;
+    direction: ltr;
+    color: var(--sjs2-color-component-input-default-placeholder);
+    @include sjs2--typography--component--input--content;
+    padding: var(--sjs2-layout-component-input-medium-content-padding-vertical)
+        var(--sjs2-layout-component-input-medium-content-padding-horizontal);
+}
+.sd-formbox__mask-hint-offset {
+    visibility: hidden;
+}
+// The input stays the first child, so showing the hint does not recreate it. It is painted above
+// the hint, and its placeholder is hidden while the hint is shown.
+.sd-formbox__mask .sd-formbox__input {
+    position: relative;
+    z-index: 1;
+}
+.sd-formbox__mask:has(.sd-formbox__mask-hint) .sd-formbox__input::placeholder {
+    color: transparent;
 }
 .sd-formbox__label {
     height: calc(100% - var(--sjs2-spacing-x300));
@@ -233,5 +271,29 @@ $datalist-chevron-uri: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2
     }
     .sd-formbox__input--mask::placeholder {
         unicode-bidi: plaintext;
+    }
+    // The filled part is only the start of the mask. Right-aligning it alone pins "12/" to the
+    // right edge, on top of the tail. Keep the typing order and pack the whole run to the right.
+    .sd-formbox__mask:has(.sd-formbox__mask-hint) {
+        direction: ltr;
+        justify-content: flex-end;
+
+        .sd-formbox__input {
+            flex: 0 0 auto;
+            width: auto;
+            field-sizing: content;
+            text-align: left;
+            padding-right: 0;
+        }
+        .sd-formbox__mask-hint {
+            position: static;
+            inset: auto;
+            width: auto;
+            justify-content: flex-start;
+            padding-left: 0;
+        }
+        .sd-formbox__mask-hint-offset {
+            display: none;
+        }
     }
 }

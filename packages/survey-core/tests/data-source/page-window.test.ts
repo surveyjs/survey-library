@@ -260,7 +260,7 @@ describe("Page window: validation", () => {
     expect(panelIds(question), "#2: record 2 is back and record 5 moved to page 1").toEqual([0, 1, 2, 3, 4]);
     expectRecordFiveShown(survey, question, "#3");
   });
-  test("a record the filter excludes or templateVisibleIf hides is exempt until it comes back", () => {
+  test("a record the filter excludes or templateVisibleIf hides is exempt until it comes back (the owner's clearIfInvisible \"none\")", () => {
     const survey = createPanelSurvey({ pageSize: 5, templateElements: requiredTemplate }, invalidData());
     const question = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
     question.pageIndex = 1;
@@ -271,7 +271,8 @@ describe("Page window: validation", () => {
     survey.clear(false, false);
     question.filterExpression = "";
     expectRecordFiveShown(survey, question, "#2: the filter cleared");
-    const survey3 = createPanelSurvey({ pageSize: 5, templateElements: requiredTemplate, templateVisibleIf: "{panel.id} != {hideId}" },
+    // A hidden record goes at complete by the survey's rule: clearIfInvisible "none" keeps it, so that it can come back.
+    const survey3 = createPanelSurvey({ pageSize: 5, templateElements: requiredTemplate, templateVisibleIf: "{panel.id} != {hideId}", clearIfInvisible: "none" },
       invalidData(), [{ type: "text", name: "hideId" }]);
     const question3 = <QuestionPanelDynamicModel>survey3.getQuestionByName("pd");
     question3.pageIndex = 1;

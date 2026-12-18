@@ -1037,6 +1037,24 @@ describe("Remote data source: showing records sends nothing", () => {
     await flush();
     expect(matrixSource.argsOf("update").map(args => args[2]), "#2: matrix").toEqual([["col1", "st", "ex"]]);
   });
+  test("a defaultValueExpression a shown page computes is shown, not sent; the record's next edit sends it", async () => {
+    const computed = { type: "text", name: "ex", defaultValueExpression: "'c'" };
+    const panelSource = pagingSource();
+    const panel = (await createPanel(panelSource, Object.assign({ pageSize: 2 }, panelTemplate([computed])))).question;
+    expect(panel.panels[0].getQuestionByName("ex").value, "#1: panel shows it").toBe("c");
+    expect(panelSource.argsOf("update"), "#2: panel sends nothing").toEqual([]);
+    panel.panels[0].getQuestionByName("col1").value = "e";
+    await flush();
+    expect(panelSource.argsOf("update").map(args => args[2].sort()), "#3: panel").toEqual([["col1", "ex", "st"]]);
+    const matrixSource = pagingSource();
+    const matrix = (await createMatrix(matrixSource, Object.assign({ pageSize: 2 },
+      matrixColumns([{ name: "ex", cellType: "text", defaultValueExpression: "'c'" }])))).question;
+    expect(matrix.visibleRows[0].getQuestionByName("ex").value, "#4: matrix shows it").toBe("c");
+    expect(matrixSource.argsOf("update"), "#5: matrix sends nothing").toEqual([]);
+    matrix.visibleRows[0].getQuestionByName("col1").value = "e";
+    await flush();
+    expect(matrixSource.argsOf("update").map(args => args[2].sort()), "#6: matrix").toEqual([["col1", "ex", "st"]]);
+  });
   test("panel: another expression reads the default while nothing was sent", async () => {
     const source = pagingSource();
     const { question } = await createPanel(source, Object.assign({ pageSize: 2 },

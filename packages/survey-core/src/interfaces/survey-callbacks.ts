@@ -110,8 +110,6 @@ export interface ISurveyMatrixCallbacks {
   updateMatrixCellCss(question: IQuestion, options: any): void;
   updateMatrixRowCss(question: IQuestion, options: any): void;
   matrixAfterCellRender(options: any): any;
-  matrixCellValueChanged(question: IQuestion, options: any): any;
-  matrixCellValueChanging(question: IQuestion, options: any): any;
   matrixCellValidate(question: IQuestion, options: any): SurveyError;
   matrixDragHandleArea: string;
 }
@@ -136,13 +134,6 @@ export interface ISurveyDataSourceCallbacks {
    the source rejected one of the writes that settled. */
 export interface ISurveyDataSourceWrites {
   dataSourceWritesChanged(question: IQuestion, hasPendingWrites: boolean, isFailed?: boolean): void;
-}
-/* Whether questionValueChanged passes the old value of a question on to a handler, so that the question
-   needs a copy of it. Not part of ISurvey and not exported by the entries: SurveyModel keeps it private,
-   and a records question asks a survey for it by its member (getOldValueOnSetNewValue) - a custom ISurvey
-   without it gets the copy, as released. */
-export interface ISurveyOldValueReads {
-  isQuestionOldValueRead(question: IQuestion): boolean;
 }
 /* How many times an element of the survey changed its visibility (SurveyModel.visibilityChangeCount). Not
    part of ISurvey and not exported by the entries: SurveyModel keeps it private, and a records question

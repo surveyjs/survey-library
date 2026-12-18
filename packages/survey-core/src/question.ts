@@ -13,7 +13,8 @@ import { QuestionCustomWidget } from "./questionCustomWidgets";
 import { CustomWidgetCollection } from "./questionCustomWidgets";
 import { settings } from "./settings";
 import { SurveyModel } from "./survey";
-import { PanelModel } from "./panel";
+import { PanelModel, PanelModelBase } from "./panel";
+import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
 import { RendererFactory } from "./rendererFactory";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -87,7 +88,7 @@ export class QuestionValueGetterContext implements IValueGetterContext {
       if (panel && panel.isPanel) {
         path.shift();
         return params.isProperty ? new PropertyGetterContext(panel).getValue(params) :
-          new QuestionArrayGetterContext(panel.questions).getValue(params);
+          new QuestionArrayGetterContext(panel).getValue(params);
       }
     }
     if (!this.question.isEmpty()) {
@@ -167,23 +168,14 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
   }
   getRootObj(): any { return this.getQuestionData(); }
 }
+// The questions of a panel, by value name, as the survey finds a name.
 export class QuestionArrayGetterContext extends ValueGetterContextCore {
-  constructor(private questions: Array<Question>) {
+  constructor(private panel: PanelModelBase) {
     super();
   }
   protected isSearchNameRevert(): boolean { return true; }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    const lowName = name.toLocaleLowerCase();
-    for (let i = 0; i < this.questions.length; i++) {
-      const q = this.questions[i];
-      const qName = q.getValueName().toLocaleLowerCase();
-      if (qName.toLocaleLowerCase() === lowName) {
-        res.isFound = true;
-        res.obj = q;
-        res.context = q.getValueGetterContext();
-        break;
-      }
-    }
+    setDataQuestion(res, this.panel.getQuestionByValueName(getDataQuestionName(name), true));
   }
 }
 
@@ -3387,17 +3379,9 @@ export class Question extends SurveyElement<Question>
   public get isAnsweredBeforeValueChange(): boolean { return !!this.isOldAnswered; }
   private isSettingQuestionValue: boolean;
   protected allowNotifyValueChanged = true;
-  /* The old value goes to survey.questionValueChanged, which hands it to onDynamicPanelValueChanged
-     handlers (ISurveyOldValueReads). It is a copy taken before the write, because an array
-     value is updated in place. A records question skips the copy - one of every record - for its own
-     record writes when nothing reads it (getOldValueOnSetNewValue). */
   protected setNewValue(newValue: any): void {
-    if (this.survey) {
-      newValue = this.survey.questionValueChanging(this, newValue);
-    }
     if (this.isNewValueEqualsToValue(newValue)) return;
     if (!this.checkIsValueCorrect(newValue)) return;
-    const oldValue = this.getOldValueOnSetNewValue();
     this.isOldAnswered = this.isAnswered;
     try {
       this.isSettingQuestionValue = true;
@@ -3413,15 +3397,7 @@ export class Question extends SurveyElement<Question>
     } finally {
       this.isOldAnswered = undefined;
     }
-    if (this.survey) {
-      this.survey.questionValueChanged(this, oldValue);
-    }
   }
-
-  protected getOldValueOnSetNewValue(): any {
-    return this.getUnbindValue(this.value);
-  }
-  public getValueChangingOptions(childQuestion: Question): any { return undefined; }
   private checkIsValueCorrect(val: any): boolean {
     const res = this.isValueEmpty(val, !this.allowSpaceAsAnswer) || this.isDataValueCorrect(val);
     if (!res) {
@@ -3624,7 +3600,7 @@ export class Question extends SurveyElement<Question>
   // The write of the value to the data (the survey, or the record item that holds the question). A records question
   // defers it to the end of its operation (QuestionRecordsModel.runOneDataWrite).
   protected setValueToData(newValue: any): void {
-    if (!this.canKeepEmptyValue() && this.isValueEmpty(newValue)) {
+    if (!this.canKeepEmptyValue(newValue) && this.isValueEmpty(newValue)) {
       this.runDeletingEmptyValues((): void => this.setValueToDataCore(newValue));
     } else {
       this.setValueToDataCore(newValue);
@@ -3634,7 +3610,7 @@ export class Question extends SurveyElement<Question>
     this.data.setValue(this.getValueName(), newValue, this.getDataLocNotification(), this.allowNotifyValueChanged, this.name);
   }
   // keepEmptyValues: false for a question whose empty value is never the respondent's own clear.
-  protected canKeepEmptyValue(): boolean {
+  protected canKeepEmptyValue(val?: any): boolean {
     return true;
   }
   protected canSetValueToSurvey(): boolean {
@@ -3659,16 +3635,8 @@ export class Question extends SurveyElement<Question>
   }
   protected setNewComment(newValue: string): void {
     if (this.questionComment === newValue) return;
-    if (!this.isUpdatingValueFromSurvey && this.survey) {
-      newValue = this.survey.questionValueChanging(this, newValue, true);
-    }
-    if (this.questionComment === newValue) return;
-    const oldValue = this.questionComment;
     this.questionComment = newValue;
     this.setCommentIntoData(newValue);
-    if (!this.isUpdatingValueFromSurvey && this.survey) {
-      this.survey.questionValueChanged(this, oldValue, true);
-    }
   }
   protected setCommentIntoData(newValue: string): void {
     if (this.data != null) {
@@ -3684,6 +3652,10 @@ export class Question extends SurveyElement<Question>
   }
   //IQuestion
   protected isUpdatingValueFromSurvey: boolean;
+  // survey.setValue: the value it is about to store for the question's value name; the question may change it.
+  public onSurveyValueChanging(newValue: any): any {
+    return newValue;
+  }
   updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     newValue = this.getUnbindValue(newValue);
     newValue = this.valueFromDataCore(newValue);

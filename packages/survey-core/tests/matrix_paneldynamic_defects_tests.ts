@@ -258,11 +258,12 @@ describe("dynamic panel without a survey or a parent chain", () => {
     const actions = q.getPanelActions(q.panels[0]);
     expect(actions.length > 0, "#1").toBe(true);
   });
-  test("getValueChangingOptions for a question without a parent", () => {
+  test("a panel question's write without a survey stores the record and raises nothing", () => {
     const q = new QuestionPanelDynamicModel("q");
     q.templateElements.push(new QuestionTextModel("a"));
     q.panelCount = 1;
-    expect(q.getValueChangingOptions(new QuestionTextModel("x")), "#1").toBeUndefined();
+    q.panels[0].getQuestionByName("a").value = "x";
+    expect(q.value, "#1").toEqual([{ a: "x" }]);
   });
 });
 

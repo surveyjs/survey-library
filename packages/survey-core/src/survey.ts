@@ -5727,7 +5727,7 @@ export class SurveyModel extends SurveyElementCore
     });
     this.updateButtonsVisibility();
   }
-  private currentSingleElementValue: IElement | undefined;
+  @property() private currentSingleElementValue: IElement | undefined;
   private getSingleElements(includeEl?: IElement): Array<IElement> {
     const res = new Array<IElement>();
     const pages = this.pages;
@@ -9338,13 +9338,27 @@ export class SurveyModel extends SurveyElementCore
   }
   @property() calculatedWidthMode: string;
   public calculateWidthMode(): string {
+    // Read single-question mode properties unconditionally so ComputedUpdater subscribes to all transitions.
+    const isSingleVisibleInput = this.isSingleVisibleInput;
+    const isSingleVisibleQuestion = this.isSingleVisibleQuestion;
+    const isShowingPreview = this.isShowingPreview;
+    const isStartPageActive = this.isStartPageActive;
+    const currentSingleElement = this.currentSingleElementValue;
     if (this.widthMode == "auto") {
       let isResponsive = false;
-      if (!this.isSingleVisibleInput) {
-        this.pages.forEach((page) => {
-          if (page.needResponsiveWidth())
-            isResponsive = true;
-        });
+      if (!isSingleVisibleInput) {
+        if (isSingleVisibleQuestion && !isShowingPreview) {
+          if (isStartPageActive) {
+            isResponsive = !!this.startPage && this.startPage.needResponsiveWidth();
+          } else {
+            isResponsive = !!currentSingleElement && currentSingleElement.needResponsiveWidth();
+          }
+        } else {
+          this.pages.forEach((page) => {
+            if (page.needResponsiveWidth())
+              isResponsive = true;
+          });
+        }
       }
       return isResponsive ? "responsive" : "static";
     }

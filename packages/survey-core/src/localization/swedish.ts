@@ -29,7 +29,7 @@ export var swedishSurveyStrings = {
   sortOldestFirstText: "Äldst först",
   // "Sorted by {0}"
   sortOrderText: "Sorterat efter {0}",
-  // "{0} ({1})"
+  // [Auto-translated] "{0} ({1})"
   sortOrderLevelText: "{0} ({1})",
   // "{0}, then by {1}"
   sortOrderNextText: "{0}, sedan efter {1}",
@@ -85,7 +85,7 @@ export var swedishSurveyStrings = {
   indexText: "{0} av {1}",
   // "{0} of {1}"
   panelDynamicProgressText: "{0} av {1}",
-  // "Panel {panelIndex}"
+  // [Auto-translated] "Panel {panelIndex}"
   panelDynamicTabTextFormat: "Panel {panelIndex}",
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0}/{1} frågor besvarade",
@@ -199,7 +199,7 @@ export var swedishSurveyStrings = {
   noRowsText: "Det finns inga rader.",
   // "Row {rowIndex}"
   rowIndexTemplateTitle: "Rad {rowIndex}",
-  // "{rowTitle}"
+  // [Auto-translated] "{rowTitle}"
   rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Lägg till ny",
@@ -217,8 +217,8 @@ export var swedishSurveyStrings = {
   matrix_column: "Kolumn",
   // "Row"
   matrix_row: "Rad",
-  // "text"
-  multipletext_itemname: "text",
+  // [Auto-translated] "text"
+  multipletext_itemname: "Text",
   // "The results are being saved on the server..."
   savingData: "Resultaten sparas på servern...",
   // "An error occurred and we could not save the results."
@@ -227,7 +227,7 @@ export var swedishSurveyStrings = {
   savingDataSuccess: "Resultaten har sparats!",
   // "Try again"
   saveAgainButton: "Försök igen",
-  // "min"
+  // [Auto-translated] "min"
   timerMin: "min",
   // "sec"
   timerSec: "sek",
@@ -295,13 +295,13 @@ export var swedishSurveyStrings = {
   tabTitlePlaceholder: "Ny panel",
   // "More"
   more: "Mer",
-  // "OK"
+  // [Auto-translated] "OK"
   tagboxDoneButtonCaption: "OK",
   // "All choices are selected for ranking"
   selectToRankEmptyRankedAreaText: "Alla alternativ är valda för rangordning",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Dra alternativ hit för att rangordna dem",
-  // "OK"
+  // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
   cancel: "Avbryt",

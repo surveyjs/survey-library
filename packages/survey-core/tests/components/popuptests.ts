@@ -1281,7 +1281,7 @@ describe("Popup", () => {
     }
   });
 
-  test("PopupDropdownViewModel places itself again in the ResizeObserver callback when its container changes size", () => {
+  test("PopupDropdownViewModel moves itself in the ResizeObserver callback when its container changes size", () => {
     const observers: Array<{ callback: () => void, element: Element, disconnected: boolean }> = [];
     const win = <any>window;
     const prevResizeObserver = win.ResizeObserver;
@@ -1309,11 +1309,11 @@ describe("Popup", () => {
       viewModel.container.innerHTML = popupTemplate;
       const popupContainer = getPopupContainer(viewModel.container);
       const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
-      const setContainerWidth = (width: number) => {
-        stubElementLayout(popupContainer, { width, height: 100 });
-        stubElementLayout(scrollContent, { width, height: 100 });
+      const setContainerSize = (width: number, height: number) => {
+        stubElementLayout(popupContainer, { width, height });
+        stubElementLayout(scrollContent, { width, height });
       };
-      setContainerWidth(200);
+      setContainerSize(200, 100);
       (<any>window).innerHeight = 800;
       (<any>window).innerWidth = 1000;
       model.isVisible = true;
@@ -1322,99 +1322,22 @@ describe("Popup", () => {
       expect(observers.length, "one observer").toBe(1);
       expect(observers[0].element, "it observes the container").toBe(popupContainer);
 
-      observers[0].callback();
-      expect(viewModel.left, "the same size keeps the position").toBe("300px");
-
-      // the content widens the container: no timer, no renderer
-      setContainerWidth(260);
+      setContainerSize(260, 100);
       observers[0].callback();
       expect(viewModel.left, "the wider popup still ends at its target").toBe("240px");
-      expect(popupContainer.style.left, "the renderer places the container: it is changed only through the model").toBe("");
 
-      // the content grows past the window's bottom: a new height set in the callback would resize the observed
-      // container in it (a "ResizeObserver loop" error), so it goes the usual way, through updatePosition's timer
-      vi.useFakeTimers();
-      stubElementLayout(popupContainer, { width: 260, height: 750 });
-      stubElementLayout(scrollContent, { width: 260, height: 750 });
-      const heightBefore = viewModel.height;
+      // a new height would resize the observed container inside its callback: sizing stays with updatePosition
+      setContainerSize(260, 750);
+      const height = viewModel.height;
       observers[0].callback();
-      expect(viewModel.height, "not sized in the callback").toBe(heightBefore);
-      vi.advanceTimersByTime(1);
-      expect(viewModel.height, "sized by the timer").not.toBe(heightBefore);
+      expect(viewModel.height, "not sized in the callback").toBe(height);
+      viewModel.updatePosition(false, false);
+      expect(viewModel.height, "sized by updatePosition").not.toBe(height);
 
       viewModel.updateOnHiding();
       expect(observers[0].disconnected, "the hidden popup stops observing").toBe(true);
     } finally {
-      vi.useRealTimers();
       win.ResizeObserver = prevResizeObserver;
-      viewModel.dispose();
-      targetElement.remove();
-    }
-  });
-
-  test("PopupDropdownViewModel keeps a width clamped to the window edge when it is placed again", () => {
-    const model: PopupModel = new PopupModel("sv-list", {}, { horizontalPosition: "center" });
-    model.positionMode = "fixed";
-    const targetElement: HTMLElement = document.createElement("button");
-    targetElement.style.position = "absolute";
-    targetElement.style.top = "100px";
-    targetElement.style.left = "800px";
-    targetElement.style.width = "40px";
-    targetElement.style.height = "40px";
-    addElementIntoBody(targetElement);
-    stubFromInlineStyle(targetElement);
-    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
-    try {
-      viewModel.initializePopupContainer();
-      viewModel.container.innerHTML = popupTemplate;
-      const popupContainer = getPopupContainer(viewModel.container);
-      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
-      stubElementLayout(scrollContent, { width: 300, height: 100 });
-      // the container is as wide as its content unless a renderer applied a width
-      let naturalWidth = 300;
-      stubElementLayout(popupContainer, { width: naturalWidth, height: 100 });
-      popupContainer.getBoundingClientRect = () => {
-        const width = parseFloat(popupContainer.style.width) || naturalWidth;
-        return { x: 0, y: 0, left: 0, top: 0, width, height: 100, right: width, bottom: 100, toJSON() { return this; } } as DOMRect;
-      };
-      const render = () => { popupContainer.style.width = viewModel.width; };
-      (<any>window).innerHeight = 800;
-      (<any>window).innerWidth = 1000;
-      model.isVisible = true;
-      viewModel.updateOnShowing();
-      viewModel.updatePosition(false, false);
-      expect(viewModel.width, "clamped to the window's right edge").toBe("200px");
-      render();
-
-      viewModel.updatePosition(false, false);
-      expect(viewModel.width, "placed again, the rendered clamp is kept").toBe("200px");
-      render();
-      expect(popupContainer.style.width, "only the renderer writes the width").toBe("200px");
-
-      // narrower content: the clamped popup cannot show it, a reset measures the content after it renders
-      naturalWidth = 150;
-      viewModel.updatePosition(false, false);
-      expect(viewModel.width, "a placement measures the clamped popup and keeps it").toBe("200px");
-      vi.useFakeTimers();
-      viewModel.updatePosition(true, true);
-      expect(viewModel.width, "the reset leaves the width to the content").toBe("auto");
-      render();
-      vi.advanceTimersByTime(1);
-      expect(viewModel.width, "content that fits is not clamped").toBe("auto");
-
-      naturalWidth = 300;
-      viewModel.updatePosition(true, true);
-      render();
-      vi.advanceTimersByTime(1);
-      expect(viewModel.width, "wider content is clamped again").toBe("200px");
-      render();
-
-      // a wider window: the clamped popup no longer reaches its edge
-      (<any>window).innerWidth = 1200;
-      viewModel.updatePosition(false, false);
-      expect(viewModel.width, "the clamp is dropped").toBe("auto");
-    } finally {
-      vi.useRealTimers();
       viewModel.dispose();
       targetElement.remove();
     }

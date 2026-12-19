@@ -196,12 +196,6 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     }
     return top < -marginTop || top > areaHeight;
   }
-  // A popup clamped at the window's right edge measures as fitting: it is as wide as the room left. It keeps that
-  // width while it reaches the edge, so placing it again (a ResizeObserver callback, a scroll) does not drop the
-  // clamp. Its content's own width is measured after a delayed reset (updatePosition), which renders it unclamped.
-  private isClampedAtWindowEdge(right: number): boolean {
-    return !!this.width && this.width !== "auto" && right >= DomWindowHelper.getInnerWidth() - 1;
-  }
   private _updatePosition(closeIfTopOutOfView = false) {
     const screen = this.getAvailableAreaRect();
     const area = closeIfTopOutOfView ? this.getScrollAreaRect(screen) : screen;
@@ -303,9 +297,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
           { left: marginLeft, right: marginRight }
         );
         if (!!newHorizontalDimensions) {
-          const newWidth = newHorizontalDimensions.width ? newHorizontalDimensions.width + "px" : undefined;
-          const keepsClamp = !newWidth && this.isClampedAtWindowEdge(pos.left + width + marginLeft + marginRight);
-          if (!keepsClamp && !this.setSize("width", newWidth)) return;
+          if (!this.setSize("width", newHorizontalDimensions.width ? newHorizontalDimensions.width + "px" : undefined)) return;
           pos.left = newHorizontalDimensions.left;
         }
       }
@@ -409,66 +401,35 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       this.visualViewportChangedCallback();
     }
     this.subscribeOnScrollEvents();
-    if (!this.isOverlay)this.observeContainerSize();
+    this.observeContainerSize();
     this._isPositionSetValue = true;
   }
-  // A shown popup follows the size of its container: content that resizes it (a wider pane, a filtered list) is
-  // placed again as soon as it is laid out, not by updatePosition's timers. Like any placement, the callback only
-  // sets the model's properties: the container is the renderer's, and each renderer applies them.
-  private containerSizeObserver: ResizeObserver = undefined;
-  private containerSize: string = undefined;
-  private getPopupContainerElement(): HTMLElement {
-    return <HTMLElement>this.container?.querySelector(this.containerSelector);
-  }
-  private getContainerSize(popupContainer: HTMLElement): string {
-    const rect = popupContainer.getBoundingClientRect();
-    return rect.width + "x" + rect.height;
-  }
+  // Content that resizes a shown popup (a wider pane, a filtered list) moves it in the same frame, before it is
+  // painted. The callback only moves it: a new size would resize the observed container inside its own callback
+  // (a "ResizeObserver loop" error), so sizing stays with updatePosition.
+  private sizeObserver: ResizeObserver;
+  private isMovingOnly = false;
   private observeContainerSize(): void {
-    this.unobserveContainerSize();
+    this.sizeObserver?.disconnect();
+    this.sizeObserver = undefined;
     const win: any = DomWindowHelper.getWindow();
-    const popupContainer = this.getPopupContainerElement();
-    if (!popupContainer || !win || typeof win.ResizeObserver !== "function") return;
-    this.containerSize = this.getContainerSize(popupContainer);
-    this.containerSizeObserver = new win.ResizeObserver(() => this.onContainerResized());
-    this.containerSizeObserver.observe(popupContainer);
+    const popupContainer = this.container?.querySelector(this.containerSelector);
+    if (this.isOverlay || !win || !popupContainer || typeof win.ResizeObserver !== "function") return;
+    this.sizeObserver = new win.ResizeObserver(() => {
+      if (this.isOverlay || !this.model.isVisible) return;
+      this.isMovingOnly = true;
+      try {
+        this._updatePosition();
+      } finally {
+        this.isMovingOnly = false;
+      }
+    });
+    this.sizeObserver.observe(popupContainer);
   }
-  private unobserveContainerSize(): void {
-    if (!!this.containerSizeObserver)this.containerSizeObserver.disconnect();
-    this.containerSizeObserver = undefined;
-    this.containerSize = undefined;
-  }
-  // In the observer's callback the popup is placed again but not sized: a new height or width would resize the
-  // observed container inside its own callback (Angular and React 17 render it synchronously), and the browser
-  // reports a "ResizeObserver loop" error. A popup that needs a new size - clipped by a window edge, or as wide
-  // as its target - is placed the usual way instead, by updatePosition's timer.
-  private placingOnResize = false;
-  private sizeChangedOnResize = false;
   private setSize(name: "height" | "width" | "minWidth", value: string): boolean {
-    // "auto" and no value both leave the size to the content
-    if (this.placingOnResize && (this[name] || "auto") !== (value || "auto")) {
-      this.sizeChangedOnResize = true;
-      return false;
-    }
+    if (this.isMovingOnly && (this[name] || "auto") !== (value || "auto")) return false;
     this[name] = value;
     return true;
-  }
-  private onContainerResized(): void {
-    const popupContainer = this.getPopupContainerElement();
-    if (!popupContainer || this.isOverlay || !this.model.isVisible) return;
-    const size = this.getContainerSize(popupContainer);
-    if (size === this.containerSize) return;
-    this.containerSize = size;
-    this.placingOnResize = true;
-    this.sizeChangedOnResize = false;
-    try {
-      this._updatePosition();
-    } finally {
-      this.placingOnResize = false;
-    }
-    if (this.sizeChangedOnResize) {
-      this.updatePosition(false, true);
-    }
   }
   private get shouldCreateResizeCallback(): boolean {
     return !!DomWindowHelper.getVisualViewport() && this.isOverlay;
@@ -507,10 +468,6 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
   public updatePosition(isResetHeight: boolean, isDelayUpdating = true, closeIfTopOutOfView = false): void {
     if (isResetHeight) {
       this.height = "auto";
-      // measured after the renderer applies it: an immediate measure would see the clamped popup
-      if (isDelayUpdating && !this.model.setWidthByTarget) {
-        this.width = "auto";
-      }
     }
 
     if (isDelayUpdating) {
@@ -524,7 +481,8 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
 
   public updateOnHiding(): void {
     this.cancelScrollPositionUpdate();
-    this.unobserveContainerSize();
+    this.sizeObserver?.disconnect();
+    this.sizeObserver = undefined;
     super.updateOnHiding();
     DomWindowHelper.removeEventListener("resize", this.resizeWindowCallback);
     if (this.shouldCreateResizeCallback) {

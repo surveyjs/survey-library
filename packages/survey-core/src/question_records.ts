@@ -302,7 +302,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       // createReadThrough loads the list, which raises a reset before _dataList is assigned:
       // onDataListChanged drops it.
       this._dataList = DataSourceRecordList.createReadThrough(this.helperOwner,
-        (): LocalDataSource => this.recordsSourceValue = this.createRecordsSource());
+        (): LocalDataSource => this.recordsSourceValue = !this._dataList && this.recordsSourceValue || this.createRecordsSource());
       // The list is created on demand, so a page size that came from JSON has to be pushed here and
       // not only from its setter.
       this.paging.updatePageSize();
@@ -586,7 +586,9 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // The records' questions, by their own clearIfInvisible; in a hidden record only those hidden on their own (the record is clearInvisibleRecords').
   private clearObjectsIfInvisible(reason: string): void {
-    if (this.isEmpty()) return;
+    if (!this.isEmpty())this.writeRecordsOnce((): void => this.clearObjectsIfInvisibleCore(reason));
+  }
+  private clearObjectsIfInvisibleCore(reason: string): void {
     this.forEachNestedElement((info: INestedElementInfo): void => {
       if (info.role === "total") return;
       getNestedElementQuestions(info).forEach((q: Question): void => { if (info.visible || !q.visible) q.clearValueIfInvisible(reason); });
@@ -642,8 +644,16 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // Record-aware: an object judges the record it holds, and a record without one is judged by a temporary object.
   protected clearIncorrectNestedValues(): void {
-    this.clearIncorrectValuesInObjects();
-    this.recordCleanup.clearIncorrectValuesWithoutObjects();
+    this.writeRecordsOnce((): void => { this.clearIncorrectValuesInObjects(); this.recordCleanup.clearIncorrectValuesWithoutObjects(); });
+  }
+  // A clean-up of many records stores the question's value once: one batch of the list, or of the records source while there is no list.
+  private writeRecordsOnce(run: () => void): void {
+    const list = this.dataListValue;
+    let error: any;
+    // A throw stores the writes made before it, as one write each did, and is rethrown after the batch.
+    const guarded = (): void => { try { run(); } catch(e) { error = e; } };
+    this.writeRecords((): void => !!list ? list.batch(guarded) : this.recordsSource.batch(guarded));
+    if (error !== undefined) throw error;
   }
   protected abstract clearIncorrectValuesInObjects(): void;
   // A built record's unknown keys go in one write, after its questions have cleared their own answers.
@@ -3668,6 +3678,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     }
     const assignment = this.beginValueAssignment(newValue, oldRecords);
     super.setQuestionValue(newValue, false);
+    if (!this.isAssigningOwnValue && !Helpers.isTwoValueEquals(oldRecords, newValue))this.recordsSourceValue?.onArrayAssigned();
     this.onRecordsValueStored();
     this.endValueAssignment(assignment, oldRecords);
     if (!this.isAssigningOwnValue) {
@@ -4787,9 +4798,9 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     return {};
   }
   /* The question's own records source: the one the list uses while no source is assigned, created on
-     first use - before the list too, for a read without it. The list's factory replaces it, so after a
-     detach the question reads the instance the list reads. No initializer: the base constructors reach
-     the records code before the fields of this class are initialized. */
+     first use - before the list too, for a read without it. The list is created with it, so a batch open
+     on it goes on; a detach replaces it: the question reads the instance the list reads. No initializer:
+     the base constructors reach the records code before the fields of this class are initialized. */
   private recordsSourceValue: LocalDataSource;
   protected get recordsSource(): LocalDataSource {
     if (!this.recordsSourceValue) {

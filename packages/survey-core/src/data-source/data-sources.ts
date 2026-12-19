@@ -78,6 +78,10 @@ export abstract class LocalDataSource implements IDataSource {
       this.setArray(newArray, operations);
     }
   }
+  // An assignment of the owner's array from outside, inside a batch: the batch goes on from it, as writes made one by one would.
+  public onArrayAssigned(): void {
+    if (this.isBatching)this.batchArray = this.readStored();
+  }
   /* The source does not page, so the request has nothing to say to it: the list reads it with no
      request at all wherever it reads through (a method with fewer parameters satisfies the
      interface), and the answer is the array itself, never a wrapper. */

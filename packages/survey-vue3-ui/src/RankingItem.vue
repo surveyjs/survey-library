@@ -42,32 +42,18 @@
           </svg>
         </div>
 
+        <!-- Events from the button must not reach the item: no drag start, no (un)ranking on click, no reordering by arrow keys -->
         <div
           v-if="question.isRankDropdownVisible(item)"
           :class="question.cssClasses.itemRankDropdown"
+          v-on:pointerdown.stop
+          v-on:pointerup.stop
+          v-on:keydown.stop
         >
-          <select
-            :class="question.cssClasses.itemRankDropdownControl"
-            :value="question.getRankDropdownValue(item)"
-            :disabled="question.isRankDropdownDisabled(item)"
-            :aria-label="question.getRankDropdownAriaLabel(item)"
-            v-on:change="
-              (event) => {
-                question.setItemRank(item, (event.target as HTMLSelectElement).value);
-              }
-            "
-          >
-            <option
-              v-for="option in question.getRankDropdownOptions()"
-              :key="option.value"
-              :value="option.value"
-            >
-              {{ option.text }}
-            </option>
-          </select>
-          <svg :class="question.cssClasses.itemRankDropdownIcon" aria-hidden="true">
-            <use :xlink:href="question.rankDropdownSvgIcon"></use>
-          </svg>
+          <SvComponent
+            :is="'sv-action-bar-item-dropdown'"
+            :item="question.getRankDropdownAction(item)"
+          ></SvComponent>
         </div>
         <div
           v-else-if="!unrankedItem && indexText"

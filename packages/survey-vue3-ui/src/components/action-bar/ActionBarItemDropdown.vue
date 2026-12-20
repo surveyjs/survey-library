@@ -29,6 +29,13 @@
       :title="item.tooltip || item.title"
     ></SvComponent>
     <StringViewer v-if="item.hasTitle" :model="item.locTitle" :textClass="item.getActionBarItemTitleCss()" />
+    <SvComponent
+      :is="'sv-svg-icon'"
+      v-if="item.markerIconName"
+      :class="item.cssClasses.itemMarkerIcon"
+      :iconName="item.markerIconName"
+      :size="'auto'"
+    ></SvComponent>
   </button>
   <SvComponent :is="'sv-popup'" :model="item.popupModel"></SvComponent>
 </template>

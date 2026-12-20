@@ -605,14 +605,12 @@
 }
 
 // Rank dropdown: a neutral tertiary x-small dropdown action with a border (sd-action) that opens the SurveyJS list popup.
-// Renderers that still use a native <select> get the same look from the action tokens (select.sv-ranking-item__rank-dropdown-control).
+// The variables below size the button's slot and style the "+" of unranked items in select to rank the same way.
 .sv-ranking-item__rank-dropdown,
 .sv-ranking--rank-dropdown .sv-ranking-item__index--empty {
   --sv-ranking-action-height: calc(var(--sjs2-typography-line-height-component-action-x-small-content) + 2 * (var(--sjs2-layout-component-action-x-small-box-padding-vertical) + var(--sjs2-layout-component-action-x-small-label-padding-vertical)));
   --sv-ranking-action-bg: var(--sjs2-color-component-action-neutral-tertiary-default-bg);
   --sv-ranking-action-hovered-bg: var(--sjs2-color-component-action-neutral-tertiary-hovered-bg);
-  --sv-ranking-action-label: var(--sjs2-color-component-action-neutral-tertiary-default-label);
-  --sv-ranking-action-hovered-label: var(--sjs2-color-component-action-neutral-tertiary-hovered-label);
   --sv-ranking-action-icon: var(--sjs2-color-component-action-neutral-tertiary-default-icon);
   --sv-ranking-action-hovered-icon: var(--sjs2-color-component-action-neutral-tertiary-hovered-icon);
   --sv-ranking-action-border: var(--sjs2-border-effect-component-action-neutral-tertiary-default);
@@ -628,69 +626,6 @@
   align-self: flex-start;
   margin-top: calc((1lh + 2 * var(--sjs2-spacing-x100) - var(--sv-ranking-action-height)) / 2);
   @include sjs2--typography--component--label--content;
-}
-
-select.sv-ranking-item__rank-dropdown-control {
-  appearance: none;
-  -webkit-appearance: none;
-  box-sizing: border-box;
-  margin: 0;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--sjs2-typography-font-size-component-action-x-small-content);
-  line-height: var(--sjs2-typography-line-height-component-action-x-small-content);
-  font-weight: var(--sjs2-typography-font-weight-component-action-x-small-content);
-  padding:
-    calc(var(--sjs2-layout-component-action-x-small-box-padding-vertical) + var(--sjs2-layout-component-action-x-small-label-padding-vertical))
-    calc(var(--sjs2-layout-component-action-x-small-box-padding-horizontal) + var(--sjs2-size-x200) + var(--sjs2-spacing-x050))
-    calc(var(--sjs2-layout-component-action-x-small-box-padding-vertical) + var(--sjs2-layout-component-action-x-small-label-padding-vertical))
-    calc(var(--sjs2-layout-component-action-x-small-box-padding-horizontal) + var(--sjs2-layout-component-action-x-small-label-padding-horizontal));
-  color: var(--sv-ranking-action-label);
-  background: var(--sv-ranking-action-bg);
-  border: none;
-  border-radius: var(--sjs2-radius-component-action);
-  box-shadow: var(--sv-ranking-action-border);
-  outline: none;
-  transition:
-    background $transition-duration,
-    box-shadow $transition-duration;
-
-  &:hover:not(:disabled) {
-    color: var(--sv-ranking-action-hovered-label);
-    background: var(--sv-ranking-action-hovered-bg);
-    box-shadow: var(--sv-ranking-action-hovered-border);
-  }
-
-  &:focus-visible {
-    box-shadow: var(--sv-ranking-action-hovered-border), var(--sjs2-border-effect-component-formbox-a11y);
-  }
-
-  // Read-only / design mode: the default-state look without the chevron, at least square, the rank centered
-  &:disabled {
-    cursor: default;
-    opacity: 1;
-    min-width: var(--sv-ranking-action-height);
-    padding-right: calc(var(--sjs2-layout-component-action-x-small-box-padding-horizontal) + var(--sjs2-layout-component-action-x-small-label-padding-horizontal));
-    text-align: center;
-    text-align-last: center;
-  }
-}
-
-.sv-ranking-item__rank-dropdown-icon {
-  position: absolute;
-  right: var(--sjs2-spacing-x100);
-  width: var(--sjs2-size-x200);
-  height: var(--sjs2-size-x200);
-  fill: var(--sv-ranking-action-icon);
-  pointer-events: none;
-}
-
-.sv-ranking-item__rank-dropdown:hover select.sv-ranking-item__rank-dropdown-control:not(:disabled) + .sv-ranking-item__rank-dropdown-icon {
-  fill: var(--sv-ranking-action-hovered-icon);
-}
-
-select.sv-ranking-item__rank-dropdown-control:disabled + .sv-ranking-item__rank-dropdown-icon {
-  display: none;
 }
 
 // The dropdown action button: only what sd-action does not cover

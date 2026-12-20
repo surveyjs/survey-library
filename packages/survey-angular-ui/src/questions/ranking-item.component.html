@@ -15,16 +15,10 @@
         </svg> 
       </div>
 
-      <div *ngIf="question.isRankDropdownVisible(model); else indexBlock" [class]="question.cssClasses.itemRankDropdown">
-        <select [class]="question.cssClasses.itemRankDropdownControl"
-          [disabled]="question.isRankDropdownDisabled(model)"
-          [attr.aria-label]="question.getRankDropdownAriaLabel(model)"
-          (change)="question.setItemRank(model, $any($event.target).value)">
-          <option *ngFor="let option of question.getRankDropdownOptions()" [value]="option.value" [selected]="option.value === question.getRankDropdownValue(model)">{{ option.text }}</option>
-        </select>
-        <svg [class]="question.cssClasses.itemRankDropdownIcon" aria-hidden="true">
-          <use [attr.xlink:href]="question.rankDropdownSvgIcon"></use>
-        </svg>
+      <!-- Events from the button must not reach the item: no drag start, no (un)ranking on click, no reordering by arrow keys -->
+      <div *ngIf="question.isRankDropdownVisible(model); else indexBlock" [class]="question.cssClasses.itemRankDropdown"
+        (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+        <ng-template [component]="{ name: 'sv-action-bar-item-dropdown', data: { model: question.getRankDropdownAction(model) } }"></ng-template>
       </div>
       <ng-template #indexBlock>
         <div *ngIf="!unrankedItem && question.getNumberByIndex(index); else elseBlock" [class]="question.getItemIndexClasses(model)">{{ question.getNumberByIndex(index) }}</div>

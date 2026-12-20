@@ -238,6 +238,8 @@
   to the neighbour) grows inward from its tick, its text may use the side margin of the labels container
   (the text padding hangs into the question padding): a short text stays centered on its tick,
   a long one starts at the content edge of the question and ellipsizes before the middle of the gap.
+  max() / min() are interpolated: otherwise Sass drops their inner calc() and leaves a bare `+` / `-`,
+  which the PostCSS of Angular 12 builds cannot parse.
 */
 $sd-slider-label-half-tick: calc(var(--sjs2-base-unit-size) * 0.0625);
 $sd-slider-label-edge-room: calc(var(--sjs2-spacing-x150) + var(--sjs2-spacing-x100));
@@ -248,7 +250,7 @@ $sd-slider-label-edge-room: calc(var(--sjs2-spacing-x150) + var(--sjs2-spacing-x
 
   .sd-slider__label-text-container {
     max-width: calc(100% + #{$sd-slider-label-edge-room});
-    transform: translateX(max(calc(-50% + #{$sd-slider-label-half-tick}), calc(-1 * #{$sd-slider-label-edge-room})));
+    transform: translateX(#{"max(calc(-50% + #{$sd-slider-label-half-tick}), calc(-1 * #{$sd-slider-label-edge-room}))"});
   }
 }
 
@@ -258,7 +260,7 @@ $sd-slider-label-edge-room: calc(var(--sjs2-spacing-x150) + var(--sjs2-spacing-x
 
   .sd-slider__label-text-container {
     max-width: calc(100% + #{$sd-slider-label-edge-room});
-    transform: translateX(min(calc(50% - #{$sd-slider-label-half-tick}), #{$sd-slider-label-edge-room}));
+    transform: translateX(#{"min(calc(50% - #{$sd-slider-label-half-tick}), #{$sd-slider-label-edge-room})"});
   }
 }
 

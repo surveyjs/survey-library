@@ -668,10 +668,19 @@
   }
 }
 
-// The question has an error (e.g. a required question without an answer): the rank buttons get the alert background
-.sv-ranking.sv-ranking-item--error .sd-action.sv-ranking-item__rank-dropdown-control {
-  --sd-action-background: var(--sjs2-color-component-action-alert-secondary-default-bg);
-  --sd-action-hover-background: var(--sjs2-color-component-action-alert-secondary-hovered-bg);
+// The question has an error (required, minSelectedChoices or a validator): the error belongs to the whole
+// question, so every marker gets the alert background, as all index circles do in the regular ranking:
+// the rank buttons and the "+" of unranked items
+.sv-ranking.sv-ranking-item--error {
+  .sv-ranking-item__index--empty {
+    --sv-ranking-action-bg: var(--sjs2-color-component-action-alert-secondary-default-bg);
+    --sv-ranking-action-hovered-bg: var(--sjs2-color-component-action-alert-secondary-hovered-bg);
+  }
+
+  .sd-action.sv-ranking-item__rank-dropdown-control {
+    --sd-action-background: var(--sjs2-color-component-action-alert-secondary-default-bg);
+    --sd-action-hover-background: var(--sjs2-color-component-action-alert-secondary-hovered-bg);
+  }
 }
 
 // Select to rank with the rank dropdown: the "+" of unranked items is the same button (icon-only, square)

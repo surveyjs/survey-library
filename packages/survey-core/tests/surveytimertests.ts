@@ -661,7 +661,7 @@ describe("SurveyTimer", () => {
     survey.fromJSON({ showTimerPanel: "none" });
     testValues("none", false, "bottom", false, false);
   });
-  function runWithFakeClock(json: any, func: (survey: SurveyModel, advance: (ms: number) => void, getNow: () => number) => void): void {
+  function runWithFakeClock(json: any, func: (survey: SurveyModel, advance: (ms: number) => void, getNow: () => number, startSurvey: (json: any) => SurveyModel) => void): void {
     const prevFunctions = { ...surveyTimerFunctions };
     let clock = 0;
     let lastId = 0;
@@ -685,12 +685,17 @@ describe("SurveyTimer", () => {
       }
       clock = target;
     };
-    const survey = new SurveyModel(json);
+    const surveys: Array<SurveyModel> = [];
+    const startSurvey = (json: any): SurveyModel => {
+      const res = new SurveyModel(json);
+      surveys.push(res);
+      res.startTimer();
+      return res;
+    };
     try {
-      survey.startTimer();
-      func(survey, advance, () => clock);
+      func(startSurvey(json), advance, () => clock, startSurvey);
     } finally {
-      survey.stopTimer();
+      surveys.forEach(s => s.stopTimer());
       Object.assign(surveyTimerFunctions, prevFunctions);
     }
   }
@@ -733,6 +738,33 @@ describe("SurveyTimer", () => {
       expect(survey.pages[0].timeSpent, "page1.timeSpent").toBe(1);
       expect(survey.pages[1].timeSpent, "page2.timeSpent").toBe(1);
       expect(survey.pages[2].timeSpent, "page3.timeSpent").toBe(1);
+    });
+  });
+  test("A page change in one survey does not delay the timer of another survey, Bug#12580", () => {
+    runWithFakeClock({
+      pages: [1, 2, 3, 4, 5].map(i => ({ name: "page" + i, elements: [{ type: "text", name: "q" + i }] }))
+    }, (surveyA, advance, getNow, startSurvey) => {
+      const surveyB = startSurvey({ timeLimit: 6, elements: [{ type: "text", name: "q1" }] });
+      for (let i = 0; i < 4; i++) {
+        advance(1500);
+        surveyA.nextPage();
+      }
+      expect(surveyB.timeSpent, "surveyB.timeSpent after 6 seconds").toBe(6);
+      expect(surveyB.state, "surveyB is completed after 6 seconds").toBe("completed");
+    });
+  });
+  test("Moving to a question on the same page does not restart the page time, questionPerPage, Bug#12580", () => {
+    runWithFakeClock({
+      questionsOnPageMode: "questionPerPage",
+      pages: [{ name: "page1", timeLimit: 30, elements: [1, 2, 3, 4, 5].map(i => ({ type: "text", name: "q" + i })) }]
+    }, (survey, advance) => {
+      advance(1600);
+      survey.performNext();
+      expect(survey.currentSingleQuestion.name, "the second question is shown").toBe("q2");
+      advance(1700);
+      survey.performNext();
+      expect(survey.timeSpent, "survey.timeSpent").toBe(3);
+      expect(survey.pages[0].timeSpent, "page1.timeSpent").toBe(3);
     });
   });
 });

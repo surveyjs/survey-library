@@ -60,8 +60,10 @@ export class SurveyTimer {
   }
   // Starts a new 1-second interval from now, so the next tick comes one second later,
   // and returns the milliseconds that passed since the previous tick.
+  // The clock is shared, so it is not restarted while another listener uses it:
+  // that listener would lose the part of a second since the previous tick.
   public restart(): number {
-    if (this.timerId < 0 || this.isFiring) return 0;
+    if (this.timerId < 0 || this.isFiring || this.listenerCounter > 1) return 0;
     const now = surveyTimerFunctions.now();
     const res = Math.max(0, now - this.prevTimeInMs);
     this.prevTimeInMs = now;

@@ -577,9 +577,10 @@
 // Hover effect on the whole item: a fill in the list item hover color, 8px wider than the item on both sides.
 // The side parts are box-shadows (no pseudo-element, no z-index), so items don't create stacking contexts
 // that would cover popups (e.g. the rank dropdown list).
-// Not shown where the item can't be dragged or clicked, while dragging, on the drag shortcut or on touch screens.
+// Not shown where the item can't be dragged or clicked (incl. unranked items blocked by maxSelectedChoices),
+// while dragging, on the drag shortcut or on touch screens.
 @media (hover: hover) {
-  .sv-ranking:not(.sv-ranking-shortcut, .sd-ranking--readonly, .sd-ranking--preview, .sv-ranking--design-mode, .sv-ranking--drag) .sv-ranking-item:not(.sv-ranking-item--disabled, .sv-ranking-item--ghost):hover .sv-ranking-item__content {
+  .sv-ranking:not(.sv-ranking-shortcut, .sd-ranking--readonly, .sd-ranking--preview, .sv-ranking--design-mode, .sv-ranking--drag) .sv-ranking-item:not(.sv-ranking-item--disabled, .sv-ranking-item--readonly, .sv-ranking-item--ghost):hover .sv-ranking-item__content {
     background: var(--sjs2-color-bg-basic-primary-dim);
     box-shadow:
       calc(-1 * var(--sjs2-spacing-x100)) 0 0 0 var(--sjs2-color-bg-basic-primary-dim),
@@ -666,6 +667,14 @@
       display: none;
     }
   }
+}
+
+// Select to rank: when maxSelectedChoices is reached, unranked items are blocked (the item gets --readonly)
+// and their "+" takes the disabled look of the tertiary action
+.sv-ranking--rank-dropdown:not(.sd-ranking--readonly, .sd-ranking--preview) .sv-ranking__container--from .sv-ranking-item--readonly .sv-ranking-item__index--empty.sv-ranking-item__index--empty {
+  --sv-ranking-action-bg: var(--sjs2-color-component-action-neutral-tertiary-disabled-bg);
+  --sv-ranking-action-icon: var(--sjs2-color-component-action-neutral-tertiary-disabled-icon);
+  --sv-ranking-action-border: var(--sjs2-border-effect-component-action-neutral-tertiary-disabled);
 }
 
 // The question has an error (required, minSelectedChoices or a validator): the error belongs to the whole

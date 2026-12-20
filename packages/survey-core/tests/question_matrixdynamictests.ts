@@ -7081,7 +7081,7 @@ describe("Survey_QuestionMatrixDynamic", () => {
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
     q.value = "1";
     expect(matrix.visibleTotalRow.cells[0].value, "summary for first column is empty").toBeFalsy();
-    expect(survey.data, "matrix is empty: its empty record, Bug#12147").toEqual({ col1: "1", matrix: [{}], "matrix-total": { col2: 0 } });
+    expect(survey.data, "matrix is empty: its empty record, Bug#12147, and no totals, Bug#12583").toEqual({ col1: "1", matrix: [{}] });
   });
   test("Get choices from matrix for default column type", () => {
     const survey = new SurveyModel({

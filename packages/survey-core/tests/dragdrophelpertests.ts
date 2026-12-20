@@ -179,6 +179,9 @@ describe("DragDropHelper Tests", () => {
     dndRanking.parentElement = survey.getQuestionByName("q");
 
     expect(dndRanking.shortcutClass).toBe("sv-ranking");
+
+    dndRanking.parentElement.rankDropdownEnabled = true;
+    expect(dndRanking.shortcutClass).toBe("sv-ranking sv-ranking--rank-dropdown");
   });
 
   test("DragDropRankingChoices getIsDragOverRootNode", () => {

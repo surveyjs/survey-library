@@ -57,7 +57,13 @@ export class DragDropRankingChoices extends DragDropChoices {
   }
 
   private get shortcutClass(): string {
-    return toCssClasses(this.parentElement.cssClasses.root, IsMobile && this.parentElement.cssClasses.rootMobileMod);
+    const question = <QuestionRankingModel>this.parentElement;
+    // The rank dropdown mode class keeps the dragged copy styled as the item it copies (rank button, "+")
+    return toCssClasses(
+      question.cssClasses.root,
+      IsMobile && question.cssClasses.rootMobileMod,
+      !!question.rankDropdownEnabled && question.cssClasses.rootRankDropdownMod
+    );
   }
 
   protected getDropTargetByDataAttributeValue(dataAttributeValue: string): ItemValue {

@@ -782,6 +782,25 @@ describe("baseselect", () => {
     });
     expect([...(q1.renderedValue)], "#6, remove panel, renderedValue").toEqual(["orange"]);
   });
+  test("checkbox vs valuePropertyName: 'value', the stored item objects keep their other fields, Bug#12577", () => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "checkbox", name: "q1", valuePropertyName: "value",
+        choices: ["apple", { value: "banana", showCommentArea: true }, "orange"]
+      }]
+    });
+    survey.data = { q1: [{ value: "apple", name: "text1" }, { value: "banana", comment: "c1", name: "text2" }] };
+    const q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
+    expect(q1.value, "#1 question value").toEqual([{ value: "apple", name: "text1" }, { value: "banana", comment: "c1", name: "text2" }]);
+    expect(q1.renderedValue, "#1 renderedValue").toEqual(["apple", "banana"]);
+    expect(q1.getCommentValue(q1.choices[1]), "#1 comment").toBe("c1");
+    q1.clickItemHandler(q1.choices[2], true);
+    expect(survey.data.q1, "#2 tick orange").toEqual([{ value: "apple", name: "text1" }, { value: "banana", comment: "c1", name: "text2" }, { value: "orange" }]);
+    q1.setCommentValue(q1.choices[1], "c2");
+    expect(survey.data.q1, "#3 change comment").toEqual([{ value: "apple", name: "text1" }, { value: "banana", comment: "c2", name: "text2" }, { value: "orange" }]);
+    q1.clickItemHandler(q1.choices[0], false);
+    expect(survey.data.q1, "#4 untick apple").toEqual([{ value: "banana", comment: "c2", name: "text2" }, { value: "orange" }]);
+  });
   test("checkbox vs valuePropertyName, check selectAll and none", () => {
     const survey = new SurveyModel({
       elements: [

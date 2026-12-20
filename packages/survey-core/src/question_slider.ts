@@ -356,7 +356,10 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
   }
 
   public getLabelCss = (locText: LocalizableString): string => {
-    return toCssClasses(this.cssClasses.label, locText.renderedHtml.length > 10 && this.cssClasses.labelLongMod);
+    const item = this.renderedLabels.find(label => label.locText === locText);
+    const edge = !!item && this.getLabelEdge(item);
+    return toCssClasses(this.cssClasses.label, locText.renderedHtml.length > 10 && this.cssClasses.labelLongMod,
+      edge === "first" && this.cssClasses.labelFirstMod, edge === "last" && this.cssClasses.labelLastMod);
   };
 
   public getLabelMaxWidth = (item: ItemValue): string => {
@@ -370,8 +373,22 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
       if (distance < nearest) nearest = distance;
     }
     if (!isFinite(nearest) || nearest <= 0) return "none";
+    // A centered label spreads half of its width to each side of its tick, the lowest and highest labels
+    // grow inward only (see getLabelEdge), so they get up to the middle of the gap to their neighbour.
+    if (this.getLabelEdge(item)) nearest /= 2;
     return (nearest / range) * 100 + "%";
   };
+
+  // The lowest and highest labels are aligned to the start / end of their ticks instead of being centered,
+  // otherwise their text hangs out of the track, the question and, on narrow screens, the viewport.
+  private getLabelEdge(item: ItemValue): "first" | "last" | undefined {
+    const labels = this.renderedLabels;
+    if (labels.length <= 1) return undefined;
+    const values = labels.map(label => label.value);
+    if (item.value === Math.min(...values)) return "first";
+    if (item.value === Math.max(...values)) return "last";
+    return undefined;
+  }
 
   public get renderedLabelCount(): number {
     return this.labelCount < 0 ? 6 : this.labelCount;

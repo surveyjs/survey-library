@@ -1163,4 +1163,41 @@ describe("question slider", () => {
     q.handleKeyUp(<any>{});
     expect([...q.value], "the keyboard change is committed").toEqual([21, 60]);
   });
+
+  test("The first and last labels are aligned inward so they stay within the question, Bug#12575", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", min: 0, max: 100,
+      customLabels: [{ value: 0, text: "strongly disagree" }, { value: 50, text: "neutral" }, { value: 100, text: "strongly agree" }] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const [first, middle, last] = q.renderedLabels;
+
+    expect(q.getLabelCss(first.locText), "the first label").toBe("sd-slider__label sd-slider__label--long sd-slider__label--first");
+    expect(q.getLabelCss(middle.locText), "the middle label").toBe("sd-slider__label");
+    expect(q.getLabelCss(last.locText), "the last label").toBe("sd-slider__label sd-slider__label--long sd-slider__label--last");
+
+    expect(q.getLabelMaxWidth(first), "the first label takes up to the middle of the gap").toBe("25%");
+    expect(q.getLabelMaxWidth(middle), "the middle label is centered").toBe("50%");
+    expect(q.getLabelMaxWidth(last), "the last label takes up to the middle of the gap").toBe("25%");
+  });
+
+  test("The first and last labels are the lowest and highest values, not the first and last items, Bug#12575", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", min: 0, max: 100, customLabels: [100, 0] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const [high, low] = q.renderedLabels;
+
+    expect(q.getLabelCss(low.locText)).toBe("sd-slider__label sd-slider__label--first");
+    expect(q.getLabelCss(high.locText)).toBe("sd-slider__label sd-slider__label--last");
+    expect(q.getLabelMaxWidth(low)).toBe("50%");
+    expect(q.getLabelMaxWidth(high)).toBe("50%");
+  });
+
+  test("Auto-generated end labels are aligned inward too, Bug#12575", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", min: 0, max: 100, labelCount: 5 }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const labels = q.renderedLabels;
+
+    expect(labels.map(l => q.getLabelCss(l.locText))).toEqual([
+      "sd-slider__label sd-slider__label--first", "sd-slider__label", "sd-slider__label", "sd-slider__label", "sd-slider__label sd-slider__label--last"
+    ]);
+    expect(labels.map(l => q.getLabelMaxWidth(l))).toEqual(["12.5%", "25%", "25%", "25%", "12.5%"]);
+  });
 });

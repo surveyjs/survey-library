@@ -297,6 +297,27 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, ".sd-question", "slider-long-labels-show-value.png");
     });
 
+    test("Slider: The first and last labels stay within the question on a narrow screen, Bug#12575", async ({ page }) => {
+      const json = {
+        elements: [
+          { type: "slider", name: "q1", min: 0, max: 100,
+            customLabels: [{ value: 0, text: "strongly disagree" }, { value: 50, text: "neutral" }, { value: 100, text: "strongly agree" }] },
+          { type: "matrixdropdown", name: "q2", rows: ["How tired are you?"],
+            columns: [{ name: "s", cellType: "slider", min: 0, max: 100,
+              customLabels: [{ value: 0, text: "strongly disagree" }, { value: 100, text: "strongly agree" }] }] },
+          { type: "slider", name: "q3" }
+        ],
+      };
+
+      // The end labels grow inward from their ticks: a long text starts at the content edge of the question and
+      // ellipsizes before the middle of the gap, a short one ("0", "100") stays centered on its tick.
+      await page.setViewportSize({ width: 390, height: 1000 });
+      await initSurvey(page, framework, json);
+      await compareScreenshot(page, ".sd-question[data-name=q1]", "slider-end-labels-narrow.png");
+      await compareScreenshot(page, ".sd-question[data-name=q2]", "slider-end-labels-narrow-matrix.png");
+      await compareScreenshot(page, ".sd-question[data-name=q3]", "slider-end-labels-narrow-default.png");
+    });
+
     test("Slider: Focused thumb", async ({ page }) => {
       const json = {
         elements: [{

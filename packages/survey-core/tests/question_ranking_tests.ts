@@ -1185,4 +1185,16 @@ describe("question ranking", () => {
     expect(survey.getValue("e")).toBe(2);
     expect(log.filter((item) => item.indexOf("e=") === 0)).toEqual(["e=2"]);
   });
+
+  test("selectToRankEnabled switched at runtime updates the content css (container queries)", () => {
+    const survey = new SurveyModel({ elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"] }] });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q.onFirstRendering();
+    const containerQueriesClass = "sd-question__content--support-container-queries";
+    expect(q.cssContent).not.toContain(containerQueriesClass);
+    q.selectToRankEnabled = true;
+    expect(q.cssContent).toContain(containerQueriesClass);
+    q.selectToRankEnabled = false;
+    expect(q.cssContent).not.toContain(containerQueriesClass);
+  });
 });

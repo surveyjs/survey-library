@@ -38,6 +38,8 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       this.clearValue(true);
       this.setDragDropRankingChoices();
       this.updateRankingChoicesSync();
+      // The content css depends on selectToRankEnabled (container queries stack the areas in a narrow question)
+      this.updateElementCss();
     }
   }
   public getType(): string {

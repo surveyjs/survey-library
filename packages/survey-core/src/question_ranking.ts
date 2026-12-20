@@ -459,6 +459,8 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     if (!this.selectToRankEnabled) return;
 
     const target: HTMLElement = <HTMLElement>event.target;
+    // A click on the rank dropdown opens it; it must not unrank the item
+    if (this.isRankDropdownNode(target)) return;
 
     if (
       this.isAllowStartDrag(target, choice)

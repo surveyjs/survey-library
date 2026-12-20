@@ -93,4 +93,19 @@ describe("question ranking: rank dropdown", () => {
     q.handleKeydown(<any>{ key: "ArrowDown", target: select, preventDefault: () => {} }, q.rankingChoices[0]);
     expect(q.value).toEqual(["a", "b", "c", "d"]);
   });
+
+  test("selectToRank: a click on the dropdown of a ranked item does not unrank it", () => {
+    const { q } = createSurvey({ selectToRankEnabled: true, defaultValue: ["c", "a"] });
+    const select = document.createElement("select");
+    const wrapper = document.createElement("div");
+    wrapper.className = "sv-ranking-item__rank-dropdown";
+    wrapper.appendChild(select);
+    q.handlePointerUp(<any>{ target: select, preventDefault: () => {} }, q.rankingChoices[0], <any>undefined);
+    expect(q.value).toEqual(["c", "a"]);
+
+    // a click elsewhere on a ranked item still unranks it
+    const text = document.createElement("span");
+    q.handlePointerUp(<any>{ target: text, preventDefault: () => {} }, q.rankingChoices[0], <any>undefined);
+    expect(q.value).toEqual(["a"]);
+  });
 });

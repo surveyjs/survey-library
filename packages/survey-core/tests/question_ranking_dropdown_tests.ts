@@ -1,6 +1,8 @@
 import { QuestionRankingModel } from "../src/question_ranking";
 import { SurveyModel } from "../src/survey";
 import { Serializer } from "../src/jsonobject";
+import { ItemValue } from "../src/itemvalue";
+import { ListModel } from "../src/list";
 
 import { describe, test, expect } from "vitest";
 
@@ -9,6 +11,12 @@ function createSurvey(questionJson: any = {}): { survey: SurveyModel, q: Questio
     elements: [{ type: "ranking", name: "q", choices: ["a", "b", "c", "d"], rankDropdownEnabled: true, ...questionJson }],
   });
   return { survey, q: <QuestionRankingModel>survey.getQuestionByName("q") };
+}
+
+function getListIds(q: QuestionRankingModel, item: ItemValue): Array<string> {
+  const action = q.getRankDropdownAction(item);
+  action.action(action, false);
+  return (<ListModel>action.popupModel.contentComponentData.model).actions.map(listItem => listItem.id);
 }
 
 describe("question ranking: rank dropdown", () => {
@@ -24,19 +32,17 @@ describe("question ranking: rank dropdown", () => {
     expect(q.rootClass).not.toContain("sv-ranking--rank-dropdown");
   });
 
-  test("empty value: placeholder option and empty dropdown value", () => {
+  test("unanswered question: the rank button shows a dash, the list has a rank per item", () => {
     const { q } = createSurvey();
-    expect(q.getRankDropdownOptions().map(o => o.value)).toEqual(["", "1", "2", "3", "4"]);
-    expect(q.getRankDropdownOptions()[0].text).toBe("\u2013");
-    expect(q.getRankDropdownValue(q.rankingChoices[0])).toBe("");
+    expect(q.getRankDropdownAction(q.rankingChoices[0]).title).toBe("\u2013");
+    expect(getListIds(q, q.rankingChoices[0])).toEqual(["1", "2", "3", "4"]);
   });
 
   test("setItemRank moves the item to the selected position and commits the whole order", () => {
     const { q } = createSurvey();
     q.setItemRank(q.rankingChoices[3], "2");
     expect(q.value).toEqual(["a", "d", "b", "c"]);
-    expect(q.getRankDropdownOptions().map(o => o.value)).toEqual(["1", "2", "3", "4"]);
-    expect(q.getRankDropdownValue(q.rankingChoices[1])).toBe("2");
+    expect(q.getRankDropdownAction(q.rankingChoices[1]).title).toBe("2");
 
     q.setItemRank(q.rankingChoices[0], 4);
     expect(q.value).toEqual(["d", "b", "c", "a"]);
@@ -120,7 +126,7 @@ describe("question ranking: rank dropdown", () => {
     expect(q.isRankDropdownVisible(q.rankingChoices[0])).toBe(true);
     expect(q.isRankDropdownVisible(q.unRankingChoices[0])).toBe(false);
     expect(q.getItemTabIndex(q.unRankingChoices[0])).toBe(0);
-    expect(q.getRankDropdownOptions().map(o => o.value)).toEqual(["1", "2"]);
+    expect(getListIds(q, q.rankingChoices[0])).toEqual(["1", "2"]);
 
     q.setItemRank(q.rankingChoices[1], 1);
     expect(q.value).toEqual(["a", "c"]);
@@ -128,7 +134,17 @@ describe("question ranking: rank dropdown", () => {
 
   test("aria-label contains the item text", () => {
     const { q } = createSurvey();
-    expect(q.getRankDropdownAriaLabel(q.rankingChoices[1])).toBe("Rank for b");
+    expect(q.getRankDropdownAction(q.rankingChoices[1]).ariaLabel).toBe("Rank for b");
+  });
+
+  test("actions of removed choices are disposed, the others are kept", () => {
+    const { q } = createSurvey();
+    const keptAction = q.getRankDropdownAction(q.rankingChoices[0]);
+    const removedAction = q.getRankDropdownAction(q.rankingChoices[3]);
+    q.choices.splice(3, 1);
+    expect(removedAction.isDisposed).toBe(true);
+    expect(keptAction.isDisposed).toBe(false);
+    expect(q.getRankDropdownAction(q.rankingChoices[0])).toBe(keptAction);
   });
 
   test("keydown from the dropdown does not reorder items", () => {

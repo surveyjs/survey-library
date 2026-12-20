@@ -174,6 +174,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
 
   protected onVisibleChoicesChanged = (): void => {
     super.onVisibleChoicesChanged();
+    this.disposeUnusedRankDropdownActions();
 
     if (this.carryForwardStartUnranked && !this.isValueSetByUser && !this.selectToRankEnabled && !this.defaultValue) {
       this.runDeletingEmptyValues((): void => { this.value = []; });
@@ -664,22 +665,12 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   public isRankDropdownDisabled(item: ItemValue): boolean {
     return this.isReadOnly || !!this.isDesignMode || !item.enabled;
   }
-  public getRankDropdownOptions(): Array<{ value: string, text: string }> {
-    const options: Array<{ value: string, text: string }> = [];
-    if (this.isEmpty()) {
-      options.push({ value: "", text: "\u2013" });
-    }
-    for (let i = 1; i <= this.rankingChoices.length; i++) {
-      options.push({ value: i + "", text: i + "" });
-    }
-    return options;
-  }
-  public getRankDropdownValue(item: ItemValue): string {
+  private getRankDropdownValue(item: ItemValue): string {
     if (this.isEmpty()) return "";
     const index = this.rankingChoices.indexOf(item);
     return index > -1 ? index + 1 + "" : "";
   }
-  public getRankDropdownAriaLabel(item: ItemValue): string {
+  private getRankDropdownAriaLabel(item: ItemValue): string {
     return this.getLocalizationFormatString("rankDropdownAriaLabel", item.text);
   }
   public setItemRank(item: ItemValue, rank: number | string): void {
@@ -744,9 +735,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   }
   private updateRankDropdownList(action: Action, item: ItemValue): void {
     const list = <ListModel>action.popupModel.contentComponentData.model;
-    const items: Array<IAction> = this.getRankDropdownOptions()
-      .filter(option => !!option.value)
-      .map(option => <IAction>{ id: option.value, title: option.text });
+    const items: Array<IAction> = this.rankingChoices.map((_, index) => <IAction>{ id: index + 1 + "", title: index + 1 + "" });
     list.setItems(items);
     const value = this.getRankDropdownValue(item);
     list.selectedItem = items.filter(i => i.id === value)[0];
@@ -757,12 +746,20 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     this.rankDropdownActions.forEach(action => action.dispose());
     this.rankDropdownActions.clear();
   }
+  // Actions of choices that were removed or replaced are not rendered anymore
+  private disposeUnusedRankDropdownActions(): void {
+    this.rankDropdownActions.forEach((action, item) => {
+      if ((<Array<ItemValue>>this.visibleChoices).indexOf(item) > -1) return;
+      action.dispose();
+      this.rankDropdownActions.delete(item);
+    });
+  }
   public dispose(): void {
     this.disposeRankDropdownActions();
     super.dispose();
   }
   private isRankDropdownNode(target: HTMLElement): boolean {
-    return !!this.rankDropdownEnabled && !!target?.closest && !!target.closest("." + this.cssClasses.itemRankDropdown);
+    return !!this.rankDropdownEnabled && !!target?.closest && !!target.closest(classesToSelector(this.cssClasses.itemRankDropdown));
   }
 
   protected getDefaultItemComponent(): string {
@@ -833,9 +830,6 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   }
   public get plusSvgIcon(): string {
     return this.cssClasses.plusSvgIconId || "#icon-rankingplus-16x16";
-  }
-  public get rankDropdownSvgIcon(): string {
-    return this.cssClasses.rankDropdownSvgIconId || "#icon-chevrondown-24x24";
   }
   public get emptyIndexSvgIcon(): string {
     return this.selectToRankEnabled ? this.plusSvgIcon : this.dotSvgIcon;

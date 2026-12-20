@@ -364,6 +364,7 @@ export class RegexValidator extends SurveyValidator {
         const res = this.hasError(re, value[i], name);
         if (res) return res;
       }
+      return null;
     }
     return this.hasError(re, value, name);
   }

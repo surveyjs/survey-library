@@ -137,6 +137,21 @@ describe("question ranking: rank dropdown", () => {
     expect(q.getRankDropdownAction(q.rankingChoices[1]).ariaLabel).toBe("Rank for b");
   });
 
+  test("design mode: the new item's rank button has the read-only look and its own class", () => {
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    survey.fromJSON({ elements: [{ type: "ranking", name: "q", choices: ["a", "b"], rankDropdownEnabled: true }] });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q");
+    expect(q.rankingChoices.indexOf(q.newItem) > -1).toBe(true);
+    const newItemAction = q.getRankDropdownAction(q.newItem);
+    const itemAction = q.getRankDropdownAction(q.rankingChoices[0]);
+    expect(newItemAction.enabled).toBe(false);
+    expect(newItemAction.innerCss).toContain("sv-ranking-item__rank-dropdown-control--new-item");
+    expect(newItemAction.innerCss).toContain("sv-ranking-item__rank-dropdown-control--readonly");
+    expect(itemAction.innerCss).toContain("sv-ranking-item__rank-dropdown-control--readonly");
+    expect(itemAction.innerCss).not.toContain("sv-ranking-item__rank-dropdown-control--new-item");
+  });
+
   test("actions of removed choices are disposed, the others are kept", () => {
     const { q } = createSurvey();
     const keptAction = q.getRankDropdownAction(q.rankingChoices[0]);

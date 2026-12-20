@@ -7541,7 +7541,9 @@ export class SurveyModel extends SurveyElementCore
     this.updateProgressText(true);
     this.fireOnValueChanged(valueName, newValue, !!questionName ? this.getQuestionByName(questionName) : undefined);
     if (this.isDisposed) return;
-    this.checkElementsBindings(valueName, newValue);
+    // A handler of onValueChanged may have written the name again, and its own notification has applied the
+    // bindings to it: the stale value would write the old count back (read without the copy getValue makes)
+    this.checkElementsBindings(valueName, !this.editingObj ? this.getDataValueCore(this.valuesHash, valueName) : newValue);
     this.notifyElementsOnAnyValueOrVariableChanged(valueName, questionName, this.getLocStrChangesByName(valueName, newValue));
   }
   private getLocStrChangesByName(name: string, value: any): ChangedKeys {
@@ -7554,9 +7556,9 @@ export class SurveyModel extends SurveyElementCore
     return this.elementsBindingsScope.isActive;
   }
   private updateVisibleIndexAfterBindings: boolean;
-  // The values written while the bindings are applied (the panels of a Dynamic Panel following its bound count),
-  // with what they held before. They are announced once the bindings are applied.
-  private valuesWrittenByBindings: Map<string, { oldValue: any, allowNotifyValueChanged: boolean, questionName: string }> = new Map();
+  // The values written while the bindings are applied (a Dynamic Panel or Matrix following its bound count), with what
+  // they held before: announced once the bindings are applied and the questions that wrote them are built, Issue#12585
+  private valuesWrittenByBindings: Map<string, { oldValue: any, allowNotifyValueChanged: boolean, questionName?: string }> = undefined;
   private checkElementsBindings(valueName: string, newValue: any): void {
     try {
       this.elementsBindingsScope.run(() => {
@@ -7570,18 +7572,13 @@ export class SurveyModel extends SurveyElementCore
         this.updateVisibleIndexes();
       }
     }
-    if (!this.elementsBindingsScope.isActive) {
-      this.notifyValuesWrittenByBindings();
-    }
-  }
-  private notifyValuesWrittenByBindings(): void {
     const written = this.valuesWrittenByBindings;
-    if (written.size === 0) return;
-    this.valuesWrittenByBindings = new Map();
+    if (!written || this.elementsBindingsScope.isActive) return;
+    this.valuesWrittenByBindings = undefined;
     written.forEach((item, name: string) => {
-      const newValue = this.getValue(name);
-      if (this.isTwoValueEquals(newValue, item.oldValue)) return;
-      this.notifyOrHoldOnSetValue(name, newValue, item.oldValue, false, item.allowNotifyValueChanged, item.questionName);
+      const value = this.getValue(name);
+      if (this.isTwoValueEquals(value, item.oldValue)) return;
+      this.updateOnSetValue(name, value, item.oldValue, false, item.allowNotifyValueChanged, item.questionName);
     });
   }
   // locStrChanges: the names the strings check (getLocStrChanges); undefined refreshes every string
@@ -8635,17 +8632,15 @@ export class SurveyModel extends SurveyElementCore
   ) {
     this.updateQuestionValue(name, newValue);
     if (locNotification === true || this.isDisposed) return;
-    questionName = questionName || name;
     if (this.isRunningElementsBindings) {
-      if (!this.valuesWrittenByBindings.has(name)) {
-        this.valuesWrittenByBindings.set(name, { oldValue: oldValue, allowNotifyValueChanged: allowNotifyValueChanged, questionName: questionName });
+      const written = this.valuesWrittenByBindings || new Map();
+      this.valuesWrittenByBindings = written;
+      if (!written.has(name)) {
+        written.set(name, { oldValue: oldValue, allowNotifyValueChanged: allowNotifyValueChanged, questionName: questionName });
       }
       return;
     }
-    this.notifyOrHoldOnSetValue(name, newValue, oldValue, locNotification, allowNotifyValueChanged, questionName);
-  }
-  private notifyOrHoldOnSetValue(name: string, newValue: any, oldValue: any, locNotification: any,
-    allowNotifyValueChanged: boolean, questionName: string): void {
+    questionName = questionName || name;
     const assignment = this.dataAssignment;
     // One held notification for a name written several times, also again in the pass: the first old value and the
     // value after the pass

@@ -7556,9 +7556,6 @@ export class SurveyModel extends SurveyElementCore
     return this.elementsBindingsScope.isActive;
   }
   private updateVisibleIndexAfterBindings: boolean;
-  // The values written while the bindings are applied (a Dynamic Panel or Matrix following its bound count), with what
-  // they held before: announced once the bindings are applied and the questions that wrote them are built, Issue#12585
-  private valuesWrittenByBindings: Map<string, { oldValue: any, allowNotifyValueChanged: boolean, questionName?: string }> = undefined;
   private checkElementsBindings(valueName: string, newValue: any): void {
     try {
       this.elementsBindingsScope.run(() => {
@@ -7572,14 +7569,6 @@ export class SurveyModel extends SurveyElementCore
         this.updateVisibleIndexes();
       }
     }
-    const written = this.valuesWrittenByBindings;
-    if (!written || this.elementsBindingsScope.isActive) return;
-    this.valuesWrittenByBindings = undefined;
-    written.forEach((item, name: string) => {
-      const value = this.getValue(name);
-      if (this.isTwoValueEquals(value, item.oldValue)) return;
-      this.updateOnSetValue(name, value, item.oldValue, false, item.allowNotifyValueChanged, item.questionName);
-    });
   }
   // locStrChanges: the names the strings check (getLocStrChanges); undefined refreshes every string
   private notifyElementsOnAnyValueOrVariableChanged(name: string, questionName?: string, locStrChanges?: ChangedKeys) {
@@ -8631,15 +8620,9 @@ export class SurveyModel extends SurveyElementCore
     questionName?: string
   ) {
     this.updateQuestionValue(name, newValue);
+    // A value written while the bindings are applied is announced too: a binding sets the property as code does
+    // (a Dynamic Panel or Matrix that follows its bound count changes its value), Issue#12585
     if (locNotification === true || this.isDisposed) return;
-    if (this.isRunningElementsBindings) {
-      const written = this.valuesWrittenByBindings || new Map();
-      this.valuesWrittenByBindings = written;
-      if (!written.has(name)) {
-        written.set(name, { oldValue: oldValue, allowNotifyValueChanged: allowNotifyValueChanged, questionName: questionName });
-      }
-      return;
-    }
     questionName = questionName || name;
     const assignment = this.dataAssignment;
     // One held notification for a name written several times, also again in the pass: the first old value and the

@@ -5289,8 +5289,9 @@ describe("Survey_QuestionPanelDynamic", () => {
     });
     expect(counter, "There is no questions").toBe(1);
     survey.setValue("q1", 2);
-    // Each bound panel announces its new value, and each announcement runs the conditions once, Issue#12585
-    expect(counter, "4 questions has been created").toBe(1 + 4 * 4);
+    // Each bound panel announces its new value when its panels are built, Issue#12585: the announcement of
+    // panel1 runs the conditions of its 2 questions, the one of panel2 of all 4
+    expect(counter, "4 questions has been created").toBe(1 + 4 * 2 + 2 + 4);
     FunctionFactory.Instance.unregister("calcCount");
   });
   test("Bindings to panelCount performance issue", () => {

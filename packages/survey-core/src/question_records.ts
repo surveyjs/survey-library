@@ -2460,16 +2460,26 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const pageIndex = !!this.dataListValue ? this.dataListValue.pageIndex : 0;
     // Not copied: a copy is made only for a handler that calls getRecord (getRemovedRecord).
     removal.record = this.getListRecordAt(removal.recordIndex);
-    this.detachItem(removal);
-    let isRefilled = false;
-    this.runObjectsFollowingWrite((): void => {
-      this.removeStoredRecord(removal, (): void => {
-        if (isRefilled) return;
-        isRefilled = true;
-        this.refillPageAfterRemove(pageIndex);
+    const countAfterRemoval = this.getRecordCountCore() - 1;
+    this.recordRemovalScope.run((): void => {
+      this.detachItem(removal);
+      let isRefilled = false;
+      this.runObjectsFollowingWrite((): void => {
+        this.removeStoredRecord(removal, (): void => {
+          if (isRefilled) return;
+          isRefilled = true;
+          this.refillPageAfterRemove(pageIndex);
+        });
       });
     });
+    // A count the removal's write-back raised again (a handler of the bound question) gets its records now.
+    if (this.getRecordCountCore() > countAfterRemoval) {
+      this.storeRecordsToCount();
+    }
   }
+  /* A removal removes its own record. The count it writes down reaches a bound question and comes back through the
+     binding: storing the records to that count first would cut the last record beside the removed one, Issue#12585. */
+  private recordRemovalScope: Scope = new Scope();
   /* "Add" is a move the respondent makes when the new record lands on another page than the one shown
      (getVisibleIndex: the place it takes in the view): that page is validated first, and the add
      happens once it has passed (leavePage) - later, when its validators are asynchronous. */
@@ -4853,7 +4863,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // Not before the question is rendered: its first rendering stores them. The designer writes no value.
   protected canStoreRecordsToCount(): boolean {
-    return !this.isDesignMode && !this.isRemoteData && !this.isLoadingFromJson && !this.isEditingSurveyElement && !this.isRecordsStoreDeferred;
+    return !this.isDesignMode && !this.isRemoteData && !this.isLoadingFromJson && !this.isEditingSurveyElement && !this.isRecordsStoreDeferred &&
+      !this.recordRemovalScope.isActive;
   }
   protected get isRecordsStoreDeferred(): boolean {
     return !this.wasRendered && !!this.survey;

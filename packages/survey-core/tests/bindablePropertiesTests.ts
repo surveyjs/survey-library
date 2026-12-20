@@ -44,6 +44,7 @@ function createCountSurvey(element: any): SurveyModel {
 interface ICountTarget {
   answer: (answers: Array<string>) => void;
   remove: (index: number) => void;
+  add: () => void;
   count: () => number;
 }
 function checkCountChanges(survey: SurveyModel, target: ICountTarget): void {
@@ -77,6 +78,13 @@ function checkCountChanges(survey: SurveyModel, target: ICountTarget): void {
   expect(survey.getValue("count"), "removal of the first item: the bound question follows").toBe(1);
   expect(survey.getVariable("yesCount"), "removal of the first item: calculated value").toBe(1);
   expect(survey.getValue("len"), "removal of the first item: expression question").toBe(1);
+
+  changed.length = 0;
+  target.add();
+  expect(changed.filter(name => name === "q"), "add: the value change is announced once").toHaveLength(1);
+  expect(survey.getValue("q"), "add: the new item has its record").toEqual([{ answer: "yes" }, {}]);
+  expect(survey.getValue("count"), "add: the bound question follows").toBe(2);
+  expect(survey.getValue("len"), "add: expression question").toBe(2);
 }
 // A handler that corrects the bound count: the bindings follow the corrected value, and the value written
 // while they are applied is announced without running them again on the value the handler replaced
@@ -91,12 +99,20 @@ function checkCountCorrectedByHandler(survey: SurveyModel, target: ICountTarget)
   expect(target.count(), "the bound count follows the corrected value").toBe(2);
   expect(survey.getValue("q"), "the value follows the corrected count").toEqual([{ answer: "a" }, { answer: "b" }]);
   expect(survey.getValue("len"), "expression question").toBe(2);
+
+  // The removal writes the count down, the handler writes it back: the item it adds gets its record
+  target.remove(0);
+  expect(survey.getValue("count"), "removal: count is corrected").toBe(2);
+  expect(target.count(), "removal: the bound count follows the corrected value").toBe(2);
+  expect(survey.getValue("q"), "removal: the removed record is gone, the added item has its record").toEqual([{ answer: "b" }, {}]);
+  expect(survey.getValue("len"), "removal: expression question").toBe(2);
 }
 function panelCountTarget(survey: SurveyModel): ICountTarget {
   const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
   return {
     answer: (answers: Array<string>) => panel.panels.forEach((p, i) => { p.getQuestionByName("answer").value = answers[i]; }),
     remove: (index: number) => panel.removePanel(index),
+    add: () => panel.addPanel(),
     count: () => panel.panelCount
   };
 }
@@ -105,6 +121,7 @@ function matrixCountTarget(survey: SurveyModel): ICountTarget {
   return {
     answer: (answers: Array<string>) => matrix.visibleRows.forEach((row, i) => { row.cells[0].question.value = answers[i]; }),
     remove: (index: number) => matrix.removeRow(index),
+    add: () => matrix.addRow(),
     count: () => matrix.rowCount
   };
 }

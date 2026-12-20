@@ -32,6 +32,11 @@ export class DragDropRankingChoices extends DragDropChoices {
       draggedElementShortcut.style.left = rect.x;
     }
     draggedElementShortcut.style.top = rect.y;
+    // The shortcut is as wide as the dragged item, so it matches the container width
+    if (this.parentElement) {
+      draggedElementShortcut.style.width = draggedElementNode.offsetWidth + "px";
+      draggedElementShortcut.style.maxWidth = "none";
+    }
     this.domAdapter.rootElement.append(draggedElementShortcut);
     const shortcutHeight = draggedElementShortcut.offsetHeight;
     let clientY = event.clientY;

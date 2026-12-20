@@ -14,6 +14,10 @@ import { settings } from "../src/settings";
 import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
 import { DragOrClickHelper } from "./utils/dragOrClickHelper";
 import { classesToSelector } from "./utils/dom-utils";
+import { Action, IAction } from "./actions/action";
+import { createDropdownActionModel } from "./actions/dropdown-action";
+import { ComputedUpdater } from "./base";
+import { ListModel } from "./list";
 
 /**
  * A class that describes the Ranking question type.
@@ -675,6 +679,61 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     if (fromIndex < 0 || isNaN(toIndex) || toIndex < 0 || toIndex >= this.rankingChoices.length) return;
     this.dragDropRankingChoices.reorderRankedItem(this, fromIndex, toIndex);
     this.setValue();
+  }
+  // The rank dropdown is rendered as a dropdown action (a tertiary x-small button that opens the SurveyJS list popup).
+  // One action per item, created on first render and reused; its title follows the item's rank.
+  private rankDropdownActions: Map<ItemValue, Action> = new Map();
+  public getRankDropdownAction(item: ItemValue): Action {
+    let action = this.rankDropdownActions.get(item);
+    if (!action) {
+      action = this.createRankDropdownAction(item);
+      this.rankDropdownActions.set(item, action);
+    }
+    return action;
+  }
+  private createRankDropdownAction(item: ItemValue): Action {
+    const getTitle = (): string => this.getRankDropdownValue(item) || "\u2013";
+    const action = createDropdownActionModel({
+      id: this.getItemId(item) + "_rank",
+      title: <any>new ComputedUpdater(getTitle),
+      showTitle: true,
+      markerIconName: "icon-chevrondown-16x16",
+      appearance: { style: "neutral", mode: "tertiary", size: "x-small", showBorder: true },
+      innerCss: this.cssClasses.itemRankDropdownControl,
+      enabled: <any>new ComputedUpdater(() => !this.isRankDropdownDisabled(item)),
+      ariaLabel: <any>new ComputedUpdater(() => this.getRankDropdownAriaLabel(item)),
+      // The list is filled when it opens, so it always matches the current number of ranked items
+      action: (): void => { this.updateRankDropdownList(action, item); },
+    }, {
+      items: [],
+      allowSelection: true,
+      // Opens right under the button, centered on it
+      verticalPosition: "bottom",
+      horizontalPosition: "center",
+      onSelectionChanged: (listItem: IAction): void => {
+        this.setItemRank(item, listItem.id);
+        // The dropdown has written the picked title onto the button; restore the rank-based title
+        action.title = getTitle();
+      },
+    }, this);
+    return action;
+  }
+  private updateRankDropdownList(action: Action, item: ItemValue): void {
+    const list = <ListModel>action.popupModel.contentComponentData.model;
+    const items: Array<IAction> = this.getRankDropdownOptions()
+      .filter(option => !!option.value)
+      .map(option => <IAction>{ id: option.value, title: option.text });
+    list.setItems(items);
+    const value = this.getRankDropdownValue(item);
+    list.selectedItem = items.filter(i => i.id === value)[0];
+  }
+  private disposeRankDropdownActions(): void {
+    this.rankDropdownActions.forEach(action => action.dispose());
+    this.rankDropdownActions.clear();
+  }
+  public dispose(): void {
+    this.disposeRankDropdownActions();
+    super.dispose();
   }
   private isRankDropdownNode(target: HTMLElement): boolean {
     return !!this.rankDropdownEnabled && !!target?.closest && !!target.closest("." + this.cssClasses.itemRankDropdown);

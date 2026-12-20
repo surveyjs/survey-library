@@ -629,7 +629,8 @@ export default {
     "--sjs2-radius-component-checkbox": "var(--sjs2-radius-form-item)",
     "--sjs2-radius-component-radio": "var(--sjs2-radius-round)",
     "--sjs2-radius-component-rating": "var(--sjs2-radius-round)",
-    "--sjs2-radius-component-ranking": "var(--sjs2-radius-round)",
+    // TODO(ranking-dropdown-design): temporary hardcoded value while the ranking look is being finalized; set the final value in the token source (this file is auto-generated)
+    "--sjs2-radius-component-ranking": "8px",
     "--sjs2-radius-component-boolean": "var(--sjs2-radius-round)",
     "--sjs2-radius-component-boolean-item": "var(--sjs2-radius-round)",
     "--sjs2-radius-component-toggle": "var(--sjs2-radius-round)",

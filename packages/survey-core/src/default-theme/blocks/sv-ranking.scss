@@ -8,10 +8,37 @@
   -webkit-user-select: none;
 }
 
+// Cursor: open hand over a draggable item, pointing finger over the rank dropdown, closed hand while dragging
 .sv-ranking-item {
-  cursor: pointer;
+  cursor: grab;
   position: relative;
   opacity: 1;
+}
+
+.sv-ranking--drag .sv-ranking-item,
+.sv-ranking-shortcut .sv-ranking-item {
+  cursor: grabbing;
+}
+
+// Select to rank: a click on an unranked item adds it to the ranked area, so its "+" shows a pointing finger
+.sv-ranking--select-to-rank:not(.sv-ranking--design-mode) .sv-ranking__container--from .sv-ranking-item:not(.sv-ranking-item--readonly, .sv-ranking-item--preview, .sv-ranking-item--disabled) .sv-ranking-item__index--empty {
+  cursor: pointer;
+}
+
+// Items are not draggable in design mode
+.sv-ranking--design-mode .sv-ranking-item {
+  cursor: default;
+}
+
+// When only the handle starts a drag (settings.rankingDragHandleArea = "icon"), only the handle shows the hand
+.sv-ranking--drag-handle-area-icon {
+  .sv-ranking-item {
+    cursor: default;
+  }
+
+  .sv-ranking-item__icon--hover {
+    cursor: grab;
+  }
 }
 
 .sv-ranking-item:focus .sv-ranking-item__icon--hover {
@@ -58,9 +85,11 @@
   @include sjs2--typography--component--label--content;
   height: calc(1lh + var(--sjs2-spacing-x200));
   align-self: flex-start;
-  padding-left: var(--sjs2-spacing-x100);
+  padding-left: var(--sjs2-spacing-x000);
   padding-right: var(--sjs2-spacing-x100);
-  margin-left: var(--sjs2-spacing-negative-x200);
+  // The drag handle sits inside the container padding. The icon has 8px of built-in whitespace around the dots,
+  // so it is pulled left by 8px to align the dots with the question title.
+  margin-left: var(--sjs2-spacing-negative-x100);
   box-sizing: content-box;
 }
 
@@ -75,6 +104,15 @@
     .sv-ranking-item__icon.sv-ranking-item__icon {
       visibility: hidden;
     }
+  }
+}
+
+// Read-only and preview items cannot be dragged: drop the handle's space so the rank lines up with the question title.
+// (Disabled items keep the space so they stay aligned with the enabled items around them.)
+.sv-ranking-item--readonly.sv-ranking-item--readonly,
+.sv-ranking-item--preview.sv-ranking-item--preview {
+  .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
+    display: none;
   }
 }
 
@@ -254,7 +292,7 @@
 }
 
 .sv-ranking-shortcut .sv-ranking-item__icon {
-  fill: $primary;
+  fill: var(--sjs2-color-fg-basic-tertiary);
 }
 
 .sv-ranking-shortcut .sv-ranking-item__text {
@@ -385,14 +423,11 @@
     max-width: calc(50% - 1px);
   }
 
+  // The gap around the divider belongs to the divider, so items in both areas start at their area's edge
+  // (and nothing is left over when the areas stack vertically in a narrow container)
   .sv-ranking__containers-divider {
     width: 1px;
-  }
-
-  .sv-ranking__container--to {
-    .sv-ranking-item {
-      left: var(--sjs2-spacing-x200);
-    }
+    margin-inline: var(--sjs2-spacing-x200);
   }
 
   .sv-ranking__container--empty {
@@ -450,11 +485,6 @@
 
 .sv-ranking--select-to-rank-horizontal .sv-ranking__container--to .sv-ranking-item {
   left: 0 !important;
-  padding-left: 16px;
-
-  .sv-ranking-item__ghost {
-    left: initial;
-  }
 }
 
 .sv-ranking--select-to-rank-swap-areas {
@@ -463,18 +493,13 @@
   .sv-ranking__container--to {
     .sv-ranking-item {
       padding-left: 0;
-      left: -24px !important;
+      left: 0 !important;
     }
   }
 
   .sv-ranking__container--from {
     .sv-ranking-item {
-      padding-left: var(--sjs2-spacing-x200);
       left: 0;
-    }
-
-    .sv-ranking-item__ghost.sv-ranking-item__ghost {
-      left: var(--sjs2-spacing-x200);
     }
   }
 
@@ -483,10 +508,6 @@
       .sv-ranking__container-placeholder {
         padding-right: var(--sjs2-spacing-x500);
         padding-left: 0;
-      }
-
-      .sv-ranking-item__ghost.sv-ranking-item__ghost {
-        right: var(--sjs2-spacing-x200);
       }
     }
 
@@ -502,7 +523,7 @@
 .sd-question--mobile,
 .sd-root-modern.sd-root-modern--mobile {
   .sv-ranking-item__icon-container {
-    margin-left: var(--sjs2-spacing-negative-x200);
+    margin-left: var(--sjs2-spacing-x000);
     display: flex;
     justify-content: flex-end;
     padding: 0;
@@ -510,70 +531,148 @@
   }
 }
 
-.sd-element--with-frame .sv-ranking--rank-dropdown .sv-ranking-item {
-  left: 0;
-}
-
-.sv-ranking--rank-dropdown {
-  .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
-    order: 1;
-    margin-left: auto;
-    margin-right: 0;
-  }
-
+// Drag handle and drag area (regular ranking and rank dropdown)
+// The drag handle is always visible, in the tertiary color (no color change on hover).
+// Desktop: the drag handle stays on the left. Mobile (narrow survey or touch device): it moves to the right.
+// Ranking starts at the container padding (only the handle icon's built-in whitespace hangs outside), so the item
+// (drag/drop hit area), its ghost and its drag shortcut match the container width exactly.
+.sv-ranking {
   .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
     visibility: visible;
-    fill: var(--sjs2-color-fg-basic-secondary, $foreground-light);
+    fill: var(--sjs2-color-fg-basic-tertiary);
   }
 
-  .sv-ranking-item__icon--focus.sv-ranking-item__icon--focus {
+  // Keep handles visible while another item is dragged over them
+  &.sv-ranking--drag .sv-ranking-item:hover .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
+    visibility: visible;
+  }
+
+  // A focused item shows the keyboard (arrows) icon in place of the drag handle
+  .sv-ranking-item:focus .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
+    visibility: hidden;
+  }
+
+  // The ghost hides its content; a visible handle would show through it
+  .sv-ranking-item--ghost .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
     display: none;
   }
 
   .sv-ranking-item__text {
     flex: 1;
   }
+
+  .sv-ranking-item__ghost.sv-ranking-item__ghost {
+    width: auto;
+    right: 0;
+  }
 }
 
+// Hover effect on the whole item: a fill in the list item hover color, 8px wider than the item on both sides.
+// The side parts are box-shadows (no pseudo-element, no z-index), so items don't create stacking contexts
+// that would cover popups (e.g. the rank dropdown list).
+// Not shown where the item can't be dragged or clicked, while dragging, on the drag shortcut or on touch screens.
+@media (hover: hover) {
+  .sv-ranking:not(.sv-ranking-shortcut, .sd-ranking--readonly, .sd-ranking--preview, .sv-ranking--design-mode, .sv-ranking--drag) .sv-ranking-item:not(.sv-ranking-item--disabled, .sv-ranking-item--ghost):hover .sv-ranking-item__content {
+    background: var(--sjs2-color-bg-basic-primary-dim);
+    box-shadow:
+      calc(-1 * var(--sjs2-spacing-x100)) 0 0 0 var(--sjs2-color-bg-basic-primary-dim),
+      var(--sjs2-spacing-x100) 0 0 0 var(--sjs2-color-bg-basic-primary-dim);
+  }
+}
+
+// Design mode keeps the handles hidden, as before
+.sv-ranking.sv-ranking--design-mode .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
+  visibility: hidden;
+}
+
+// Rank dropdown items are not focusable (the select is), so the keyboard icon is never shown
+.sv-ranking--rank-dropdown .sv-ranking-item__icon--focus.sv-ranking-item__icon--focus {
+  display: none;
+}
+
+.sv-ranking.sv-ranking--mobile,
+.sd-question--mobile .sv-ranking {
+  .sv-ranking-item.sv-ranking-item {
+    left: 0;
+    width: 100%;
+  }
+
+  .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
+    order: 1;
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+
+// Rank dropdown: a neutral tertiary x-small dropdown action with a border (sd-action) that opens the SurveyJS list popup.
+// Renderers that still use a native <select> get the same look from the action tokens (select.sv-ranking-item__rank-dropdown-control).
+.sv-ranking-item__rank-dropdown,
+.sv-ranking--rank-dropdown .sv-ranking-item__index--empty {
+  --sv-ranking-action-height: calc(var(--sjs2-typography-line-height-component-action-x-small-content) + 2 * (var(--sjs2-layout-component-action-x-small-box-padding-vertical) + var(--sjs2-layout-component-action-x-small-label-padding-vertical)));
+  --sv-ranking-action-bg: var(--sjs2-color-component-action-neutral-tertiary-default-bg);
+  --sv-ranking-action-hovered-bg: var(--sjs2-color-component-action-neutral-tertiary-hovered-bg);
+  --sv-ranking-action-label: var(--sjs2-color-component-action-neutral-tertiary-default-label);
+  --sv-ranking-action-hovered-label: var(--sjs2-color-component-action-neutral-tertiary-hovered-label);
+  --sv-ranking-action-icon: var(--sjs2-color-component-action-neutral-tertiary-default-icon);
+  --sv-ranking-action-hovered-icon: var(--sjs2-color-component-action-neutral-tertiary-hovered-icon);
+  --sv-ranking-action-border: var(--sjs2-border-effect-component-action-neutral-tertiary-default);
+  --sv-ranking-action-hovered-border: var(--sjs2-border-effect-component-action-neutral-tertiary-hovered);
+}
+
+// Top-aligned so it stays at the first line of a multi-line label; the offset centers it on a single-line row
 .sv-ranking-item__rank-dropdown {
   position: relative;
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  align-self: self-start;
+  align-self: flex-start;
+  margin-top: calc((1lh + 2 * var(--sjs2-spacing-x100) - var(--sv-ranking-action-height)) / 2);
+  @include sjs2--typography--component--label--content;
 }
 
-.sv-ranking-item__rank-dropdown-control {
-  @include sjs2--typography--component--label--content;
+select.sv-ranking-item__rank-dropdown-control {
   appearance: none;
   -webkit-appearance: none;
+  box-sizing: border-box;
   margin: 0;
   cursor: pointer;
-  min-width: calc(1lh + var(--sjs2-spacing-x400) + var(--sjs2-size-x200));
-  padding: var(--sjs2-spacing-x100) calc(var(--sjs2-spacing-x200) + var(--sjs2-size-x200)) var(--sjs2-spacing-x100) var(--sjs2-spacing-x150);
-  color: var(--sjs2-color-fg-basic-primary);
-  background: var(--sjs2-color-component-formbox-default-bg);
+  font-family: inherit;
+  font-size: var(--sjs2-typography-font-size-component-action-x-small-content);
+  line-height: var(--sjs2-typography-line-height-component-action-x-small-content);
+  font-weight: var(--sjs2-typography-font-weight-component-action-x-small-content);
+  padding:
+    calc(var(--sjs2-layout-component-action-x-small-box-padding-vertical) + var(--sjs2-layout-component-action-x-small-label-padding-vertical))
+    calc(var(--sjs2-layout-component-action-x-small-box-padding-horizontal) + var(--sjs2-size-x200) + var(--sjs2-spacing-x050))
+    calc(var(--sjs2-layout-component-action-x-small-box-padding-vertical) + var(--sjs2-layout-component-action-x-small-label-padding-vertical))
+    calc(var(--sjs2-layout-component-action-x-small-box-padding-horizontal) + var(--sjs2-layout-component-action-x-small-label-padding-horizontal));
+  color: var(--sv-ranking-action-label);
+  background: var(--sv-ranking-action-bg);
   border: none;
-  border-radius: var(--sjs2-radius-component-formbox);
-  box-shadow: var(--sjs2-border-effect-component-formbox-default);
+  border-radius: var(--sjs2-radius-component-action);
+  box-shadow: var(--sv-ranking-action-border);
   outline: none;
-  transition: box-shadow $transition-duration;
+  transition:
+    background $transition-duration,
+    box-shadow $transition-duration;
 
-  &:hover {
-    background: var(--sjs2-color-component-formbox-hovered-bg);
-    box-shadow: var(--sjs2-border-effect-component-formbox-hovered);
+  &:hover:not(:disabled) {
+    color: var(--sv-ranking-action-hovered-label);
+    background: var(--sv-ranking-action-hovered-bg);
+    box-shadow: var(--sv-ranking-action-hovered-border);
   }
 
   &:focus-visible {
-    background: var(--sjs2-color-component-formbox-focused-bg);
-    box-shadow: var(--sjs2-border-effect-component-formbox-focused), var(--sjs2-border-effect-component-formbox-a11y);
+    box-shadow: var(--sv-ranking-action-hovered-border), var(--sjs2-border-effect-component-formbox-a11y);
   }
 
+  // Read-only / design mode: the default-state look without the chevron, at least square, the rank centered
   &:disabled {
-    cursor: initial;
+    cursor: default;
     opacity: 1;
-    background: var(--sjs2-color-component-formbox-readonly-bg);
-    box-shadow: var(--sjs2-border-effect-component-formbox-readonly);
+    min-width: var(--sv-ranking-action-height);
+    padding-right: calc(var(--sjs2-layout-component-action-x-small-box-padding-horizontal) + var(--sjs2-layout-component-action-x-small-label-padding-horizontal));
+    text-align: center;
+    text-align-last: center;
   }
 }
 
@@ -582,6 +681,78 @@
   right: var(--sjs2-spacing-x100);
   width: var(--sjs2-size-x200);
   height: var(--sjs2-size-x200);
-  fill: var(--sjs2-color-fg-basic-secondary, $foreground-light);
+  fill: var(--sv-ranking-action-icon);
   pointer-events: none;
+}
+
+.sv-ranking-item__rank-dropdown:hover select.sv-ranking-item__rank-dropdown-control:not(:disabled) + .sv-ranking-item__rank-dropdown-icon {
+  fill: var(--sv-ranking-action-hovered-icon);
+}
+
+select.sv-ranking-item__rank-dropdown-control:disabled + .sv-ranking-item__rank-dropdown-icon {
+  display: none;
+}
+
+// The dropdown action button: only what sd-action does not cover
+.sv-ranking-item__rank-dropdown-control.sd-action {
+  // the chevron after the rank (the action's marker icon)
+  > svg {
+    flex-shrink: 0;
+    width: var(--sjs2-size-x200);
+    height: var(--sjs2-size-x200);
+    fill: var(--sd-action-icon-color);
+    transition: fill $transition-duration;
+  }
+
+  &:hover:not(:disabled) > svg,
+  &.sd-action--popup-active > svg {
+    fill: var(--sd-action-hover-icon-color);
+  }
+
+  // Read-only / design mode: the default-state look without the chevron, at least square, the rank centered
+  &:disabled {
+    box-sizing: border-box;
+    min-width: var(--sv-ranking-action-height);
+    background: var(--sd-action-background);
+    box-shadow: var(--sd-action-boxshadow);
+
+    .sd-action__title {
+      color: var(--sd-action-title-color);
+    }
+
+    > svg {
+      display: none;
+    }
+  }
+}
+
+// Select to rank with the rank dropdown: the "+" of unranked items is the same button (icon-only, square)
+.sv-ranking--rank-dropdown .sv-ranking-item__index--empty.sv-ranking-item__index--empty {
+  box-sizing: border-box;
+  width: var(--sv-ranking-action-height);
+  height: var(--sv-ranking-action-height);
+  padding: 0;
+  margin-top: calc((1lh + 2 * var(--sjs2-spacing-x100) - var(--sv-ranking-action-height)) / 2);
+  background: var(--sv-ranking-action-bg);
+  box-shadow: var(--sv-ranking-action-border);
+  outline: none;
+  border-radius: var(--sjs2-radius-component-action);
+  transition:
+    background $transition-duration,
+    box-shadow $transition-duration;
+
+  svg {
+    width: var(--sjs2-size-x200);
+    height: var(--sjs2-size-x200);
+    fill: var(--sv-ranking-action-icon);
+  }
+}
+
+.sv-ranking--rank-dropdown:not(.sv-ranking--design-mode) .sv-ranking-item:not(.sv-ranking-item--readonly, .sv-ranking-item--preview, .sv-ranking-item--disabled) .sv-ranking-item__index--empty.sv-ranking-item__index--empty:hover {
+  background: var(--sv-ranking-action-hovered-bg);
+  box-shadow: var(--sv-ranking-action-hovered-border);
+
+  svg {
+    fill: var(--sv-ranking-action-hovered-icon);
+  }
 }

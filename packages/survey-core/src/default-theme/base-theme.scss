@@ -1,4 +1,4 @@
-// Auto-generated theme: base
+// Auto-generated theme: base | TODO(ranking-dropdown-design): --sjs2-radius-component-ranking is temporarily hardcoded to 8px; set the final value in the token source
 :where(.sd-theme-root) {
   --sjs2-base-unit-size: 8px;
   --sjs2-base-unit-spacing: 8px;
@@ -630,7 +630,7 @@
   --sjs2-radius-component-checkbox: var(--sjs2-radius-form-item);
   --sjs2-radius-component-radio: var(--sjs2-radius-round);
   --sjs2-radius-component-rating: var(--sjs2-radius-round);
-  --sjs2-radius-component-ranking: var(--sjs2-radius-round);
+  --sjs2-radius-component-ranking: 8px;
   --sjs2-radius-component-boolean: var(--sjs2-radius-round);
   --sjs2-radius-component-boolean-item: var(--sjs2-radius-round);
   --sjs2-radius-component-toggle: var(--sjs2-radius-round);

@@ -107,6 +107,18 @@
   }
 }
 
+// Blocked items of an editable question (disabled choices, unranked items at the maxSelectedChoices limit)
+// keep their drag handle, in the disabled color, like their "+" and rank button
+.sv-ranking:not(.sd-ranking--readonly, .sd-ranking--preview, .sv-ranking--design-mode) {
+  .sv-ranking-item--disabled.sv-ranking-item--disabled,
+  .sv-ranking-item--readonly.sv-ranking-item--readonly {
+    .sv-ranking-item__icon-container .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
+      visibility: visible;
+      fill: var(--sjs2-color-fg-basic-tertiary-disabled);
+    }
+  }
+}
+
 // A read-only or preview question can't be dragged: drop the handle's space so the rank lines up with the question title.
 // Keyed to the question, not the item: disabled choices also get the item's read-only class, and they keep the space
 // so they stay aligned with the enabled choices around them.

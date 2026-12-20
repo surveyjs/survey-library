@@ -3031,6 +3031,9 @@ export class SurveyModel extends SurveyElementCore
   private _updateNavigationItemCssCallback: () => void;
   protected createNavigationActions(): Array<IAction> {
     const onMouseDownCallback = () => this.navigationMouseDown();
+    const onClick = (func: () => void) => () => {
+      if (this.canNavigateOnClick()) func();
+    };
     const navStart = new Action({
       id: "sv-nav-start",
       visible: <any>new ComputedUpdater<boolean>(() => this.isStartPageActive),
@@ -3045,7 +3048,7 @@ export class SurveyModel extends SurveyElementCore
       visibleIndex: 20,
       onMouseDown: onMouseDownCallback,
       locTitle: this.locPagePrevText,
-      action: () => this.performPrevious(),
+      action: onClick(() => this.performPrevious()),
     });
     const navNext = new Action({
       id: "sv-nav-next",
@@ -3054,7 +3057,7 @@ export class SurveyModel extends SurveyElementCore
       visibleIndex: 30,
       onMouseDown: onMouseDownCallback,
       locTitle: this.locPageNextText,
-      action: () => this.nextPageUIClick(),
+      action: onClick(() => this.nextPageUIClick()),
     });
     const navPreview = new Action({
       id: "sv-nav-preview",
@@ -3063,7 +3066,7 @@ export class SurveyModel extends SurveyElementCore
       visibleIndex: 40,
       onMouseDown: onMouseDownCallback,
       locTitle: this.locPreviewText,
-      action: () => this.showPreview(),
+      action: onClick(() => this.showPreview()),
     });
     const navComplete = new Action({
       id: "sv-nav-complete",
@@ -3073,7 +3076,7 @@ export class SurveyModel extends SurveyElementCore
       onMouseDown: onMouseDownCallback,
       locTitle: this.locCompleteText,
       appearance: { mode: "primary" },
-      action: () => this.taskManager.waitAndExecute(() => this.tryComplete()),
+      action: onClick(() => this.taskManager.waitAndExecute(() => this.tryComplete())),
     });
     this._updateNavigationItemCssCallback = () => {
       navStart.innerCss = this.css.navigation.start;
@@ -4441,7 +4444,6 @@ export class SurveyModel extends SurveyElementCore
   private navigationVisibilityScope = new Scope();
   public showPreviewFromNavigation(): boolean {
     if (this.isShowingPreview || !this.isPreviewInNavigation) return false;
-    this.resetNavigationButton();
     const doShowPreview = (): void => {
       if (!this.isValidateOnComplete && this.doServerValidation(true, true)) return;
       this.showPreviewCore();
@@ -5005,7 +5007,6 @@ export class SurveyModel extends SurveyElementCore
   public performNext(): boolean {
     const q: any = this.currentSingleElement;
     if (!q) return this.nextPage();
-    this.resetNavigationButton();
     if (this.isSingleVisibleInput) {
       if (!q.validateSingleInput()) return false;
       if (q.nextSingleInput()) {
@@ -5397,7 +5398,6 @@ export class SurveyModel extends SurveyElementCore
    */
   public prevPage(): boolean {
     if (this.isFirstPage || this.state === "starting") return false;
-    this.resetNavigationButton();
     const curElement = this.currentSingleElement;
     if (this.doSkipOnPrevPage(curElement)) return true;
     if (curElement) return this.prevPageSingleElement(curElement);
@@ -5461,13 +5461,27 @@ export class SurveyModel extends SurveyElementCore
   public completeLastPage(): boolean {
     return this.tryComplete();
   }
-  private isNavigationButtonPressed: boolean = false;
+  // What the respondent sees when they press a navigation button. A blur between the mousedown and the click
+  // commits the focused question's value: it can show an element on the page or move on by auto-advance.
+  // The click acts on what was seen at the mousedown, so it is dropped when that changed.
+  // During the press a value change is not validated, so errors do not move the button from under the pointer.
+  private navigationPress: { page: PageModel, element: any, input: any, isElementShown: boolean } | undefined;
   public navigationMouseDown(): boolean {
-    this.isNavigationButtonPressed = true;
+    const el: any = this.currentSingleElement;
+    this.navigationPress = { page: this.activePage, element: el, input: el?.singleInputQuestion, isElementShown: false };
     return true;
   }
-  private resetNavigationButton() {
-    this.isNavigationButtonPressed = false;
+  private canNavigateOnClick(): boolean {
+    const press = this.navigationPress;
+    this.navigationPress = undefined;
+    if (!press) return true;
+    const el: any = this.currentSingleElement;
+    return !press.isElementShown && press.page === this.activePage && press.element === el && press.input === el?.singleInputQuestion;
+  }
+  private onElementShownOnNavigationPress(page: IPage): void {
+    if (!!this.navigationPress && !!page && page === this.navigationPress.page) {
+      this.navigationPress.isElementShown = true;
+    }
   }
   public nextPageUIClick(): boolean {
     return this.performNext();
@@ -5480,7 +5494,6 @@ export class SurveyModel extends SurveyElementCore
    * @see state
    */
   public showPreview(): boolean {
-    this.resetNavigationButton();
     if (this.validateOnNavigate(true, true) === false) return false;
     return this.isShowingPreview;
   }
@@ -5512,7 +5525,6 @@ export class SurveyModel extends SurveyElementCore
   }
   protected doCurrentPageComplete(doComplete: boolean): boolean {
     if (this.isValidatingOnServer) return false;
-    this.resetNavigationButton();
     return this.validateOnNavigate(doComplete) === true;
   }
   private doCurrentPageCompleteCore(doComplete: boolean): boolean {
@@ -5845,7 +5857,6 @@ export class SurveyModel extends SurveyElementCore
     if (this.isSingleVisibleInput) {
       const addItem = (): void => {
         this.currentSingleQuestion.singleInputAddItem(true);
-        this.resetNavigationButton();
       };
       this.addNavigationItem({ id: actionAddId, visible: false, action: (): void => addItem() });
     } else {
@@ -7476,7 +7487,7 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   private validateQuestionOnValueChanged(question: Question) {
-    if (this.isNavigationButtonPressed) return;
+    if (!!this.navigationPress) return;
     if (
       this.isValidateOnValueChanged ||
       question.getAllErrors().length > 0
@@ -8834,6 +8845,9 @@ export class SurveyModel extends SurveyElementCore
   }
   questionVisibilityChanged(question: Question, newValue: boolean, resetIndexes: boolean): void {
     this.visibilityChangeCount++;
+    if (newValue && question.isParentVisible) {
+      this.onElementShownOnNavigationPress(question.page);
+    }
     if (!newValue) {
       this.notifyElementHiddenOnComplete();
     }
@@ -8877,6 +8891,9 @@ export class SurveyModel extends SurveyElementCore
   }
   panelVisibilityChanged(panel: PanelModel, newValue: boolean) {
     this.visibilityChangeCount++;
+    if (newValue) {
+      this.onElementShownOnNavigationPress(panel.page);
+    }
     if (!newValue) {
       this.notifyElementHiddenOnComplete();
     }

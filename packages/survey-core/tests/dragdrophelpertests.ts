@@ -952,4 +952,24 @@ describe("DragDropHelper Tests", () => {
     expect(question1.value, "Dragged row is gone from first matrix").toEqual([{ "Col1": "item1" }, { "Col1": "item3" }]);
     expect(question2.value, "Dragged row is now in second matrix").toEqual([{ "Col1": "item2" }]);
   });
+
+  test("DragDropChoices: the dragged copy of a choice is as wide as the choice row", () => {
+    const survey = new SurveyModel({ elements: [{ type: "checkbox", name: "q", choices: ["item1", "item2"] }] });
+    const question = <QuestionSelectBase>survey.getQuestionByName("q");
+    const ddHelper: any = new DragDropChoices(survey);
+    ddHelper.parentElement = question;
+    ddHelper.draggedElement = question.choices[0];
+
+    const row = document.createElement("div");
+    row.setAttribute("data-sv-drop-target-item-value", "item1");
+    row.innerHTML = "<span class='svc-item-value-controls__drag-icon'></span><button class='svc-item-value-controls__remove'></button><span class='text'>item1</span>";
+    Object.defineProperty(row, "offsetWidth", { value: 545 });
+    document.body.appendChild(row);
+    const handle = <HTMLElement>row.querySelector(".svc-item-value-controls__drag-icon");
+
+    const shortcut: HTMLElement = ddHelper.createDraggedElementShortcut("", handle, <any>{ clientX: 0, clientY: 0 });
+    expect(shortcut.style.width).toBe("545px");
+    expect(shortcut.style.maxWidth).toBe("none");
+    row.remove();
+  });
 });

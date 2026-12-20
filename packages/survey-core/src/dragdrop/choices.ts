@@ -46,6 +46,12 @@ export class DragDropChoices extends DragDropCore<QuestionSelectBase> {
     this.draggedElement.isDragDropMoveUp = false;
 
     draggedElementShortcut.appendChild(clone);
+    // The dragged copy is as wide as the choice row, so it keeps the row's size instead of shrinking to its content
+    const itemNode = <HTMLElement>draggedElementNode.closest("[data-sv-drop-target-item-value]");
+    if (itemNode.offsetWidth > 0) {
+      draggedElementShortcut.style.width = itemNode.offsetWidth + "px";
+      draggedElementShortcut.style.maxWidth = "none";
+    }
 
     const rect = draggedElementNode.getBoundingClientRect();
     draggedElementShortcut.shortcutXOffset = event.clientX - rect.x;

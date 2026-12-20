@@ -33,6 +33,7 @@ export class SurveyTimer {
   private listenerCounter = 0;
   private timerId = -1;
   private prevTimeInMs: number;
+  private isFiring: boolean;
   public onTimerTick: EventBase<SurveyTimer, SurveyTimerEvent> = new EventBase<SurveyTimer, SurveyTimerEvent>();
   public onTimer: EventBase<SurveyTimer, SurveyTimerEvent> = this.onTimerTick;
   public start(func: (timer: SurveyTimer, options: SurveyTimerEvent) => void = null): void {
@@ -57,6 +58,19 @@ export class SurveyTimer {
       this.timerId = -1;
     }
   }
+  // Starts a new 1-second interval from now, so the next tick comes one second later,
+  // and returns the milliseconds that passed since the previous tick.
+  public restart(): number {
+    if (this.timerId < 0 || this.isFiring) return 0;
+    const now = surveyTimerFunctions.now();
+    const res = Math.max(0, now - this.prevTimeInMs);
+    this.prevTimeInMs = now;
+    surveyTimerFunctions.clearTimeout(this.timerId);
+    this.timerId = surveyTimerFunctions.setTimeout(() => {
+      this.doTimer();
+    });
+    return res;
+  }
   public doTimer(): void {
     if (this.onTimerTick.isEmpty || this.listenerCounter == 0) {
       this.timerId = -1;
@@ -69,7 +83,12 @@ export class SurveyTimer {
       seconds = 1;
     }
     const prevItem = this.timerId;
-    this.onTimerTick.fire(this, { seconds: seconds });
+    this.isFiring = true;
+    try {
+      this.onTimerTick.fire(this, { seconds: seconds });
+    } finally {
+      this.isFiring = false;
+    }
     //We have to check that we have the same timerId
     //It could be changed during events execution and it will lead to double timer events
     if (prevItem !== this.timerId) return;

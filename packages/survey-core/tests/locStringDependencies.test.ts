@@ -800,3 +800,54 @@ describe("The text refresh of matrix cells after a value change", () => {
     expect(error.locText.renderedHtml).toBe("Needed for A");
   });
 });
+
+describe("A {question-Comment} placeholder (#12581)", () => {
+  const json = { elements: [
+    { type: "radiogroup", name: "q1", choices: ["a", "b"], showCommentArea: true },
+    { type: "dropdown", name: "q2", choices: ["a", "b"], showOtherItem: true },
+    { type: "text", name: "t1" },
+    { type: "html", name: "h", html: "C1: [{q1-Comment}] C2: [{q2-Comment}] T: [{t1}]" },
+    { type: "text", name: "q3", title: "Title [{q1-Comment}]" }
+  ] };
+  test("an empty comment renders as an empty value", () => {
+    const survey = new SurveyModel(json);
+    expect(survey.getQuestionByName("h").locHtml.renderedHtml).toBe("C1: [] C2: [] T: []");
+    expect(survey.getQuestionByName("q3").locTitle.renderedHtml).toBe("Title []");
+  });
+  test("a comment change refreshes the texts that use it", () => {
+    const survey = new SurveyModel(json);
+    const locHtml = survey.getQuestionByName("h").locHtml;
+    const locTitle = survey.getQuestionByName("q3").locTitle;
+    const htmlCounter = countRefreshes(locHtml);
+    const titleCounter = countRefreshes(locTitle);
+    survey.getQuestionByName("q1").comment = "typed";
+    expect(htmlCounter.count, "html is refreshed on the q1 comment").toBe(1);
+    expect(titleCounter.count, "title is refreshed on the q1 comment").toBe(1);
+    expect(locHtml.renderedHtml).toBe("C1: [typed] C2: [] T: []");
+    expect(locTitle.renderedHtml).toBe("Title [typed]");
+    const q2 = survey.getQuestionByName("q2");
+    q2.value = "other";
+    q2.comment = "other text";
+    expect(locHtml.renderedHtml).toBe("C1: [typed] C2: [other text] T: []");
+    expect(titleCounter.count, "title does not use the q2 comment").toBe(1);
+    survey.setComment("q1", "");
+    expect(titleCounter.count, "title is refreshed on clearing the q1 comment").toBe(2);
+    expect(locHtml.renderedHtml).toBe("C1: [] C2: [other text] T: []");
+    expect(locTitle.renderedHtml).toBe("Title []");
+  });
+  test("a comment typed with textUpdateMode onTyping refreshes the texts that use it", () => {
+    const survey = new SurveyModel({ ...json, textUpdateMode: "onTyping" });
+    const locHtml = survey.getQuestionByName("h").locHtml;
+    const counter = countRefreshes(locHtml);
+    survey.getQuestionByName("q1").comment = "typed";
+    expect(counter.count).toBe(1);
+    expect(locHtml.renderedHtml).toBe("C1: [typed] C2: [] T: []");
+  });
+  test("a name with the comment suffix and no question with a comment stays as written", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "text", name: "t1" },
+      { type: "html", name: "h", html: "[{t1-Comment}] [{nope-Comment}]" }
+    ] });
+    expect(survey.getQuestionByName("h").locHtml.renderedHtml).toBe("[{t1-Comment}] [{nope-Comment}]");
+  });
+});

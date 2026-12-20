@@ -84,7 +84,7 @@ interface IUniquenessEntry {
    QuestionRecordsModel.beginValueAssignment). created: the created indexes, undefined without a
    view, null when they could not be read - inside a write of the list, whose views are its own until
    it ends. oldRecords: kept by an assignment owed to the end of an open write only (see
-   runOwnRecordsChange); the pair hands them over itself. */
+   runOwnRecordsChange); the pair hands them over itself. isCleared: owed only, the last of them cleared the value. */
 interface IDataSourceValueAssignment {
   created: Array<number>;
   oldRecords?: any;
@@ -94,6 +94,7 @@ interface IDataSourceValueAssignment {
      record was inserted, removed or moved. An owed assignment is in place only while every assignment
      it stands for is. */
   isUpdatedInPlace?: boolean;
+  isCleared?: boolean;
 }
 // A write of one record field through an item, as the item prepared it (QuestionRecordItem.prepareRecordWrite).
 export interface IRecordItemWrite {
@@ -421,7 +422,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   /* The assignments of the value from outside (setQuestionValueCore). One made inside the expression-field
      walk's own write - a handler of survey.onValueChanging that changed the records the walk wrote - stores
      records the walk did not compute. */
-  private outsideValueAssignmentCount: number = 0;
+  protected outsideValueAssignmentCount: number = 0;
   private onDataListChanged(change: IDataSourceRecordListChange): void {
     this.dataListChangeCount++;
     if (change.type !== "recordChanged") {
@@ -861,13 +862,19 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     if (isRecordListChange(event)) {
       if (event.kind === "move") {
         this.followRecordMove(toKnownRemap(event.remap));
-      } else {
+      } else if (!this.isAppendedRecord(event)) {
         this.remapBuiltItems(toKnownRemap(event.remap));
       }
     } else if (event.kind === "reload" || event.kind === "assignment" || event.kind === "redefined") {
       if (event.kind !== "redefined" && !this.isPagedByList) return;
       if (this.isKeepingRecordIndexes())this.remapKeptRecordIndexes(toKnownRemap(event.getRemap()));
     }
+  }
+  /* A record appended at the end renumbers no stored record. An object built for that position before its record was
+     stored (a panel a question of which pads the records, ensureItemRecord) keeps its index: the record is its own. */
+  private isAppendedRecord(event: RecordIndexEvent): boolean {
+    const last = this.storedRecordCount - 1;
+    return event.kind === "insert" && last >= 0 && (last === 0 || event.remap(last - 1) === last - 1);
   }
   // Read before the page validation follows the event: the edited set may be empty afterwards.
   private isKeepingRecordIndexes(): boolean {
@@ -2597,6 +2604,46 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const record = index > -1 ? this.getListRecordAt(index, padded) : undefined;
     return record !== undefined && record !== padded;
   }
+  // An object is built for its record, stored or created; an enclosing build for stored records keeps it.
+  protected buildForRecord<T>(recordIndex: number, build: () => T): T {
+    return this.runBuildForRecords(this.isRecordStoredAt(recordIndex) || this.isBuildingChildrenForStoredRecords(), build);
+  }
+  /* Built objects write in one write what they computed and their records lack (getUnstoredFields); an object with
+     nothing stored writes its created record. isPadded: the padded records go with it. A remote window takes them one by one. */
+  public writeBuiltRows(rows: Array<QuestionRecordItem>, isPadded?: boolean): void {
+    const changes: Array<{ index: number, record: any }> = [];
+    let newValue: any = isPadded ? this.createBuiltValue() : undefined;
+    rows.forEach((row: QuestionRecordItem): void => {
+      const index = this.getBuiltRecordIndex(row);
+      if (index < 0 || !this.isBuiltItemWritten(row)) return;
+      const isStored = this.isRecordStoredAt(index);
+      const stored = this.getListRecordAt(index);
+      const record = Helpers.isValueObject(stored, true) ? stored : isStored ? {} : this.composeNewRecord(this.getDefaultRecordValue(), undefined, index);
+      const fields = row.getUnstoredFields(record);
+      if (isStored && !fields) return;
+      changes.push({ index: index, record: Object.assign({}, record, fields) });
+      newValue = this.setBuiltRecord(newValue || this.createBuiltValue(), row, index, changes[changes.length - 1].record);
+    });
+    if (!isPadded && (!newValue || this.isTwoValueEquals(this.createBuiltValue(true), newValue))) return;
+    this.runComputedWrites((): void => this.runShowingRecords((): void => {
+      if (this.isRemoteData) return this.writeRecordChanges(changes);
+      this.storeBuiltValue(newValue);
+    }));
+  }
+  /* The value writeBuiltRows starts from, and the records set into it: copies of the stored records. A record the
+     store keeps is then unchanged by content and not pushed back into its object (updateItemsFromRecords), which
+     keeps what its questions hold besides the value: the answers a checkbox remembers for its hidden choices. */
+  protected createBuiltValue(nullOnEmpty?: boolean): any {
+    const records = this.getStoredRecords();
+    return Array.isArray(records) ? copyPlainRecords(records) : [];
+  }
+  protected setBuiltRecord(value: any, item: QuestionRecordItem, index: number, record: any): any {
+    for (let i = value.length; i < index; i++) value.push({});
+    value[index] = record;
+    return value;
+  }
+  protected isBuiltItemWritten(item: QuestionRecordItem): boolean { return true; }
+  protected storeBuiltValue(value: any): void { this.writeRecords((): void => this.setOwnRecordsValue(value)); }
   /* A new record at index: copyFrom over defaultRecord, then the static defaults of the record's template for the keys
      they don't give (getRecordTemplateQuestions; on a shared key the first question). Everything is unbound: the record
      shares no object with the defaults or with the record it copies. */
@@ -3874,6 +3921,15 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       if (!this.dataWriteScope.isActive)this.writeOwedValueToData();
     }
   }
+  /* A build whose objects write (a nested container's rows) and its store reach the survey as one write: the store's,
+     or, when it writes nothing, the one owed after it. Inside an enclosing one write, that one writes. */
+  protected runBuildInOneDataWrite(build: () => void, store: () => void): boolean {
+    if (this.dataWriteScope.isActive) { build(); return this.runBuildStore(store); }
+    try {
+      this.dataWriteScope.run(build);
+      return this.runBuildStore((): void => { store(); this.writeOwedValueToData(); });
+    } finally { this.writeOwedValueToData(); }
+  }
   /* The first render of an object outside a build - a tab or a carousel panel selected, a row's detail panel
      shown - writes what its nested containers compute (their defaults, rows and panels) one by one: the survey
      gets them as one write, one conditions pass, also when the render throws. They are defaults, as the
@@ -4051,12 +4107,13 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     if (!!this.owedAssignment) {
       this.owedAssignment.isTouchedSetDropped = this.owedAssignment.isTouchedSetDropped || isTouchedSetDropped;
       this.owedAssignment.isUpdatedInPlace = this.owedAssignment.isUpdatedInPlace && isUpdatedInPlace;
+      this.owedAssignment.isCleared = this.clearingValueScope.isActive;
       return;
     }
     const list = this._dataList;
     const canReadView = !!list && !list.isWriting;
     this.owedAssignment = { created: !canReadView ? null : list.hasView ? list.getCreatedIndexes() : undefined, oldRecords: oldRecords,
-      isTouchedSetDropped: isTouchedSetDropped, isUpdatedInPlace: isUpdatedInPlace };
+      isTouchedSetDropped: isTouchedSetDropped, isUpdatedInPlace: isUpdatedInPlace, isCleared: this.clearingValueScope.isActive };
   }
   // The outermost write of the list has ended (IDataSourceRecordListOwner.onWriteEnded).
   private onListWriteEnded(): void {
@@ -4184,7 +4241,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       if (!!this._dataList) {
         this.decideViewAgain(owed.created, owed.oldRecords, owed.isTouchedSetDropped, true, owed.isUpdatedInPlace);
       }
-    });
+    }, owed.isCleared);
     // The survey ran the conditions while the objects showed the records before: they run on the ones they show now.
     if (!this.isDisposed && !!this.data)this.runItemsCondition(this.getDataFilteredProperties());
   }
@@ -4192,10 +4249,10 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      count follows the stored value, the view is decided again (decideView), and every object is
      refreshed from its record - the records it showed before are unknown, so the changed-record
      shortcut cannot be used. */
-  protected followOutsideAssignment(decideView: () => void): void {
+  protected followOutsideAssignment(decideView: () => void, isCleared?: boolean): void {
     this.onRecordsValueStored();
     decideView();
-    this.onRecordsValueAssigned(undefined);
+    this.onRecordsValueAssigned(undefined, isCleared);
   }
   /* An assignment from outside the objects - the survey, a trigger, a bound question - pushes the
      records into the objects that exist, and only into those whose record changed: a question bound
@@ -4219,7 +4276,6 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
        is refreshed. Otherwise an object without a record is padding. */
     const isRefreshedWithoutRecord = this.isRecordMembershipFixed();
     this.forEachItem((item: QuestionRecordItem, position: number): void => {
-      if (this.isItemHoldingAssignedRecord(item)) return;
       const recordIndex = !!list ? list.materializedIndexToIndex(position) : position;
       const newRecord = this.getAssignedRecord(newRecords, recordIndex);
       if (isEveryChanged || newRecord === undefined && isRefreshedWithoutRecord ||
@@ -4227,10 +4283,6 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         item.updateFromRecord(newRecord);
       }
     });
-  }
-  // The object wrote the assigned record itself and shows it: the assignment is not pushed into it.
-  protected isItemHoldingAssignedRecord(item: QuestionRecordItem): boolean {
-    return false;
   }
   private static isRecordChanged(oldRecord: any, newRecord: any): boolean {
     if (oldRecord === newRecord && oldRecord !== undefined) return true;
@@ -5197,7 +5249,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      value first, as the survey's do. The item prepares the write and may refuse it; a field that would
      not change stops the write before the owner, the triggers and the notification. */
   private writeRecordValue(name: string, newValue: any, isComment: boolean): void {
-    if (this.isSettingValue) return;
+    if (this.isSettingValue || this.isFieldWriteHeld(name)) return;
     if (!isComment) {
       this.updateSharedQuestionsValue(name, newValue);
     }
@@ -5225,6 +5277,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
   // After a write that reached the owner.
   protected onRecordWritten(name: string, isComment: boolean): void { }
+  protected isFieldWriteHeld(name: string): boolean { return false; }
   /* The owner's value was assigned from outside the item: the record is pushed into the questions,
      which do not write it back. */
   public updateFromRecord(record: any): void {
@@ -5272,6 +5325,19 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   public isAsyncConditionRunning(): boolean {
     return false;
   }
+  // What the questions hold and the record lacks: values they computed, or were given, while they were built.
+  public getUnstoredFields(record: any): any {
+    let res: any;
+    const take = (key: string, val: any): void => { if (this.isFieldUnstored(record, key, val)) (res = res || {})[key] = val; };
+    this.questions.forEach((question: Question): void => {
+      const valueName = question.getValueName();
+      const comment = question.getPropertyValue("comment");
+      if (!Helpers.isValueEmpty(question.value)) take(valueName, Helpers.getUnbindValue(question.value));
+      if (!!comment) take(Helpers.getCommentKey(valueName), comment);
+    });
+    return res;
+  }
+  protected isFieldUnstored(record: any, key: string, val: any): boolean { return !(key in record); }
   // A copy: a question may change what it takes (a checkbox's other value), and the record stays as stored.
   protected getRecordFieldValue(record: any, name: string): any {
     return !!record ? Helpers.getUnbindValue(record[name]) : undefined;

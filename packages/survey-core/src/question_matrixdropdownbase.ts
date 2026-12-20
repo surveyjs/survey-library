@@ -405,17 +405,6 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     });
     return res;
   }
-  // What the questions hold and the record lacks: values they computed, or were given, while they were built.
-  public getUnstoredFields(record: any): any {
-    let res: any;
-    this.questions.forEach(question => {
-      const valueName = question.getValueName();
-      const comment = question.getPropertyValue("comment");
-      if (!question.isEmpty() && !(valueName in record)) (res = res || {})[valueName] = question.value;
-      if (!!comment && !(Helpers.getCommentKey(valueName) in record)) (res = res || {})[Helpers.getCommentKey(valueName)] = comment;
-    });
-    return res;
-  }
   // The row's value with a field a write is about to store; a record that is not an object is replaced by the write.
   public getValueWithField(fieldName: string, val: any): any {
     const res = Helpers.isValueObject(this.value, true) ? this.value : {};
@@ -2250,9 +2239,21 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return row.visibleIndex;
   }
   private generateVisibleRows(): void {
+    const assignments = this.outsideValueAssignmentCount;
     this.generatingRowsScope.run((): void => {
       this.generatedVisibleRows = this.generateRows();
     });
+    // A handler assigned the value while the rows were built: they take the stored records, or are built for new ones.
+    if (this.outsideValueAssignmentCount !== assignments) {
+      const rows = this.generatedVisibleRows;
+      const indexes = this.getRecordIndexesForRows();
+      if (indexes.length === rows.length && rows.every((row: MatrixDropdownRowModelBase, i: number): boolean => this.getBuiltRecordIndex(row) === indexes[i])) {
+        rows.forEach((row: MatrixDropdownRowModelBase, i: number): void => row.updateFromRecord(this.getListRecordAt(indexes[i])));
+      } else {
+        this.generatingRowsScope.run((): void => { this.generatedVisibleRows = this.generateRows(); });
+        rows.forEach((row: MatrixDropdownRowModelBase): void => row.dispose());
+      }
+    }
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {
       const row = this.generatedVisibleRows[i];
       this.setRowVisibleIndex(row, i);
@@ -2276,28 +2277,15 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     rows.forEach(row => { if (row.isVisible) res.push(row); });
     return res.length === rows.length ? rows : res;
   }
-  /* Built rows write in one write what their objects computed and their records lack (getUnstoredFields); a row
-     with nothing stored writes its created record. isPadded: the padded records go with it. A remote window takes the
-     records one by one, so that what it shows waits for the record's next update. */
-  writeBuiltRows(rows: Array<MatrixDropdownRowModelBase>, isPadded?: boolean): void {
-    const changes: Array<{ index: number, record: any }> = [];
-    let newValue: any = isPadded ? this.createNewValue() : undefined;
-    rows.forEach((row: MatrixDropdownRowModelBase): void => {
-      const index = this.getBuiltRecordIndex(row);
-      if (!!row.editingObj || index < 0) return;
-      const isStored = this.isRecordStoredAt(index);
-      const stored = this.getListRecordAt(index);
-      const record = Helpers.isValueObject(stored, true) ? stored : isStored ? {} : this.composeNewRecord(undefined, undefined, index);
-      const fields = row.getUnstoredFields(record);
-      if (isStored && !fields) return;
-      changes.push({ index: index, record: Object.assign({}, record, fields) });
-      newValue = this.getNewValueOnRowChanged(row, "", changes[changes.length - 1].record, false, newValue || this.createNewValue()).value;
-    });
-    if (!isPadded && (!newValue || this.isTwoValueEquals(this.createNewValue(true), newValue))) return;
-    this.runComputedWrites((): void => this.runShowingRecords((): void => {
-      if (this.isRemoteData) return this.writeRecordChanges(changes);
-      this.writeRecords((): void => this.setOwnRecordsValue(newValue));
-    }));
+  // writeBuiltRows: the matrix's value shape.
+  protected createBuiltValue(nullOnEmpty?: boolean): any {
+    return this.createNewValue(nullOnEmpty);
+  }
+  protected setBuiltRecord(value: any, item: QuestionRecordItem, index: number, record: any): any {
+    return this.getNewValueOnRowChanged(<MatrixDropdownRowModelBase>item, "", record, false, value).value;
+  }
+  protected isBuiltItemWritten(item: QuestionRecordItem): boolean {
+    return !(<MatrixDropdownRowModelBase>item).editingObj;
   }
   public get totalValue(): any {
     if (!this.hasTotal || !this.visibleTotalRow) return {};
@@ -2386,7 +2374,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
      values through it, as released - only getItemRecord does. */
   private buildingRowRecordScope = new ValueScope<number>();
   private buildRowForRecord<T extends MatrixDropdownRowModelBase>(recordIndex: number, createRow: () => T): T {
-    return this.buildingRowRecordScope.run(recordIndex, (): T => this.runBuildForRecords(this.isRecordStoredAt(recordIndex), createRow));
+    return this.buildingRowRecordScope.run(recordIndex, (): T => this.buildForRecord(recordIndex, createRow));
   }
   // While onMatrixRowRemoved runs, the removed row reads the record it held.
   protected removedRowScope = new ValueScope<IRecordRemoval>();

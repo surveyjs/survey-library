@@ -91,27 +91,12 @@ describe("a panel that is being built runs its conditions once, over its values"
       });
     });
     test("its writes address the record it holds", () => {
-      // The writes of the field copy: a record write that changes it.
-      const copies: Array<{ index: number, value: any }> = [];
-      const origin = DataSourceRecordList.prototype.setRecord;
-      DataSourceRecordList.prototype.setRecord = function (index: number, record: any, force?: boolean): boolean {
-        const old = this.getRecord(index);
-        if (!!record && record.copy !== (!!old ? old.copy : undefined)) {
-          copies.push({ index, value: record.copy });
-        }
-        return origin.call(this, index, record, force);
-      };
-      try {
-        const question = createLookupPanel();
-        expect(question.panels.length, "#1").toBe(5);
-        expect(question.nextPage(), "#2").toBe(true);
-      } finally {
-        DataSourceRecordList.prototype.setRecord = origin;
-      }
-      expect(copies.length, "#3: the defaults of both pages were written").toBe(10);
-      copies.forEach(call => {
-        expect(call.index, "#4: the default copied from record " + call.value + " is written to it").toBe(call.value);
-      });
+      const question = createLookupPanel();
+      expect(question.panels.length, "#1").toBe(5);
+      expect(question.nextPage(), "#2").toBe(true);
+      // The default copies the record's own id: each page's build stores it into the record its panel holds.
+      expect(question.value.map((record: any) => record.copy), "#3: the defaults of both pages, each in its own record")
+        .toEqual(records(20, i => i < 10 ? i : undefined));
     });
   });
   test("a new record added by addPanel() still gets its default value and its computed expression", () => {
@@ -1415,7 +1400,8 @@ describe("a record write of a paged question copies no old records, a handler th
   test("a page move copies no records for onDynamicPanelValueChanged: the outer record holds the old ones", () => {
     const withoutHandler = createNested();
     const first = countWholeArrayCopies(withoutHandler.question, () => withoutHandler.question.goToPage(5));
-    expect(first.writes >= 20, "#1: the expressions of the page are written: " + first.writes).toBe(true);
+    expect(first.writes, "#1: the page's build stores the expressions of its panels in one write, which the outer record takes in one").toBe(2);
+    expect(withoutHandler.question.value[50].e1, "#2").toBe(51);
 
     const withHandler = createNested();
     const received: Array<any> = [];

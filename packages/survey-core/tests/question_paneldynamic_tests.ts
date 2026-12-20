@@ -11354,8 +11354,8 @@ describe("value assigned by a handler during an add or remove", () => {
     const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "p", panelCount: 0,
       templateElements: [{ type: "text", name: "a", defaultValueExpression: "1" }] }] });
     const question = <QuestionPanelDynamicModel>survey.getQuestionByName("p");
-    runOnce(survey.onDynamicPanelItemValueChanged, () => { question.value = [{ a: 5 }, { a: 6 }]; });
     question.panels;
+    runOnce(survey.onQuestionCreated, () => { question.value = [{ a: 5 }, { a: 6 }]; });
     question.addPanel();
     expect(question.value, "#1: the handler's assignment is the newer intent").toEqual([{ a: 5 }, { a: 6 }]);
     expect(question.panelCount, "#2").toBe(2);
@@ -11690,7 +11690,8 @@ describe("a question of a removed panel", () => {
 });
 
 describe("the value-change events of a dynamic panel's add and remove", () => {
-  test("addPanel announces an expression question of the new panel once, with the panel's index", () => {
+  // A new panel writes nothing while it is built: its record is stored with what it computed, and no record event fires, as for a matrix's new row.
+  test("addPanel announces no expression question of the new panel; the record holds it", () => {
     const survey = new SurveyModel({
       elements: [{ type: "paneldynamic", name: "p", panelCount: 1,
         templateElements: [{ type: "text", name: "a" }, { type: "expression", name: "e", expression: "{panelIndex}" }] }]
@@ -11699,7 +11700,8 @@ describe("the value-change events of a dynamic panel's add and remove", () => {
     const log = new Array<any>();
     survey.onDynamicPanelValueChanged.add((_, options) => { log.push([options.name, options.panelIndex, options.value]); });
     panel.addPanel();
-    expect(log, "#1").toEqual([["e", 1, 1]]);
+    expect(log, "#1").toEqual([]);
+    expect(panel.value[1], "#2").toEqual({ e: 1 });
   });
   test("addPanel in tab mode raises no value-changing event that changes nothing", () => {
     const survey = new SurveyModel({
@@ -11769,6 +11771,7 @@ describe("rows and panels follow a value an onValueChanging handler rewrites", (
   });
 });
 
+// A new panel writes nothing while it is built: its default is stored with its record, and no record event fires, as for a matrix's new row.
 describe("the value a new panel's default announces", () => {
   const templateElements = [{ type: "text", name: "q1" }, { type: "text", name: "q2", defaultValueExpression: "{panelIndex}+10" }];
   function createSurvey(json: any, data: Array<any>): { survey: SurveyModel, panel: QuestionPanelDynamicModel, log: Array<any> } {
@@ -11780,10 +11783,10 @@ describe("the value a new panel's default announces", () => {
     survey.onDynamicPanelValueChanged.add((_, options) => { log.push([options.name, options.panelIndex, options.value]); });
     return { survey: survey, panel: panel, log: log };
   }
-  test("addPanel announces a defaultValueExpression value once, with the new panel's index", () => {
+  test("addPanel announces no defaultValueExpression value; the record holds it", () => {
     const { panel, log } = createSurvey({}, [{ q1: "a" }, { q1: "b" }, { q1: "c" }]);
     panel.addPanel();
-    expect(log, "#1").toEqual([["q2", 3, 13]]);
+    expect(log, "#1").toEqual([]);
     expect(panel.value[3], "#2").toEqual({ q2: 13 });
   });
   test("a record that survey.data appends announces its default with its index", () => {
@@ -11793,13 +11796,14 @@ describe("the value a new panel's default announces", () => {
     expect(log.length > 0, "#2").toBe(true);
     expect(survey.data, "#3").toEqual({ p: [{ q1: "a", q2: 10 }, { q1: "b", q2: 11 }] });
   });
-  test("a paged addPanel announces the default with the new panel's index", () => {
+  test("a paged addPanel announces no default; the records hold them", () => {
     const { panel, log } = createSurvey({ pageSize: 2 }, [{ q1: "a" }, { q1: "b" }, { q1: "c" }]);
     panel.addPanel();
     // The page moves to the new panel: the panel of record 2 is built there and takes its default too.
-    expect(log.filter(entry => entry[0] === "q2"), "#1").toEqual([["q2", 2, 12], ["q2", 3, 13]]);
+    expect(log.filter(entry => entry[0] === "q2"), "#1").toEqual([]);
+    expect(panel.value.slice(2), "#2").toEqual([{ q1: "c", q2: 12 }, { q2: 13 }]);
   });
-  test("addPanel announces a static defaultValue with the new panel's index", () => {
+  test("addPanel announces no static defaultValue; the record holds it", () => {
     const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "p",
       templateElements: [{ type: "text", name: "q1" }, { type: "text", name: "q2", defaultValue: 5 }] }] });
     survey.data = { p: [{ q1: "a" }, { q1: "b" }, { q1: "c" }] };
@@ -11808,13 +11812,14 @@ describe("the value a new panel's default announces", () => {
     const log = new Array<any>();
     survey.onDynamicPanelValueChanged.add((_, options) => { log.push([options.name, options.panelIndex, options.value]); });
     panel.addPanel();
-    expect(log, "#1").toEqual([["q2", 3, 5]]);
+    expect(log, "#1").toEqual([]);
+    expect(panel.value[3], "#2").toEqual({ q2: 5 });
   });
-  test("addPanel(1) announces the default with the index the new panel ends up at", () => {
+  test("addPanel(1) announces no default; the record at the position it ends up at holds it", () => {
     const { panel, log } = createSurvey({}, [{ q1: "a" }, { q1: "b" }]);
     panel.addPanel(1);
     // The expression runs while the panel is created at the end, and its value is kept, as released.
-    expect(log, "#1").toEqual([["q2", 1, 12]]);
+    expect(log, "#1").toEqual([]);
     expect(panel.value, "#2").toEqual([{ q1: "a", q2: 10 }, { q2: 12 }, { q1: "b", q2: 11 }]);
   });
   test("a template question's own edit writes no record and raises no event", () => {
@@ -12046,9 +12051,6 @@ describe("Dynamic panel: the template JSON of a batch of new panels", () => {
     { eventName: "onMatrixCellCreating", props: {}, expected: [1, 1, 1, 9, 9] },
     { eventName: "onMatrixCellCreated", props: {}, expected: [1, 1, 1, 9, 9] },
     { eventName: "onExpressionRunning", props: {}, expected: [1, 1, 1, 9, 9] },
-    { eventName: "onDynamicPanelValueChanging", props: {}, expected: [1, 1, 9, 9, 9] },
-    { eventName: "onDynamicPanelValueChanged", props: {}, expected: [1, 1, 9, 9, 9] },
-    { eventName: "onDynamicPanelItemValueChanged", props: {}, expected: [1, 1, 9, 9, 9] },
     { eventName: "onUpdateQuestionCssClasses", props: {}, isNested: true, expected: [1, 1, 9, 9, 9] },
     { eventName: "onDynamicPanelAdded", props: {}, isNested: true, expected: [1, 1, 9, 9, 9] },
     { eventName: "onDynamicPanelCurrentIndexChanged", props: { displayMode: "carousel", panelCount: 0 }, at: 1, expected: [1, 9, 9, 9, 9] },

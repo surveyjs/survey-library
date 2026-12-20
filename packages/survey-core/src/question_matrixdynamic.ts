@@ -1117,6 +1117,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   private addRowCore(): MatrixDropdownRowModelBase {
     if (this.isRemoteData) return this.addRowCoreRemote();
     var prevRowCount = this.rowCount;
+    const assignments = this.outsideValueAssignmentCount;
     const countWalk = this.runCountChange((): void => this.runRecordAdd((): void => { this.setRecordCountCore(this.rowCount + 1); }));
     /* Under paging the added record's page is shown: it is where the respondent must see the row they
        added. A move from code - the add itself was validated - before the store, so that the page build
@@ -1127,10 +1128,12 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     // An empty new row is stored as an empty record too, as a new panel is (Bug#12147); a live-object value keeps its own.
     const isWalked = this.runBuildStore((): void => {
       if (!defaultValue && this.isEditingObjectValue) return;
-      // The row built for the record keeps what it computed: the store pushes the record into it.
-      const record = defaultValue || {};
+      // The row keeps what it computed (the store pushes the record into it); a record a handler assigned meanwhile stays.
       const index = this.getLastRowRecordIndex();
+      const isAssigned = this.outsideValueAssignmentCount !== assignments;
+      const record = isAssigned ? Object.assign({}, this.getListRecordAt(index)) : defaultValue || {};
       const row = <MatrixDropdownRowModelBase>this.getItemByRecordIndex(index);
+      if (isAssigned) row?.updateFromRecord(record);
       Object.assign(record, !!row ? row.getUnstoredFields(record) : undefined);
       // The page build may have stored it: a second write of the same record would run the survey again.
       if (!this.isRecordStoredAt(index) || !this.isTwoValueEquals(this.getListRecordAt(index), record))this.setLastRowRecord(record, true);
@@ -1750,11 +1753,11 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   /* The row count follows the assigned value as it does for any assignment from the survey
      (updateValueFromSurvey). The rows can be re-created inside a row add or remove, which locks out
      the reset of the rendered table (onStartRowAddingRemoving): its end resets the table instead. */
-  protected followOutsideAssignment(decideView: () => void): void {
+  protected followOutsideAssignment(decideView: () => void, isCleared?: boolean): void {
     const prev = this.setRowCountValueFromData;
     this.setRowCountValueFromData = true;
     try {
-      super.followOutsideAssignment(decideView);
+      super.followOutsideAssignment(decideView, isCleared);
     } finally {
       this.setRowCountValueFromData = prev;
     }

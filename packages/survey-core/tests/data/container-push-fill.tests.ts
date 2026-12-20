@@ -212,13 +212,13 @@ const recordRows: Array<IRecordRow> = [
       return kit;
     },
     data: same([full, full]), events: same(1), shown: same([shownNew, shownNew]) },
-  // The Dynamic Panel stores the built panel, then writes the default record over it.
+  // Both types store the new record with its default record and what the built object computed in one write.
   { name: "defaultRowValue / defaultPanelValue, add", kinds: dyn,
     run: k => {
       const kit = create(k, k === "pd" ? { panelCount: 0, defaultPanelValue: { a: "dr", s: "drs" } } : { defaultRowValue: { a: "dr", s: "drs" } });
       render(kit); items(kit); add(kit); return kit;
     },
-    data: same([{ a: "dr", s: "drs", e: "ed", d: "dd" }]), events: byKind(1, 2),
+    data: same([{ a: "dr", s: "drs", e: "ed", d: "dd" }]), events: same(1),
     shown: same([{ a: "dr", s: "drs", e: "ed", d: "dd" }]) },
   { name: "defaultRowValue / defaultPanelValue, the count", kinds: dyn,
     run: k => {
@@ -229,7 +229,7 @@ const recordRows: Array<IRecordRow> = [
     built: same([{ a: "dr", ...full }]), buildEvents: byKind(1, 0), shown: same([{ a: "dr", ...full }]) },
   { name: "copyDefaultValueFromLastEntry", kinds: dyn,
     run: k => { const kit = create(k, { copyDefaultValueFromLastEntry: true }, [{ a: "x", s: "other" }]); render(kit); items(kit); add(kit); return kit; },
-    data: same([{ a: "x", s: "other", e: "ed" }, { a: "x", s: "other", e: "ed", d: "dd" }]), events: byKind(1, 2),
+    data: same([{ a: "x", s: "other", e: "ed" }, { a: "x", s: "other", e: "ed", d: "dd" }]), events: same(1),
     shown: same([{ a: "x", s: "other", e: "ed" }, { a: "x", s: "other", e: "ed", d: "dd" }]) },
   { name: "the question's own defaultValue", kinds: all,
     run: k => { const kit = create(k, { defaultValue: k === "fixed" ? { r1: { a: "x" } } : [{ a: "x" }, { s: "y" }] }); render(kit); return kit; },

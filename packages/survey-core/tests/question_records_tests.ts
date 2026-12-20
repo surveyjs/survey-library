@@ -2235,7 +2235,8 @@ describe("Records questions: one survey write per operation", () => {
     });
     const nested = new SurveyModel(nestedJson);
     expect(countEvents(nested, () => { nested.data = copy(nestedData); }), "#2: a data load of the nested panels").toEqual({
-      "onDynamicPanelValueChanged:e": 6, "onDynamicPanelValueChanged:inner": 6, "onValueChanging:outer": 2, "onValueChanged:outer": 1
+      // The nested panels' builds write no record event.
+      "onDynamicPanelValueChanged:e": 1, "onDynamicPanelValueChanged:inner": 3, "onValueChanging:outer": 2, "onValueChanged:outer": 1
     });
     const matrix = new SurveyModel(rowsJson(["r0", "r1", "r2"]));
     matrix.getQuestionByName("m").visibleRows;

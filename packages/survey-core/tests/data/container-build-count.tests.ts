@@ -1480,14 +1480,13 @@ describe("records write-back", () => {
       { event: "onQuestionCreated", value: [r("1")], data: [r("1")] },
       { event: "onMatrixCellCreated", value: [r("1")], data: [r("1")] },
       { event: "onMatrixRowAdded", value: [r("1"), r("ad")], data: [r("1"), r("ad")] }],
-    // differs: a template question's onQuestionCreated reads the value the panels buffer while they are built, not
-    // survey.data; the matrix's handlers read the stored value. The first one is the template's own question.
+    // The handlers read the stored value, as the matrix's do. The first one is the template's own question.
     pd: [{ event: "onQuestionCreated", data: [{ a: "1" }] },
-      { event: "onQuestionCreated", value: [{ a: "1", e: "ed" }], data: [{ a: "1" }] },
+      { event: "onQuestionCreated", value: [{ a: "1" }], data: [{ a: "1" }] },
       { event: "onDynamicPanelAdded", value: [r("1")], data: [r("1")] },
       "build",
       "add",
-      { event: "onQuestionCreated", value: [r("1"), { a: "ad", e: "ed" }], data: [r("1")] },
+      { event: "onQuestionCreated", value: [r("1")], data: [r("1")] },
       { event: "onDynamicPanelAdded", value: [r("1"), r("ad")], data: [r("1"), r("ad")] }]
   };
   kinds.forEach(kind => {
@@ -1522,12 +1521,11 @@ describe("records write-back", () => {
       pd: { fired: true, data: [r("h1"), r("h2")] }
     },
     "onQuestionCreated, the first build": {
-      // differs: the row shows "1" while "h1" is stored, and the second record lacks e and x; the Dynamic Panel shows and stores what it was given.
-      md: { fired: true, data: [r("h1"), { a: "h2" }], shown: [r("1")] },
+      md: { fired: true, data: [r("h1"), r("h2")] },
       pd: { fired: true, data: [r("h1"), r("h2")] }
     },
     "onQuestionCreated, an add": {
-      md: { fired: true, data: [r("h1"), r("ad")] },
+      md: { fired: true, data: [r("h1"), r("h2")] },
       pd: { fired: true, data: [r("h1"), r("h2")] }
     },
     "onMatrixCellCreated, the first build": {
@@ -1535,7 +1533,7 @@ describe("records write-back", () => {
       pd: { fired: false, data: [r("1")] }
     },
     "onMatrixCellCreated, an add": {
-      md: { fired: true, data: [r("h1"), r("ad")] },
+      md: { fired: true, data: [r("h1"), r("h2")] },
       pd: { fired: false, data: [r("1"), r("ad")] }
     },
     "onMatrixRowAdded, the first build": {
@@ -1603,5 +1601,175 @@ describe("records emptiness", () => {
       expect(kit.q.hasErrors(false), "#3: required").toBe(emptyPins[kind].hasErrors);
       expect(kit.q.isAnswered, "#4: isAnswered").toBe(false);
     });
+  });
+});
+
+describe("records build: one write per build", () => {
+  // A handler of the last object's x reads question.value and survey.data during the first build of the count 3.
+  const midBuildPins = {
+    // differs: a row writes its static default while the build runs.
+    md: { reads: [{ value: [{ a: "ad" }, { a: "ad" }, { a: "ad" }], data: [{ a: "ad" }, { a: "ad" }, { a: "ad" }] }], ev: 2 },
+    pd: { reads: [{}], ev: 1 }
+  };
+  kinds.forEach(kind => {
+    test("the records a handler reads while the first build runs, and its writes [" + kind + "]", () => {
+      const survey = new SurveyModel();
+      const reads: Array<any> = [];
+      let created = 0;
+      survey.onQuestionCreated.add((_, o) => {
+        if (o.question.name === "x" && !!o.question.parentQuestion && ++created === 3) reads.push(plain({ value: survey.getQuestionByName("q").value, data: survey.data.q }));
+      });
+      let events = 0;
+      survey.onValueChanged.add(() => events++);
+      survey.fromJSON({ elements: [ownerJson(kind, opts(kind, { count: 3 }))] });
+      const kit = kitOf(kind, survey);
+      build(kit);
+      expect(reads, "#1: the reads").toStrictEqual(midBuildPins[kind].reads);
+      expect(events, "#2: onValueChanged").toBe(midBuildPins[kind].ev);
+      expect(dataOf(kit), "#3: stored").toStrictEqual([r("ad"), r("ad"), r("ad")]);
+    });
+  });
+  // e's onQuestionCreated assigns question.value = [{ a: "h1" }, { a: "h2" }] once, while the count is raised from 1 to 3.
+  const raisePins = {
+    // open: the matrix shows four rows against the count 2.
+    md: { count: 2, shown: [r("h1"), r("h2"), r("ad"), r("ad")] },
+    pd: { count: 2, shown: [r("h1"), r("h2")] }
+  };
+  kinds.forEach(kind => {
+    test("question.value assigned by a handler while the count is raised [" + kind + "]", () => {
+      const survey = new SurveyModel();
+      let isActive = false;
+      survey.onQuestionCreated.add((_, o) => {
+        if (!isActive || o.question.name !== "e") return;
+        isActive = false;
+        survey.getQuestionByName("q").value = [{ a: "h1" }, { a: "h2" }];
+      });
+      survey.data = { q: [{ a: "1" }] };
+      survey.fromJSON({ elements: [ownerJson(kind, opts(kind, { count: 1 }))] });
+      const kit = kitOf(kind, survey);
+      build(kit);
+      isActive = true;
+      setCount(kit, 3);
+      expect(dataOf(kit), "#1: stored").toStrictEqual([r("h1"), r("h2")]);
+      expect(plain(kit.q.value), "#2: question.value").toStrictEqual([r("h1"), r("h2")]);
+      expect(kit.q[countName(kit)], "#3: the count").toBe(raisePins[kind].count);
+      expect(shownOf(kit), "#4: what the objects show").toStrictEqual(raisePins[kind].shown);
+    });
+  });
+  test("survey.clear() called by a handler while the count is raised gives the template defaults, as outside a build [pd]", () => {
+    const cleared = (isDuringBuild: boolean): any => {
+      const kit = create("pd", { count: 1 });
+      kit.survey.data = { q: [{ a: "1" }] };
+      build(kit);
+      let isActive = isDuringBuild;
+      kit.survey.onQuestionCreated.add((_, o) => {
+        if (!isActive || o.question.name !== "e") return;
+        isActive = false;
+        kit.survey.clear();
+      });
+      if (isDuringBuild) setCount(kit, 3);
+      else kit.survey.clear();
+      return { count: kit.q.panelCount, stored: dataOf(kit), shown: shownOf(kit) };
+    };
+    expect(cleared(true), "#1").toStrictEqual({ count: 1, stored: [r("ad")], shown: [r("ad")] });
+    expect(cleared(true), "#2: as outside a build").toStrictEqual(cleared(false));
+  });
+  // a's onQuestionCreated sets a's own value to "z" once, during the first build (one stored record) or during an add.
+  const ownWritePins: { [when: string]: { md: any, pd: any } } = {
+    // differs: the row's question takes "z" before its row is attached, and the record's value replaces it.
+    "the first build": { md: [r("1")], pd: [r("z")] },
+    "an add": { md: [r("1"), r("ad")], pd: [r("1"), r("z")] }
+  };
+  kinds.forEach(kind => {
+    ["the first build", "an add"].forEach(when => {
+      test("a question's value set by a handler while its object is built, " + when + " [" + kind + "]", () => {
+        const survey = new SurveyModel();
+        let isActive = when === "the first build";
+        survey.onQuestionCreated.add((_, o) => {
+          if (!isActive || o.question.name !== "a" || !o.question.parentQuestion) return;
+          isActive = false;
+          o.question.value = "z";
+        });
+        survey.data = { q: [{ a: "1" }] };
+        survey.fromJSON({ elements: [ownerJson(kind, opts(kind, { count: 1 }))] });
+        const kit = kitOf(kind, survey);
+        build(kit);
+        if (when === "an add") {
+          isActive = true;
+          add(kit);
+        }
+        expect(dataOf(kit), "#1: stored").toStrictEqual(ownWritePins[when][kind]);
+        expect(shownOf(kit), "#2: what the objects show").toStrictEqual(ownWritePins[when][kind]);
+      });
+    });
+  });
+  kinds.forEach(kind => {
+    test("the first build of two created records fires no record events [" + kind + "]", () => {
+      const survey = new SurveyModel();
+      const events = { changed: 0, changing: 0 };
+      survey.onDynamicPanelValueChanged.add(() => events.changed++);
+      survey.onDynamicPanelValueChanging.add(() => events.changing++);
+      survey.onMatrixCellValueChanged.add(() => events.changed++);
+      survey.onMatrixCellValueChanging.add(() => events.changing++);
+      survey.fromJSON({ elements: [ownerJson(kind, opts(kind, { count: 2 }))] });
+      build(kitOf(kind, survey));
+      expect(events).toStrictEqual({ changed: 0, changing: 0 });
+      expect(plain(survey.data.q), "stored").toStrictEqual([r("ad"), r("ad")]);
+    });
+  });
+  // An inner matrix with rowCount 1 and a column default: the panels store its rows in the build's one write.
+  const innerMatrixPins = { md: 2, pd: 1 };
+  kinds.forEach(kind => {
+    test("the first build of two objects with an inner matrix [" + kind + "]", () => {
+      const inner = [{ type: "text", name: "a", defaultValue: "ad" },
+        { type: "matrixdynamic", name: "im", rowCount: 1, columns: [{ name: "c1", cellType: "text", defaultValue: "cd" }] }];
+      const survey = new SurveyModel();
+      let events = 0;
+      survey.onValueChanged.add(() => events++);
+      survey.fromJSON({ elements: [ownerJson(kind, opts(kind, { count: 2 }), inner)] });
+      const kit = kitOf(kind, survey);
+      build(kit);
+      if (kind === "pd") kit.q.panels.forEach((panel: any) => panel.getQuestionByName("im").onFirstRendering());
+      expect(events, "onValueChanged").toBe(innerMatrixPins[kind]);
+      expect(dataOf(kit), "stored").toStrictEqual([{ a: "ad", im: [{ c1: "cd" }] }, { a: "ad", im: [{ c1: "cd" }] }]);
+    });
+  });
+  kinds.forEach(kind => {
+    test("the count lowered from 3 to 1 [" + kind + "]", () => {
+      const kit = create(kind, { count: 3 });
+      build(kit);
+      kit.events = 0;
+      setCount(kit, 1);
+      expect(kit.events, "onValueChanged").toBe(1);
+      expect(dataOf(kit), "stored").toStrictEqual([r("ad")]);
+      expect(shownOf(kit), "shown").toStrictEqual([r("ad")]);
+    });
+  });
+  test("a handler that throws while panels are built leaves no build state behind [pd]", () => {
+    const kit = create("pd", { count: 1 });
+    build(kit);
+    let isThrowing = true;
+    kit.survey.onQuestionCreated.add((_, o) => {
+      if (!isThrowing || o.question.name !== "e") return;
+      isThrowing = false;
+      throw new Error("handler error");
+    });
+    expect(() => setCount(kit, 3), "#1: the throw reaches the caller").toThrow("handler error");
+    expect(kit.q.isAddingNewPanels, "#2: no panels are being built").toBe(false);
+    kit.q.value = [{ a: "1" }, { a: "2" }];
+    expect(kit.q.panelCount, "#3: the count follows an assignment").toBe(2);
+    expect(shownOf(kit), "#4: the panels show it").toStrictEqual([r("1"), r("2")]);
+    setCount(kit, 3);
+    expect(dataOf(kit), "#5: a later build stores as usual").toStrictEqual([r("1"), r("2"), r("ad")]);
+    expect(shownOf(kit), "#6: and shows it").toStrictEqual([r("1"), r("2"), r("ad")]);
+  });
+  test("a question added to the template at runtime, then given a default, keeps the count [pd]", () => {
+    const kit = create("pd", { count: 2 });
+    build(kit);
+    kit.events = 0;
+    kit.q.template.addNewQuestion("text", "n").defaultValue = "nd";
+    expect(kit.q.panelCount, "#1: the count").toBe(2);
+    expect(dataOf(kit), "#2: stored").toStrictEqual([Object.assign(r("ad"), { n: "nd" }), Object.assign(r("ad"), { n: "nd" })]);
+    expect(kit.events, "#3: onValueChanged").toBe(2);
   });
 });

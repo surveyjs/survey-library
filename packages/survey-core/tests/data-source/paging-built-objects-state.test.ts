@@ -387,11 +387,10 @@ describe("Paging: a visibility change keeps the objects of the records that stay
   });
 });
 
-/* Differences that stay, recorded so a change of them is seen. */
-describe("Paging: answers that end differently than unpaged, by design", () => {
-  /* A ranking with one visible choice writes its value from the visible choices
-     (onVisibleChoicesChanged), not through the clear of an invalid answer. */
-  test("ranking with one visible choice in a panel built for an assigned value", () => {
+/* A ranking with one visible choice writes its value from the visible choices (onVisibleChoicesChanged), not through
+   the clear of an invalid answer. A panel built for its record stores that value, paged as unpaged. */
+describe("Paging: a ranking with one visible choice", () => {
+  test("ranking with one visible choice in a panel built for an assigned value ends as unpaged", () => {
     for (const flagFirst of [false, true]) {
       const res = inBothModes((pageSize: number) => {
         const survey = new SurveyModel({ calculatedValues: [active], elements: [{ type: "boolean", name: "flag" },
@@ -406,7 +405,7 @@ describe("Paging: answers that end differently than unpaged, by design", () => {
         return survey.getValue("q");
       });
       expect(res[0], "unpaged").toEqual([{ d: flagFirst ? ["a"] : ["a", "b"] }]);
-      expect(res[1], "paged").toEqual([{}]);
+      expect(res[1], "paged").toEqual(res[0]);
     }
   });
 });

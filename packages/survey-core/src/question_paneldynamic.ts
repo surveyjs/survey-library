@@ -1,5 +1,6 @@
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { HashTable, Helpers } from "./helpers";
+import { isDataValueEqual } from "./data/data-compare";
 import type { QuestionExpressionModel } from "./question_expression";
 import {
   IElement,
@@ -117,6 +118,11 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
   public get panel(): PanelModel {
     return this.panelValue;
   }
+  // A panel being built holds its writes for the build's one write (runPanelsBuild); a nested records question's go through.
+  protected isFieldWriteHeld(name: string): boolean {
+    return !!this.data && this.data["isPanelBeingBuilt"](this.panel) && !this.getQuestionsByValueName(name).some((q: Question): boolean => q instanceof QuestionRecordsModel);
+  }
+  protected isFieldUnstored(record: any, key: string, val: any): boolean { return !isDataValueEqual(val, record[key]); }
   public setSurveyImpl(isLight?: boolean) {
     this.panel.setSurveyImpl(this, isLight);
   }
@@ -599,7 +605,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       }
     });
     const isPanelsWalked = this.keptPanelPositionsScope.run(keptPositions, (): boolean => {
-      return this.buildPanels((): void => {
+      return this.runPanelsBuild((): void => {
         this.rebuildingPanelsScope.run((): void => {
           this.panelsCore.splice(0, this.panelsCore.length);
           this.runCreatingPanels(count - keptPanels.size, (): void => {
@@ -615,7 +621,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
           });
         });
         this.renderPanelsOfView(currentRecord);
-      }, true);
+      });
     });
     this.restoreNestedPageStates(newPanels);
     // A kept panel keeps the state the respondent gave it.
@@ -678,21 +684,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   private rebuildingPanelsScope: Scope = new Scope();
   private get isRebuildingPanels(): boolean {
     return this.rebuildingPanelsScope.isActive;
-  }
-  /* The panels func creates are stored with the values they wrote and their first conditions run. The
-     records of a data source are shown with what the panels compute, defaults included, and it goes
-     with their next update (runShowingRecords). */
-  private buildPanels(func: () => void, areRecordsStored: boolean): boolean {
-    try {
-      return this.runBuildForRecords(areRecordsStored, (): boolean => {
-        this.prepareValueForPanelCreating();
-        this.panelsBeforeCreating = [].concat(this.panelsCore);
-        func();
-        return this.setValueAfterPanelsCreating();
-      });
-    } finally {
-      this.clearPanelsCreating();
-    }
   }
   /* A panel that is still on screen - the one a carousel animates out, a removed one leaving the
      list - is disposed when its animation ends, not under it. */
@@ -1511,74 +1502,61 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   public getElementsInDesign(includeHidden: boolean = false): Array<IElement> {
     return includeHidden ? [this.template] : this.templateElements;
   }
-  private isAddingNewPanels: boolean = false;
-  private addingNewPanelsValue: any;
-  private isNewPanelsValueChanged: boolean;
-  private lightBuiltPanels: Array<PanelModel> = [];
-  /* What a light attach skipped (Question.runConditions), run once the batch placed its panels and
-     every question has its value, still inside the batch: a value a condition computes for a record
-     that does not hold it yet is buffered and published with the others, as it was when each question
-     computed it on attach. */
-  private runLightBuiltPanelsConditions(): void {
-    const panels = this.lightBuiltPanels.filter(panel => !panel.isDisposed);
-    this.lightBuiltPanels = [];
-    if (panels.length === 0 || !this.data) return;
-    this.runPanelsCondition(panels, this.getDataFilteredProperties());
-    panels.forEach(panel => panel.locStrsChanged());
+  /* The panels one build creates, each for its record (createNewPanel), attached without their conditions and holding their
+     writes (isFieldWriteHeld). The batch's conditions run once; then one write stores what the records lack. */
+  private panelsBuildScope: ValueScope<Array<PanelModel>> = new ValueScope<Array<PanelModel>>();
+  private get isAddingNewPanels(): boolean {
+    return !!this.panelsBuildScope.value;
   }
-  private prepareValueForPanelCreating() {
-    this.addingNewPanelsValue = this.value;
-    this.isAddingNewPanels = true;
-    this.isNewPanelsValueChanged = false;
-    this.isNewPanelsValueAssignedFromOutside = false;
+  private isPanelBeingBuilt(panel: PanelModel): boolean {
+    return this.panelsBuildScope.value?.indexOf(panel) > -1;
   }
-  /* The values the new panels wrote - their defaults and expression results - are stored as one
-     assignment of the question's own: it keeps the view, and the siblings bound to the same value
-     receive it as an update in place (setOwnRecordsValueInPlace). An assignment from outside made while
-     the panels were built (a handler that set question.value) went into the same buffer, and then the
-     store is one from outside. */
-  private isNewPanelsValueAssignedFromOutside: boolean;
-  /* The end of every scope that runs from prepareValueForPanelCreating to the end of
-     setValueAfterPanelsCreating, in a finally: after a throw the value is not left buffered
-     (getValueCore / setValueCore), and no panel waits for its conditions. After the normal end both
-     are clear already. */
-  private clearPanelsCreating(): void {
-    this.isAddingNewPanels = false;
-    this.lightBuiltPanels = [];
-    this.panelsBeforeCreating = [];
+  // An assignment made meanwhile is followed when the build ends. Returns whether the panels were walked: an add's write walks them all.
+  private runPanelsBuild(build: () => void): boolean {
+    const batch: Array<PanelModel> = [];
+    const isWalked = this.runBuildInOneDataWrite((): void => this.createdRecordsScope.run({}, (): void => this.runPanelsBatch(batch, build)), (): void => {
+      const panels = new Set<PanelModel>(this.panelsCore);
+      let items = batch.filter((panel: PanelModel): boolean => panels.has(panel)).map((panel: PanelModel): QuestionRecordItem => <QuestionRecordItem>panel.data);
+      // An add stores its new record itself, in its one write (updateValueOnAddingPanelCore); under a view the count does first.
+      if (this.panelAddScope.isActive) {
+        items = items.filter((item: QuestionRecordItem): boolean => this.isRecordStoredAt(this.getBuiltRecordIndex(item)));
+      }
+      this.writeBuiltRows(items);
+    });
+    return isWalked || this.panelAddScope.isActive;
   }
-  /* Returns whether the store started a pass that walked the panels (runPanelsCondition over panelsCore):
-     then the build's panels ran their conditions after the light walk, on the stored value. */
-  private setValueAfterPanelsCreating(): boolean {
-    this.runLightBuiltPanelsConditions();
-    this.isAddingNewPanels = false;
-    const itemsBefore = new Set<QuestionRecordItem>(this.panelsBeforeCreating.map((panel: PanelModel): QuestionRecordItem => <QuestionRecordItem>panel.data));
-    this.panelsBeforeCreating = [];
-    if (!this.isNewPanelsValueChanged) return false;
-    const value = this.addingNewPanelsValue;
-    return this.runBuildStore((): void => this.runInternalValueChange((): void => {
-      if (this.isNewPanelsValueAssignedFromOutside) {
-        this.value = value;
-      } else {
-        this.itemsBeforeBuildScope.run(itemsBefore, (): void => this.setOwnRecordsValueInPlace(value));
+  private runPanelsBatch(batch: Array<PanelModel>, build: () => void): void {
+    this.runOwnRecordsChange((): void => this.panelsBuildScope.run(batch, (): void => {
+      build();
+      const light = batch.filter((panel: PanelModel): boolean => !panel.isDisposed);
+      if (light.length > 0 && !!this.data && !this.isDesignMode) {
+        this.runLightWalk(light);
+        light.forEach((panel: PanelModel): void => panel.locStrsChanged());
+      }
+      // Nested containers build their rows into the build's write; under a value the count follows, after it (onRecordsValueAssigned).
+      if (!this.panelCountByValueScope.value) {
+        light.forEach((panel: PanelModel): void => panel.questions.forEach((question: Question): void => question.initDataUI()));
       }
     }));
   }
+  // A panel built for a stored record keeps the answers its first conditions hide (isBuildingChildrenForStoredRecords).
+  private runLightWalk(panels: Array<PanelModel>): void {
+    const properties = this.getDataFilteredProperties();
+    const isStored = (panel: PanelModel): boolean => this.isRecordStoredAt(this.getBuiltRecordIndex(<QuestionRecordItem>panel.data));
+    const stored = this.isBuildingChildrenForStoredRecords() ? panels : panels.filter(isStored);
+    const created = panels.filter((panel: PanelModel): boolean => stored.indexOf(panel) < 0);
+    if (stored.length > 0)this.runBuildForRecords(true, (): boolean => this.runPanelsCondition(stored, properties));
+    if (created.length > 0)this.runPanelsCondition(created, properties);
+  }
+  // A created record that holds nothing is the count's to store, as a default (storeRecordsToCount).
+  protected isBuiltItemWritten(item: QuestionRecordItem): boolean {
+    return this.isRecordStoredAt(this.getBuiltRecordIndex(item)) || !this.isValueEmpty(this.defaultPanelValue) || !!item.getUnstoredFields({});
+  }
+  // The changed records are pushed into their panels: a nested records question follows its record.
+  protected storeBuiltValue(value: any): void { this.runInternalValueChange((): void => this.setOwnRecordsValueInPlace(value)); }
   // The light walk ran the new panels and the store's pass all of them (runConditionAfterBuild).
   private runPanelsConditionAfterBuild(isPanelsWalked: boolean): void {
     this.runConditionAfterBuild(isPanelsWalked, (): void => this.reRunCondition());
-  }
-  /* The panels that existed before a build for the view (buildPanels) - the ones a rebuild keeps, the
-     ones an append adds to - wrote into the buffered value themselves and show their records: the store
-     of the new panels' values does not push the records back into them (isItemHoldingAssignedRecord). It
-     would reset what their questions hold besides the value - the answers a checkbox keeps for its hidden
-     choices -, which an unpaged question keeps when a record is shown again. The new panels take it:
-     their nested containers create their rows inside this write (initDataUI). */
-  private panelsBeforeCreating: Array<PanelModel> = [];
-  private itemsBeforeBuildScope: ValueScope<Set<QuestionRecordItem>> = new ValueScope<Set<QuestionRecordItem>>();
-  protected isItemHoldingAssignedRecord(item: QuestionRecordItem): boolean {
-    const before = this.itemsBeforeBuildScope.value;
-    return !!before && before.has(item);
   }
   /* A change the question makes to its own value or records: the panel count does not follow the
      value meanwhile (setPanelCountBasedOnValue), and the on-value-change validation skips it unless
@@ -1589,22 +1567,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      already restored (runOwnRecordsChange). */
   private runInternalValueChange<T>(func: () => T): T {
     return this.runOwnRecordsChange((): T => this.internalValueChangeScope.run(func));
-  }
-  protected getValueCore() {
-    return this.isAddingNewPanels
-      ? this.addingNewPanelsValue
-      : super.getValueCore();
-  }
-  protected setValueCore(newValue: any) {
-    if (this.isAddingNewPanels) {
-      this.isNewPanelsValueChanged = true;
-      if (!this.isAssigningOwnValue) {
-        this.isNewPanelsValueAssignedFromOutside = true;
-      }
-      this.addingNewPanelsValue = newValue;
-    } else {
-      super.setValueCore(newValue);
-    }
   }
   public themeChanged(theme: ITheme): void {
     super.themeChanged(theme);
@@ -1661,32 +1623,24 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     }
     if (val == this.panelsCore.length || this.useTemplatePanel) return;
     this.updateBindings("panelCount", val);
-    this.prepareValueForPanelCreating();
-    const hasRecords = this.prepareNewPanelRecords(val);
     const isAddingOnePanel = val - this.panelCount === 1;
     const firstAddedIndex = this.panelCount;
-    let isPanelsWalked = false;
-    try {
-      isPanelsWalked = this.runBuildForRecords(hasRecords || this.isBuildingChildrenForStoredRecords(), (): boolean => {
-        this.runCreatingPanels(val - this.panelCount, (): void => {
-          for (let i = this.panelCount; i < val; i++) {
-            const panel = this.createNewPanel();
-            this.panelsCore.push(panel);
-            this.setPanelState(panel, this.panelsCore.length - 1);
-          }
-        });
-        if (isAddingOnePanel) {
-          this.singleInputOnAddItem(this.panelCountByValueScope.value);
+    const isPanelsWalked = this.runPanelsBuild((): void => {
+      this.runCreatingPanels(val - this.panelCount, (): void => {
+        for (let i = this.panelCount; i < val; i++) {
+          const panel = this.createNewPanel();
+          this.panelsCore.push(panel);
+          this.setPanelState(panel, this.panelsCore.length - 1);
         }
-        if (val < this.panelCount) {
-          this.disposePanels(this.panelsCore.splice(val, this.panelCount - val));
-        }
-        this.dynamicAnimation.disablePanelsAnimations();
-        return this.setValueAfterPanelsCreating();
       });
-    } finally {
-      this.clearPanelsCreating();
-    }
+      if (isAddingOnePanel) {
+        this.singleInputOnAddItem(this.panelCountByValueScope.value);
+      }
+      if (val < this.panelCount) {
+        this.disposePanels(this.panelsCore.splice(val, this.panelCount - val));
+      }
+      this.dynamicAnimation.disablePanelsAnimations();
+    });
     this.storeRecordsToCount();
     /* The panels' conditions run on the value that is stored now: what they write - a hidden choice's answer
        cleared - is a change of the value, not the echo of the assigned value setQuestionValue drops while the
@@ -1828,7 +1782,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   /* QuestionRecordsModel.storeRecordsToCount: the records follow panelCount. A data source is left out
      there: its window is one page, and growing it up to the count would pad the page with records the
      server does not have. A new record is the panel's value - its defaults, expressions and the
-     defaultPanelValue it was built with (prepareNewPanelRecords); a record past the page has no panel to
+     defaultPanelValue it was built with (getPanelItemDataByIndex); a record past the page has no panel to
      take its value from. */
   protected get isRecordsStoreDeferred(): boolean {
     return this.wasNotRenderedInSurvey;
@@ -1849,20 +1803,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       const panelValue = !!panel ? panel.getValue() : this.createNewRecord(undefined, i);
       return !Helpers.isValueEmpty(panelValue) ? panelValue : {};
     });
-  }
-  /* Given records - the stored ones, then with a defaultPanelValue created ones (createNewRecord) - build their panels
-     as stored, as a matrix row is built. The panels read them from the buffered value, which the build then stores. */
-  private prepareNewPanelRecords(count: number): boolean {
-    if (this.panelAddScope.isActive || !this.canStoreRecordsToCount()) return false;
-    const value = Array.isArray(this.addingNewPanelsValue) ? [].concat(this.addingNewPanelsValue) : [];
-    if (value.length < this.panelsCore.length) return false;
-    if (value.length >= count || this.isValueEmpty(this.defaultPanelValue)) return value.length >= count;
-    while(value.length < count) {
-      value.push(this.createNewRecord(undefined, value.length));
-    }
-    this.addingNewPanelsValue = value;
-    this.isNewPanelsValueChanged = true;
-    return true;
   }
   /**
    * An expression that dynamically calculates the panel count. Overrides the static [`panelCount`](#panelCount) property.
@@ -2236,27 +2176,19 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     }
     const oldPanels = [].concat(this.panelsCore);
     this.keepNestedPageStatesOfPanels(oldPanels);
-    this.prepareValueForPanelCreating();
-    let isPanelsWalked = false;
-    try {
-      var panels = [];
+    const count = this.panelCount;
+    // Each new panel takes the record of its position: the old panels leave first.
+    const isPanelsWalked = this.runPanelsBuild((): void => this.rebuildingPanelsScope.run((): void => {
+      this.panelsCore.splice(0, this.panelsCore.length);
       if (this.useTemplatePanel) {
         new QuestionPanelDynamicItem(this, this.template);
-        panels.push(this.template);
-      } else {
-        this.runCreatingPanels(this.panelCount, (): void => {
-          for (var i = 0; i < this.panelCount; i++) {
-            panels.push(this.createNewPanel());
-          }
-        });
+        this.panelsCore.push(this.template);
+        return;
       }
-      this.rebuildingPanelsScope.run((): void => {
-        this.panelsCore.splice(0, this.panelsCore.length, ...panels);
+      this.runCreatingPanels(count, (): void => {
+        for (let i = 0; i < count; i++)this.panelsCore.push(this.createNewPanel());
       });
-      isPanelsWalked = this.setValueAfterPanelsCreating();
-    } finally {
-      this.clearPanelsCreating();
-    }
+    }));
     this.restoreNestedPageStates();
     this.setPanelsState();
     this.runPanelsConditionAfterBuild(isPanelsWalked);
@@ -2506,10 +2438,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   // QuestionRecordsModel hook: one panel at the end of the panels; the panels that exist keep their state.
   protected appendItemForRecord(recordIndex: number, isStoredRecord: boolean = false): void {
     let panel: PanelModel;
-    const isPanelsWalked = this.buildPanels((): void => {
-      panel = this.createNewPanel();
+    const isPanelsWalked = this.runPanelsBuild((): void => {
+      panel = this.createNewPanel(isStoredRecord);
       this.panelsCore.push(panel);
-    }, isStoredRecord);
+    });
     // The new panel only: a panel the respondent collapsed or expanded keeps its state.
     this.setPanelState(panel, this.panelsCore.length - 1);
     this.runPanelsConditionAfterBuild(isPanelsWalked);
@@ -2873,7 +2805,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     return {
       item: item,
       runCondition: (properties: HashTable<any>): void => {
-        // The panels a build creates take their records once more after it (setValueAfterPanelsCreating).
+        // The record is pushed in, as an assignment pushes it into a built panel.
         item.updateFromRecord(this.getRecordCleanupCopy(item, false));
         const newProps = Helpers.createCopy(properties);
         newProps[settings.expressionVariables.panel] = panel;
@@ -3310,11 +3242,14 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       batch.json = undefined;
     }
   }
-  // The values a new panel writes while it is attached - its defaults - are computed (runComputedWrites).
-  protected createNewPanel(): PanelModel {
-    return this.runComputedWrites((): PanelModel => this.createNewPanelCore());
+  /* The values a new panel writes while it is attached - its defaults - are computed (runComputedWrites). isStoredRecord:
+     the caller knows whether the record came with the value; by default the panel's record decides (buildForRecord). */
+  protected createNewPanel(isStoredRecord?: boolean): PanelModel {
+    const recordIndex = this.getRecordIndexAtCreatedPosition(this.panelsCore.length);
+    const create = (): PanelModel => this.createNewPanelCore(recordIndex);
+    return this.runComputedWrites((): PanelModel => isStoredRecord === undefined ? this.buildForRecord(recordIndex, create) : this.runBuildForRecords(isStoredRecord, create));
   }
-  private createNewPanelCore(): PanelModel {
+  private createNewPanelCore(recordIndex: number): PanelModel {
     this.markBuildStoreChanged();
     var panel = this.createAndSetupNewPanelObject();
     /* Collapse shows the header. A template title that processes to nothing still needs one:
@@ -3332,14 +3267,11 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     /* Attached one by one, in element order, every question would run its conditions before the
        questions after it have their values: an expression reading {panel.x} computes a wrong value,
        writes it, and the survey writes the right one back after the build. Every batch that creates
-       panels runs inside prepareValueForPanelCreating; setValueAfterPanelsCreating runs the conditions
-       of its panels once, over all the values (runLightBuiltPanelsConditions). */
-    const isLight = this.isAddingNewPanels && !this.isDesignMode && !!this.data;
-    const item = new QuestionPanelDynamicItem(this, panel, isLight);
-    if (isLight) {
-      this.lightBuiltPanels.push(panel);
-    }
-    this.setBuiltRecordIndex(item, this.getRecordIndexAtCreatedPosition(this.panelsCore.length));
+       panels runs inside runPanelsBuild, which runs the conditions of its panels once, over all the values. */
+    const batch = this.panelsBuildScope.value;
+    batch?.push(panel);
+    const item = new QuestionPanelDynamicItem(this, panel, !!batch && !this.isDesignMode && !!this.data);
+    this.setBuiltRecordIndex(item, recordIndex);
     panel.onGetFooterActionsCallback = () => {
       return this.getPanelActions(panel);
     };
@@ -3397,7 +3329,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   }
   private panelCountByValueScope: ValueScope<boolean> = new ValueScope<boolean>(false);
   private setPanelCountBasedOnValue(isCleared: boolean = false) {
-    if (this.isValidatingExpressions || this.internalValueChangeScope.isActive || this.useTemplatePanel) return;
+    /* A build creates the panels of the count: a nested container of a panel it created writes its record meanwhile;
+       an assignment from outside is followed after the build (runPanelsBuild). */
+    if (this.isValidatingExpressions || this.internalValueChangeScope.isActive || this.useTemplatePanel || this.isAddingNewPanels) return;
     // The count of a remote-backed question comes from the read, never from the length of the window.
     if (this.isRemoteData) return;
     var newPanelCount = this.storedRecordCount;
@@ -3543,10 +3477,11 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   protected getItemRecord(item: QuestionRecordItem): any {
     return (<QuestionPanelDynamicItem>item).panel === this.template ? null : super.getItemRecord(item);
   }
-  // A panel without a record reads {}; a matrix row reads null. Both as released.
+  /* A panel without a record reads {}; a matrix row reads null. Both as released. A panel a build creates is no
+     temporary object of the records clean-up: a handler may rebuild the page while one is being made. */
   getItemData(item: ISurveyData): any {
     const position = this.getItemPosition(<QuestionRecordItem>item);
-    const copy = this.getRecordCleanupCopy(item, position < 0);
+    const copy = this.getRecordCleanupCopy(item, position < 0 && !this.isPanelBeingBuilt((<QuestionPanelDynamicItem>item).panel));
     if (copy !== undefined) return copy;
     return this.getPanelItemDataByIndex(position);
   }
@@ -3565,13 +3500,20 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (index < 0) {
       const items = this.items;
       const created = this.hasDataListView ? this.dataList.getMaterializedIndexes().length : this.storedRecordCount;
-      if (created <= items.length) return {};
+      if (created <= items.length) return this.getCreatedPanelRecord(this.getRecordIndexAtCreatedPosition(items.length));
       index = items.length;
     }
     const recordIndex = this.getRecordIndexAtCreatedPosition(index);
     if (recordIndex < 0) return {};
     const record = this.getListRecordAt(recordIndex);
-    return record !== undefined ? record : {};
+    return record !== undefined ? record : this.getCreatedPanelRecord(recordIndex);
+  }
+  // A panel built for a record that isn't stored reads the created record: defaultPanelValue is composed in, once a build.
+  private createdRecordsScope: ValueScope<{ [index: number]: any }> = new ValueScope<{ [index: number]: any }>();
+  private getCreatedPanelRecord(recordIndex: number): any {
+    if (this.isValueEmpty(this.defaultPanelValue)) return {};
+    const records = this.createdRecordsScope.value || {};
+    return records[recordIndex] || (records[recordIndex] = this.createNewRecord(undefined, recordIndex));
   }
   // The template's questions and the expression validation write nothing.
   protected isItemWriteIgnored(item: QuestionRecordItem): boolean {

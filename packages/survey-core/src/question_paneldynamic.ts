@@ -1833,9 +1833,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   protected get isRecordsStoreDeferred(): boolean {
     return this.wasNotRenderedInSurvey;
   }
-  // An add stores the record of its panel itself (updateValueOnAddingPanelCore).
+  // An add stores the record of its panel itself (updateValueOnAddingPanelCore), a removal removes its own.
+  private removalCountScope: Scope = new Scope();
   protected canStoreRecordsToCount(): boolean {
-    return super.canStoreRecordsToCount() && !this.panelAddScope.isActive;
+    return super.canStoreRecordsToCount() && !this.panelAddScope.isActive && !this.removalCountScope.isActive;
   }
   // The new panel is not validated on the add's write, as on the count's write it used to be stored with.
   protected runAddedRecordWrite(write: () => void): void {
@@ -2756,7 +2757,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
         if (successor.visibleIndex > -1)this.keepPendingVisibleIndex(successor.visibleIndex);
       }
     }
-    this.setRecordCountProperty(this.panelCount);
+    // The bound question writes the count back: truncating the records to it here would drop the last one
+    // beside the removed one.
+    this.removalCountScope.run((): void => this.setRecordCountProperty(this.panelCount));
     if (!!removal.item) {
       this.singleInputOnRemoveItem(removal.visiblePosition);
     }

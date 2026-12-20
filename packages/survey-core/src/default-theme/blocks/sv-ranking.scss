@@ -187,14 +187,13 @@
   }
 }
 
-.sd-ranking--disabled .sv-ranking-item__text {
-  color: var(--sjs2-color-fg-basic-primary);
-  opacity: 0.25;
-}
-
-.sv-ranking-item--disabled .sv-ranking-item__text {
-  color: var(--sjs2-color-fg-basic-primary);
-  opacity: 0.25;
+// Disabled text uses the label disabled token, as in the other choice-based questions (sd-item):
+// a disabled question, disabled choices, and in select to rank the unranked items blocked by
+// maxSelectedChoices (they get the item --readonly class)
+.sd-ranking--disabled .sv-ranking-item__text,
+.sv-ranking-item--disabled .sv-ranking-item__text,
+.sv-ranking:not(.sd-ranking--readonly, .sd-ranking--preview, .sv-ranking--design-mode) .sv-ranking__container--from .sv-ranking-item--readonly .sv-ranking-item__text {
+  color: var(--sjs2-color-component-label-disabled-text);
 }
 
 .sv-ranking-item--readonly {
@@ -295,10 +294,6 @@
 
 .sv-ranking--design-mode .sv-ranking-item:hover .sv-ranking-item__icon {
   visibility: hidden;
-}
-
-.sv-ranking--disabled {
-  opacity: 0.8;
 }
 
 .sv-ranking-shortcut[hidden] {

@@ -709,9 +709,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       // Read-only (and design mode) is its own look; a disabled item keeps the action's disabled state
       innerCss: <any>new ComputedUpdater(() => toCssClasses(
         this.cssClasses.itemRankDropdownControl,
-        (this.isReadOnly || !!this.isDesignMode) && this.cssClasses.itemRankDropdownControlReadOnly,
-        // The "new item" row of Survey Creator: the read-only look, slightly transparent
-        item.isGhost && this.cssClasses.itemRankDropdownControlNewItem
+        (this.isReadOnly || !!this.isDesignMode) && this.cssClasses.itemRankDropdownControlReadOnly
       )),
       enabled: <any>new ComputedUpdater(() => !this.isRankDropdownDisabled(item)),
       ariaLabel: <any>new ComputedUpdater(() => this.getRankDropdownAriaLabel(item)),

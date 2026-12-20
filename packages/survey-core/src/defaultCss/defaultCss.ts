@@ -973,7 +973,6 @@ export var defaultCss = {
     itemRankDropdown: "sv-ranking-item__rank-dropdown",
     itemRankDropdownControl: "sv-ranking-item__rank-dropdown-control",
     itemRankDropdownControlReadOnly: "sv-ranking-item__rank-dropdown-control--readonly",
-    itemRankDropdownControlNewItem: "sv-ranking-item__rank-dropdown-control--new-item",
     // itemText: "sv-ranking-item__text",
     itemDisabled: "sv-ranking-item--disabled",
     itemReadOnly: "sv-ranking-item--readonly",

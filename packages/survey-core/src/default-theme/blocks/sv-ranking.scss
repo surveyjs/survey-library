@@ -679,11 +679,6 @@
       display: none;
     }
   }
-
-  // The "new item" row in Survey Creator: the read-only look, slightly transparent
-  &.sv-ranking-item__rank-dropdown-control--new-item {
-    opacity: var(--sjs2-opacity-x075);
-  }
 }
 
 // Select to rank: when maxSelectedChoices is reached, unranked items are blocked (the item gets --readonly)

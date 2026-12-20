@@ -670,10 +670,18 @@ export class QuestionTextModel extends QuestionTextBase {
   private getMinMaxErrorText(errorText: string, value: any): string {
     if (Helpers.isValueEmpty(value)) return errorText;
     let errorValue = value.toString();
-    if (this.inputType === "date" && !!value.toDateString) {
-      errorValue = value.toDateString();
+    if (this.inputType === "date" && value instanceof Date) {
+      errorValue = this.getRegionalDateString(value);
     }
     return errorText.replace("{0}", errorValue);
+  }
+  // A "localeDate" date mask owned by the question resolves the date pattern the same way as in an
+  // input: survey.regionalFormat.datePattern, then the pattern of the format locale
+  // (regionalFormat.locale or the survey locale).
+  private getRegionalDateString(date: Date): string {
+    const mask = Serializer.createClass("datetimemask");
+    mask.owner = this;
+    return mask.getMaskedValue(Helpers.convertDateToString(date));
   }
   private getStepErrorText(): string {
     const text = this.stepErrorText;

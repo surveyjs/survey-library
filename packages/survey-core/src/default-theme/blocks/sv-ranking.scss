@@ -107,10 +107,11 @@
   }
 }
 
-// Read-only and preview items cannot be dragged: drop the handle's space so the rank lines up with the question title.
-// (Disabled items keep the space so they stay aligned with the enabled items around them.)
-.sv-ranking-item--readonly.sv-ranking-item--readonly,
-.sv-ranking-item--preview.sv-ranking-item--preview {
+// A read-only or preview question can't be dragged: drop the handle's space so the rank lines up with the question title.
+// Keyed to the question, not the item: disabled choices also get the item's read-only class, and they keep the space
+// so they stay aligned with the enabled choices around them.
+.sv-ranking.sd-ranking--readonly,
+.sv-ranking.sd-ranking--preview {
   .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
     display: none;
   }
@@ -219,7 +220,8 @@
   }
   .sv-ranking-item__text,
   .sv-ranking__container-placeholder,
-  .sd-ranking-item__index {
+  .sd-ranking-item__index,
+  .sv-ranking-item__rank-dropdown {
     transform: scale(-1, 1);
     direction: rtl;
   }
@@ -552,6 +554,11 @@
     visibility: hidden;
   }
 
+  // The keyboard (arrows) icon has the same tertiary color as the drag handle
+  .sv-ranking-item__icon--focus.sv-ranking-item__icon--focus {
+    fill: var(--sjs2-color-fg-basic-tertiary);
+  }
+
   // The ghost hides its content; a visible handle would show through it
   .sv-ranking-item--ghost .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
     display: none;
@@ -585,9 +592,16 @@
   visibility: hidden;
 }
 
-// Rank dropdown items are not focusable (the select is), so the keyboard icon is never shown
-.sv-ranking--rank-dropdown .sv-ranking-item__icon--focus.sv-ranking-item__icon--focus {
-  display: none;
+// Keyboard focus on an item (rank dropdown): the arrows icon replaces the handle, as in the regular ranking,
+// and the rank button (or the "+") gets the action focus ring, as the regular ranking outlines its index
+.sv-ranking--rank-dropdown .sv-ranking-item:focus-visible {
+  .sd-action.sv-ranking-item__rank-dropdown-control {
+    box-shadow: var(--sd-action-boxshadow), var(--sjs2-border-effect-component-action-a11y);
+  }
+
+  .sv-ranking-item__index--empty.sv-ranking-item__index--empty {
+    box-shadow: var(--sv-ranking-action-border), var(--sjs2-border-effect-component-action-a11y);
+  }
 }
 
 .sv-ranking.sv-ranking--mobile,
@@ -628,37 +642,36 @@
   @include sjs2--typography--component--label--content;
 }
 
-// The dropdown action button: only what sd-action does not cover
-.sv-ranking-item__rank-dropdown-control.sd-action {
-  // the chevron after the rank (the action's marker icon)
-  > svg {
-    flex-shrink: 0;
-    width: var(--sjs2-size-x200);
-    height: var(--sjs2-size-x200);
-    fill: var(--sd-action-icon-color);
-    transition: fill $transition-duration;
+// The dropdown action button: the chevron (the action's icon) goes after the rank, as in the pager and the sort bar
+.sd-action.sv-ranking-item__rank-dropdown-control {
+  flex-direction: row-reverse;
+
+  // One- and two-digit ranks give buttons of the same width, so the choice texts line up
+  .sd-action__title {
+    min-width: 2ch;
+    text-align: center;
   }
 
-  &:hover:not(:disabled) > svg,
-  &.sd-action--popup-active > svg {
-    fill: var(--sd-action-hover-icon-color);
-  }
-
-  // Read-only / design mode: the default-state look without the chevron, at least square, the rank centered
-  &:disabled {
+  // Read-only / design mode (not the disabled state): the default-state look without the chevron,
+  // at least square, the rank centered. The button can't be used there, so it is also disabled:
+  // its disabled variables take the default values.
+  &.sv-ranking-item__rank-dropdown-control--readonly {
+    --sd-action-disabled-background: var(--sd-action-background);
+    --sd-action-disabled-title-color: var(--sd-action-title-color);
+    --sd-action-disabled-box-shadow: var(--sd-action-boxshadow);
     box-sizing: border-box;
     min-width: var(--sv-ranking-action-height);
-    background: var(--sd-action-background);
-    box-shadow: var(--sd-action-boxshadow);
 
-    .sd-action__title {
-      color: var(--sd-action-title-color);
-    }
-
-    > svg {
+    .sd-action__icon {
       display: none;
     }
   }
+}
+
+// The question has an error (e.g. a required question without an answer): the rank buttons get the alert background
+.sv-ranking.sv-ranking-item--error .sd-action.sv-ranking-item__rank-dropdown-control {
+  --sd-action-background: var(--sjs2-color-component-action-alert-secondary-default-bg);
+  --sd-action-hover-background: var(--sjs2-color-component-action-alert-secondary-hovered-bg);
 }
 
 // Select to rank with the rank dropdown: the "+" of unranked items is the same button (icon-only, square)

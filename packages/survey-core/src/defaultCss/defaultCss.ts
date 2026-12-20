@@ -972,6 +972,7 @@ export var defaultCss = {
     itemIndexEmptyMode: "sv-ranking-item__index--empty sd-ranking-item__index--empty",
     itemRankDropdown: "sv-ranking-item__rank-dropdown",
     itemRankDropdownControl: "sv-ranking-item__rank-dropdown-control",
+    itemRankDropdownControlReadOnly: "sv-ranking-item__rank-dropdown-control--readonly",
     itemRankDropdownIcon: "sv-ranking-item__rank-dropdown-icon",
     // itemText: "sv-ranking-item__text",
     itemDisabled: "sv-ranking-item--disabled",

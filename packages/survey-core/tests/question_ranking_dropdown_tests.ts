@@ -60,11 +60,58 @@ describe("question ranking: rank dropdown", () => {
     expect(q.value).toEqual(["a", "b", "c", "d"]);
   });
 
-  test("items with a visible dropdown leave the tab order", () => {
+  test("items stay in the tab order; the rank button does not", () => {
     const { q } = createSurvey();
-    expect(q.getItemTabIndex(q.rankingChoices[0])).toBeUndefined();
-    q.rankDropdownEnabled = false;
     expect(q.getItemTabIndex(q.rankingChoices[0])).toBe(0);
+    expect(q.getRankDropdownAction(q.rankingChoices[0]).disableTabStop).toBe(true);
+  });
+
+  test("Enter on an item opens its rank list; arrows still move the item", () => {
+    const { q } = createSurvey({ defaultValue: ["a", "b", "c", "d"] });
+    const item = q.rankingChoices[1];
+    const action = q.getRankDropdownAction(item);
+    let prevented = false;
+    q.handleKeydown(<any>{ key: "Enter", target: document.createElement("div"), preventDefault: () => { prevented = true; } }, item);
+    expect(prevented).toBe(true);
+    expect(action.popupModel.isVisible).toBe(true);
+    const list = action.popupModel.contentComponentData.model;
+    expect(list.actions.map((a: any) => a.id)).toEqual(["1", "2", "3", "4"]);
+    expect(list.selectedItem.id).toBe("2");
+    expect(action.popupModel.focusFirstInputSelector).toBe(".sd-menu-item--selected");
+    action.popupModel.hide();
+
+    q.handleKeydown(<any>{ key: "ArrowDown", target: document.createElement("div"), preventDefault: () => {} }, q.rankingChoices[0]);
+    expect(q.value).toEqual(["b", "a", "c", "d"]);
+  });
+
+  test("Enter does not open the rank list in read-only mode", () => {
+    const { q } = createSurvey({ readOnly: true, defaultValue: ["a", "b", "c", "d"] });
+    q.handleKeydown(<any>{ key: "Enter", target: document.createElement("div"), preventDefault: () => {} }, q.rankingChoices[0]);
+    expect(q.getRankDropdownAction(q.rankingChoices[0]).popupModel.isVisible).toBe(false);
+  });
+
+  test("read-only and disabled are different states of the rank button", () => {
+    const { q } = createSurvey({ choices: ["a", { value: "b", enableIf: "false" }, "c"], defaultValue: ["a", "b", "c"] });
+    const readOnlyClass = "sv-ranking-item__rank-dropdown-control--readonly";
+    const enabledAction = q.getRankDropdownAction(q.rankingChoices[0]);
+    const disabledItemAction = q.getRankDropdownAction(q.rankingChoices[1]);
+    expect(enabledAction.enabled).toBe(true);
+    expect(enabledAction.getActionBarItemCss()).not.toContain(readOnlyClass);
+    expect(disabledItemAction.enabled).toBe(false);
+    expect(disabledItemAction.getActionBarItemCss()).not.toContain(readOnlyClass);
+
+    q.readOnly = true;
+    expect(enabledAction.enabled).toBe(false);
+    expect(enabledAction.getActionBarItemCss()).toContain(readOnlyClass);
+  });
+
+  test("keyboard hints in rank dropdown mode", () => {
+    const { survey, q } = createSurvey();
+    survey.showKeyboardHints = true;
+    const texts = () => q.getKeyboardHintModel().items.map(item => item.parts.map(part => part.text).join(" "));
+    expect(texts()).toEqual(["Tab to next option", "\u2191\u2193 to move", "Enter to open"]);
+    q.selectToRankEnabled = true;
+    expect(texts()).toEqual(["Tab to next option", "\u2191\u2193 to move", "Enter to open", "Space to toggle"]);
   });
 
   test("selectToRank: dropdown only for ranked items", () => {

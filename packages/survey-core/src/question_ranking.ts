@@ -48,10 +48,14 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       keyboardHint(this, "keyboardHintNextItemText", ["tab"]),
       keyboardHint(this, "keyboardHintMoveText", ["arrowsVertical"])
     ];
+    // Rank dropdown: Enter on an item opens its rank list (instead of advancing)
+    if (this.rankDropdownEnabled) {
+      hints.push(keyboardHint(this, "keyboardHintOpenText", ["enter"]));
+    }
     if (this.selectToRankEnabled) {
       hints.push(keyboardHint(this, "keyboardHintToggleText", ["space"]));
     }
-    return hints.concat(advanceKeyboardHints(this));
+    return this.rankDropdownEnabled ? hints : hints.concat(advanceKeyboardHints(this));
   }
   protected getViewDisplayText(): string {
     const value = this.value;
@@ -68,7 +72,6 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   supportElementsInChoice(): boolean { return false; }
   public getItemTabIndex(item: ItemValue) {
     if (this.isDesignMode || item.disabled) return undefined;
-    if (this.isRankDropdownVisible(item)) return undefined;
     return 0;
   }
   protected supportContainerQueries() {
@@ -523,6 +526,13 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   public handleKeydown = (event: KeyboardEvent, choice: ItemValue): void => {
     if (this.isReadOnlyAttr) return;
     if (this.isRankDropdownNode(<HTMLElement>event.target)) return;
+    if ((event.key === "Enter" || event.keyCode === 13) && this.isRankDropdownVisible(choice)) {
+      if (!this.isDesignMode) {
+        this.openRankDropdown(choice);
+        event.preventDefault();
+      }
+      return;
+    }
     if (event.key === "Enter" || event.keyCode === 13) {
       if (this.canCommitAutoAdvanceOnEnter(event)) {
         this.commitAutoAdvance(event);
@@ -697,9 +707,17 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       id: this.getItemId(item) + "_rank",
       title: <any>new ComputedUpdater(getTitle),
       showTitle: true,
-      markerIconName: "icon-chevrondown-16x16",
+      // The item is the tab stop (arrows move it, Enter opens this list), so the button is not
+      disableTabStop: true,
+      // The chevron is the action's icon, placed after the rank by CSS (as in the pager and the sort bar)
+      iconName: "icon-chevrondown-16x16",
+      iconSize: "auto",
       appearance: { style: "neutral", mode: "tertiary", size: "x-small", showBorder: true },
-      innerCss: this.cssClasses.itemRankDropdownControl,
+      // Read-only (and design mode) is its own look; a disabled item keeps the action's disabled state
+      innerCss: <any>new ComputedUpdater(() => toCssClasses(
+        this.cssClasses.itemRankDropdownControl,
+        (this.isReadOnly || !!this.isDesignMode) && this.cssClasses.itemRankDropdownControlReadOnly
+      )),
       enabled: <any>new ComputedUpdater(() => !this.isRankDropdownDisabled(item)),
       ariaLabel: <any>new ComputedUpdater(() => this.getRankDropdownAriaLabel(item)),
       // The list is filled when it opens, so it always matches the current number of ranked items
@@ -718,6 +736,12 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     }, this);
     return action;
   }
+  public openRankDropdown(item: ItemValue): void {
+    if (!this.isRankDropdownVisible(item) || this.isRankDropdownDisabled(item)) return;
+    const action = this.getRankDropdownAction(item);
+    // Not a user (mouse) action: the popup takes focus, so the list is used with the keyboard
+    action.action(action, false);
+  }
   private updateRankDropdownList(action: Action, item: ItemValue): void {
     const list = <ListModel>action.popupModel.contentComponentData.model;
     const items: Array<IAction> = this.getRankDropdownOptions()
@@ -726,6 +750,8 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     list.setItems(items);
     const value = this.getRankDropdownValue(item);
     list.selectedItem = items.filter(i => i.id === value)[0];
+    // Opened from the keyboard, the list puts the focus on the current rank (as the dropdown question does)
+    action.popupModel.focusFirstInputSelector = list.selectedItem ? classesToSelector(list.cssClasses.itemSelected) : "";
   }
   private disposeRankDropdownActions(): void {
     this.rankDropdownActions.forEach(action => action.dispose());

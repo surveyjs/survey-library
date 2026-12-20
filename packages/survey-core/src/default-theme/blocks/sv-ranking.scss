@@ -198,7 +198,7 @@
 
 .sv-ranking-item--readonly {
   .sv-ranking-item__index {
-    background-color: $background-dark;
+    background-color: var(--sjs2-color-bg-basic-secondary);
   }
 }
 

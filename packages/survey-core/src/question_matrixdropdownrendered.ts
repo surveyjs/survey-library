@@ -619,7 +619,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     const cells = hasHeader ? this.headerRow.cells : this.getFirstDataRowCells();
     let count = 0;
     for (let i = 0; i < cells.length; i++) {
-      if (hasHeader ? this.isHeaderDataCell(cells[i]) : this.isDataColumnCell(cells[i])) count++;
+      if (hasHeader ? this.isHeaderDataCell(cells[i]) : this.isRowDataCell(cells[i])) count++;
     }
     if (count > 0) return count;
     return this.getVisibleDataColumnCount();
@@ -638,11 +638,9 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     }
     return [];
   }
-  private isDataColumnCell(cell: QuestionMatrixDropdownRenderedCell): boolean {
-    if (!cell || cell.isActionsCell || cell.isErrorsCell || cell.isEmpty) return false;
-    if (!!cell.column) return true;
-    // A transposed table turns each matrix row into a data column.
-    return !this.matrix.isColumnLayoutHorizontal && (!!cell.row || !!cell.locTitle);
+  // A data row has an edit cell (a choice or a total cell too) in every data column: the row title, the column title of a transposed table and the action cells have no question.
+  private isRowDataCell(cell: QuestionMatrixDropdownRenderedCell): boolean {
+    return !!cell && cell.hasQuestion;
   }
   private getVisibleDataColumnCount(): number {
     if (!this.matrix.isColumnLayoutHorizontal) {

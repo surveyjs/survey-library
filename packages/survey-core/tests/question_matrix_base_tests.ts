@@ -184,6 +184,22 @@ describe("Matrix table CSS and cell aria labels", () => {
     const matrix = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q1");
     expect(matrix.getRootStyle(), "one column and three choices").toEqual({ "--sd-table-col-count": 4 });
   });
+  test("root style of a transposed dynamic matrix counts its rows", () => {
+    const columns = [{ name: "col1" }, { name: "col2" }];
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrixdynamic", name: "q1", transposeData: true, columns: columns, rowCount: 2 },
+        { type: "matrixdynamic", name: "q2", transposeData: true, columns: columns, rowCount: 0 },
+        { type: "matrixdropdown", name: "q3", showHeader: false, columns: ["col1", "col2"], rows: ["row1"] },
+      ],
+    });
+    const transposed = <QuestionMatrixDynamicModel>survey.getQuestionByName("q1");
+    const transposedWithoutRows = <QuestionMatrixDynamicModel>survey.getQuestionByName("q2");
+    const withoutHeader = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q3");
+    expect(transposed.getRootStyle(), "two rows are two data columns").toEqual({ "--sd-table-col-count": 2 });
+    expect(transposedWithoutRows.getRootStyle(), "no rows").toEqual({ "--sd-table-col-count": 0 });
+    expect(withoutHeader.getRootStyle(), "a horizontal table without a header counts the cells of its first row").toEqual({ "--sd-table-col-count": 2 });
+  });
   test("table css reflects showHeader, verticalAlign, alternateRows and the footer in a dynamic matrix", () => {
     const survey = new SurveyModel({
       elements: [{ type: "matrixdynamic", name: "q1", columns: [{ name: "col1" }], rowCount: 1 }],

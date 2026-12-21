@@ -2,7 +2,7 @@ import { Base } from "./base";
 import { Action } from "./actions/action";
 import { ListModel } from "./list";
 import { defaultSelectListCss } from "./selectlistCss";
-import { createTimeItems, parseTimeMinutes } from "./time-helper";
+import { createTimeItems, filterTimeItemsAfter } from "./time-helper";
 
 export type TimeSectionId = "hours" | "minutes" | "seconds" | "meridiem";
 
@@ -468,13 +468,10 @@ export class TimeSectionsModel extends Base {
     return hour * 60 + this.pending.minute;
   }
   private readSlots(options: ITimeSectionsUpdate): Array<IClock> {
-    const after = parseTimeMinutes(options.after);
     const slots: Array<IClock> = [];
-    createTimeItems(options.min, options.max, options.step, options.hasSeconds, value => value).forEach(item => {
+    filterTimeItemsAfter(createTimeItems(options.min, options.max, options.step, options.hasSeconds, value => value), options.after).forEach(item => {
       const clock = this.parseClock(item.value);
-      if (!clock) return;
-      if (after !== undefined && this.slotMinutes(clock) <= after) return;
-      slots.push(clock);
+      if (!!clock) slots.push(clock);
     });
     return slots;
   }

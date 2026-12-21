@@ -34,6 +34,15 @@ export function filterTimeItems(items: Array<ITimeListItem>, filter: string): Ar
   return items.filter(item => timeItemMatches(item.text, filter));
 }
 
+export function filterTimeItemsAfter(items: Array<ITimeListItem>, after: string): Array<ITimeListItem> {
+  const bound = parseTimeMinutes(after);
+  if (bound === undefined) return items;
+  return items.filter(item => {
+    const minutes = parseTimeMinutes(item.value);
+    return minutes !== undefined && minutes > bound;
+  });
+}
+
 export function timeItemMatches(title: string, filter: string): boolean {
   if (!filter) return true;
   const digits = timeDigits(filter);

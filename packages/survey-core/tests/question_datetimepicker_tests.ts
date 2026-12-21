@@ -1900,4 +1900,79 @@ describe("QuestionDateTimePickerModel date and time", () => {
     expect(q.value).toBe("2026-11-21T10:30");
     expect(q.popupModel.isVisible).toBe(false);
   });
+
+  test("Selecting a day fills midnight when no time is chosen", () => {
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "hh:MM TT", step: 15 });
+    q.togglePopup();
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 21)));
+    expect(q.isEmpty()).toBe(true);
+    expect(q.timeListModel.selectedItem.id).toBe("00:00");
+    expect(q.timeListModel.selectedItem.title).toBe("12:00 AM");
+    applyPopup(q);
+    expect(q.value).toBe("2026-11-21T00:00");
+    expect(q.inputValue).toBe("11/21/2026 12:00 AM");
+  });
+
+  test("Selecting a day fills the earliest available time", () => {
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", min: "2026-11-01T09:00", max: "2026-11-30T18:00", step: 30 });
+    q.togglePopup();
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 21)));
+    expect(q.timeListModel.selectedItem.id).toBe("09:00");
+    applyPopup(q);
+    expect(q.value).toBe("2026-11-21T09:00");
+  });
+
+  test("Selecting another day keeps the time that is already chosen", () => {
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 30 });
+    q.value = "2026-11-21T10:30";
+    q.togglePopup();
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 22)));
+    expect(q.timeListModel.selectedItem.id).toBe("10:30");
+    applyPopup(q);
+    expect(q.value).toBe("2026-11-22T10:30");
+  });
+
+  test("A time chosen before the day is kept when the day is selected", () => {
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 30 });
+    q.togglePopup();
+    q.selectTime("10:00");
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 21)));
+    expect(q.timeListModel.selectedItem.id).toBe("10:00");
+    applyPopup(q);
+    expect(q.value).toBe("2026-11-21T10:00");
+  });
+
+  test("Separate time columns show midnight after a day is selected", () => {
+    const q = createQuestion({ pickerType: "dateTime", timeView: "multiSection", timePattern: "hh:MM TT", step: 30 });
+    q.togglePopup();
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 21)));
+    expect(selectedSectionText(q, "hours")).toBe("12");
+    expect(selectedSectionText(q, "minutes")).toBe("00");
+    expect(selectedSectionText(q, "meridiem")).toBe("AM");
+    applyPopup(q);
+    expect(q.value).toBe("2026-11-21T00:00");
+  });
+
+  test("A date and time range fills the earliest time of the active field", () => {
+    const q = createQuestion({ pickerType: "dateTime", range: true, timePattern: "HH:MM", step: 60 });
+    q.togglePopup("start");
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 5)));
+    expect(q.timeListModel.selectedItem.id).toBe("00:00");
+    applyPopup(q);
+    expect(q.startInputValue).toBe("11/05/2026 00:00");
+
+    q.togglePopup("end");
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findDay(q.calendarViewModel, d(2026, 11, 5)));
+    expect(q.timeListModel.visibleItems.map(item => item.id)).not.toContain("00:00");
+    expect(q.timeListModel.selectedItem.id).toBe("01:00");
+    applyPopup(q);
+    expect(q.value).toEqual(["2026-11-05T00:00", "2026-11-05T01:00"]);
+  });
 });

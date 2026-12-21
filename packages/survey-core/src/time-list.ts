@@ -1,7 +1,7 @@
 import { Base } from "./base";
 import { Action } from "./actions/action";
 import { ListModel } from "./list";
-import { createTimeItems, parseTimeMinutes, timeItemMatches } from "./time-helper";
+import { createTimeItems, filterTimeItemsAfter, timeItemMatches } from "./time-helper";
 
 export interface ITimeListUpdate {
   min: string;
@@ -35,14 +35,7 @@ export class TimeListModel extends Base {
     if (!!classes)this.listValue.cssClasses = classes;
   }
   public update(options: ITimeListUpdate): void {
-    let items = createTimeItems(options.min, options.max, options.step, options.hasSeconds, options.format);
-    const after = parseTimeMinutes(options.after);
-    if (after !== undefined) {
-      items = items.filter(item => {
-        const minutes = parseTimeMinutes(item.value);
-        return minutes !== undefined && minutes > after;
-      });
-    }
+    const items = filterTimeItemsAfter(createTimeItems(options.min, options.max, options.step, options.hasSeconds, options.format), options.after);
     const itemsStamp = items.map(item => item.value + "\n" + item.text).join("\n");
     if (itemsStamp !== this.itemsStamp) {
       this.itemsStamp = itemsStamp;

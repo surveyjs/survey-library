@@ -17,7 +17,7 @@ import { getFirstDayOfWeek, getToday, parseISODate } from "./calendar/date-utils
 import { getLocaleDataValue } from "./locale-data";
 import { ListModel } from "./list";
 import { TimeListModel } from "./time-list";
-import { createTimeItems, filterTimeItems, parseTimeMinutes } from "./time-helper";
+import { createTimeItems, filterTimeItems, filterTimeItemsAfter, parseTimeMinutes } from "./time-helper";
 import { TimeSectionsModel } from "./time-sections";
 import { getFirstDayOfWeekChoices } from "./regional-format";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -60,6 +60,7 @@ export class QuestionDateTimePickerModel extends Question {
     this.calendarValue = new CalendarModel();
     this.calendarValue.onValueChanged.add((_, options) => {
       if (this.isDateTime) {
+        this.fillEmptyDateTime();
         this.updateTimeList();
         return;
       }
@@ -446,14 +447,7 @@ export class QuestionDateTimePickerModel extends Question {
     const clock = this.clockOptions();
     const now = createDate("datetime-now");
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
-    let items = createTimeItems(clock.min, clock.max, clock.step, clock.hasSeconds, value => value);
-    const after = parseTimeMinutes(this.laterTimeBound());
-    if (after !== undefined) {
-      items = items.filter(item => {
-        const minutes = parseTimeMinutes(item.value);
-        return minutes !== undefined && minutes > after;
-      });
-    }
+    const items = filterTimeItemsAfter(createTimeItems(clock.min, clock.max, clock.step, clock.hasSeconds, value => value), this.laterTimeBound());
     let best: string = undefined;
     let bestDistance = Number.POSITIVE_INFINITY;
     items.forEach(item => {
@@ -796,6 +790,24 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private selectedDate(): Date {
     return this.calendar.value instanceof Date ? this.calendar.value : undefined;
+  }
+  // A day without a time cannot be applied. Midnight, or the first slot the clock still allows, fills that gap.
+  private fillEmptyDateTime(): void {
+    const field = this.activeField();
+    if (!!this.committedTimeValue[field]) return;
+    const existing = field === "single"
+      ? timePart(this.value)
+      : timePart(this.getInputISODate(this.draftOf(field)));
+    if (!!existing) {
+      this.committedTimeValue[field] = existing;
+      return;
+    }
+    const slot = this.earliestAvailableTime();
+    if (!!slot)this.committedTimeValue[field] = slot;
+  }
+  private earliestAvailableTime(): string {
+    const items = filterTimeItemsAfter(this.timeItems, this.laterTimeBound());
+    return items.length > 0 ? items[0].value : undefined;
   }
   private dateTimeValue(date: Date, time: string): string {
     return Helpers.convertDateToString(date) + "T" + time;

@@ -379,14 +379,13 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
     return (nearest / range) * 100 + "%";
   };
 
-  // The lowest and highest labels are aligned to the start / end of their ticks instead of being centered,
+  // The labels at the track ends are aligned to the start / end of their ticks instead of being centered,
   // otherwise their text hangs out of the track, the question and, on narrow screens, the viewport.
+  // A label away from the ends has room on both sides and stays centered.
   private getLabelEdge(item: ItemValue): "first" | "last" | undefined {
-    const labels = this.renderedLabels;
-    if (labels.length <= 1) return undefined;
-    const values = labels.map(label => label.value);
-    if (item.value === Math.min(...values)) return "first";
-    if (item.value === Math.max(...values)) return "last";
+    if (this.renderedLabels.length <= 1) return undefined;
+    if (item.value <= this.renderedMin) return "first";
+    if (item.value >= this.renderedMax) return "last";
     return undefined;
   }
 

@@ -1190,6 +1190,16 @@ describe("question slider", () => {
     expect(q.getLabelMaxWidth(high)).toBe("50%");
   });
 
+  test("Labels away from the track ends stay centered on their ticks, Bug#12575", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", min: 0, max: 100,
+      customLabels: [{ value: 20, text: "Disagree" }, { value: 50, text: "Neutral" }, { value: 80, text: "Agree" }] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const labels = q.renderedLabels;
+
+    expect(labels.map(l => q.getLabelCss(l.locText))).toEqual(["sd-slider__label", "sd-slider__label", "sd-slider__label"]);
+    expect(labels.map(l => q.getLabelMaxWidth(l))).toEqual(["30%", "30%", "30%"]);
+  });
+
   test("Auto-generated end labels are aligned inward too, Bug#12575", () => {
     const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", min: 0, max: 100, labelCount: 5 }] });
     const q = <QuestionSliderModel>survey.getQuestionByName("q1");

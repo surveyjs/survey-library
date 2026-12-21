@@ -318,6 +318,38 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, ".sd-question[data-name=q3]", "slider-end-labels-narrow-default.png");
     });
 
+    test("Slider: Labels away from the track ends stay centered, the end values stay on their ticks, Bug#12575", async ({ page }) => {
+      const json = {
+        elements: [
+          { type: "slider", name: "q1", min: 0, max: 100,
+            customLabels: [{ value: 20, text: "Disagree" }, { value: 50, text: "Neutral" }, { value: 80, text: "Agree" }] },
+          { type: "slider", name: "q2", min: 0, max: 100,
+            customLabels: [
+              { value: 0, text: "long longlong longlong longlong longlong long", showValue: true },
+              20, 40, 60, 80,
+              { value: 100, text: "ThreeeThreeeThreeeThreeeThreeeThreee", showValue: true }
+            ] },
+          { type: "slider", name: "q3", min: 0, max: 100,
+            customLabels: [
+              { value: 0, text: "Lowest", showValue: true },
+              20, 40,
+              { value: 60, text: "Middle" },
+              80,
+              { value: 100, text: "Highest", showValue: true }
+            ] }
+        ],
+      };
+
+      // Only the labels at the track ends grow inward; "Disagree" and "Agree" (20 and 80) stay centered on their ticks.
+      // With showValue, each line is placed on its own: the values "0" and "100" stay centered on their ticks,
+      // while a long secondary text starts at the content edge of the question.
+      await page.setViewportSize({ width: 1000, height: 1000 });
+      await initSurvey(page, framework, json);
+      await compareScreenshot(page, ".sd-question[data-name=q1]", "slider-labels-not-at-ends.png");
+      await compareScreenshot(page, ".sd-question[data-name=q2]", "slider-end-labels-show-value-long.png");
+      await compareScreenshot(page, ".sd-question[data-name=q3]", "slider-end-labels-show-value-short.png");
+    });
+
     test("Slider: Focused thumb", async ({ page }) => {
       const json = {
         elements: [{

@@ -501,6 +501,10 @@
 .sv-calendar__month-view .sv-calendar__table {
   display: grid;
   grid-template-columns: repeat(7, var(--sv-calendar-cell-size));
+  // Neighbouring range months can have 5 or 6 weeks. Keep every week at the day size
+  // and leave any extra table height at the bottom, so the rows stay aligned.
+  grid-auto-rows: var(--sv-calendar-cell-size);
+  align-content: start;
   gap: var(--sv-calendar-cell-gap);
 }
 

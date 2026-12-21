@@ -119,6 +119,15 @@ frameworks.forEach(framework => {
       await shoot(page, calendarRoot(page), "calendar-range-single.png");
     });
 
+    test("Check range months with different week counts", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion({ defaultValue: ["2026-12-01", "2027-01-21"] }));
+      await openCalendar(page);
+      await expect(calendarRoot(page).locator(".sv-calendar__month-title")).toHaveText(["December 2026", "January 2027"]);
+      await expect(calendarDay(page, "1", undefined, "2026-11")).toHaveClass(/sv-calendar__day--range-start/);
+      await expect(calendarDay(page, "21", undefined, "2027-0")).toHaveClass(/sv-calendar__day--range-end/);
+      await shoot(page, calendarRoot(page), "calendar-range-uneven-weeks.png");
+    });
+
     test("Check a range across month edges", async ({ page }) => {
       await initSurvey(page, framework, rangeQuestion({ defaultValue: ["2022-04-30", "2022-06-01"] }));
       await openCalendar(page);

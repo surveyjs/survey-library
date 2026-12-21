@@ -712,11 +712,11 @@ describe("Bug#12147 a Dynamic Matrix keeps its empty rows in the value, as a Dyn
     survey.data = {};
     expect(m.value, "#3").toEqual(survey.getValue("m"));
   });
-  test("survey.data replaced: an untouched matrix and panel follow the absent value; survey.clear() restores the count", () => {
+  test("survey.data replaced: an untouched matrix keeps its rows, as the panel keeps its panels", () => {
     const { survey, m, p } = createSurveyWithBoth({ rowCount: 2 }, { panelCount: 2 });
     survey.data = { other: 1 };
-    expect(m.rowCount, "#1").toBe(0);
-    expect(p.panelCount, "#2").toBe(0);
+    expect(m.rowCount, "#1").toBe(2);
+    expect(p.panelCount, "#2").toBe(2);
     expect(m.value, "#3").toBeUndefined();
     expect(survey.getValue("m"), "#4").toBeUndefined();
     survey.clear();

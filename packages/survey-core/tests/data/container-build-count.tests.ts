@@ -10,7 +10,8 @@ import { ComponentCollection } from "../../src/question_custom";
 /* How the Dynamic Panel and the matrix (matrixdynamic) build, count and pad their records, side by side. Each case runs
    over both types and reads its result from one table per section: a change of the rules changes a cell, not a test.
    The rules: the count follows the stored value, at least the minimum, whatever sets it; a padded record is created and
-   stored; clear() restores the authored count; an absent value is an empty one.
+   stored; clear() restores the authored count; an absent value (undefined, null, data without the key) restores it too,
+   and stores the padded records only when they hold a default or a computed field; [] is an empty value.
    - "// differs:" marks a cell where the types still differ, with the reason.
    A Dynamic Panel on the first page builds its panels when the survey is created (the page's first rendering); a matrix
    builds its rows when they are read. */
@@ -126,8 +127,8 @@ const assignPins: IPins = {
     pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.data = undefined, right after the survey is created, count 2": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.setValue [], right after the survey is created, count 2": {
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
@@ -142,8 +143,8 @@ const assignPins: IPins = {
     pd: { count: 3, ev: 5, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.setValue undefined, right after the survey is created, count 2": {
-    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 2, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.mergeData [], right after the survey is created, count 2": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
@@ -158,8 +159,8 @@ const assignPins: IPins = {
     pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.mergeData undefined, right after the survey is created, count 2": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.value = [], right after the survey is created, count 2": {
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
@@ -174,8 +175,8 @@ const assignPins: IPins = {
     pd: { count: 3, ev: 4, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "question.value = undefined, right after the survey is created, count 2": {
-    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.data = [], after the objects are built, count 2": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
@@ -190,8 +191,8 @@ const assignPins: IPins = {
     pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.data = undefined, after the objects are built, count 2": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.setValue [], after the objects are built, count 2": {
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
@@ -206,8 +207,8 @@ const assignPins: IPins = {
     pd: { count: 3, ev: 5, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.setValue undefined, after the objects are built, count 2": {
-    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.mergeData [], after the objects are built, count 2": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
@@ -222,8 +223,8 @@ const assignPins: IPins = {
     pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.mergeData undefined, after the objects are built, count 2": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.value = [], after the objects are built, count 2": {
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
@@ -238,8 +239,8 @@ const assignPins: IPins = {
     pd: { count: 3, ev: 4, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "question.value = undefined, after the objects are built, count 2": {
-    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.data = [], right after the survey is created, count 2, min 2": {
     md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
@@ -417,24 +418,24 @@ const clearPins: IPins = {
     pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.clear() after an answer, count 2, min 1": {
-    md: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 },
-    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.clearValue() after an answer, count 2, min 1": {
     md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
     pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.clear() built, nothing answered, count 2, min 1": {
-    md: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 },
-    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.clearValue() built, nothing answered, count 2, min 1": {
     md: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 },
     pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.clear() nothing built, count 2, min 1": {
-    md: { count: 2, ev: 2, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
-    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.clearValue() nothing built, count 2, min 1": {
     md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
@@ -573,8 +574,8 @@ const laterPagePins: IPins = {
     pd: { count: 1, ev: 1, data: [r("1")], bev: 0 }
   },
   "a question on page 2, survey.data = undefined": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "a question on page 2, survey.setValue []": {
     md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
@@ -585,8 +586,8 @@ const laterPagePins: IPins = {
     pd: { count: 1, ev: 1, data: [r("1")], bev: 0 }
   },
   "a question on page 2, survey.setValue undefined": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "a question on page 2, survey.mergeData []": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
@@ -597,8 +598,8 @@ const laterPagePins: IPins = {
     pd: { count: 1, ev: 1, data: [r("1")], bev: 0 }
   },
   "a question on page 2, survey.mergeData undefined": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "a question on page 2, question.value = []": {
     md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
@@ -609,8 +610,8 @@ const laterPagePins: IPins = {
     pd: { count: 1, ev: 1, data: [r("1")], bev: 0 }
   },
   "a question on page 2, question.value = undefined": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   }
 };
 
@@ -642,16 +643,16 @@ describe("records build and count: data set before the JSON, a question on a lat
 
 const afterAnswerPins: IPins = {
   "survey.data = {}, a, e and x": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.data = { q: [] }, a, e and x": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
     pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.data = {}, a only": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "survey.data = { q: [] }, a only": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
@@ -910,8 +911,8 @@ const staticAssignPins: IPins = {
     pd: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 }
   },
   "survey.data = undefined, right after the survey is created": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "survey.setValue [], right after the survey is created": {
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
@@ -922,8 +923,8 @@ const staticAssignPins: IPins = {
     pd: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 }
   },
   "survey.setValue undefined, right after the survey is created": {
-    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 2, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
+    pd: { count: 2, ev: 2, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "survey.mergeData [], right after the survey is created": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
@@ -934,8 +935,8 @@ const staticAssignPins: IPins = {
     pd: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 }
   },
   "survey.mergeData undefined, right after the survey is created": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "question.value = [], right after the survey is created": {
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
@@ -946,8 +947,8 @@ const staticAssignPins: IPins = {
     pd: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 }
   },
   "question.value = undefined, right after the survey is created": {
-    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
+    pd: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "survey.data = [], after the objects are built": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
@@ -958,8 +959,8 @@ const staticAssignPins: IPins = {
     pd: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 }
   },
   "survey.data = undefined, after the objects are built": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "survey.setValue [], after the objects are built": {
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
@@ -970,8 +971,8 @@ const staticAssignPins: IPins = {
     pd: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 }
   },
   "survey.setValue undefined, after the objects are built": {
-    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 2, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
+    pd: { count: 2, ev: 2, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "survey.mergeData [], after the objects are built": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
@@ -982,8 +983,8 @@ const staticAssignPins: IPins = {
     pd: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 }
   },
   "survey.mergeData undefined, after the objects are built": {
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "question.value = [], after the objects are built": {
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
@@ -994,8 +995,8 @@ const staticAssignPins: IPins = {
     pd: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 }
   },
   "question.value = undefined, after the objects are built": {
-    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
+    md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
+    pd: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   }
 };
 
@@ -1077,8 +1078,8 @@ const staticDefaultRecordPins: IPins = {
   }
 };
 
-/* The template a only: no computed field, so a built row writes nothing back, and the matrix's padded record is shown
-   but not stored once the rows are built. */
+/* The template a only: no computed field, so a built row writes nothing back; the static default alone makes a padded
+   record hold something, so an absent value stores it. */
 describe("records build and count: a template with a static default only", () => {
   const A = [elements[0]];
   kinds.forEach(kind => {
@@ -1162,7 +1163,7 @@ const storedPins: IPins = {
 const clearHiddenPins: IPins = {
   "after an answer": {
     md: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 },
-    pd: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 }
+    pd: { count: 2, ev: 2, data: [{ s: "sd" }, { s: "sd" }], bev: 0 }
   },
   "built, nothing answered": {
     md: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 },
@@ -1739,13 +1740,13 @@ describe("records count, padding and assignment: one rule for both types", () =>
   });
   kinds.forEach(kind => {
     ["survey.data = null", "survey.setData(null)"].forEach(call => {
-      test(call + " is an empty value, as survey.data = {} [" + kind + "]", () => {
+      test(call + " is an absent value, as survey.data = {} [" + kind + "]", () => {
         const kit = create(kind, { count: 2 });
         build(kit);
         inObject(kit, objects(kit)[0], "a").value = "z";
         if (call === "survey.data = null") kit.survey.data = null; else kit.survey.setData(null);
-        expect(objects(kit).length, "#1: the objects").toBe(0);
-        expect(dataOf(kit), "#2: stored").toBeUndefined();
+        expect(objects(kit).length, "#1: the authored count").toBe(2);
+        expect(dataOf(kit), "#2: the padded records hold their defaults and computed fields").toStrictEqual([r("ad"), r("ad")]);
       });
     });
   });
@@ -1894,6 +1895,55 @@ describe("records assignment: the objects, the count and the survey after the va
       expect(q[countName(kind)], "#1 the live count").toBe(2);
       q.clearValue();
       expect(q[countName(kind)], "#2 the authored count").toBe(3);
+    });
+  });
+});
+
+describe("records: survey data that does not name the question", () => {
+  const simple = (kind: Kind): any => kind === "pd" ?
+    { type: "paneldynamic", name: "q", panelCount: 2, templateElements: [{ type: "text", name: "a" }] } :
+    { type: "matrixdynamic", name: "q", rowCount: 2, columns: [{ name: "a", cellType: "text" }] };
+  const twoPages = (kind: Kind): any => ({ pages: [{ elements: [{ type: "text", name: "name" }] }, { elements: [simple(kind)] }] });
+  const showSecondPage = (survey: SurveyModel): any => {
+    survey.nextPage();
+    const q: any = survey.getQuestionByName("q");
+    q.onFirstRendering();
+    if (q.getType() === "matrixdynamic") q.visibleRows;
+    return q;
+  };
+  kinds.forEach(kind => {
+    test("mergeData of another key leaves a question on a later page as survey.setValue of that key does [" + kind + "]", () => {
+      const merged = new SurveyModel(twoPages(kind));
+      merged.mergeData({ name: "x" });
+      const q: any = merged.getQuestionByName("q");
+      expect(q[kind === "pd" ? "panelCount" : "rowCount"], "#1 the authored count").toBe(2);
+      const set = new SurveyModel(twoPages(kind));
+      set.setValue("name", "x");
+      showSecondPage(set);
+      showSecondPage(merged);
+      expect(plain(merged.data), "#2 data, as setValue gives").toEqual(plain(set.data));
+      expect(plain(merged.data.q), "#3 the authored records").toEqual([{}, {}]);
+    });
+    test("mergeData of another key leaves a question whose rows were read before its page is shown [" + kind + "]", () => {
+      const survey = new SurveyModel(twoPages(kind));
+      const q: any = survey.getQuestionByName("q");
+      if (kind === "md") q.visibleRows;
+      survey.mergeData({ name: "x" });
+      expect(q[kind === "pd" ? "panelCount" : "rowCount"], "#1 the authored count").toBe(2);
+      expect(plain(survey.data), "#2 data").toEqual({ name: "x" });
+    });
+    const innerJson = (inner: Kind): any => inner === "pd" ?
+      { type: "paneldynamic", name: "i", panelCount: 1, templateElements: [{ type: "text", name: "x" }] } :
+      { type: "matrixdynamic", name: "i", rowCount: 2, columns: [{ name: "x", cellType: "text" }] };
+    test("survey.data with a record that leaves out an inner records question is stored as loaded, without onValueChanged [" + kind + " in pd]", () => {
+      const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "o",
+        templateElements: [{ type: "text", name: "t" }, innerJson(kind)] }] });
+      const changed: Array<string> = [];
+      survey.onValueChanged.add((_, options) => { changed.push(options.name); });
+      const data = { o: [{ t: "1" }, { t: "2", i: [{ x: "a" }] }] };
+      survey.data = JSON.parse(JSON.stringify(data));
+      expect(changed, "#1 no onValueChanged during the load").toEqual([]);
+      expect(plain(survey.data), "#2 the data as loaded").toEqual(data);
     });
   });
 });

@@ -1215,8 +1215,6 @@ describe("Survey_QuestionPanelDynamic", () => {
     //clear data
     survey.data = {};
     var dymamicPanel = <QuestionPanelDynamicModel>survey.getAllQuestions()[0];
-    expect(dymamicPanel.panelCount, "survey.data = {} is an empty value: no panel").toBe(0);
-    dymamicPanel.addPanel();
     var q1 = <Question>dymamicPanel.panels[0].questions[0];
     q1.value = "test";
     expect(q1.value, "question keep the value").toBe("test");

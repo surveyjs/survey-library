@@ -2666,11 +2666,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   /* Inside the list side of the assignment (see QuestionRecordsModel.setQuestionValue), before it
      closes. A write the matrix makes itself does not change the row count. The rows take their
      records once the pair is closed (QuestionRecordsModel.onRecordsValueAssigned). */
-  protected onRecordsValueStored(isCleared?: boolean, assignedCount?: number): void {
+  protected onRecordsValueStored(reset?: "cleared" | "absent", assignedCount?: number): void {
     if (!this.isWritingRecords) {
       this.onBeforeValueChanged(this.value);
     }
-    super.onRecordsValueStored(isCleared, assignedCount);
+    super.onRecordsValueStored(reset, assignedCount);
     this.updateIsAnswered();
   }
   // The QuestionRecordsModel hooks in matrix terms.

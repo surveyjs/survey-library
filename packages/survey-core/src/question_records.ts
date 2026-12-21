@@ -80,11 +80,15 @@ interface IUniquenessEntry {
   value: any;
   isEmpty: boolean;
 }
+/* A value reset back to the authored count. cleared: clearValue(), survey.clear() - the authored records are created and
+   stored. absent: no value assigned (undefined, null, survey data without the key) - the question is as created: the
+   authored count; records that hold nothing are not stored until it renders or is written. An empty array is a value: it gives no record, or the minimum. */
+type RecordsValueReset = "cleared" | "absent";
 /* What a value assignment from outside takes before the value is stored and hands back after it (see
    QuestionRecordsModel.beginValueAssignment). created: the created indexes, undefined without a
    view, null when they could not be read - inside a write of the list, whose views are its own until
    it ends. oldRecords: kept by an assignment owed to the end of an open write only (see
-   runOwnRecordsChange); the pair hands them over itself. isCleared: owed only, the last of them cleared the value. */
+   runOwnRecordsChange); the pair hands them over itself. reset: owed only, how the last of them reset the value. */
 interface IDataSourceValueAssignment {
   created: Array<number>;
   oldRecords?: any;
@@ -94,7 +98,7 @@ interface IDataSourceValueAssignment {
      record was inserted, removed or moved. An owed assignment is in place only while every assignment
      it stands for is. */
   isUpdatedInPlace?: boolean;
-  isCleared?: boolean;
+  reset?: RecordsValueReset;
   // The records of the last of them: the objects built meanwhile may have written past them.
   count?: number;
 }
@@ -683,17 +687,18 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // The records the respondent touched go with the value (isTouchedSetDropped); a matrix pads a cleared value to minRowCount.
   protected clearingValueScope: Scope = new Scope();
-  // clearValue() restores the authored count; survey.data = null is an empty value, survey.clear() restores it after (updateValueOnSurveyClear).
-  private get isCountRestored(): boolean {
-    return this.clearingValueScope.isActive && !this.isUpdatingValueFromSurvey;
+  // clearValue() restores the authored count with its records; survey.data = null is an absent value, survey.clear() stores the records after (updateValueOnSurveyClear).
+  private getValueReset(newValue: any): RecordsValueReset {
+    if (this.clearingValueScope.isActive && !this.isUpdatingValueFromSurvey) return "cleared";
+    return !this.isAssigningOwnValue && (newValue === undefined || newValue === null) ? "absent" : undefined;
   }
   public updateValueOnSurveyClear(): void {
     super.updateValueOnSurveyClear();
     // Inside an own write the clear is owed (oweOutsideAssignment): its follow-up restores the count.
     if (!!this.owedAssignment) {
-      this.owedAssignment.isCleared = true;
+      this.owedAssignment.reset = "cleared";
     } else if (this.isDefaultValueEmpty() && !this.isDesignMode && !this.isRemoteData && !!this.getRecordCountNames()) {
-      // The cleared data padded the minimum's records (survey.data = null): the clear gives the authored count instead.
+      // The cleared data left the authored records unstored (survey.data = null): the clear creates and stores them.
       this.clearingValueScope.run((): void => this.setQuestionValue(undefined));
     }
   }
@@ -3754,12 +3759,13 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     if (!this.isAssigningOwnValue) {
       this.outsideValueAssignmentCount++;
     }
+    const reset = this.getValueReset(newValue);
     const assignment = this.beginValueAssignment(newValue, oldRecords);
     const count = this.recordCount;
     super.setQuestionValue(newValue, false);
     // Compared as the survey compares before it stores (isDataValueEqual): a value that differs only in case or spaces is stored.
     if (!this.isAssigningOwnValue && !isDataValueEqual(oldRecords, newValue))this.recordsSourceValue?.onArrayAssigned();
-    this.onRecordsValueStored(this.isCountRestored);
+    this.onRecordsValueStored(reset);
     // A list write that leaves the count as it is: the type's operation moved the count and the objects itself.
     const isCountKept = this.isAssigningOwnValue && this.recordCount === count;
     this.endValueAssignment(assignment, oldRecords);
@@ -3767,7 +3773,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       this.markBuildStoreChanged();
       this.followRecordIndexEvent({ kind: "valueAssigned", oldRecords: asRecords(oldRecords), newRecords: asRecords(this.getStoredRecords()) });
     }
-    this.onRecordsValueAssigned(oldRecords, this.isCountRestored, isCountKept);
+    this.onRecordsValueAssigned(oldRecords, reset, isCountKept);
     this.fireAssignedRecordsEvents(false, oldRecords, this.getStoredRecords());
   }
   /* An assignment from code - not the question's own, not survey.data = or a load - fires the record's events of each
@@ -4089,11 +4095,11 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     this.syncPagingState();
   }
   /* The value is stored and the list-side pair is still open: the count follows it, as the records source pads up to it -
-     the value's length, at least the minimum; a cleared value takes the authored count; a count expression keeps its own. */
-  protected onRecordsValueStored(isCleared?: boolean, assignedCount?: number): void {
+     the value's length, at least the minimum; a reset value takes the authored count; a count expression keeps its own. */
+  protected onRecordsValueStored(reset?: RecordsValueReset, assignedCount?: number): void {
     if (!this.canCountFollowValue()) return;
     const names = this.getRecordCountNames();
-    const count = this.hasRecordCountExpression ? this.recordCount : isCleared ? this.authoredRecordCount :
+    const count = this.hasRecordCountExpression ? this.recordCount : !!reset ? this.authoredRecordCount :
       Math.max(assignedCount ?? this.getStoredRecordCount(), this.getPropertyValue(names.minCount));
     // In design mode a value grows the authored count and never lowers it.
     this.setRecordCountProperty(this.isDesignMode ? Math.max(count, this.recordCount) : count);
@@ -4110,11 +4116,13 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected onValueNameChanged(oldValue: string): void {
     this.valueNameChangeScope.run((): void => super.onValueNameChanged(oldValue));
   }
-  // An empty value empties a count the value doesn't hold yet - the authored records of objects not built - so it is an assignment.
+  /* An empty value equal to the stored one changes a count the value doesn't hold: an empty array gives the minimum, an
+     absent value the authored count. */
   public isEqualSurveyValueChange(newValue: any): boolean {
     const names = this.getRecordCountNames();
-    return !!names && this.isValueEmpty(newValue) && !this.hasRecordCountExpression && !this.isDesignMode && this.canCountFollowValue() &&
-      this.getStoredRecordCount() === 0 && this.recordCount !== this.getPropertyValue(names.minCount);
+    if (!names || !this.isValueEmpty(newValue) || this.hasRecordCountExpression || this.isDesignMode || !this.canCountFollowValue() ||
+      this.getStoredRecordCount() > 0) return false;
+    return this.recordCount !== (Array.isArray(newValue) ? this.getPropertyValue(names.minCount) : this.authoredRecordCount);
   }
   protected isNewValueEqualsToValue(newValue: any): boolean {
     return super.isNewValueEqualsToValue(newValue) && !this.isEqualSurveyValueChange(newValue);
@@ -4128,15 +4136,16 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     return !!this.getRecordCountNames() && !this.isRemoteData && !this.isWritingRecords &&
       (!this.isOwnWriteOpen || this.isAssigningOwnValue && !this.recordCountScope.isActive);
   }
-  /* The list-side pair is closed. oldRecords: a copy of the value the assignment replaced. isCleared: the
-     value was cleared - clearValue(), resetValueIf, survey.clear() -, not assigned. The objects follow the count by
-     position, built anew for a cleared value, and the padded records are stored. */
-  protected onRecordsValueAssigned(oldRecords: any, isCleared: boolean = false, isCountKept: boolean = false): void {
+  /* The list-side pair is closed. oldRecords: a copy of the value the assignment replaced. reset: the value was reset
+     (RecordsValueReset), not assigned. The objects follow the count by position, built anew for a cleared value, and the
+     padded records are stored. */
+  protected onRecordsValueAssigned(oldRecords: any, reset?: RecordsValueReset, isCountKept: boolean = false): void {
     if (!isCountKept && this.canCountFollowValue()) {
-      // A clear creates and stores the authored records, unless the question is hidden; an assignment stores the minimum's padded ones.
-      const isCreated = isCleared && this.isVisibleInSurvey;
+      /* A clear creates and stores the authored records, unless the question is hidden; an assignment and an absent value
+         store the padded ones only when they hold something (a default, a computed field): empty ones leave the value empty. */
+      const isCreated = reset === "cleared" && this.isVisibleInSurvey;
       this.followCountWithObjects(isCreated, oldRecords);
-      if (isCreated || !isCleared && (this.getStoredRecordCount() > 0 || this.hasPaddedRecordContent()))this.storeRecordsToCount();
+      if (isCreated || reset !== "cleared" && (this.getStoredRecordCount() > 0 || this.hasPaddedRecordContent()))this.storeRecordsToCount();
     }
     this.updateItemsFromRecords(oldRecords);
   }
@@ -4206,7 +4215,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      outside merged into it makes the follow-up place the records by their content. */
   private oweOutsideAssignment(newValue: any, oldRecords: any, isUpdatedInPlace: boolean): void {
     const owed = this.owedAssignment;
-    const last = { isCleared: this.isCountRestored, count: Array.isArray(newValue) ? newValue.length : 0 };
+    const last = { reset: this.getValueReset(newValue), count: Array.isArray(newValue) ? newValue.length : 0 };
     if (isDataValueEqual(this.getStoredRecords(), newValue)) return;
     const isTouchedSetDropped = this.isTouchedSetDropped();
     if (!!owed) {
@@ -4346,7 +4355,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       if (!!this._dataList) {
         this.decideViewAgain(owed.created, owed.oldRecords, owed.isTouchedSetDropped, true, owed.isUpdatedInPlace);
       }
-    }, owed.isCleared, owed.count);
+    }, owed.reset, owed.count);
     // The survey ran the conditions while the objects showed the records before: they run on the ones they show now.
     if (!this.isDisposed && !!this.data)this.runItemsCondition(this.getDataFilteredProperties());
   }
@@ -4354,10 +4363,10 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      count follows the stored value, the view is decided again (decideView), and every object is
      refreshed from its record - the records it showed before are unknown, so the changed-record
      shortcut cannot be used. */
-  protected followOutsideAssignment(decideView: () => void, isCleared?: boolean, assignedCount?: number): void {
-    this.onRecordsValueStored(isCleared, assignedCount);
+  protected followOutsideAssignment(decideView: () => void, reset?: RecordsValueReset, assignedCount?: number): void {
+    this.onRecordsValueStored(reset, assignedCount);
     decideView();
-    this.onRecordsValueAssigned(undefined, isCleared);
+    this.onRecordsValueAssigned(undefined, reset);
   }
   /* An assignment from outside the objects - the survey, a trigger, a bound question - pushes the
      records into the objects that exist, and only into those whose record changed: a question bound
@@ -5013,9 +5022,12 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     if (this.storeRecordsScope.isActive || !this.canStoreRecordsToCount()) return;
     this.storeRecordsScope.run((): void => this.runAsDefaultValueChange((): void => this.storeRecordsToCountCore()));
   }
-  // Not before the question is rendered: its first rendering stores them. The designer writes no value.
+  /* Not before the question is rendered: its first rendering stores them. The designer writes no value. A question
+     without a value built for a record its owner holds stores none, as it takes no static default there: the record
+     stays as it was loaded or assigned. */
   protected canStoreRecordsToCount(): boolean {
-    return !this.isDesignMode && !this.isRemoteData && !this.isLoadingFromJson && !this.isEditingSurveyElement && !this.isRecordsStoreDeferred;
+    return !this.isDesignMode && !this.isRemoteData && !this.isLoadingFromJson && !this.isEditingSurveyElement && !this.isRecordsStoreDeferred &&
+      !(this.isBuiltForStoredRecord && this.getStoredRecordCount() === 0 && !this.hasPaddedRecordContent());
   }
   protected get isRecordsStoreDeferred(): boolean {
     return !this.wasRendered && !!this.survey;

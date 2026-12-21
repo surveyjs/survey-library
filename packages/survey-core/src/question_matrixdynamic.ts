@@ -1688,8 +1688,8 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   }
   /* The rows can be re-created inside a row add or remove, which locks out the reset of the rendered table
      (onStartRowAddingRemoving): its end resets the table instead. */
-  protected followOutsideAssignment(decideView: () => void, isCleared?: boolean, assignedCount?: number): void {
-    super.followOutsideAssignment(decideView, isCleared, assignedCount);
+  protected followOutsideAssignment(decideView: () => void, reset?: "cleared" | "absent", assignedCount?: number): void {
+    super.followOutsideAssignment(decideView, reset, assignedCount);
     if (this.isRenderedTableCreated) {
       this.renderedTable.requireReset();
     }

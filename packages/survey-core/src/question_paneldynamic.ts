@@ -1383,7 +1383,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     if (!!panel && !panel.wasRendered && this.successorSelectionScope.isActive) {
       this.successorToRender = panel;
     } else if (panel) {
-      panel.onFirstRendering();
+      // Rendered while an assignment builds it for a record the value holds: its questions leave the record as assigned.
+      const isStored = this.isAssigningRecordsOfChildren() && this.isRecordStoredAt(this.getBuiltRecordIndex(<QuestionRecordItem>panel.data));
+      this.runBuildForRecords(isStored || this.isBuildingChildrenForStoredRecords(), (): void => panel.onFirstRendering());
       panel.locStrsChanged();
     }
   }
@@ -3342,8 +3344,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      question does not push them back (isWritingRecords): that would re-create a nested dynamic
      question from the stored value and drop its state that is not in the answer, such as an added
      trailing empty row. */
-  protected onRecordsValueAssigned(oldRecords: any, isCleared: boolean = false, isCountKept: boolean = false): void {
-    super.onRecordsValueAssigned(oldRecords, isCleared, isCountKept);
+  protected onRecordsValueAssigned(oldRecords: any, reset?: "cleared" | "absent", isCountKept: boolean = false): void {
+    super.onRecordsValueAssigned(oldRecords, reset, isCountKept);
     this.updateIsAnswered();
   }
   public onSurveyValueChanged(newValue: any): void {
@@ -3351,9 +3353,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     super.onSurveyValueChanged(newValue);
     for (var i = 0; i < this.panelsCore.length; i++) {
       this.panelSurveyValueChanged(i);
-    }
-    if (newValue === undefined) {
-      this.storeRecordsToCount();
     }
     this.updateIsReady();
   }

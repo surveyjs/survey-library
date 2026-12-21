@@ -77,7 +77,8 @@ describe("Survey_QuestionMatrixDynamic", () => {
     expect(visibleRows[1].cells[0].value, "value was set").toBe(2);
 
     question.value = null;
-    expect(question.rowCount, "an empty value: no row").toBe(0);
+    // A question created in code has the type's default as its authored count: an absent value restores it.
+    expect(question.rowCount, "the type's default count").toBe(2);
     question.rowCount = 3;
     visibleRows = question.visibleRows;
     visibleRows[1].cells[1].value = 4;

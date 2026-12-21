@@ -32,4 +32,22 @@ describe("Localization strings", () => {
     });
     expect(errors).toEqual({});
   });
+  test("Bug#12578: questionPositionProgressText starts with a word and separates the current question from the total", () => {
+    const files = fs.readdirSync(localizationDir).filter(name => name.endsWith(".ts"));
+    const errors: { [file: string]: string } = {};
+    let checked = 0;
+    files.forEach(file => {
+      const match = fs.readFileSync(path.join(localizationDir, file), "utf8").match(/^\s*questionPositionProgressText:\s*"((?:[^"\\]|\\.)*)"/m);
+      if (!match) return;
+      checked++;
+      const text = match[1];
+      const pos0 = text.indexOf("{0}");
+      const pos1 = text.indexOf("{1}");
+      // "Question {0} of {1}": a label first, then the current question, a separator ("of", "/") and the total.
+      const isValid = pos0 > 0 && !!text.substring(0, pos0).trim() && pos1 > pos0 && !!text.substring(pos0 + 3, pos1).trim();
+      if (!isValid) errors[file] = text;
+    });
+    expect(checked > 50, "found questionPositionProgressText strings").toBeTruthy();
+    expect(errors).toEqual({});
+  });
 });

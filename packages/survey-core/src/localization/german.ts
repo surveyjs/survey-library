@@ -59,6 +59,8 @@ export var germanSurveyStrings = {
   completeText: "Abschließen",
   // "Preview"
   previewText: "Vorschau",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Vorschau",
   // "Edit"
   editText: "Bearbeiten",
   // [Auto-translated] "Start"
@@ -88,7 +90,7 @@ export var germanSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0}/{1} Fragen beantwortet",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Frage {0} {1}",
+  questionPositionProgressText: "Frage {0} von {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Es sind keine Fragen vorhanden.",
   // "Thank you for completing the survey"

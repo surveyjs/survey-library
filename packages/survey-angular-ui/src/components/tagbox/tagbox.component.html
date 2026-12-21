@@ -28,7 +28,7 @@
         [attr.aria-describedby]="renderState.ariaQuestionDescribedby" [attr.aria-expanded]="false"
         [attr.aria-readonly]="true" [attr.aria-disabled]="true">
         <div *ngIf="model.readOnlyText" [class]="model.cssClasses.controlValue">
-            <sv-ng-string [model]="model.locReadOnlyText"></sv-ng-string>
+            <sv-ng-string-viewer [model]="model.locReadOnlyText"></sv-ng-string-viewer>
         </div>
         <sv-ng-action-bar [model]="renderState.editorButtons"></sv-ng-action-bar>
     </div>

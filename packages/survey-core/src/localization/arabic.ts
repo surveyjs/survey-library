@@ -59,6 +59,8 @@ export var arabicSurveyStrings = {
   completeText: "إرسال البيانات",
   // "Preview"
   previewText: "معاينة",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "معاينة",
   // "Edit"
   editText: "تعديل",
   // "Start"
@@ -88,7 +90,7 @@ export var arabicSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "تمت الإجابة على أسئلة {0} / {1}",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "سؤال {0} {1}",
+  questionPositionProgressText: "سؤال {0} من {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "لا توجد صفحة مرئية أو سؤال في النموذج",
   // "Thank you for completing the survey"

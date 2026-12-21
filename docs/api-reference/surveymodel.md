@@ -752,16 +752,34 @@ Available since: v2.0.0
 
 **Type**: `string`
 
-Specifies whether the [preview of given answers](https://surveyjs.io/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page) includes all or only answered questions.
+Specifies whether the [preview of given answers](#showPreviewBeforeComplete) includes all or only answered questions.
 
 Possible values:
 
 - `"allQuestions"` (default)
 - `"answeredQuestions"`
 
-[View Demo](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+[Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+
+[Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
 
 Available since: v2.0.0
+
+### `previewNavigationTitle`
+
+**Type**: `string`
+
+Specifies the localizable title of the preview step in the [table of contents](#showTOC) and the [page-based progress bar](#progressBarType). Applies when [`showPreviewInNavigation`](#showPreviewInNavigation) is enabled.
+
+Default value: `"Preview"` (taken from a [localization dictionary](https://github.com/surveyjs/survey-library/tree/2b40aebc278b4a14972e21b181309eb7094bc23c/packages/survey-core/src/localization))
+
+Enable [`progressBarShowNavigationText`](#progressBarShowNavigationText) to display the title in the progress bar.
+
+[Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+
+[Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+
+**Related APIs:** [`previewText`](#previewText)
 
 ### `previewText`
 
@@ -1148,9 +1166,25 @@ Specifies whether to show a preview of given answers before they are submitted.
 
 Default value: `false`
 
-[View Demo](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+[Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+
+[Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
 
 **Related APIs:** [`previewMode`](#previewMode), [`showPreview`](#showPreview), [`cancelPreview`](#cancelPreview)
+
+### `showPreviewInNavigation`
+
+**Type**: `boolean`
+
+Specifies whether to add the [Preview page](#showPreviewBeforeComplete) as the final step to the [table of contents](#showTOC) and the [page-based progress bar](#progressBarType).
+
+Default value: `false`
+
+[Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+
+[Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+
+**Related APIs:** [`previewNavigationTitle`](#previewNavigationTitle)
 
 ### `showProgressBar`
 

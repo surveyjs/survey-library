@@ -59,6 +59,8 @@ export var catalanSurveyStrings = {
   completeText: "Complet",
   // [Auto-translated] "Preview"
   previewText: "Preestrena",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Vista prèvia",
   // [Auto-translated] "Edit"
   editText: "Editar",
   // [Auto-translated] "Start"

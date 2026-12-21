@@ -522,6 +522,19 @@
         }
       ]
     },
+    "showPreviewInNavigation": {
+      "type": "boolean"
+    },
+    "previewNavigationTitle": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/definitions/locstring"
+        }
+      ]
+    },
     "requiredMark": {
       "type": "string"
     },

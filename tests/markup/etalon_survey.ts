@@ -374,5 +374,32 @@ registerMarkupTests(
       },
       snapshot: "survey-completed-before-page-layout-containers",
       etalon: "header, completed before page, footer"
+    },
+    {
+      name: "Test Survey progress buttons with the preview step",
+      json: {
+        showPreviewBeforeComplete: true,
+        showPreviewInNavigation: true,
+        previewNavigationTitle: "Summary",
+        showProgressBar: true,
+        progressBarType: "pages",
+        progressBarShowPageNumbers: true,
+        pages: [
+          { name: "page1", navigationTitle: "Page 1", elements: [{ type: "text", name: "q1" }] },
+          { name: "page2", navigationTitle: "Page 2", elements: [{ type: "text", name: "q2" }] }
+        ]
+      },
+      event: "onAfterRenderSurvey",
+      initSurvey: (survey) => {
+        survey.headerView = "basic";
+        survey["needRenderIcons"] = false;
+      },
+      initSurveyAfterIdSetup: (survey) => {
+        survey.showPreview();
+      },
+      getElement: (el) => {
+        return <HTMLElement>el?.querySelector(".sd-progress-buttons");
+      },
+      snapshot: "survey-progress-buttons-preview-step"
     }
   ]);

@@ -59,6 +59,8 @@ export var russianSurveyStrings = {
   completeText: "Готово",
   // "Preview"
   previewText: "Предварительный просмотр",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Предварительный просмотр",
   // "Edit"
   editText: "Редактирование",
   // "Start"
@@ -88,7 +90,7 @@ export var russianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Отвечено на {0}/{1} вопросов",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Вопрос {0} {1}",
+  questionPositionProgressText: "Вопрос {0} из {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Нет ни одного вопроса.",
   // "Thank you for completing the survey"

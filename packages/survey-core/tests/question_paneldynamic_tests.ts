@@ -11817,10 +11817,10 @@ describe("the value a new panel's default announces", () => {
     expect(log, "#1").toEqual([["q2", 1, 12]]);
     expect(panel.value, "#2").toEqual([{ q1: "a", q2: 10 }, { q2: 12 }, { q1: "b", q2: 11 }]);
   });
-  test("a template question's own edit keeps panel index -1, as released", () => {
+  test("a template question's own edit writes no record and raises no event", () => {
     const { survey, panel, log } = createSurvey({}, [{ q1: "a" }]);
     panel.template.getQuestionByName("q1").value = "x";
-    expect(log, "#1").toEqual([["q1", -1, "x"]]);
+    expect(log, "#1").toEqual([]);
     expect(survey.data, "#2: nothing is stored").toEqual({ p: [{ q1: "a", q2: 10 }] });
   });
 });
@@ -12288,4 +12288,29 @@ test("questionPerPage: Next shows the carousel panel with an error, Bug#12459", 
   panel.panels[1].getQuestionByName("q1").value = "b";
   expect(survey.performNext(), "#6").toBe(false);
   expect(panel.currentIndex, "#7").toBe(2);
+});
+test("Design mode: a question with pageSize keeps its template when its page is moved, Bug#12588", () => {
+  const survey = new SurveyModel();
+  survey.setDesignMode(true);
+  survey.fromJSON({
+    pages: [
+      { name: "page1", elements: [{ type: "text", name: "q1" }] },
+      { name: "page2", elements: [{ type: "paneldynamic", name: "loop", pageSize: 1,
+        templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] }] },
+      { name: "page3", elements: [{ type: "text", name: "q3" }] }
+    ]
+  });
+  survey.pages.forEach((p) => p.onFirstRendering());
+  const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("loop");
+  const template = panel.template;
+  expect(panel.renderedPanels, "#1: the template is rendered").toEqual([template]);
+  const page = survey.pages[1];
+  survey.pages.splice(1, 1);
+  survey.pages.splice(2, 0, page);
+  expect(survey.pages.map(p => p.name), "#2").toEqual(["page1", "page3", "page2"]);
+  expect(template.isDisposed, "#3: the template is not disposed").toBe(false);
+  expect(panel.template, "#4").toBe(template);
+  expect(panel.renderedPanels, "#5: the template is rendered").toEqual([template]);
+  expect(panel.toJSON(), "#6").toEqual({ name: "loop", pageSize: 1,
+    templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] });
 });

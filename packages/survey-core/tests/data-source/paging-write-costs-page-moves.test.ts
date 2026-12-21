@@ -530,7 +530,7 @@ describe("the completion pass judges only the questions a record answers", () =>
     survey.data = { pd: records(100, createRecord) };
     const question = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
     question.panels;
-    // The helper's rules (createRecordElementVisibility, clearValueInRecordsWithoutPanel), per record without
+    // The helper's rules (createRecordElementVisibility, clearValueInRecordsWithoutObject), per record without
     // a panel: an answered question with a visibleIf is judged once; the panel around q1 is judged once
     // with it; an unanswered question is not judged. A judged condition runs, except the one that reads no
     // record variable (q3's), which runs once for the walk.
@@ -547,8 +547,8 @@ describe("the completion pass judges only the questions a record answers", () =>
     let isInPass = false;
     let isWalking = false;
     const proto = <any>QuestionPanelDynamicModel.prototype;
-    const clear = proto.clearValueInRecordsWithoutPanel;
-    vi.spyOn(proto, "clearValueInRecordsWithoutPanel").mockImplementation(function (this: any, ...args: Array<any>): void {
+    const clear = proto.clearValueInRecordsWithoutObject;
+    vi.spyOn(proto, "clearValueInRecordsWithoutObject").mockImplementation(function (this: any, ...args: Array<any>): void {
       isInPass = true;
       try {
         clear.apply(this, args);

@@ -59,6 +59,8 @@ export var traditionalChineseSurveyStrings = {
   completeText: "提交問卷",
   // [Auto-translated] "Preview"
   previewText: "預覽",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "預覽",
   // [Auto-translated] "Edit"
   editText: "編輯",
   // [Auto-translated] "Start"
@@ -88,7 +90,7 @@ export var traditionalChineseSurveyStrings = {
   // [Auto-translated] "Answered {0}/{1} questions"
   questionsProgressText: "回答了{0}/{1}問題",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "{1}{0}問題",
+  questionPositionProgressText: "問題 {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "問卷中沒有問題或頁面",
   // "Thank you for completing the survey"

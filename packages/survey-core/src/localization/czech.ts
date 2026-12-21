@@ -59,6 +59,8 @@ export var czechSurveyStrings = {
   completeText: "Dokončit",
   // "Preview"
   previewText: "Náhled",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Náhled",
   // "Edit"
   editText: "Upravit",
   // "Start"
@@ -88,7 +90,7 @@ export var czechSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Zodpovězené otázky: {0} / {1}",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Otázka {0} {1}",
+  questionPositionProgressText: "Otázka {0} z {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Průzkum neobsahuje žádné otázky.",
   // "Thank you for completing the survey"

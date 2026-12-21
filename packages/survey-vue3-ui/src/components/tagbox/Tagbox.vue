@@ -56,7 +56,7 @@
       :class="question.getControlClass()"
     >
       <div v-if="question.readOnlyText" :class="question.cssClasses.controlValue">
-        <SvComponent :is="'survey-string'" :locString="question.locReadOnlyText" />
+        <SvComponent :is="'sv-string-viewer'" :model="question.locReadOnlyText" />
       </div>
       <SvComponent :is="'sv-action-bar'" :model="renderState.editorButtons" />
     </div>

@@ -59,6 +59,8 @@ export var philippinesStrings = {
   completeText: "Kumpleto",
   // "Preview"
   previewText: "Silipin",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Preview",
   // "Edit"
   editText: "I-edit",
   // "Start"
@@ -88,7 +90,7 @@ export var philippinesStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Sinagot ang {0}/{1} mga tanong",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Tanong {0} {1}",
+  questionPositionProgressText: "Tanong {0} ng {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Ang survey ay hindi naglalaman ng anumang nakikitang elemento.",
   // "Thank you for completing the survey"

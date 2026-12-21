@@ -59,6 +59,8 @@ export var welshSurveyStrings = {
   completeText: "Cwblhau",
   // "Preview"
   previewText: "Rhagolwg",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Rhagolwg",
   // "Edit"
   editText: "Golygu",
   // "Start"
@@ -88,7 +90,7 @@ export var welshSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Wedi ateb {0}/{1} cwestiwn",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Cwestiwn {0} {1}",
+  questionPositionProgressText: "Cwestiwn {0} o {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Does dim modd gweld tudalen na chwestiwn yn yr arolwg.",
   // "Thank you for completing the survey"

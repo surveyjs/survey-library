@@ -146,5 +146,88 @@ frameworks.forEach((framework) => {
         expect(surveyResult).toEqual({ first: "1", second: "2", third: "3" });
       });
     });
+
+    const previewInNavigationJson = {
+      showPreviewBeforeComplete: true,
+      showPreviewInNavigation: true,
+      previewNavigationTitle: "Summary",
+      pages: [
+        { name: "page1", elements: [{ type: "text", name: "q1", isRequired: true }] },
+        { name: "page2", elements: [{ type: "text", name: "q2" }] }
+      ]
+    };
+
+    test("showPreviewInNavigation: open preview from TOC, return with Previous and a TOC page item", async ({ page }) => {
+      await page.goto(`${url}${framework}`);
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, { ...previewInNavigationJson, showTOC: true });
+
+      const tocItem = (text: string) => page.locator(".sv_progress-toc .sv-list__item").filter({ hasText: text });
+      await expect(tocItem("Summary")).toBeVisible();
+
+      await tocItem("Summary").click();
+      await expect(page.locator(".sd-question__erbox").filter({ hasText: "Response required." })).toBeVisible();
+      await expect(getButtonByText(page, "Complete")).toHaveCount(0);
+
+      await page.locator("input[type=text]").fill("a");
+      await tocItem("Summary").click();
+      await expect(getButtonByText(page, "Complete")).toBeVisible();
+      await expect(tocItem("Summary")).toHaveClass(/sv-list__item--selected/);
+
+      await getButtonByText(page, "Previous").click();
+      await expect(getButtonByText(page, "Complete")).toHaveCount(0);
+      await expect(page.locator("input[type=text]")).toHaveCount(1);
+      await expect(tocItem("page2")).toHaveClass(/sv-list__item--selected/);
+
+      await tocItem("Summary").click();
+      await expect(getButtonByText(page, "Complete")).toBeVisible();
+      await tocItem("page1").click();
+      await expect(getButtonByText(page, "Complete")).toHaveCount(0);
+      await expect(page.locator("input[type=text]")).toHaveValue("a");
+      await expect(tocItem("page1")).toHaveClass(/sv-list__item--selected/);
+    });
+
+    test("showPreviewInNavigation, singlePage: a TOC page item leaves preview and focuses that page", async ({ page }) => {
+      await page.goto(`${url}${framework}`);
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, { ...previewInNavigationJson, questionsOnPageMode: "singlePage", showTOC: true, showProgressBar: true, progressBarType: "pages" });
+
+      const tocItem = (text: string) => page.locator(".sv_progress-toc .sv-list__item").filter({ hasText: text });
+      await expect(page.locator(".sd-progress-buttons__list")).toHaveCount(0);
+      await page.locator("input[type=text]").first().fill("a");
+      await tocItem("Summary").click();
+      await expect(getButtonByText(page, "Complete")).toBeVisible();
+      await expect(tocItem("Summary")).toHaveClass(/sv-list__item--selected/);
+      await expect(page.locator(".sd-progress-buttons__list")).toHaveCount(0);
+
+      await tocItem("page2").click();
+      await expect(getButtonByText(page, "Complete")).toHaveCount(0);
+      await expect(page.locator("input[type=text]")).toHaveCount(2);
+      await expect(page.locator("input[type=text]").nth(1)).toBeFocused();
+      await expect(tocItem("page2")).toHaveClass(/sv-list__item--selected/);
+    });
+
+    test("showPreviewInNavigation: the preview step in the pages progress bar", async ({ page }) => {
+      await page.goto(`${url}${framework}`);
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, { ...previewInNavigationJson, showProgressBar: true, progressBarType: "pages", progressBarLocation: "top" });
+
+      const steps = page.locator(".sd-progress-buttons__list > li");
+      await expect(steps).toHaveCount(3);
+
+      await page.locator("input[type=text]").fill("a");
+      await page.getByRole("tab", { name: "Summary" }).click();
+      await expect(getButtonByText(page, "Complete")).toBeVisible();
+      await expect(steps).toHaveCount(3);
+      await expect(steps.nth(2)).toHaveClass(/sd-progress-buttons__list-element--current/);
+
+      await page.getByRole("tab", { name: "page2" }).click();
+      await expect(getButtonByText(page, "Complete")).toHaveCount(0);
+      await expect(steps.nth(1)).toHaveClass(/sd-progress-buttons__list-element--current/);
+
+      await page.getByRole("tab", { name: "Summary" }).click();
+      await getButtonByText(page, "Complete").click();
+      expect(await getSurveyResult(page)).toEqual({ q1: "a" });
+    });
   });
 });

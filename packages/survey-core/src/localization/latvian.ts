@@ -59,6 +59,8 @@ export var latvianSurveyStrings = {
   completeText: "Iesniegt",
   // "Preview"
   previewText: "Priekšskatījums",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Priekšskatījums",
   // "Edit"
   editText: "Rediģēt",
   // "Start"
@@ -88,7 +90,7 @@ export var latvianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Atbildēts uz {0} / {1} jautājumiem",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Jautājums {0} par {1}",
+  questionPositionProgressText: "Jautājums {0} no {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Nav neviena jautājuma.",
   // "Thank you for completing the survey"

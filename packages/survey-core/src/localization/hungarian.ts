@@ -59,6 +59,8 @@ export var hungarianSurveyStrings = {
   completeText: "Kész",
   // "Preview"
   previewText: "Előnézet",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Előzetes",
   // "Edit"
   editText: "Szerkesztés",
   // "Start"
@@ -88,7 +90,7 @@ export var hungarianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Válaszolt kérdések: {0} / {1}",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Kérdés {0} {1}",
+  questionPositionProgressText: "Kérdés {0}/{1}",
   // [Auto-translated] "The survey doesn't contain any visible elements."
   emptySurvey: "A felmérés nem tartalmaz látható elemeket.",
   // "Thank you for completing the survey"

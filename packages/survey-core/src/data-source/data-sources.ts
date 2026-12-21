@@ -78,6 +78,13 @@ export abstract class LocalDataSource implements IDataSource {
       this.setArray(newArray, operations);
     }
   }
+  // An assignment of the owner's array from outside, inside a batch: the batch goes on from it, as writes made one by one would.
+  // The writes before it go with the array they built: the commit stores only the writes made after it, and nothing without one.
+  public onArrayAssigned(): void {
+    if (!this.isBatching) return;
+    this.batchArray = this.readStored();
+    this.batchOperations = [];
+  }
   /* The source does not page, so the request has nothing to say to it: the list reads it with no
      request at all wherever it reads through (a method with fewer parameters satisfies the
      interface), and the answer is the array itself, never a wrapper. */
@@ -192,10 +199,11 @@ export function hasFixedMembership(source: IDataSource): boolean {
    getMinCount: the records the owner always has (the Dynamic Matrix's rowCount). A stored array that
    is shorter reads padded up to it with copies of getDefaultRecord(); the padding is virtual and
    reaches the storage only with a write. The stored array is never truncated to it.
-   getDefaultRecord: what a padded record reads as; undefined without it. */
+   getDefaultRecord: what a padded record at index reads as; undefined without it. Without an index, undefined when
+   the record depends on its index: each padded record is then asked for at its index. */
 export interface IArrayDataSourceOptions {
   getMinCount?: () => number;
-  getDefaultRecord?: () => any;
+  getDefaultRecord?: (index?: number) => any;
 }
 // A local source over an array the caller owns, with every membership write: insert, remove and move.
 // The source owns how the storage reads - the padding included -; the owner owns how a write is
@@ -219,7 +227,7 @@ export class ArrayDataSource extends LocalDataSource {
     const stored = this.readStored();
     if (index < stored.length) return stored[index];
     if (index >= this.getMinCount()) return undefined;
-    return defaultRecord !== undefined ? defaultRecord : this.getDefaultRecord();
+    return defaultRecord !== undefined ? defaultRecord : this.getDefaultRecord(index);
   }
   // Appends copies of the default record until records holds the minimum count; records is modified and returned.
   protected padRecordsToMinCount(records: Array<any>): Array<any> {
@@ -227,15 +235,15 @@ export class ArrayDataSource extends LocalDataSource {
     if (records.length >= minCount) return records;
     const defaultRecord = this.getDefaultRecord();
     for (let i = records.length; i < minCount; i++) {
-      records.push(Helpers.getUnbindValue(defaultRecord));
+      records.push(Helpers.getUnbindValue(defaultRecord !== undefined ? defaultRecord : this.getDefaultRecord(i)));
     }
     return records;
   }
   private getMinCount(): number {
     return !!this.options.getMinCount ? this.options.getMinCount() : 0;
   }
-  private getDefaultRecord(): any {
-    return !!this.options.getDefaultRecord ? this.options.getDefaultRecord() : undefined;
+  private getDefaultRecord(index?: number): any {
+    return !!this.options.getDefaultRecord ? this.options.getDefaultRecord(index) : undefined;
   }
   // Wraps a local variable; the mutations replace it. For tests and standalone use.
   public static fromArray(arr?: Array<any>): ArrayDataSource {
@@ -414,8 +422,8 @@ export class RowsDataSource<T extends IDataSourceRow = IDataSourceRow> extends L
   /* The list hands the whole array back, and only the positions whose record instance changed are
      written: a write replaces one element of the array it read and keeps every other one, so the stale
      record of another row on the same key never overwrites it. The answer is copied first, which keeps
-     the keys that are not rows - a question sharing the value name, an unknown key -, and an empty
-     record deletes its key. */
+     the keys that are not rows - a question sharing the value name, an unknown key -, and a record with
+     no key left deletes its key: an empty value a record keeps ({ t: "" }) keeps it. */
   private writeRecords(records: Array<any>): void {
     const composed = this.getRecords();
     if (!Array.isArray(records) || records.length !== composed.length) return;
@@ -433,10 +441,11 @@ export class RowsDataSource<T extends IDataSourceRow = IDataSourceRow> extends L
     const newValue = isObject(value) ? Object.assign({}, value) : {};
     changed.forEach((index: number): void => {
       const key = items[index].value;
-      if (isRecordEmpty(records[index])) {
+      const record = records[index];
+      if (!record || Object.keys(record).every((field: string): boolean => record[field] === undefined)) {
         delete newValue[key];
       } else {
-        newValue[key] = records[index];
+        newValue[key] = record;
       }
     });
     this.storeValue(newValue, changed);

@@ -220,7 +220,7 @@ export class FilterField extends Base implements ILocalizableOwner, IFilterField
       this.name = name;
     }
     this.templateQuestion.onPropertyChanged.add((sender: Base, options: any): void => {
-      this.propertyValueChanged(options.name, options.oldValue, options.newValue, options.arrayChanges, options.target);
+      this.propertyValueChanged(options.name, options.oldValue, options.newValue, options.arrayChanges, options.target, options.locChange);
     });
     this.templateQuestion.onNestedPropertyChanged.add((sender: Base, options: any): void => {
       this.onNestedPropertyChanged.fire(this, options);

@@ -59,6 +59,8 @@ export var finnishSurveyStrings = {
   completeText: "Valmis",
   // "Preview"
   previewText: "Esikatselu",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Esikatselu",
   // "Edit"
   editText: "Muokkaa",
   // "Start"
@@ -88,7 +90,7 @@ export var finnishSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Olet vastannut {0} / {1} kysymykseen.",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Kysymys {0} {1}",
+  questionPositionProgressText: "Kysymys {0}/{1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Tässä kyselyssä ei ole yhtään näkyvillä olevaa sivua tai kysymystä.",
   // "Thank you for completing the survey"

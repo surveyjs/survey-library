@@ -59,6 +59,8 @@ export var kazakhStrings = {
   completeText: "Дайын",
   // "Preview"
   previewText: "Алдын ала қарау",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Алдын ала қарау",
   // "Edit"
   editText: "Редакциялау",
   // "Start"
@@ -88,7 +90,7 @@ export var kazakhStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0}/{1} сұрақтарға жауап",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "{0} сұрақ {1}",
+  questionPositionProgressText: "Сұрақ {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Бір де бір сұрақ жоқ.",
   // "Thank you for completing the survey"

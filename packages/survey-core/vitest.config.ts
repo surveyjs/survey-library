@@ -21,6 +21,7 @@ export default defineConfig({
       "tests/data-source/remote-source-integration-helpers.ts",
       "tests/linter/lint-fixtures.ts",
       "tests/filter/filter-test-helpers.ts",
+      "tests/data/container-kit.ts",
       "tests/expressions/oracle/**",
       "node_modules/**",
       "build/**",

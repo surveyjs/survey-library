@@ -59,6 +59,8 @@ export var frenchSurveyStrings = {
   completeText: "Terminer",
   // "Preview"
   previewText: "Aperçu",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Aperçu",
   // "Edit"
   editText: "Modifier",
   // "Start"

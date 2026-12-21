@@ -59,6 +59,8 @@ export var persianSurveyStrings = {
   completeText: "تکمیل",
   // "Preview"
   previewText: "پیش نمایش",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "پیش نمایش",
   // "Edit"
   editText: "ویرایش",
   // "Start"
@@ -88,7 +90,7 @@ export var persianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "تعداد پاسخ {0}/{1} سوال",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "سؤال {0} {1}",
+  questionPositionProgressText: "سؤال {0} از {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "صفحه ای یا گزینه ای برای این پرسشنامه موجود نیست.",
   // "Thank you for completing the survey"

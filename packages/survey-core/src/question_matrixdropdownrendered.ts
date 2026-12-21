@@ -615,18 +615,20 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     return this.footerRowValue;
   }
   public getColumnCount(): number {
-    const cells = this.getColumnCountCells();
+    const hasHeader = !!this.headerRow && this.headerRow.cells.length > 0;
+    const cells = hasHeader ? this.headerRow.cells : this.getFirstDataRowCells();
     let count = 0;
     for (let i = 0; i < cells.length; i++) {
-      if (this.isDataColumnCell(cells[i])) count++;
+      if (hasHeader ? this.isHeaderDataCell(cells[i]) : this.isDataColumnCell(cells[i])) count++;
     }
     if (count > 0) return count;
     return this.getVisibleDataColumnCount();
   }
-  private getColumnCountCells(): Array<QuestionMatrixDropdownRenderedCell> {
-    if (!!this.headerRow && this.headerRow.cells.length > 0) {
-      return this.headerRow.cells;
-    }
+  // The header row titles every data column, each choice of a column shown in multiple columns too: the corner and the action cells are empty.
+  private isHeaderDataCell(cell: QuestionMatrixDropdownRenderedCell): boolean {
+    return !!cell && !cell.isEmpty && !cell.isActionsCell && !cell.isErrorsCell;
+  }
+  private getFirstDataRowCells(): Array<QuestionMatrixDropdownRenderedCell> {
     const rows = this.rows || [];
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];

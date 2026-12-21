@@ -586,13 +586,15 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // The records' questions, by their own clearIfInvisible; in a hidden record only those hidden on their own (the record is clearInvisibleRecords').
   private clearObjectsIfInvisible(reason: string): void {
-    if (!this.isEmpty())this.writeRecordsOnce((): void => this.clearObjectsIfInvisibleCore(reason));
+    if (this.isEmpty()) return;
+    const build: NestedWalkBuild = reason === "onHiddenContainer" ? "none" : "rows";
+    this.writeRecordsOnce(build, (): void => this.clearObjectsIfInvisibleCore(reason, build));
   }
-  private clearObjectsIfInvisibleCore(reason: string): void {
+  private clearObjectsIfInvisibleCore(reason: string, build: NestedWalkBuild): void {
     this.forEachNestedElement((info: INestedElementInfo): void => {
       if (info.role === "total") return;
       getNestedElementQuestions(info).forEach((q: Question): void => { if (info.visible || !q.visible) q.clearValueIfInvisible(reason); });
-    }, { build: reason === "onHiddenContainer" ? "none" : "rows", visibleOnly: false });
+    }, { build: build, visibleOnly: false });
     this.clearValueInRecordsWithoutObject(reason);
     // The survey passes "none" at completion when its own setting is "none": a question's clearIfInvisible still decides.
     if (reason === "onComplete" || reason === "none") {
@@ -644,10 +646,13 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // Record-aware: an object judges the record it holds, and a record without one is judged by a temporary object.
   protected clearIncorrectNestedValues(): void {
-    this.writeRecordsOnce((): void => { this.clearIncorrectValuesInObjects(); this.recordCleanup.clearIncorrectValuesWithoutObjects(); });
+    this.writeRecordsOnce("rows", (): void => { this.clearIncorrectValuesInObjects(); this.recordCleanup.clearIncorrectValuesWithoutObjects(); });
   }
-  // A clean-up of many records stores the question's value once: one batch of the list, or of the records source while there is no list.
-  private writeRecordsOnce(run: () => void): void {
+  /* A clean-up of many records stores the question's value once: one batch of the list, or of the records source while there is no list.
+     The objects it reads (build) are built before the batch: a build stores what they compute past the batch, which a padded read
+     (minRowCount) does not see, and the commit would write over it. */
+  private writeRecordsOnce(build: NestedWalkBuild, run: () => void): void {
+    this.forEachNestedWalkItem(build, (): boolean => false);
     const list = this.dataListValue;
     let error: any;
     // A throw stores the writes made before it, as one write each did, and is rethrown after the batch.

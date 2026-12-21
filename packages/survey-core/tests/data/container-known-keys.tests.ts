@@ -335,6 +335,22 @@ describe("a records question's clean-up writes its value once", () => {
     expect(plain(survey.data), "#1").toStrictEqual({ q: [{ a: "S" }] });
     expect(q.rowCount, "#2").toBe(1);
   });
+  // The rows are built by the clean-up and store what they compute; the records source pads the value it reads to minRowCount.
+  const computedColumn = { type: "expression", name: "c", expression: "{row.a} + 1" };
+  test("matrixdynamic, minRowCount: a clean-up that builds the rows keeps what they compute", () => {
+    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "q", minRowCount: 3,
+      columns: recordQuestions.concat(<any>[computedColumn]).map(toColumn) }] });
+    survey.data = { q: [{ a: 1, d: "zz" }, { a: 2 }] };
+    survey.clearIncorrectValues();
+    expect(plain(survey.data)).toStrictEqual({ q: [{ a: 1, c: 2 }, { a: 2, c: 3 }, { c: 1 }] });
+  });
+  test("matrixdynamic, minRowCount: the clean-up at completion that builds the rows keeps what they compute", () => {
+    const survey = new SurveyModel({ clearInvisibleValues: "onComplete", elements: [{ type: "matrixdynamic", name: "q", minRowCount: 3,
+      columns: [{ type: "text", name: "a" }, { type: "text", name: "b", visibleIf: "{row.a} > 5" }, computedColumn].map(toColumn) }] });
+    survey.data = { q: [{ a: 1, b: "x" }, { a: 2 }] };
+    survey.doComplete();
+    expect(plain(survey.data)).toStrictEqual({ q: [{ a: 1, c: 2 }, { a: 2, c: 3 }, { c: 1 }] });
+  });
   test("a matrix inside a Dynamic Panel: the panel's record events for the matrix fire once, with the cleaned value, after the cell's", () => {
     const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "q", templateElements: [{ type: "text", name: "t" },
       { type: "matrixdynamic", name: "m", rowCount: 0, columns: recordQuestions.map(toColumn) }] }] });

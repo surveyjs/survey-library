@@ -157,6 +157,19 @@ describe("Matrix table CSS and cell aria labels", () => {
     expect(matrixdropdown.getRootStyle(), "disposed dropdown matrix has no rendered table").toEqual({});
     expect(matrixdynamic.getRootStyle(), "disposed dynamic matrix has no rendered table").toEqual({});
   });
+  test("root style counts the matrix choices of a column shown in multiple columns", () => {
+    const column = { name: "col1", cellType: "checkbox", showInMultipleColumns: true };
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrixdropdown", name: "q1", rows: ["row1"], choices: ["a", "b", "c"], columns: [column] },
+        { type: "matrixdropdown", name: "q2", showHeader: false, rows: [], choices: ["a", "b", "c"], columns: [column] },
+      ],
+    });
+    const matrix = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q1");
+    const matrixWithoutHeaderAndRows = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q2");
+    expect(matrix.getRootStyle(), "the column takes its choices from the matrix").toEqual({ "--sd-table-col-count": 3 });
+    expect(matrixWithoutHeaderAndRows.getRootStyle(), "no header and no rows: counted from the columns").toEqual({ "--sd-table-col-count": 3 });
+  });
   test("table css reflects showHeader, verticalAlign, alternateRows and the footer in a dynamic matrix", () => {
     const survey = new SurveyModel({
       elements: [{ type: "matrixdynamic", name: "q1", columns: [{ name: "col1" }], rowCount: 1 }],

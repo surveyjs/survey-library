@@ -651,7 +651,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     for (let i = 0; i < columns.length; i++) {
       const column = columns[i];
       if (this.matrix.IsMultiplyColumn(column)) {
-        const choices = column.getVisibleMultipleChoices();
+        const choices = this.getMultipleColumnChoices(column);
         count += Array.isArray(choices) ? choices.length : 0;
       } else {
         count++;

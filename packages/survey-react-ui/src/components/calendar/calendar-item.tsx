@@ -16,7 +16,11 @@ export class SurveyCalendarItem extends SurveyElementBase<ICalendarItemProps, an
     const calendar = this.props.calendar;
     return (
       <div className={item.css}
-        onClick={() => calendar.selectItem(item)}
+        onClick={(event) => {
+          if (event.detail > 1) return;
+          calendar.selectItem(item);
+        }}
+        onDoubleClick={() => calendar.doubleClickItem(item)}
         onMouseEnter={() => calendar.hoverItem(item)}>
         {item.text}
       </div>

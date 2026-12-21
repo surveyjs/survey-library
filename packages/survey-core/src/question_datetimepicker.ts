@@ -282,6 +282,11 @@ export class QuestionDateTimePickerModel extends Question {
     if (!this.calendarViewModelValue) {
       this.calendarViewModelValue = new CalendarViewModel(this.calendar);
       this.calendarViewModelValue.locale = this.getLocale();
+      this.calendarViewModelValue.onItemDoubleClick.add(() => {
+        if (!!this.popupModelValue && this.popupModelValue.isVisible) {
+          this.applyPopupSelection();
+        }
+      });
     }
     return this.calendarViewModelValue;
   }

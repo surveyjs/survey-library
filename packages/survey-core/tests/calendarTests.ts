@@ -194,6 +194,19 @@ describe("CalendarModel", () => {
     expect(log).toHaveLength(2);
   });
 
+  test("doubleClickItem reports a day and ignores a month or a year", () => {
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1) });
+    const log: Array<string> = [];
+    calendar.onItemDoubleClick.add((_, options) => log.push(options.item.text));
+
+    calendar.doubleClickItem(findDay(calendar, d(2026, 11, 9)));
+    calendar.model.zoom = "month";
+    calendar.doubleClickItem(calendar.items.filter(item => item.text === "November")[0]);
+    calendar.model.zoom = "year";
+    calendar.doubleClickItem(calendar.items.filter(item => item.text === "2026")[0]);
+    expect(log).toEqual(["9"]);
+  });
+
   test("Selecting the selected day again does not fire onValueChanged", () => {
     const calendar = createCalendar({ value: d(2026, 11, 9) });
     let counter = 0;

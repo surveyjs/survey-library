@@ -16,8 +16,12 @@ export class CalendarItemComponent extends BaseAngular<CalendarItem> {
   protected getModel(): CalendarItem {
     return this.item;
   }
-  public select(): void {
+  public select(event: MouseEvent): void {
+    if (event.detail > 1) return;
     this.calendar.selectItem(this.item);
+  }
+  public doubleClick(): void {
+    this.calendar.doubleClickItem(this.item);
   }
   public hover(): void {
     this.calendar.hoverItem(this.item);

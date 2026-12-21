@@ -1,4 +1,5 @@
 import { Base } from "../base";
+import { EventBase } from "../event";
 import { Action } from "../actions/action";
 import { ActionContainer } from "../actions/container";
 import { property } from "../decorators";
@@ -75,6 +76,8 @@ export class CalendarViewModel extends Base {
   @property() locale: string;
   @property() anchorMonthKey: string;
 
+  public onItemDoubleClick: EventBase<CalendarViewModel, { item: CalendarItem }> = this.addEvent<CalendarViewModel, { item: CalendarItem }>();
+
   constructor(public readonly model: CalendarModel) {
     super();
     this.model.onPropertyChanged.add(this.onModelChanged);
@@ -125,6 +128,15 @@ export class CalendarViewModel extends Base {
   public selectItem(item: CalendarItem): void {
     if (!item || item.isDisabled || item.isHidden) return;
     this.model.selectDate(item.date);
+  }
+  public doubleClickItem(item: CalendarItem): void {
+    if (!item || item.isDisabled || item.isHidden) return;
+    if (item.kind !== "day" || !this.isDayZoom) return;
+    // A double-click on the first range day skips the second click, so the range is still open.
+    if (this.model.range && !!this.model.rangeStart) {
+      this.model.selectDate(item.date);
+    }
+    this.onItemDoubleClick.fire(this, { item: item });
   }
   public hoverItem(item?: CalendarItem): void {
     if (!!item && (item.isDisabled || item.isHidden)) return;

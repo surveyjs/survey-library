@@ -645,6 +645,31 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.popupModel.isVisible).toBe(false);
   });
 
+  test("Double-clicking a day applies the date and closes the popup", () => {
+    const q = createQuestion();
+    q.value = "2026-11-09";
+    q.togglePopup();
+    const day = findDay(q.calendarViewModel, d(2026, 11, 20));
+    q.calendarViewModel.selectItem(day);
+    q.calendarViewModel.doubleClickItem(day);
+    expect(q.value).toBe("2026-11-20");
+    expect(q.inputValue).toBe("11/20/2026");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("Double-clicking a month only zooms in", () => {
+    const q = createQuestion();
+    q.value = "2026-11-09";
+    q.togglePopup();
+    q.calendar.zoom = "month";
+    const november = q.calendarViewModel.items.filter(item => item.text === "November")[0];
+    q.calendarViewModel.selectItem(november);
+    q.calendarViewModel.doubleClickItem(november);
+    expect(q.calendar.zoom).toBe("day");
+    expect(q.value).toBe("2026-11-09");
+    expect(q.popupModel.isVisible).toBe(true);
+  });
+
   test("Today selects the current day and leaves the value until Apply", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 18, 10, 17));
@@ -1333,6 +1358,17 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.popupModel.isVisible).toBe(false);
   });
 
+  test("Double-clicking a range day applies a one-day range", () => {
+    const q = createQuestion({ range: true });
+    q.togglePopup();
+    q.calendar.viewDate = d(2026, 11, 1);
+    const day = findRangeDay(q.calendarViewModel, d(2026, 11, 10));
+    q.calendarViewModel.selectItem(day);
+    q.calendarViewModel.doubleClickItem(day);
+    expect(q.value).toEqual(["2026-11-10", "2026-11-10"]);
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
   test("First click, close, open, second click", () => {
     const q = createQuestion({ range: true });
     q.togglePopup();
@@ -1912,6 +1948,17 @@ describe("QuestionDateTimePickerModel date and time", () => {
     applyPopup(q);
     expect(q.value).toBe("2026-11-21T00:00");
     expect(q.inputValue).toBe("11/21/2026 12:00 AM");
+  });
+
+  test("Double-clicking a date and time day applies the filled time", () => {
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 15 });
+    q.togglePopup();
+    q.calendar.viewDate = d(2026, 11, 1);
+    const day = findDay(q.calendarViewModel, d(2026, 11, 21));
+    q.calendarViewModel.selectItem(day);
+    q.calendarViewModel.doubleClickItem(day);
+    expect(q.value).toBe("2026-11-21T00:00");
+    expect(q.popupModel.isVisible).toBe(false);
   });
 
   test("Selecting a day fills the earliest available time", () => {

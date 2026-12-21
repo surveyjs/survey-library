@@ -1079,6 +1079,41 @@ describe("CalendarModel range", () => {
     expect(dates(calendar.model.value)).toEqual([d(2026, 11, 5).getTime(), d(2026, 11, 12).getTime()]);
   });
 
+  test("Dragging from the first day to the second commits the range", () => {
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1), range: true });
+    calendar.pressItem(rangeDay(calendar, d(2026, 11, 5)));
+    expect(calendar.model.rangeStart.getTime()).toBe(d(2026, 11, 5).getTime());
+    calendar.hoverItem(rangeDay(calendar, d(2026, 11, 12)));
+    expect(positions(calendar)).toEqual({ "5": "start", "6": "middle", "7": "middle", "8": "middle", "9": "middle", "10": "middle", "11": "middle", "12": "end" });
+    calendar.releaseItem(rangeDay(calendar, d(2026, 11, 12)));
+    expect(dates(calendar.model.value)).toEqual([d(2026, 11, 5).getTime(), d(2026, 11, 12).getTime()]);
+    expect(calendar.model.rangeStart).toBeUndefined();
+  });
+
+  test("Dragging backwards still commits the ordered range", () => {
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1), range: true });
+    calendar.pressItem(rangeDay(calendar, d(2026, 11, 12)));
+    calendar.hoverItem(rangeDay(calendar, d(2026, 11, 5)));
+    calendar.releaseItem(rangeDay(calendar, d(2026, 11, 5)));
+    expect(dates(calendar.model.value)).toEqual([d(2026, 11, 5).getTime(), d(2026, 11, 12).getTime()]);
+  });
+
+  test("Pressing and releasing the same day only sets rangeStart", () => {
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1), range: true });
+    calendar.pressItem(rangeDay(calendar, d(2026, 11, 5)));
+    calendar.releaseItem(rangeDay(calendar, d(2026, 11, 5)));
+    expect(calendar.model.rangeStart.getTime()).toBe(d(2026, 11, 5).getTime());
+    expect(calendar.model.value).toBeUndefined();
+  });
+
+  test("Dragging across the month boundary commits the range", () => {
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1), range: true });
+    calendar.pressItem(rangeDay(calendar, d(2026, 11, 27)));
+    calendar.hoverItem(rangeDay(calendar, d(2026, 12, 3), 1));
+    calendar.releaseItem(rangeDay(calendar, d(2026, 12, 3), 1));
+    expect(dates(calendar.model.value)).toEqual([d(2026, 11, 27).getTime(), d(2026, 12, 3).getTime()]);
+  });
+
   test("Clicking the same day twice gives a one-day range", () => {
     const calendar = createCalendar({ viewDate: d(2026, 11, 1), range: true });
     calendar.selectItem(rangeDay(calendar, d(2026, 11, 5)));

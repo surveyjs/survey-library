@@ -16,7 +16,13 @@ export class SurveyCalendarItem extends SurveyElementBase<ICalendarItemProps, an
     const calendar = this.props.calendar;
     return (
       <div className={item.css}
+        onMouseDown={(event) => {
+          if (event.button !== 0) return;
+          calendar.pressItem(item);
+        }}
+        onMouseUp={() => calendar.releaseItem(item)}
         onClick={(event) => {
+          if (calendar.model.range && item.kind === "day") return;
           if (event.detail > 1) return;
           calendar.selectItem(item);
         }}

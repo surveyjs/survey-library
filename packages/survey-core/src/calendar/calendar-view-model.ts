@@ -10,6 +10,7 @@ import { calendarCssClasses } from "./css-classes";
 import { CalendarModel, yearsInRange } from "./calendar";
 import { clampDate, getToday, isPeriodOutside, isSameDay, shiftMonth, toMonthStart } from "./date-utils";
 import { getCalendarMonthNames, getCalendarWeekdayShortNames } from "./calendar-locale";
+import { DomDocumentHelper } from "../global_variables_utils";
 
 const daysInGrid = 42;
 const listMonthsBefore = 12;
@@ -51,6 +52,12 @@ function periodEnd(kind: CalendarZoom, date: Date): Date {
 // the mobile month list. The rules of the calendar stay in CalendarModel.
 export class CalendarViewModel extends Base {
   private hoveredItem: CalendarItem;
+  private pressedItem: CalendarItem;
+  private rangePressMoved: boolean;
+  private completingRange: boolean;
+  private onDocumentMouseUp = (): void => {
+    this.releaseItem();
+  };
   private topToolbarValue: ActionContainer;
   private footerToolbarValue: ActionContainer;
   private listStart: Date;
@@ -129,6 +136,29 @@ export class CalendarViewModel extends Base {
     if (!item || item.isDisabled || item.isHidden) return;
     this.model.selectDate(item.date);
   }
+  public pressItem(item: CalendarItem): void {
+    if (!item || item.isDisabled || item.isHidden) return;
+    if (!this.model.range || item.kind !== "day" || !this.isDayZoom) return;
+    if (!!this.pressedItem)this.releaseItem();
+    this.pressedItem = item;
+    this.rangePressMoved = false;
+    this.completingRange = !!this.model.rangeStart;
+    if (!this.completingRange) {
+      this.selectItem(item);
+    }
+    this.hoverItem(item);
+    this.bindRangeRelease();
+  }
+  public releaseItem(item?: CalendarItem): void {
+    if (!this.pressedItem) return;
+    const end = this.selectableDay(item) || this.selectableDay(this.hoveredItem);
+    const shouldComplete = this.completingRange || this.rangePressMoved;
+    this.pressedItem = undefined;
+    this.unbindRangeRelease();
+    if (shouldComplete && !!end) {
+      this.selectItem(end);
+    }
+  }
   public doubleClickItem(item: CalendarItem): void {
     if (!item || item.isDisabled || item.isHidden) return;
     if (item.kind !== "day" || !this.isDayZoom) return;
@@ -140,6 +170,10 @@ export class CalendarViewModel extends Base {
   }
   public hoverItem(item?: CalendarItem): void {
     if (!!item && (item.isDisabled || item.isHidden)) return;
+    if (!item && !!this.pressedItem) return;
+    if (!!this.pressedItem && !!item && item.kind === "day" && !isSameDay(item.date, this.pressedItem.date)) {
+      this.rangePressMoved = true;
+    }
     if (this.hoveredItem === item) return;
     this.hoveredItem = item;
     this.refreshHover();
@@ -201,7 +235,22 @@ export class CalendarViewModel extends Base {
       this.footerToolbarValue = undefined;
     }
     this.detachMonthList();
+    this.unbindRangeRelease();
     super.dispose();
+  }
+  private selectableDay(item?: CalendarItem): CalendarItem {
+    if (!item || item.isDisabled || item.isHidden || item.kind !== "day") return undefined;
+    return item;
+  }
+  private bindRangeRelease(): void {
+    const doc = DomDocumentHelper.getDocument();
+    if (!doc) return;
+    doc.addEventListener("mouseup", this.onDocumentMouseUp);
+  }
+  private unbindRangeRelease(): void {
+    const doc = DomDocumentHelper.getDocument();
+    if (!doc) return;
+    doc.removeEventListener("mouseup", this.onDocumentMouseUp);
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     super.onPropertyValueChanged(name, oldValue, newValue);

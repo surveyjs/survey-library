@@ -107,9 +107,9 @@ Enhancement suggestions are tracked as [GitHub issues](https://github.com/survey
 - **Explain why this enhancement would be useful** to most SurveyJS Form Library users. You may also want to point out the other projects that solved it better and which could serve as inspiration.
 
 <!-- omit in toc -->
-#### API gaps found while integrating
+#### API gaps and missing features found while integrating
 
-If you, or an AI coding agent working for you, had to work around SurveyJS in application code, please report the gap instead of keeping the workaround. Follow [Missing API or found a bug?](./packages/survey-core/README.md#missing-api-or-found-a-bug): it lists what to include, what to leave out, and the `[API gap]` title prefix.
+If you, or an AI coding agent working for you, had to work around SurveyJS in application code, built functionality in the application that SurveyJS could provide, or concluded that a problem belongs to SurveyJS, please report it. Follow [Missing API or found a bug?](./packages/survey-core/README.md#missing-api-or-found-a-bug): it lists what to include, what to leave out, and the `[Bug]`, `[API gap]` and `[Feature request]` title prefixes. A feature request describes the scenario with generic examples, so we can design the feature for every application that needs it.
 
 Issues created through the GitHub CLI (`gh issue create`) or the GitHub API skip the issue forms. They are welcome as long as the body follows that format.
 

@@ -1,0 +1,47 @@
+name: Feature request
+description: Functionality that SurveyJS doesn't provide and that you built or need in your application.
+title: "[Feature request] "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        SurveyJS can ship a larger feature within several weeks when we find it important, and the scenarios developers report help us decide. Describe the scenario with generic examples, not your application's domain.
+        Please don't include application code, credentials or real data.
+        Survey Creator issues go to https://github.com/surveyjs/survey-creator/issues.
+  - type: input
+    id: version
+    attributes:
+      label: Package and version
+      description: For example, survey-core 3.2.4 and survey-react-ui 3.2.4.
+      placeholder: survey-core 3.2.4, survey-react-ui 3.2.4
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Scenario
+      description: What should survey authors or end users be able to do, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Generic examples
+      description: One or more made-up examples, such as a survey JSON and what end users should see or get.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today instead
+      description: The functionality you built in your application, a workaround, or "not possible yet".
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: How you would expect to enable it
+      description: For example, a question type, a property, an option or an event, and how you would use it.
+    validations:
+      required: false

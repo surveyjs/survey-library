@@ -745,8 +745,9 @@ export class QuestionCheckboxModel extends QuestionCheckboxBase {
     if (!Array.isArray(val)) return [super.valueFromData(val)];
     let value = [];
     for (let i = 0; i < val.length; i++) {
-      // With valuePropertyName, an item object is the stored record: it may hold fields of other questions
-      // that share the value (a dynamic panel), so it stays as is even when valuePropertyName is "value" (#12577).
+      // With valuePropertyName (or "value", which a choice comment area implies without it), an item object is
+      // the stored record: it may hold fields of other questions that share the value (a dynamic panel),
+      // so it stays as is even when that name is "value" (#12577).
       if (this.isValuePropertyNameRecord(val[i])) {
         value.push(val[i]);
         continue;
@@ -761,7 +762,7 @@ export class QuestionCheckboxModel extends QuestionCheckboxBase {
     return value;
   }
   private isValuePropertyNameRecord(val: any): boolean {
-    const name = this.valuePropertyName;
+    const name = this.getValuePropertyName();
     return !!name && !!val && typeof val === "object" && !Array.isArray(val) && name in val;
   }
   protected rendredValueFromData(val: any): any {

@@ -713,6 +713,20 @@ describe("baseselect", () => {
         check("no valuePropertyName", { elements: [checkbox({}), records(type, { valueName: "cars" })] },
           { cars: [{ value: "Ford", comment: "note", rating: 3 }] });
       });
+      test(type + ": without valuePropertyName ticking and a comment change keep the record fields, Bug#12577", () => {
+        const survey = new SurveyModel({ elements: [
+          checkbox({ choices: [{ value: "Ford", showCommentArea: true }, "Vauxhall", "Audi"] }),
+          records(type, { valueName: "cars" })] });
+        const q = <QuestionCheckboxModel>survey.getQuestionByName("cars");
+        survey.data = { cars: [{ value: "Ford", comment: "note", rating: 3 }, { value: "Vauxhall", rating: 4 }] };
+        q.clickItemHandler(q.choices[2], true);
+        expect(survey.data.cars, "#1 tick Audi").toEqual([{ value: "Ford", comment: "note", rating: 3 }, { value: "Vauxhall", rating: 4 }, { value: "Audi" }]);
+        q.setCommentValue(q.choices[0], "note2");
+        expect(survey.data.cars, "#2 change comment").toEqual([{ value: "Ford", comment: "note2", rating: 3 }, { value: "Vauxhall", rating: 4 }, { value: "Audi" }]);
+        q.clickItemHandler(q.choices[1], false);
+        expect(survey.data.cars, "#3 untick Vauxhall").toEqual([{ value: "Ford", comment: "note2", rating: 3 }, { value: "Audi" }]);
+        expect([...(q.renderedValue)], "#3 renderedValue").toEqual(["Ford", "Audi"]);
+      });
     });
     test("keyed by its name alone a dynamic panel still drops the fields", () => {
       const survey = new SurveyModel({ elements: [records("paneldynamic", { name: "cars" }), checkbox({ name: "cb", valueName: "cars", valuePropertyName: "car" })] });

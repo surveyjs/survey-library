@@ -15,7 +15,7 @@ import { settings } from "./settings";
 import { SurveyModel } from "./survey";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { ItemsByNameIndex } from "./utils/items-by-name-index";
-import { getMatrixCellAriaLabel, getMatrixTableBodyCss, getMatrixTableCss, getMatrixTableWrapperCss, isMatrixColumnsAutoWidth, setMatrixTableColCount } from "./utils/matrix-table";
+import { getMatrixCellAriaLabel, getMatrixTableBodyCss, getMatrixTableCss, getMatrixTableWrapperCss, isMatrixColumnsAutoWidth } from "./utils/matrix-table";
 import { IPlainDataOptions, ISaveToJSONOptions } from "./base-interfaces";
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { Question, QuestionValueType, IVerifyDataContext, readOnlyViewEmptyText } from "./question";
@@ -535,9 +535,6 @@ export class QuestionMatrixModel
   }
   public getTableWrapperCss(): string {
     return getMatrixTableWrapperCss(this.cssClasses, this.titleLocation);
-  }
-  public getRootStyle(): object {
-    return setMatrixTableColCount(super.getRootStyle(), this.visibleColumns.length);
   }
 
   /**

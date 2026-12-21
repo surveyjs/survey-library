@@ -103,6 +103,7 @@ export function getQuestionValueTypeInfo(type: string, json?: any): IQuestionVal
       return { shape: "array" };
     case "html":
     case "image":
+    case "qrcode":
       return { shape: "none" };
     default:
       return { shape: "unknown" };

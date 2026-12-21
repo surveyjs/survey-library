@@ -117,6 +117,7 @@ export const renamedIcons: any = {
   "panel": "toolbox-panel-24x24",
   "paneldynamic": "toolbox-dynamicpanel-24x24",
   "preview": "preview-24x24",
+  "qrcode": "toolbox-qrcode-24x24",
   "radiogroup": "toolbox-radiogroup-24x24",
   "ranking": "toolbox-ranking-24x24",
   "rating": "toolbox-rating-24x24",

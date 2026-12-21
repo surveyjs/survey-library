@@ -276,6 +276,9 @@ export {
 } from "../../src/question_imagepicker";
 export { QuestionImageMapModel, getImageMapItemFields } from "../../src/question_imagemap";
 export { QuestionImageModel } from "../../src/question_image";
+export { QuestionQrCodeModel } from "../../src/question_qrcode";
+export { createQrCodeMatrix, createQrCodeSvg, createQrCodeSvgDataUrl, createQrCodePngDataUrl } from "../../src/utils/qrcode";
+export type { IQrCodeOptions } from "../../src/utils/qrcode";
 export { QuestionSignaturePadModel } from "../../src/question_signaturepad";
 export {
   QuestionPanelDynamicModel,

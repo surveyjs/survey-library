@@ -83,6 +83,7 @@ export { ReactElementFactory } from "../src/element-factory";
 export { SurveyQuestionImagePicker } from "../src/imagepicker";
 export { SurveyQuestionImageMap } from "../src/reactquestion_imagemap";
 export { SurveyQuestionImage } from "../src/image";
+export { SurveyQuestionQrCode } from "../src/qrcode";
 export {
   SurveyQuestionFilter, SurveyFilterModal, SurveyFilterPresetDialog, SurveyFilterFieldPopup, SurveyFilterListItem,
   SurveyFilterChip, SurveyFilterSaveAsPopup

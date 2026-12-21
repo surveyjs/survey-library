@@ -1,0 +1,15 @@
+<div [class]="model.cssClasses.root" #contentElement>
+  <img
+    *ngIf="model.renderedImageUrl; else noImage"
+    [class]="model.cssClasses.image"
+    [attr.src]="model.renderedImageUrl | safeUrl"
+    [attr.alt]="model.renderedAltText"
+    [attr.width]="model.renderedSize"
+    [attr.height]="model.renderedSize"
+  />
+  <ng-template #noImage>
+    <div [class]="model.cssClasses.noImage">
+      <svg [iconName]="model.cssClasses.noImageSvgIconId" [size]="48" sv-ng-svg-icon></svg>
+    </div>
+  </ng-template>
+</div>

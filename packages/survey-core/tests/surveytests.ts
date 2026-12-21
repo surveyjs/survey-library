@@ -5231,12 +5231,13 @@ describe("Survey", () => {
   test("ElementFactory.getAllToolboxTypes()", () => {
     let defaultToolboxNames = ElementFactory.Instance.getAllToolboxTypes();
     let defaultNames = ElementFactory.Instance.getAllTypes();
-    expect(defaultToolboxNames, "They are the same by default").toEqual(defaultNames);
+    expect(defaultToolboxNames, "They are the same by default, except qrcode").toEqual(defaultNames.filter(name => name !== "qrcode"));
     const type = "toolbox-test-type";
     ElementFactory.Instance.registerElement(type, (name: string): IElement => { return new PanelModel(name); }, false);
     defaultToolboxNames = ElementFactory.Instance.getAllToolboxTypes();
     defaultNames = ElementFactory.Instance.getAllTypes();
-    expect(defaultToolboxNames.length + 1, "We do use the new type for toolbox").toBe(defaultNames.length);
+    expect(defaultNames, "The new type is registered").toContain(type);
+    expect(defaultToolboxNames, "We do not use the new type for toolbox").not.toContain(type);
     ElementFactory.Instance.unregisterElement(type);
   });
   test("readOnlyCallback, bug #1818", () => {

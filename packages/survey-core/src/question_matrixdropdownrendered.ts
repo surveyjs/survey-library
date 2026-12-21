@@ -615,19 +615,49 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     return this.footerRowValue;
   }
   public getColumnCount(): number {
+    const cells = this.getColumnCountCells();
+    let count = 0;
+    for (let i = 0; i < cells.length; i++) {
+      if (this.isDataColumnCell(cells[i])) count++;
+    }
+    if (count > 0) return count;
+    return this.getVisibleDataColumnCount();
+  }
+  private getColumnCountCells(): Array<QuestionMatrixDropdownRenderedCell> {
     if (!!this.headerRow && this.headerRow.cells.length > 0) {
-      return this.headerRow.cells.length;
+      return this.headerRow.cells;
     }
     const rows = this.rows || [];
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (row.isErrorsRow || row.isDetailRow || row.cells.length === 0) continue;
-      if (row.cells.length === 1 && row.cells[0].colSpans > 1) {
-        return row.cells[0].colSpans;
-      }
-      return row.cells.length;
+      if (row.cells.length === 1 && row.cells[0].colSpans > 1) continue;
+      return row.cells;
     }
-    return 0;
+    return [];
+  }
+  private isDataColumnCell(cell: QuestionMatrixDropdownRenderedCell): boolean {
+    if (!cell || cell.isActionsCell || cell.isErrorsCell || cell.isEmpty) return false;
+    if (!!cell.column) return true;
+    // A transposed table turns each matrix row into a data column.
+    return !this.matrix.isColumnLayoutHorizontal && (!!cell.row || !!cell.locTitle);
+  }
+  private getVisibleDataColumnCount(): number {
+    if (!this.matrix.isColumnLayoutHorizontal) {
+      return this.matrix.visibleRows.length + (this.matrix.hasFooter ? 1 : 0);
+    }
+    let count = 0;
+    const columns = this.matrix.visibleColumns;
+    for (let i = 0; i < columns.length; i++) {
+      const column = columns[i];
+      if (this.matrix.IsMultiplyColumn(column)) {
+        const choices = column.getVisibleMultipleChoices();
+        count += Array.isArray(choices) ? choices.length : 0;
+      } else {
+        count++;
+      }
+    }
+    return count;
   }
   public get isRowsDragAndDrop(): boolean {
     const matrix = getDynamicMatrix(this.matrix);

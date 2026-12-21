@@ -537,7 +537,7 @@ export class QuestionMatrixModel
     return getMatrixTableWrapperCss(this.cssClasses, this.titleLocation);
   }
   public getRootStyle(): object {
-    return setMatrixTableColCount(super.getRootStyle(), this.visibleColumns.length + (this.hasRows ? 1 : 0));
+    return setMatrixTableColCount(super.getRootStyle(), this.visibleColumns.length);
   }
 
   /**

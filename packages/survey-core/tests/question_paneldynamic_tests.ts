@@ -1215,6 +1215,8 @@ describe("Survey_QuestionPanelDynamic", () => {
     //clear data
     survey.data = {};
     var dymamicPanel = <QuestionPanelDynamicModel>survey.getAllQuestions()[0];
+    expect(dymamicPanel.panelCount, "survey.data = {} is an empty value: no panel").toBe(0);
+    dymamicPanel.addPanel();
     var q1 = <Question>dymamicPanel.panels[0].questions[0];
     q1.value = "test";
     expect(q1.value, "question keep the value").toBe("test");
@@ -11551,7 +11553,7 @@ describe("Dynamic panel without paging keeps its released behaviour", () => {
     expect(question.panels[0].getQuestionByName("q1").value, "#1").toBe(1);
     question.clearValue();
     expect(question.panels[0].getQuestionByName("q1").isEmpty(), "#2: the panel no longer shows the old answer").toBe(true);
-    expect(survey.data, "#3: and nothing is written back").toEqual({});
+    expect(survey.data, "#3: the authored count's created records are stored").toEqual({ pd: [{}, {}, {}] });
   });
   /* A cleared Dynamic Panel is the question built from its JSON: the panelCount panels of new records,
      with the template defaults - no old answer comes back. An emptying assignment gives what a survey
@@ -11584,9 +11586,8 @@ describe("Dynamic panel without paging keeps its released behaviour", () => {
       expect(fresh()).toEqual({ value: [{ d: "dd", pi: 0 }, { d: "dd", pi: 1 }, { d: "dd", pi: 2 }], s: 3, panelCount: 3,
         shown: [[undefined, "dd", 0], [undefined, "dd", 1], [undefined, "dd", 2]] });
     });
-    test("a survey that loads an empty array shows its panels without the static default, as released", () => {
-      expect(fresh({ p: [] })).toEqual({ value: [{ pi: 0 }, { pi: 1 }, { pi: 2 }], s: 3, panelCount: 3,
-        shown: [[undefined, undefined, 0], [undefined, undefined, 1], [undefined, undefined, 2]] });
+    test("a survey that loads an empty array shows no panel", () => {
+      expect(fresh({ p: [] })).toEqual({ value: [], s: 0, panelCount: 0, shown: [] });
     });
     test("clearValue gives the question built from its JSON", () => {
       const survey = answered();
@@ -11606,7 +11607,8 @@ describe("Dynamic panel without paging keeps its released behaviour", () => {
     test("setValue with an empty array gives a survey that loads it", () => {
       const survey = answered();
       survey.setValue("p", []);
-      expect(state(survey)).toEqual(fresh({ p: [] }));
+      // survey.setValue keeps no empty value in the data.
+      expect(state(survey)).toEqual(Object.assign(fresh({ p: [] }), { value: undefined }));
     });
     test("survey.data with an empty array gives a survey that loads it", () => {
       const survey = answered();
@@ -11714,12 +11716,12 @@ describe("the value-change events of a dynamic panel's add and remove", () => {
     expect(log.filter((s: string) => s.split("->")[0] === s.split("->")[1]), "#1").toEqual([]);
     expect(panel.panelCount, "#2").toBe(3);
   });
-  test("removing a panel without a stored record raises onDynamicPanelRemoved and the count callback", () => {
+  // Every panel has its stored record: an emptying assignment leaves no panel, and the padded ones are stored.
+  test("removing a panel raises onDynamicPanelRemoved and the count callback", () => {
     const survey = new SurveyModel({
       elements: [{ type: "paneldynamic", name: "p", panelCount: 3, templateElements: [{ type: "text", name: "a" }] }]
     });
     const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("p");
-    panel.value = [];
     const log = new Array<string>();
     survey.onDynamicPanelRemoving.add((_, options) => { log.push("removing " + options.panelIndex); });
     survey.onDynamicPanelRemoved.add((_, options) => { log.push("removed " + options.panelIndex); });
@@ -11789,12 +11791,11 @@ describe("the value a new panel's default announces", () => {
     expect(log, "#1").toEqual([]);
     expect(panel.value[3], "#2").toEqual({ q2: 13 });
   });
-  test("a record that survey.data appends announces its default with its index", () => {
+  test("a record that survey.data appends holds its default; no record event fires", () => {
     const { survey, log } = createSurvey({}, [{ q1: "a" }]);
     survey.data = { p: [{ q1: "a", q2: 10 }, { q1: "b" }] };
-    expect(log.filter(entry => entry[1] !== 1), "#1: every announcement names the new panel").toEqual([]);
-    expect(log.length > 0, "#2").toBe(true);
-    expect(survey.data, "#3").toEqual({ p: [{ q1: "a", q2: 10 }, { q1: "b", q2: 11 }] });
+    expect(log, "#1").toEqual([]);
+    expect(survey.data, "#2").toEqual({ p: [{ q1: "a", q2: 10 }, { q1: "b", q2: 11 }] });
   });
   test("a paged addPanel announces no default; the records hold them", () => {
     const { panel, log } = createSurvey({ pageSize: 2 }, [{ q1: "a" }, { q1: "b" }, { q1: "c" }]);

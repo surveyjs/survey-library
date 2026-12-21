@@ -1193,6 +1193,8 @@ describe("question ranking", () => {
     survey.mergeData({ q1: ["b"] });
     expect(survey.getValue("q1"), "mergeData").toEqual(["b", "a", "c"]);
     const pd = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    expect(pd.panelCount, "survey.data without the panel's key leaves it with no panel").toBe(0);
+    pd.addPanel();
     const changes: Array<any> = [];
     survey.onDynamicPanelValueChanged.add((_, options) => { changes.push(options.value); });
     pd.panels[0].getQuestionByName("q2").value = ["c"];

@@ -2898,6 +2898,10 @@ export class Question extends SurveyElement<Question>
   public isAnswerCorrect(): boolean {
     return this.correctAnswerCount == this.quizQuestionCount;
   }
+  // survey.clear(): the defaults apply again.
+  public updateValueOnSurveyClear(): void {
+    this.updateValueWithDefaults();
+  }
   public updateValueWithDefaults(): void {
     if (this.isLoadingFromJson || (!this.isDesignMode && this.isDefaultValueEmpty())) return;
     const isEmpty = this.isEmpty();
@@ -3655,6 +3659,10 @@ export class Question extends SurveyElement<Question>
   // survey.setValue: the value it is about to store for the question's value name; the question may change it.
   public onSurveyValueChanging(newValue: any): any {
     return newValue;
+  }
+  // survey.setValue: the value equals the stored one, yet assigning it changes the question.
+  public isEqualSurveyValueChange(newValue: any): boolean {
+    return false;
   }
   updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     newValue = this.getUnbindValue(newValue);

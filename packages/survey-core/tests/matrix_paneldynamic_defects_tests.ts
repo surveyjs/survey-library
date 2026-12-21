@@ -510,7 +510,7 @@ describe("a throw while the dynamic matrix's row count follows an assigned value
     expect(survey.data, "#3").toEqual({ m: [{ c: "x" }, { c: "d" }] });
     expect(matrix.rowCount, "#4").toBe(2);
   });
-  test("a cell throws while the assigned value rebuilds the rows: the next value below the initial row count keeps the rows", () => {
+  test("a cell throws while the assigned value rebuilds the rows: the next value gives the row count, as without the throw", () => {
     const { survey, matrix } = createMatrix({ columns: [{ name: "c", cellType: "throwingonattach" }] });
     throwOnNextCell();
     try {
@@ -521,8 +521,8 @@ describe("a throw while the dynamic matrix's row count follows an assigned value
     matrix.value = [{ c: "x" }];
     expect(matrix.value, "#2").toEqual([{ c: "x" }]);
     expect(survey.data, "#3").toEqual({ m: [{ c: "x" }] });
-    expect(matrix.rowCount, "#4").toBe(4);
-    expect(matrix.visibleRows.length, "#5").toBe(4);
+    expect(matrix.rowCount, "#4").toBe(1);
+    expect(matrix.visibleRows.length, "#5").toBe(1);
   });
 });
 
@@ -706,16 +706,17 @@ describe("Bug#12147 a Dynamic Matrix keeps its empty rows in the value, as a Dyn
     const { survey, m } = createSurveyWithBoth({ rowCount: 2 });
     setCell(m, 0, "v");
     m.clearValue();
-    expect(m.value, "#1").toBeUndefined();
-    expect(survey.getValue("m"), "#2").toBeUndefined();
+    // A clear restores the authored count; the built rows store their created records.
+    expect(m.value, "#1").toEqual([{}, {}]);
+    expect(survey.getValue("m"), "#2").toEqual([{}, {}]);
     survey.data = {};
     expect(m.value, "#3").toEqual(survey.getValue("m"));
   });
-  test("survey.data replaced: an untouched matrix keeps its rows, as the panel keeps its panels", () => {
+  test("survey.data replaced: an untouched matrix and panel follow the absent value; survey.clear() restores the count", () => {
     const { survey, m, p } = createSurveyWithBoth({ rowCount: 2 }, { panelCount: 2 });
     survey.data = { other: 1 };
-    expect(m.rowCount, "#1").toBe(2);
-    expect(p.panelCount, "#2").toBe(2);
+    expect(m.rowCount, "#1").toBe(0);
+    expect(p.panelCount, "#2").toBe(0);
     expect(m.value, "#3").toBeUndefined();
     expect(survey.getValue("m"), "#4").toBeUndefined();
     survey.clear();

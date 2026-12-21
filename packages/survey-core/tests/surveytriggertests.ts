@@ -1794,7 +1794,11 @@ describe("A data load runs no question triggers, also when a nested item writes 
     const survey = new SurveyModel(surveyJSON({ elements: [chosen], slotsDefault: [{ slot: "k0" }, { slot: "k1" }, { slot: "k2" }] }));
     survey.data = loadedData(loadedChosen);
     expect(survey.getValue("slotValues").length, "the loaded records").toBe(2);
-    expectLoaded(survey, loadedChosen);
+    expect(survey.getVariable("count"), "the count after the load").toBe(2);
+    // The second record leaves "nested" out: its built nested panel follows the absent value and has no item.
+    expect(survey.getValue("slotValues")[1].nested, "the second record has no nested item").toBeUndefined();
+    expect(survey.getValue("slotValues")[0].nested[0].text, "the loaded record").toBe("x");
+    expect(survey.getValue("chosen"), "chosen").toEqual(loadedChosen.chosen);
   });
   test("the values after a load are the same with calculatedValueTrackDependencies on and off", () => {
     const load = (track: boolean): any => {

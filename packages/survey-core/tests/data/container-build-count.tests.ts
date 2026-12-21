@@ -2,15 +2,16 @@ import { describe, expect, test } from "vitest";
 import "../../src/question_checkbox";
 import { SurveyModel } from "../../src/survey";
 import { Question } from "../../src/question";
+import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
+import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { plain } from "./container-kit";
+import { ComponentCollection } from "../../src/question_custom";
 
-/* How the Dynamic Panel and the matrix (matrixdynamic) build, count and pad their records, side by side, as master does
-   it. Each case runs over both types and reads its result from one table per section: a change of the rules changes a
-   cell, not a test.
-   - "// dp-02:" marks a cell the next rules change, with their result: a padded record is created and stored at the
-     build, the count follows the stored value whatever sets it, and clear() restores the authored count. "open:" marks
-     a cell they leave undecided. "// dp-01:" marks a cell the per-record build changes.
-   - "// differs:" marks a created record that shows no static default, with the other type's result.
+/* How the Dynamic Panel and the matrix (matrixdynamic) build, count and pad their records, side by side. Each case runs
+   over both types and reads its result from one table per section: a change of the rules changes a cell, not a test.
+   The rules: the count follows the stored value, at least the minimum, whatever sets it; a padded record is created and
+   stored; clear() restores the authored count; an absent value is an empty one.
+   - "// differs:" marks a cell where the types still differ, with the reason.
    A Dynamic Panel on the first page builds its panels when the survey is created (the page's first rendering); a matrix
    builds its rows when they are read. */
 
@@ -114,336 +115,259 @@ const timings: { [name: string]: (kit: IKit) => void } = {
 const assignPins: IPins = {
   "survey.data = [], right after the survey is created, count 2": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.data = a shorter value, right after the survey is created, count 2": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 1, built: [r("1")] },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "survey.data = a longer value, right after the survey is created, count 2": {
     md: { count: 3, ev: 0, data: [{ a: "1" }, { a: "2" }, { a: "3" }], bev: 1, built: [r("1"), r("2"), r("3")] },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.data = undefined, right after the survey is created, count 2": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "survey.setValue [], right after the survey is created, count 2": {
-    // dp-02: no object
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: no object
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 2, data: [r(), r()], bev: 0 }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.setValue a shorter value, right after the survey is created, count 2": {
     md: { count: 1, ev: 1, data: [{ a: "1" }], bev: 1, built: [r("1")] },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "survey.setValue a longer value, right after the survey is created, count 2": {
     md: { count: 3, ev: 1, data: [{ a: "1" }, { a: "2" }, { a: "3" }], bev: 1, built: [r("1"), r("2"), r("3")] },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 5, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.setValue undefined, right after the survey is created, count 2": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 2, data: [r(), r()], bev: 0 }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.mergeData [], right after the survey is created, count 2": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.mergeData a shorter value, right after the survey is created, count 2": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 1, built: [r("1")] },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "survey.mergeData a longer value, right after the survey is created, count 2": {
     md: { count: 3, ev: 0, data: [{ a: "1" }, { a: "2" }, { a: "3" }], bev: 1, built: [r("1"), r("2"), r("3")] },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.mergeData undefined, right after the survey is created, count 2": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "question.value = [], right after the survey is created, count 2": {
-    // dp-02: no object
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: no object
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "question.value = a shorter value, right after the survey is created, count 2": {
-    // dp-02: shows [r("1")], stored
-    md: { count: 2, ev: 1, data: [{ a: "1" }], bev: 2, built: [r("1"), r("ad")] },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 1, ev: 1, data: [{ a: "1" }], bev: 1, built: [r("1")] },
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "question.value = a longer value, right after the survey is created, count 2": {
     md: { count: 3, ev: 1, data: [{ a: "1" }, { a: "2" }, { a: "3" }], bev: 1, built: [r("1"), r("2"), r("3")] },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 4, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "question.value = undefined, right after the survey is created, count 2": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.data = [], after the objects are built, count 2": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.data = a shorter value, after the objects are built, count 2": {
-    md: { count: 1, ev: 1, data: [r("1")], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 1, ev: 2, data: [r("1")], bev: 0 },
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "survey.data = a longer value, after the objects are built, count 2": {
     md: { count: 3, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.data = undefined, after the objects are built, count 2": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
     md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "survey.setValue [], after the objects are built, count 2": {
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    // dp-02: no object
-    pd: { count: 2, ev: 2, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.setValue a shorter value, after the objects are built, count 2": {
     md: { count: 1, ev: 2, data: [r("1")], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "survey.setValue a longer value, after the objects are built, count 2": {
     md: { count: 3, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 5, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.setValue undefined, after the objects are built, count 2": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
     md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 2, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.mergeData [], after the objects are built, count 2": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.mergeData a shorter value, after the objects are built, count 2": {
-    md: { count: 1, ev: 1, data: [r("1")], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 1, ev: 2, data: [r("1")], bev: 0 },
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "survey.mergeData a longer value, after the objects are built, count 2": {
     md: { count: 3, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.mergeData undefined, after the objects are built, count 2": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
     md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "question.value = [], after the objects are built, count 2": {
-    // dp-02: no object
-    md: { count: 2, ev: 4, data: [r("ad"), r("ad")], bev: 0 },
-    // dp-02: no object
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "question.value = a shorter value, after the objects are built, count 2": {
-    // dp-02: shows [r("1")], stored
-    md: { count: 2, ev: 4, data: [r("1"), r("ad")], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 1, ev: 2, data: [r("1")], bev: 0 },
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "question.value = a longer value, after the objects are built, count 2": {
     md: { count: 3, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 4, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "question.value = undefined, after the objects are built, count 2": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    md: { count: 2, ev: 4, data: [r("ad"), r("ad")], bev: 0 },
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.data = [], right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 0, data: [], bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.data = a shorter value, right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 0, data: [{ a: "1" }], bev: 2, built: [r("1"), r("ad")] },
-    // dp-02: shows [r("1"), r("ad")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "ad" }], bev: 1, built: [r("1"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("1"), r("ad")], bev: 0 }
   },
   "survey.data = a longer value, right after the survey is created, count 2, min 2": {
     md: { count: 3, ev: 0, data: [{ a: "1" }, { a: "2" }, { a: "3" }], bev: 1, built: [r("1"), r("2"), r("3")] },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.data = undefined, right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 0, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.setValue [], right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 2, data: [r(), r()], bev: 0 }
+    md: { count: 2, ev: 2, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.setValue a shorter value, right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 1, data: [{ a: "1" }], bev: 2, built: [r("1"), r("ad")] },
-    // dp-02: shows [r("1"), r("ad")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 2, data: [{ a: "1" }, { a: "ad" }], bev: 1, built: [r("1"), r("ad")] },
+    pd: { count: 2, ev: 3, data: [r("1"), r("ad")], bev: 0 }
   },
   "survey.setValue a longer value, right after the survey is created, count 2, min 2": {
     md: { count: 3, ev: 1, data: [{ a: "1" }, { a: "2" }, { a: "3" }], bev: 1, built: [r("1"), r("2"), r("3")] },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 5, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.setValue undefined, right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 2, data: [r(), r()], bev: 0 }
+    md: { count: 2, ev: 2, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.mergeData [], right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 0, data: [], bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.mergeData a shorter value, right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 0, data: [{ a: "1" }], bev: 2, built: [r("1"), r("ad")] },
-    // dp-02: shows [r("1"), r("ad")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "ad" }], bev: 1, built: [r("1"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("1"), r("ad")], bev: 0 }
   },
   "survey.mergeData a longer value, right after the survey is created, count 2, min 2": {
     md: { count: 3, ev: 0, data: [{ a: "1" }, { a: "2" }, { a: "3" }], bev: 1, built: [r("1"), r("2"), r("3")] },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.mergeData undefined, right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 0, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.value = [], right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.value = a shorter value, right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 1, data: [{ a: "1" }], bev: 2, built: [r("1"), r("ad")] },
-    // dp-02: shows [r("1"), r("ad")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "ad" }], bev: 1, built: [r("1"), r("ad")] },
+    pd: { count: 2, ev: 2, data: [r("1"), r("ad")], bev: 0 }
   },
   "question.value = a longer value, right after the survey is created, count 2, min 2": {
     md: { count: 3, ev: 1, data: [{ a: "1" }, { a: "2" }, { a: "3" }], bev: 1, built: [r("1"), r("2"), r("3")] },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 4, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "question.value = undefined, right after the survey is created, count 2, min 2": {
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.data = [], after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.data = a shorter value, after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 1, data: [r("1"), r("ad")], bev: 0 },
-    // dp-02: shows [r("1"), r("ad")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    pd: { count: 2, ev: 1, data: [r("1"), r("ad")], bev: 0 }
   },
   "survey.data = a longer value, after the objects are built, count 2, min 2": {
     md: { count: 3, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.data = undefined, after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.setValue [], after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 2, data: [r(), r()], bev: 0 }
+    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.setValue a shorter value, after the objects are built, count 2, min 2": {
-    md: { count: 2, ev: 2, data: [r("1"), r("ad")], bev: 0 },
-    // dp-02: shows [r("1"), r("ad")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 3, data: [r("1"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 3, data: [r("1"), r("ad")], bev: 0 }
   },
   "survey.setValue a longer value, after the objects are built, count 2, min 2": {
     md: { count: 3, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 5, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.setValue undefined, after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 2, data: [r(), r()], bev: 0 }
+    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.mergeData [], after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.mergeData a shorter value, after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 1, data: [r("1"), r("ad")], bev: 0 },
-    // dp-02: shows [r("1"), r("ad")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    pd: { count: 2, ev: 1, data: [r("1"), r("ad")], bev: 0 }
   },
   "survey.mergeData a longer value, after the objects are built, count 2, min 2": {
     md: { count: 3, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 1, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "survey.mergeData undefined, after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.value = [], after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.value = a shorter value, after the objects are built, count 2, min 2": {
-    md: { count: 2, ev: 1, data: [r("1"), r("ad")], bev: 0 },
-    // dp-02: shows [r("1"), r("ad")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 2, data: [r("1"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 2, data: [r("1"), r("ad")], bev: 0 }
   },
   "question.value = a longer value, after the objects are built, count 2, min 2": {
     md: { count: 3, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 },
-    pd: { count: 3, prop: 2, ev: 6, data: [r("1"), r("2"), r("3")], bev: 0 }
+    pd: { count: 3, ev: 4, data: [r("1"), r("2"), r("3")], bev: 0 }
   },
   "question.value = undefined, after the objects are built, count 2, min 2": {
     md: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 },
-    // dp-02: shows [r("ad"), r("ad")], stored
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   }
 };
 
@@ -469,56 +393,51 @@ describe("records build and count: an assignment against the count 2", () => {
 
 const clearPins: IPins = {
   "survey.clear() after an answer, count 2": {
-    // dp-02: the authored count: shows [r("ad"), r("ad")], stored
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
     pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.clearValue() after an answer, count 2": {
-    md: { count: 2, ev: 4, data: [r("ad"), r("ad")], bev: 0 },
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
     pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.clear() built, nothing answered, count 2": {
-    // dp-02: the authored count: shows [r("ad"), r("ad")], stored
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
     pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.clearValue() built, nothing answered, count 2": {
-    md: { count: 2, ev: 4, data: [r("ad"), r("ad")], bev: 0 },
+    md: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 },
     pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.clear() nothing built, count 2": {
-    md: { count: 2, ev: 0, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
     pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.clearValue() nothing built, count 2": {
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
+    md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
     pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.clear() after an answer, count 2, min 1": {
-    // dp-02: the authored count: shows [r("ad"), r("ad")], stored
-    md: { count: 1, ev: 1, data: [r("ad")], bev: 0 },
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.clearValue() after an answer, count 2, min 1": {
-    md: { count: 2, ev: 4, data: [r("ad"), r("ad")], bev: 0 },
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
     pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.clear() built, nothing answered, count 2, min 1": {
-    // dp-02: the authored count: shows [r("ad"), r("ad")], stored
-    md: { count: 1, ev: 1, data: [r("ad")], bev: 0 },
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 },
+    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.clearValue() built, nothing answered, count 2, min 1": {
-    md: { count: 2, ev: 4, data: [r("ad"), r("ad")], bev: 0 },
+    md: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 },
     pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   },
   "survey.clear() nothing built, count 2, min 1": {
-    // dp-02: the authored count: shows [r("ad"), r("ad")], stored
-    md: { count: 1, ev: 0, data: undefined, bev: 2, built: [r("ad")] },
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 2, ev: 2, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
+    pd: { count: 2, ev: 2, data: [r("ad"), r("ad")], bev: 0 }
   },
   "question.clearValue() nothing built, count 2, min 1": {
-    md: { count: 2, ev: 1, data: undefined, bev: 2, built: [r("ad"), r("ad")] },
+    md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
     pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
   }
 };
@@ -579,20 +498,15 @@ describe("records build and count: a clear", () => {
 const countSetFromCodePins: IPins = {
   "then survey.data = []": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "then survey.clear()": {
-    // dp-02: the authored count: shows [r("ad"), r("ad")], stored
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    md: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 },
     pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
   },
   "then question.value = []": {
-    // dp-02: no object
-    md: { count: 3, ev: 6, data: [r("ad"), r("ad"), r("ad")], bev: 0 },
-    // dp-02: no object
-    // differs: the panels hold no static default; the matrix shows [r("ad"), r("ad"), r("ad")]
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   }
 };
 
@@ -609,28 +523,14 @@ describe("records build and count: the count property", () => {
         build(kit);
         setCount(kit, 3);
         expect(kit.q.toJSON()[countName(kit)], "#1: toJSON() gives the live count").toBe(3);
-        // differs: the matrix's rowCount property is the live count; the Dynamic Panel's keeps the authored 2.
-        expect(kit.q.getPropertyValue(countName(kit)), "#2: the count property").toBe(kind === "pd" ? 2 : 3);
+        expect(kit.q.getPropertyValue(countName(kit)), "#2: the count property is the live count").toBe(3);
         expect(dataOf(kit), "#3: the records follow the count").toStrictEqual([r("ad"), r("ad"), r("ad")]);
         check(observe(kit, calls[call]), countSetFromCodePins[call][kind]);
       });
     });
   });
-  /* The count each type keeps for a clear and for a write from code follows a removal. a only: the template has no
-     expression; with e and x the matrix's kept rows write what they compute, the padded record with it. */
-  const removalPins: { [template: string]: { md: any, pd: any } } = {
-    "a, e and x": {
-      md: { shown: [{ a: "1" }, { a: "ad" }], data: [r("1"), r("ad")] },
-      // dp-02: one object
-      pd: { shown: [{ a: "1" }], data: [r("1")] }
-    },
-    "a only": {
-      // differs: the second row shows "ad", which survey.data doesn't hold; the Dynamic Panel shows one panel.
-      // dp-02: one object
-      md: { shown: [{ a: "1" }, { a: "ad" }], data: [{ a: "1" }] },
-      pd: { shown: [{ a: "1" }], data: [{ a: "1" }] }
-    }
-  };
+  // A removal and a write from code move the count; a clear restores the authored one. a only: the template has no expression.
+  const removalPins: { [template: string]: any } = { "a, e and x": [r("1")], "a only": [{ a: "1" }] };
   kinds.forEach(kind => {
     Object.keys(removalPins).forEach(template => {
       test("the count 3, one object removed, then question.value = a shorter value, then survey.clear(), the template " + template + " [" + kind + "]", () => {
@@ -640,14 +540,12 @@ describe("records build and count: the count property", () => {
         if (kind === "pd") kit.q.removePanel(0); else kit.q.removeRow(0);
         expect(kit.q.getPropertyValue(countName(kit)), "#1: the count property follows the removal").toBe(2);
         kit.q.value = [{ a: "1" }];
-        const pin = removalPins[template][kind];
-        expect(shownOf(kit, ["a"]), "#2: what the objects show").toStrictEqual(pin.shown);
-        expect(dataOf(kit), "#3: stored").toStrictEqual(pin.data);
+        expect(shownOf(kit, ["a"]), "#2: what the objects show").toStrictEqual([{ a: "1" }]);
+        expect(dataOf(kit), "#3: stored").toStrictEqual(removalPins[template]);
         kit.survey.clear();
-        // dp-02: the authored count 3, each with "ad", stored (both types lowered the count they keep on the removal)
-        expect(shownOf(kit, ["a"]), "#4: survey.clear()").toStrictEqual(kind === "pd" ? [{ a: "ad" }, { a: "ad" }] : []);
+        expect(shownOf(kit, ["a"]), "#4: survey.clear() gives the authored count").toStrictEqual([{ a: "ad" }, { a: "ad" }, { a: "ad" }]);
         const cleared = template === "a only" ? { a: "ad" } : r("ad");
-        expect(dataOf(kit), "#5: stored after survey.clear()").toStrictEqual(kind === "pd" ? [cleared, cleared] : undefined);
+        expect(dataOf(kit), "#5: stored after survey.clear()").toStrictEqual([cleared, cleared, cleared]);
       });
     });
   });
@@ -656,8 +554,7 @@ describe("records build and count: the count property", () => {
 const laterPins: IPins = {
   "data set before the JSON, []": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 0, data: [r("ad"), r("ad")], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "data set before the JSON, a shorter value": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 1, built: [r("1")] },
@@ -669,66 +566,51 @@ const laterPins: IPins = {
 const laterPagePins: IPins = {
   "a question on page 2, survey.data = []": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "a question on page 2, survey.data = a shorter value": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 1, built: [r("1")] },
     pd: { count: 1, ev: 1, data: [r("1")], bev: 0 }
   },
   "a question on page 2, survey.data = undefined": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "a question on page 2, survey.setValue []": {
-    // dp-02: no object
-    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "a question on page 2, survey.setValue a shorter value": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 1, built: [r("1")] },
     pd: { count: 1, ev: 1, data: [r("1")], bev: 0 }
   },
   "a question on page 2, survey.setValue undefined": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "a question on page 2, survey.mergeData []": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "a question on page 2, survey.mergeData a shorter value": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 1, built: [r("1")] },
     pd: { count: 1, ev: 1, data: [r("1")], bev: 0 }
   },
   "a question on page 2, survey.mergeData undefined": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "a question on page 2, question.value = []": {
-    // dp-02: no object
-    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "a question on page 2, question.value = a shorter value": {
-    // dp-02: shows [r("1")]
-    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "ad" }], bev: 1, built: [r("1"), r("ad")] },
+    md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 1, built: [r("1")] },
     pd: { count: 1, ev: 1, data: [r("1")], bev: 0 }
   },
   "a question on page 2, question.value = undefined": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 1, built: [r("ad"), r("ad")] },
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r("ad"), r("ad")], bev: 0 }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   }
 };
 
@@ -760,26 +642,20 @@ describe("records build and count: data set before the JSON, a question on a lat
 
 const afterAnswerPins: IPins = {
   "survey.data = {}, a, e and x": {
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
     md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    // dp-02: open: no object, or as clear(): shows [r("ad"), r("ad")], stored
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "survey.data = { q: [] }, a, e and x": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 1, data: [r(), r()], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.data = {}, a only": {
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
     md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    pd: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{}, {}] }
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "survey.data = { q: [] }, a only": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 0, data: [], bev: 0, shown: [{}, {}] }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   }
 };
 
@@ -804,8 +680,7 @@ describe("records build and count: the objects an assignment keeps", () => {
   // the onValueChanged count.
   const keptPins: { [flow: string]: { md: any, pd: any } } = {
     "question.value = 1 record": {
-      // dp-02: one object: same [true], shows [{ a: "n1" }], stores [r("n1")]
-      md: { same: [true, true], shown: [{ a: "n1" }, { a: "ad" }], data: [r("n1"), r("ad")], ev: 4 },
+      md: { same: [true, false], shown: [{ a: "n1" }], data: [r("n1")], ev: 2 },
       pd: { same: [true, false], shown: [{ a: "n1" }], data: [r("n1")], ev: 2 }
     },
     "question.value = 2 records": {
@@ -814,10 +689,10 @@ describe("records build and count: the objects an assignment keeps", () => {
     },
     "question.value = 3 records": {
       md: { same: [true, true], shown: [{ a: "n1" }, { a: "n2" }, { a: "n3" }], data: [r("n1"), r("n2"), r("n3")], ev: 6 },
-      pd: { same: [true, true], shown: [{ a: "n1" }, { a: "n2" }, { a: "n3" }], data: [r("n1"), r("n2"), r("n3")], ev: 6 }
+      pd: { same: [true, true], shown: [{ a: "n1" }, { a: "n2" }, { a: "n3" }], data: [r("n1"), r("n2"), r("n3")], ev: 4 }
     },
     "survey.data = 1 record": {
-      md: { same: [false, false], shown: [{ a: "n1" }], data: [r("n1")], ev: 1 },
+      md: { same: [true, false], shown: [{ a: "n1" }], data: [r("n1")], ev: 2 },
       pd: { same: [true, false], shown: [{ a: "n1" }], data: [r("n1")], ev: 2 }
     },
     "survey.data = 2 records": {
@@ -826,7 +701,7 @@ describe("records build and count: the objects an assignment keeps", () => {
     },
     "survey.data = 3 records": {
       md: { same: [true, true], shown: [{ a: "n1" }, { a: "n2" }, { a: "n3" }], data: [r("n1"), r("n2"), r("n3")], ev: 6 },
-      pd: { same: [true, true], shown: [{ a: "n1" }, { a: "n2" }, { a: "n3" }], data: [r("n1"), r("n2"), r("n3")], ev: 6 }
+      pd: { same: [true, true], shown: [{ a: "n1" }, { a: "n2" }, { a: "n3" }], data: [r("n1"), r("n2"), r("n3")], ev: 1 }
     }
   };
 
@@ -852,8 +727,7 @@ describe("records build and count: the objects an assignment keeps", () => {
   });
   // c's choice h is shown while f is 1. Record 0 hides it (f: 2), the value is assigned, then record 0 shows it again.
   const choicePins: { [len: number]: { md: any, pd: any } } = {
-    // dp-02: one object: stores [{ f: 1, c: ["a", "h"] }]
-    1: { md: [{ f: 1, c: ["a", "h"] }, {}], pd: [{ f: 1, c: ["a", "h"] }] },
+    1: { md: [{ f: 1, c: ["a", "h"] }], pd: [{ f: 1, c: ["a", "h"] }] },
     2: { md: [{ f: 1, c: ["a", "h"] }, { f: 1 }], pd: [{ f: 1, c: ["a", "h"] }, { f: 1 }] },
     3: { md: [{ f: 1, c: ["a", "h"] }, { f: 1 }, { f: 1 }], pd: [{ f: 1, c: ["a", "h"] }, { f: 1 }, { f: 1 }] }
   };
@@ -881,30 +755,28 @@ describe("records build and count: the objects an assignment keeps", () => {
 
 const pagedPins: IPins = {
   "survey.data = a shorter value": {
-    md: { count: 1, ev: 1, data: [r("1")], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 1, ev: 2, data: [r("1")], bev: 0 },
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "survey.data = a longer value": {
     md: { count: 3, ev: 3, data: [r("1"), { a: "2", x: "xv" }, { a: "3", x: "xv" }], bev: 0, shown: [r("1")] },
-    pd: { count: 3, prop: 2, ev: 3, data: [r("1"), { a: "2", x: "xv" }, { a: "3", x: "xv" }], bev: 0, shown: [r("1")] }
+    pd: { count: 3, ev: 3, data: [r("1"), { a: "2", x: "xv" }, { a: "3", x: "xv" }], bev: 0, shown: [r("1")] }
   },
   "survey.data = []": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    pd: { count: 0, prop: 2, ev: 0, data: [], bev: 0 }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "question.value = a shorter value": {
-    // dp-02: count 1
-    md: { count: 2, ev: 3, data: [r("1"), { a: "ad", x: "xv" }], bev: 0, shown: [r("1")] },
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 1, ev: 2, data: [r("1")], bev: 0 },
+    pd: { count: 1, ev: 2, data: [r("1")], bev: 0 }
   },
   "question.value = a longer value": {
     md: { count: 3, ev: 3, data: [r("1"), { a: "2", x: "xv" }, { a: "3", x: "xv" }], bev: 0, shown: [r("1")] },
-    pd: { count: 3, prop: 2, ev: 3, data: [r("1"), { a: "2", x: "xv" }, { a: "3", x: "xv" }], bev: 0, shown: [r("1")] }
+    pd: { count: 3, ev: 3, data: [r("1"), { a: "2", x: "xv" }, { a: "3", x: "xv" }], bev: 0, shown: [r("1")] }
   },
   "question.value = []": {
-    // dp-02: count 0
-    md: { count: 2, ev: 3, data: [r("ad"), { a: "ad", x: "xv" }], bev: 0, shown: [r("ad")] },
-    pd: { count: 0, prop: 2, ev: 1, data: undefined, bev: 0, shown: [] }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   }
 };
 
@@ -924,55 +796,48 @@ describe("records build and count: an assignment under paging (pageSize 1, the c
 
 const defaultRecordPins: IPins = {
   "survey.data = a shorter value, right after the survey is created": {
-    md: { count: 2, ev: 0, data: [{ a: "1" }], bev: 1, built: [r("1"), r("dv")] },
-    // dp-02: shows [r("1"), r("dv")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 1, built: [r("1"), r("dv")] },
+    pd: { count: 2, ev: 1, data: [r("1"), r("dv")], bev: 0 }
   },
   "survey.data = [], right after the survey is created": {
-    md: { count: 2, ev: 0, data: [], bev: 1, built: [r("dv"), r("dv")] },
+    md: { count: 2, ev: 1, data: [{ a: "dv" }, { a: "dv" }], bev: 1, built: [r("dv"), r("dv")] },
     pd: { count: 2, ev: 1, data: [r("dv"), r("dv")], bev: 0 }
   },
   "survey.data = a shorter value, after the objects are built": {
-    md: { count: 2, ev: 4, data: [r("1"), r("dv")], bev: 0 },
-    // dp-02: shows [r("1"), r("dv")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 1, data: [r("1"), r("dv")], bev: 0 },
+    pd: { count: 2, ev: 1, data: [r("1"), r("dv")], bev: 0 }
   },
   "survey.data = [], after the objects are built": {
-    md: { count: 2, ev: 4, data: [r("dv"), r("dv")], bev: 0 },
+    md: { count: 2, ev: 1, data: [r("dv"), r("dv")], bev: 0 },
     pd: { count: 2, ev: 1, data: [r("dv"), r("dv")], bev: 0 }
   },
   "survey.setValue a shorter value, right after the survey is created": {
-    // dp-02: data [{ a: "1" }] after the call; the build stores [{ a: "1" }, { a: "dv" }]
-    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 1, built: [r("1"), r("dv")] },
-    // dp-02: shows [r("1"), r("dv")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 2, data: [{ a: "1" }, { a: "dv" }], bev: 1, built: [r("1"), r("dv")] },
+    pd: { count: 2, ev: 3, data: [r("1"), r("dv")], bev: 0 }
   },
   "survey.setValue [], right after the survey is created": {
-    md: { count: 2, ev: 0, data: undefined, bev: 1, built: [r("dv"), r("dv")] },
+    md: { count: 2, ev: 2, data: [{ a: "dv" }, { a: "dv" }], bev: 1, built: [r("dv"), r("dv")] },
     pd: { count: 2, ev: 2, data: [r("dv"), r("dv")], bev: 0 }
   },
   "survey.setValue a shorter value, after the objects are built": {
-    md: { count: 2, ev: 4, data: [r("1"), r("dv")], bev: 0 },
-    // dp-02: shows [r("1"), r("dv")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 3, data: [r("1"), r("dv")], bev: 0 },
+    pd: { count: 2, ev: 3, data: [r("1"), r("dv")], bev: 0 }
   },
   "survey.setValue [], after the objects are built": {
-    md: { count: 2, ev: 4, data: [r("dv"), r("dv")], bev: 0 },
+    md: { count: 2, ev: 2, data: [r("dv"), r("dv")], bev: 0 },
     pd: { count: 2, ev: 2, data: [r("dv"), r("dv")], bev: 0 }
   },
   "question.value = a shorter value, right after the survey is created": {
-    md: { count: 2, ev: 1, data: [{ a: "1" }], bev: 2, built: [r("1"), r("dv")] },
-    // dp-02: shows [r("1"), r("dv")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 1, built: [r("1"), r("dv")] },
+    pd: { count: 2, ev: 2, data: [r("1"), r("dv")], bev: 0 }
   },
   "question.value = [], right after the survey is created": {
-    md: { count: 2, ev: 0, data: undefined, bev: 2, built: [r("dv"), r("dv")] },
+    md: { count: 2, ev: 0, data: [{ a: "dv" }, { a: "dv" }], bev: 1, built: [r("dv"), r("dv")] },
     pd: { count: 2, ev: 0, data: [r("dv"), r("dv")], bev: 0 }
   },
   "question.value = a shorter value, after the objects are built": {
-    md: { count: 2, ev: 1, data: [r("1"), r("dv")], bev: 0 },
-    // dp-02: shows [r("1"), r("dv")], stored
-    pd: { count: 1, prop: 2, ev: 2, data: [r("1")], bev: 0 }
+    md: { count: 2, ev: 2, data: [r("1"), r("dv")], bev: 0 },
+    pd: { count: 2, ev: 2, data: [r("1"), r("dv")], bev: 0 }
   },
   "question.value = [], after the objects are built": {
     md: { count: 2, ev: 0, data: [r("dv"), r("dv")], bev: 0 },
@@ -982,26 +847,20 @@ const defaultRecordPins: IPins = {
 
 const hiddenPaddingPins: IPins = {
   "survey.data = a shorter value": {
-    md: { count: 2, ev: 0, data: [{ a: "y" }], bev: 1, built: [{ a: "y" }, { s: "sd" }] },
-    // dp-02: shows [{ a: "y" }, { s: "sd" }], stored
-    pd: { count: 1, prop: 2, ev: 0, data: [{ a: "y" }], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "y" }, { s: "sd" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "y" }, { s: "sd" }], bev: 0 }
   },
   "survey.data = []": {
-    md: { count: 2, ev: 0, data: [], bev: 1, built: [{ s: "sd" }, { s: "sd" }] },
-    // dp-02: shows [{ s: "sd" }, { s: "sd" }], stored
-    // differs: the panels hold no static default; the matrix shows [{ s: "sd" }, { s: "sd" }]
-    pd: { count: 2, ev: 0, data: [], bev: 0, shown: [{}, {}] }
+    md: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 }
   },
   "question.value = a shorter value": {
-    md: { count: 2, ev: 1, data: [{ a: "y" }], bev: 1, built: [{ a: "y" }, { s: "sd" }] },
-    // dp-02: shows [{ a: "y" }, { s: "sd" }], stored
-    pd: { count: 1, prop: 2, ev: 1, data: [{ a: "y" }], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "y" }, { s: "sd" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "y" }, { s: "sd" }], bev: 0 }
   },
   "question.value = []": {
-    // dp-02: shows [{ s: "sd" }, { s: "sd" }], stored
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    // dp-02: shows [{ s: "sd" }, { s: "sd" }], stored
-    pd: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 2, ev: 0, data: [{ s: "sd" }, { s: "sd" }], bev: 0 },
+    pd: { count: 2, ev: 0, data: [{ s: "sd" }, { s: "sd" }], bev: 0 }
   }
 };
 
@@ -1044,236 +903,176 @@ describe("records padding: the minimum 2 with a default record (defaultRowValue 
 const staticAssignPins: IPins = {
   "survey.data = [], right after the survey is created": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 0, data: [], bev: 0, shown: [{}, {}] }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.data = a shorter value, right after the survey is created": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 0, data: [{ a: "1" }], bev: 0 }
+    pd: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 }
   },
   "survey.data = undefined, right after the survey is created": {
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 1, built: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "survey.setValue [], right after the survey is created": {
-    // dp-02: no object
-    md: { count: 2, ev: 1, data: undefined, bev: 1, built: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: no object
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.setValue a shorter value, right after the survey is created": {
     md: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 1, data: [{ a: "1" }], bev: 0 }
+    pd: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 }
   },
   "survey.setValue undefined, right after the survey is created": {
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 1, data: undefined, bev: 1, built: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.mergeData [], right after the survey is created": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 0, data: [], bev: 0, shown: [{}, {}] }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.mergeData a shorter value, right after the survey is created": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 0, data: [{ a: "1" }], bev: 0 }
+    pd: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 }
   },
   "survey.mergeData undefined, right after the survey is created": {
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 1, built: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "question.value = [], right after the survey is created": {
-    // dp-02: no object
-    md: { count: 2, ev: 1, data: undefined, bev: 1, built: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: no object
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "question.value = a shorter value, right after the survey is created": {
-    // dp-02: shows [{ a: "1" }], stored
-    md: { count: 2, ev: 1, data: [{ a: "1" }], bev: 1, built: [{ a: "1" }, { a: "ad" }] },
-    pd: { count: 1, prop: 2, ev: 1, data: [{ a: "1" }], bev: 0 }
+    md: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 },
+    pd: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 }
   },
   "question.value = undefined, right after the survey is created": {
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 1, data: undefined, bev: 1, built: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.data = [], after the objects are built": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 0, data: [], bev: 0, shown: [{}, {}] }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.data = a shorter value, after the objects are built": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 0, data: [{ a: "1" }], bev: 0 }
+    pd: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 }
   },
   "survey.data = undefined, after the objects are built": {
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "survey.setValue [], after the objects are built": {
-    // dp-02: no object
-    md: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: no object
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.setValue a shorter value, after the objects are built": {
     md: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 1, data: [{ a: "1" }], bev: 0 }
+    pd: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 }
   },
   "survey.setValue undefined, after the objects are built": {
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "survey.mergeData [], after the objects are built": {
     md: { count: 0, ev: 0, data: [], bev: 0 },
-    // dp-02: no object
-    pd: { count: 2, ev: 0, data: [], bev: 0, shown: [{}, {}] }
+    pd: { count: 0, ev: 0, data: [], bev: 0 }
   },
   "survey.mergeData a shorter value, after the objects are built": {
     md: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 },
-    pd: { count: 1, prop: 2, ev: 0, data: [{ a: "1" }], bev: 0 }
+    pd: { count: 1, ev: 0, data: [{ a: "1" }], bev: 0 }
   },
   "survey.mergeData undefined, after the objects are built": {
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] }
   },
   "question.value = [], after the objects are built": {
-    // dp-02: no object
-    md: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: no object
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   },
   "question.value = a shorter value, after the objects are built": {
-    // dp-02: shows [{ a: "1" }], stored
-    md: { count: 2, ev: 1, data: [{ a: "1" }], bev: 0, shown: [{ a: "1" }, { a: "ad" }] },
-    pd: { count: 1, prop: 2, ev: 1, data: [{ a: "1" }], bev: 0 }
+    md: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 },
+    pd: { count: 1, ev: 1, data: [{ a: "1" }], bev: 0 }
   },
   "question.value = undefined, after the objects are built": {
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{ a: "ad" }, { a: "ad" }] },
-    // dp-02: open: no object, or as clear(): shows [{ a: "ad" }, { a: "ad" }], stored
-    // differs: the panels hold no static default; the matrix shows [{ a: "ad" }, { a: "ad" }]
-    pd: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{}, {}] }
+    md: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] },
+    pd: { count: 0, ev: 1, data: undefined, bev: 0, shown: [] }
   }
 };
 
 const staticClearPins: IPins = {
   "survey.clear() after an answer": {
-    // dp-02: the authored count: shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
     pd: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "question.clearValue() after an answer": {
-    // dp-02: the authored count: shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{ a: "ad" }, { a: "ad" }] },
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
     pd: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "survey.clear() built, nothing answered": {
-    // dp-02: the authored count: shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{ a: "ad" }, { a: "ad" }] },
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
     pd: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "question.clearValue() built, nothing answered": {
-    // dp-02: the authored count: shows [{ a: "ad" }, { a: "ad" }], stored
-    md: { count: 2, ev: 1, data: undefined, bev: 0, shown: [{ a: "ad" }, { a: "ad" }] },
+    md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
     pd: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "survey.clear() nothing built": {
-    md: { count: 2, ev: 0, data: undefined, bev: 1, built: [{ a: "ad" }, { a: "ad" }] },
+    md: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
     pd: { count: 2, ev: 1, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   },
   "question.clearValue() nothing built": {
-    md: { count: 2, ev: 1, data: undefined, bev: 1, built: [{ a: "ad" }, { a: "ad" }] },
+    md: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 0 },
     pd: { count: 2, ev: 0, data: [{ a: "ad" }, { a: "ad" }], bev: 0 }
   }
 };
 
 const staticDefaultRecordPins: IPins = {
   "survey.data = a shorter value, right after the survey is created": {
-    // dp-02: shows [{ a: "1" }, { a: "dv" }], stored
-    md: { count: 2, ev: 0, data: [{ a: "1" }], bev: 0, shown: [{ a: "1" }, { a: "dv" }] },
-    // dp-02: shows [{ a: "1" }, { a: "dv" }], stored
-    pd: { count: 1, prop: 2, ev: 0, data: [{ a: "1" }], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 }
   },
   "survey.data = [], right after the survey is created": {
-    // dp-02: shows [{ a: "dv" }, { a: "dv" }], stored
-    md: { count: 2, ev: 0, data: [], bev: 0, shown: [{ a: "dv" }, { a: "dv" }] },
+    md: { count: 2, ev: 1, data: [{ a: "dv" }, { a: "dv" }], bev: 0 },
     pd: { count: 2, ev: 1, data: [{ a: "dv" }, { a: "dv" }], bev: 0 }
   },
   "survey.data = a shorter value, after the objects are built": {
-    // dp-02: shows [{ a: "1" }, { a: "dv" }], stored
-    md: { count: 2, ev: 0, data: [{ a: "1" }], bev: 0, shown: [{ a: "1" }, { a: "dv" }] },
-    // dp-02: shows [{ a: "1" }, { a: "dv" }], stored
-    pd: { count: 1, prop: 2, ev: 0, data: [{ a: "1" }], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 }
   },
   "survey.data = [], after the objects are built": {
-    // dp-02: shows [{ a: "dv" }, { a: "dv" }], stored
-    md: { count: 2, ev: 0, data: [], bev: 0, shown: [{ a: "dv" }, { a: "dv" }] },
+    md: { count: 2, ev: 1, data: [{ a: "dv" }, { a: "dv" }], bev: 0 },
     pd: { count: 2, ev: 1, data: [{ a: "dv" }, { a: "dv" }], bev: 0 }
   },
   "survey.setValue a shorter value, right after the survey is created": {
-    // dp-02: data [{ a: "1" }] after the call; the build stores [{ a: "1" }, { a: "dv" }]
-    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 },
-    // dp-02: shows [{ a: "1" }, { a: "dv" }], stored
-    pd: { count: 1, prop: 2, ev: 1, data: [{ a: "1" }], bev: 0 }
+    md: { count: 2, ev: 2, data: [{ a: "1" }, { a: "dv" }], bev: 0 },
+    pd: { count: 2, ev: 2, data: [{ a: "1" }, { a: "dv" }], bev: 0 }
   },
   "survey.setValue [], right after the survey is created": {
-    // dp-02: shows [{ a: "dv" }, { a: "dv" }], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{ a: "dv" }, { a: "dv" }] },
+    md: { count: 2, ev: 2, data: [{ a: "dv" }, { a: "dv" }], bev: 0 },
     pd: { count: 2, ev: 2, data: [{ a: "dv" }, { a: "dv" }], bev: 0 }
   },
   "survey.setValue a shorter value, after the objects are built": {
-    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 },
-    // dp-02: shows [{ a: "1" }, { a: "dv" }], stored
-    pd: { count: 1, prop: 2, ev: 1, data: [{ a: "1" }], bev: 0 }
+    md: { count: 2, ev: 2, data: [{ a: "1" }, { a: "dv" }], bev: 0 },
+    pd: { count: 2, ev: 2, data: [{ a: "1" }, { a: "dv" }], bev: 0 }
   },
   "survey.setValue [], after the objects are built": {
-    // dp-02: shows [{ a: "dv" }, { a: "dv" }], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{ a: "dv" }, { a: "dv" }] },
+    md: { count: 2, ev: 2, data: [{ a: "dv" }, { a: "dv" }], bev: 0 },
     pd: { count: 2, ev: 2, data: [{ a: "dv" }, { a: "dv" }], bev: 0 }
   },
   "question.value = a shorter value, right after the survey is created": {
-    md: { count: 2, ev: 1, data: [{ a: "1" }], bev: 1, built: [{ a: "1" }, { a: "dv" }] },
-    // dp-02: shows [{ a: "1" }, { a: "dv" }], stored
-    pd: { count: 1, prop: 2, ev: 1, data: [{ a: "1" }], bev: 0 }
+    md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 }
   },
   "question.value = [], right after the survey is created": {
-    md: { count: 2, ev: 0, data: undefined, bev: 1, built: [{ a: "dv" }, { a: "dv" }] },
+    md: { count: 2, ev: 0, data: [{ a: "dv" }, { a: "dv" }], bev: 0 },
     pd: { count: 2, ev: 0, data: [{ a: "dv" }, { a: "dv" }], bev: 0 }
   },
   "question.value = a shorter value, after the objects are built": {
     md: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 },
-    // dp-02: shows [{ a: "1" }, { a: "dv" }], stored
-    pd: { count: 1, prop: 2, ev: 1, data: [{ a: "1" }], bev: 0 }
+    pd: { count: 2, ev: 1, data: [{ a: "1" }, { a: "dv" }], bev: 0 }
   },
   "question.value = [], after the objects are built": {
-    // dp-02: shows [{ a: "dv" }, { a: "dv" }], stored
-    md: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{ a: "dv" }, { a: "dv" }] },
+    md: { count: 2, ev: 0, data: [{ a: "dv" }, { a: "dv" }], bev: 0 },
     pd: { count: 2, ev: 0, data: [{ a: "dv" }, { a: "dv" }], bev: 0 }
   }
 };
@@ -1336,44 +1135,38 @@ describe("records build and count: a template with a static default only", () =>
 const storedPins: IPins = {
   "survey.data =, right after the survey is created": {
     md: { count: 1, ev: 0, data: [{ e: "se" }], bev: 1, built: [{ e: "se", x: "xv" }] },
-    pd: { count: 1, prop: 3, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 }
+    pd: { count: 1, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 }
   },
   "question.value =, right after the survey is created": {
-    // dp-02: shows [{ e: "se", x: "xv" }], stored
-    md: { count: 3, ev: 1, data: [{ e: "se" }], bev: 2, built: [{ e: "se", x: "xv" }, r("ad"), r("ad")] },
-    pd: { count: 1, prop: 3, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 }
+    md: { count: 1, ev: 1, data: [{ e: "se" }], bev: 1, built: [{ e: "se", x: "xv" }] },
+    pd: { count: 1, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 }
   },
   "survey.data =, after the objects are built": {
     md: { count: 1, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 },
-    pd: { count: 1, prop: 3, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 }
+    pd: { count: 1, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 }
   },
   "question.value =, after the objects are built": {
-    // dp-02: shows [{ e: "se", x: "xv" }], stored
-    md: { count: 3, ev: 5, data: [{ e: "se", x: "xv" }, r("ad"), r("ad")], bev: 0 },
-    pd: { count: 1, prop: 3, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 }
+    md: { count: 1, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 },
+    pd: { count: 1, ev: 1, data: [{ e: "se", x: "xv" }], bev: 0 }
   },
   "the count raised to 3": {
     md: { count: 3, ev: 1, data: [{ e: "se", x: "xv" }, r("ad"), r("ad")], bev: 0 },
-    pd: { count: 3, prop: 1, ev: 1, data: [{ e: "se", x: "xv" }, r("ad"), r("ad")], bev: 0 }
+    pd: { count: 3, ev: 1, data: [{ e: "se", x: "xv" }, r("ad"), r("ad")], bev: 0 }
   },
   "addRow / addPanel": {
     md: { count: 2, ev: 1, data: [{ e: "se", x: "xv" }, r("ad")], bev: 0 },
-    pd: { count: 2, prop: 1, ev: 1, data: [{ e: "se", x: "xv" }, r("ad")], bev: 0 }
+    pd: { count: 2, ev: 1, data: [{ e: "se", x: "xv" }, r("ad")], bev: 0 }
   }
 };
 
 const clearHiddenPins: IPins = {
   "after an answer": {
-    // dp-02: the authored count: shows [{ s: "sd" }, { s: "sd" }], stored without h
-    md: { count: 0, ev: 0, data: undefined, bev: 0, shown: [] },
-    // dp-01: h not stored
-    pd: { count: 2, ev: 1, data: [{ s: "sd", h: "hd" }, { s: "sd", h: "hd" }], bev: 0, shown: [{ s: "sd" }, { s: "sd" }] }
+    md: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 }
   },
   "built, nothing answered": {
-    // dp-02: the authored count: shows [{ s: "sd" }, { s: "sd" }], stored without h
-    md: { count: 2, ev: 0, data: undefined, bev: 0, shown: [{ s: "sd" }, { s: "sd" }] },
-    // dp-01: h not stored
-    pd: { count: 2, ev: 1, data: [{ s: "sd", h: "hd" }, { s: "sd", h: "hd" }], bev: 0, shown: [{ s: "sd" }, { s: "sd" }] }
+    md: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 },
+    pd: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 }
   }
 };
 
@@ -1436,17 +1229,37 @@ describe("records write-back", () => {
       });
     });
   });
+  // A composite stores "c|o" as { c, o }; its inner o has a static default. The appended record's o stays as assigned.
+  kinds.forEach(kind => {
+    ["survey.data =", "question.value ="].forEach(path => {
+      test("a record appended by an assignment keeps the value of a composite with an inner default, " + path + " [" + kind + "]", () => {
+        ComponentCollection.Instance.add({ name: "pinnedpair", elementsJSON: [{ type: "text", name: "c" }, { type: "text", name: "o", defaultValue: "100" }],
+          valueToQuestion: (v: any): any => !!v ? (v.c || "") + "|" + (v.o || "") : "",
+          valueFromQuestion: (v: any): any => typeof v === "string" || v === undefined ? { c: (v || "").split("|")[0], o: (v || "").split("|")[1] } : v });
+        try {
+          const json = kind === "pd" ? { type: "paneldynamic", name: "q", minPanelCount: 1, templateElements: [{ type: "pinnedpair", name: "p" }] } :
+            { type: "matrixdynamic", name: "q", minRowCount: 1, columns: [{ name: "p", cellType: "pinnedpair" }] };
+          const kit = kitOf(kind, new SurveyModel({ elements: [json] }));
+          build(kit);
+          paths[path](kit, [{ p: "a|15" }, { p: "b|15" }]);
+          expect(dataOf(kit), "#1: stored").toStrictEqual([{ p: "a|15" }, { p: "b|15" }]);
+          expect(objects(kit).map((obj: any) => inObject(kit, obj, "p").value), "#2: shown").toStrictEqual(["a|15", "b|15"]);
+        } finally {
+          ComponentCollection.Instance.remove("pinnedpair");
+        }
+      });
+    });
+  });
   // An inner matrix with defaultRowValue in the template / the detail panel (Bug#8819).
   const innerPins: { [rec: string]: { md: any, pd: any } } = {
     // The matrix stores the inner records when the detail panel is first shown; the Dynamic Panel when it is created.
     "created": {
-      md: { created: [{}], shown: [{ im: [{ c1: "dr" }] }] },
-      pd: { created: [{ im: [{ c1: "dr" }] }], shown: [{ im: [{ c1: "dr" }] }] }
+      md: { created: [{}], built: [{}], shown: [{ im: [{ c1: "dr" }] }] },
+      pd: { created: [{ im: [{ c1: "dr" }] }], built: [{ im: [{ c1: "dr" }] }], shown: [{ im: [{ c1: "dr" }] }] }
     },
     "stored": {
-      md: { created: [{ a: "1" }], shown: [{ a: "1", im: [{ c1: "dr" }] }] },
-      // differs: the inner matrix shows its default row, and the record never stores it; the matrix stores it when its detail panel is shown.
-      pd: { created: [{ a: "1" }], shown: [{ a: "1" }] }
+      md: { created: [{ a: "1" }], built: [{ a: "1" }], shown: [{ a: "1", im: [{ c1: "dr" }] }] },
+      pd: { created: [{ a: "1", im: [{ c1: "dr" }] }], built: [{ a: "1", im: [{ c1: "dr" }] }], shown: [{ a: "1", im: [{ c1: "dr" }] }] }
     }
   };
   kinds.forEach(kind => {
@@ -1460,7 +1273,7 @@ describe("records write-back", () => {
         const pin = innerPins[rec][kind];
         expect(dataOf(kit), "#1: survey.data").toStrictEqual(pin.created);
         build(kit);
-        expect(dataOf(kit), "#2: survey.data once the objects are built").toStrictEqual(pin.created);
+        expect(dataOf(kit), "#2: survey.data once the objects are built").toStrictEqual(pin.built);
         const obj = objects(kit)[0];
         let im: any;
         if (kind === "pd") im = obj.getQuestionByName("im"); else { obj.showDetailPanel(); im = obj.detailPanel.getQuestionByName("im"); }
@@ -1584,8 +1397,7 @@ describe("records emptiness", () => {
   // A required owner whose only record holds an inner matrix's padded records (rowCount 2).
   const emptyPins = {
     md: { isEmpty: true, hasErrors: true },
-    // differs: the record counts as an answer, required passes; the matrix's row is empty and required fails.
-    pd: { isEmpty: false, hasErrors: false }
+    pd: { isEmpty: true, hasErrors: true }
   };
   kinds.forEach(kind => {
     test("a record that holds only an inner matrix's padded records [" + kind + "]", () => {
@@ -1631,8 +1443,7 @@ describe("records build: one write per build", () => {
   });
   // e's onQuestionCreated assigns question.value = [{ a: "h1" }, { a: "h2" }] once, while the count is raised from 1 to 3.
   const raisePins = {
-    // open: the matrix shows four rows against the count 2.
-    md: { count: 2, shown: [r("h1"), r("h2"), r("ad"), r("ad")] },
+    md: { count: 2, shown: [r("h1"), r("h2")] },
     pd: { count: 2, shown: [r("h1"), r("h2")] }
   };
   kinds.forEach(kind => {
@@ -1771,5 +1582,318 @@ describe("records build: one write per build", () => {
     expect(kit.q.panelCount, "#1: the count").toBe(2);
     expect(dataOf(kit), "#2: stored").toStrictEqual([Object.assign(r("ad"), { n: "nd" }), Object.assign(r("ad"), { n: "nd" })]);
     expect(kit.events, "#3: onValueChanged").toBe(2);
+  });
+});
+
+describe("records count, padding and assignment: one rule for both types", () => {
+  const dataRows = (q: any): Array<any> => q.renderedTable.rows.filter((r: any) => !!r.row && !r.isDetailRow && !r.isErrorsRow).map((r: any) => r.row);
+  // Three built objects with an open detail panel (matrix), errors and a hidden choice's answer on the first one.
+  const keptKit = (kind: Kind): IKit => {
+    const inner = [{ type: "text", name: "a" }, { type: "text", name: "req", isRequired: true }, { type: "text", name: "f" },
+      { type: "checkbox", name: "c", choices: ["a", { value: "h", visibleIf: "{" + (kind === "pd" ? "panel" : "row") + ".f} = 1" }] }];
+    const extra = kind === "md" ? { detailPanelMode: "underRow", detailElements: [{ type: "text", name: "d" }] } : {};
+    const kit = kitOf(kind, new SurveyModel({ elements: [ownerJson(kind, Object.assign(opts(kind, { count: 3 }), extra), inner)] }));
+    kit.survey.data = { q: [{ a: "1", f: 1, c: ["a", "h"] }, { a: "2" }, { a: "3" }] };
+    build(kit);
+    return kit;
+  };
+  kinds.forEach(kind => {
+    [1, 5].forEach(len => {
+      ["question.value =", "survey.data ="].forEach(path => {
+        test("an assignment of " + len + " records to three objects keeps the objects at the shared indexes, " + path + " [" + kind + "]", () => {
+          const kit = keptKit(kind);
+          const before = [].concat(objects(kit));
+          if (kind === "md") { before[0].showDetailPanel(); kit.q.renderedTable; }
+          kit.q.hasErrors(true);
+          expect(inObject(kit, before[0], "req").errors.length, "#1: errors before").toBe(1);
+          inObject(kit, before[0], "f").value = 2;
+          const records = [{ a: "n1", f: 2, c: ["a"] }, { a: "n2" }, { a: "n3" }, { a: "n4" }, { a: "n5" }].slice(0, len);
+          paths[path](kit, records);
+          const after = objects(kit);
+          expect(after.length, "#2: the count").toBe(len);
+          expect(before.slice(0, len).map((obj, i) => after[i] === obj), "#3: the same objects").toStrictEqual(before.slice(0, len).map(() => true));
+          expect(shownOf(kit, ["a"]), "#4: shown").toStrictEqual(records.map(rec => ({ a: rec.a })));
+          expect(inObject(kit, after[0], "req").errors.length, "#5: the errors stay").toBe(1);
+          inObject(kit, after[0], "f").value = 1;
+          expect(plain(inObject(kit, after[0], "c").value), "#6: the hidden choice's answer comes back").toStrictEqual(["a", "h"]);
+          if (kind === "md") {
+            expect(after[0].isDetailPanelShowing, "#7: the detail panel stays open").toBe(true);
+            expect(dataRows(kit.q), "#8: the rendered table shows the rows").toStrictEqual(after);
+          }
+        });
+      });
+    });
+  });
+  // The count changes from removeRow / removePanel, a raised minimum and the count set from code; clear() restores the JSON count.
+  kinds.forEach(kind => {
+    ["survey.clear()", "clearValue()"].forEach(call => {
+      [["a removal", (kit: IKit) => { if (kit.kind === "pd") kit.q.removePanel(0); else kit.q.removeRow(0); }],
+        ["the minimum raised to 4", (kit: IKit) => { kit.q[kit.kind === "pd" ? "minPanelCount" : "minRowCount"] = 4; kit.q[kit.kind === "pd" ? "minPanelCount" : "minRowCount"] = 0; }],
+        ["the count set to 5 from code", (kit: IKit) => setCount(kit, 5)]].forEach(([change, run]: [string, (kit: IKit) => void]) => {
+        test("the count 3, then " + change + ", then " + call + " gives the JSON count with defaults, stored [" + kind + "]", () => {
+          const kit = create(kind, { count: 3 });
+          build(kit);
+          inObject(kit, objects(kit)[0], "a").value = "1";
+          run(kit);
+          if (call === "survey.clear()") kit.survey.clear(); else kit.q.clearValue();
+          expect(kit.q[countName(kit)], "#1: the count").toBe(3);
+          expect(dataOf(kit), "#2: stored").toStrictEqual([r("ad"), r("ad"), r("ad")]);
+          expect(shownOf(kit), "#3: shown").toStrictEqual([r("ad"), r("ad"), r("ad")]);
+        });
+      });
+    });
+  });
+  kinds.forEach(kind => {
+    test("a required owner loaded with a record that holds only an inner records question's empty record fails required [" + kind + "]", () => {
+      const inner = { type: "matrixdynamic", name: "z", rowCount: 0, columns: [{ name: "c1", cellType: "text" }] };
+      const json = kind === "pd" ? { type: "paneldynamic", name: "q", isRequired: true, templateElements: [inner] } :
+        { type: "matrixdynamic", name: "q", isRequired: true, rowCount: 0, detailPanelMode: "underRow", columns: [{ name: "a", cellType: "text" }], detailElements: [inner] };
+      const kit = kitOf(kind, new SurveyModel({ elements: [json] }));
+      kit.survey.data = { q: [{ z: [{}] }] };
+      expect(kit.q.isEmpty(), "#1: isEmpty").toBe(true);
+      expect(kit.q.hasErrors(false), "#2: required").toBe(true);
+    });
+  });
+  // The authored count below the minimum: the minimum's created records, at the load and after clear().
+  kinds.forEach(kind => {
+    ["at the load", "after survey.clear()", "after clearValue()"].forEach(when => {
+      test("the count 1 and the minimum 2, " + when + " [" + kind + "]", () => {
+        const kit = create(kind, { count: 1, min: 2 });
+        build(kit);
+        if (when !== "at the load") {
+          inObject(kit, objects(kit)[0], "a").value = "1";
+          if (when === "after survey.clear()") kit.survey.clear(); else kit.q.clearValue();
+        }
+        expect(kit.q[countName(kit)], "#1: the count").toBe(2);
+        expect(dataOf(kit), "#2: stored").toStrictEqual([r("ad"), r("ad")]);
+        expect(shownOf(kit), "#3: shown").toStrictEqual([r("ad"), r("ad")]);
+      });
+    });
+  });
+  // A created record that holds nothing: a template with no default and no computed field.
+  const nothingPins: { [flow: string]: any } = {
+    "the count 2 at the first build": [{}, {}],
+    "the count raised to 3": [{}, {}, {}],
+    "an add": [{}, {}, {}],
+    "[] with the minimum 2": undefined
+  };
+  kinds.forEach(kind => {
+    Object.keys(nothingPins).forEach(flow => {
+      test("a created record that holds nothing, " + flow + " [" + kind + "]", () => {
+        const kit = create(kind, flow === "[] with the minimum 2" ? { count: 2, min: 2 } : { count: 2 }, [{ type: "text", name: "t" }]);
+        build(kit);
+        if (flow === "the count raised to 3") setCount(kit, 3);
+        if (flow === "an add") add(kit);
+        if (flow === "[] with the minimum 2") kit.q.value = [];
+        expect(objects(kit).length, "#1: the objects").toBe(flow === "[] with the minimum 2" ? 2 : nothingPins[flow].length);
+        expect(dataOf(kit), "#2: stored").toStrictEqual(nothingPins[flow]);
+      });
+    });
+  });
+  kinds.forEach(kind => {
+    test("the count expression wins over a shorter assigned value, and pads it [" + kind + "]", () => {
+      const kit = create(kind, { [kind === "pd" ? "panelCountExpression" : "rowCountExpression"]: "2" });
+      build(kit);
+      kit.q.value = [{ a: "1" }];
+      expect(kit.q[countName(kit)], "#1: the count").toBe(2);
+      expect(dataOf(kit), "#2: stored").toStrictEqual([r("1"), r("ad")]);
+    });
+  });
+  /* Under a view the count and the stored records are the same as without one. A record without an object does not
+     compute a defaultValueExpression (only the object does): the template leaves it out. */
+  const viewFlows: { [flow: string]: (kit: IKit) => void } = {
+    "[]": kit => { kit.q.value = []; },
+    "a shorter value under the minimum": kit => { kit.q.value = [{ a: "1" }]; },
+    "survey.clear()": kit => { kit.survey.clear(); }
+  };
+  kinds.forEach(kind => {
+    Object.keys(viewFlows).forEach(flow => {
+      test("pageSize 1: " + flow + " gives the count and the records it gives without a view [" + kind + "]", () => {
+        const result = (pageSize: number): any => {
+          const kit = create(kind, Object.assign({ count: 2, min: flow === "a shorter value under the minimum" ? 2 : 0 }, pageSize > 0 ? { pageSize } : {}),
+            [elements[0], elements[2]]);
+          build(kit);
+          inObject(kit, objects(kit)[0], "a").value = "z";
+          viewFlows[flow](kit);
+          return { count: kit.q[countName(kit)], stored: dataOf(kit) };
+        };
+        expect(result(1)).toStrictEqual(result(0));
+      });
+    });
+  });
+  /* An invisible clear leaves no value; only an explicit clear restores the authored count. An expression question
+     of a hidden owner computes its value again after an onHidden clear and stores it: not a padded record. */
+  kinds.forEach(kind => {
+    ["onHidden", "onComplete"].forEach(mode => {
+      test("clearInvisibleValues " + mode + ": a hidden owner leaves no value [" + kind + "]", () => {
+        const survey = new SurveyModel({ clearInvisibleValues: mode, elements: [{ type: "text", name: "t" },
+          Object.assign(ownerJson(kind, opts(kind, { count: 2 }), elements.slice(0, 2)), { visibleIf: "{t} <> 1" })] });
+        const kit = kitOf(kind, survey);
+        build(kit);
+        inObject(kit, objects(kit)[0], "a").value = "z";
+        survey.setValue("t", 1);
+        if (mode === "onComplete") survey.doComplete();
+        expect(dataOf(kit), "stored").toBeUndefined();
+      });
+    });
+  });
+  kinds.forEach(kind => {
+    ["survey.data = null", "survey.setData(null)"].forEach(call => {
+      test(call + " is an empty value, as survey.data = {} [" + kind + "]", () => {
+        const kit = create(kind, { count: 2 });
+        build(kit);
+        inObject(kit, objects(kit)[0], "a").value = "z";
+        if (call === "survey.data = null") kit.survey.data = null; else kit.survey.setData(null);
+        expect(objects(kit).length, "#1: the objects").toBe(0);
+        expect(dataOf(kit), "#2: stored").toBeUndefined();
+      });
+    });
+  });
+  // A question that is never loaded has the type's default count as its authored count.
+  kinds.forEach(kind => {
+    test("a question created in code: clear() gives the type's default count [" + kind + "]", () => {
+      const survey = new SurveyModel({ elements: [{ type: "text", name: "t" }] });
+      const q: any = kind === "pd" ? new QuestionPanelDynamicModel("q") : new QuestionMatrixDynamicModel("q");
+      if (kind === "pd") q.template.addNewQuestion("text", "a").defaultValue = "ad"; else q.addColumn("a").defaultValue = "ad";
+      survey.pages[0].addElement(q);
+      setCount(<any>{ kind, q }, 3);
+      const kit = kitOf(kind, survey);
+      build(kit);
+      inObject(kit, objects(kit)[0], "a").value = "1";
+      survey.clear();
+      const count = kind === "pd" ? 0 : 2;
+      expect(kit.q[countName(kit)], "#1: the count").toBe(count);
+      expect(dataOf(kit), "#2: stored").toStrictEqual(count > 0 ? [{ a: "ad" }, { a: "ad" }] : undefined);
+    });
+  });
+  // e's onQuestionCreated assigns once while one object is added; the result is the assignment's, as outside an add.
+  const addAssignments: { [name: string]: (kit: IKit) => void } = {
+    "question.value = [h1]": kit => { kit.q.value = [{ a: "h1" }]; },
+    "question.value = []": kit => { kit.q.value = []; },
+    "survey.setValue [h1, h2]": kit => { kit.survey.setValue("q", [{ a: "h1" }, { a: "h2" }]); },
+    "survey.clear()": kit => { kit.survey.clear(); }
+  };
+  kinds.forEach(kind => {
+    Object.keys(addAssignments).forEach(name => {
+      test("a handler's " + name + " during an add gives what it gives outside the add [" + kind + "]", () => {
+        const result = (isDuringAdd: boolean): any => {
+          const kit = create(kind, { count: 1 });
+          kit.survey.data = { q: [{ a: "1" }] };
+          build(kit);
+          let isActive = isDuringAdd;
+          kit.survey.onQuestionCreated.add((_, o) => {
+            if (!isActive || o.question.name !== "e") return;
+            isActive = false;
+            addAssignments[name](kit);
+          });
+          if (isDuringAdd) add(kit); else addAssignments[name](kit);
+          return { count: kit.q[countName(kit)], stored: dataOf(kit), shown: shownOf(kit) };
+        };
+        expect(result(true)).toStrictEqual(result(false));
+      });
+    });
+  });
+});
+
+describe("records assignment: the objects, the count and the survey after the value changes", () => {
+  const countName = (kind: Kind): string => kind === "pd" ? "panelCount" : "rowCount";
+  const minName = (kind: Kind): string => kind === "pd" ? "minPanelCount" : "minRowCount";
+  const simple = (kind: Kind, extra: any = {}): any => Object.assign(kind === "pd" ?
+    { type: "paneldynamic", name: "q", panelCount: 2, templateElements: [{ type: "text", name: "a" }] } :
+    { type: "matrixdynamic", name: "q", rowCount: 2, columns: [{ name: "a", cellType: "text" }] }, extra);
+  const build = (kind: Kind, q: any): void => { if (kind === "md") q.visibleRows; };
+  const assigns: { [name: string]: (survey: SurveyModel, q: any) => void } = {
+    "question.value = a shorter value": (survey, q) => { q.value = [{ a: "x" }]; },
+    "question.value = []": (survey, q) => { q.value = []; },
+    "question.value = null": (survey, q) => { q.value = null; },
+    "survey.data = {}": (survey) => { survey.data = {}; },
+    "survey.data = null": (survey) => { survey.data = null; },
+    "survey.setValue undefined": (survey) => { survey.setValue("q", undefined); }
+  };
+  const shownPins: { [name: string]: any } = {
+    "question.value = a shorter value": { data: { q: [{ a: "x" }, {}] }, shown: ["x", undefined] },
+    "question.value = []": { data: {}, shown: [undefined, undefined] },
+    "question.value = null": { data: {}, shown: [undefined, undefined] },
+    "survey.data = {}": { data: {}, shown: [undefined, undefined] },
+    "survey.data = null": { data: {}, shown: [undefined, undefined] },
+    "survey.setValue undefined": { data: {}, shown: [undefined, undefined] }
+  };
+  const shown = (kind: Kind, q: any): Array<any> => kind === "pd" ? q.panels.map((p: any): any => p.getQuestionByName("a").value) :
+    q.visibleRows.map((row: any): any => row.getQuestionByColumnName("a").value);
+  kinds.forEach(kind => {
+    Object.keys(assigns).forEach(name => {
+      test("the objects past a shorter value under the minimum 2 show created records, " + name + " [" + kind + "]", () => {
+        const survey = new SurveyModel({ elements: [simple(kind, { [minName(kind)]: 2 })] });
+        const q: any = survey.getQuestionByName("q");
+        build(kind, q);
+        q.value = [{ a: "1" }, { a: "2" }];
+        assigns[name](survey, q);
+        expect(plain(survey.data), "#1 data").toEqual(shownPins[name].data);
+        expect(shown(kind, q), "#2 shown").toEqual(shownPins[name].shown);
+      });
+    });
+    test("the objects past a shorter value under a count expression show created records [" + kind + "]", () => {
+      const expression = kind === "pd" ? "panelCountExpression" : "rowCountExpression";
+      const survey = new SurveyModel({ elements: [{ type: "text", name: "n", defaultValue: 3 }, simple(kind, { [expression]: "{n}" })] });
+      const q: any = survey.getQuestionByName("q");
+      build(kind, q);
+      q.value = [{ a: "1" }];
+      q.value = [];
+      expect(plain(survey.data.q), "#1 data").toEqual([{}, {}, {}]);
+      expect(shown(kind, q), "#2 shown").toEqual([undefined, undefined, undefined]);
+    });
+    test("clearInvisibleValues onHidden: hiding a question whose value is longer than its count stores nothing [" + kind + "]", () => {
+      const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [{ type: "text", name: "other" }, simple(kind, { visibleIf: "{other} != 'h'" })] });
+      const q: any = survey.getQuestionByName("q");
+      build(kind, q);
+      q.value = [{ a: "1" }, { a: "2" }, { a: "3" }];
+      survey.setValue("other", "h");
+      expect(plain(survey.data), "#1 data").toEqual({ other: "h" });
+      expect(q.isEmpty(), "#2 empty").toBe(true);
+    });
+    test("clearValue on a question not rendered yet keeps the authored count and stores nothing [" + kind + "]", () => {
+      const survey = new SurveyModel({ pages: [{ elements: [{ type: "text", name: "x" }] }, { elements: [simple(kind)] }] });
+      const q: any = survey.getQuestionByName("q");
+      q.value = [{ a: "1" }, { a: "2" }, { a: "3" }];
+      q.clearValue();
+      expect(q[countName(kind)], "#1 count").toBe(2);
+      expect(plain(survey.data), "#2 data").toEqual({});
+    });
+    test("design mode: a default value grows the authored count and never lowers it [" + kind + "]", () => {
+      const survey = new SurveyModel();
+      survey.setDesignMode(true);
+      survey.fromJSON({ elements: [simple(kind, { [countName(kind)]: 3 })] });
+      const q: any = survey.getQuestionByName("q");
+      q.defaultValue = [{ a: "1" }];
+      expect(q.toJSON()[countName(kind)], "#1 a shorter default").toBe(3);
+      q.defaultValue = undefined;
+      expect(q.toJSON()[countName(kind)], "#2 no default").toBe(3);
+    });
+    test("a question added to a survey reads its comment from the survey data [" + kind + "]", () => {
+      const survey = new SurveyModel({ elements: [{ type: "text", name: "x" }] });
+      survey.data = { "q-Comment": "hi" };
+      const q: any = kind === "pd" ? new QuestionPanelDynamicModel("q") : new QuestionMatrixDynamicModel("q");
+      q.showCommentArea = true;
+      survey.pages[0].addElement(q);
+      expect(q.comment).toBe("hi");
+    });
+    test("a changed valueName shows the survey's value under the new name [" + kind + "]", () => {
+      const survey = new SurveyModel({ elements: [simple(kind)] });
+      const q: any = survey.getQuestionByName("q");
+      q.value = [{ a: "1" }];
+      q.valueName = "other";
+      expect(q.isEmpty(), "#1 the survey holds nothing under other").toBe(true);
+      expect(plain(survey.data), "#2 data").toEqual({ q: [{ a: "1" }] });
+    });
+    test("fromJSON without the count at runtime keeps the authored count that clearValue restores [" + kind + "]", () => {
+      const survey = new SurveyModel({ elements: [simple(kind, { [countName(kind)]: 3 })] });
+      const q: any = survey.getQuestionByName("q");
+      build(kind, q);
+      kind === "pd" ? q.removePanel(0) : q.removeRow(0);
+      q.fromJSON({ title: "t" });
+      expect(q[countName(kind)], "#1 the live count").toBe(2);
+      q.clearValue();
+      expect(q[countName(kind)], "#2 the authored count").toBe(3);
+    });
   });
 });

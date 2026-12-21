@@ -36,7 +36,7 @@ import { QuestionSingleInputSummary } from "./questionSingleInputSummary";
 import { getLocaleString } from "./surveyStrings";
 import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo } from "./conditions/conditionProcessValue";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
-import { IDataSourceField, IDataSource } from "./data-source/data-source-interfaces";
+import { DataSourceMethod, IDataSourceField, IDataSource } from "./data-source/data-source-interfaces";
 import { addFilterRecordKey, collectFilterRecordKeys, getFilterFieldsForQuestions, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
 import { IRecordIndexFollower, RecordIndexEvent, RecordRemap, isRecordListChange, toKnownRemap } from "./records/records-index-followers";
 import {
@@ -122,7 +122,10 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
   protected isFieldWriteHeld(name: string): boolean {
     return !!this.data && this.data["isPanelBeingBuilt"](this.panel) && !this.getQuestionsByValueName(name).some((q: Question): boolean => q instanceof QuestionRecordsModel);
   }
-  protected isFieldUnstored(record: any, key: string, val: any): boolean { return !isDataValueEqual(val, record[key]); }
+  // A panel built for an assigned record keeps what the record holds; otherwise it stores what it computed over it.
+  protected isFieldUnstored(record: any, key: string, val: any): boolean {
+    return !!this.data && this.data["isAssigningRecordsOfChildren"]() ? !(key in record) : !isDataValueEqual(val, record[key]);
+  }
   public setSurveyImpl(isLight?: boolean) {
     this.panel.setSurveyImpl(this, isLight);
   }
@@ -1512,16 +1515,20 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     return this.panelsBuildScope.value?.indexOf(panel) > -1;
   }
   // An assignment made meanwhile is followed when the build ends. Returns whether the panels were walked: an add's write walks them all.
-  private runPanelsBuild(build: () => void): boolean {
+  private runPanelsBuild(build: () => void, isCountStored: boolean = false): boolean {
     const batch: Array<PanelModel> = [];
     const isWalked = this.runBuildInOneDataWrite((): void => this.createdRecordsScope.run({}, (): void => this.runPanelsBatch(batch, build)), (): void => {
       const panels = new Set<PanelModel>(this.panelsCore);
       let items = batch.filter((panel: PanelModel): boolean => panels.has(panel)).map((panel: PanelModel): QuestionRecordItem => <QuestionRecordItem>panel.data);
-      // An add stores its new record itself, in its one write (updateValueOnAddingPanelCore); under a view the count does first.
-      if (this.panelAddScope.isActive) {
+      /* An add stores its new record itself, in its one write (updateValueOnAddingPanelCore); under a view the count does first.
+         An assignment stores the padded records once its panels show its records (onRecordsValueAssigned). */
+      const isAssigning = this.isAssigningRecordsOfChildren();
+      if (this.panelAddScope.isActive || isAssigning) {
         items = items.filter((item: QuestionRecordItem): boolean => this.isRecordStoredAt(this.getBuiltRecordIndex(item)));
       }
       this.writeBuiltRows(items);
+      // In the build's write: its conditions pass walks the panels.
+      if (isCountStored && !isAssigning)this.storeRecordsToCount();
     });
     return isWalked || this.panelAddScope.isActive;
   }
@@ -1533,10 +1540,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
         this.runLightWalk(light);
         light.forEach((panel: PanelModel): void => panel.locStrsChanged());
       }
-      // Nested containers build their rows into the build's write; under a value the count follows, after it (onRecordsValueAssigned).
-      if (!this.panelCountByValueScope.value) {
-        light.forEach((panel: PanelModel): void => panel.questions.forEach((question: Question): void => question.initDataUI()));
-      }
+      // Nested containers build their rows into the build's write.
+      light.forEach((panel: PanelModel): void => panel.questions.forEach((question: Question): void => question.initDataUI()));
     }));
   }
   // A panel built for a stored record keeps the answers its first conditions hide (isBuildingChildrenForStoredRecords).
@@ -1559,7 +1564,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     this.runConditionAfterBuild(isPanelsWalked, (): void => this.reRunCondition());
   }
   /* A change the question makes to its own value or records: the panel count does not follow the
-     value meanwhile (setPanelCountBasedOnValue), and the on-value-change validation skips it unless
+     value meanwhile (canCountFollowValue), and the on-value-change validation skips it unless
      a respondent's input is part of it (validateElementCore). It is not writeRecords, which keeps the
      existing panels from being refreshed from the records. The previous state comes back afterwards,
      also when func throws or runs another such change from a callback. It is one of the question's
@@ -1593,11 +1598,17 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   public set panelCount(val: number) {
     this.recordCount = val;
   }
-  /* The count without a source. Before the panels can be built (loading, design mode, not rendered
-     yet) it is the panelCount property; after that the records of the list, or the panels. */
+  // The count without a source: the panelCount property, as the panels or the records follow it.
   protected getRecordCountCore(): number {
-    if (!this.canBuildPanels || this.wasNotRenderedInSurvey) return this.getPropertyValue("panelCount");
-    return this.hasDataListView ? this.storedRecordCount : this.panelsCore.length;
+    return this.getPropertyValue("panelCount");
+  }
+  // Under a view an insert or a removal of the list moves the count: the records are the panels there.
+  // Before the store: the handlers of its write read the records unpadded.
+  protected setListRecords(records: Array<any>, operations: Array<DataSourceMethod>): void {
+    if (this.hasDataListView && operations.some((op: DataSourceMethod): boolean => op === "insert" || op === "remove")) {
+      this.setRecordCountProperty(records.length);
+    }
+    super.setListRecords(records, operations);
   }
   // The panelCount setter without a source.
   protected setRecordCountCore(val: number): void {
@@ -1612,8 +1623,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
         val = max;
       }
     }
+    this.setRecordCountProperty(val);
+    // The padded records the count created join the view before the panels follow it, as the matrix's rowCount.
+    this.followRecordCountChange();
     if (!this.canBuildPanels || this.wasNotRenderedInSurvey) {
-      this.setPropertyValue("panelCount", val);
       this.updateFooterActions();
       return;
     }
@@ -1621,31 +1634,25 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       this.setPanelCountInView(val);
       return;
     }
-    if (val == this.panelsCore.length || this.useTemplatePanel) return;
+    const firstAddedIndex = this.panelsCore.length;
+    if (val == firstAddedIndex || this.useTemplatePanel) return;
     this.updateBindings("panelCount", val);
-    const isAddingOnePanel = val - this.panelCount === 1;
-    const firstAddedIndex = this.panelCount;
+    const isAddingOnePanel = val - firstAddedIndex === 1;
     const isPanelsWalked = this.runPanelsBuild((): void => {
-      this.runCreatingPanels(val - this.panelCount, (): void => {
-        for (let i = this.panelCount; i < val; i++) {
+      this.runCreatingPanels(val - firstAddedIndex, (): void => {
+        for (let i = firstAddedIndex; i < val; i++) {
           const panel = this.createNewPanel();
           this.panelsCore.push(panel);
           this.setPanelState(panel, this.panelsCore.length - 1);
         }
       });
       if (isAddingOnePanel) {
-        this.singleInputOnAddItem(this.panelCountByValueScope.value);
+        this.singleInputOnAddItem(this.isAssigningRecordsOfChildren());
       }
-      if (val < this.panelCount) {
-        this.disposePanels(this.panelsCore.splice(val, this.panelCount - val));
-      }
+      this.disposePanels(this.panelsCore.splice(val));
       this.dynamicAnimation.disablePanelsAnimations();
-    });
-    this.storeRecordsToCount();
-    /* The panels' conditions run on the value that is stored now: what they write - a hidden choice's answer
-       cleared - is a change of the value, not the echo of the assigned value setQuestionValue drops while the
-       panel count follows it. */
-    this.panelCountByValueScope.run(false, (): void => this.runPanelsConditionAfterBuild(isPanelsWalked));
+    }, true);
+    this.runPanelsConditionAfterBuild(isPanelsWalked);
     this.updateFooterActions();
     this.updateNewPanelsVisibleIndex(firstAddedIndex);
     this.fireCallback(this.panelCountChangedCallback);
@@ -1660,11 +1667,11 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      every write. */
   private panelCountInViewScope: Scope = new Scope();
   private setPanelCountInView(val: number): void {
-    if (val === this.storedRecordCount || this.useTemplatePanel || this.panelCountInViewScope.isActive) return;
+    if (val === this.getStoredRecordCount() || this.useTemplatePanel || this.panelCountInViewScope.isActive) return;
     this.updateBindings("panelCount", val);
     this.panelCountInViewScope.run((): void => {
       this.runObjectsFollowingWrite((): void => {
-        this.syncRecordCount(val);
+        this.storeRecordsToCountCore();
         this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex); });
       });
     });
@@ -1779,11 +1786,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       panel.state = state;
     }
   }
-  /* QuestionRecordsModel.storeRecordsToCount: the records follow panelCount. A data source is left out
-     there: its window is one page, and growing it up to the count would pad the page with records the
-     server does not have. A new record is the panel's value - its defaults, expressions and the
-     defaultPanelValue it was built with (getPanelItemDataByIndex); a record past the page has no panel to
-     take its value from. */
+  // The records follow panelCount once the panels are built (storeRecordsToCount).
   protected get isRecordsStoreDeferred(): boolean {
     return this.wasNotRenderedInSurvey;
   }
@@ -1794,15 +1797,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   // The new panel is not validated on the add's write, as on the count's write it used to be stored with.
   protected runAddedRecordWrite(write: () => void): void {
     this.runInternalValueChange(write);
-  }
-  protected storeRecordsToCountCore(): void {
-    const panelCount = this.panelCount;
-    if (this.storedRecordCount === panelCount) return;
-    this.syncRecordCount(panelCount, (i: number): any => {
-      const panel = this.panels[i];
-      const panelValue = !!panel ? panel.getValue() : this.createNewRecord(undefined, i);
-      return !Helpers.isValueEmpty(panelValue) ? panelValue : {};
-    });
   }
   /**
    * An expression that dynamically calculates the panel count. Overrides the static [`panelCount`](#panelCount) property.
@@ -1817,11 +1811,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   @property() panelCountExpression: string;
   // The count expression (QuestionRecordsModel.hasRecordCountExpression) sets panelCount.
   protected getRecordCountNames(): IRecordCountNames { return panelCountNames; }
-  /* The count the expression sets writes the value it truncates or pads, also while the count follows
-     an assigned value (setPanelCountBasedOnValue): the expression's count wins over the assigned one. */
-  protected runRecordCountExpressionWrite(write: () => void): void {
-    this.panelCountByValueScope.run(false, write);
-  }
   /**
    * A minimum number of panels in Dynamic Panel. Users cannot delete panels if `panelCount` equals `minPanelCount`.
    *
@@ -2228,9 +2217,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   public get isValueArray(): boolean { return true; }
   public isEmpty(): boolean {
     // loadedCount, not count: with a data source that pages, count is the server total and only the
-    // records of the loaded window can be looked at. Equal for every local source. A record is empty
-    // only without keys (isEmptyRecord): an answer of "", null or [] counts as given, as released.
-    return this.areRecordsEmpty(this.loadedRecordCount);
+    // records of the loaded window can be looked at. Equal for every local source. A record of only empty
+    // answers ("", null, []) is empty (isEmptyRecord), as the matrix's.
+    return this.areRecordsEmpty(this.isRemoteData ? this.loadedRecordCount : this.getStoredRecordCount());
   }
   // QuestionRecordsModel hooks of getProgressInfo: the panels, or a record by the template's questions.
   protected getProgressInfoOfObjects(): IProgressInfo {
@@ -2486,7 +2475,15 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       }
       if (this.isValueEmpty(this.defaultPanelValue) && !copyFrom) return undefined;
       return Object.assign({}, list.getRecord(recordIndex), Helpers.getUnbindValue(this.defaultPanelValue), Helpers.getUnbindValue(copyFrom));
-    }, undefined, (): void => this.storeRecordsToCountCore());
+    }, undefined, (): void => this.storeGrownRecords());
+  }
+  // The added record goes through the list, in the batch of its move: the add is one write.
+  private storeGrownRecords(): void {
+    const list = this.dataList;
+    for (let i = this.getStoredRecordCount(); i < list.count; i++) {
+      const record = this.getListRecordAt(i);
+      list.setRecord(i, Object.assign({}, record, this.getItem(i)?.getUnstoredFields(record)), true);
+    }
   }
   private panelAddScope: Scope = new Scope();
   public isRequireConfirmOnDelete(val: any): boolean {
@@ -2688,7 +2685,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
         if (successor.visibleIndex > -1)this.keepPendingVisibleIndex(successor.visibleIndex);
       }
     }
-    this.setRecordCountProperty(this.panelCount);
+    this.setRecordCountProperty(this.hasDataListView ? this.storedRecordCount : this.panelsCore.length);
     if (!!removal.item) {
       this.singleInputOnRemoveItem(removal.visiblePosition);
     }
@@ -2908,29 +2905,20 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   public onSurveyLoad(): void {
     this.template.readOnly = this.areRecordsReadOnly;
     this.template.onSurveyLoad();
-    const newPanelCount = this.adjustPanelCount();
-    if (newPanelCount > -1) {
-      this.setRecordCountProperty(newPanelCount);
-    }
     super.onSurveyLoad();
     // The one hook every load ends with: the sort and the filter the JSON authored reach the list
     // here, once, whatever order their keys came in.
     this.flushAuthoredView();
   }
-  private adjustPanelCount(): number {
-    const pnlCount = this.getPropertyValue("panelCount");
-    if (pnlCount < this.minPanelCount) {
-      return this.minPanelCount;
-    }
-    if (pnlCount > this.panelCountLimit) {
-      return this.panelCountLimit;
-    }
-    return -1;
-  }
   private hasPanelBuildFirstTime: boolean;
   private isBuildingPanelsFirstTime: boolean;
+  // A first rendering while the question loads builds after the load (endLoadingFromJson).
+  public endLoadingFromJson(): void {
+    super.endLoadingFromJson();
+    if (this.wasRendered)this.buildPanelsFirstTime();
+  }
   private buildPanelsFirstTime(force: boolean = false): void {
-    if (this.hasPanelBuildFirstTime) return;
+    if (this.hasPanelBuildFirstTime || this.isLoadingFromJson) return;
     if (!force && this.wasNotRenderedInSurvey) return;
     try {
       this.runWithoutAnimations(() => this.buildPanelsFirstTimeCore());
@@ -2958,11 +2946,12 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
          A sort or a filter without paging is a view too: a defaultValue applied on load gives the
          records before this build, and the panelCount branch below would build no panel for them (#12398). */
       const count = this.getPropertyValue("panelCount");
-      if (count > 0 && count !== this.storedRecordCount) {
+      if (count > 0 && count !== this.getStoredRecordCount()) {
         this.updateBindings("panelCount", count);
-        this.syncRecordCount(count);
       }
       this.rebuildFromDataList();
+      // The padded records the view shows are stored, as the panelCount branch stores them.
+      this.storeRecordsToCount();
     } else if (this.getPropertyValue("panelCount") > 0) {
       this.setRecordCountCore(this.getPropertyValue("panelCount"));
     }
@@ -3327,80 +3316,31 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   protected createNewPanelObject(): PanelModel {
     return Serializer.createClass("panel");
   }
-  private panelCountByValueScope: ValueScope<boolean> = new ValueScope<boolean>(false);
-  private setPanelCountBasedOnValue(isCleared: boolean = false) {
-    /* A build creates the panels of the count: a nested container of a panel it created writes its record meanwhile;
-       an assignment from outside is followed after the build (runPanelsBuild). */
-    if (this.isValidatingExpressions || this.internalValueChangeScope.isActive || this.useTemplatePanel || this.isAddingNewPanels) return;
-    // The count of a remote-backed question comes from the read, never from the length of the window.
-    if (this.isRemoteData) return;
-    var newPanelCount = this.storedRecordCount;
-    if (newPanelCount == 0 && this.getPropertyValue("panelCount") > 0) {
-      newPanelCount = this.getPropertyValue("panelCount");
-    }
-    /* A question with a view builds its panels for its records - under paging there is no panel
-       without one - so an assignment that empties the value empties the question: the panels a
-       question without a view keeps for the stored panelCount would need records nobody assigned,
-       and writing them would put answers into survey.data that were never given. The one rule kept
-       is minPanelCount. The records are written through the list, which guards itself against the
-       write coming back here; under the flag below setQuestionValue would drop it. */
-    if (this.hasDataListView && this.hasPanelBuildFirstTime) {
-      if (this.storedRecordCount < this.minPanelCount) {
-        this.setRecordCountCore(this.minPanelCount);
-      } else {
-        this.followRecordsWithObjects((recordIndex: number): void => { this.appendItemForRecord(recordIndex, true); });
+  // A build of the panels writes into the records of a build or the template; the count follows only an assignment.
+  protected canCountFollowValue(): boolean {
+    return super.canCountFollowValue() && !this.isValidatingExpressions && !this.internalValueChangeScope.isActive && !this.useTemplatePanel;
+  }
+  // The panels follow the count by position once they are built; a cleared value builds them anew.
+  protected followCountWithObjects(isRebuilt: boolean, oldRecords?: any): void {
+    if (this.useTemplatePanel) return;
+    let from = isRebuilt ? 0 : this.panelsCore.length;
+    // The panels past the assigned records whose record changed show created records: they are built anew, as the count's new ones.
+    if (!isRebuilt && !this.hasDataListView) {
+      for (let i = this.getStoredRecordCount(); i < from; i++) {
+        if (this.isAssignedRecordChanged(oldRecords, i)) from = i;
       }
-      return;
     }
-    /* An emptied value builds its panels anew: the panels it had go, old answers and all (no old answer
-       comes back), and the panels show what the value stores. A cleared value - clearValue(), resetValueIf,
-       survey.clear() - gives the question built from its JSON, with its template defaults; an empty array
-       assigned gives a survey that loads it, which writes no static default. */
-    if (this.storedRecordCount === 0 && this.panelsCore.length > 0) {
-      this.buildPanelsAgain(isCleared);
-      return;
-    }
-    this.panelCountByValueScope.run(true, (): void => this.setRecordCountCore(newPanelCount));
-  }
-  /* The panels are built as the first time: for an assigned value as for stored records, without static
-     defaults (see isBuildingChildrenForStoredRecords), for a cleared value with them. What the build
-     writes is dropped, and what the new panels hold is stored once afterwards - nothing when they hold
-     nothing: the empty records the first build pads the value with are no answer. */
-  /* A cleared value builds the panels as the question built from its JSON: their template defaults are no
-     answers the assignment brings, so a choice hidden then clears its default, as on the first build. */
-  private clearedBuildScope: Scope = new Scope();
-  protected isAssigningRecordsOfChildren(): boolean {
-    return super.isAssigningRecordsOfChildren() && !this.clearedBuildScope.isActive;
-  }
-  private buildPanelsAgain(isCleared: boolean): void {
-    const oldPanels = this.panelsCore.splice(0, this.panelsCore.length);
+    const oldPanels = this.panelsCore.splice(from);
     this.markPanelsLeft(oldPanels);
-    this.hasPanelBuildFirstTime = false;
-    const build = (): void => this.runBuildForRecords(!isCleared, (): void => this.buildPanelsFirstTime(true));
-    this.panelCountByValueScope.run(true, (): void => {
-      if (isCleared) {
-        this.clearedBuildScope.run(build);
-      } else {
-        build();
-      }
-    });
     this.disposePanels(oldPanels);
-    const values = this.panelsCore.map((panel: PanelModel): any => panel.getValue());
-    if (values.every((value: any): boolean => Helpers.isValueEmpty(value))) return;
-    this.runInternalValueChange((): void => this.setOwnRecordsValue(values));
-  }
-  // The list side of an assignment is QuestionRecordsModel's; the panels follow in onRecordsValueAssigned.
-  public setQuestionValue(newValue: any): void {
-    if (this.isValidatingExpressions || this.panelCountByValueScope.value) return;
-    super.setQuestionValue(newValue);
+    this.setRecordCountCore(this.panelCount);
   }
   /* The panels take their records after the panel count follows the value. A write of a panel
      question does not push them back (isWritingRecords): that would re-create a nested dynamic
      question from the stored value and drop its state that is not in the answer, such as an added
      trailing empty row. */
-  protected onRecordsValueAssigned(oldRecords: any, isCleared: boolean = false): void {
-    this.setPanelCountBasedOnValue(isCleared);
-    super.onRecordsValueAssigned(oldRecords, isCleared);
+  protected onRecordsValueAssigned(oldRecords: any, isCleared: boolean = false, isCountKept: boolean = false): void {
+    super.onRecordsValueAssigned(oldRecords, isCleared, isCountKept);
     this.updateIsAnswered();
   }
   public onSurveyValueChanged(newValue: any): void {

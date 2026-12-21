@@ -4740,7 +4740,7 @@ export class SurveyModel extends SurveyElementCore
     for (var i = 0; i < this.pages.length; i++) {
       var questions = this.pages[i].questions;
       for (var j = 0; j < questions.length; j++) {
-        questions[j].updateValueWithDefaults();
+        questions[j].updateValueOnSurveyClear();
       }
     }
   }
@@ -7460,7 +7460,7 @@ export class SurveyModel extends SurveyElementCore
     if (loc === false && isDataChangeSilent(value, oldValue)) return true;
     return loc;
   }
-  protected updateQuestionValue(valueName: string, newValue: any) {
+  protected updateQuestionValue(valueName: string, newValue: any, questionName?: string) {
     if (this.isLoadingFromJson) return;
     var questions = this.getQuestionsByValueName(valueName);
     if (!!questions) {
@@ -7468,7 +7468,8 @@ export class SurveyModel extends SurveyElementCore
         var qValue = questions[i].value;
         if (
           (qValue === newValue && Array.isArray(qValue) && !!this.editingObj) ||
-          !this.isTwoValueEquals(qValue, newValue)
+          // The question that wrote the value holds it already.
+          !this.isTwoValueEquals(qValue, newValue) || questions[i].name !== questionName && questions[i].isEqualSurveyValueChange(newValue)
         ) {
           questions[i].updateValueFromSurvey(newValue, false);
         }
@@ -8569,7 +8570,8 @@ export class SurveyModel extends SurveyElementCore
       !this.editingObj &&
       isDataValueEqual(newValue, storedValue) &&
       this.isTwoValueEquals(newValue, newQuestionValue) &&
-      !isKeptEmptyValueRemoved(storedValue, newValue, this)
+      !isKeptEmptyValueRemoved(storedValue, newValue, this) &&
+      !this.getQuestionsByValueName(name)?.some((question: Question): boolean => question.isEqualSurveyValueChange(newValue))
     )
       return;
     // The questions of the value may change it before it is stored: a records question runs its records' Changing.
@@ -8617,7 +8619,7 @@ export class SurveyModel extends SurveyElementCore
     allowNotifyValueChanged: boolean = true,
     questionName?: string
   ) {
-    this.updateQuestionValue(name, newValue);
+    this.updateQuestionValue(name, newValue, questionName);
     if (locNotification === true || this.isDisposed || this.isRunningElementsBindings) return;
     questionName = questionName || name;
     const assignment = this.dataAssignment;

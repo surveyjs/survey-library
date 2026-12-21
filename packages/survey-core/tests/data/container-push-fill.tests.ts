@@ -440,12 +440,12 @@ describe("container fill: a record padded to minRowCount is a created record", (
     });
   });
   [[2, 2], [3, 1]].forEach(counts => {
-    test("survey.clear() after the rows are built: minRowCount padded rows show their defaults and are stored, rowCount " + counts[0] + ", minRowCount " + counts[1], () => {
+    test("survey.clear() after the rows are built: the authored count's rows show their defaults and are stored, rowCount " + counts[0] + ", minRowCount " + counts[1], () => {
       const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: counts[0], minRowCount: counts[1], columns: [{ name: "a", cellType: "text", defaultValue: "ad" }] }] });
       const m = <any>survey.getQuestionByName("m");
       m.visibleRows;
       survey.clear();
-      const padded = Array.from({ length: counts[1] }, () => ({ a: "ad" }));
+      const padded = Array.from({ length: Math.max(counts[0], counts[1]) }, () => ({ a: "ad" }));
       expect(cells(m), "#1").toEqual(padded.map(() => ["ad"]));
       expect(plain(survey.data), "#2").toStrictEqual({ m: padded });
     });
@@ -457,14 +457,14 @@ describe("container fill: a record padded to minRowCount is a created record", (
     expect(cells(m), "#1").toEqual([["ad", 2], ["ad", 2]]);
     expect(plain(survey.data), "#2").toStrictEqual({ m: [padded, padded] });
   });
-  test("survey.clear() gives the padded rows their defaults", () => {
+  test("survey.clear() gives the rows of the authored count their defaults", () => {
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 2, minRowCount: 1, columns: [{ name: "a", cellType: "text", defaultValue: "ad" }] }] });
     const m = <any>survey.getQuestionByName("m");
     m.onFirstRendering();
     m.visibleRows[0].cells[0].question.value = "z";
     survey.clear();
-    expect(cells(m), "#1").toEqual([["ad"]]);
-    expect(plain(survey.data), "#2").toStrictEqual({ m: [{ a: "ad" }] });
+    expect(cells(m), "#1").toEqual([["ad"], ["ad"]]);
+    expect(plain(survey.data), "#2").toStrictEqual({ m: [{ a: "ad" }, { a: "ad" }] });
   });
   test("a write that pads gives the padded record its defaults", () => {
     const survey = new SurveyModel(json());

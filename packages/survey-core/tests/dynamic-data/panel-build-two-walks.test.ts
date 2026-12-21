@@ -201,7 +201,8 @@ describe("a dynamic panel build without a walking store pass runs its conditions
   test("a value assigned to the question", () => {
     const survey = create({ panelCount: 1 });
     const count = countRuns(() => { survey.setValue("pd", [{ a: 2 }, { a: 3 }, {}]); });
-    expect(count).toBe(11);
+    // The kept panel and the two new ones write what they compute in three survey writes (master: six writes, 11 runs).
+    expect(count).toBe(14);
     expect(describePanels(survey).map(s => s.split(" ").slice(0, 2).join(" "))).toEqual(["a=2 b=true", "a=3 b=true", "a=undefined b=false"]);
   });
   test("survey.data", () => {

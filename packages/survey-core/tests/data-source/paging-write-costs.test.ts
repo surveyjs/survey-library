@@ -1035,7 +1035,7 @@ describe("the work an assignment of the value costs", () => {
     q.value = [{ a: "1" }];
     const begin = vi.spyOn(<any>q, "beginValueAssignment");
     const end = vi.spyOn(<any>q, "endValueAssignment");
-    const setCount = vi.spyOn(<any>q, "setPanelCountBasedOnValue");
+    const setCount = vi.spyOn(<any>q, "followCountWithObjects");
     q.value = [{ a: "1" }, { a: "2" }, { a: "3" }];
     expect(begin, "#1").toHaveBeenCalledTimes(1);
     expect(end, "#2").toHaveBeenCalledTimes(1);

@@ -386,13 +386,12 @@ describe("a composite's emptiness: each content question by its own rule", () =>
     expect(md.visibleRows[0].isEmpty, "#5: an answered inner cell").toBe(false);
     expect(survey.validate(), "#6").toBe(true);
   });
-  // Found, the same on master: a Dynamic Panel record holding only an inner matrix's padded records counts as given
-  // (a Dynamic Panel record is empty only without keys).
-  test("found, as on master: a Dynamic Panel record with an inner matrix's padded records counts as answered", () => {
+  // A Dynamic Panel record holding only an inner matrix's padded records is empty, as a matrix row holding them.
+  test("a Dynamic Panel record with an inner matrix's padded records is empty, and required fails", () => {
     const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "pd", isRequired: true, panelCount: 1, templateElements: [innerMatrix] }] });
     const pd = <any>survey.getQuestionByName("pd");
     expect(plain(survey.data), "#1").toStrictEqual({ pd: [{ m: [{}, {}] }] });
-    expect(pd.isEmpty(), "#2").toBe(false);
-    expect(survey.validate(), "#3").toBe(true);
+    expect(pd.isEmpty(), "#2").toBe(true);
+    expect(survey.validate(), "#3").toBe(false);
   });
 });

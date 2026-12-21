@@ -1505,7 +1505,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.updateRowsVisibleIndexes();
     this.resetSurveyProgressTotal();
   }
-  private updateRowsVisibleIndexes(): void {
+  protected updateRowsVisibleIndexes(): void {
     const rows = this.visibleRows;
     if (!Array.isArray(rows)) return;
     const vriName = settings.expressionVariables.visibleRowIndex;
@@ -2658,10 +2658,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   /* Inside the list side of the assignment (see QuestionRecordsModel.setQuestionValue), before it
      closes. A write the matrix makes itself does not change the row count. The rows take their
      records once the pair is closed (QuestionRecordsModel.onRecordsValueAssigned). */
-  protected onRecordsValueStored(): void {
+  protected onRecordsValueStored(isCleared?: boolean, assignedCount?: number): void {
     if (!this.isWritingRecords) {
       this.onBeforeValueChanged(this.value);
     }
+    super.onRecordsValueStored(isCleared, assignedCount);
     this.updateIsAnswered();
   }
   // The QuestionRecordsModel hooks in matrix terms.
@@ -2801,8 +2802,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   /* The rows a rebuild for a record shown or hidden keeps (getKeepItemsReason), by the record each one was
      built for: the rows of the records that stay on the page, as the rows stay without paging. An
-     assignment from outside rebuilds them, as the rows without paging are rebuilt for any count but one
-     more record (onBeforeValueChanged). The rebuild disposes the others, builds rows for the new records
+     assignment from outside rebuilds them. The rebuild disposes the others, builds rows for the new records
      only, and announces only those (onMatrixRowCreated). */
   private keptRows: Map<number, MatrixDropdownRowModelBase>;
   private getRowsToKeep(): Map<number, MatrixDropdownRowModelBase> {

@@ -494,13 +494,12 @@ describe("setData: null", () => {
   test("With reportExpressionResultMismatches the data is compared with {}, so every default is reported", () => {
     const survey = createSurvey(json);
     const issues = survey.setData(null, { reportExpressionResultMismatches: true });
-    expect(survey.data).toEqual({ m: [{ c: "cv" }], calc: 2 });
+    // null is an empty value, as {}: the matrix has no row, so it has no default to report.
+    expect(survey.data).toEqual({ calc: 2 });
     expect(shortIssues(issues)).toEqual([
-      { type: "expressionResultMismatch", path: "m", value: undefined },
       { type: "expressionResultMismatch", path: "calc", value: undefined }
     ]);
-    expect(issues.map(issue => issue.expressionResult)).toEqual([[{ c: "cv" }], 2]);
-    expect(issues[0].question).toBe(survey.getQuestionByName("m"));
+    expect(issues.map(issue => issue.expressionResult)).toEqual([2]);
   });
 });
 

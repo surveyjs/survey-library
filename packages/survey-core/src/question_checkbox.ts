@@ -494,9 +494,11 @@ export class QuestionCheckboxModel extends QuestionCheckboxBase {
     options.isSelectAllItem = item === this.selectAllItem;
     return toCssClasses(super.getItemClassCore(item, options), options.isSelectAllItem && this.cssClasses.itemSelectAll);
   }
+  // The same value pushed again - the record of a kept panel or row - keeps the answers of the hidden choices.
   updateValueFromSurvey(newValue: any, clearData: boolean): void {
+    const isChanged = clearData || !this.isTwoValueEquals(newValue, this.value);
     super.updateValueFromSurvey(newValue, clearData);
-    this.invisibleOldValues = {};
+    if (isChanged)this.invisibleOldValues = {};
   }
   // The values a hidden choice took from the old record would be restored into the new one (Question.resetForAnotherRecord).
   protected resetForAnotherRecord(): void {

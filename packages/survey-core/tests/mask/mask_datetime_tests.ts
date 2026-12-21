@@ -2346,6 +2346,16 @@ describe("Datetime mask: the hint of unfilled parts", () => {
     expect(mask.getMaskedTextParts("12/dd/2000"), "an empty part between entered ones stays in the filled part").toEqual({ text: "12/dd/2000", hint: "" });
   });
 
+  test("getMaskedTextParts does not change the parsed parts the next input is processed with", () => {
+    const mask = new InputMaskDateTime();
+    mask.pattern = "mm/dd/yyyy";
+    const getParts = () => mask["inputDateTimeData"].map(item => item.value);
+    mask["_getMaskedValue"]("12/dd/yyyy", true);
+    const parsed = getParts();
+    expect(mask.getMaskedTextParts("12/dd/yyyy")).toEqual({ text: "12/", hint: "dd/yyyy" });
+    expect(getParts(), "the parsed parts are kept").toEqual(parsed);
+  });
+
   test("getMaskedTextParts keeps a text the mask does not render back", () => {
     const mask = new InputMaskDateTime();
     mask.pattern = "mm/dd/yyyy";

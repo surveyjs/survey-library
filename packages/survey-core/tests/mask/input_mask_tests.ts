@@ -594,6 +594,22 @@ describe("Input mask", () => {
     testInput.remove();
   });
 
+  test("InputElementAdapter with an owner cuts the hint to maxLength", () => {
+    const testInput = document.createElement("input");
+    testInput.maxLength = 4;
+    const pattern = new InputMaskPattern();
+    pattern.pattern = "999-99";
+    const owner = createHintOwner();
+    const adapter = new InputElementAdapter(pattern, testInput, "12", owner);
+    expect(testInput.value).toBe("12");
+    expect(owner.hint, "the hint ends at maxLength").toBe("_-");
+
+    adapter.updateInputElementValue("12345");
+    expect(testInput.value, "a complete text is cut").toBe("123-");
+    expect(owner.hint, "no room for the hint").toBe("");
+    adapter.dispose();
+  });
+
   test("InputElementAdapter with an owner aligned to the right displays the whole text", () => {
     const testInput = document.createElement("input");
     const pattern = new InputMaskPattern();

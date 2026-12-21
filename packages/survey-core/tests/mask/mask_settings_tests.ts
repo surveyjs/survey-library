@@ -972,6 +972,14 @@ describe("Question text: Input mask", () => {
     testInput.remove();
   });
 
+  test("A placeholder hides the hint before the input element is rendered", () => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", placeholder: "Enter", maskType: "pattern", maskSettings: { pattern: "999-99" } }] });
+    const q = survey.getQuestionByName("q1") as QuestionTextModel;
+    expect(q.maskTextParts, "the first render shows the placeholder").toEqual({ text: "", hint: "" });
+    q.value = "12";
+    expect(q.maskTextParts, "an entered value has a hint").toEqual({ text: "12", hint: "_-__" });
+  });
+
   test("A pattern mask displays the entered part in the input and the rest as the hint", () => {
     const testInput = document.createElement("input");
     document.body.appendChild(testInput);

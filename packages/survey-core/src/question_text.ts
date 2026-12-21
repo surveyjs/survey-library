@@ -69,7 +69,7 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
     const text = this.inputValue;
     if (!this.hasMaskHint) return { text: text, hint: "" };
     if (!!this.maskInputAdapter) return this.maskInputAdapter.getDisplayedTextParts(text);
-    return this.maskSettings.getDisplayedTextParts(text, this.inputTextAlignment);
+    return this.maskSettings.getDisplayedTextParts(text, this.inputTextAlignment, !!this.renderedPlaceholder);
   }
   private getInputElementText(event: any): any {
     const text = event.target?.value;

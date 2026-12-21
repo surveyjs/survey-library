@@ -18,12 +18,9 @@ export class InputElementAdapter {
     return !!this.owner && this.inputMaskInstance.canShowMaskHint(this.owner.inputTextAlignment);
   }
   // The parts of a masked text the element displays: the filled part, and the hint the owner renders.
-  // An author's placeholder stays until a slot is filled. The empty mask is not a hint over it.
   public getDisplayedTextParts(text: string): IMaskedTextParts {
-    if (typeof text !== "string" || !this.isHintShown) return { text: text, hint: "" };
-    const parts = this.inputMaskInstance.getMaskedTextParts(text);
-    if (!!this.inputElement?.placeholder && !parts.text) return { text: "", hint: "" };
-    return parts;
+    if (!this.owner) return { text: text, hint: "" };
+    return this.inputMaskInstance.getDisplayedTextParts(text, this.owner.inputTextAlignment, !!this.inputElement?.placeholder);
   }
   private notifyTextParts(parts: IMaskedTextParts | undefined): void {
     // a mask without a hint would rerender the owner on every keystroke for nothing
@@ -36,12 +33,16 @@ export class InputElementAdapter {
     if (value === null || value === undefined) value = "";
     const parts = this.getDisplayedTextParts(value);
     value = parts.text;
-    if (this.inputElement.maxLength >= 0 && this.inputElement.maxLength < value.length) {
-      value = value.slice(0, this.inputElement.maxLength);
+    let hint = parts.hint;
+    // The element and the hint together show the masked text cut to maxLength.
+    const maxLength = this.inputElement.maxLength;
+    if (maxLength >= 0) {
+      value = value.slice(0, maxLength);
+      hint = hint.slice(0, Math.max(0, maxLength - value.length));
     }
     this.inputElement.value = value;
     // Notifying the owner rerenders it and writes renderedInputValue back into the element.
-    this.notifyTextParts({ text: value, hint: parts.hint });
+    this.notifyTextParts({ text: value, hint: hint });
     this.inputElement.value = value;
   }
   // The whole masked text of a text displayed in the element.

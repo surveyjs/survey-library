@@ -274,26 +274,33 @@ $datalist-chevron-uri: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2
     }
     // The filled part is only the start of the mask. Right-aligning it alone pins "12/" to the
     // right edge, on top of the tail. Keep the typing order and pack the whole run to the right.
+    // Packing needs an input as wide as its text. Without field-sizing the hint stays laid over
+    // the input, so the run starts at the left edge like in a left-to-right survey.
     .sd-formbox__mask:has(.sd-formbox__mask-hint) {
         direction: ltr;
-        justify-content: flex-end;
 
         .sd-formbox__input {
-            flex: 0 0 auto;
-            width: auto;
-            field-sizing: content;
             text-align: left;
-            padding-right: 0;
         }
-        .sd-formbox__mask-hint {
-            position: static;
-            inset: auto;
-            width: auto;
-            justify-content: flex-start;
-            padding-left: 0;
-        }
-        .sd-formbox__mask-hint-offset {
-            display: none;
+        @supports (field-sizing: content) {
+            justify-content: flex-end;
+
+            .sd-formbox__input {
+                flex: 0 0 auto;
+                width: auto;
+                field-sizing: content;
+                padding-right: 0;
+            }
+            .sd-formbox__mask-hint {
+                position: static;
+                inset: auto;
+                width: auto;
+                justify-content: flex-start;
+                padding-left: 0;
+            }
+            .sd-formbox__mask-hint-offset {
+                display: none;
+            }
         }
     }
 }

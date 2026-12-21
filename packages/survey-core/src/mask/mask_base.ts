@@ -267,9 +267,12 @@ export class InputMaskBase extends Base implements IInputMask {
   }
   // The parts of a masked text an element with the given alignment displays: the element shows
   // the filled part, and the hint is rendered after it.
-  public getDisplayedTextParts(text: string, textAlignment: "left" | "right" | "auto"): IMaskedTextParts {
+  // An author's placeholder stays until a slot is filled. The empty mask is not a hint over it.
+  public getDisplayedTextParts(text: string, textAlignment: "left" | "right" | "auto", hasPlaceholder: boolean): IMaskedTextParts {
     if (typeof text !== "string" || !this.canShowMaskHint(textAlignment)) return { text: text, hint: "" };
-    return this.getMaskedTextParts(text);
+    const parts = this.getMaskedTextParts(text);
+    if (hasPlaceholder && !parts.text) return { text: "", hint: "" };
+    return parts;
   }
   // A finished entry that the mask can parse but rejects (a number outside min/max). It is not
   // an entry in progress: the question drops it rather than keeping the text as incomplete.

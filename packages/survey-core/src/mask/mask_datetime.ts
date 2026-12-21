@@ -935,10 +935,17 @@ export class InputMaskDateTime extends InputMaskPattern {
     this.inputDateTimeData.forEach((inputData, index) => {
       if (!!inputData.value) lastEnteredIndex = index;
     });
-    this.inputDateTimeData.forEach((inputData, index) => {
-      if (index > lastEnteredIndex) inputData.value = undefined;
-    });
-    const filled = this.getFormatedString(false);
+    // The parsed parts are the mask state the next input is processed with, so they are restored.
+    const values = this.inputDateTimeData.map(inputData => inputData.value);
+    let filled: string;
+    try {
+      this.inputDateTimeData.forEach((inputData, index) => {
+        if (index > lastEnteredIndex) inputData.value = undefined;
+      });
+      filled = this.getFormatedString(false);
+    } finally {
+      this.inputDateTimeData.forEach((inputData, index) => inputData.value = values[index]);
+    }
     if (full.indexOf(filled) !== 0) return { text: full, hint: "" };
     return { text: filled, hint: full.slice(filled.length) };
   }

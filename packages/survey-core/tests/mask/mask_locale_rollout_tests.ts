@@ -1222,7 +1222,7 @@ describe("The unmasked value of a masked question", () => {
       survey.locale = "de";
       expect(input.value).toBe("1.234,56");
       expect(empty.value, "the empty mask has no filled part").toBe("");
-      expect(getText(survey, "q2").maskHint?.hint, "the empty mask is rendered as the hint").toBe("TT.MM.JJJJ");
+      expect(getText(survey, "q2").maskHintModel.tail, "the empty mask is rendered as the hint").toBe("TT.MM.JJJJ");
       expect(q.maskSettings.unmaskedValue).toBe(1234.56);
       input.remove();
       empty.remove();

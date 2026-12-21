@@ -14,7 +14,7 @@ export class TextQuestionComponent extends QuestionAngular<QuestionTextModel> {
   @ViewChild("inputElement") inputElementRef!: ElementRef<HTMLDivElement>;
 
   get value(): string {
-    return this.model.renderedInputValue ?? "";
+    return this.model.maskHintModel.renderedValue ?? "";
   }
 
   blur(event: any): void {

@@ -32,15 +32,6 @@ export class InputElementAdapter {
     this.reportedParts = parts;
     this.owner.onMaskTextPartsChanged(parts);
   }
-  // Reports the parts again as a new object, for an owner that missed the previous report.
-  public refresh(): void {
-    this.updateInputValue();
-    const parts = this.reportedParts;
-    if (!!this.owner && !!parts) {
-      this.reportedParts = { text: parts.text, hint: parts.hint };
-      this.owner.onMaskTextPartsChanged(this.reportedParts);
-    }
-  }
   // Receives the whole masked text. With a separated hint the element gets only the filled part.
   private setInputValue(value: string) {
     // an out-of-range number has no masked text, so the element shows it as empty

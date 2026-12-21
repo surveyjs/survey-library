@@ -2085,7 +2085,7 @@ describe("Datetime mask: the region locale", () => {
       input.setSelectionRange(0, 0);
       "1225".split("").forEach(ch => adapter.beforeInputHandler({ data: ch, inputType: "insertText", target: input, preventDefault: (): void => {} }));
       expect(input.value, "the in-progress entry").toBe("12/25/");
-      expect(q.maskHint?.hint, "the unfilled year").toBe("yyyy");
+      expect(q.maskHintModel.tail, "the unfilled year").toBe("yyyy");
       expect(q.isEmpty(), "nothing is stored before the blur").toBe(true);
 
       survey.regionalFormat.locale = "en-GB";
@@ -2101,7 +2101,7 @@ describe("Datetime mask: the region locale", () => {
       q.inputValue = "03/15/yyyy";
       survey.regionalFormat.locale = "en-GB";
       expect(input.value, "an unfocused element follows the model").toBe("15/03/");
-      expect(q.maskHint?.hint, "the unfilled year").toBe("yyyy");
+      expect(q.maskHintModel.tail, "the unfilled year").toBe("yyyy");
     } finally {
       q.beforeDestroyQuestionElement(input);
       input.remove();
@@ -2117,11 +2117,11 @@ describe("Datetime mask: the region locale", () => {
     q.afterRenderQuestionElement(input);
     try {
       expect(input.value, "the element is cleared so the placeholder shows").toBe("");
-      expect(q.maskHint, "no hint over the placeholder").toBeUndefined();
+      expect(q.maskHintModel.tail, "no hint over the placeholder").toBe("");
 
       survey.regionalFormat.locale = "en-GB";
       expect(input.value, "still cleared").toBe("");
-      expect(q.maskHint, "still no hint").toBeUndefined();
+      expect(q.maskHintModel.tail, "still no hint").toBe("");
       expect(q.inputValue, "the empty mask follows the new locale").toBe("dd/mm/yyyy");
     } finally {
       q.beforeDestroyQuestionElement(input);

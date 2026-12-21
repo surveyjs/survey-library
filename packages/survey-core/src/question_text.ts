@@ -12,9 +12,10 @@ import { QuestionTextBase } from "./question_textbase";
 import { QuestionValueType, IVerifyDataContext } from "./question";
 import { getInputValueType } from "./questionValueTypes";
 import { toCssClasses } from "./utils/cssClassBuilder";
-import { IInputElementAdapterOwner, InputElementAdapter } from "./mask/input_element_adapter";
+import { InputElementAdapter } from "./mask/input_element_adapter";
 import { InputMaskBase } from "./mask/mask_base";
-import { getAvailableMaskTypeChoices, IInputMask, IMaskedTextParts, IMaskLocaleChange } from "./mask/mask_utils";
+import { IMaskHintQuestion, MaskHintModel } from "./mask/mask_hint";
+import { getAvailableMaskTypeChoices, IInputMask, IMaskLocaleChange } from "./mask/mask_utils";
 import { getRootNode } from "./utils/dom-utils";
 
 /**
@@ -28,48 +29,19 @@ import { getRootNode } from "./utils/dom-utils";
  *
  * [Color Input Demo](https://surveyjs.io/form-library/examples/color-input-question/ (linkStyle))
  */
-export class QuestionTextModel extends QuestionTextBase implements IInputElementAdapterOwner {
-  private maskInputAdapter: InputElementAdapter;
+export class QuestionTextModel extends QuestionTextBase implements IMaskHintQuestion {
+  // Keeps the mask hint and owns the input element adapter.
+  public readonly maskHintModel: MaskHintModel = new MaskHintModel(this);
+  private get maskInputAdapter(): InputElementAdapter { return this.maskHintModel.adapter; }
   private doNotUpdateInputValue: boolean = false;
 
   private createMaskAdapter() {
     if (!!this.input && !this.maskTypeIsEmpty) {
-      this.maskInputAdapter = new InputElementAdapter(this.maskInstance as InputMaskBase, this.input, this.value, this);
+      this.maskHintModel.attach(this.maskInstance as InputMaskBase, this.input, this.value);
     }
-  }
-  // The element of a mask that can render a hint is wrapped, so that the hint is laid over it.
-  // The wrapper does not depend on the current text, so typing does not recreate the element.
-  public get hasMaskHint(): boolean {
-    return !this.maskTypeIsEmpty && this.maskSettings.hasMaskHint();
-  }
-  // Reported by the input element adapter. Before it is created the parts come from the model, so
-  // the first render is already the final one.
-  private get maskTextParts(): IMaskedTextParts {
-    return this.getPropertyValue("maskTextParts") ??
-      this.maskSettings.getDisplayedTextParts(this.inputValue, this.inputTextAlignment, !!this.renderedPlaceholder);
-  }
-  public onMaskTextPartsChanged(parts: IMaskedTextParts | undefined): void {
-    this.setPropertyValue("maskTextParts", parts);
-  }
-  // The hint of unfilled mask positions rendered after the entered text, or undefined.
-  public get maskHint(): IMaskedTextParts | undefined {
-    const parts = this.maskTextParts;
-    return !!parts.hint ? parts : undefined;
-  }
-  // A renderer whose updates were locked when the adapter reported the hint calls this.
-  public refreshMaskHint(): void {
-    this.maskInputAdapter?.refresh();
-  }
-  // The text the element shows. A rerender reads it back into the element, and the model still
-  // holds the previous value while an entry is in progress.
-  public get renderedInputValue(): string {
-    return this.maskTextParts.text;
   }
   private deleteMaskAdapter() {
-    if (this.maskInputAdapter) {
-      this.maskInputAdapter.dispose();
-      this.maskInputAdapter = undefined;
-    }
+    this.maskHintModel.detach();
   }
   public updateInputValueFromMask() {
     if (this.maskInputAdapter) {
@@ -929,7 +901,7 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
   }
   private updateValueOnEvent(event: any) {
     if (this.inputType === "color" && !this._isValueChanged) return;
-    const newValue = this.maskInputAdapter?.inputElementText ?? event.target.value;
+    const newValue = this.maskHintModel.elementText ?? event.target.value;
     if (!this.isEqualToValue(newValue)) {
       this.inputValue = newValue;
     }
@@ -1009,7 +981,7 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
   // inputValue because value holds a masked text unmasked, and the way the inputValue setter compares:
   // a number input holds a string.
   private hasUncommittedInput(event: any): boolean {
-    return !Helpers.checkIfValuesEqual(this.inputValue, this.maskInputAdapter?.inputElementText ?? event.target?.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
+    return !Helpers.checkIfValuesEqual(this.inputValue, this.maskHintModel.elementText ?? event.target?.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
   }
   private shouldPreventNumberInput(event: any): boolean {
     const key = event.key;
@@ -1064,6 +1036,10 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
   public beforeDestroyQuestionElement(el: HTMLElement) {
     this.deleteMaskAdapter();
     this.input = undefined;
+  }
+  public dispose(): void {
+    this.maskHintModel.detach();
+    super.dispose();
   }
   public onContainerClick(event: Event) {
     if (event.target == event.currentTarget && !this.isClickBlocked()) {

@@ -4,7 +4,7 @@
       {{ question.value }}
     </div>
     <template v-else>
-      <component :is="question.hasMaskHint ? 'div' : NoWrapper" v-bind="question.hasMaskHint ? { class: question.cssClasses.maskWrapper } : {}">
+      <component :is="question.maskHintModel.hasHint ? 'div' : NoWrapper" v-bind="question.maskHintModel.hasHint ? { class: question.cssClasses.maskWrapper } : {}">
         <input
           :disabled="question.isDisabledAttr"
           :readonly="question.isReadOnlyAttr"
@@ -20,7 +20,7 @@
           :list="question.dataListId"
           :placeholder="question.renderedPlaceholder"
           :autocomplete="question.autocomplete"
-          :value="question.renderedInputValue"
+          :value="question.maskHintModel.renderedValue"
           @change="question.onChange"
           @click="question.readOnlyBlocker"
           @pointerdown="question.readOnlyBlocker"
@@ -36,9 +36,9 @@
           :aria-invalid="question.a11y_input_ariaInvalid"
           :aria-errormessage="question.a11y_input_ariaErrormessage"
         />
-        <div v-if="question.maskHint" :class="question.cssClasses.maskHint" aria-hidden="true">
-          <span :class="question.cssClasses.maskHintOffset">{{ question.maskHint.text }}</span>
-          <span>{{ question.maskHint.hint }}</span>
+        <div v-if="question.maskHintModel.tail" :class="question.cssClasses.maskHint" aria-hidden="true">
+          <span :class="question.cssClasses.maskHintOffset">{{ question.maskHintModel.text }}</span>
+          <span>{{ question.maskHintModel.tail }}</span>
         </div>
       </component>
       <datalist v-if="question.dataListId" :id="question.dataListId">
@@ -52,8 +52,8 @@
 <script lang="ts" setup>
 import SvComponent from "@/SvComponent.vue";
 import type { QuestionTextModel } from "survey-core";
-import { useQuestion } from "./base";
-import { computed, nextTick, onMounted, ref, type FunctionalComponent } from "vue";
+import { makeReactive, unMakeReactive, useQuestion } from "./base";
+import { computed, onBeforeUnmount, ref, watch, type FunctionalComponent } from "vue";
 const props = defineProps<{ question: QuestionTextModel }>();
 // renders the input without a wrapper when the mask has no hint
 const NoWrapper: FunctionalComponent = (_props, { slots }) => slots.default?.();
@@ -62,10 +62,11 @@ defineOptions({
   inheritAttrs: false,
 });
 useQuestion<QuestionTextModel>(props, root);
-// The adapter reports the parts while a parent still holds the Vue update lock, so the template
-// keeps the parts from the first render until they are received again.
-onMounted(() => {
-  nextTick(() => props.question.refreshMaskHint());
-});
+// The hint lives on its own model object, which the question subscription does not cover.
+watch(() => props.question?.maskHintModel, (model, prev) => {
+  unMakeReactive(prev);
+  makeReactive(model);
+}, { immediate: true });
+onBeforeUnmount(() => unMakeReactive(props.question?.maskHintModel));
 const inputStyle = computed(() => props.question.inputStyle);
 </script>

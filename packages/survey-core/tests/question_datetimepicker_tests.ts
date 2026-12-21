@@ -419,6 +419,15 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.timeListModel.visibleItems.map(item => item.id)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
   });
 
+  test("A time range error says time", () => {
+    const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
+    expect(q.rangeErrorText).toBe("The start time cannot be later than the end time.");
+    q.pickerType = "date";
+    expect(q.rangeErrorText).toBe("The start date cannot be later than the end date.");
+    q.pickerType = "time";
+    expect(q.rangeErrorText).toBe("The start time cannot be later than the end time.");
+  });
+
   test("A time range uses one list for both fields", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", range: true, min: "09:00", max: "12:00", step: 60 });
     expect(q.getValueType()).toBe("array");
@@ -430,7 +439,7 @@ describe("QuestionDateTimePickerModel", () => {
     q.selectTime("12:00", "start");
     expect(q.isEmpty()).toBe(true);
     expect(q.validate()).toBe(false);
-    expect(q.errors[0].text).toBe("The start date cannot be later than the end date.");
+    expect(q.errors[0].text).toBe("The start time cannot be later than the end time.");
     q.selectTime("09:00", "start");
     q.selectTime("12:00", "end");
     expect(q.validate()).toBe(true);
@@ -1358,6 +1367,61 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.popupModel.isVisible).toBe(false);
   });
 
+  test("Apply with only a range start keeps start and leaves end empty", () => {
+    const q = createQuestion({ range: true });
+    q.togglePopup();
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 10)));
+    applyPopup(q);
+    expect(q.value).toBeUndefined();
+    expect(q.isEmpty()).toBe(true);
+    expect(q.startInputValue).toBe("11/10/2026");
+    expect(q.endInputValue).toBe("mm/dd/yyyy");
+    expect(q.renderedStartInputValue).toBe("11/10/2026");
+    expect(q.renderedEndInputValue).toBe("");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+  test("Apply with only a range end keeps end and leaves start empty", () => {
+    const q = createQuestion({ range: true });
+    q.togglePopup("end");
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 18)));
+    applyPopup(q);
+    expect(q.value).toBeUndefined();
+    expect(q.isEmpty()).toBe(true);
+    expect(q.startInputValue).toBe("mm/dd/yyyy");
+    expect(q.endInputValue).toBe("11/18/2026");
+    expect(q.renderedStartInputValue).toBe("");
+    expect(q.renderedEndInputValue).toBe("11/18/2026");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+  test("Apply from the end field without a new day keeps the start draft in start", () => {
+    const q = createQuestion({ range: true });
+    q.startInputValue = "11/10/2026";
+    q.togglePopup("end");
+    applyPopup(q);
+    expect(q.startInputValue).toBe("11/10/2026");
+    expect(q.endInputValue).toBe("mm/dd/yyyy");
+  });
+  test("An end-only range draft is shown in the calendar", () => {
+    const q = createQuestion({ range: true });
+    q.endInputValue = "11/18/2026";
+    expect(q.calendar.rangeStart.getTime()).toBe(d(2026, 11, 18).getTime());
+    expect(q.calendar.value).toBeUndefined();
+  });
+  test("Apply with only a range start replaces a previous complete range", () => {
+    const q = createQuestion({ range: true });
+    q.value = ["2026-11-05", "2026-11-12"];
+    q.togglePopup();
+    q.calendar.viewDate = d(2026, 11, 1);
+    q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 20)));
+    applyPopup(q);
+    expect(q.isEmpty(), "the value needs both fields").toBe(true);
+    expect(q.startInputValue).toBe("11/20/2026");
+    expect(q.endInputValue).toBe("mm/dd/yyyy");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
   test("Double-clicking a range day applies a one-day range", () => {
     const q = createQuestion({ range: true });
     q.togglePopup();
@@ -1474,9 +1538,28 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(errorTypes(q)).toEqual(["required"]);
     q.startInputValue = "11/05/2026";
     expect(q.validate()).toBe(false);
-    expect(errorTypes(q)).toEqual(["required"]);
+    expect(errorTypes(q)).toEqual(["custom"]);
+    expect(q.errors[0].text).toBe("The range is incomplete. Please select the start or end date.");
     q.endInputValue = "11/12/2026";
     expect(q.validate()).toBe(true);
+  });
+  test("An incomplete range reports an error even when the question is not required", () => {
+    const q = createQuestion({ range: true });
+    q.startInputValue = "11/05/2026";
+    expect(q.validate()).toBe(false);
+    expect(q.errors[0].text).toBe("The range is incomplete. Please select the start or end date.");
+    q.startInputValue = "";
+    q.endInputValue = "11/12/2026";
+    expect(q.validate()).toBe(false);
+    expect(q.errors[0].text).toBe("The range is incomplete. Please select the start or end date.");
+    q.startInputValue = "11/05/2026";
+    expect(q.validate()).toBe(true);
+  });
+  test("An incomplete time range error says time", () => {
+    const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
+    q.startInputValue = "10:00";
+    expect(q.validate()).toBe(false);
+    expect(q.errors[0].text).toBe("The range is incomplete. Please select the start or end time.");
   });
 
   test("An incomplete field replaces required with the incomplete pattern error", () => {
@@ -1668,7 +1751,7 @@ describe("QuestionDateTimePickerModel range", () => {
     q.beforeDestroyQuestionElement(root);
   });
 
-  test("Mobile Apply with only a range start clears the value and closes the popup", () => {
+  test("Mobile Apply with only a range start keeps start and leaves end empty", () => {
     const q = createQuestion({ range: true });
     q.value = ["2026-11-05", "2026-11-12"];
     const actions = mobileFooterActions(q);
@@ -1680,7 +1763,9 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.calendar.value).toBeUndefined();
     expect(q.value).toEqual(["2026-11-05", "2026-11-12"]);
     actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
-    expect(q.value).toEqual([]);
+    expect(q.isEmpty(), "the value needs both fields").toBe(true);
+    expect(q.startInputValue).toBe("11/20/2026");
+    expect(q.endInputValue).toBe("mm/dd/yyyy");
     expect(q.popupModel.isVisible).toBe(false);
   });
 

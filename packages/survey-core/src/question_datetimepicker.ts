@@ -82,6 +82,11 @@ export class QuestionDateTimePickerModel extends Question {
     this.registerFunctionOnPropertyValueChanged("_isMobile", () => {
       if (!!this.popupModelValue)this.updateMobileMode();
     });
+    this.syncRangeErrorLocalization();
+  }
+  private syncRangeErrorLocalization(): void {
+    const loc = this.getOrCreateLocStr("rangeErrorText", true, "dateRangeError");
+    loc.localizationName = this.isTime ? "timeRangeError" : "dateRangeError";
   }
   public getType(): string {
     return "datetimepicker";
@@ -244,6 +249,7 @@ export class QuestionDateTimePickerModel extends Question {
     // The question joins the survey before its own properties are read, and a change during
     // loading does not notify, so the calendar still has the survey's week start here.
     this.updateFirstDayOfWeek();
+    this.syncRangeErrorLocalization();
   }
   private disposeEndMask(): void {
     if (!!this.endMaskValue) {
@@ -488,12 +494,35 @@ export class QuestionDateTimePickerModel extends Question {
     this.applyDateSelection();
   }
   private applyDateSelection(): void {
+    if (this.applyOpenRangeDay()) {
+      this.hidePopup();
+      return;
+    }
     const next = this.calendarToQuestionValue(this.calendar.value);
     if (next !== undefined) {
       if (!Helpers.isTwoValueEquals(this.value, next))this.value = next;
       this.discardPopupDraft = false;
     }
     this.hidePopup();
+  }
+  // Apply after the first range day keeps that field and leaves the other empty.
+  // An unchanged one-side draft stays in its own field, whichever field opened the popup.
+  private applyOpenRangeDay(): boolean {
+    if (!this.range || !this.calendar.rangeStart) return false;
+    const day = Helpers.convertDateToString(this.calendar.rangeStart);
+    const text = this.maskSettings.getMaskedValue(day);
+    const [start, end] = this.getRangeInputDates();
+    const toEnd = day === end || (day !== start && this.openedPopupTarget === "end");
+    if (toEnd) {
+      this._startInputValue = undefined;
+      this._endInputValue = text;
+    } else {
+      this._startInputValue = text;
+      this._endInputValue = undefined;
+    }
+    this.onRangeInputChanged();
+    this.discardPopupDraft = false;
+    return true;
   }
   private applyDateTimeSelection(): void {
     const field = this.activeField();
@@ -548,8 +577,11 @@ export class QuestionDateTimePickerModel extends Question {
     this.hidePopup();
   }
   private applyMobileSelection(): void {
-    const hasOpenRange = this.range && !!this.calendar.rangeStart && !this.calendar.value;
-    const next = hasOpenRange ? undefined : this.calendarToQuestionValue(this.calendar.value);
+    if (this.applyOpenRangeDay()) {
+      this.popupModel.hide();
+      return;
+    }
+    const next = this.calendarToQuestionValue(this.calendar.value);
     if (!Helpers.isTwoValueEquals(this.value, next)) {
       this.value = next;
     }
@@ -1024,10 +1056,10 @@ export class QuestionDateTimePickerModel extends Question {
     }
     if (this.range) {
       const value = isRangeValue(this.value) ? this.value : undefined;
-      const start = this.getInputISODate(this._startInputValue);
-      const hasEnd = !!this.getInputISODate(this._endInputValue);
+      const [start, end] = this.getRangeInputDates();
+      const single = !value && !!start !== !!end ? (start || end) : undefined;
       this.calendar.value = !!value ? [toISODate(value[0]), toISODate(value[1])] : undefined;
-      this.calendar.setRangeStart(!value && !!start && !hasEnd ? toISODate(start) : undefined);
+      this.calendar.setRangeStart(!!single ? toISODate(single) : undefined);
       const viewDate = toISODate(viewISODate);
       if (!!viewDate) {
         this.calendar.viewDate = viewDate;
@@ -1144,6 +1176,7 @@ export class QuestionDateTimePickerModel extends Question {
       }
     }
     if (name === "pickerType") {
+      this.syncRangeErrorLocalization();
       this.refreshPattern();
       this.syncCalendarRange();
       this.syncDateTimeRangeCalendarLimits();
@@ -1236,11 +1269,21 @@ export class QuestionDateTimePickerModel extends Question {
     if (this.range) return this.isInputIncomplete(this._startInputValue) || this.isInputIncomplete(this._endInputValue);
     return this.isEmpty() && this.hasInputText(this._inputValue);
   }
+  private getRangeInputDates(): Array<string> {
+    return [this.getInputISODate(this._startInputValue), this.getInputISODate(this._endInputValue)];
+  }
   private get isRangeReversed(): boolean {
     if (!this.range) return false;
-    const start = this.getInputISODate(this._startInputValue);
-    const end = this.getInputISODate(this._endInputValue);
+    const [start, end] = this.getRangeInputDates();
     return !!start && !!end && start > end;
+  }
+  private get isRangeIncomplete(): boolean {
+    if (!this.range) return false;
+    const [start, end] = this.getRangeInputDates();
+    return !!start !== !!end;
+  }
+  private getRangeIncompleteErrorText(): string {
+    return this.getLocalizationString(this.isTime ? "timeRangeIncompleteError" : "dateRangeIncompleteError");
   }
   // The dates to check against min and max: the value, or both complete fields in range mode.
   private getCheckedValues(): Array<any> {
@@ -1289,6 +1332,9 @@ export class QuestionDateTimePickerModel extends Question {
     if (this.isMaskInputIncomplete()) {
       removeRequiredError();
       errors.push(new PatternIncompleteError(null, this));
+    } else if (this.isRangeIncomplete) {
+      removeRequiredError();
+      errors.push(this.createUpdatableError(() => this.getRangeIncompleteErrorText()));
     } else if (this.isRangeReversed) {
       removeRequiredError();
       errors.push(this.createUpdatableError(() => this.rangeErrorText));

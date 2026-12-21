@@ -42,41 +42,28 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
   public get hasMaskHint(): boolean {
     return !this.maskTypeIsEmpty && this.maskSettings.hasMaskHint();
   }
-  // Reported by the input element adapter, including an empty hint while the placeholder is shown.
-  // Before it is created the parts come from the model, so the first render is already the final one.
-  public get maskTextParts(): IMaskedTextParts {
-    const entered = this.getPropertyValue("maskTextParts");
-    if (entered !== undefined) return entered;
-    return this.getDisplayedTextParts();
+  // Reported by the input element adapter. Before it is created the parts come from the model, so
+  // the first render is already the final one.
+  private get maskTextParts(): IMaskedTextParts {
+    return this.getPropertyValue("maskTextParts") ??
+      this.maskSettings.getDisplayedTextParts(this.inputValue, this.inputTextAlignment, !!this.renderedPlaceholder);
   }
   public onMaskTextPartsChanged(parts: IMaskedTextParts | undefined): void {
-    const current = this.getPropertyValue("maskTextParts");
-    if (parts === current) return;
-    // A new object with the same text still notifies the UI, and the render calls this again.
-    if (parts && current && current.text === parts.text && current.hint === parts.hint) return;
     this.setPropertyValue("maskTextParts", parts);
   }
-  // A renderer whose updates were locked when the adapter reported the parts calls this to
-  // receive them again.
-  public refreshMaskTextParts(): void {
-    this.updateInputValueFromMask();
-    const parts = this.getPropertyValue("maskTextParts");
-    if (parts)this.setPropertyValue("maskTextParts", { text: parts.text, hint: parts.hint });
+  // The hint of unfilled mask positions rendered after the entered text, or undefined.
+  public get maskHint(): IMaskedTextParts | undefined {
+    const parts = this.maskTextParts;
+    return !!parts.hint ? parts : undefined;
   }
-  // The text the element shows: the same text as the hint offset. A rerender reads it back into the
-  // element, and the model still holds the previous value while an entry is in progress.
+  // A renderer whose updates were locked when the adapter reported the hint calls this.
+  public refreshMaskHint(): void {
+    this.maskInputAdapter?.refresh();
+  }
+  // The text the element shows. A rerender reads it back into the element, and the model still
+  // holds the previous value while an entry is in progress.
   public get renderedInputValue(): string {
     return this.maskTextParts.text;
-  }
-  private getDisplayedTextParts(): IMaskedTextParts {
-    const text = this.inputValue;
-    if (!this.hasMaskHint) return { text: text, hint: "" };
-    if (!!this.maskInputAdapter) return this.maskInputAdapter.getDisplayedTextParts(text);
-    return this.maskSettings.getDisplayedTextParts(text, this.inputTextAlignment, !!this.renderedPlaceholder);
-  }
-  private getInputElementText(event: any): any {
-    const text = event.target?.value;
-    return !!this.maskInputAdapter ? this.maskInputAdapter.getFullMaskedText(text) : text;
   }
   private deleteMaskAdapter() {
     if (this.maskInputAdapter) {
@@ -942,7 +929,7 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
   }
   private updateValueOnEvent(event: any) {
     if (this.inputType === "color" && !this._isValueChanged) return;
-    const newValue = this.getInputElementText(event);
+    const newValue = this.maskInputAdapter?.inputElementText ?? event.target.value;
     if (!this.isEqualToValue(newValue)) {
       this.inputValue = newValue;
     }
@@ -1022,7 +1009,7 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
   // inputValue because value holds a masked text unmasked, and the way the inputValue setter compares:
   // a number input holds a string.
   private hasUncommittedInput(event: any): boolean {
-    return !Helpers.checkIfValuesEqual(this.inputValue, this.getInputElementText(event), { ignoreOrder: false, caseSensitive: true, trimStrings: false });
+    return !Helpers.checkIfValuesEqual(this.inputValue, this.maskInputAdapter?.inputElementText ?? event.target?.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
   }
   private shouldPreventNumberInput(event: any): boolean {
     const key = event.key;

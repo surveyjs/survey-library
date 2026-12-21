@@ -2,9 +2,9 @@
   <ng-container *ngIf="!model.isReadOnlyRenderDiv()">
     <div *ngIf="model.hasMaskHint; else textInput" [class]="model.cssClasses.maskWrapper">
       <ng-container [ngTemplateOutlet]="textInput"></ng-container>
-      <div *ngIf="model.maskTextParts.hint" [class]="model.cssClasses.maskHint" aria-hidden="true">
-        <span [class]="model.cssClasses.maskHintOffset">{{ model.maskTextParts.text }}</span>
-        <span>{{ model.maskTextParts.hint }}</span>
+      <div *ngIf="model.maskHint" [class]="model.cssClasses.maskHint" aria-hidden="true">
+        <span [class]="model.cssClasses.maskHintOffset">{{ model.maskHint.text }}</span>
+        <span>{{ model.maskHint.hint }}</span>
       </div>
     </div>
     <datalist *ngIf="model.dataListId" [id]="model.dataListId">

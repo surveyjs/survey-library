@@ -36,9 +36,9 @@
           :aria-invalid="question.a11y_input_ariaInvalid"
           :aria-errormessage="question.a11y_input_ariaErrormessage"
         />
-        <div v-if="question.maskTextParts.hint" :class="question.cssClasses.maskHint" aria-hidden="true">
-          <span :class="question.cssClasses.maskHintOffset">{{ question.maskTextParts.text }}</span>
-          <span>{{ question.maskTextParts.hint }}</span>
+        <div v-if="question.maskHint" :class="question.cssClasses.maskHint" aria-hidden="true">
+          <span :class="question.cssClasses.maskHintOffset">{{ question.maskHint.text }}</span>
+          <span>{{ question.maskHint.hint }}</span>
         </div>
       </component>
       <datalist v-if="question.dataListId" :id="question.dataListId">
@@ -65,7 +65,7 @@ useQuestion<QuestionTextModel>(props, root);
 // The adapter reports the parts while a parent still holds the Vue update lock, so the template
 // keeps the parts from the first render until they are received again.
 onMounted(() => {
-  nextTick(() => props.question.refreshMaskTextParts());
+  nextTick(() => props.question.refreshMaskHint());
 });
 const inputStyle = computed(() => props.question.inputStyle);
 </script>

@@ -18,14 +18,28 @@ export class InputElementAdapter {
     return !!this.owner && this.inputMaskInstance.canShowMaskHint(this.owner.inputTextAlignment);
   }
   // The parts of a masked text the element displays: the filled part, and the hint the owner renders.
-  public getDisplayedTextParts(text: string): IMaskedTextParts {
+  private getDisplayedTextParts(text: string): IMaskedTextParts {
     if (!this.owner) return { text: text, hint: "" };
     return this.inputMaskInstance.getDisplayedTextParts(text, this.owner.inputTextAlignment, !!this.inputElement?.placeholder);
   }
+  private reportedParts: IMaskedTextParts | undefined;
   private notifyTextParts(parts: IMaskedTextParts | undefined): void {
     // a mask without a hint would rerender the owner on every keystroke for nothing
     if (!this.owner || !this.inputMaskInstance.hasMaskHint()) return;
+    const reported = this.reportedParts;
+    if (parts === reported) return;
+    if (!!parts && !!reported && parts.text === reported.text && parts.hint === reported.hint) return;
+    this.reportedParts = parts;
     this.owner.onMaskTextPartsChanged(parts);
+  }
+  // Reports the parts again as a new object, for an owner that missed the previous report.
+  public refresh(): void {
+    this.updateInputValue();
+    const parts = this.reportedParts;
+    if (!!this.owner && !!parts) {
+      this.reportedParts = { text: parts.text, hint: parts.hint };
+      this.owner.onMaskTextPartsChanged(this.reportedParts);
+    }
   }
   // Receives the whole masked text. With a separated hint the element gets only the filled part.
   private setInputValue(value: string) {

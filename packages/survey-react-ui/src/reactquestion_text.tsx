@@ -63,8 +63,8 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
     );
   }
   protected renderMaskHint(): React.JSX.Element | null {
-    const parts = this.question.maskTextParts;
-    if (!parts.hint) return null;
+    const parts = this.question.maskHint;
+    if (!parts) return null;
     return (
       <div className={this.question.cssClasses.maskHint} aria-hidden="true">
         <span className={this.question.cssClasses.maskHintOffset}>{parts.text}</span>

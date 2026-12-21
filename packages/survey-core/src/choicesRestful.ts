@@ -92,12 +92,15 @@ export class ChoicesRestful extends Base {
     obj.isRunningValue = true;
     return true;
   }
-  private static unregisterSameRequests(obj: ChoicesRestful, items: any) {
+  // loadingObjHash is the hash the finished request was sent for: obj may already wait for another url.
+  private static unregisterSameRequests(obj: ChoicesRestful, items: any, loadingObjHash: string) {
     if (!obj.isUsingCache) return;
-    var res = ChoicesRestful.sendingSameRequests[obj.objHash];
-    delete ChoicesRestful.sendingSameRequests[obj.objHash];
+    var res = ChoicesRestful.sendingSameRequests[loadingObjHash];
+    delete ChoicesRestful.sendingSameRequests[loadingObjHash];
     if (!res) return;
     for (var i = 0; i < res.length; i++) {
+      // A question that moved to another url is no longer waiting for this answer
+      if (res[i].objHash !== loadingObjHash) continue;
       res[i].isRunningValue = false;
       if (!!res[i].getResultCallback) {
         res[i].getResultCallback(items);
@@ -167,6 +170,7 @@ export class ChoicesRestful extends Base {
     if (!this.url || !this.getResultCallback) return;
     this.processedText(textProcessor);
     if (!this.processedUrl) {
+      this.isRunningValue = false;
       this.doEmptyResultCallback({});
       this.lastObjHash = this.objHash;
       return;
@@ -174,6 +178,8 @@ export class ChoicesRestful extends Base {
     if (this.lastObjHash === this.objHash) return;
     this.lastObjHash = this.objHash;
     this.error = null;
+    // The previous url is no longer waited for, its answer is dropped on arrival
+    this.isRunningValue = false;
     if (this.useChangedItemsResults()) return;
     if (ChoicesRestful.addSameRequest(this)) return;
     this.sendRequest();
@@ -291,7 +297,7 @@ export class ChoicesRestful extends Base {
       // answer would load the choices of a request that is already over.
       if (isAnswered) return;
       isAnswered = true;
-      this.beforeLoadRequest();
+      this.beforeLoadRequest(loadingObjHash);
       const status = !!res && typeof res.status === "number" ? res.status : 200;
       const response = !!res ? res.response : undefined;
       if (status === 200) {
@@ -300,7 +306,7 @@ export class ChoicesRestful extends Base {
         this.onLoad(typeof response === "string" ? this.parseResponse(response) : response, loadingObjHash);
       } else {
         const statusText = !!res && !!res.statusText ? res.statusText : String(status);
-        this.onError(statusText, typeof response === "string" ? response : "");
+        this.onError(statusText, typeof response === "string" ? response : "", loadingObjHash);
       }
     });
   }
@@ -311,19 +317,19 @@ export class ChoicesRestful extends Base {
     var self = this;
     var loadingObjHash = this.objHash;
     xhr.onload = function () {
-      self.beforeLoadRequest();
+      self.beforeLoadRequest(loadingObjHash);
       if (xhr.status === 200) {
         self.onLoad(self.parseResponse(xhr.response), loadingObjHash);
       } else {
-        self.onError(xhr.statusText, xhr.responseText);
+        self.onError(xhr.statusText, xhr.responseText, loadingObjHash);
       }
     };
     // A transport failure - connection refused, DNS, timeout, CORS - has to reach the question the same
     // way an error status does. Without this the request stays running forever: the question never becomes
     // ready again and its url stays registered in sendingSameRequests, so it can never be requested again.
     const onRequestFailed = function () {
-      self.beforeLoadRequest();
-      self.onError(xhr.statusText, xhr.responseText);
+      self.beforeLoadRequest(loadingObjHash);
+      self.onError(xhr.statusText, xhr.responseText, loadingObjHash);
     };
     xhr.onerror = onRequestFailed;
     xhr.ontimeout = onRequestFailed;
@@ -354,7 +360,7 @@ export class ChoicesRestful extends Base {
     this.beforeSendRequest();
     fetch(options.url, options.fetchOptions)
       .then(response => {
-        self.beforeLoadRequest();
+        self.beforeLoadRequest(loadingObjHash);
 
         if (response.status === 200) {
           return response.text().then(text => {
@@ -362,13 +368,13 @@ export class ChoicesRestful extends Base {
           });
         } else {
           return response.text().then(errorText => {
-            self.onError(response.statusText, errorText);
+            self.onError(response.statusText, errorText, loadingObjHash);
           });
         }
       })
       .catch(error => {
-        self.beforeLoadRequest();
-        self.onError(error.message, "");
+        self.beforeLoadRequest(loadingObjHash);
+        self.onError(error.message, "", loadingObjHash);
       });
   }
   public getType(): string {
@@ -573,7 +579,9 @@ export class ChoicesRestful extends Base {
       this.beforeSendRequestCallback();
     }
   }
-  protected beforeLoadRequest() {
+  protected beforeLoadRequest(loadingObjHash?: string) {
+    // The answer for a previous url leaves the request for the current one running
+    if (!!loadingObjHash && loadingObjHash !== this.objHash) return;
     this.isRunningValue = false;
   }
   protected onLoad(result: any, loadingObjHash: string = null) {
@@ -604,7 +612,7 @@ export class ChoicesRestful extends Base {
         items.push(item);
       }
     } else {
-      if (!this.allowEmptyResponse) {
+      if (!this.allowEmptyResponse && loadingObjHash === this.objHash) {
         this.error = new WebRequestEmptyError(null, this.owner);
       }
     }
@@ -615,7 +623,7 @@ export class ChoicesRestful extends Base {
       ChoicesRestful.itemsResult[loadingObjHash] = items;
     }
     this.callResultCallback(items, loadingObjHash);
-    ChoicesRestful.unregisterSameRequests(this, items);
+    ChoicesRestful.unregisterSameRequests(this, items, loadingObjHash);
   }
   private setItemValueProperties(item: ItemValue, itemValue: any) {
     const props = ["isExclusive", "showCommentArea", "isCommentRequired", "visibleIf", "enableIf"];
@@ -651,10 +659,15 @@ export class ChoicesRestful extends Base {
     if ((<any>this)[propertyName]) return (<any>this)[propertyName];
     return propertyName;
   }
-  private onError(status: string, response: string) {
-    this.error = new WebRequestError(status, response, this.owner);
-    this.doEmptyResultCallback(response);
-    ChoicesRestful.unregisterSameRequests(this, []);
+  private onError(status: string, response: string, loadingObjHash: string = null) {
+    if (!loadingObjHash) {
+      loadingObjHash = this.objHash;
+    }
+    if (loadingObjHash === this.objHash) {
+      this.error = new WebRequestError(status, response, this.owner);
+      this.doEmptyResultCallback(response);
+    }
+    ChoicesRestful.unregisterSameRequests(this, [], loadingObjHash);
   }
   private getResultAfterPath(result: any) {
     if (!result) return result;

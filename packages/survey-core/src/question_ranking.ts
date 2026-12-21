@@ -714,7 +714,10 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       enabled: <any>new ComputedUpdater(() => !this.isRankDropdownDisabled(item)),
       ariaLabel: <any>new ComputedUpdater(() => this.getRankDropdownAriaLabel(item)),
       // The list is filled when it opens, so it always matches the current number of ranked items
-      action: (): void => { this.updateRankDropdownList(action, item); },
+      action: (): void => {
+        this.isRankDropdownOpenedFromKeyboard = false;
+        this.updateRankDropdownList(action, item);
+      },
     }, {
       items: [],
       allowSelection: true,
@@ -725,6 +728,12 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
         this.setItemRank(item, listItem.id);
         // The dropdown has written the picked title onto the button; restore the rank-based title
         action.title = getTitle();
+        // Opened from the keyboard: the focus goes back to the item at its new place, to go on with the keyboard
+        if (this.isRankDropdownOpenedFromKeyboard) {
+          this.isRankDropdownOpenedFromKeyboard = false;
+          const index = this.rankingChoices.indexOf(item);
+          setTimeout(() => { this.focusItem(index, this.selectToRankEnabled ? "to-container" : undefined); }, 1);
+        }
       },
     }, this);
     return action;
@@ -734,7 +743,9 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     const action = this.getRankDropdownAction(item);
     // Not a user (mouse) action: the popup takes focus, so the list is used with the keyboard
     action.action(action, false);
+    this.isRankDropdownOpenedFromKeyboard = true;
   }
+  private isRankDropdownOpenedFromKeyboard: boolean = false;
   private updateRankDropdownList(action: Action, item: ItemValue): void {
     const list = <ListModel>action.popupModel.contentComponentData.model;
     const items: Array<IAction> = this.rankingChoices.map((_, index) => <IAction>{ id: index + 1 + "", title: index + 1 + "" });

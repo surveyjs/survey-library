@@ -10,13 +10,40 @@ import { keyboardHint, IKeyboardHintData } from "./keyboard-hints";
 
 export type RichTextToolbarVisibility = "always" | "onFocus" | "onTextSelection" | "never";
 
-// A comment that edits and stores HTML. Registered with the rest of survey-core.
+/**
+ * The Rich Text question lets respondents format their answers with bold, italics, links, and lists. SurveyJS stores each answer as an HTML string in the survey data.
+ *
+ * Rich Text questions work out of the box. To enable rich text formatting in supported titles, descriptions, and other UI text, call `setupRichContent()` before you create the survey:
+ *
+ * ```js
+ * import { SurveyModel, setupRichContent } from "survey-core";
+ *
+ * setupRichContent();
+ *
+ * const survey = new SurveyModel({
+ *   title: "<strong>Customer feedback</strong>",
+ *   elements: [
+ *     {
+ *       type: "comment",
+ *       name: "feedback",
+ *       title: "What could we <strong>improve</strong>?",
+ *       description: "Please include <em>one example</em>."
+ *     }
+ *   ]
+ * });
+ * ```
+ */
 export class QuestionRichTextModel extends QuestionCommentModel {
-  // "always": always visible, in the editor footer. This is the default.
-  // "onFocus": floating toolbar shown while the editor has focus.
-  // "onTextSelection": floating toolbar shown only while text is selected.
-  // "never": no toolbar, formatting via keyboard shortcuts only.
-  // A matrix cell defaults to "onTextSelection": the footer toolbar does not fit the row.
+  /**
+   * Specifies when the formatting toolbar appears while respondents edit a Rich Text answer.
+   *
+   * Possible values:
+   *
+   * - `"always"` (default) &mdash; Keeps the toolbar visible below the editing area.
+   * - `"onFocus"` &mdash; Show a floating toolbar when the editor receives focus.
+   * - `"onTextSelection"` &mdash; Shows a floating toolbar when respondents select text in the editor.
+   * - `"never"` &mdash; Hides the toolbar. Respondents can use keyboard shortcuts for bold, italics, and underline.
+   */
   @property() toolbarVisibility: RichTextToolbarVisibility;
 
   public getType(): string {

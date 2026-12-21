@@ -488,7 +488,7 @@ export interface GetPanelNumberEvent extends PanelEventMixin {
 }
 export interface GetProgressTextEvent {
   /**
-   * The total number of questions with input fields. [Image](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/), [HTML](https://surveyjs.io/form-library/examples/questiontype-html/), and [Expression](https://surveyjs.io/form-library/examples/questiontype-expression/) questions are excluded.
+   * The total number of questions with input fields. [Image](https://surveyjs.io/form-library/documentation/api-reference/add-image-to-survey), [HTML](https://surveyjs.io/form-library/documentation/api-reference/questionhtmlmodel), [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel), and [Expression](https://surveyjs.io/form-library/documentation/api-reference/questionexpressionmodel) questions are excluded.
    */
   questionCount: number;
   /**

@@ -2055,7 +2055,7 @@ export class SurveyModel extends SurveyElementCore
    */
   @property() storeOthersAsComment: boolean;
   /**
-   * Specifies the maximum text length in textual questions ([Single-Line Input](https://surveyjs.io/form-library/examples/text-entry-question/), [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/), [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/)), measured in characters.
+   * Specifies the maximum text length in textual questions ([Single-Line Input](https://surveyjs.io/form-library/examples/text-entry-question/), [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/), [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/), [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/)), measured in characters.
    *
    * Default value: 0 (unlimited)
    *
@@ -2091,7 +2091,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * - The survey does not auto-advance if the last answered question is a Signature, File Upload, Dynamic Matrix, or Dynamic Panel.
    * - A Single-Select Matrix can trigger auto-advance only when all its rows are answered.
-   * - For Checkboxes, Multi-Select Dropdown (Tag Box), Image Picker with `multiSelect: true`, Ranking, Yes/No (Boolean) rendered as a checkbox, and Long Text, respondents must press Enter after answering to trigger auto-advance.
+   * - For Checkboxes, Multi-Select Dropdown (Tag Box), Image Picker with `multiSelect: true`, Ranking, Yes/No (Boolean) rendered as a checkbox, Long Text, and Rich Text, respondents must press Enter after answering to trigger auto-advance.
    * - For Radio Button Group and single-select Image Picker, a mouse or touch selection triggers auto-advance. After a keyboard selection, respondents must press Enter to trigger auto-advance.
    *
    * If you set `autoAdvanceEnabled` to `true`, the survey also completes automatically after the last page. To require respondents to complete it manually, set the [`autoAdvanceAllowComplete`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceAllowComplete) property to `false`.
@@ -2203,6 +2203,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * - [Single-Line Input](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model)
    * - [Long Text](https://surveyjs.io/form-library/documentation/api-reference/comment-field-model)
+   * - [Rich Text](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel)
    * - [Dropdown](https://surveyjs.io/form-library/documentation/api-reference/dropdown-menu-model)
    * @see validationEnabled
    * @see validationAllowSwitchPages
@@ -2212,7 +2213,7 @@ export class SurveyModel extends SurveyElementCore
   @property() validateVisitedEmptyFields: boolean;
   getValidateVisitedEmptyFields(): boolean { return this.validateVisitedEmptyFields && this.isValidateOnValueChange; }
   /**
-   * Specifies whether to increase the height of [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) questions and other text areas to accommodate multi-line text content.
+   * Specifies whether to increase the height of [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) and [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/) questions and other text areas to accommodate multi-line text content.
    *
    * Default value: `false`
    *
@@ -2222,7 +2223,7 @@ export class SurveyModel extends SurveyElementCore
    */
   @property() autoGrowComment: boolean;
   /**
-   * Specifies whether to display a resize handle for [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) questions and other text areas intended for multi-line text content.
+   * Specifies whether to display a resize handle for [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) and [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/) questions and other text areas intended for multi-line text content.
    *
    * Default value: `true`
    *
@@ -6301,7 +6302,7 @@ export class SurveyModel extends SurveyElementCore
    * The returned object includes the following properties:
    *
    * - `questionCount`: `number`\
-   * The total number of questions with input fields. [Image](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/), [HTML](https://surveyjs.io/form-library/examples/questiontype-html/), and [Expression](https://surveyjs.io/form-library/examples/questiontype-expression/) questions are excluded.
+   * The total number of questions with input fields. [Image](https://surveyjs.io/form-library/documentation/api-reference/add-image-to-survey), [HTML](https://surveyjs.io/form-library/documentation/api-reference/questionhtmlmodel), [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel), and [Expression](https://surveyjs.io/form-library/documentation/api-reference/questionexpressionmodel) questions are excluded.
    *
    * - `answeredQuestionCount`: `number`\
    * The number of questions that have been answered.

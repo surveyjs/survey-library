@@ -2,6 +2,7 @@ import { SurveyModel } from "../src/survey";
 import { SurveyTimer, surveyTimerFunctions, SurveyTimerEvent } from "../src/surveytimer";
 import { defaultCss } from "../src/defaultCss/defaultCss";
 import { setOldTheme } from "./oldTheme";
+import { Serializer } from "../src/jsonobject";
 
 import { afterAll, describe, test, expect, vi } from "vitest";
 describe("SurveyTimer", () => {
@@ -766,5 +767,33 @@ describe("SurveyTimer", () => {
       expect(survey.timeSpent, "survey.timeSpent").toBe(3);
       expect(survey.pages[0].timeSpent, "page1.timeSpent").toBe(3);
     });
+  });
+  test("Time limit properties stay visible and are disabled without showTimer, Bug#12584", () => {
+    const survey = new SurveyModel({
+      showTimer: false,
+      timeLimit: 10,
+      timeLimitPerPage: 3,
+      pages: [
+        { name: "page1", timeLimit: 5, elements: [{ type: "text", name: "q1" }] },
+        { name: "page2", elements: [{ type: "text", name: "q2" }] }
+      ]
+    });
+    const page = survey.pages[0];
+    const surveyTimeLimit = Serializer.findProperty("survey", "timeLimit");
+    const surveyTimeLimitPerPage = Serializer.findProperty("survey", "timeLimitPerPage");
+    const pageTimeLimit = Serializer.findProperty("page", "timeLimit");
+
+    expect(surveyTimeLimit.isVisible("", survey), "survey.timeLimit is visible, showTimer is false").toBe(true);
+    expect(surveyTimeLimitPerPage.isVisible("", survey), "survey.timeLimitPerPage is visible, showTimer is false").toBe(true);
+    expect(pageTimeLimit.isVisible("", page), "page.timeLimit is visible, showTimer is false").toBe(true);
+    expect(surveyTimeLimit.isEnable(survey), "survey.timeLimit is disabled, showTimer is false").toBe(false);
+    expect(surveyTimeLimitPerPage.isEnable(survey), "survey.timeLimitPerPage is disabled, showTimer is false").toBe(false);
+    expect(pageTimeLimit.isEnable(page), "page.timeLimit is disabled, showTimer is false").toBe(false);
+
+    survey.showTimer = true;
+    expect(surveyTimeLimit.isEnable(survey), "survey.timeLimit is enabled, showTimer is true").toBe(true);
+    expect(surveyTimeLimitPerPage.isEnable(survey), "survey.timeLimitPerPage is enabled, showTimer is true").toBe(true);
+    expect(pageTimeLimit.isVisible("", page), "page.timeLimit is visible, showTimer is true").toBe(true);
+    expect(pageTimeLimit.isEnable(page), "page.timeLimit is enabled, showTimer is true").toBe(true);
   });
 });

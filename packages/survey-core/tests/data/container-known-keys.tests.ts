@@ -351,6 +351,19 @@ describe("a records question's clean-up writes its value once", () => {
     survey.doComplete();
     expect(plain(survey.data)).toStrictEqual({ q: [{ a: 1, c: 2 }, { a: 2, c: 3 }, { c: 1 }] });
   });
+  // The survey stores a value that differs from the stored one only in case: the clean-up goes on from it.
+  test("matrixdynamic: an assignment during the clean-up that differs from the stored value only in case is kept", () => {
+    const { survey, q } = createQuestion("matrixdynamic", [{ a: "x", d: "zz" }, { a: "y" }]);
+    let isAssigned = false;
+    survey.onMatrixCellValueChanged.add(() => {
+      if (isAssigned) return;
+      isAssigned = true;
+      survey.setValue("q", [{ a: "x", d: "zz" }, { a: "Y" }]);
+    });
+    survey.clearIncorrectValues(true);
+    expect(plain(survey.data), "#1").toStrictEqual({ q: [{ a: "x", d: "zz" }, { a: "Y" }] });
+    expect(q.visibleRows[1].getQuestionByName("a").value, "#2").toBe("Y");
+  });
   test("a matrix inside a Dynamic Panel: the panel's record events for the matrix fire once, with the cleaned value, after the cell's", () => {
     const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "q", templateElements: [{ type: "text", name: "t" },
       { type: "matrixdynamic", name: "m", rowCount: 0, columns: recordQuestions.map(toColumn) }] }] });

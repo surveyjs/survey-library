@@ -3683,7 +3683,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     }
     const assignment = this.beginValueAssignment(newValue, oldRecords);
     super.setQuestionValue(newValue, false);
-    if (!this.isAssigningOwnValue && !Helpers.isTwoValueEquals(oldRecords, newValue))this.recordsSourceValue?.onArrayAssigned();
+    // Compared as the survey compares before it stores (isDataValueEqual): a value that differs only in case or spaces is stored.
+    if (!this.isAssigningOwnValue && !isDataValueEqual(oldRecords, newValue))this.recordsSourceValue?.onArrayAssigned();
     this.onRecordsValueStored();
     this.endValueAssignment(assignment, oldRecords);
     if (!this.isAssigningOwnValue) {
@@ -4062,7 +4063,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      follow-up keeps the objects only while every assignment it stands for is one: an assignment from
      outside merged into it makes the follow-up place the records by their content. */
   private oweOutsideAssignment(newValue: any, oldRecords: any, isUpdatedInPlace: boolean): void {
-    if (Helpers.isTwoValueEquals(this.getStoredRecords(), newValue)) return;
+    if (isDataValueEqual(this.getStoredRecords(), newValue)) return;
     const isTouchedSetDropped = this.isTouchedSetDropped();
     if (!!this.owedAssignment) {
       this.owedAssignment.isTouchedSetDropped = this.owedAssignment.isTouchedSetDropped || isTouchedSetDropped;

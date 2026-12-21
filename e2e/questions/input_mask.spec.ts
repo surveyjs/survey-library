@@ -379,6 +379,24 @@ frameworks.forEach((framework) => {
       expect(await page.locator("input").first().inputValue()).toBe("12");
     });
 
+    test("pattern mask and maxlength: the hint ends at maxlength", async ({ page }) => {
+      await initSurvey(page, framework, {
+        autoFocusFirstQuestion: true,
+        elements: [{ type: "text", name: "q1", maskType: "pattern", maskSettings: { pattern: "999-99" }, maxLength: 4 }]
+      });
+      const input = page.locator(".sd-formbox__input").first();
+      const hint = page.locator(".sd-formbox__mask-hint");
+
+      await expect(input).toBeFocused();
+      await page.keyboard.type("12");
+      await expect(input).toHaveValue("12");
+      await expect(hint.locator("span").last()).toHaveText("_-");
+
+      await page.keyboard.type("345");
+      await expect(input).toHaveValue("123-");
+      await expect(hint).toHaveCount(0);
+    });
+
     test("A Text input allows entering values regardless readOnly: true", async ({ page }) => {
       await initSurvey(page, framework, {
         autoFocusFirstQuestion: true,

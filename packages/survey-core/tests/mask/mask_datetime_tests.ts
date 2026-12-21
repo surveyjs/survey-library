@@ -2356,6 +2356,27 @@ describe("Datetime mask: the hint of unfilled parts", () => {
     expect(getParts(), "the parsed parts are kept").toEqual(parsed);
   });
 
+  test("processInput after getMaskedTextParts continues the entry", () => {
+    const mask = new InputMaskDateTime();
+    mask.pattern = "mm/dd/yyyy";
+    const type = (prevValue: string, char: string, position: number) =>
+      mask.processInput({ insertedChars: char, selectionStart: position, selectionEnd: position, prevValue: prevValue, inputDirection: "forward" });
+
+    let result = type("mm/dd/yyyy", "1", 0);
+    result = type(result.value, "2", result.caretPosition);
+    expect(result.value).toBe("12/dd/yyyy");
+    expect(mask.getMaskedTextParts(result.value), "a render between keystrokes").toEqual({ text: "12/", hint: "dd/yyyy" });
+
+    result = type(result.value, "2", result.caretPosition);
+    result = type(result.value, "5", result.caretPosition);
+    expect(result.value).toBe("12/25/yyyy");
+    expect(mask.getMaskedTextParts(result.value)).toEqual({ text: "12/25/", hint: "yyyy" });
+
+    "2000".split("").forEach(ch => result = type(result.value, ch, result.caretPosition));
+    expect(result.value, "the whole date").toBe("12/25/2000");
+    expect(mask.getUnmaskedValue(result.value)).toBe("2000-12-25");
+  });
+
   test("getMaskedTextParts keeps a text the mask does not render back", () => {
     const mask = new InputMaskDateTime();
     mask.pattern = "mm/dd/yyyy";

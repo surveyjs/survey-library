@@ -843,6 +843,22 @@ describe("baseselect", () => {
       });
     });
   });
+  test("checkbox vs valuePropertyName: a stored value of another type selects the choice, Bug#12577", () => {
+    ["value", "car"].forEach(name => {
+      const survey = new SurveyModel({
+        elements: [{ type: "checkbox", name: "q1", valuePropertyName: name, choices: [1, 2, 3] }]
+      });
+      const q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
+      survey.data = { q1: [{ [name]: "1", note: "a" }] };
+      expect(q1.isItemSelected(q1.choices[0]), name + ", #1 choice 1 is selected").toBe(true);
+      expect([...(q1.renderedValue)], name + ", #1 renderedValue").toEqual([1]);
+      expect(survey.data.q1, name + ", #1 the stored record is not changed").toEqual([{ [name]: "1", note: "a" }]);
+      q1.clickItemHandler(q1.choices[1], true);
+      expect(survey.data.q1, name + ", #2 tick 2").toEqual([{ [name]: 1, note: "a" }, { [name]: 2 }]);
+      q1.clickItemHandler(q1.choices[0], false);
+      expect(survey.data.q1, name + ", #3 untick 1").toEqual([{ [name]: 2 }]);
+    });
+  });
   test("checkbox vs valuePropertyName, check selectAll and none", () => {
     const survey = new SurveyModel({
       elements: [

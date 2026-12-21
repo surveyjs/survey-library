@@ -331,6 +331,12 @@ export class QuestionDateTimePickerModel extends Question {
   public get renderedEndPlaceholder(): string {
     return this.endPlaceholder || this.emptyInputText;
   }
+  protected getDisplayValueCore(keysAsText: boolean, value: any): any {
+    if (this.range && Array.isArray(value) && value.length === 2) {
+      return this.maskSettings.getMaskedValue(value[0]) + " " + this.rangeSeparatorText + " " + this.maskSettings.getMaskedValue(value[1]);
+    }
+    return this.maskSettings.getMaskedValue(value);
+  }
   public get popupModel(): PopupModel {
     if (!this.popupModelValue) {
       const content = this.getPopupContent();

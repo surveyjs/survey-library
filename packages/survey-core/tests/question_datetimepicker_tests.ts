@@ -1976,3 +1976,59 @@ describe("QuestionDateTimePickerModel date and time", () => {
     expect(q.value).toEqual(["2026-11-05T00:00", "2026-11-05T01:00"]);
   });
 });
+
+describe("QuestionDateTimePickerModel view mode", () => {
+  test("View mode shows a date in the date pattern", () => {
+    const q = createQuestion({
+      defaultValue: "2026-12-17",
+      readOnly: true,
+      readOnlyMode: "view",
+      datePattern: "dd-mm-yyyy"
+    });
+    expect(q.isViewMode).toBe(true);
+    expect(q.inputValue).toBe("17-12-2026");
+    expect(q.displayValue).toBe("17-12-2026");
+    expect(q.viewDisplayText).toBe("17-12-2026");
+  });
+
+  test("View mode shows a time in the time pattern", () => {
+    const q = createQuestion({
+      pickerType: "time",
+      timePattern: "hh:MM TT",
+      defaultValue: "09:30",
+      readOnly: true,
+      readOnlyMode: "view"
+    });
+    expect(q.inputValue).toBe("09:30 AM");
+    expect(q.displayValue).toBe("09:30 AM");
+    expect(q.viewDisplayText).toBe("09:30 AM");
+  });
+
+  test("View mode shows a date and time in the combined pattern", () => {
+    const q = createQuestion({
+      pickerType: "dateTime",
+      datePattern: "dd-mm-yyyy",
+      timePattern: "HH:MM",
+      defaultValue: "2026-12-17T09:30",
+      readOnly: true,
+      readOnlyMode: "view"
+    });
+    expect(q.inputValue).toBe("17-12-2026 09:30");
+    expect(q.displayValue).toBe("17-12-2026 09:30");
+    expect(q.viewDisplayText).toBe("17-12-2026 09:30");
+  });
+
+  test("View mode shows a range in the date pattern", () => {
+    const q = createQuestion({
+      range: true,
+      datePattern: "dd-mm-yyyy",
+      defaultValue: ["2026-12-17", "2026-12-20"],
+      readOnly: true,
+      readOnlyMode: "view"
+    });
+    expect(q.startInputValue).toBe("17-12-2026");
+    expect(q.endInputValue).toBe("20-12-2026");
+    expect(q.displayValue).toBe("17-12-2026 \u2013 20-12-2026");
+    expect(q.viewDisplayText).toBe("17-12-2026 \u2013 20-12-2026");
+  });
+});

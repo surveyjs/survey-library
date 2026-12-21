@@ -4,8 +4,16 @@ import { createInterview, InterviewErrorCodes } from "survey-core/interview";
 import { SurveyModel } from "survey-core";
 import { SurveyTestTargets } from "survey-core/tester";
 import type { Question } from "survey-core";
+import { load } from "js-yaml";
 
 import { describe, expect, test } from "vitest";
+
+// The answered map of a describe(), read back with a real parser from its fenced YAML block.
+function answeredOf(text: string): any {
+  const open = "```yaml\n";
+  const start = text.indexOf(open) + open.length;
+  return (load(text.substring(start, text.lastIndexOf("```"))) as any).answered;
+}
 
 // The fixture of the issue's address table, with every container type in it and two levels of
 // nesting. Nothing is answered: an address exists because the structure does, not because a value
@@ -92,7 +100,7 @@ describe("interview addresses (issue #11818)", () => {
       const result = await iv.answer(address, isRow ? "low" : "v-" + i);
       expect(result.errors, address).toEqual([]);
     }
-    expect(iv.data).toEqual({
+    expect(iv.survey.data).toEqual({
       email: "v-0",
       medications: [{ dose: "v-1" }, { dose: "v-2" }],
       items: [{ quantity: "v-4" }, { quantity: "v-5" }],
@@ -143,7 +151,7 @@ describe("interview addresses (issue #11818)", () => {
     expect(iv.current().name).toBe("petName");
     expect(SurveyTestTargets.nameOf(survey, survey.getQuestionByName("petName"))).toBe("petName");
     await iv.answer("Rex");
-    expect(iv.data).toEqual({ hasPet: "Yes", petName: "Rex" });
+    expect(iv.survey.data).toEqual({ hasPet: "Yes", petName: "Rex" });
   });
 
   test("A segment that carries a delimiter is quoted, and reads back", async () => {
@@ -161,7 +169,7 @@ describe("interview addresses (issue #11818)", () => {
     expect(result.current.name).toBe("matrix.\"row.one\".c1");
     result = await iv.answer("matrix.\"row.one\".c1", "x");
     expect(result.errors).toEqual([]);
-    expect(iv.data).toEqual({ contact: { "e.mail": "a@b.c" }, matrix: { "row.one": { c1: "x" } } });
+    expect(iv.survey.data).toEqual({ contact: { "e.mail": "a@b.c" }, matrix: { "row.one": { c1: "x" } } });
     // The quoted segment is a quoted YAML key on top of it, by the scalar rule of tier 03.
     expect(iv.describe()).toContain("\"contact.\\\"e.mail\\\"\": a@b.c");
   });
@@ -193,13 +201,13 @@ describe("interview addresses (issue #11818)", () => {
       "orders[0].items.sku"];
     const iv = await createAddressInterview();
     // The panels and rows the fixture's counts create, before anything is written.
-    const data = JSON.stringify(iv.data);
+    const data = JSON.stringify(iv.survey.data);
     for (let i = 0; i < missing.length; i++) {
       const result = await iv.answer(missing[i], "x");
       expect(result.errors.length, missing[i]).toBe(1);
       expect(result.errors[0].code, missing[i]).toBe(InterviewErrorCodes.badAddress);
     }
-    expect(JSON.stringify(iv.data)).toBe(data);
+    expect(JSON.stringify(iv.survey.data)).toBe(data);
     // A name after a matrix dropdown that is neither a row nor a column names nothing.
     expect((await iv.answer("matrix.row9.column1", "x")).errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
   });
@@ -223,7 +231,7 @@ describe("interview addresses (issue #11818)", () => {
     expect(iv.current().name).toBe("medications[0].dose");
     await iv.answer("10mg");
     await iv.answer({ action: "done" });
-    expect(iv.data).toEqual({ contactEmail: "a@b.c", meds: [{ dose: "10mg" }] });
+    expect(iv.survey.data).toEqual({ contactEmail: "a@b.c", meds: [{ dose: "10mg" }] });
   });
 
   test("A sorted dynamic matrix: an index is a position in the sorted view", async () => {
@@ -239,9 +247,9 @@ describe("interview addresses (issue #11818)", () => {
 
     // "a" is at position 0 of the view and at index 1 of the value.
     expect((await iv.answer("m[0].note", "single")).errors).toEqual([]);
-    expect(iv.data.m[1]).toEqual({ c: "a", note: "single" });
+    expect(iv.survey.data.m[1]).toEqual({ c: "a", note: "single" });
     expect((await iv.answer("m[2].note", "last")).errors).toEqual([]);
-    expect(iv.data.m[2]).toEqual({ c: "c", note: "last" });
+    expect(iv.survey.data.m[2]).toEqual({ c: "c", note: "last" });
   });
 
   test("A filtered dynamic panel: a filtered-out entry is neither listed nor addressable", async () => {
@@ -252,14 +260,14 @@ describe("interview addresses (issue #11818)", () => {
     });
     survey.data = { meds: [{ name: "A" }, { name: "B", dose: "1" }, { name: "C", dose: "2" }] };
     const iv = await createInterview(survey);
-    const answered = iv.getSingleDocument().answered;
+    const answered = answeredOf(iv.describe());
     expect(Object.keys(answered).filter(key => key.indexOf(".name") > 0).map(key => answered[key])).toEqual(["B", "C"]);
 
     // Position 0 is "B", the first entry that passes; "A" has no address.
     expect((await iv.answer("meds[0].name", "B2")).errors).toEqual([]);
     expect((await iv.answer("meds[2].name", "x")).errors[0].code).toBe(InterviewErrorCodes.badAddress);
     expect((await iv.answer("meds[1].name", "C2")).errors).toEqual([]);
-    expect(iv.data.meds).toEqual([{ name: "A" }, { name: "B2", dose: "1" }, { name: "C2", dose: "2" }]);
+    expect(iv.survey.data.meds).toEqual([{ name: "A" }, { name: "B2", dose: "1" }, { name: "C2", dose: "2" }]);
   });
 });
 

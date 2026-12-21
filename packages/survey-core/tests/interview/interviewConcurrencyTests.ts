@@ -27,7 +27,7 @@ describe("concurrent calls on one interview (issue #11818)", () => {
 
     const iv = await createInterview(json);
     const results = await Promise.all([iv.answer("a"), iv.answer("b")]);
-    expect(iv.data).toEqual({ q1: "a", q2: "b" });
+    expect(iv.survey.data).toEqual({ q1: "a", q2: "b" });
     expect(summarize(results[0])).toEqual(first);
     expect(summarize(results[1])).toEqual(second);
   });

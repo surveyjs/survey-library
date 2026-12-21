@@ -60,18 +60,6 @@ function stripValueType(record: any): any {
   return res;
 }
 
-// The document as the fenced block carries it: JSON, minus the internal key, minus the title - which
-// is the Markdown heading above the block and not a key of it.
-function renderedBody(document: any): any {
-  const res = stripValueType(roundTrip(document));
-  delete res.title;
-  return res;
-}
-
-function headingOf(text: string): string {
-  return text.substring(0, text.indexOf("\n"));
-}
-
 function expectIsJson(value: any): void {
   expect(findAlien(value), "a record must hold nothing but plain data").toEqual([]);
   expect(roundTrip(value), "and must survive a round trip unchanged").toEqual(value);
@@ -150,23 +138,6 @@ describe("interview records as JSON (issue #11818)", () => {
     await iv.answer("petType", "Dog");
     // The "current" section of the block is the item, minus the one internal key.
     expect(yamlBody(iv.describe()).current).toEqual(stripValueType(roundTrip(iv.current())));
-  });
-
-  test("The document a host reads and the document the YAML was rendered from are one object", async () => {
-    const iv = await createInterview(richJson);
-    await iv.answer("petType", "Dog");
-    const single = iv.getSingleDocument();
-    expectIsJson(single);
-    // The text is a pure function of this object, so the two can never disagree: the block is the
-    // document minus the key that is API and not text, and the title is the heading above it.
-    expect(yamlBody(iv.describe())).toEqual(renderedBody(single));
-    expect(headingOf(iv.describe())).toBe("# " + single.title);
-    expect(single.current.name).toBe("petAge");
-    expect(single.answered).toEqual({ petType: "Dog" });
-    expect(single.progress).toEqual({ answered: 1, remainingRequired: 0 });
-    // A bare read reports on no call, so it carries neither changes nor errors.
-    expect(single.changes).toBe(undefined);
-    expect(single.errors).toBe(undefined);
   });
 
   test("Completion hands back the model's own data, which is the host's and not a record", async () => {

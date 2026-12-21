@@ -1,6 +1,6 @@
 import { ComponentCollection, QuestionTextModel, SurveyModel, settings } from "survey-core";
-import { describeQuestion } from "survey-core/interview";
-import type { IQuestionDescription } from "survey-core/interview";
+import { describeQuestion } from "../../src/interview/question-description";
+import type { IQuestionDescription } from "../../src/interview/question-description";
 
 import { describe, test, expect } from "vitest";
 

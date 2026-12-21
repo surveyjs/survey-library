@@ -7,8 +7,16 @@ import { SurveyModel, surveyLocalization } from "survey-core";
 import type { Question } from "survey-core";
 import { getInterviewInputs } from "../../src/interview/interview-items";
 import { getAddress } from "../../src/interview/interview-address";
+import { load } from "js-yaml";
 
 import { describe, expect, test } from "vitest";
+
+// The answered map of a describe(), read back with a real parser from its fenced YAML block.
+function answeredOf(text: string): any {
+  const open = "```yaml\n";
+  const start = text.indexOf(open) + open.length;
+  return (load(text.substring(start, text.lastIndexOf("```"))) as any).answered;
+}
 
 function lines(...text: Array<string>): string {
   return text.join("\n") + "\n";
@@ -86,7 +94,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     const skipped = await iv.skip();
     expect(skipped.errors).toEqual([]);
     expect(iv.current().name).toBe("contacts");
-    expect(iv.data).toEqual({ hasPet: "Yes", petName: "Rex" });
+    expect(iv.survey.data).toEqual({ hasPet: "Yes", petName: "Rex" });
   });
 
   // README, "A question inside a choice, end to end": the transcript.
@@ -187,7 +195,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(before.errors.length).toBe(1);
     expect(before.errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
     expect(before.errors[0].message).toContain("now are: \"hasPet\", \"contacts\", \"note\".");
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
 
     await iv.answer("Yes");
     await iv.answer("Rex");
@@ -195,7 +203,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     const revisit = await iv.answer("petName", "Max");
     expect(revisit.errors).toEqual([]);
     expect(revisit.current.name, "a revisit leaves the current where it was").toBe("petAge");
-    expect(iv.data).toEqual({ hasPet: "Yes", petName: "Max" });
+    expect(iv.survey.data).toEqual({ hasPet: "Yes", petName: "Max" });
 
     await iv.answer("hasPet", "No");
     // getQuestionByName still finds the question; the inventory does not list it, and an address has
@@ -204,7 +212,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     const after = await iv.answer("petName", "Rex");
     expect(after.errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
     expect(after.errors[0].message).toContain("now are: \"hasPet\", \"contacts\", \"note\".");
-    expect(iv.data).toEqual({ hasPet: "No", petName: "Max" });
+    expect(iv.survey.data).toEqual({ hasPet: "No", petName: "Max" });
   });
 
   test("Deselection under the default clearInvisibleValues: the value stays until complete()", async () => {
@@ -218,8 +226,8 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(no.describe).toContain("  becameHidden: [petName, petAge]");
     expect(no.describe.split("petName").length).toBe(2);
     expect(iv.describe()).not.toContain("petName");
-    expect(iv.getSingleDocument().answered).toEqual({ hasPet: "No" });
-    expect(iv.data.petName, "the interview does not clear what the model keeps").toBe("Rex");
+    expect(answeredOf(iv.describe())).toEqual({ hasPet: "No" });
+    expect(iv.survey.data.petName, "the interview does not clear what the model keeps").toBe("Rex");
     const done = await iv.complete();
     expect(done.completed).toBe(true);
     expect(done.data).toEqual({ hasPet: "No" });
@@ -230,7 +238,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     await iv.answer("Yes");
     await iv.answer("Rex");
     await iv.answer("hasPet", "No");
-    expect(iv.data).toEqual({ hasPet: "No" });
+    expect(iv.survey.data).toEqual({ hasPet: "No" });
     const done = await iv.complete();
     expect(done.completed).toBe(true);
     expect(done.data).toEqual({ hasPet: "No" });
@@ -255,7 +263,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(no.becameHidden).toEqual(["petName", "petAge"]);
     expect(iv.current().name).toBe("first");
     expect(iv.survey.getQuestionByName("hasPet").wasRendered).toBe(false);
-    expect(iv.data.petName).toBe("Rex");
+    expect(iv.survey.data.petName).toBe("Rex");
     expect(iv.describe()).not.toContain("petName");
     const done = await iv.complete();
     expect(done.completed).toBe(true);
@@ -270,7 +278,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     await iv.answer("Rex");
     await iv.answer("hasPet", "No");
     expect(iv.survey.getQuestionByName("hasPet").wasRendered).toBe(true);
-    expect(iv.data).toEqual({ first: "x", hasPet: "No" });
+    expect(iv.survey.data).toEqual({ first: "x", hasPet: "No" });
     const done = await iv.complete();
     expect(done.completed).toBe(true);
   });
@@ -298,7 +306,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(blocked.errors).toEqual([{ name: "emailAddr", message: "Response required." }]);
     await iv.answer("emailAddr", "ann@example.com");
     expect((await iv.complete()).completed).toBe(true);
-    expect(iv.data).toEqual({ hasPet: "No", contacts: ["email"], emailAddr: "ann@example.com" });
+    expect(iv.survey.data).toEqual({ hasPet: "No", contacts: ["email"], emailAddr: "ann@example.com" });
   });
 
   // The survey completes through server validation only when the model considers its current input
@@ -399,7 +407,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].code).toBe(InterviewErrorCodes.notAChoice);
     expect(res.errors[0].name).toBe("hasPet");
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
   });
 
   test("A question in a nested choice is refused when an outer or an inner choice is deselected", async () => {
@@ -423,9 +431,9 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     const hidden = await outer.answer("dogSize", { value: "S", comment: "small" });
     expect(hidden.errors.map(error => ({ name: error.name, code: error.code })))
       .toEqual([{ name: "dogSize", code: InterviewErrorCodes.unknownQuestion }]);
-    expect(outer.data.hasPet).toBe("No");
-    expect(outer.data.dogSize).toBeUndefined();
-    expect(outer.data["dogSize-Comment"]).toBeUndefined();
+    expect(outer.survey.data.hasPet).toBe("No");
+    expect(outer.survey.data.dogSize).toBeUndefined();
+    expect(outer.survey.data["dogSize-Comment"]).toBeUndefined();
 
     const inner = await createInterview(json);
     const cat = await inner.answer("petType", "Cat");
@@ -433,7 +441,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     const res = await inner.answer("dogSize", "L");
     expect(res.errors.map(error => ({ name: error.name, code: error.code })))
       .toEqual([{ name: "dogSize", code: InterviewErrorCodes.unknownQuestion }]);
-    expect(inner.data).toEqual({ hasPet: "Yes", petType: "Cat" });
+    expect(inner.survey.data).toEqual({ hasPet: "Yes", petType: "Cat" });
   });
 
   test("A dynamic panel inside a choice: its entries", async () => {
@@ -450,7 +458,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(iv.current().name, "and the interview on the container's next input").toBe("orders");
     await iv.answer({ action: "done" });
     expect(iv.current().name).toBe("note");
-    expect(iv.data).toEqual({ hasPet: "Yes", petName: "Rex", orders: [{ sku: "A" }] });
+    expect(iv.survey.data).toEqual({ hasPet: "Yes", petName: "Rex", orders: [{ sku: "A" }] });
   });
 
   test("A matrix dropdown inside a choice: its cells as items", async () => {
@@ -459,7 +467,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     await iv.answer("Yes");
     expect(iv.current().name).toBe("matrix.row1.column1");
     await iv.answer("v");
-    expect(iv.data).toEqual({ hasPet: "Yes", matrix: { row1: { column1: "v" } } });
+    expect(iv.survey.data).toEqual({ hasPet: "Yes", matrix: { row1: { column1: "v" } } });
   });
 
   test("A radiogroup inside a choice: two levels of choices, bare names, the outermost owner current", async () => {
@@ -476,7 +484,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(iv.survey.currentSingleQuestion.name).toBe("hasPet");
     await iv.answer("Husky");
     expect(iv.current().name).toBe("petAge");
-    expect(iv.data).toEqual({ hasPet: "Yes", kind: "dog", breed: "Husky" });
+    expect(iv.survey.data).toEqual({ hasPet: "Yes", kind: "dog", breed: "Husky" });
     const cat = await iv.answer("kind", "cat");
     expect(cat.becameHidden).toEqual(["breed"]);
     expect(cat.current.name).toBe("petAge");

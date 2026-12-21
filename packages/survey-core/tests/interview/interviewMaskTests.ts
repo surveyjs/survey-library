@@ -3,7 +3,8 @@
 // a de-DE date input is stored as "2024-05-01", "1.234,5" in a numeric input as 1234.5. The
 // description says what is stored, and a write is accepted only when the value
 // survives the mask unchanged, so nothing is reformatted or guessed across locales.
-import { createInterview, describeQuestion, InterviewErrorCodes } from "survey-core/interview";
+import { createInterview, InterviewErrorCodes } from "survey-core/interview";
+import { describeQuestion } from "../../src/interview/question-description";
 
 import { SurveyModel } from "survey-core";
 
@@ -126,10 +127,10 @@ describe("interview input masks and the regional format (issue #11818)", () => {
     const iv = await createInterview(item.json);
     const res = await iv.answer(item.name, item.value);
     expect(res.errors.map(error => error.name + ":" + error.code)).toEqual([item.name + ":" + InterviewErrorCodes.badFormat]);
-    expect(iv.data, "nothing is written").toEqual({});
+    expect(iv.survey.data, "nothing is written").toEqual({});
     const good = await iv.answer(item.name, item.good);
     expect(good.errors).toEqual([]);
-    expect(iv.data).toEqual({ [item.name]: item.good });
+    expect(iv.survey.data).toEqual({ [item.name]: item.good });
   });
 
   test("With saveMaskedValue a number or an ISO value is stored as the mask formats it", async () => {
@@ -137,8 +138,8 @@ describe("interview input masks and the regional format (issue #11818)", () => {
     expect((await iv.answer("cs", 1234.5)).errors).toEqual([]);
     expect((await iv.answer("ds", "2024-05-01")).errors).toEqual([]);
     const survey: SurveyModel = (iv as any).survey;
-    expect(iv.data.cs).toBe(survey.getQuestionByName("cs").maskInstance.getMaskedValue(1234.5));
-    expect(iv.data).toEqual({ cs: EUR_SHOWN, ds: "01.05.2024" });
+    expect(iv.survey.data.cs).toBe(survey.getQuestionByName("cs").maskInstance.getMaskedValue(1234.5));
+    expect(iv.survey.data).toEqual({ cs: EUR_SHOWN, ds: "01.05.2024" });
   });
 
   test("A multiple text item and a matrix cell are checked like a question", async () => {
@@ -155,10 +156,10 @@ describe("interview input masks and the regional format (issue #11818)", () => {
       "mt.a:" + InterviewErrorCodes.badFormat,
       "grid.r1.c1:" + InterviewErrorCodes.badFormat,
     ]);
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
     expect((await iv.answer("mt.a", 1234.5)).errors).toEqual([]);
     expect((await iv.answer("grid.r1.c1", 1234.5)).errors).toEqual([]);
-    expect(iv.data).toEqual({ mt: { a: 1234.5 }, grid: { r1: { c1: 1234.5 } } });
+    expect(iv.survey.data).toEqual({ mt: { a: 1234.5 }, grid: { r1: { c1: 1234.5 } } });
   });
 
   test("The messages name the stored shape, the display and the bounds", async () => {
@@ -186,6 +187,6 @@ describe("interview input masks and the regional format (issue #11818)", () => {
     expect(iv.describe()).toContain("dd.mm.yyyy");
     expect((await iv.answer("cs", "$1,234.5")).errors.map(error => error.code)).toEqual([InterviewErrorCodes.badFormat]);
     expect((await iv.answer("cs", EUR_SHOWN)).errors).toEqual([]);
-    expect(iv.data.cs).toBe(EUR_SHOWN);
+    expect(iv.survey.data.cs).toBe(EUR_SHOWN);
   });
 });

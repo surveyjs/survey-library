@@ -1,13 +1,13 @@
-import { createInterview, InterviewErrorCodes, toYaml } from "survey-core/interview";
+import { createInterview, InterviewErrorCodes } from "survey-core/interview";
+import * as InterviewEntry from "survey-core/interview";
 import type {
-  IInterview, IInterviewAction, IInterviewChanges, IInterviewCompleteResult, IInterviewDocument,
+  IInterview, IInterviewAction, IInterviewChanges, IInterviewCompleteResult,
   IInterviewError, IInterviewItem, IInterviewOptions, IInterviewResult, IInterviewSummary,
 } from "survey-core/interview";
 import * as SurveyCore from "survey-core";
 import { SurveyModel } from "survey-core";
 import { createInterview as InternalCreateInterview } from "../../src/interview/interview";
 import { InterviewErrorCodes as InternalErrorCodes } from "../../src/interview/interview-errors";
-import { toYaml as InternalToYaml } from "../../src/interview/yaml";
 
 import { describe, expect, test } from "vitest";
 
@@ -29,11 +29,17 @@ describe("survey-core/interview entry point (issue #11818)", () => {
     expect(createInterview).toBe(InternalCreateInterview);
   });
 
-  test("toYaml is the emitter of the source", () => {
-    expect(typeof toYaml).toBe("function");
-    expect(toYaml).toBe(InternalToYaml);
-    // A host that renders its own text from the item records gets the quoting the documents use.
-    expect(toYaml({ answered: { hasPet: "Yes" } })).toBe("answered:\n  hasPet: \"Yes\"\n");
+  test("The entry point exports createInterview and InterviewErrorCodes, nothing else", () => {
+    expect(Object.keys(InterviewEntry).sort()).toEqual(["InterviewErrorCodes", "createInterview"]);
+  });
+
+  test("An interview offers survey, current, describe, answer, skip and complete", async () => {
+    const interview: any = await createInterview(surveyJson);
+    expect(interview.survey).toBeInstanceOf(SurveyModel);
+    ["current", "describe", "answer", "skip", "complete"].forEach(name =>
+      expect(typeof interview[name], name).toBe("function"));
+    ["data", "dispose", "getSingleDocument"].forEach(name =>
+      expect(name in interview, name).toBe(false));
   });
 
   test("The error codes are the frozen table of the source", () => {
@@ -46,10 +52,9 @@ describe("survey-core/interview entry point (issue #11818)", () => {
     const survey = new SurveyModel(surveyJson);
     const interview: IInterview = await createInterview(survey);
     expect(interview.survey).toBe(survey);
-    expect(interview.data).toEqual({});
+    expect(interview.survey.data).toEqual({});
     expect(interview.current().name).toBe("q1");
     expect(typeof interview.describe()).toBe("string");
-    interview.dispose();
   });
 
   test("The declared types are usable from the entry point, with no src/ import", async () => {
@@ -73,11 +78,6 @@ describe("survey-core/interview entry point (issue #11818)", () => {
     expect(action.action).toBe("remove");
     const completed: IInterviewCompleteResult = { completed: true, errors: [], data: {}, completedHtml: "" };
     expect(completed.completed).toBe(true);
-    const document: IInterviewDocument = {
-      title: "Entry", progress: { answered: 0, remainingRequired: 1 }, changes: { becameVisible: ["q2"] },
-    };
-    expect(document.changes.becameVisible).toEqual(["q2"]);
-    interview.dispose();
   });
 
   test("Single-input mode is reached through the entry point", async () => {

@@ -94,8 +94,8 @@ transparent to it.
   own code — is seen on the next call, and so is a `locale` you change afterwards.
 * A UI may render the same model at the same time. The input the interview asks for is the input
   that UI shows, because both read the model's single-input mode.
-* `dispose()` drops the interview's own state — the set of items the interviewee skipped — and
-  **leaves the model alone**. Disposing the model is the owner's call.
+* The interview never disposes the model; that is the owner's call. The interview holds nothing to
+  release: drop the reference when you are done.
 
 The one thing the interview does to the state of the model at creation, besides the mode: a model
 in the `"starting"` state is `start()`ed, because a start page is a UI concept that the single-input
@@ -120,23 +120,19 @@ time**. A call made while another is still settling starts once that one has res
 so two calls sent without an `await` between them answer exactly as two sequential calls do; a
 rejected call never blocks the next. A call on an idle interview starts at once. A call made while
 `complete()` waits for an `onServerValidateQuestions` handler therefore waits too, up to the
-`timeout`. The reads — `current()`, `describe()`, `getSingleDocument()` — stay synchronous and read
+`timeout`. The reads — `current()` and `describe()` — stay synchronous and read
 the model as it is.
 
-| Export | Description | Arrives in |
-| --- | --- | --- |
-| `createInterview(survey, options?): Promise<IInterview>` | Takes a `SurveyModel` (used as is) or a survey JSON object (`new SurveyModel(json)`, nothing else configured). Anything else — a string, an array, `null`, a disposed model, a model from another copy of survey-core — is a `TypeError`, and so is an option other than `timeout`. | tier 02 |
-| `interview.survey` | The model that was passed in. | tier 02 |
-| `interview.data` | `survey.data`. | tier 02 |
-| `interview.dispose()` | Drops the interview's own state. The model is untouched. | tier 02 |
-| `interview.current(): IInterviewItem \| null` | The first item that can be asked and is either unanswered or invalid; `null` when there is none. A synchronous read of settled state — it never moves the model and never runs a validator. | tier 04 |
-| `interview.describe(): string` | The current item, the progress and the answers so far, as YAML in Markdown. | tier 03 / 04 |
-| `interview.getSingleDocument(): IInterviewDocument` | The same state as **data**: the very object `describe()` renders. Plain records only, so `JSON.stringify` of it is the JSON form of that document. | tier 03 / 04 |
-| `interview.answer(value)` / `answer(name, value)` | Writes one answer — to the current item, or to the item at the [address](#addresses) `name` — and reports the consequences: the errors, what became visible, hidden or required, the next item, and the document. On a [summary step](#the-summary-step) it takes an action (`{ action: "add" }`, `remove`, `edit`, `done`) instead of a value. | tier 04 / 06 |
-| `interview.skip()` | Leaves the current item unanswered and moves on. Refused for a required item. | tier 04 |
-| `interview.complete()` | Validates every item, then calls `tryComplete()`. | tier 04 |
-| `toYaml(value, options?): string` | The emitter the documents are written with — plain data in, YAML out. Exported so that a host rendering its own text from the item records quotes exactly the way `describe()` does. | tier 03 |
-| `InterviewErrorCodes` | The frozen table of the codes the interview raises itself. A host localizes on the code. | tier 04 |
+| Export | Description |
+| --- | --- |
+| `createInterview(survey, options?): Promise<IInterview>` | Takes a `SurveyModel` (used as is) or a survey JSON object (`new SurveyModel(json)`, nothing else configured). Anything else — a string, an array, `null`, a disposed model, a model from another copy of survey-core — is a `TypeError`, and so is an option other than `timeout`. |
+| `interview.survey` | The model that was passed in. |
+| `interview.current(): IInterviewItem \| null` | The first item that can be asked and is either unanswered or invalid; `null` when there is none. A synchronous read of settled state — it never moves the model and never runs a validator. |
+| `interview.describe(): string` | The current item, the progress and the answers so far, as YAML in Markdown. |
+| `interview.answer(value)` / `answer(name, value)` | Writes one answer — to the current item, or to the item at the [address](#addresses) `name` — and reports the consequences: the errors, what became visible, hidden or required, the next item, and the document. On a [summary step](#the-summary-step) it takes an action (`{ action: "add" }`, `remove`, `edit`, `done`) instead of a value. |
+| `interview.skip()` | Leaves the current item unanswered and moves on. Refused for a required item. |
+| `interview.complete()` | Validates every item, then calls `tryComplete()`. |
+| `InterviewErrorCodes` | The frozen table of the codes the interview raises itself. A host localizes on the code. |
 
 Nested inputs — inside dynamic panels, matrices, multiple text and custom components — are answered
 one at a time, each at its own [address](#addresses).
@@ -211,8 +207,8 @@ The messages above are for the developer or for an agent's next turn, and they a
 
 ## Document format
 
-`describe()` renders a plain object, an `IInterviewDocument`
-(`{ title, progress, answered, changes, errors, current }`), as **YAML inside Markdown**: a
+`describe()` renders a plain object
+(`{ title, progress, answered, changes, errors, current }`) as **YAML inside Markdown**: a
 heading and one fenced `yaml` block. A chat UI strips the heading and renders the block; an agent
 parses the first fenced `yaml` block and never sees anything else.
 
@@ -282,27 +278,8 @@ current:
   value is from the choices, the input type or the constraints. The `IInterviewItem` records a host
   reads from `current` and from a result do carry it.
 
-### The same document as JSON
-
-The text is not the only form. `getSingleDocument()` returns the `IInterviewDocument` that
-`describe()` renders — the *same* object, not a second reading of the model, so the two forms cannot
-drift apart:
-
-```js
-const document = iv.getSingleDocument();
-JSON.stringify(document);            // the JSON form of exactly what describe() wrote
-document.current.name;               // the current item as a record, without parsing any text
-```
-
-Everything a document can reach is a string, a number, a boolean, a plain object or an array — no
-model object, no function, no cycle — so `JSON.stringify` needs no replacer and the round trip is
-lossless. A chat front end takes the text, an HTTP or MCP host takes the JSON, and a host that wants
-its own rendering walks the records rather than parsing our YAML.
-
-Two differences between the object and the block, both deliberate:
-
-* `title` is the Markdown **heading** above the block, not a key inside it.
-* the item records carry `valueType`, which the block leaves out (see above).
+The item records — `current()` and a result's `current` — are the data form of the document: plain
+strings, numbers, booleans, objects and arrays, so `JSON.stringify` of one needs no replacer.
 
 The one field of the API that is *not* a record of ours is `complete().data`: it is `survey.data`,
 the model's own object, so whatever a host assigned to a question is what comes back — a `Date`
@@ -1059,7 +1036,7 @@ each cut to the shorter of the two, so `"2024-12-31T10:30"` is within `max: "202
 | File | Responsibility |
 | --- | --- |
 | `interview-types.ts` | The public interfaces of the whole module: options, item, summary, action, error, changes, result, document. |
-| `question-description.ts` | `describeQuestion()` / `IQuestionDescription`: one plain record per question, read through the live model — the record every item extends. Exported from `survey-core/interview` for a consumer that describes questions itself, such as the Creator's JSON → text generator. |
+| `question-description.ts` | `describeQuestion()` / `IQuestionDescription`: one plain record per question, read through the live model — the record every item extends. |
 | `interview.ts` | `createInterview` — model intake, the one property the interview sets, the start page — and the `Interview` class: the selection rule, the four calls of single-input mode, the pre-checks and the documents. |
 | `interview-items.ts` | The inventory over the model's single inputs, including the questions inside a selected choice, the item records, the three predicates (answered / valid / errors) and the one function that makes an input current. |
 | `interview-address.ts` | The address grammar in both directions: derived from a nested question by walking its containers, and resolved against the live model. The twin of the tester's `test-targets.ts`. |
@@ -1084,8 +1061,7 @@ which alias the specifier to `entries/index.ts`, kept passing.
 
 What the model knows about a question stays in survey-core — `Question.getValueType()`,
 `isSelectQuestion()`, `hasPlainInput`, `getValueChoices()`, `hasUnknownChoices` — and the record
-built from it, `describeQuestion` / `IQuestionDescription`, lives here and is exported from
-`"survey-core/interview"`.
+built from it, `describeQuestion` / `IQuestionDescription`, lives here.
 
 ## Build and test
 

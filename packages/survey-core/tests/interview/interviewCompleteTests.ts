@@ -152,7 +152,7 @@ describe("interview completion (issue #11818)", () => {
     expect(answered.errors.length).toBe(1);
     expect(answered.errors[0].code).toBe(InterviewErrorCodes.surveyCompleted);
     expect((await iv.skip()).errors[0].code).toBe(InterviewErrorCodes.surveyCompleted);
-    expect(iv.data).toEqual({ q1: "a", q2: "b" });
+    expect(iv.survey.data).toEqual({ q1: "a", q2: "b" });
 
     const text = iv.describe();
     expect(text).toContain("# Two");

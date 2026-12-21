@@ -271,8 +271,8 @@ export function completionBlockedError(): IInterviewError {
 export function surveyCompletedError(): IInterviewError {
   return {
     name: NO_TARGET,
-    message: "The survey is completed. Its answers are still readable through data and describe(), " +
-      "and nothing more can be answered, skipped or completed.",
+    message: "The survey is completed. Its answers are still readable through survey.data and " +
+      "describe(), and nothing more can be answered, skipped or completed.",
     code: InterviewErrorCodes.surveyCompleted,
   };
 }

@@ -150,7 +150,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(result.becameHidden).toEqual(["medications[1].name", "medications[1].dose"]);
     expect(result.becameVisible).toEqual([]);
     expect(result.current.summary.entries).toEqual([{ index: 0, title: "Ibuprofen", canRemove: true }]);
-    expect(iv.data).toEqual({ medications: [{ name: "Ibuprofen", dose: "20mg" }] });
+    expect(iv.survey.data).toEqual({ medications: [{ name: "Ibuprofen", dose: "20mg" }] });
     expect(result.describe).toContain("  \"medications[0].name\": Ibuprofen");
   });
 
@@ -167,7 +167,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(iv.current().name).toBe("medications[1].dose");
     const result = await iv.answer("medications", { action: "remove", index: 0 });
     expect(result.errors).toEqual([]);
-    expect(iv.data).toEqual({ medications: [{ name: "Ibuprofen" }] });
+    expect(iv.survey.data).toEqual({ medications: [{ name: "Ibuprofen" }] });
     expect(result.current.name).toBe("medications[0].dose");
   });
 
@@ -216,7 +216,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(iv.current().name).toBe("m[1].note");
     // "0" sorts first: the rows trade places, and the skipped note goes with its row "a".
     expect((await iv.answer("m[1].c", "0")).errors).toEqual([]);
-    expect(iv.data.m).toEqual([{ c: "0" }, { c: "a" }]);
+    expect(iv.survey.data.m).toEqual([{ c: "0" }, { c: "a" }]);
     expect(iv.current().name).toBe("m[0].note");
     await iv.answer("n");
     expect(iv.current().name).toBe("m");
@@ -229,7 +229,7 @@ describe("interview nested inputs (issue #11818)", () => {
     await addEntry(iv, "Aspirin", "10mg");
     const result = await iv.answer({ action: "remove", index: 0 });
     expect(result.errors).toEqual([]);
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
     expect(settings.confirmActionAsync).toBeTypeOf("function");
   });
 
@@ -246,7 +246,7 @@ describe("interview nested inputs (issue #11818)", () => {
     const written = await iv.answer("Paracetamol");
     // The rule takes over again: everything else is answered and valid, so the summary is next.
     expect(written.current.name).toBe("medications");
-    expect(iv.data.medications[0]).toEqual({ name: "Paracetamol", dose: "10mg" });
+    expect(iv.survey.data.medications[0]).toEqual({ name: "Paracetamol", dose: "10mg" });
   });
 
   test("cannotAdd at maxPanelCount, cannotRemove with allowRemovePanel false", async () => {
@@ -259,7 +259,7 @@ describe("interview nested inputs (issue #11818)", () => {
     const added = await full.answer({ action: "add" });
     expect(added.errors.length).toBe(1);
     expect(added.errors[0].code).toBe(InterviewErrorCodes.cannotAdd);
-    expect(full.data.medications.length).toBe(1);
+    expect(full.survey.data.medications.length).toBe(1);
 
     const fixed = await createInterview(medicationsJson({ allowRemovePanel: false, panelCount: 1 }));
     await fixed.answer("Aspirin");
@@ -268,7 +268,7 @@ describe("interview nested inputs (issue #11818)", () => {
     const removed = await fixed.answer({ action: "remove", index: 0 });
     expect(removed.errors.length).toBe(1);
     expect(removed.errors[0].code).toBe(InterviewErrorCodes.cannotRemove);
-    expect(fixed.data.medications.length).toBe(1);
+    expect(fixed.survey.data.medications.length).toBe(1);
   });
 
   test("A summary step takes an action, and only one it offers", async () => {
@@ -289,7 +289,7 @@ describe("interview nested inputs (issue #11818)", () => {
       // Nothing was done: the same step is still current and the data is untouched.
       expect(result.current.name, <string>cases[i][0]).toBe("medications");
     }
-    expect(iv.data).toEqual({ medications: [{ name: "Aspirin", dose: "10mg" }] });
+    expect(iv.survey.data).toEqual({ medications: [{ name: "Aspirin", dose: "10mg" }] });
     // And the reverse: an action object where a value belongs.
     const wrong = await iv.answer("medications[0].dose", { action: "add" });
     expect(wrong.errors[0].code).toBe(InterviewErrorCodes.badAction);
@@ -370,7 +370,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(iv.current().name).toBe("items");
     await iv.answer({ action: "done" });
     expect(iv.current().name).toBe("next");
-    expect(iv.data.items).toEqual([{ sku: "A-1" }]);
+    expect(iv.survey.data.items).toEqual([{ sku: "A-1" }]);
   });
 
   test("A duplicated key is reported under every entry that carries it", async () => {
@@ -427,7 +427,7 @@ describe("interview nested inputs (issue #11818)", () => {
     // not, so the address still answers.
     const result = await iv.answer("medications[0].dose", "15mg");
     expect(result.errors).toEqual([]);
-    expect(iv.data.medications[0].dose).toBe("15mg");
+    expect(iv.survey.data.medications[0].dose).toBe("15mg");
     expect(iv.survey.currentSingleQuestion.name).toBe("medications");
   });
 
@@ -488,7 +488,7 @@ describe("interview nested inputs (issue #11818)", () => {
     await iv.answer(3);
     result = await iv.answer({ action: "remove", index: 0 });
     expect(result.errors).toEqual([]);
-    expect(iv.data).toEqual({ items: [{ sku: "A-2", qty: 3 }] });
+    expect(iv.survey.data).toEqual({ items: [{ sku: "A-2", qty: 3 }] });
   });
 
   test("singleInputTitleTemplate renames the entries", async () => {
@@ -522,7 +522,7 @@ describe("interview nested inputs (issue #11818)", () => {
     await iv.answer("west");
     // No summary step: a matrix dropdown has a fixed set of rows and nothing to add or remove.
     expect(iv.current()).toBe(null);
-    expect(iv.data.matrix).toEqual({ row1: { column1: "east" }, row2: { column1: "west" } });
+    expect(iv.survey.data.matrix).toEqual({ row1: { column1: "east" }, row2: { column1: "west" } });
   });
 
   test("A single-choice matrix: one item per row, the columns as its choices", async () => {
@@ -541,12 +541,12 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(result.errors).toEqual([]);
     // Writing the synthesized question writes the row: if this ever stops working the fix belongs to
     // the model, not here.
-    expect(iv.data.satisfaction).toEqual({ price: "low" });
+    expect(iv.survey.data.satisfaction).toEqual({ price: "low" });
     expect(result.current.name).toBe("satisfaction.quality");
     const wrong = await iv.answer("middle");
     expect(wrong.errors[0].code).toBe(InterviewErrorCodes.notAChoice);
     await iv.answer("high");
-    expect(iv.data.satisfaction).toEqual({ price: "low", quality: "high" });
+    expect(iv.survey.data.satisfaction).toEqual({ price: "low", quality: "high" });
     expect((await iv.complete()).completed).toBe(true);
   });
 
@@ -577,7 +577,7 @@ describe("interview nested inputs (issue #11818)", () => {
     await iv.answer("x");
     const second = await iv.answer("y");
     expect(second.current).toBe(null);
-    expect(iv.data.m).toEqual({ a: "x", b: "y" });
+    expect(iv.survey.data.m).toEqual({ a: "x", b: "y" });
     expect((await iv.complete()).completed).toBe(true);
   });
 
@@ -594,7 +594,7 @@ describe("interview nested inputs (issue #11818)", () => {
     const refused = await iv.answer("x");
     expect(refused.errors[0].code, "a hidden column is not a choice").toBe(InterviewErrorCodes.notAChoice);
     expect((await iv.answer("z")).errors).toEqual([]);
-    expect(iv.data.m).toEqual({ a: "z" });
+    expect(iv.survey.data.m).toEqual({ a: "z" });
   });
 
   test("A multiple text and a composite: one item per part", async () => {
@@ -627,7 +627,7 @@ describe("interview nested inputs (issue #11818)", () => {
     await iv.answer("Main 1");
     await iv.answer("Springfield");
     expect(iv.current()).toBe(null);
-    expect(iv.data).toEqual({
+    expect(iv.survey.data).toEqual({
       contact: { email: "a@b.com", phone: "555" },
       address: { street: "Main 1", city: "Springfield" },
     });
@@ -646,7 +646,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(item.summary).toBe(undefined);
     const result = await iv.answer([{ name: "Aspirin", dose: "10mg" }]);
     expect(result.errors).toEqual([]);
-    expect(iv.data).toEqual({ medications: [{ name: "Aspirin", dose: "10mg" }] });
+    expect(iv.survey.data).toEqual({ medications: [{ name: "Aspirin", dose: "10mg" }] });
     expect(result.current).toBe(null);
   });
 
@@ -704,7 +704,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(result.current.name).toBe("orders");
     result = await iv.answer({ action: "done" });
     expect(result.current).toBe(null);
-    expect(iv.data).toEqual({
+    expect(iv.survey.data).toEqual({
       orders: [{ ref: "PO-1", items: [{ sku: "A-1" }, { sku: "A-2" }] }],
     });
   });
@@ -719,7 +719,7 @@ describe("interview nested inputs (issue #11818)", () => {
           columns: [{ name: "sku", cellType: "text", isRequired: true }] },
       ] }],
     });
-    expect(iv.data).toEqual({ orders: [{ items: [{}] }] });
+    expect(iv.survey.data).toEqual({ orders: [{ items: [{}] }] });
     const getSku = (index: number): any =>
       iv.survey.getQuestionByName("orders").panels[index].getQuestionByName("items").visibleRows[0].cells[0].question;
     expect(getSku(0).errors).toEqual([]);
@@ -735,7 +735,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(added.current.name).toBe("orders[1].ref");
     expect(added.current.error).toBeUndefined();
     expect(getSku(1).errors).toEqual([]);
-    expect(iv.data).toEqual({ orders: [{ ref: "PO-1", items: [{ sku: "A-1" }] }, { items: [{}] }] });
+    expect(iv.survey.data).toEqual({ orders: [{ ref: "PO-1", items: [{ sku: "A-1" }] }, { items: [{}] }] });
     // complete() is where an unanswered required input becomes an error.
     const completed = await iv.complete();
     expect(completed.errors.map(error => error.name)).toEqual(["orders[1].items[0].sku"]);
@@ -832,7 +832,7 @@ describe("interview nested inputs (issue #11818)", () => {
       await iv.answer("d" + i);
     }
     expect(asked).toEqual(["meds[0].dose", "meds[1].dose", "meds[2].dose", "meds[3].dose", "meds[4].dose"]);
-    expect(iv.data.meds[4]).toEqual({ name: "n5", dose: "d5" });
+    expect(iv.survey.data.meds[4]).toEqual({ name: "n5", dose: "d5" });
   });
 
   test.each(["paneldynamic", "matrixdynamic"])("A %s with pageSize: an entry past the first page is reachable while another question is current", async (type) => {
@@ -840,7 +840,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(iv.survey.currentSingleQuestion.name).toBe("intro");
     const result = await iv.answer("meds[4].dose", "d5");
     expect(result.errors).toEqual([]);
-    expect(iv.data.meds[4]).toEqual({ name: "n5", dose: "d5" });
+    expect(iv.survey.data.meds[4]).toEqual({ name: "n5", dose: "d5" });
   });
 });
 

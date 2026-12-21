@@ -29,8 +29,7 @@ import {
 // host's own code, is seen on the next call.
 class Interview implements IInterview {
   // The interview's own state, the part the model has no notion of: which optional items the
-  // interviewee chose to skip, and (tier 06) which summary steps were marked done. dispose() drops
-  // it; the model is left alone.
+  // interviewee chose to skip, and which summary steps were marked done.
   private skipped = new InterviewSkipped();
   // The one input the selection rule is suspended for: the entry a summary step's "edit" action
   // opened. That entry is answered and valid, so the rule would walk straight past it, and the
@@ -56,9 +55,6 @@ class Interview implements IInterview {
 
   public get survey(): SurveyModel {
     return this.surveyValue;
-  }
-  public get data(): any {
-    return this.surveyValue.data;
   }
 
   // The model is put into the mode the interview drives and, if it is showing a start page, started:
@@ -104,16 +100,7 @@ class Interview implements IInterview {
   }
 
   public describe(): string {
-    return renderInterviewDocument(this.getSingleDocument());
-  }
-
-  // The document describe() renders, as data. Not a second reading of the model: the text is a pure
-  // function of this object (render.ts), so a host that wants JSON next to the YAML gets both from
-  // one state and neither can drift from the other. It carries one key the text does not - valueType
-  // - which is API rather than something to show a reader. Synchronous, like describe(): a read of
-  // settled state that never moves the model and never validates.
-  public getSingleDocument(): IInterviewDocument {
-    return this.createDocument(this.getInputs());
+    return renderInterviewDocument(this.createDocument(this.getInputs()));
   }
 
   public answer(value: any): Promise<IInterviewResult>;
@@ -217,11 +204,6 @@ class Interview implements IInterview {
       data: survey.data,
       completedHtml: completed ? survey.processedCompletedHtml : "",
     };
-  }
-
-  public dispose(): void {
-    this.skipped.clear();
-    this.editingQuestion = undefined;
   }
 
   private async answerCore(name: string, value: any, hasName: boolean): Promise<IInterviewResult> {

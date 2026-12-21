@@ -71,11 +71,8 @@ export interface IInterviewCompleteResult {
   completedHtml: string;
 }
 
-// The plain object describe() renders (tier 03 defines the text form), and the object
-// getSingleDocument() hands a host that wants the same state as data. It
-// holds nothing but strings, numbers, booleans, plain objects and arrays - no model object, no
-// function, no cycle - so JSON.stringify() on it is the JSON representation of the very document the
-// YAML was rendered from. tests/interview/interviewJsonTests.ts pins that.
+// The plain object describe() and every result's describe render (render.ts). Internal: the entry
+// point does not export it.
 export interface IInterviewDocument {
   title: string;
   progress: { answered: number, remainingRequired: number };
@@ -87,13 +84,10 @@ export interface IInterviewDocument {
 
 export interface IInterview {
   readonly survey: SurveyModel;
-  readonly data: any;
   current(): IInterviewItem | null;
   describe(): string;
-  getSingleDocument(): IInterviewDocument;
   answer(value: any): Promise<IInterviewResult>;
   answer(name: string, value: any): Promise<IInterviewResult>;
   skip(): Promise<IInterviewResult>;
   complete(): Promise<IInterviewCompleteResult>;
-  dispose(): void;
 }

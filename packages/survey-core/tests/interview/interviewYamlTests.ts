@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { toYaml } from "survey-core/interview";
+import { toYaml } from "../../src/interview/yaml";
 import { load } from "js-yaml";
 
 import { describe, expect, test } from "vitest";

@@ -34,9 +34,6 @@ export class InterviewSkipped {
   public remove(question: Question): void {
     delete this.items[getSkipKey(question)];
   }
-  public clear(): void {
-    this.items = createNameLookup<boolean>();
-  }
 }
 
 // The question's id, except for the radiogroup or checkbox the mode synthesizes per row of a

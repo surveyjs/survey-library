@@ -1,11 +1,10 @@
 // @vitest-environment node
 
 import { createInterview } from "survey-core/interview";
-import type { IInterviewDocument } from "survey-core/interview";
+import type { IInterviewDocument } from "../../src/interview/interview-types";
 import { load } from "js-yaml";
-// The renderer is internal: a consumer reaches it through describe(), and a host that builds its own
-// text uses toYaml, which the entry point exports. The tests build documents by hand because that is
-// the whole of this tier - the documents themselves arrive in tier 04.
+// The renderer is internal: a consumer reaches it through describe(). The tests build documents by
+// hand because that is the whole of this tier - the documents themselves arrive in tier 04.
 import { renderInterviewDocument } from "../../src/interview/render";
 
 import { describe, expect, test } from "vitest";

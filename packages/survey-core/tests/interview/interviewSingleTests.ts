@@ -179,7 +179,7 @@ describe("interview single-input mode (issue #11818)", () => {
     await iv.answer("a");
     await iv.answer("b");
     await iv.answer("c");
-    expect(walkRoots(json, iv.data)).toEqual(["q1", "q2", "q3"]);
+    expect(walkRoots(json, iv.survey.data)).toEqual(["q1", "q2", "q3"]);
     // Every answer is still in the map, in item order, after the walk.
     expect(iv.describe()).toContain(lines("answered:", "  q1: a", "  q2: b", "  q3: c").trim());
   });
@@ -196,7 +196,7 @@ describe("interview single-input mode (issue #11818)", () => {
     // what exists does not shrink with it.
     expect(second.singleInputBehavior.getSingleInputQuestions()).toEqual([]);
     expect(iv.describe()).toContain(lines("answered:", "  q1: one", "  q2: two").trim());
-    expect(iv.data).toEqual({ q1: "one", q2: "two" });
+    expect(iv.survey.data).toEqual({ q1: "one", q2: "two" });
   });
 
   test("An answer that hides two inputs reports both, and their values are gone", async () => {
@@ -209,7 +209,7 @@ describe("interview single-input mode (issue #11818)", () => {
     expect(no.becameVisible).toEqual([]);
     expect(no.describe, "what is not asked is not reported").toContain(lines("answered:", "  hasPet: \"No\"").trim());
     expect(no.describe).toContain("current: null");
-    expect(iv.data).toEqual({ hasPet: "No" });
+    expect(iv.survey.data).toEqual({ hasPet: "No" });
     expect(iv.current()).toBe(null);
   });
 
@@ -246,7 +246,7 @@ describe("interview single-input mode (issue #11818)", () => {
     expect(disabled.errors[0].message).toContain("enableIf");
     const file = await iv.answer("photo", "x");
     expect(file.errors[0].code).toBe(InterviewErrorCodes.notAskable);
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
     // Neither of them is ever the current input.
     expect(iv.current().name).toBe("q1");
     await iv.answer("open");
@@ -260,7 +260,7 @@ describe("interview single-input mode (issue #11818)", () => {
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].code).toBe(InterviewErrorCodes.nothingToAnswer);
     expect(res.errors[0].name).toBe("");
-    expect(iv.data).toEqual({ q1: "a" });
+    expect(iv.survey.data).toEqual({ q1: "a" });
   });
 
   test("An asynchronous validator is awaited, reported, and never restarted by a read", async () => {
@@ -365,7 +365,7 @@ describe("interview single-input mode (issue #11818)", () => {
     // value stays either way.
     const res = await iv.skip();
     expect(res.errors[0].code).toBe(InterviewErrorCodes.invalidCannotSkip);
-    expect(iv.data.q2, "skip means move on, not erase").toBe("half typed");
+    expect(iv.survey.data.q2, "skip means move on, not erase").toBe("half typed");
   });
 
   test("skip() on an optional input holding an invalid value is refused, and the input stays current", async () => {
@@ -382,7 +382,7 @@ describe("interview single-input mode (issue #11818)", () => {
     // Unchanged, and said so: the same item, with its value and its error, is current.
     expect(res.current.name).toBe("petAge");
     expect(res.current.error).toBe(invalid.errors[0].message);
-    expect(iv.data).toEqual({ petAge: 55 });
+    expect(iv.survey.data).toEqual({ petAge: 55 });
     // Clearing the value is one way out, and then the skip moves on.
     await iv.answer(null);
     expect(iv.current().name).toBe("petAge");
@@ -454,7 +454,7 @@ describe("interview single-input mode (issue #11818)", () => {
     expect(bird.errors[0].name).toBe("petType");
     expect(bird.errors[0].message).toContain("\"Dog\", \"Cat\", \"Other\"");
     expect(bird.current.name).toBe("petType");
-    expect(iv.data.petType).toBeUndefined();
+    expect(iv.survey.data.petType).toBeUndefined();
   });
 
   test("The \"other\" item is a choice, and the object form writes its comment", async () => {
@@ -463,7 +463,7 @@ describe("interview single-input mode (issue #11818)", () => {
     });
     const res = await iv.answer({ value: "other", comment: "Ferret" });
     expect(res.errors).toEqual([]);
-    expect(iv.data).toEqual({ pet: "other", "pet-Comment": "Ferret" });
+    expect(iv.survey.data).toEqual({ pet: "other", "pet-Comment": "Ferret" });
     // The map reports the object form back, the same shape answer() takes.
     expect(iv.describe()).toContain(lines("answered:", "  pet:", "    value: other", "    comment: Ferret").trim());
   });
@@ -476,7 +476,7 @@ describe("interview single-input mode (issue #11818)", () => {
     expect(iv.current().choices).toBeUndefined();
     const res = await iv.answer("Rome");
     expect(res.errors).toEqual([]);
-    expect(iv.data).toEqual({ city: "Rome" });
+    expect(iv.survey.data).toEqual({ city: "Rome" });
   });
 
   test("A scalar answer to a question whose value is an array is wrapped", async () => {
@@ -485,7 +485,7 @@ describe("interview single-input mode (issue #11818)", () => {
     });
     const res = await iv.answer("Dog");
     expect(res.errors).toEqual([]);
-    expect(iv.data).toEqual({ pets: ["Dog"] });
+    expect(iv.survey.data).toEqual({ pets: ["Dog"] });
     const bad = await iv.answer("pets", "Bird");
     expect(bad.errors[0].code).toBe(InterviewErrorCodes.notAChoice);
   });
@@ -498,14 +498,14 @@ describe("interview single-input mode (issue #11818)", () => {
     const result = await iv.answer(99);
     expect(result.errors.map(error => ({ name: error.name, code: error.code })))
       .toEqual([{ name: "rating", code: InterviewErrorCodes.notAChoice }]);
-    expect(iv.data.rating).toBeUndefined();
+    expect(iv.survey.data.rating).toBeUndefined();
     expect(iv.current().name).toBe("rating");
     const valid = await iv.answer("rating", 3);
     expect(valid.errors).toEqual([]);
-    expect(iv.data.rating).toBe(3);
+    expect(iv.survey.data.rating).toBe(3);
     const cleared = await iv.answer("rating", null);
     expect(cleared.errors).toEqual([]);
-    expect(iv.data.rating).toBeUndefined();
+    expect(iv.survey.data.rating).toBeUndefined();
   });
 
   test("A disabled choice is refused before writing, and an enabled one is accepted", async () => {
@@ -517,10 +517,10 @@ describe("interview single-input mode (issue #11818)", () => {
     expect(result.errors.map(error => ({ name: error.name, code: error.code })))
       .toEqual([{ name: "choice", code: InterviewErrorCodes.notAChoice }]);
     expect(result.errors[0].message).toContain("disabled");
-    expect(iv.data.choice).toBeUndefined();
+    expect(iv.survey.data.choice).toBeUndefined();
     const valid = await iv.answer("choice", "no");
     expect(valid.errors).toEqual([]);
-    expect(iv.data.choice).toBe("no");
+    expect(iv.survey.data.choice).toBe("no");
   });
 
   test("A stored selection that becomes disabled stays accepted; a new selection of it is refused", async () => {
@@ -536,16 +536,16 @@ describe("interview single-input mode (issue #11818)", () => {
     // Already selected: resending it with another choice is the same answer plus "dog".
     const kept = await iv.answer("pets", ["cat", "dog"]);
     expect(kept.errors).toEqual([]);
-    expect(iv.data.pets).toEqual(["cat", "dog"]);
+    expect(iv.survey.data.pets).toEqual(["cat", "dog"]);
     // Dropping it is allowed, as clearing the question is.
     const dropped = await iv.answer("pets", ["dog"]);
     expect(dropped.errors).toEqual([]);
-    expect(iv.data.pets).toEqual(["dog"]);
+    expect(iv.survey.data.pets).toEqual(["dog"]);
     // No longer stored: selecting it again is a new selection of a disabled choice.
     const again = await iv.answer("pets", ["cat", "dog"]);
     expect(again.errors.map(error => ({ name: error.name, code: error.code })))
       .toEqual([{ name: "pets", code: InterviewErrorCodes.notAChoice }]);
-    expect(iv.data.pets).toEqual(["dog"]);
+    expect(iv.survey.data.pets).toEqual(["dog"]);
   });
 
   test("A number input refuses a value that is not a number", async () => {
@@ -555,10 +555,10 @@ describe("interview single-input mode (issue #11818)", () => {
     const res = await iv.answer("many");
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].code).toBe(InterviewErrorCodes.notANumber);
-    expect(iv.data.petAge).toBeUndefined();
+    expect(iv.survey.data.petAge).toBeUndefined();
     const ok = await iv.answer("7");
     expect(ok.errors).toEqual([]);
-    expect(iv.data.petAge).toBe(7);
+    expect(iv.survey.data.petAge).toBe(7);
   });
 
   test("An action is not a value", async () => {
@@ -567,7 +567,7 @@ describe("interview single-input mode (issue #11818)", () => {
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].code).toBe(InterviewErrorCodes.badAction);
     expect(res.errors[0].name).toBe("q1");
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
   });
 
   test("A panel that a condition reveals lists its questions in document order", async () => {
@@ -620,7 +620,7 @@ describe("interview single-input mode (issue #11818)", () => {
       ],
     });
     const res = await iv.answer("go");
-    expect(iv.data.q2, "value triggers run from setValue, so this one fired").toBe("auto");
+    expect(iv.survey.data.q2, "value triggers run from setValue, so this one fired").toBe("auto");
     expect(iv.survey.state, "navigation triggers do not: the interview never calls performNext()").toBe("running");
     expect(res.current.name).toBe("q3");
 
@@ -739,7 +739,7 @@ describe("interview choice variants (issue #11818)", () => {
       const exact = await answerChoice(json, choiceValue(type, "Yes"));
       const res = await answerChoice(json, choiceValue(type, variant));
       expect(res.res.errors, label).toEqual([]);
-      expect(res.iv.data, label).toEqual({ q: choiceValue(type, "Yes") });
+      expect(res.iv.survey.data, label).toEqual({ q: choiceValue(type, "Yes") });
       expect(res.res.current.name, label).toBe("next");
       expect(res.res, label + ": the same result as the exact match").toEqual(exact.res);
     }
@@ -761,7 +761,7 @@ describe("interview choice variants (issue #11818)", () => {
       expect(res.res.errors.map(error => ({ name: error.name, code: error.code })), type)
         .toEqual([{ name: "q", code: InterviewErrorCodes.notAChoice }]);
       expect(res.res.errors[0].message, type).toContain("\"a\", \"A\"");
-      expect(res.iv.data, type).toEqual({});
+      expect(res.iv.survey.data, type).toEqual({});
     }
   });
 
@@ -769,11 +769,11 @@ describe("interview choice variants (issue #11818)", () => {
     for (const type of CHOICE_TYPES) {
       const plain = await answerChoice(choiceJson(type, ["Yes", "No"]), choiceValue(type, "No"));
       expect(plain.res.errors, type).toEqual([]);
-      expect(plain.iv.data, type).toEqual({ q: choiceValue(type, "No") });
+      expect(plain.iv.survey.data, type).toEqual({ q: choiceValue(type, "No") });
       for (const value of ["a", "A"]) {
         const res = await answerChoice(choiceJson(type, ["a", "A"]), choiceValue(type, value));
         expect(res.res.errors, type + ", " + value).toEqual([]);
-        expect(res.iv.data, type + ", " + value).toEqual({ q: choiceValue(type, value) });
+        expect(res.iv.survey.data, type + ", " + value).toEqual({ q: choiceValue(type, value) });
       }
     }
   });
@@ -783,14 +783,14 @@ describe("interview choice variants (issue #11818)", () => {
     const single = await createInterview(json);
     const res = await single.answer(["dog", " Cat", "Fish"]);
     expect(res.errors).toEqual([]);
-    expect(single.data).toEqual({ c: ["Dog", "Cat", "Fish"] });
+    expect(single.survey.data).toEqual({ c: ["Dog", "Cat", "Fish"] });
     const all = await single.answer("c", ["FISH", "dog "]);
     expect(all.errors).toEqual([]);
-    expect(single.data).toEqual({ c: ["Fish", "Dog"] });
+    expect(single.survey.data).toEqual({ c: ["Fish", "Dog"] });
     // One element that matches nothing refuses the whole value.
     const bad = await single.answer("c", ["cat", "Bird"]);
     expect(bad.errors.map(error => error.code)).toEqual([InterviewErrorCodes.notAChoice]);
-    expect(single.data).toEqual({ c: ["Fish", "Dog"] });
+    expect(single.survey.data).toEqual({ c: ["Fish", "Dog"] });
   });
 
   test("A choice sent twice in one array is selected once, whichever pass matched it", async () => {
@@ -798,7 +798,7 @@ describe("interview choice variants (issue #11818)", () => {
     for (const sent of [["dog", "Dog"], ["Dog", "dog"], ["Dog", "Dog"]]) {
       const iv = await createInterview(json);
       const res = await iv.answer(sent);
-      expect(iv.data, JSON.stringify(sent)).toEqual({ c: ["Dog"] });
+      expect(iv.survey.data, JSON.stringify(sent)).toEqual({ c: ["Dog"] });
       // One distinct choice does not satisfy minSelectedChoices: 2.
       expect(res.errors.length, JSON.stringify(sent)).toBe(1);
       expect(res.current.name, JSON.stringify(sent)).toBe("c");
@@ -809,10 +809,10 @@ describe("interview choice variants (issue #11818)", () => {
     const json = { elements: [{ type: "rating", name: "level", rateValues: ["low", "high"] }] };
     const single = await createInterview(json);
     expect((await single.answer("High")).errors).toEqual([]);
-    expect(single.data).toEqual({ level: "high" });
+    expect(single.survey.data).toEqual({ level: "high" });
     const trimmed = await createInterview(json);
     expect((await trimmed.answer("level", " LOW")).errors).toEqual([]);
-    expect(trimmed.data).toEqual({ level: "low" });
+    expect(trimmed.survey.data).toEqual({ level: "low" });
   });
 
   test("A variant of a choice is written, not dropped by the model's check (B3)", async () => {
@@ -821,7 +821,7 @@ describe("interview choice variants (issue #11818)", () => {
       { type: "checkbox", name: "c", choices: ["Dog", "Cat"] }] });
     const r = await iv.answer("yes");
     expect(r.errors).toEqual([]);
-    expect(iv.data).toEqual({ r: "Yes" });
+    expect(iv.survey.data).toEqual({ r: "Yes" });
     expect(r.current.name).toBe("c");
   });
 });

@@ -3,7 +3,8 @@
 // maxLength, type "tomorrow" into a date picker, fill a pattern mask with letters, or tick more
 // boxes than maxSelectedChoices allows. A text consumer has none of those inputs, so the interview
 // refuses the same values before they reach the model.
-import { createInterview, describeQuestion, InterviewErrorCodes } from "survey-core/interview";
+import { createInterview, InterviewErrorCodes } from "survey-core/interview";
+import { describeQuestion } from "../../src/interview/question-description";
 import type { IInterview } from "survey-core/interview";
 
 import { SurveyModel } from "survey-core";
@@ -46,10 +47,10 @@ describe("interview checks on write (issue #11818)", () => {
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].code).toBe(item.code);
     expect(res.errors[0].name).toBe(item.name);
-    expect(iv.data, "nothing is written").toEqual({});
+    expect(iv.survey.data, "nothing is written").toEqual({});
     const good = await iv.answer(item.name, item.good);
     expect(good.errors).toEqual([]);
-    expect(iv.data).toEqual({ [item.name]: item.good });
+    expect(iv.survey.data).toEqual({ [item.name]: item.good });
   });
 
   test("A field is checked like a question: multiple text items and matrix cells", async () => {
@@ -80,7 +81,7 @@ describe("interview checks on write (issue #11818)", () => {
       "grid.r1.c1:" + InterviewErrorCodes.badFormat,
       "grid.r1.c2:" + InterviewErrorCodes.tooManyChoices,
     ]);
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
   });
 
   test("Single mode checks a nested input of a multiple text", async () => {
@@ -89,7 +90,7 @@ describe("interview checks on write (issue #11818)", () => {
     });
     const res = await iv.answer("mt.nick", "abc");
     expect(res.errors.map(error => error.code)).toEqual([InterviewErrorCodes.tooLong]);
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
   });
 
   test("A well-formed date out of bounds is the model's error, not a format error", async () => {
@@ -98,7 +99,7 @@ describe("interview checks on write (issue #11818)", () => {
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].name).toBe("d");
     expect(res.errors[0].code, "the model's own validation error carries no code").toBeUndefined();
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
   });
 
   test("A text validator's maxLength stays the model's validator error", async () => {
@@ -109,7 +110,7 @@ describe("interview checks on write (issue #11818)", () => {
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].code).toBeUndefined();
     expect(res.errors[0].message).toContain("3");
-    expect(iv.data, "a validator error keeps the value, as the model does").toEqual({ q: "abcdef" });
+    expect(iv.survey.data, "a validator error keeps the value, as the model does").toEqual({ q: "abcdef" });
   });
 
   test("A choice that is not a choice is notAChoice before it is counted", async () => {
@@ -154,7 +155,7 @@ describe("interview: questions disabled by an ancestor (issue #11818)", () => {
     const opened = await iv.answer("q1", "open");
     expect(opened.becameVisible).toEqual([]);
     expect((await iv.answer("inner", "x")).errors).toEqual([]);
-    expect(iv.data).toEqual({ q1: "open", inner: "x" });
+    expect(iv.survey.data).toEqual({ q1: "open", inner: "x" });
   });
 
   test("A question of a dynamic panel with enableIf is refused as disabled in its entry", async () => {
@@ -193,7 +194,7 @@ describe("interview: choices that are missing (issue #11818)", () => {
     const res = await iv.answer("city", "zzz");
     expect(res.errors.filter(error => !!error.code)).toEqual([]);
     // The model keeps a value it cannot judge, and so does the interview.
-    expect(iv.data).toEqual({ city: "zzz" });
+    expect(iv.survey.data).toEqual({ city: "zzz" });
     expect(describeQuestion(iv.survey.getQuestionByName("city")).choicesError, "the error outlives the write")
       .toContain("Server Error");
   });
@@ -209,7 +210,7 @@ describe("interview: choices that are missing (issue #11818)", () => {
     const iv = await createInterview(emptyJson);
     const res = await iv.answer("dst", "a");
     expect(res.errors.map(error => error.code)).toEqual([InterviewErrorCodes.notAChoice]);
-    expect(iv.data).toEqual({});
+    expect(iv.survey.data).toEqual({});
   });
 });
 

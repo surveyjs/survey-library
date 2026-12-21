@@ -15,7 +15,7 @@ describe("createInterview takes the model the integrator owns (issue #11818)", (
   test("A plain object is survey JSON", async () => {
     const interview = await createInterview({});
     expect(interview.survey).toBeInstanceOf(SurveyModel);
-    expect(interview.data).toEqual({});
+    expect(interview.survey.data).toEqual({});
   });
 
   test("A SurveyModel instance is used as is", async () => {
@@ -227,9 +227,9 @@ describe("createInterview takes the model the integrator owns (issue #11818)", (
     survey.data = { q1: "done" };
     const interview = await createInterview(survey);
     expect(interview.survey.state, "assigning data does not fire triggers").toBe("running");
-    expect(interview.data.shout, "expression questions did run").toBe("done!");
-    expect(interview.data.calc, "calculated values did run").toBe("done?");
-    expect(interview.data.greeting, "an assignment restores answers, it does not re-apply defaults").toBeUndefined();
+    expect(interview.survey.data.shout, "expression questions did run").toBe("done!");
+    expect(interview.survey.data.calc, "calculated values did run").toBe("done?");
+    expect(interview.survey.data.greeting, "an assignment restores answers, it does not re-apply defaults").toBeUndefined();
   });
 
   // Filling the model through setValue is the other half of the same choice: there the triggers ran,
@@ -245,8 +245,8 @@ describe("createInterview takes the model the integrator owns (issue #11818)", (
     });
     survey.setValue("q1", "done");
     const interview = await createInterview(survey);
-    expect(interview.data.greeting, "the defaultValueExpression was evaluated").toBe("Hello done");
-    expect(interview.data.flag, "by the owner's setValue, not by the interview").toBe("on");
+    expect(interview.survey.data.greeting, "the defaultValueExpression was evaluated").toBe("Hello done");
+    expect(interview.survey.data.flag, "by the owner's setValue, not by the interview").toBe("on");
   });
 
   test("A model handed over completed resolves with nothing to ask", async () => {
@@ -266,7 +266,7 @@ describe("createInterview takes the model the integrator owns (issue #11818)", (
       elements: [{ type: "text", name: "startedOn", inputType: "date", defaultValueExpression: "today()" }],
     });
     const interview = await createInterview(survey);
-    const value = new Date(interview.data.startedOn);
+    const value = new Date(interview.survey.data.startedOn);
     expect(value.getFullYear()).toBe(2020);
     expect(value.getMonth()).toBe(4);
     expect(value.getDate()).toBe(17);
@@ -346,15 +346,5 @@ describe("createInterview takes the model the integrator owns (issue #11818)", (
     expect(error.names).toEqual(["items"]);
     expect(error.urls).toBeUndefined();
     expect(error.message).toContain("the records of items are still loading from or saving to their data source");
-  });
-
-  test("dispose drops the interview's state and leaves the model alone", async () => {
-    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }, { type: "text", name: "q2" }] });
-    const interview = await createInterview(survey);
-    interview.dispose();
-    expect(survey.isDisposed).toBe(false);
-    expect(survey.getAllQuestions().length).toBe(2);
-    expect(survey.getQuestionByName("q1").name).toBe("q1");
-    expect(interview.survey).toBe(survey);
   });
 });

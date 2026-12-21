@@ -40,8 +40,7 @@ export class InputElementAdapter {
       value = value.slice(0, maxLength);
       hint = hint.slice(0, Math.max(0, maxLength - value.length));
     }
-    this.inputElement.value = value;
-    // Notifying the owner rerenders it and writes renderedInputValue back into the element.
+    // The owner is notified first: its rerender writes renderedInputValue, which is this same text.
     this.notifyTextParts({ text: value, hint: hint });
     this.inputElement.value = value;
   }

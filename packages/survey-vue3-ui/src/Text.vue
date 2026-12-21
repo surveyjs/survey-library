@@ -62,16 +62,10 @@ defineOptions({
   inheritAttrs: false,
 });
 useQuestion<QuestionTextModel>(props, root);
-// The adapter clears the hint while a parent still holds the Vue update lock, so the template
-// keeps the hint from the first render. Apply the stored parts again once updates are allowed.
+// The adapter reports the parts while a parent still holds the Vue update lock, so the template
+// keeps the parts from the first render until they are received again.
 onMounted(() => {
-  nextTick(() => {
-    props.question.updateInputValueFromMask();
-    const parts = props.question.getPropertyValue("maskTextParts");
-    if (parts) {
-      props.question.setPropertyValue("maskTextParts", { text: parts.text, hint: parts.hint });
-    }
-  });
+  nextTick(() => props.question.refreshMaskTextParts());
 });
 const inputStyle = computed(() => props.question.inputStyle);
 </script>

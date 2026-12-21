@@ -42,11 +42,9 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
   public get hasMaskHint(): boolean {
     return !this.maskTypeIsEmpty && this.maskSettings.hasMaskHint();
   }
-  // Reported by the input element adapter. Before it is created the parts come from the model, so
-  // the first render is already the final one.
+  // Reported by the input element adapter, including an empty hint while the placeholder is shown.
+  // Before it is created the parts come from the model, so the first render is already the final one.
   public get maskTextParts(): IMaskedTextParts {
-    // The adapter reports the parts, including an empty hint while the placeholder is shown.
-    // Before it is created the parts come from the model.
     const entered = this.getPropertyValue("maskTextParts");
     if (entered !== undefined) return entered;
     return this.getDisplayedTextParts();
@@ -58,12 +56,17 @@ export class QuestionTextModel extends QuestionTextBase implements IInputElement
     if (parts && current && current.text === parts.text && current.hint === parts.hint) return;
     this.setPropertyValue("maskTextParts", parts);
   }
+  // A renderer whose updates were locked when the adapter reported the parts calls this to
+  // receive them again.
+  public refreshMaskTextParts(): void {
+    this.updateInputValueFromMask();
+    const parts = this.getPropertyValue("maskTextParts");
+    if (parts)this.setPropertyValue("maskTextParts", { text: parts.text, hint: parts.hint });
+  }
   // The text the element shows: the same text as the hint offset. A rerender reads it back into the
   // element, and the model still holds the previous value while an entry is in progress.
   public get renderedInputValue(): string {
-    const entered = this.getPropertyValue("maskTextParts");
-    if (entered !== undefined) return entered.text;
-    return this.getDisplayedTextParts().text;
+    return this.maskTextParts.text;
   }
   private getDisplayedTextParts(): IMaskedTextParts {
     const text = this.inputValue;

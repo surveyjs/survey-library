@@ -103,11 +103,25 @@ describe("Matrix table CSS and cell aria labels", () => {
     survey.setIsMobile(true);
     expect(matrix.getTableBodyCss(), "alternate rows are not applied on mobile").toBe("bodyClass");
   });
+  test("renderTableColCount is off by default", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrixdropdown", name: "q1", columns: ["col1", "col2"], rows: ["row1"] },
+        { type: "matrixdynamic", name: "q2", columns: [{ name: "col1" }], rowCount: 1 },
+      ],
+    });
+    const matrixdropdown = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q1");
+    const matrixdynamic = <QuestionMatrixDynamicModel>survey.getQuestionByName("q2");
+    expect(matrixdropdown.renderTableColCount, "dropdown default").toBe(false);
+    expect(matrixdynamic.renderTableColCount, "dynamic default").toBe(false);
+    expect(matrixdropdown.getRootStyle(), "dropdown root style is unchanged").toEqual({});
+    expect(matrixdynamic.getRootStyle(), "dynamic root style is unchanged").toEqual({});
+    matrixdropdown.renderTableColCount = true;
+    expect(matrixdropdown.getRootStyle(), "dropdown writes the column count").toEqual({ "--sd-table-col-count": 2 });
+  });
   test("root style sets --sd-table-col-count from the data columns", () => {
     const survey = new SurveyModel({
       elements: [
-        { type: "matrix", name: "q1", columns: ["col1", "col2"], rows: ["row1"] },
-        { type: "matrix", name: "q2", columns: ["col1", "col2"] },
         { type: "matrixdropdown", name: "q3", columns: ["col1", "col2"], rows: ["row1"] },
         { type: "matrixdynamic", name: "q4", columns: [{ name: "col1" }, { name: "col2" }], rowCount: 1 },
         { type: "matrixdynamic", name: "q5", columns: [{ name: "col1" }, { name: "col2" }], rowCount: 1, allowRowReorder: true },
@@ -126,15 +140,16 @@ describe("Matrix table CSS and cell aria labels", () => {
         },
       ],
     });
-    const matrix = <QuestionMatrixModel>survey.getQuestionByName("q1");
-    const matrixWithoutRows = <QuestionMatrixModel>survey.getQuestionByName("q2");
     const matrixdropdown = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q3");
     const matrixdynamic = <QuestionMatrixDynamicModel>survey.getQuestionByName("q4");
     const matrixdynamicReorder = <QuestionMatrixDynamicModel>survey.getQuestionByName("q5");
     const matrixdropdownDetail = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q6");
     const matrixdropdownChoices = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q7");
-    expect(matrix.getRootStyle(), "single-select matrix counts data columns").toEqual({ "--sd-table-col-count": 2 });
-    expect(matrixWithoutRows.getRootStyle(), "single-select matrix without rows").toEqual({ "--sd-table-col-count": 2 });
+    matrixdropdown.renderTableColCount = true;
+    matrixdynamic.renderTableColCount = true;
+    matrixdynamicReorder.renderTableColCount = true;
+    matrixdropdownDetail.renderTableColCount = true;
+    matrixdropdownChoices.renderTableColCount = true;
     expect(matrixdropdown.getRootStyle(), "dropdown matrix counts data columns").toEqual({ "--sd-table-col-count": 2 });
     expect(matrixdynamic.getRootStyle(), "dynamic matrix does not count the remove column").toEqual({ "--sd-table-col-count": 2 });
     expect(matrixdynamicReorder.getRootStyle(), "dynamic matrix does not count the drag-drop column").toEqual({ "--sd-table-col-count": 2 });
@@ -152,6 +167,8 @@ describe("Matrix table CSS and cell aria labels", () => {
     });
     const matrixdropdown = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q1");
     const matrixdynamic = <QuestionMatrixDynamicModel>survey.getQuestionByName("q2");
+    matrixdropdown.renderTableColCount = true;
+    matrixdynamic.renderTableColCount = true;
     matrixdropdown.dispose();
     matrixdynamic.dispose();
     expect(matrixdropdown.getRootStyle(), "disposed dropdown matrix has no rendered table").toEqual({});
@@ -167,6 +184,8 @@ describe("Matrix table CSS and cell aria labels", () => {
     });
     const matrix = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q1");
     const matrixWithoutHeaderAndRows = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q2");
+    matrix.renderTableColCount = true;
+    matrixWithoutHeaderAndRows.renderTableColCount = true;
     expect(matrix.getRootStyle(), "the column takes its choices from the matrix").toEqual({ "--sd-table-col-count": 3 });
     expect(matrixWithoutHeaderAndRows.getRootStyle(), "no header and no rows: counted from the columns").toEqual({ "--sd-table-col-count": 3 });
   });
@@ -182,6 +201,7 @@ describe("Matrix table CSS and cell aria labels", () => {
       ],
     });
     const matrix = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q1");
+    matrix.renderTableColCount = true;
     expect(matrix.getRootStyle(), "one column and three choices").toEqual({ "--sd-table-col-count": 4 });
   });
   test("root style of a transposed dynamic matrix counts its rows", () => {
@@ -196,6 +216,9 @@ describe("Matrix table CSS and cell aria labels", () => {
     const transposed = <QuestionMatrixDynamicModel>survey.getQuestionByName("q1");
     const transposedWithoutRows = <QuestionMatrixDynamicModel>survey.getQuestionByName("q2");
     const withoutHeader = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q3");
+    transposed.renderTableColCount = true;
+    transposedWithoutRows.renderTableColCount = true;
+    withoutHeader.renderTableColCount = true;
     expect(transposed.getRootStyle(), "two rows are two data columns").toEqual({ "--sd-table-col-count": 2 });
     expect(transposedWithoutRows.getRootStyle(), "no rows").toEqual({ "--sd-table-col-count": 0 });
     expect(withoutHeader.getRootStyle(), "a horizontal table without a header counts the cells of its first row").toEqual({ "--sd-table-col-count": 2 });

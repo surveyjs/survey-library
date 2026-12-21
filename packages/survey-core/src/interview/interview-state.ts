@@ -11,7 +11,7 @@ import { describeQuestion } from "./question-description";
 // One address as it was at a moment in time. "visible" is what makes the report possible at all: a
 // question that is not an item yet has to have a "before" entry, or becoming visible would be
 // indistinguishable from having always been there.
-export interface IInterviewStateEntry {
+interface IInterviewStateEntry {
   address: string;
   required: boolean;
   visible: boolean;

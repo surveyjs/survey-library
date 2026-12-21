@@ -6,10 +6,10 @@
 // what a host does, and a walk that names any leaf JSON cannot carry as itself.
 import { createInterview } from "survey-core/interview";
 import type { IInterviewItem } from "survey-core/interview";
-import { ComponentCollection, SurveyModel } from "survey-core";
+import { SurveyModel } from "survey-core";
 import { load } from "js-yaml";
 
-import { afterEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 function roundTrip(value: any): any {
   return JSON.parse(JSON.stringify(value));
@@ -93,13 +93,6 @@ const richJson = {
   ],
 };
 
-const customComponents: Array<string> = [];
-afterEach(() => {
-  while(customComponents.length > 0) {
-    ComponentCollection.Instance.remove(customComponents.pop());
-  }
-});
-
 describe("interview records as JSON (issue #11818)", () => {
   test("Every item a single-mode conversation hands out is JSON already", async () => {
     const iv = await createInterview(richJson);
@@ -142,49 +135,11 @@ describe("interview records as JSON (issue #11818)", () => {
     expectIsJson(result.current);
   });
 
-  test("A batch container item is JSON already, with its fields and its rows", async () => {
-    ComponentCollection.Instance.add(<any>{
-      name: "addressc",
-      elementsJSON: [{ type: "text", name: "street", title: "Street" }],
-    });
-    customComponents.push("addressc");
-    const iv = await createInterview({
-      elements: [
-        { type: "multipletext", name: "contact", title: "Contact",
-          items: [{ name: "email", title: "Email", inputType: "email" }, { name: "when", inputType: "date" }] },
-        { type: "matrixdropdown", name: "matrix", title: "Matrix",
-          columns: [{ name: "column1", cellType: "dropdown", choices: ["low", "high"] }],
-          rows: [{ value: "row1", text: "First row" }] },
-        { type: "matrix", name: "grid", rows: ["price"], columns: ["bad", "good"] },
-        { type: "addressc", name: "address" },
-      ],
-    });
-    // A bad address, so the container stays listed and carries a value and an error on its field.
-    const result = await iv.answerAll({ contact: { email: "nope" } });
-    expect(yamlBody(result.describe).items.length).toBe(4);
-    expectIsJson(result.current);
-    expect(result.current.fields[0].value).toBe("nope");
-    expect(typeof result.current.fields[0].error).toBe("string");
-
-    // A date field: the model normalizes the value to a string, so the record stays JSON even for
-    // the one type whose value has a native object form.
-    const fixed = await iv.answerAll({ contact: { email: "ann@example.com", when: new Date(Date.UTC(2024, 0, 2)) } });
-    // The matrix dropdown is the first writable item now: two levels of records, and both plain.
-    expect(fixed.current.name).toBe("matrix");
-    expectIsJson(fixed.current);
-    expect(fixed.current.rows[0].fields[0].choices.length).toBe(2);
-    expect(typeof iv.data.contact.when).toBe("string");
-  });
-
-  test("A result, a completion result, the schema and the tool definitions are JSON already", async () => {
+  test("A result and a completion result are JSON already", async () => {
     const iv = await createInterview(richJson);
-    const result = await iv.answerAll({ petType: "Dog", petAge: 4 });
+    expectIsJson(await iv.answer("petType", "Dog"));
+    const result = await iv.answer("petAge", 4);
     expectIsJson(result);
-    expectIsJson(iv.getAnswerSchema());
-    // Two of the three tools share one inputSchema object. JSON.stringify writes it twice, so the
-    // round trip is still exact - it is a shared reference and not a cycle.
-    expectIsJson(iv.getTools());
-    expectIsJson(iv.getTools({ prefix: "pets_" }));
     const done = await iv.complete();
     expectIsJson(done);
     expect(done.completed).toBe(true);
@@ -193,21 +148,8 @@ describe("interview records as JSON (issue #11818)", () => {
   test("The JSON of an item and the YAML of the same document carry the same record", async () => {
     const iv = await createInterview(richJson);
     await iv.answer("petType", "Dog");
-    // Single mode: the "current" section of the block is the item, minus the one internal key.
+    // The "current" section of the block is the item, minus the one internal key.
     expect(yamlBody(iv.describe()).current).toEqual(stripValueType(roundTrip(iv.current())));
-
-    const batch = await createInterview({
-      elements: [
-        { type: "multipletext", name: "contact", items: [{ name: "email", inputType: "email" }] },
-        { type: "matrixdropdown", name: "matrix", columns: [{ name: "col" }],
-          rows: [{ value: "row1", text: "First row" }] },
-      ],
-    });
-    const result = await batch.answerAll({ contact: { email: "nope" } });
-    // Batch mode: the first item of the block is the record "current" hands the host, nested fields
-    // and rows included. A container is exactly as readable as a plain question.
-    expect(yamlBody(result.describe).items[0]).toEqual(stripValueType(roundTrip(result.current)));
-    expect(yamlBody(batch.describeAll()).items.length).toBe(2);
   });
 
   test("The document a host reads and the document the YAML was rendered from are one object", async () => {
@@ -225,38 +167,6 @@ describe("interview records as JSON (issue #11818)", () => {
     // A bare read reports on no call, so it carries neither changes nor errors.
     expect(single.changes).toBe(undefined);
     expect(single.errors).toBe(undefined);
-
-    const batch = iv.getBatchDocument();
-    expectIsJson(batch);
-    expect(yamlBody(iv.describeAll())).toEqual(renderedBody(batch));
-    // Every item as a record, the ones an agent cannot fill included: the file has no other
-    // accessor - it is never current, in either mode.
-    expect(batch.items.map(item => item.name)).toEqual(["petAge", "score", "born", "phone", "pets", "photo"]);
-    expect(batch.items[5].unsupported).toBe(true);
-    expect(batch.current).toBe(undefined);
-  });
-
-  test("The batch document holds the container records a document renders", async () => {
-    const iv = await createInterview({
-      elements: [
-        { type: "multipletext", name: "contact", items: [{ name: "email", inputType: "email" }] },
-        { type: "matrixdropdown", name: "matrix", columns: [{ name: "col" }],
-          rows: [{ value: "row1", text: "First row" }] },
-        { type: "paneldynamic", name: "meds", panelCount: 1,
-          templateElements: [{ type: "text", name: "dose", isRequired: true }] },
-      ],
-    });
-    await iv.answerAll({ contact: { email: "nope" } });
-    const document = iv.getBatchDocument();
-    expectIsJson(document);
-    expect(yamlBody(iv.describeAll())).toEqual(renderedBody(document));
-    expect(document.items[0].fields[0].error).toBe("Please enter a valid e-mail address.");
-    expect(document.items[1].rows[0].name).toBe("row1");
-    // A dynamic container carries its entries, its template and canAdd, and every one of them is
-    // plain data the renderer writes back out.
-    expect(document.items[2].entries[0].fields[0].name).toBe("dose");
-    expect(document.items[2].template[0].name).toBe("dose");
-    expect(document.items[2].canAdd).toBe(true);
   });
 
   test("Completion hands back the model's own data, which is the host's and not a record", async () => {

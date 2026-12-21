@@ -202,15 +202,6 @@ describe("interview addresses (issue #11818)", () => {
     expect(JSON.stringify(iv.data)).toBe(data);
     // A name after a matrix dropdown that is neither a row nor a column names nothing.
     expect((await iv.answer("matrix.row9.column1", "x")).errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
-    // A key of answerAll() is a root's address, so batch mode refuses every nested address, these
-    // included, as a name it does not take.
-    const batch = await createAddressInterview();
-    for (let i = 0; i < missing.length; i++) {
-      const result = await batch.answerAll({ [missing[i]]: "x" });
-      expect(result.errors.length, missing[i]).toBe(1);
-      expect(result.errors[0].code, missing[i]).toBe(InterviewErrorCodes.unknownQuestion);
-    }
-    expect(JSON.stringify(batch.data)).toBe(data);
   });
 
   test("An address that names a panel or a row answers nothing", async () => {
@@ -244,15 +235,13 @@ describe("interview addresses (issue #11818)", () => {
     survey.data = { m: [{ c: "b" }, { c: "a" }, { c: "c" }] };
     (<any>survey.getQuestionByName("m")).sort("c", "asc");
     const iv = await createInterview(survey);
-    const record = iv.getBatchDocument().items[0];
-    expect(record.entries.map(entry => entry.fields[0].value)).toEqual(["a", "b", "c"]);
     expect(iv.current().name).toBe("m[0].note");
 
-    // "a" is at position 0 of the view and at index 1 of the value, in both modes.
+    // "a" is at position 0 of the view and at index 1 of the value.
     expect((await iv.answer("m[0].note", "single")).errors).toEqual([]);
     expect(iv.data.m[1]).toEqual({ c: "a", note: "single" });
-    expect((await iv.answerAll({ m: [{}, {}, { note: "batch" }] })).errors).toEqual([]);
-    expect(iv.data.m[2]).toEqual({ c: "c", note: "batch" });
+    expect((await iv.answer("m[2].note", "last")).errors).toEqual([]);
+    expect(iv.data.m[2]).toEqual({ c: "c", note: "last" });
   });
 
   test("A filtered dynamic panel: a filtered-out entry is neither listed nor addressable", async () => {
@@ -263,13 +252,13 @@ describe("interview addresses (issue #11818)", () => {
     });
     survey.data = { meds: [{ name: "A" }, { name: "B", dose: "1" }, { name: "C", dose: "2" }] };
     const iv = await createInterview(survey);
-    const record = iv.getBatchDocument().items[0];
-    expect(record.entries.map(entry => entry.fields[0].value)).toEqual(["B", "C"]);
+    const answered = iv.getSingleDocument().answered;
+    expect(Object.keys(answered).filter(key => key.indexOf(".name") > 0).map(key => answered[key])).toEqual(["B", "C"]);
 
-    // Position 0 is "B", the first entry that passes; "A" has no address in either mode.
+    // Position 0 is "B", the first entry that passes; "A" has no address.
     expect((await iv.answer("meds[0].name", "B2")).errors).toEqual([]);
     expect((await iv.answer("meds[2].name", "x")).errors[0].code).toBe(InterviewErrorCodes.badAddress);
-    expect((await iv.answerAll({ meds: [{}, { name: "C2" }] })).errors).toEqual([]);
+    expect((await iv.answer("meds[1].name", "C2")).errors).toEqual([]);
     expect(iv.data.meds).toEqual([{ name: "A" }, { name: "B2", dose: "1" }, { name: "C2", dose: "2" }]);
   });
 });

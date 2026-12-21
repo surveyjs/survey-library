@@ -518,9 +518,6 @@ describe("interview single-input mode (issue #11818)", () => {
       .toEqual([{ name: "choice", code: InterviewErrorCodes.notAChoice }]);
     expect(result.errors[0].message).toContain("disabled");
     expect(iv.data.choice).toBeUndefined();
-    const batch = await iv.answerAll({ choice: "yes" });
-    expect(batch.errors.map(error => error.code)).toEqual([InterviewErrorCodes.notAChoice]);
-    expect(iv.data.choice).toBeUndefined();
     const valid = await iv.answer("choice", "no");
     expect(valid.errors).toEqual([]);
     expect(iv.data.choice).toBe("no");
@@ -534,10 +531,10 @@ describe("interview single-input mode (issue #11818)", () => {
           choices: [{ value: "cat", enableIf: "{lock} <> true" }, "dog", "fish"] },
       ],
     });
-    await iv.answerAll({ lock: true });
-    expect(iv.getBatchDocument().items.length).toBe(0);
+    await iv.answer("lock", true);
+    expect(iv.current()).toBe(null);
     // Already selected: resending it with another choice is the same answer plus "dog".
-    const kept = await iv.answerAll({ pets: ["cat", "dog"] });
+    const kept = await iv.answer("pets", ["cat", "dog"]);
     expect(kept.errors).toEqual([]);
     expect(iv.data.pets).toEqual(["cat", "dog"]);
     // Dropping it is allowed, as clearing the question is.
@@ -719,7 +716,6 @@ describe("interview single-input mode (issue #11818)", () => {
 // would clear the raw variant behind the interview's back. Issue#11818
 describe("interview choice variants (issue #11818)", () => {
   const CHOICE_TYPES = ["radiogroup", "dropdown", "checkbox"];
-  const MODES = ["single", "batch"];
 
   function choiceJson(type: string, choices: Array<any>): any {
     return { elements: [{ type: type, name: "q", choices: choices }, { type: "text", name: "next" }] };
@@ -730,28 +726,22 @@ describe("interview choice variants (issue #11818)", () => {
     return type === "checkbox" ? [value] : value;
   }
 
-  async function answerChoice(json: any, mode: string, value: any): Promise<{ iv: IInterview, res: any }> {
+  async function answerChoice(json: any, value: any): Promise<{ iv: IInterview, res: any }> {
     const iv = await createInterview(json);
-    const res = mode === "single" ? await iv.answer(value) : await iv.answerAll({ q: value });
+    const res = await iv.answer(value);
     return { iv: iv, res: res };
   }
 
   async function checkVariant(variant: string): Promise<void> {
     for (const type of CHOICE_TYPES) {
-      for (const mode of MODES) {
-        const label = type + ", " + mode + ", " + JSON.stringify(variant);
-        const json = choiceJson(type, ["Yes", "No"]);
-        const exact = await answerChoice(json, mode, choiceValue(type, "Yes"));
-        const res = await answerChoice(json, mode, choiceValue(type, variant));
-        expect(res.res.errors, label).toEqual([]);
-        expect(res.iv.data, label).toEqual({ q: choiceValue(type, "Yes") });
-        if (mode === "single") {
-          expect(res.res.current.name, label).toBe("next");
-        } else {
-          expect(res.iv.getBatchDocument().items.map(item => item.name), label).toEqual(["next"]);
-        }
-        expect(res.res, label + ": the same result as the exact match").toEqual(exact.res);
-      }
+      const label = type + ", " + JSON.stringify(variant);
+      const json = choiceJson(type, ["Yes", "No"]);
+      const exact = await answerChoice(json, choiceValue(type, "Yes"));
+      const res = await answerChoice(json, choiceValue(type, variant));
+      expect(res.res.errors, label).toEqual([]);
+      expect(res.iv.data, label).toEqual({ q: choiceValue(type, "Yes") });
+      expect(res.res.current.name, label).toBe("next");
+      expect(res.res, label + ": the same result as the exact match").toEqual(exact.res);
     }
   }
 
@@ -767,29 +757,23 @@ describe("interview choice variants (issue #11818)", () => {
 
   test("A variant that matches several choices is refused with notAChoice and nothing is written", async () => {
     for (const type of CHOICE_TYPES) {
-      for (const mode of MODES) {
-        const label = type + ", " + mode;
-        const res = await answerChoice(choiceJson(type, ["a", "A"]), mode, choiceValue(type, " a"));
-        expect(res.res.errors.map(error => ({ name: error.name, code: error.code })), label)
-          .toEqual([{ name: "q", code: InterviewErrorCodes.notAChoice }]);
-        expect(res.res.errors[0].message, label).toContain("\"a\", \"A\"");
-        expect(res.iv.data, label).toEqual({});
-      }
+      const res = await answerChoice(choiceJson(type, ["a", "A"]), choiceValue(type, " a"));
+      expect(res.res.errors.map(error => ({ name: error.name, code: error.code })), type)
+        .toEqual([{ name: "q", code: InterviewErrorCodes.notAChoice }]);
+      expect(res.res.errors[0].message, type).toContain("\"a\", \"A\"");
+      expect(res.iv.data, type).toEqual({});
     }
   });
 
   test("An exact match is written as sent, also among choices that differ only in case", async () => {
     for (const type of CHOICE_TYPES) {
-      for (const mode of MODES) {
-        const label = type + ", " + mode;
-        const plain = await answerChoice(choiceJson(type, ["Yes", "No"]), mode, choiceValue(type, "No"));
-        expect(plain.res.errors, label).toEqual([]);
-        expect(plain.iv.data, label).toEqual({ q: choiceValue(type, "No") });
-        for (const value of ["a", "A"]) {
-          const res = await answerChoice(choiceJson(type, ["a", "A"]), mode, choiceValue(type, value));
-          expect(res.res.errors, label + ", " + value).toEqual([]);
-          expect(res.iv.data, label + ", " + value).toEqual({ q: choiceValue(type, value) });
-        }
+      const plain = await answerChoice(choiceJson(type, ["Yes", "No"]), choiceValue(type, "No"));
+      expect(plain.res.errors, type).toEqual([]);
+      expect(plain.iv.data, type).toEqual({ q: choiceValue(type, "No") });
+      for (const value of ["a", "A"]) {
+        const res = await answerChoice(choiceJson(type, ["a", "A"]), choiceValue(type, value));
+        expect(res.res.errors, type + ", " + value).toEqual([]);
+        expect(res.iv.data, type + ", " + value).toEqual({ q: choiceValue(type, value) });
       }
     }
   });
@@ -800,14 +784,13 @@ describe("interview choice variants (issue #11818)", () => {
     const res = await single.answer(["dog", " Cat", "Fish"]);
     expect(res.errors).toEqual([]);
     expect(single.data).toEqual({ c: ["Dog", "Cat", "Fish"] });
-    const batch = await createInterview(json);
-    const all = await batch.answerAll({ c: ["FISH", "dog "] });
+    const all = await single.answer("c", ["FISH", "dog "]);
     expect(all.errors).toEqual([]);
-    expect(batch.data).toEqual({ c: ["Fish", "Dog"] });
+    expect(single.data).toEqual({ c: ["Fish", "Dog"] });
     // One element that matches nothing refuses the whole value.
-    const bad = await batch.answerAll({ c: ["cat", "Bird"] });
+    const bad = await single.answer("c", ["cat", "Bird"]);
     expect(bad.errors.map(error => error.code)).toEqual([InterviewErrorCodes.notAChoice]);
-    expect(batch.data).toEqual({ c: ["Fish", "Dog"] });
+    expect(single.data).toEqual({ c: ["Fish", "Dog"] });
   });
 
   test("A choice sent twice in one array is selected once, whichever pass matched it", async () => {
@@ -827,9 +810,9 @@ describe("interview choice variants (issue #11818)", () => {
     const single = await createInterview(json);
     expect((await single.answer("High")).errors).toEqual([]);
     expect(single.data).toEqual({ level: "high" });
-    const batch = await createInterview(json);
-    expect((await batch.answerAll({ level: " LOW" })).errors).toEqual([]);
-    expect(batch.data).toEqual({ level: "low" });
+    const trimmed = await createInterview(json);
+    expect((await trimmed.answer("level", " LOW")).errors).toEqual([]);
+    expect(trimmed.data).toEqual({ level: "low" });
   });
 
   test("A variant of a choice is written, not dropped by the model's check (B3)", async () => {

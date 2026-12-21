@@ -43,7 +43,7 @@ export function getSummaryDescription(container: Question): IInterviewSummary {
   return <IInterviewSummary>res;
 }
 
-export interface ISummaryActionResult {
+interface ISummaryActionResult {
   error?: IInterviewError;
   // "done" is the only action the model has no notion of: it is the interviewee saying the container
   // is finished, which the interview remembers in its skipped set (tier 04 3).

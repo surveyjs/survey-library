@@ -3,7 +3,13 @@
 // rest of the module.
 import { createInterview, InterviewErrorCodes } from "survey-core/interview";
 import type { IInterview } from "survey-core/interview";
-import { ArrayDataSource, ComponentCollection, SurveyModel, settings } from "survey-core";
+import {
+  ArrayDataSource, ComponentCollection, ElementFactory, QuestionMatrixDynamicModel, QuestionPanelDynamicModel,
+  Serializer, SurveyModel, settings,
+} from "survey-core";
+import type { ISurveyWebRequest, ISurveyWebResponse } from "survey-core";
+import { MAX_NESTING_DEPTH, getAddress } from "../../src/interview/interview-address";
+import { ensureDetailPanels } from "../../src/interview/interview-detail";
 
 import { afterEach, describe, expect, test } from "vitest";
 
@@ -27,6 +33,10 @@ function lines(...text: Array<string>): string {
   return text.join("\n") + "\n";
 }
 
+function block(...text: Array<string>): string {
+  return lines(...text).trim();
+}
+
 // add, then the two questions of the new entry.
 async function addEntry(iv: IInterview, name: string, dose: string): Promise<void> {
   await iv.answer({ action: "add" });
@@ -40,9 +50,13 @@ function registerComponent(json: any): void {
   registeredComponents.push(json.name);
 }
 
+const customTypes: Array<string> = [];
 afterEach(() => {
   while(registeredComponents.length > 0) {
     ComponentCollection.Instance.remove(registeredComponents.pop());
+  }
+  while(customTypes.length > 0) {
+    ElementFactory.Instance.unregisterElement(customTypes.pop(), true);
   }
 });
 
@@ -564,10 +578,6 @@ describe("interview nested inputs (issue #11818)", () => {
     const second = await iv.answer("y");
     expect(second.current).toBe(null);
     expect(iv.data.m).toEqual({ a: "x", b: "y" });
-    // The batch twin: a row revealed by an earlier write of the same model is writable.
-    const batch = await iv.answerAll({ q1: ["a", "b", "c"], m: { c: "x" } });
-    expect(batch.errors).toEqual([]);
-    expect(iv.data.m).toEqual({ a: "x", b: "y", c: "x" });
     expect((await iv.complete()).completed).toBe(true);
   });
 
@@ -638,6 +648,23 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(result.errors).toEqual([]);
     expect(iv.data).toEqual({ medications: [{ name: "Aspirin", dose: "10mg" }] });
     expect(result.current).toBe(null);
+  });
+
+  test("The describer's items is what the document keeps when nesting is off", async () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "multipletext", name: "contact", title: "Contact",
+          items: [{ name: "email", title: "Email" }] },
+      ],
+    });
+    // The host folds the container back into one input holding the whole object, which is then
+    // described with the describer's own "items".
+    survey.onCheckSingleInputPerPageMode.add((sender, options) => { options.enabled = false; });
+    const iv = await createInterview(survey);
+    expect(iv.describe()).toContain(block(
+      "  items:",
+      "    - name: email"
+    ));
   });
 
   test("onGetLoopQuestions: a nested question the host drops is not an item", async () => {
@@ -712,38 +739,6 @@ describe("interview nested inputs (issue #11818)", () => {
     // complete() is where an unanswered required input becomes an error.
     const completed = await iv.complete();
     expect(completed.errors.map(error => error.name)).toEqual(["orders[1].items[0].sku"]);
-  });
-
-  test("Batch mode fills the container as records, and an address is not a batch key", async () => {
-    const iv = await createInterview(medicationsJson({ panelCount: 1 }));
-    const document = iv.describeAll();
-    expect(document).toContain("  - name: medications");
-    expect(document).toContain("    entries:");
-    // A record addresses a field by its own name, so no address of the inventory is a key of a batch.
-    expect(document).not.toContain("medications[0].name");
-    const result = await iv.answerAll({ "medications[0].name": "Aspirin" });
-    expect(result.errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
-    expect(Object.keys(iv.getAnswerSchema().properties)).toEqual(["medications"]);
-    // The single-mode addresses are untouched by any of it.
-    expect((await iv.answer("medications[0].name", "Aspirin")).errors).toEqual([]);
-    expect(iv.data).toEqual({ medications: [{ name: "Aspirin" }] });
-  });
-
-  test("A nested matrix's summary step shows the rows a batch write added", async () => {
-    const iv = await createInterview({
-      elements: [{
-        type: "paneldynamic", name: "orders", panelCount: 1, templateElements: [
-          { type: "matrixdynamic", name: "items", rowCount: 0, columns: [{ name: "sku", cellType: "text" }] },
-        ],
-      }],
-    });
-    const res = await iv.answerAll({ orders: [{ items: [{ sku: "A-1" }, { sku: "A-2" }] }] });
-    expect(res.errors).toEqual([]);
-    // Both rows are answered, so the single-mode rule stands on the inner list's own summary step,
-    // which lists what the batch added.
-    const current = iv.current();
-    expect(current.name).toBe("orders[0].items");
-    expect(current.summary.entries.map(entry => entry.index)).toEqual([0, 1]);
   });
 
   test("The document of a nested input: quoted address, entry, and the summary shape", async () => {
@@ -849,6 +844,194 @@ describe("interview nested inputs (issue #11818)", () => {
   });
 });
 
+const NOTES = {
+  type: "paneldynamic", name: "notes", title: "Notes", panelCount: 0,
+  templateElements: [{ type: "text", name: "text", title: "Note" }],
+};
+
+// A model a UI renders too: the interview must not touch what the respondent sees. The rows hold no
+// data on purpose: stored values create the panels before the hand-over.
+function createUnderRowSingle(rowCount: number, detail: any = { type: "text", name: "note" }) {
+  const survey = new SurveyModel({
+    elements: [
+      { type: "matrixdynamic", name: "items", rowCount: rowCount, cellType: "text", columns: [{ name: "sku" }],
+        detailPanelMode: "underRowSingle", detailElements: [detail] },
+    ],
+  });
+  const events: Array<string> = [];
+  survey.onMatrixDetailPanelVisibleChanged.add((_, options) => {
+    events.push(options.rowIndex + ":" + options.visible);
+  });
+  return { survey, events, matrix: <any>survey.getQuestionByName("items") };
+}
+
+describe("interview detail panels and the depth ceiling (issue #11818)", () => {
+  test("Detail panels: every visible row the host allows gets one at hand-over", async () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrixdynamic", name: "items", rowCount: 2, cellType: "text", columns: [{ name: "sku" }],
+          detailPanelMode: "underRow",
+          detailElements: [{ type: "text", name: "note", title: "Note" }, NOTES] },
+      ],
+    });
+    const matrix: any = survey.getQuestionByName("items");
+    // The host excludes the second row: it gets no panel from the interview either.
+    matrix.onHasDetailPanelCallback = (row: any) => row.rowIndex !== 2;
+    await createInterview(survey);
+    // No detailPanelShowOnAdding, no UI and no validation: the interview created the panel of the
+    // first row in createInterview.
+    expect(matrix.visibleRows.map(row => !!row.detailPanel)).toEqual([true, false]);
+    expect(matrix.visibleRows.map(row => row.isDetailPanelShowing)).toEqual([false, false]);
+  });
+
+  test("Detail panels in single mode: a detail question is an item from the first current() on", async () => {
+    const iv = await createInterview({
+      elements: [
+        { type: "matrixdynamic", name: "items", rowCount: 1, cellType: "text", columns: [{ name: "sku" }],
+          detailPanelMode: "underRow",
+          detailElements: [{ type: "text", name: "note", title: "Note" }, NOTES] },
+      ],
+    });
+    expect(iv.current().name).toBe("items[0].sku");
+    const sku = await iv.answer("A-1");
+    expect(sku.current.name).toBe("items[0].note");
+    const note = await iv.answer("fragile");
+    // The nested dynamic panel of the detail panel has its summary step at its own address.
+    expect(note.current.name).toBe("items[0].notes");
+    expect(note.current.summary.canAdd).toBe(true);
+  });
+
+  test("Choices a created detail panel loads are drained by the call that created it", async () => {
+    const createSurvey = (): SurveyModel => {
+      const survey = new SurveyModel();
+      survey.webProvider = {
+        sendRequest: (request: ISurveyWebRequest, onResponse: (response: ISurveyWebResponse) => void): void => {
+          setTimeout(() => onResponse({ status: 200, response: ["Berlin", "Paris"] }), 10);
+        },
+      };
+      survey.fromJSON({
+        elements: [
+          { type: "text", name: "mode" },
+          { type: "matrixdropdown", name: "matrix", rows: ["r1", "r2"], cellType: "text",
+            rowsVisibleIf: "{item} = 'r1' or {mode} = 'all'", columns: [{ name: "col" }],
+            detailPanelMode: "underRow",
+            detailElements: [{ type: "dropdown", name: "city", choicesByUrl: { url: "https://example.com/cities" } }] },
+        ],
+      });
+      return survey;
+    };
+    const cityOf = (survey: SurveyModel): any =>
+      (<any>survey.getQuestionByName("matrix")).visibleRows[1].detailPanel.getQuestionByName("city");
+    const survey = createSurvey();
+    const iv = await createInterview(survey);
+    // The write that revealed the row.
+    await iv.answer("mode", "all");
+    expect(survey.getRunningAsyncOperations()).toEqual([]);
+    expect(cityOf(survey).visibleChoices.map(choice => choice.value)).toEqual(["Berlin", "Paris"]);
+
+    // timeout 0: the same call does not wait, and says what the model holds at that instant.
+    const eager = createSurvey();
+    const fast = await createInterview(eager, { timeout: 0 });
+    await fast.answer("mode", "all");
+    expect(cityOf(eager).visibleChoices).toEqual([]);
+  });
+
+  test("Hand-over creates detail panels without expanding a row, Issue#11818", async () => {
+    const { survey, events, matrix } = createUnderRowSingle(2);
+    await createInterview(survey);
+    expect(events).toEqual([]);
+    expect(matrix.visibleRows.map(row => !!row.detailPanel)).toEqual([true, true]);
+    expect(matrix.visibleRows.map(row => row.isDetailPanelShowing)).toEqual([false, false]);
+  });
+
+  test("A row the summary step adds gets its detail panel without being expanded, Issue#11818", async () => {
+    const { survey, events, matrix } = createUnderRowSingle(0);
+    const iv = await createInterview(survey);
+    const added = await iv.answer({ action: "add" });
+    expect(added.errors).toEqual([]);
+    expect(added.current.name).toBe("items[0].sku");
+    const sku = await iv.answer("A");
+    expect(sku.current.name).toBe("items[0].note");
+    expect(events).toEqual([]);
+    expect(!!matrix.visibleRows[0].detailPanel).toBe(true);
+    expect(matrix.visibleRows[0].isDetailPanelShowing).toBe(false);
+  });
+
+  test("The model still opens a row whose detail panel fails a validation, Issue#11818", async () => {
+    const detail = { type: "text", name: "note", validators: [{ type: "regex", regex: "^ok$" }] };
+    const { survey, events, matrix } = createUnderRowSingle(1, detail);
+    const iv = await createInterview(survey);
+    expect(events).toEqual([]);
+    // The interview validates the input it writes, not the row, so the row stays closed.
+    const res = await iv.answer("items[0].note", "bad");
+    expect(res.errors).toHaveLength(1);
+    expect(events).toEqual([]);
+    // complete() runs the model's own validation, which opens the row to show the error.
+    const done = await iv.complete();
+    expect(done.completed).toBe(false);
+    expect(events).toEqual(["0:true"]);
+    expect(matrix.visibleRows[0].isDetailPanelShowing).toBe(true);
+  });
+
+  test("The depth ceiling: the grammar, the inventory, the document and the panels agree", async () => {
+    // 22 dynamic containers deep, each with one entry and a "leaf" beside the next container: p<k>
+    // sits at depth k, and the leaf inside it at depth k + 1. Dynamic matrices whose detail panel holds
+    // the next one rather than dynamic panels: the model itself builds a chain of 22 nested dynamic
+    // panels in time that grows several-fold per level (a single SurveyModel takes seconds at 10), while
+    // the matrix chain builds in milliseconds - and its entries are addressed by the same grammar,
+    // "p0[0].p1[0].leaf".
+    const deepJson = (): any => {
+      let template: Array<any> = [{ type: "text", name: "leaf" }];
+      for (let level = 21; level >= 0; level--) {
+        const container = { type: "matrixdynamic", name: "p" + level, rowCount: 1,
+          columns: [{ name: "c", cellType: "text" }], detailPanelMode: "underRow", detailElements: template };
+        template = [{ type: "text", name: "leaf" }, container];
+      }
+      return { elements: [template[1]] };
+    };
+    const iv = await createInterview(deepJson());
+    const pathTo = (depth: number): string => {
+      const segments: Array<string> = [];
+      for (let level = 0; level < depth; level++) segments.push("p" + level + "[0]");
+      return segments.join(".");
+    };
+
+    // The leaf at depth 20 exists: 21 segments, an item.
+    const leaf20 = pathTo(MAX_NESTING_DEPTH) + ".leaf";
+    expect(leaf20.split(".").length).toBe(MAX_NESTING_DEPTH + 1);
+    expect((await iv.answer(leaf20, "deep")).errors).toEqual([]);
+    // The leaf at depth 21 does not: no address, no item, and its text is not an address.
+    // The interview created no panel at the ceiling; the test opens the one the leaf lives in.
+    const deepLeaf = findDeepLeaf(iv.survey, 21);
+    expect(getAddress(deepLeaf)).toBeUndefined();
+    const bad = await iv.answer(pathTo(21) + ".leaf", "x");
+    expect(bad.errors[0].code).toBe(InterviewErrorCodes.badAddress);
+    expect(iv.describe()).not.toContain("p21");
+    // A value below the ceiling, written past the interview, is in no progress, no answered map and
+    // no change report: those are taken over the inputs above the ceiling only.
+    deepLeaf.value = "below";
+    const document = iv.describe();
+    expect(document).toContain(lines("progress:", "  answered: 1"));
+    expect(document).not.toContain("below");
+    expect(document).not.toContain("p21");
+    const changed = await iv.answer(leaf20, "deeper");
+    expect(changed.becameVisible).toEqual([]);
+
+    // The materialization pass stops at the same depth: panels down to depth 20 and none below.
+    const matrices = new SurveyModel(deepJson());
+    ensureDetailPanels(matrices);
+    let matrix: any = matrices.getQuestionByName("p0");
+    let created = 0;
+    for (let level = 0; level <= 21 && !!matrix; level++) {
+      const row = matrix.visibleRows[0];
+      if (!row.detailPanel) break;
+      created++;
+      matrix = row.detailPanel.getQuestionByName("p" + (level + 1));
+    }
+    expect(created).toBe(MAX_NESTING_DEPTH);
+  });
+});
+
 // Five entries and a pageSize of two, the required "dose" of every entry empty. "intro" comes first
 // when introFirst is set, and is then the current question.
 function pagedSurvey(type: string, introFirst: boolean): SurveyModel {
@@ -860,4 +1043,103 @@ function pagedSurvey(type: string, introFirst: boolean): SurveyModel {
   const survey = new SurveyModel({ elements: introFirst ? [intro, container] : [container, intro] });
   survey.data = { meds: [1, 2, 3, 4, 5].map(i => ({ name: "n" + i })) };
   return survey;
+}
+
+class MyPanels extends QuestionPanelDynamicModel {
+  public getType(): string { return "mypanels"; }
+}
+
+class MyRows extends QuestionMatrixDynamicModel {
+  public getType(): string { return "myrows"; }
+}
+
+function registerType(name: string, parent: string, creator: (name: string) => any): void {
+  Serializer.addClass(name, [], () => creator(""), parent);
+  ElementFactory.Instance.registerElement(name, creator);
+  customTypes.push(name);
+}
+
+function registerMyPanels(): void {
+  registerType("mypanels", "paneldynamic", (name: string) => new MyPanels(name));
+}
+
+function registerMyRows(): void {
+  registerType("myrows", "matrixdynamic", (name: string) => new MyRows(name));
+}
+
+function myPanelsJson(name: string, count: number): any {
+  return { type: "mypanels", name: name, panelCount: count, templateElements: [{ type: "text", name: "a" }] };
+}
+
+function myRowsJson(name: string, count: number): any {
+  return { type: "myrows", name: name, rowCount: count, columns: [{ name: "a", cellType: "text" }] };
+}
+
+// The type name is the only difference from the built-in containers: the interview knows a dynamic
+// container by what it can do.
+describe.each([
+  ["a dynamic panel subclass", registerMyPanels, myPanelsJson],
+  ["a dynamic matrix subclass", registerMyRows, myRowsJson],
+])("%s under its own type name, Issue#11818", (_title: string, register: () => void,
+  containerJson: (name: string, count: number) => any) => {
+  test("zero entries: the summary step is reached, and add, answer and remove work", async () => {
+    register();
+    const iv = await createInterview({ elements: [containerJson("c", 0)] });
+    expect((<any>iv.current()).name).toBe("c");
+    expect((<any>iv.current()).summary).toBeDefined();
+    expect((await iv.answer({ action: "add" })).errors).toEqual([]);
+    expect((<any>iv.current()).name).toBe("c[0].a");
+    await iv.answer("x");
+    expect((<any>iv.current()).name).toBe("c");
+    expect((<any>iv.current()).summary.entries.length).toBe(1);
+    expect((await iv.answer({ action: "remove", index: 0 })).errors).toEqual([]);
+    expect((<any>iv.current()).summary.entries).toBeUndefined();
+  });
+
+  test("entries present: answering them reaches the summary step, and done ends it", async () => {
+    register();
+    const iv = await createInterview({ elements: [containerJson("c", 2)] });
+    await iv.answer("1");
+    await iv.answer("2");
+    expect((<any>iv.current()).name).toBe("c");
+    expect((<any>iv.current()).summary.entries.length).toBe(2);
+    await iv.answer({ action: "done" });
+    expect(iv.current()).toBeNull();
+  });
+
+  test("inside a template: the nested container has a summary step", async () => {
+    register();
+    const iv = await createInterview({ elements: [{
+      type: "paneldynamic", name: "o", panelCount: 1, templateElements: [containerJson("m", 0)],
+    }] });
+    expect((<any>iv.current()).name).toBe("o[0].m");
+    expect((<any>iv.current()).summary).toBeDefined();
+    await iv.answer({ action: "add" });
+    expect((<any>iv.current()).name).toBe("o[0].m[0].a");
+  });
+});
+
+test("a summary remove counts over the visible rows: rowsVisibleIf hides a row in front of it, Issue#11818", async () => {
+  const iv = await createInterview({ elements: [{
+    type: "matrixdynamic", name: "rows", rowCount: 0, rowsVisibleIf: "{row.a} != 'hide'",
+    columns: [{ name: "a", cellType: "text" }],
+    defaultValue: [{ a: "hide" }, { a: "two" }, { a: "three" }],
+  }] });
+  expect((await iv.answer("rows", { action: "remove", index: 0 })).errors).toEqual([]);
+  expect(iv.survey.data.rows).toEqual([{ a: "hide" }, { a: "three" }]);
+});
+
+// The leaf in the detail panel of the only row of p<depth - 1>, walked down through the live rows. A
+// panel nothing created yet - the one at the ceiling - is opened on the way.
+function findDeepLeaf(survey: SurveyModel, depth: number): any {
+  const panelOf = (matrix: any): any => {
+    const row = matrix.visibleRows[0];
+    if (!row.detailPanel) row.showDetailPanel();
+    return row.detailPanel;
+  };
+  let container: any = survey.getQuestionByName("p0");
+  for (let level = 1; level < depth; level++) {
+    container = panelOf(container).getQuestionByName("p" + level);
+  }
+  return panelOf(container).getQuestionByName("leaf");
 }

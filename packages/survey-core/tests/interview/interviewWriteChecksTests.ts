@@ -40,7 +40,7 @@ const cases: Array<{ name: string, value: any, code: string, good: any }> = [
 ];
 
 describe("interview checks on write (issue #11818)", () => {
-  test.each(cases)("Single mode refuses $value for $name with $code", async (item) => {
+  test.each(cases)("answer() refuses $value for $name with $code", async (item) => {
     const iv = await createInterview(json);
     const res = await iv.answer(item.name, item.value);
     expect(res.errors.length).toBe(1);
@@ -48,18 +48,6 @@ describe("interview checks on write (issue #11818)", () => {
     expect(res.errors[0].name).toBe(item.name);
     expect(iv.data, "nothing is written").toEqual({});
     const good = await iv.answer(item.name, item.good);
-    expect(good.errors).toEqual([]);
-    expect(iv.data).toEqual({ [item.name]: item.good });
-  });
-
-  test.each(cases)("Batch mode refuses $value for $name with $code", async (item) => {
-    const iv = await createInterview(json);
-    const res = await iv.answerAll({ [item.name]: item.value });
-    expect(res.errors.length).toBe(1);
-    expect(res.errors[0].code).toBe(item.code);
-    expect(res.errors[0].name).toBe(item.name);
-    expect(iv.data, "nothing is written").toEqual({});
-    const good = await iv.answerAll({ [item.name]: item.good });
     expect(good.errors).toEqual([]);
     expect(iv.data).toEqual({ [item.name]: item.good });
   });
@@ -78,11 +66,14 @@ describe("interview checks on write (issue #11818)", () => {
         ] },
       ],
     });
-    const res = await iv.answerAll({
-      mt: { zip: "1234a", born: "yesterday", nick: "abc" },
-      grid: { r1: { c1: "noon", c2: ["x", "y"] } },
-    });
-    expect(res.errors.map(error => error.name + ":" + error.code)).toEqual([
+    const values: { [address: string]: any } = {
+      "mt.zip": "1234a", "mt.born": "yesterday", "mt.nick": "abc", "grid.r1.c1": "noon", "grid.r1.c2": ["x", "y"],
+    };
+    let errors = [];
+    for (const address of Object.keys(values)) {
+      errors = errors.concat((await iv.answer(address, values[address])).errors);
+    }
+    expect(errors.map(error => error.name + ":" + error.code)).toEqual([
       "mt.zip:" + InterviewErrorCodes.badFormat,
       "mt.born:" + InterviewErrorCodes.badFormat,
       "mt.nick:" + InterviewErrorCodes.tooLong,
@@ -103,7 +94,7 @@ describe("interview checks on write (issue #11818)", () => {
 
   test("A well-formed date out of bounds is the model's error, not a format error", async () => {
     const iv = await createInterview(json);
-    const res = await iv.answerAll({ d: "2019-01-01" });
+    const res = await iv.answer("d", "2019-01-01");
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].name).toBe("d");
     expect(res.errors[0].code, "the model's own validation error carries no code").toBeUndefined();
@@ -114,7 +105,7 @@ describe("interview checks on write (issue #11818)", () => {
     const iv = await createInterview({
       elements: [{ type: "text", name: "q", validators: [{ type: "text", maxLength: 3 }] }],
     });
-    const res = await iv.answerAll({ q: "abcdef" });
+    const res = await iv.answer("q", "abcdef");
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].code).toBeUndefined();
     expect(res.errors[0].message).toContain("3");
@@ -123,14 +114,17 @@ describe("interview checks on write (issue #11818)", () => {
 
   test("A choice that is not a choice is notAChoice before it is counted", async () => {
     const iv = await createInterview(json);
-    const res = await iv.answerAll({ pick: ["a", "zzz"] });
+    const res = await iv.answer("pick", ["a", "zzz"]);
     expect(res.errors.map(error => error.code)).toEqual([InterviewErrorCodes.notAChoice]);
   });
 
   test("The messages say what the input accepts", async () => {
     const iv: IInterview = await createInterview(json);
-    const res = await iv.answerAll({ d: "tomorrow", short: "abcdef", code: "abc", pick: ["a", "b"] });
-    const messages = res.errors.map(error => error.message);
+    const values: { [name: string]: any } = { d: "tomorrow", short: "abcdef", code: "abc", pick: ["a", "b"] };
+    const messages: Array<string> = [];
+    for (const name of Object.keys(values)) {
+      (await iv.answer(name, values[name])).errors.forEach(error => messages.push(error.message));
+    }
     expect(messages[0]).toContain("YYYY-MM-DD");
     expect(messages[1]).toContain("3");
     expect(messages[2]).toContain("999");
@@ -148,27 +142,6 @@ describe("interview: questions disabled by an ancestor (issue #11818)", () => {
     ],
   };
 
-  test("Batch mode lists a question of a disabled panel as disabled, and enabling the panel is not becameVisible", async () => {
-    const iv = await createInterview(panelJson);
-    const document = iv.getBatchDocument();
-    const inner = document.items.filter(item => item.name === "inner")[0];
-    expect(inner.disabled).toBe(true);
-    expect(document.items.some(item => item.name === "never"), "a read-only panel keeps it read-only for good").toBe(false);
-    const refused = await iv.answerAll({ inner: "x" });
-    expect(refused.errors.map(error => error.code)).toEqual([InterviewErrorCodes.notAskable]);
-    expect(refused.errors[0].message).toContain("enableIf");
-    const opened = await iv.answerAll({ q1: "open" });
-    // It was listed before - as disabled - so it did not become visible: it became answerable, the
-    // way a question with its own enableIf does.
-    expect(opened.becameVisible).toEqual([]);
-    const after = iv.getBatchDocument().items.filter(item => item.name === "inner")[0];
-    expect(after.disabled).toBeUndefined();
-    expect(iv.getBatchDocument().items.some(item => item.name === "never")).toBe(false);
-    const res = await iv.answerAll({ inner: "x", never: "y" });
-    expect(res.errors.map(error => error.name + ":" + error.code)).toEqual(["never:" + InterviewErrorCodes.unknownQuestion]);
-    expect(iv.data).toEqual({ q1: "open", inner: "x" });
-  });
-
   test("Single mode refuses a question of a disabled panel as disabled and skips it", async () => {
     const iv = await createInterview(panelJson);
     expect(iv.current().name).toBe("q1");
@@ -184,7 +157,7 @@ describe("interview: questions disabled by an ancestor (issue #11818)", () => {
     expect(iv.data).toEqual({ q1: "open", inner: "x" });
   });
 
-  test("A question of a dynamic panel with enableIf is listed disabled in its entry", async () => {
+  test("A question of a dynamic panel with enableIf is refused as disabled in its entry", async () => {
     const iv = await createInterview({
       elements: [
         { type: "text", name: "q1" },
@@ -192,9 +165,9 @@ describe("interview: questions disabled by an ancestor (issue #11818)", () => {
           templateElements: [{ type: "text", name: "inner" }] },
       ],
     });
-    const dp = iv.getBatchDocument().items.filter(item => item.name === "dp")[0];
-    expect(dp.disabled).toBe(true);
-    expect(dp.entries[0].fields.map(field => field.name + ":" + field.disabled)).toEqual(["inner:true"]);
+    const refused = await iv.answer("dp[0].inner", "x");
+    expect(refused.errors.map(error => error.code)).toEqual([InterviewErrorCodes.notAskable]);
+    expect(refused.errors[0].message).toContain("enableIf");
   });
 });
 
@@ -214,11 +187,10 @@ describe("interview: choices that are missing (issue #11818)", () => {
 
   test("A failed choicesByUrl request is unknown, names the error, and the value is not checked", async () => {
     const iv = await createInterview(createFailingSurvey());
-    const item = iv.getBatchDocument().items[0];
+    const item = iv.current();
     expect(item.choicesUnknown).toBe(true);
     expect(item.choicesError).toContain("Server Error");
-    expect(iv.getAnswerSchema().properties.city.enum).toBeUndefined();
-    const res = await iv.answerAll({ city: "zzz" });
+    const res = await iv.answer("city", "zzz");
     expect(res.errors.filter(error => !!error.code)).toEqual([]);
     // The model keeps a value it cannot judge, and so does the interview.
     expect(iv.data).toEqual({ city: "zzz" });
@@ -232,20 +204,6 @@ describe("interview: choices that are missing (issue #11818)", () => {
       { type: "dropdown", name: "dst", choicesFromQuestion: "src", choicesFromQuestionMode: "selected" },
     ],
   };
-
-  test("Batch mode refuses a value for choices that are empty now, instead of writing and clearing it", async () => {
-    const iv = await createInterview(emptyJson);
-    const dst = iv.getBatchDocument().items.filter(item => item.name === "dst")[0];
-    expect(dst.choices).toEqual([]);
-    expect(iv.getAnswerSchema().properties.dst.enum, "no enum: [] for a strict validator to choke on").toBeUndefined();
-    const res = await iv.answerAll({ dst: "a" });
-    expect(res.errors.map(error => error.code)).toEqual([InterviewErrorCodes.notAChoice]);
-    expect(res.errors[0].message).toContain("Available choices: none.");
-    expect(iv.data).toEqual({});
-    const fixed = await iv.answerAll({ src: ["a"], dst: "a" });
-    expect(fixed.errors).toEqual([]);
-    expect(iv.data).toEqual({ src: ["a"], dst: "a" });
-  });
 
   test("Single mode refuses a value for choices that are empty now", async () => {
     const iv = await createInterview(emptyJson);

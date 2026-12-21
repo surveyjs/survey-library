@@ -6,8 +6,6 @@ export type {
   IInterview,
   IInterviewOptions,
   IInterviewItem,
-  IInterviewRow,
-  IInterviewEntry,
   IInterviewSummary,
   IInterviewAction,
   IInterviewError,
@@ -15,8 +13,6 @@ export type {
   IInterviewResult,
   IInterviewCompleteResult,
   IInterviewDocument,
-  IInterviewToolOptions,
-  IInterviewToolDefinition,
 } from "../src/interview/interview-types";
 
 // The question description layer: one plain record per question, which every interview item

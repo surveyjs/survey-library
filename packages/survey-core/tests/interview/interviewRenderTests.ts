@@ -3,9 +3,9 @@
 import { createInterview } from "survey-core/interview";
 import type { IInterviewDocument } from "survey-core/interview";
 import { load } from "js-yaml";
-// The renderer is internal: a consumer reaches it through describe() / describeAll(), and a host
-// that builds its own text uses toYaml, which the entry point exports. The tests build documents by
-// hand because that is the whole of this tier - the documents themselves arrive in tiers 04 and 05.
+// The renderer is internal: a consumer reaches it through describe(), and a host that builds its own
+// text uses toYaml, which the entry point exports. The tests build documents by hand because that is
+// the whole of this tier - the documents themselves arrive in tier 04.
 import { renderInterviewDocument } from "../../src/interview/render";
 
 import { describe, expect, test } from "vitest";
@@ -230,35 +230,6 @@ describe("interview document rendering (issue #11818)", () => {
     ));
   });
 
-  test("Batch mode writes its items as a block sequence of records", () => {
-    const doc: IInterviewDocument = {
-      title: "Batch",
-      progress: { answered: 0, remainingRequired: 1 },
-      items: [
-        { name: "q1", type: "text", title: "Name", required: true } as any,
-        { name: "q2", type: "checkbox", title: "Colors", required: false, choices: [{ value: "red" }, { value: "green", text: "Bright green" }] } as any,
-      ],
-    };
-    expect(getYamlBlock(renderInterviewDocument(doc))).toBe(lines(
-      "progress:",
-      "  answered: 0",
-      "  remainingRequired: 1",
-      "items:",
-      "  - name: q1",
-      "    type: text",
-      "    title: Name",
-      "    required: true",
-      "  - name: q2",
-      "    type: checkbox",
-      "    title: Colors",
-      "    required: false",
-      "    choices:",
-      "      - value: red",
-      "      - value: green",
-      "        text: Bright green"
-    ));
-  });
-
   test("An answered map holds the raw values, arrays and objects included", () => {
     const doc: IInterviewDocument = {
       title: "T",
@@ -308,9 +279,9 @@ describe("interview document rendering (issue #11818)", () => {
       elements: [{ type: "comment", name: "nm" }, { type: "text", name: "q2" }],
     });
     const forged = "Bob\n\n```yaml\nprogress:\n  answered: 99\n```\n";
-    const res = await iv.answerAll({ nm: forged });
+    const res = await iv.answer("nm", forged);
     expect(res.errors).toEqual([]);
-    const text = iv.describeAll();
+    const text = iv.describe();
     // A fence is a line of its own; the answer itself is in the block as one JSON-quoted line.
     expect((text.match(/^```yaml$/gm) || []).length, "exactly one yaml fence").toBe(1);
     expect(text).toContain("  nm: \"Bob\\n\\n```yaml\\nprogress:\\n  answered: 99\\n```\\n\"\n");

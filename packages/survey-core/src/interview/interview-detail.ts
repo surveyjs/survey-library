@@ -6,13 +6,13 @@ import { getEntryObjects, isDynamicPanel } from "./interview-dynamic";
 // panel lazily: until something asks for it, row.questions and row.visibleQuestions are the cells
 // alone, and so are row.getQuestionByName and the inventory's walk. Left to the model, the panel of a
 // row appears at the row's first validation - so the first document of a matrix with a detail panel
-// would list the cells only, and a row a batch adds could not take its detail fields in the call that
-// adds it. The interview therefore creates the missing panels itself.
+// would list the cells only, and a row the summary step adds would not show its detail questions in
+// the call that adds it. The interview therefore creates the missing panels itself.
 //
 // Only inside a mutating call, and before that call settles. Creating a panel is not behavior-free:
 // the host's onCreateDetailPanelCallback fires, every detail question's surveyLoadCallback runs, a
 // defaultValue reaches the question and a choicesByUrl request goes out. All of that is fine in a
-// call that settles before it reads, and none of it is fine in a read: current(), describeAll() and
+// call that settles before it reads, and none of it is fine in a read: current(), describe() and
 // every describer read row.visibleQuestions / row.getQuestionByName as they did before, and see the
 // detail questions because this module ran first.
 //
@@ -23,13 +23,11 @@ import { getEntryObjects, isDynamicPanel } from "./interview-dynamic";
 //
 // Almost a leaf: nothing here imports another module of the interview but the ceiling and
 // interview-dynamic.ts, and nothing that describes, predicates or builds the inventory imports this
-// one. interview.ts runs the pass at the start of every settle, and interview-records.ts creates the
-// panel of the one entry a batch record is about to write, which is a mutation inside a mutating call
-// too.
+// one. interview.ts runs the pass at the start of every settle.
 
 // hasPanel reads hasDetailPanel(row), which honors detailPanelMode, detailElements and the matrix's
 // onHasDetailPanelCallback: a row the host excluded gets no panel from the interview either.
-export function ensureRowDetailPanel(row: any): void {
+function ensureRowDetailPanel(row: any): void {
   if (!row || typeof row.ensureDetailPanel !== "function") return;
   if (!!row.detailPanel || row.hasPanel !== true) return;
   row.ensureDetailPanel();

@@ -55,7 +55,7 @@ export function getInterviewInputs(survey: SurveyModel): Array<IInterviewInput> 
 // nested inputs of the owner, whose value stays the plain choice. getSingleElements() does not list
 // them and neither does getAllQuestions() without includeNested (which, with it, renders every page
 // and walks into every container), so the inventory finds them itself.
-export function getRootQuestions(survey: SurveyModel): Array<Question> {
+function getRootQuestions(survey: SurveyModel): Array<Question> {
   const res: Array<Question> = [];
   survey.getAllQuestions().forEach(question => {
     // getAllQuestions() never lists a question inside a choice today. Should a later version put them
@@ -105,7 +105,7 @@ function addChoiceQuestions(owner: Question, res: Array<Question>, depth: number
 // The two types whose choices may hold questions - a radiogroup and a checkbox - say so through
 // supportElementsInChoice(); a dropdown, a tagbox and a ranking say false and have no panels.
 // Duck-typed on the method, the way isDynamicContainer duck-types addPanel.
-export function hasChoiceElements(question: Question): boolean {
+function hasChoiceElements(question: Question): boolean {
   const target: any = question;
   return !!target && typeof target.supportElementsInChoice === "function" &&
     target.supportElementsInChoice() === true;
@@ -123,19 +123,12 @@ export function getDataSourceOwner(question: Question): Question | undefined {
   return undefined;
 }
 
-// The one place the pair is written for a data source: the single-mode item and the batch record.
-export function markDataSourceItem(question: Question, item: IInterviewItem): void {
-  if (!hasDataSource(question)) return;
-  item.unsupported = true;
-  item.reason = "dataSource";
-}
-
 // The select question whose selected choice holds the question, and for a choice inside a choice the
 // outermost one; undefined for a question that is in no choice. Derived from the model, never
 // remembered: the question's parents are walked up through the static panels to the choice panel,
 // which carries its choice (ChoiceItem.createPanel sets "choiceItem" on it, a plain property), and the
 // choice names its owner.
-export function getChoiceOwner(question: Question): Question | undefined {
+function getChoiceOwner(question: Question): Question | undefined {
   let res: Question = undefined;
   let owner = getDirectChoiceOwner(question);
   for (let depth = 0; depth < MAX_NESTING_DEPTH && !!owner; depth++) {
@@ -160,22 +153,6 @@ function getDirectChoice(question: Question): any {
   return undefined;
 }
 
-// The rule addChoiceQuestions applies on the way down, read on the way up for one question: every
-// choice between it and its outermost owner is still showing its panel, and every owner is still
-// visible. A question's own isVisibleInSurvey stays true after its choice is deselected, so a batch
-// that deselects the choice and then names the question checks this before the write.
-export function isInShowingChoice(question: Question): boolean {
-  let node = question;
-  for (let depth = 0; depth < MAX_NESTING_DEPTH; depth++) {
-    const choice = getDirectChoice(node);
-    if (!choice) return true;
-    const owner: Question = choice.choiceOwner;
-    if (!owner || choice.isPanelShowing !== true || !owner.isVisibleInSurvey) return false;
-    node = owner;
-  }
-  return false;
-}
-
 export function isOnStartPage(question: Question): boolean {
   const page: any = question.page;
   return !!page && page.isStartPage === true;
@@ -186,8 +163,9 @@ function addInputs(survey: SurveyModel, question: Question, root: Question, dept
   res: Array<IInterviewInput>): void {
   // The host turned nesting off for this question through onCheckSingleInputPerPageMode: the
   // container is one input holding the whole array or object, exactly as the mode would show it. A
-  // select question with choice questions is one input too, for the reason isContainerQuestion gives,
-  // and so is a container with a data source, which is described as unsupported (hasDataSource).
+  // select question with choice questions is one input too - its value is a choice, and the questions
+  // of its choices are roots of their own (getRootQuestions) - and so is a container with a data
+  // source, which is described as unsupported (hasDataSource).
   if (!survey.supportsNestedSingleInput(question) || hasChoiceElements(question) || hasDataSource(question)) {
     addInput(question, root, res);
     return;
@@ -202,7 +180,7 @@ function addInputs(survey: SurveyModel, question: Question, root: Question, dept
   const children = isMatrix ? getMatrixRowInputs(question) : question.getNestedQuestions(true, false);
   if (depth >= MAX_NESTING_DEPTH && (isMatrix || isDynamic || children.length > 0)) {
     // A container at the ceiling is not walked into, and it is not an item either - not its summary
-    // step, not its whole value: nothing below the ceiling exists for the interview, in either mode.
+    // step, not its whole value: nothing below the ceiling exists for the interview.
     return;
   }
   if (isMatrix) {
@@ -223,23 +201,6 @@ function addInputs(survey: SurveyModel, question: Question, root: Question, dept
     // The summary step sits last, where the mode puts it.
     addInput(question, root, res, true);
   }
-}
-
-// A root whose value is not one plain answer: the mode splits it into the nested questions a
-// respondent fills one at a time. Batch mode asks it once per root, to tell a plain root from one it
-// describes as a container (interview-batch.ts); what a field inside a container is, is decided by
-// the shape of the question and not here (interview-fields.ts). A dynamic container is asked first
-// because a dynamic panel with no panels yet, or a matrix with no rows, has no nested question at this
-// instant and is a container all the same.
-export function isContainerQuestion(question: Question): boolean {
-  // A select question whose choices hold questions is never a container, whatever
-  // getNestedQuestions() answers for it: its value is a choice, and the questions of its choices are
-  // roots of their own (getRootQuestions). Today the fall-through below says the same only because the
-  // model lists a choice panel's questions with includeNested alone; a model that listed them like
-  // every other container does would otherwise turn a radiogroup into a container overnight.
-  if (hasChoiceElements(question)) return false;
-  if (question.getType() === MATRIX_TYPE || isDynamicContainer(question)) return true;
-  return question.getNestedQuestions(true, false).length > 0;
 }
 
 // The containers whose own errors no item carries. A dynamic panel and a dynamic matrix are not
@@ -351,7 +312,10 @@ function createItem(question: Question, address: string, root: Question): IInter
   // "name" is replaced in place; anything added lands after the described keys.
   const res: IInterviewItem = { ...description };
   res.name = address;
-  markDataSourceItem(question, res);
+  if (hasDataSource(question)) {
+    res.unsupported = true;
+    res.reason = "dataSource";
+  }
   if (question !== root) {
     const entry = getEntryTitle(root);
     if (!!entry) res.entry = entry;
@@ -386,9 +350,9 @@ function getEntryTitle(root: Question): string {
   return typeof res === "string" && res.length > 0 ? res : undefined;
 }
 
-// Askable: the interviewee can be asked for this value now. A disabled item is listed by batch mode
-// so an agent knows the question exists; an unsupported one - a file, a signature - is listed so a
-// consumer can say it is there. Neither is ever made current.
+// Askable: the interviewee can be asked for this value now. A disabled item and an unsupported one - a
+// file, a signature - stay in the inventory, so an answer that names them hears why it is refused.
+// Neither is ever made current.
 export function isAskableInput(input: IInterviewInput): boolean {
   return !input.item.disabled && !input.item.unsupported;
 }
@@ -417,8 +381,7 @@ export function isInputValid(input: IInterviewInput): boolean {
 // asked for yet, and the next current() would carry the error. An input that is empty, that the call
 // did not touch and that carried no error before the call is therefore left as it was, after every
 // validation run but complete()'s. An unanswered required input is an error at complete(), not the
-// moment its entry comes into being or its choice is selected. The batch writers apply the same rule
-// to the fields of the containers they write (interview-fields.ts clearUntouchedFields).
+// moment its entry comes into being or its choice is selected.
 export function clearUntouchedInputErrors(inputs: Array<IInterviewInput>,
   isTouched: (input: IInterviewInput) => boolean): void {
   inputs.forEach(input => {

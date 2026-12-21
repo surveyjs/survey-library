@@ -24,30 +24,28 @@ import { getEntryIndexOf, getEntryObjects, isDynamicContainer, isDynamicMatrix }
 //
 // The interview composes an address nowhere else: getAddress() writes them and resolveAddress()
 // reads them. getPanelAddress() writes the name a panel's errors are reported under, and
-// getEntryAddress() / getChildAddress() extend an address the caller already holds - an entry of a
-// record, a field or a key under it.
+// getEntryAddress() / getChildAddress() write the segment of an entry or of a row.
 
 // The one ceiling of the interview. The depth of a question is the number of container questions
 // above it - the parentQuestion hops from it to a root - so a root is at depth 0 and the address of a
 // question at depth d has d + 1 segments. A question at depth <= MAX_NESTING_DEPTH exists for the
 // interview and nothing deeper does: getAddress() writes no address for it, parseAddress() reads
-// none, the inventory walks no container at the ceiling (interview-items.ts), the batch describer
-// reports one there as unsupported (interview-containers.ts) and no detail panel is created below it
-// (interview-detail.ts). All of them read this constant, so the grammar, the inventory and the two
-// documents agree on what exists. Nothing a survey can express reaches it; it also stops a cycle in a
+// none, the inventory walks no container at the ceiling (interview-items.ts) and no detail panel is
+// created below it (interview-detail.ts). All of them read this constant, so the grammar, the
+// inventory and the document agree on what exists. Nothing a survey can express reaches it; it also stops a cycle in a
 // broken model from hanging the caller. Same value as the tester's MAX_TARGET_DEPTH.
 export const MAX_NESTING_DEPTH = 20;
 // A segment is written bare unless it carries one of the characters the grammar itself uses.
 const BARE_SEGMENT_REGEX = /^[^.[\]"]+$/;
 const DIGITS_REGEX = /^\d+$/;
 
-export interface IInterviewAddressSegment {
+interface IInterviewAddressSegment {
   name: string;
   // the entry of a dynamic container the next segment lives in
   index?: number;
 }
 
-export interface IInterviewAddressResolution {
+interface IInterviewAddressResolution {
   question?: Question;
   // The text is malformed, or an index is past the number of entries there are now. The second is
   // not "unknown": the address is well formed and the entry simply does not exist yet, and the way
@@ -55,28 +53,22 @@ export interface IInterviewAddressResolution {
   isBad?: boolean;
 }
 
-// Names, addresses and the keys an agent sends are arbitrary text, and "constructor", "toString" and
+// Names and addresses are arbitrary text, and "constructor", "toString" and
 // "__proto__" are text like any other. A lookup keyed by them has no prototype: a missing name reads
 // undefined rather than an Object.prototype member, and a write never lands on a shared built-in.
 export function createNameLookup<T>(): { [name: string]: T } {
   return Object.create(null);
 }
 
-// The same for an object a consumer receives - a schema's properties map: a plain object, whose key is
-// an own property even when the name is "__proto__", where an assignment would replace its prototype.
-export function setOwnValue(target: any, name: string, value: any): void {
-  Object.defineProperty(target, name, { value: value, enumerable: true, writable: true, configurable: true });
-}
-
 // The entry at a position of the container at "address": "medications" and 0 give "medications[0]".
-export function getEntryAddress(address: string, index: number): string {
+function getEntryAddress(address: string, index: number): string {
   return address + "[" + index + "]";
 }
 
 // A named child of what "address" names - a field of an entry, a row of a matrix dropdown, an item of
-// a multiple text, a key an agent sent for one of them: "medications[0]" and "dose" give
-// "medications[0].dose", and a name that carries a delimiter is quoted.
-export function getChildAddress(address: string, name: string): string {
+// a multiple text: "medications[0]" and "dose" give "medications[0].dose", and a name that carries a
+// delimiter is quoted.
+function getChildAddress(address: string, name: string): string {
   return address + "." + quoteSegment(name);
 }
 
@@ -121,23 +113,11 @@ export function getPanelAddress(panel: any, question: Question): string | undefi
   return !!question.parentQuestion ? getAddress(question.parentQuestion) : undefined;
 }
 
-// The depth the ceiling counts: the number of container questions above the question. A chain longer
-// than the ceiling answers one past it, which every caller reads as "below the ceiling".
-export function getQuestionDepth(question: Question): number {
-  let current: any = question;
-  let depth = 0;
-  while(!!current && !!getParentContainer(current) && depth <= MAX_NESTING_DEPTH) {
-    current = getParentContainer(current);
-    depth++;
-  }
-  return depth;
-}
-
 // The container a question is an input of: its parentQuestion, except for a question inside a choice
 // of a radiogroup or a checkbox. The model links that question to the select question as its
 // parentQuestion, so that the inputPerPage mode walks it as a step of its owner, but its value stays at
-// the top level of data under its own name. For the interview it is a root in both modes - addressed by
-// its bare name, a property of its own in the answer schema - and never a nested input of its owner.
+// the top level of data under its own name. For the interview it is a root - addressed by its bare
+// name - and never a nested input of its owner.
 // Every parent hop of the interview goes through here rather than reading parentQuestion.
 export function getParentContainer(question: Question): Question | undefined {
   const parent: any = !!question ? question.parentQuestion : undefined;
@@ -204,7 +184,7 @@ function quoteSegment(name: string): string {
 
 // The grammar, read back. Returns undefined for anything the format does not accept: an empty
 // segment, an unterminated quote, an index that is not a run of digits, a stray bracket.
-export function parseAddress(text: string): Array<IInterviewAddressSegment> | undefined {
+function parseAddress(text: string): Array<IInterviewAddressSegment> | undefined {
   if (typeof text !== "string" || text.length === 0) return undefined;
   const res: Array<IInterviewAddressSegment> = [];
   let pos = 0;

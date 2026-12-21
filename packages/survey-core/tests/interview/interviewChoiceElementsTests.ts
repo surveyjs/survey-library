@@ -1,10 +1,8 @@
 // @vitest-environment node
 // The questions inside a choice of a radiogroup or a checkbox, as inputs of their own. The model keeps
 // their values at the top level of data under their own names, so they are roots of the inventory:
-// an item right after their owner in single mode, a root of the document in batch mode, their name as
-// their address. Nothing here needs a DOM.
+// an item right after their owner, their name as their address. Nothing here needs a DOM.
 import { createInterview, InterviewErrorCodes } from "survey-core/interview";
-import type { IInterview, IInterviewItem } from "survey-core/interview";
 import { SurveyModel, surveyLocalization } from "survey-core";
 import type { Question } from "survey-core";
 import { getInterviewInputs } from "../../src/interview/interview-items";
@@ -51,50 +49,6 @@ const MATRIX = {
   columns: [{ name: "column1", title: "Column", cellType: "text" }],
 };
 
-function batchNames(iv: IInterview): Array<string> {
-  return iv.getBatchDocument().items.map(item => item.name);
-}
-
-function recordOf(iv: IInterview, name: string): IInterviewItem {
-  return iv.getBatchDocument().items.filter(item => item.name === name)[0];
-}
-
-// The item names a document lists, read off the text the way a scripted agent reads them.
-function itemNamesOf(document: string): Array<string> {
-  const res: Array<string> = [];
-  document.split("\n").forEach(line => {
-    const match = /^ {2}- name: (.+)$/.exec(line);
-    if (!!match) res.push(match[1]);
-  });
-  return res;
-}
-
-// The loop the README hands an integrator (README, "The loop").
-async function runAgentLoop(interview: IInterview, agent: (document: string) => any): Promise<number> {
-  let result = await interview.answerAll(agent(interview.describeAll()));
-  let previous = "";
-  let turns = 1;
-  while(result.current) {
-    if (result.describe === previous) break;
-    previous = result.describe;
-    result = await interview.answerAll(agent(result.describe));
-    turns++;
-    if (turns > 20) throw new Error("the loop did not terminate");
-  }
-  return turns;
-}
-
-// An agent that answers what it is shown, and nothing else.
-function scriptedAgent(answers: { [name: string]: any }): (document: string) => any {
-  return (document: string) => {
-    const res: any = {};
-    itemNamesOf(document).forEach(name => {
-      if (answers[name] !== undefined) res[name] = answers[name];
-    });
-    return res;
-  };
-}
-
 describe("interview nested elements in choice items (issue #11818)", () => {
   // The model's rules the tier is built on, pinned once: a later core change fails here first.
   test("The model: the panel shows on a value write, its questions have their owner as parent question and write to the top", () => {
@@ -135,7 +89,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(iv.data).toEqual({ hasPet: "Yes", petName: "Rex" });
   });
 
-  // README, "A question inside a choice, end to end": the transcript, both modes.
+  // README, "A question inside a choice, end to end": the transcript.
   const readmeJson = {
     title: "Pets",
     elements: [
@@ -176,22 +130,6 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     const done = await iv.complete();
     expect(done.completed).toBe(true);
     expect(done.data).toEqual({ hasPet: "Yes", petName: "Rex" });
-  });
-
-  test("The README transcript, batch mode", async () => {
-    const iv = await createInterview(readmeJson);
-    expect(batchNames(iv)).toEqual(["hasPet", "note"]);
-    const yes = await iv.answerAll({ hasPet: "Yes" });
-    expect(yes.becameVisible).toEqual(["petName"]);
-    expect(batchNames(iv)).toEqual(["petName", "note"]);
-    const rest = await iv.answerAll({ petName: "Rex", note: "-" });
-    expect(rest.errors).toEqual([]);
-    expect(batchNames(iv)).toEqual([]);
-    expect(rest.current).toBe(null);
-
-    const once = await createInterview(readmeJson);
-    expect((await once.answerAll({ hasPet: "Yes", petName: "Rex" })).errors).toEqual([]);
-    expect(once.data).toEqual({ hasPet: "Yes", petName: "Rex" });
   });
 
   test("Single mode: a choice without questions moves on to the next root", async () => {
@@ -280,7 +218,6 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(no.describe).toContain("  becameHidden: [petName, petAge]");
     expect(no.describe.split("petName").length).toBe(2);
     expect(iv.describe()).not.toContain("petName");
-    expect(iv.describeAll()).not.toContain("petName");
     expect(iv.getSingleDocument().answered).toEqual({ hasPet: "No" });
     expect(iv.data.petName, "the interview does not clear what the model keeps").toBe("Rex");
     const done = await iv.complete();
@@ -310,27 +247,28 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     ],
   };
 
-  test("Deselection under onHidden in batch mode, on a page no call has made current", async () => {
+  test("Deselection under onHidden by address, on a page no call has made current", async () => {
     const iv = await createInterview(twoPagesJson);
-    await iv.answerAll({ hasPet: "Yes" });
-    await iv.answerAll({ petName: "Rex" });
-    const no = await iv.answerAll({ hasPet: "No" });
+    await iv.answer("hasPet", "Yes");
+    await iv.answer("petName", "Rex");
+    const no = await iv.answer("hasPet", "No");
     expect(no.becameHidden).toEqual(["petName", "petAge"]);
+    expect(iv.current().name).toBe("first");
     expect(iv.survey.getQuestionByName("hasPet").wasRendered).toBe(false);
     expect(iv.data.petName).toBe("Rex");
-    expect(iv.describeAll()).not.toContain("petName");
+    expect(iv.describe()).not.toContain("petName");
     const done = await iv.complete();
     expect(done.completed).toBe(true);
     expect(done.data).toEqual({ hasPet: "No" });
   });
 
-  test("Deselection under onHidden in batch mode, once single mode made the owner's page current", async () => {
+  test("Deselection under onHidden, once a call made the owner's page current", async () => {
     const iv = await createInterview(twoPagesJson);
     await iv.answer("x");
     expect(iv.current().name).toBe("hasPet");
-    await iv.answerAll({ hasPet: "Yes" });
-    await iv.answerAll({ petName: "Rex" });
-    await iv.answerAll({ hasPet: "No" });
+    await iv.answer("Yes");
+    await iv.answer("Rex");
+    await iv.answer("hasPet", "No");
     expect(iv.survey.getQuestionByName("hasPet").wasRendered).toBe(true);
     expect(iv.data).toEqual({ first: "x", hasPet: "No" });
     const done = await iv.complete();
@@ -443,140 +381,28 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     });
   });
 
-  test("Batch mode: the questions of a choice are roots of the document while it is selected", async () => {
+  test("A checkbox asks the questions of every selected choice, in choice order", async () => {
     const iv = await createInterview(petJson());
-    expect(batchNames(iv)).toEqual(["hasPet", "contacts", "note"]);
-    // Nothing on the choice record says a choice holds questions.
-    expect(recordOf(iv, "hasPet").choices).toEqual([{ value: "Yes" }, { value: "No" }]);
-
-    const yes = await iv.answerAll({ hasPet: "Yes" });
-    expect(yes.errors).toEqual([]);
-    expect(yes.becameVisible).toEqual(["petName", "petAge"]);
-    let document = iv.getBatchDocument();
-    expect(document.items.map(item => item.name)).toEqual(["petName", "petAge", "contacts", "note"]);
-    expect(document.progress.remainingRequired).toBe(1);
-    expect(document.answered).toEqual({ hasPet: "Yes" });
-
-    await iv.answerAll({ petName: "Rex" });
-    document = iv.getBatchDocument();
-    expect(document.items.map(item => item.name)).toEqual(["petAge", "contacts", "note"]);
-    expect(document.answered).toEqual({ hasPet: "Yes", petName: "Rex" });
-    expect(document.progress.remainingRequired).toBe(0);
-  });
-
-  test("Batch mode: a checkbox lists the questions of every selected choice, in choice order", async () => {
-    const iv = await createInterview(petJson());
-    await iv.answerAll({ contacts: ["phone", "email"] });
-    expect(batchNames(iv)).toEqual(["hasPet", "emailAddr", "phoneNum", "note"]);
-    const one = await iv.answerAll({ contacts: ["phone"] });
+    await iv.answer("hasPet", "No");
+    const both = await iv.answer("contacts", ["phone", "email"]);
+    expect(both.errors).toEqual([]);
+    expect(both.becameVisible).toEqual(["emailAddr", "phoneNum"]);
+    expect(both.current.name).toBe("emailAddr");
+    const one = await iv.answer("contacts", ["phone"]);
     expect(one.becameHidden).toEqual(["emailAddr"]);
-    expect(batchNames(iv)).toEqual(["hasPet", "phoneNum", "note"]);
+    expect(one.current.name).toBe("phoneNum");
   });
 
-  test("Batch mode: a choice and its question are written in one call, whatever order the object carries", async () => {
-    const forward = await createInterview(petJson());
-    const one = await forward.answerAll({ hasPet: "Yes", petName: "Rex" });
-    expect(one.errors).toEqual([]);
-    expect(one.becameVisible).toEqual(["petName", "petAge"]);
-    expect(forward.data).toEqual({ hasPet: "Yes", petName: "Rex" });
-
-    const reverse = await createInterview(petJson());
-    const two = await reverse.answerAll({ petName: "Rex", hasPet: "Yes" });
-    expect(two.errors).toEqual([]);
-    expect(two.becameVisible).toEqual(["petName", "petAge"]);
-    expect(reverse.data).toEqual({ hasPet: "Yes", petName: "Rex" });
-    expect(two.describe).toBe(one.describe);
-  });
-
-  test("Batch mode: a root a visibleIf reveals is written in the same call", async () => {
-    const iv = await createInterview({
-      elements: [
-        { type: "radiogroup", name: "trip", choices: ["yes", "no"] },
-        { type: "panel", name: "details", visibleIf: "{trip} = 'yes'", elements: [
-          { type: "text", name: "from" },
-        ] },
-      ],
-    });
-    const res = await iv.answerAll({ from: "Rome", trip: "yes" });
-    expect(res.errors).toEqual([]);
-    expect(iv.data).toEqual({ trip: "yes", from: "Rome" });
-  });
-
-  test("Batch mode: a chain of reveals takes as many passes as it needs, and each key is written once", async () => {
-    const survey = new SurveyModel({
-      elements: [
-        { type: "text", name: "a" },
-        { type: "text", name: "b", visibleIf: "{a} notempty" },
-        { type: "text", name: "c", visibleIf: "{b} notempty" },
-      ],
-    });
-    const writes: Array<string> = [];
-    survey.onValueChanged.add((_, options) => writes.push(options.name));
-    const iv = await createInterview(survey);
-    const res = await iv.answerAll({ c: "z", b: "y", a: "x" });
-    expect(res.errors).toEqual([]);
-    expect(res.becameVisible).toEqual(["b", "c"]);
-    expect(iv.data).toEqual({ a: "x", b: "y", c: "z" });
-    expect(writes).toEqual(["a", "b", "c"]);
-  });
-
-  test("Batch mode: a choice question nothing reveals is notAskable; an unknown key lists what may be written after the call", async () => {
+  test("The shape of a field of the owner stays refused", async () => {
     const iv = await createInterview(petJson());
-    const alone = await iv.answerAll({ petName: "Rex" });
-    expect(alone.errors.length).toBe(1);
-    expect(alone.errors[0].code).toBe(InterviewErrorCodes.notAskable);
-    expect(alone.errors[0].name).toBe("petName");
-    expect(iv.data).toEqual({});
-
-    const no = await iv.answerAll({ hasPet: "No", petName: "Rex" });
-    expect(no.errors.length).toBe(1);
-    expect(no.errors[0].code).toBe(InterviewErrorCodes.notAskable);
-    expect(no.errors[0].name).toBe("petName");
-    expect(iv.data).toEqual({ hasPet: "No" });
-
-    // The list is the one after the writes: the question the same call revealed is in it.
-    const other = await iv.answerAll({ hasPet: "Yes", nope: "x" });
-    expect(other.errors.length).toBe(1);
-    expect(other.errors[0].name).toBe("nope");
-    expect(other.errors[0].message).toContain("\"petName\"");
-  });
-
-  test("Batch mode: the shape of a field of the owner stays refused", async () => {
-    const iv = await createInterview(petJson());
-    const res = await iv.answerAll({ hasPet: { petName: "Rex" } });
+    const res = await iv.answer("hasPet", { petName: "Rex" });
     expect(res.errors.length).toBe(1);
     expect(res.errors[0].code).toBe(InterviewErrorCodes.notAChoice);
     expect(res.errors[0].name).toBe("hasPet");
     expect(iv.data).toEqual({});
   });
 
-  test("Batch mode: deselecting the choice takes its questions out of the document", async () => {
-    const iv = await createInterview(petJson());
-    await iv.answerAll({ hasPet: "Yes", petName: "Rex" });
-    const no = await iv.answerAll({ hasPet: "No" });
-    expect(no.becameHidden).toEqual(["petName", "petAge"]);
-    expect(iv.describeAll()).not.toContain("petName");
-    expect(batchNames(iv)).toEqual(["contacts", "note"]);
-  });
-
-  test("Batch mode: a question named after the key that deselects its choice is refused", async () => {
-    const iv = await createInterview({
-      elements: [{
-        type: "radiogroup", name: "hasPet", defaultValue: "Yes",
-        choices: [{ value: "Yes", elements: [{ type: "text", name: "petName" }] }, "No"],
-      }],
-    });
-    expect(batchNames(iv)).toContain("petName");
-    // The question's own isVisibleInSurvey stays true after the deselection; its choice is the switch.
-    const res = await iv.answerAll({ hasPet: "No", petName: "Rex" });
-    expect(res.errors.map(error => ({ name: error.name, code: error.code })))
-      .toEqual([{ name: "petName", code: InterviewErrorCodes.notAskable }]);
-    expect(res.becameHidden).toContain("petName");
-    expect(iv.data).toEqual({ hasPet: "No" });
-    expect(batchNames(iv)).not.toContain("petName");
-  });
-
-  test("Batch mode: a question in a nested choice is refused when an outer or an inner choice is deselected", async () => {
+  test("A question in a nested choice is refused when an outer or an inner choice is deselected", async () => {
     const json = {
       elements: [{
         type: "radiogroup", name: "hasPet", defaultValue: "Yes",
@@ -592,83 +418,48 @@ describe("interview nested elements in choice items (issue #11818)", () => {
       }],
     };
     const outer = await createInterview(json);
+    await outer.answer("hasPet", "No");
     // Neither the value nor the comment of the now-hidden question is written.
-    const hidden = await outer.answerAll({ hasPet: "No", dogSize: "S", "dogSize-Comment": "small" });
+    const hidden = await outer.answer("dogSize", { value: "S", comment: "small" });
     expect(hidden.errors.map(error => ({ name: error.name, code: error.code })))
-      .toEqual([{ name: "dogSize", code: InterviewErrorCodes.notAskable }]);
+      .toEqual([{ name: "dogSize", code: InterviewErrorCodes.unknownQuestion }]);
     expect(outer.data.hasPet).toBe("No");
     expect(outer.data.dogSize).toBeUndefined();
     expect(outer.data["dogSize-Comment"]).toBeUndefined();
 
     const inner = await createInterview(json);
-    const res = await inner.answerAll({ petType: "Cat", dogSize: "L" });
+    const cat = await inner.answer("petType", "Cat");
+    expect(cat.becameHidden).toEqual(["dogSize"]);
+    const res = await inner.answer("dogSize", "L");
     expect(res.errors.map(error => ({ name: error.name, code: error.code })))
-      .toEqual([{ name: "dogSize", code: InterviewErrorCodes.notAskable }]);
+      .toEqual([{ name: "dogSize", code: InterviewErrorCodes.unknownQuestion }]);
     expect(inner.data).toEqual({ hasPet: "Yes", petType: "Cat" });
   });
 
-  test("The README loop terminates, one turn more than the same survey without questions in its choices", async () => {
-    const answers = {
-      hasPet: "Yes", petName: "Rex", petAge: 3, contacts: ["email"], emailAddr: "ann@example.com", note: "hi",
-    };
-    const iv = await createInterview(petJson());
-    const turns = await runAgentLoop(iv, scriptedAgent(answers));
-    expect(iv.current()).toBe(null);
-    expect(iv.data).toEqual(answers);
-    expect((await iv.complete()).completed).toBe(true);
-
-    const plain = await createInterview({
-      elements: [
-        { type: "radiogroup", name: "hasPet", choices: ["Yes", "No"] },
-        { type: "checkbox", name: "contacts", choices: ["email", "phone", "post"] },
-        NOTE,
-      ],
-    });
-    const plainTurns = await runAgentLoop(plain, scriptedAgent(answers));
-    expect(plainTurns).toBe(1);
-    expect(turns).toBe(plainTurns + 1);
-  });
-
-  test("A dynamic panel inside a choice: its entries in single mode, a root record in batch mode", async () => {
+  test("A dynamic panel inside a choice: its entries", async () => {
     const json = { elements: [hasPet([PET_NAME, PET_AGE, ORDERS]), NOTE] };
-    const single = await createInterview(json);
-    await single.answer("Yes");
-    await single.answer("Rex");
-    expect(single.current().name).toBe("petAge");
-    await single.skip();
-    expect(single.current().name).toBe("orders[0].sku");
-    const sku = await single.answer("orders[0].sku", "A");
+    const iv = await createInterview(json);
+    await iv.answer("Yes");
+    await iv.answer("Rex");
+    expect(iv.current().name).toBe("petAge");
+    await iv.skip();
+    expect(iv.current().name).toBe("orders[0].sku");
+    const sku = await iv.answer("orders[0].sku", "A");
     expect(sku.errors).toEqual([]);
-    expect(single.survey.currentSingleElement.name, "the model stands on the owner").toBe("hasPet");
-    expect(single.current().name, "and the interview on the container's next input").toBe("orders");
-    await single.answer({ action: "done" });
-    expect(single.current().name).toBe("note");
-    expect(single.data).toEqual({ hasPet: "Yes", petName: "Rex", orders: [{ sku: "A" }] });
-
-    const batch = await createInterview({ elements: [hasPet([{ ...ORDERS, panelCount: 0 }]), NOTE] });
-    await batch.answerAll({ hasPet: "Yes" });
-    const record = recordOf(batch, "orders");
-    expect(record.template.map(field => field.name)).toEqual(["sku"]);
-    expect(record.canAdd).toBe(true);
-    const res = await batch.answerAll({ orders: [{ sku: "A" }] });
-    expect(res.errors).toEqual([]);
-    expect(batch.data).toEqual({ hasPet: "Yes", orders: [{ sku: "A" }] });
+    expect(iv.survey.currentSingleElement.name, "the model stands on the owner").toBe("hasPet");
+    expect(iv.current().name, "and the interview on the container's next input").toBe("orders");
+    await iv.answer({ action: "done" });
+    expect(iv.current().name).toBe("note");
+    expect(iv.data).toEqual({ hasPet: "Yes", petName: "Rex", orders: [{ sku: "A" }] });
   });
 
-  test("A matrix dropdown inside a choice: rows at the root, its cells as items", async () => {
+  test("A matrix dropdown inside a choice: its cells as items", async () => {
     const json = { elements: [hasPet([MATRIX])] };
-    const single = await createInterview(json);
-    await single.answer("Yes");
-    expect(single.current().name).toBe("matrix.row1.column1");
-    await single.answer("v");
-    expect(single.data).toEqual({ hasPet: "Yes", matrix: { row1: { column1: "v" } } });
-
-    const batch = await createInterview(json);
-    await batch.answerAll({ hasPet: "Yes" });
-    expect(recordOf(batch, "matrix").rows.map(row => row.name)).toEqual(["row1"]);
-    const res = await batch.answerAll({ matrix: { row1: { column1: "w" } } });
-    expect(res.errors).toEqual([]);
-    expect(batch.data).toEqual({ hasPet: "Yes", matrix: { row1: { column1: "w" } } });
+    const iv = await createInterview(json);
+    await iv.answer("Yes");
+    expect(iv.current().name).toBe("matrix.row1.column1");
+    await iv.answer("v");
+    expect(iv.data).toEqual({ hasPet: "Yes", matrix: { row1: { column1: "v" } } });
   });
 
   test("A radiogroup inside a choice: two levels of choices, bare names, the outermost owner current", async () => {
@@ -686,9 +477,9 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     await iv.answer("Husky");
     expect(iv.current().name).toBe("petAge");
     expect(iv.data).toEqual({ hasPet: "Yes", kind: "dog", breed: "Husky" });
-    expect(batchNames(iv)).toEqual(["petAge", "note"]);
-    const cat = await iv.answerAll({ kind: "cat" });
+    const cat = await iv.answer("kind", "cat");
     expect(cat.becameHidden).toEqual(["breed"]);
+    expect(cat.current.name).toBe("petAge");
   });
 
   test("A detail panel of a matrix inside a choice is created by the call that selects the choice", async () => {
@@ -705,7 +496,6 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     const iv = await createInterview(survey);
     iv.current();
     iv.describe();
-    iv.describeAll();
     expect(created, "no read creates a panel, and nothing before the choice is selected").toBe(0);
     await iv.answer("Yes");
     expect(created).toBe(1);
@@ -713,17 +503,6 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(iv.current().name).toBe("items[0].sku");
     await iv.answer("A");
     expect(iv.current().name).toBe("items[0].note");
-  });
-
-  test("A radiogroup with choice questions is a plain root in batch mode, never a container", async () => {
-    const iv = await createInterview(petJson());
-    const record = recordOf(iv, "hasPet");
-    expect(record.fields).toBeUndefined();
-    expect(record.choices.length).toBe(2);
-    expect(iv.getBatchDocument().items[0].valueType).not.toBe("object");
-    const res = await iv.answerAll({ hasPet: "Yes" });
-    expect(res.errors).toEqual([]);
-    expect(iv.data).toEqual({ hasPet: "Yes" });
   });
 
   // Out of scope, pinned: the model gives the choice panel of a select question inside an entry the
@@ -749,9 +528,8 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(yes.becameVisible).toEqual([]);
     expect(iv.current().name).not.toBe("petName");
     expect(iv.describe()).not.toContain("petName");
-    expect(iv.describeAll()).not.toContain("petName");
-    const batch = await iv.answerAll({ petName: "x" });
-    expect(batch.errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
+    const named = await iv.answer("petName", "x");
+    expect(named.errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
   });
 
   test("A select question with choice questions inside a detail panel keeps them out", async () => {
@@ -765,9 +543,8 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(yes.errors).toEqual([]);
     expect(yes.becameVisible).toEqual([]);
     expect(iv.describe()).not.toContain("petName");
-    expect(iv.describeAll()).not.toContain("petName");
-    const batch = await iv.answerAll({ petName: "x" });
-    expect(batch.errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
+    const named = await iv.answer("petName", "x");
+    expect(named.errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
   });
 
   test("A visibleIf inside a choice reads the other questions of the choice", async () => {
@@ -787,7 +564,8 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     });
     const yes = await iv.answer("Yes");
     expect(yes.becameVisible).toEqual(["petName", "petAge"]);
-    expect(batchNames(iv)).toEqual(["petName", "petAge", "note"]);
+    expect(yes.current.name).toBe("petName");
+    expect((await iv.answer("Rex")).current.name).toBe("petAge");
   });
 
   test("A choice whose questions are all invisible lists nothing, and the owner is answered and valid", async () => {
@@ -797,7 +575,6 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     const yes = await iv.answer("Yes");
     expect(yes.becameVisible).toEqual([]);
     expect(yes.current.name).toBe("note");
-    expect(batchNames(iv)).toEqual(["note"]);
   });
 
   // Validating the owner after a write validates the questions of its selected choices with it, which
@@ -807,13 +584,8 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     await single.answer("Yes");
     expect(single.survey.getQuestionByName("petName").errors).toEqual([]);
     expect(single.current().error).toBeUndefined();
-
-    const batch = await createInterview(petJson());
-    const yes = await batch.answerAll({ hasPet: "Yes" });
-    expect(yes.errors).toEqual([]);
-    expect(recordOf(batch, "petName").error).toBeUndefined();
     // What the agent did send is its own: an empty required answer is an error of the call.
-    const sent = await batch.answerAll({ petName: null });
+    const sent = await single.answer(null);
     expect(sent.errors).toEqual([{ name: "petName", message: "Response required." }]);
 
     const survey = new SurveyModel(petJson());
@@ -848,9 +620,9 @@ describe("interview nested elements in choice items (issue #11818)", () => {
       original(visibleOnly, true).filter((question: any) => question !== owner);
     expect(owner.getNestedQuestions(false, false).map((question: any) => question.name)).toEqual(["petName", "petAge"]);
     const iv = await createInterview(survey);
-    expect(recordOf(iv, "hasPet").fields).toBeUndefined();
-    expect(recordOf(iv, "hasPet").choices.length).toBe(2);
-    const yes = await iv.answerAll({ hasPet: "Yes" });
+    expect(iv.current().name).toBe("hasPet");
+    expect(iv.current().choices).toEqual([{ value: "Yes" }, { value: "No" }]);
+    const yes = await iv.answer("Yes");
     expect(yes.errors).toEqual([]);
     expect(getInterviewInputs(survey).map(input => input.address))
       .toEqual(["hasPet", "petName", "petAge", "contacts", "note"]);

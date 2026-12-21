@@ -5,6 +5,9 @@ name: Issue intake
 #   A title that starts with "[API gap]" gets the `api-gap` and `needs-triage`
 #   labels. If the body has neither a version number nor a JSON code block,
 #   one comment asks for both.
+#   A title that starts with "[Feature request]" gets the `enhancement` and
+#   `needs-triage` labels. Issues created with `gh issue create` or the API skip
+#   the issue forms, so the form labels don't reach them.
 # ---------------------------------------------------------------------------
 
 on:
@@ -21,12 +24,14 @@ jobs:
       - uses: actions/github-script@v7
         with:
           script: |
-            const labels = [
-              { name: "api-gap", color: "1d76db", description: "A workaround in app code that a SurveyJS API should replace" },
-              { name: "needs-triage", color: "fbca04", description: "Not yet reviewed by a maintainer" }
+            const needsTriage = { name: "needs-triage", color: "fbca04", description: "Not yet reviewed by a maintainer" };
+            const kinds = [
+              { title: /^\[API gap\]/i, askForDetails: true, labels: [
+                { name: "api-gap", color: "1d76db", description: "A workaround in app code that a SurveyJS API should replace" }, needsTriage] },
+              { title: /^\[Feature request\]/i, askForDetails: false, labels: [
+                { name: "enhancement", color: "FFA500", description: "" }, needsTriage] }
             ];
-            const labelNames = labels.map(l => l.name);
-            async function ensureLabels() {
+            async function ensureLabels(labels) {
               for (const label of labels) {
                 try {
                   await github.rest.issues.createLabel({ ...context.repo, ...label });
@@ -40,9 +45,12 @@ jobs:
             }
 
             async function onIssueOpened(issue) {
-              if (!/^\[API gap\]/i.test((issue.title || "").trim())) return;
-              await ensureLabels();
-              await github.rest.issues.addLabels({ ...context.repo, issue_number: issue.number, labels: labelNames });
+              const title = (issue.title || "").trim();
+              const kind = kinds.find(k => k.title.test(title));
+              if (!kind) return;
+              await ensureLabels(kind.labels);
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: issue.number, labels: kind.labels.map(l => l.name) });
+              if (!kind.askForDetails) return;
 
               const body = issue.body || "";
               const hasVersion = /\b\d+\.\d+\.\d+\b/.test(body);

@@ -12292,3 +12292,28 @@ test("questionPerPage: Next shows the carousel panel with an error, Bug#12459", 
   expect(survey.performNext(), "#6").toBe(false);
   expect(panel.currentIndex, "#7").toBe(2);
 });
+test("Design mode: a question with pageSize keeps its template when its page is moved, Bug#12588", () => {
+  const survey = new SurveyModel();
+  survey.setDesignMode(true);
+  survey.fromJSON({
+    pages: [
+      { name: "page1", elements: [{ type: "text", name: "q1" }] },
+      { name: "page2", elements: [{ type: "paneldynamic", name: "loop", pageSize: 1,
+        templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] }] },
+      { name: "page3", elements: [{ type: "text", name: "q3" }] }
+    ]
+  });
+  survey.pages.forEach((p) => p.onFirstRendering());
+  const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("loop");
+  const template = panel.template;
+  expect(panel.renderedPanels, "#1: the template is rendered").toEqual([template]);
+  const page = survey.pages[1];
+  survey.pages.splice(1, 1);
+  survey.pages.splice(2, 0, page);
+  expect(survey.pages.map(p => p.name), "#2").toEqual(["page1", "page3", "page2"]);
+  expect(template.isDisposed, "#3: the template is not disposed").toBe(false);
+  expect(panel.template, "#4").toBe(template);
+  expect(panel.renderedPanels, "#5: the template is rendered").toEqual([template]);
+  expect(panel.toJSON(), "#6").toEqual({ name: "loop", pageSize: 1,
+    templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] });
+});

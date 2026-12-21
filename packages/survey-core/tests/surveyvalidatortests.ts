@@ -406,6 +406,19 @@ test("survey.onCreateRegexValidator, Issue#10766", () => {
   q.value = "abc@SomeThing.com";
   expect(q.errors.length, "#5").toBe(0);
 });
+test("Regex validator checks each item of an array value", () => {
+  const validator = new RegexValidator("^\\d+$");
+  expect(validator.validate(["1", "2"]), "all items match").toBeNull();
+  expect(validator.validate(["1", "x"]), "one item does not match").not.toBeNull();
+  const survey = new SurveyModel({
+    elements: [{ type: "checkbox", name: "q", choices: ["1", "2", "x"], validators: [{ type: "regex", regex: "^\\d+$" }] }]
+  });
+  const q = survey.getQuestionByName("q");
+  q.value = ["1", "2"];
+  expect(q.hasErrors(), "#1").toBe(false);
+  q.value = ["1", "x"];
+  expect(q.hasErrors(), "#2").toBe(true);
+});
 
 test("question with async validators", () => {
   let returnResult1: (res: any) => void = (res: boolean) => {};

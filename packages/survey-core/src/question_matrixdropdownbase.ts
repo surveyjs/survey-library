@@ -18,7 +18,7 @@ import { SurveyModel } from "./survey";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { Scope, ValueScope } from "./utils/scope";
-import { getMatrixCellAriaLabel, getMatrixTableBodyCss, getMatrixTableCss, getMatrixTableWrapperCss, isMatrixColumnsAutoWidth } from "./utils/matrix-table";
+import { getMatrixCellAriaLabel, getMatrixTableBodyCss, getMatrixTableCss, getMatrixTableWrapperCss, isMatrixColumnsAutoWidth, setMatrixTableColCount } from "./utils/matrix-table";
 import { IMatrixColumnOwner, MatrixDropdownColumn } from "./question_matrixdropdowncolumn";
 import { QuestionMatrixDropdownRenderedRow, QuestionMatrixDropdownRenderedTable } from "./question_matrixdropdownrendered";
 import { ConditionRunner } from "./conditions/conditionRunner";
@@ -1171,6 +1171,14 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   public getTableWrapperCss(): string {
     return getMatrixTableWrapperCss(this.cssClasses, this.titleLocation);
+  }
+  @property({ defaultValue: false }) renderTableColCount: boolean;
+  public getRootStyle(): object {
+    const style = super.getRootStyle();
+    if (!this.renderTableColCount) return style;
+    // A disposed matrix has no rendered table.
+    const table = this.renderedTable;
+    return !!table ? setMatrixTableColCount(style, table.getColumnCount()) : style;
   }
 
   /**

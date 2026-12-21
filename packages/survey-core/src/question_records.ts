@@ -304,7 +304,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       // createReadThrough loads the list, which raises a reset before _dataList is assigned:
       // onDataListChanged drops it.
       this._dataList = DataSourceRecordList.createReadThrough(this.helperOwner,
-        (): LocalDataSource => this.recordsSourceValue = this.createRecordsSource());
+        (): LocalDataSource => this.recordsSourceValue = !this._dataList && this.recordsSourceValue || this.createRecordsSource());
       // The list is created on demand, so a page size that came from JSON has to be pushed here and
       // not only from its setter.
       this.paging.updatePageSize();
@@ -589,10 +589,14 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   // The records' questions, by their own clearIfInvisible; in a hidden record only those hidden on their own (the record is clearInvisibleRecords').
   private clearObjectsIfInvisible(reason: string): void {
     if (this.isEmpty()) return;
+    const build: NestedWalkBuild = reason === "onHiddenContainer" ? "none" : "rows";
+    this.writeRecordsOnce(build, (): void => this.clearObjectsIfInvisibleCore(reason, build));
+  }
+  private clearObjectsIfInvisibleCore(reason: string, build: NestedWalkBuild): void {
     this.forEachNestedElement((info: INestedElementInfo): void => {
       if (info.role === "total") return;
       getNestedElementQuestions(info).forEach((q: Question): void => { if (info.visible || !q.visible) q.clearValueIfInvisible(reason); });
-    }, { build: reason === "onHiddenContainer" ? "none" : "rows", visibleOnly: false });
+    }, { build: build, visibleOnly: false });
     this.clearValueInRecordsWithoutObject(reason);
     // The survey passes "none" at completion when its own setting is "none": a question's clearIfInvisible still decides.
     if (reason === "onComplete" || reason === "none") {
@@ -644,8 +648,19 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // Record-aware: an object judges the record it holds, and a record without one is judged by a temporary object.
   protected clearIncorrectNestedValues(): void {
-    this.clearIncorrectValuesInObjects();
-    this.recordCleanup.clearIncorrectValuesWithoutObjects();
+    this.writeRecordsOnce("rows", (): void => { this.clearIncorrectValuesInObjects(); this.recordCleanup.clearIncorrectValuesWithoutObjects(); });
+  }
+  /* A clean-up of many records stores the question's value once: one batch of the list, or of the records source while there is no list.
+     The objects it reads (build) are built before the batch: a build stores what they compute past the batch, which a padded read
+     (minRowCount) does not see, and the commit would write over it. */
+  private writeRecordsOnce(build: NestedWalkBuild, run: () => void): void {
+    this.forEachNestedWalkItem(build, (): boolean => false);
+    const list = this.dataListValue;
+    let error: any;
+    // A throw stores the writes made before it, as one write each did, and is rethrown after the batch.
+    const guarded = (): void => { try { run(); } catch(e) { error = e; } };
+    this.writeRecords((): void => !!list ? list.batch(guarded) : this.recordsSource.batch(guarded));
+    if (error !== undefined) throw error;
   }
   protected abstract clearIncorrectValuesInObjects(): void;
   // A built record's unknown keys go in one write, after its questions have cleared their own answers.
@@ -3742,6 +3757,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const assignment = this.beginValueAssignment(newValue, oldRecords);
     const count = this.recordCount;
     super.setQuestionValue(newValue, false);
+    // Compared as the survey compares before it stores (isDataValueEqual): a value that differs only in case or spaces is stored.
+    if (!this.isAssigningOwnValue && !isDataValueEqual(oldRecords, newValue))this.recordsSourceValue?.onArrayAssigned();
     this.onRecordsValueStored(this.isCountRestored);
     // A list write that leaves the count as it is: the type's operation moved the count and the objects itself.
     const isCountKept = this.isAssigningOwnValue && this.recordCount === count;
@@ -4190,7 +4207,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   private oweOutsideAssignment(newValue: any, oldRecords: any, isUpdatedInPlace: boolean): void {
     const owed = this.owedAssignment;
     const last = { isCleared: this.isCountRestored, count: Array.isArray(newValue) ? newValue.length : 0 };
-    if (Helpers.isTwoValueEquals(this.getStoredRecords(), newValue)) return;
+    if (isDataValueEqual(this.getStoredRecords(), newValue)) return;
     const isTouchedSetDropped = this.isTouchedSetDropped();
     if (!!owed) {
       owed.isTouchedSetDropped = owed.isTouchedSetDropped || isTouchedSetDropped;
@@ -4935,9 +4952,9 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         this.composeNewRecord(this.getDefaultRecordValue(), undefined, index) };
   }
   /* The question's own records source: the one the list uses while no source is assigned, created on
-     first use - before the list too, for a read without it. The list's factory replaces it, so after a
-     detach the question reads the instance the list reads. No initializer: the base constructors reach
-     the records code before the fields of this class are initialized. */
+     first use - before the list too, for a read without it. The list is created with it, so a batch open
+     on it goes on; a detach replaces it: the question reads the instance the list reads. No initializer:
+     the base constructors reach the records code before the fields of this class are initialized. */
   private recordsSourceValue: LocalDataSource;
   protected get recordsSource(): LocalDataSource {
     if (!this.recordsSourceValue) {

@@ -45,7 +45,7 @@ export class InputElementAdapter {
       value = value.slice(0, maxLength);
       hint = hint.slice(0, Math.max(0, maxLength - value.length));
     }
-    // The owner is notified first: its rerender writes renderedInputValue, which is this same text.
+    // The owner is notified first: its rerender writes the reported text, which is this same text.
     this.notifyTextParts({ text: value, hint: hint });
     this.inputElement.value = value;
   }

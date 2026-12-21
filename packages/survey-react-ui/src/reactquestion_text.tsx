@@ -88,7 +88,7 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
     this.question.inputValue = newValue;
   }
   protected getValueCore(): any {
-    return this.question.maskHintModel.renderedValue;
+    return this.question.maskHintModel.text;
   }
   private renderDataList(): React.JSX.Element | null {
     if (!this.question.dataListId) return null;

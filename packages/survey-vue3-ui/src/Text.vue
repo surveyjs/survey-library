@@ -20,7 +20,7 @@
           :list="question.dataListId"
           :placeholder="question.renderedPlaceholder"
           :autocomplete="question.autocomplete"
-          :value="question.maskHintModel.renderedValue"
+          :value="question.maskHintModel.text"
           @change="question.onChange"
           @click="question.readOnlyBlocker"
           @pointerdown="question.readOnlyBlocker"

@@ -22,12 +22,12 @@ describe("Question text: Input mask", () => {
     q.input = testInput;
     expect(q.maskType).toBe("none");
     expect(q.maskSettings.getType()).toBe("masksettings");
-    expect(!!q["maskInputAdapter"]).toBe(false);
+    expect(!!q.maskHintModel["adapter"]).toBe(false);
 
     q.maskType = "pattern";
     expect(q.maskType).toBe("pattern");
     expect(q.maskSettings.getType()).toBe("patternmask");
-    expect(!!q["maskInputAdapter"]).toBe(true);
+    expect(!!q.maskHintModel["adapter"]).toBe(true);
 
     testInput.remove();
   });
@@ -111,23 +111,23 @@ describe("Question text: Input mask", () => {
     const q = new QuestionTextModel("q1");
     q["input"] = testInput;
     expect(q.maskTypeIsEmpty).toBeTruthy();
-    expect(!q["maskInputAdapter"]).toBeTruthy();
+    expect(!q.maskHintModel["adapter"]).toBeTruthy();
 
     q.maskType = "pattern";
     expect(!q.maskTypeIsEmpty, "maskType = pattern").toBeTruthy();
-    expect(q["maskInputAdapter"], "maskType = pattern").toBeTruthy();
+    expect(q.maskHintModel["adapter"], "maskType = pattern").toBeTruthy();
 
     q.inputType = "date";
     expect(q.maskTypeIsEmpty, "inputType = date").toBeTruthy();
-    expect(!q["maskInputAdapter"], "inputType = date").toBeTruthy();
+    expect(!q.maskHintModel["adapter"], "inputType = date").toBeTruthy();
 
     q.inputType = "text";
     expect(!q.maskTypeIsEmpty, "inputType = text").toBeTruthy();
-    expect(q["maskInputAdapter"], "inputType = text").toBeTruthy();
+    expect(q.maskHintModel["adapter"], "inputType = text").toBeTruthy();
 
     q.inputType = "tel";
     expect(!q.maskTypeIsEmpty, "inputType = tel").toBeTruthy();
-    expect(q["maskInputAdapter"], "inputType = tel").toBeTruthy();
+    expect(q.maskHintModel["adapter"], "inputType = tel").toBeTruthy();
 
     testInput.remove();
   });
@@ -966,7 +966,7 @@ describe("Question text: Input mask", () => {
     expect(q.maskHintModel.tail, "the hint is hidden with the mask").toBe("");
 
     testInput.dispatchEvent(new Event("focus"));
-    q["maskInputAdapter"].beforeInputHandler({ data: "1", inputType: "insertText", target: testInput, preventDefault: (): void => {} });
+    q.maskHintModel["adapter"].beforeInputHandler({ data: "1", inputType: "insertText", target: testInput, preventDefault: (): void => {} });
     expect(q.maskHintModel.tail, "the hint follows the first digit").not.toBe("");
 
     testInput.remove();
@@ -976,7 +976,7 @@ describe("Question text: Input mask", () => {
     const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", placeholder: "Enter", maskType: "pattern", maskSettings: { pattern: "999-99" } }] });
     const q = survey.getQuestionByName("q1") as QuestionTextModel;
     expect(q.maskHintModel.tail, "the first render shows the placeholder").toBe("");
-    expect(q.maskHintModel.renderedValue).toBe("");
+    expect(q.maskHintModel.text).toBe("");
     q.value = "12";
     expect(q.maskHintModel.text).toBe("12");
     expect(q.maskHintModel.tail, "an entered value has a hint").toBe("_-__");
@@ -988,7 +988,7 @@ describe("Question text: Input mask", () => {
     const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", maskType: "pattern", maskSettings: { pattern: "+1(999)-999" } }] });
     const q = survey.getQuestionByName("q1") as QuestionTextModel;
     expect(q.maskHintModel.hasHint, "the input is wrapped for the hint").toBe(true);
-    expect(q.maskHintModel.renderedValue, "the element value before the element is rendered").toBe("");
+    expect(q.maskHintModel.text, "the element value before the element is rendered").toBe("");
     expect(q.inputValue, "the model keeps the whole masked text").toBe("+1(___)-___");
 
     q.afterRenderQuestionElement(testInput);
@@ -997,18 +997,18 @@ describe("Question text: Input mask", () => {
     expect(q.maskHintModel.tail).toBe("+1(___)-___");
 
     testInput.focus();
-    q["maskInputAdapter"].updateInputElementText("+1(12");
-    expect(q.maskHintModel.renderedValue, "a rerender keeps the text typed before the blur").toBe("+1(12");
+    q.maskHintModel["adapter"].updateInputElementText("+1(12");
+    expect(q.maskHintModel.text, "a rerender keeps the text typed before the blur").toBe("+1(12");
     q.onBlur({ target: testInput });
     expect(q.inputValue, "the element text is restored to the whole masked text").toBe("+1(12_)-___");
     expect(q.isEmpty(), "an incomplete entry has no value").toBe(true);
-    expect(q.maskHintModel.renderedValue, "the element keeps the entered part").toBe("+1(12");
+    expect(q.maskHintModel.text, "the element keeps the entered part").toBe("+1(12");
 
-    q["maskInputAdapter"].updateInputElementText("+1(123)-456");
+    q.maskHintModel["adapter"].updateInputElementText("+1(123)-456");
     testInput.blur();
     q.onBlur({ target: testInput });
     expect(q.value, "a complete entry").toBe("1123456");
-    expect(q.maskHintModel.renderedValue).toBe("+1(123)-456");
+    expect(q.maskHintModel.text).toBe("+1(123)-456");
     expect(q.maskHintModel.tail, "a complete value has no hint").toBe("");
 
     q.beforeDestroyQuestionElement(testInput);
@@ -1042,7 +1042,7 @@ describe("Question text: Input mask", () => {
     q.inputTextAlignment = "right";
     expect(q.maskSettings.canShowMaskHint(q.inputTextAlignment), "the hint can't follow a right-aligned text").toBe(false);
     expect(testInput.value, "the whole text").toBe("12_-__");
-    expect(q.maskHintModel.renderedValue).toBe("12_-__");
+    expect(q.maskHintModel.text).toBe("12_-__");
     expect(q.maskHintModel.tail, "no hint").toBe("");
 
     q.inputTextAlignment = "auto";
@@ -1062,7 +1062,7 @@ describe("Question text: Input mask", () => {
     q.value = 1234.5;
     q.afterRenderQuestionElement(testInput);
     expect(testInput.value).toBe("1,234.5");
-    expect(q.maskHintModel.renderedValue).toBe("1,234.5");
+    expect(q.maskHintModel.text).toBe("1,234.5");
     expect(q.maskHintModel.tail).toBe("");
 
     q.maskType = "pattern";

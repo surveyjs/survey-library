@@ -12,7 +12,6 @@ import { QuestionTextBase } from "./question_textbase";
 import { QuestionValueType, IVerifyDataContext } from "./question";
 import { getInputValueType } from "./questionValueTypes";
 import { toCssClasses } from "./utils/cssClassBuilder";
-import { InputElementAdapter } from "./mask/input_element_adapter";
 import { InputMaskBase } from "./mask/mask_base";
 import { IMaskHintQuestion, MaskHintModel } from "./mask/mask_hint";
 import { getAvailableMaskTypeChoices, IInputMask, IMaskLocaleChange } from "./mask/mask_utils";
@@ -32,7 +31,6 @@ import { getRootNode } from "./utils/dom-utils";
 export class QuestionTextModel extends QuestionTextBase implements IMaskHintQuestion {
   // Keeps the mask hint and owns the input element adapter.
   public readonly maskHintModel: MaskHintModel = new MaskHintModel(this);
-  private get maskInputAdapter(): InputElementAdapter { return this.maskHintModel.adapter; }
   private doNotUpdateInputValue: boolean = false;
 
   private createMaskAdapter() {
@@ -44,9 +42,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintQues
     this.maskHintModel.detach();
   }
   public updateInputValueFromMask() {
-    if (this.maskInputAdapter) {
-      this.maskInputAdapter.updateInputValue();
-    }
+    this.maskHintModel.updateInputValue();
   }
   private updateMaskAdapter() {
     this.deleteMaskAdapter();
@@ -89,7 +85,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintQues
   @property({
     onSet: (newValue: string, target: QuestionTextModel) => {
       // the alignment decides whether the element displays the mask hint
-      if (!!target.maskInputAdapter) target.updateMaskAdapter();
+      if (target.maskHintModel.hasAdapter) target.updateMaskAdapter();
     }
   }) inputTextAlignment: "left" | "right" | "auto";
 
@@ -146,9 +142,9 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintQues
     // synchronized _inputValue, which stays authoritative (a programmatic inputValue assignment
     // updates the model first, not the element), and only an entry that is incomplete - and so
     // not stored in the question value - has to be carried across.
-    const isEditing = !!this.maskInputAdapter && this.maskInputAdapter.isInputElementFocused;
+    const isEditing = this.maskHintModel.isElementFocused;
     const state: IMaskLocaleChange = {
-      enteredText: isEditing ? this.maskInputAdapter.inputElementText : (this.isEmpty() ? this._inputValue : undefined)
+      enteredText: isEditing ? this.maskHintModel.elementText : (this.isEmpty() ? this._inputValue : undefined)
     };
     // without a survey nothing is kept, so this would parse the old text in the new format
     if (!!this.survey) {
@@ -162,7 +158,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintQues
     }
     if (state.enteredText !== undefined) {
       this._inputValue = state.enteredText;
-      this.maskInputAdapter?.updateInputElementText(state.enteredText);
+      this.maskHintModel.updateElementText(state.enteredText);
     }
   }
   private setNewMaskSettingsProperty() {
@@ -461,7 +457,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintQues
         value = undefined;
         _inputValue = this.maskInstance.getMaskedValue("");
         // the question value may already be empty, so no value change reaches the element
-        this.maskInputAdapter?.updateInputElementText(_inputValue);
+        this.maskHintModel.updateElementText(_inputValue);
       } else {
         value = this.maskInstance.getUnmaskedValue(val);
         if (value === undefined || value === null || value === "") {
@@ -555,9 +551,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintQues
     } else {
       this._inputValue = this.maskInstance.getMaskedValue(_value);
     }
-    if (!!this.maskInputAdapter) {
-      this.maskInputAdapter.updateInputElementValue(_value);
-    }
+    this.maskHintModel.updateElementValue(_value);
   }
   private hasToConvertToUTC(val: any): boolean {
     return settings.storeUtcDates && this.isDateTimeLocaleType() && !!val;

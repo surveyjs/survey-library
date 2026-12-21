@@ -2080,7 +2080,7 @@ describe("Datetime mask: the region locale", () => {
     document.body.appendChild(input);
     q.afterRenderQuestionElement(input);
     try {
-      const adapter: any = q["maskInputAdapter"];
+      const adapter: any = q.maskHintModel["adapter"];
       input.focus();
       input.setSelectionRange(0, 0);
       "1225".split("").forEach(ch => adapter.beforeInputHandler({ data: ch, inputType: "insertText", target: input, preventDefault: (): void => {} }));

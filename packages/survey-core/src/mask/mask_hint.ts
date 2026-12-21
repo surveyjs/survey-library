@@ -14,41 +14,29 @@ export interface IMaskHintQuestion {
 // The hint of unfilled mask positions of a text question. It owns the input element adapter and
 // keeps the parts of the masked text the adapter reports, so a renderer subscribes to this object.
 export class MaskHintModel extends Base implements IInputElementAdapterOwner {
-  public adapter: InputElementAdapter;
+  private adapter: InputElementAdapter;
   constructor(private question: IMaskHintQuestion) {
     super();
   }
   public get inputTextAlignment(): "left" | "right" | "auto" {
     return this.question.inputTextAlignment;
   }
-  // Both properties are stored before either is reported, so a renderer never reads a new text
-  // with the previous tail. One report is enough: a renderer that reads one property reads both.
   public onMaskTextPartsChanged(parts: IMaskedTextParts | undefined): void {
-    const textChanged = this.setPart("text", parts?.text);
-    const tailChanged = this.setPart("tail", parts?.hint);
-    if (tailChanged) {
-      this.propertyValueChanged("tail", undefined, parts?.hint);
-    } else if (textChanged) {
-      this.propertyValueChanged("text", undefined, parts?.text);
-    }
-  }
-  private setPart(name: string, value: string | undefined): boolean {
-    if (this.getPropertyValue(name) === value) return false;
-    this.setPropertyValueDirectly(name, value);
-    return true;
+    this.setPropertyValue("text", parts?.text);
+    this.setPropertyValue("tail", parts?.hint);
   }
   // The element of a mask that can render a hint is wrapped, so that the hint is laid over it.
   // The wrapper does not depend on the current text, so typing does not recreate the element.
   public get hasHint(): boolean {
     return !this.question.maskTypeIsEmpty && this.question.maskSettings.hasMaskHint();
   }
-  // Reported by the input element adapter. Before it is created the parts come from the model, so
-  // the first render is already the final one.
   private get partsFromModel(): IMaskedTextParts {
     return this.question.maskSettings.getDisplayedTextParts(this.question.inputValue, this.question.inputTextAlignment, !!this.question.renderedPlaceholder);
   }
-  // The entered part of the masked text. A rerender reads it back into the element, and the model
-  // still holds the previous value while an entry is in progress.
+  // The entered part of the masked text, which the element shows. It is reported by the input
+  // element adapter; before the adapter is created it comes from the model, so the first render
+  // is already the final one. A rerender reads it back into the element, and the model still
+  // holds the previous value while an entry is in progress.
   public get text(): string {
     return this.getPropertyValue("text") ?? this.partsFromModel.text;
   }
@@ -56,11 +44,25 @@ export class MaskHintModel extends Base implements IInputElementAdapterOwner {
   public get tail(): string {
     return this.getPropertyValue("tail") ?? this.partsFromModel.hint;
   }
-  public get renderedValue(): string {
-    return this.text;
+
+  public get hasAdapter(): boolean {
+    return !!this.adapter;
   }
+  public get isElementFocused(): boolean {
+    return !!this.adapter && this.adapter.isInputElementFocused;
+  }
+  // The whole masked text of the element, undefined without an adapter.
   public get elementText(): string | undefined {
     return this.adapter?.inputElementText;
+  }
+  public updateElementText(text: string): void {
+    this.adapter?.updateInputElementText(text);
+  }
+  public updateElementValue(value: any): void {
+    this.adapter?.updateInputElementValue(value);
+  }
+  public updateInputValue(): void {
+    this.adapter?.updateInputValue();
   }
   public attach(mask: InputMaskBase, input: HTMLInputElement, value: any): void {
     this.adapter = new InputElementAdapter(mask, input, value, this);

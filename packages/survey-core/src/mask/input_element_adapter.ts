@@ -18,7 +18,7 @@ export class InputElementAdapter {
     return !!this.owner && this.inputMaskInstance.canShowMaskHint(this.owner.inputTextAlignment);
   }
   // The parts of a masked text the element displays: the filled part, and the hint the owner renders.
-  private getDisplayedTextParts(text: string): IMaskedTextParts {
+  private splitMaskedText(text: string): IMaskedTextParts {
     if (!this.owner) return { text: text, hint: "" };
     return this.inputMaskInstance.getDisplayedTextParts(text, this.owner.inputTextAlignment, !!this.inputElement?.placeholder);
   }
@@ -36,7 +36,7 @@ export class InputElementAdapter {
   private setInputValue(value: string) {
     // an out-of-range number has no masked text, so the element shows it as empty
     if (value === null || value === undefined) value = "";
-    const parts = this.getDisplayedTextParts(value);
+    const parts = this.splitMaskedText(value);
     value = parts.text;
     let hint = parts.hint;
     // The element and the hint together show the masked text cut to maxLength.

@@ -30,8 +30,15 @@ export class MaskHintModel extends Base implements IInputElementAdapterOwner {
   public get hasHint(): boolean {
     return !this.question.maskTypeIsEmpty && this.question.maskSettings.hasMaskHint();
   }
+  // text and tail are read together on a render, so the parts are computed once for the same input
+  private modelParts: { key: string, parts: IMaskedTextParts } | undefined;
   private get partsFromModel(): IMaskedTextParts {
-    return this.question.maskSettings.getDisplayedTextParts(this.question.inputValue, this.question.inputTextAlignment, !!this.question.renderedPlaceholder);
+    const q = this.question;
+    const key = [q.inputValue, q.inputTextAlignment, !!q.renderedPlaceholder].join("\u0000");
+    if (this.modelParts?.key !== key) {
+      this.modelParts = { key: key, parts: q.maskSettings.getDisplayedTextParts(q.inputValue, q.inputTextAlignment, !!q.renderedPlaceholder) };
+    }
+    return this.modelParts.parts;
   }
   // The entered part of the masked text, which the element shows. It is reported by the input
   // element adapter; before the adapter is created it comes from the model, so the first render

@@ -187,6 +187,7 @@ export class InputMaskPattern extends InputMaskBase {
 
   protected updateLiterals(): void {
     this.literals = getLiterals(this.pattern || "");
+    this.emptyMaskCache = undefined;
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     if (name === "pattern") {
@@ -246,8 +247,17 @@ export class InputMaskPattern extends InputMaskBase {
   }
   public hasMaskHint(): boolean { return true; }
   // A text of another length is not rendered by this mask (a saved text it can't read), so it stays as it is.
+  // the placeholder char is a global setting, so it is a part of the cache key
+  private emptyMaskCache: { placeholderChar: string, text: string } | undefined;
+  private get emptyMaskedText(): string {
+    const placeholderChar = settings.maskSettings.patternPlaceholderChar;
+    if (this.emptyMaskCache?.placeholderChar !== placeholderChar) {
+      this.emptyMaskCache = { placeholderChar: placeholderChar, text: this._getMaskedValue("", true) };
+    }
+    return this.emptyMaskCache.text;
+  }
   public getMaskedTextParts(text: string): IMaskedTextParts {
-    const emptyText = this._getMaskedValue("", true);
+    const emptyText = this.emptyMaskedText;
     const full = text || emptyText;
     if (full.length !== emptyText.length) return { text: full, hint: "" };
     const placeholderChar = settings.maskSettings.patternPlaceholderChar;
@@ -277,7 +287,7 @@ export class InputMaskPattern extends InputMaskBase {
   // the empty mask. Masking the text again would take a digit literal for an entered digit.
   public getFullMaskedText(text: string): string {
     const src = text || "";
-    const emptyText = this._getMaskedValue("", true);
+    const emptyText = this.emptyMaskedText;
     return src.length >= emptyText.length ? src : src + emptyText.slice(src.length);
   }
 }

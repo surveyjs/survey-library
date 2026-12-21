@@ -143,6 +143,20 @@ describe("Matrix table CSS and cell aria labels", () => {
     matrixdropdown.columns[0].visible = false;
     expect(matrixdropdown.getRootStyle(), "hidden column is not counted").toEqual({ "--sd-table-col-count": 1 });
   });
+  test("root style of a disposed dropdown or dynamic matrix", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "matrixdropdown", name: "q1", columns: ["col1", "col2"], rows: ["row1"] },
+        { type: "matrixdynamic", name: "q2", columns: [{ name: "col1" }], rowCount: 1 },
+      ],
+    });
+    const matrixdropdown = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("q1");
+    const matrixdynamic = <QuestionMatrixDynamicModel>survey.getQuestionByName("q2");
+    matrixdropdown.dispose();
+    matrixdynamic.dispose();
+    expect(matrixdropdown.getRootStyle(), "disposed dropdown matrix has no rendered table").toEqual({});
+    expect(matrixdynamic.getRootStyle(), "disposed dynamic matrix has no rendered table").toEqual({});
+  });
   test("table css reflects showHeader, verticalAlign, alternateRows and the footer in a dynamic matrix", () => {
     const survey = new SurveyModel({
       elements: [{ type: "matrixdynamic", name: "q1", columns: [{ name: "col1" }], rowCount: 1 }],

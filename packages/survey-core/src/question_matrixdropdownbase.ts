@@ -1184,7 +1184,10 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return getMatrixTableWrapperCss(this.cssClasses, this.titleLocation);
   }
   public getRootStyle(): object {
-    return setMatrixTableColCount(super.getRootStyle(), this.renderedTable.getColumnCount());
+    const style = super.getRootStyle();
+    // A disposed matrix has no rendered table.
+    const table = this.renderedTable;
+    return !!table ? setMatrixTableColCount(style, table.getColumnCount()) : style;
   }
 
   /**

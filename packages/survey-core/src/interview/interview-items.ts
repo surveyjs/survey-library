@@ -5,30 +5,19 @@ import { hasDataSource, isDynamicContainer } from "./interview-dynamic";
 import { getSummaryDescription } from "./interview-summary";
 import { describeQuestion } from "./question-description";
 
-// The inventory: everything the interview can address, in document order, derived from the
-// structure of the survey and recomputed on every call - the model is the state and nothing here is
-// cached.
-//
-// It is deliberately not the mode's own navigation list. root.singleInputBehavior
-// .getSingleInputQuestions() answers "what do I walk the respondent through next", and it depends on
-// where the respondent already is: once a dynamic container's summary step has been shown it returns
-// the container alone, and a dynamic panel lists only the panels that are incomplete or invalid.
-// That is right for walking forward and useless as a record of what exists - reading it to build
-// progress, the answered map or the change report would make all three depend on navigation. So the
-// inventory is built from the structure (getNestedQuestions, which is navigation-free) and the
-// navigation list is never read at all; what the interview does with the mode is move it, through
-// makeInputCurrent().
-//
-// The container-specific parts live next door: interview-address.ts derives the address of a nested
-// input from the model, interview-summary.ts describes a summary step and runs its actions.
+// The inventory: everything the interview can address, in document order, rebuilt from the survey's
+// structure on every call; nothing is cached. It never reads the mode's navigation list
+// (singleInputBehavior.getSingleInputQuestions()): that list depends on where the respondent stands
+// (after a summary step it returns the container alone, a dynamic panel lists only incomplete
+// panels), and progress, the answered map and the change report must not. The mode is only moved,
+// through makeInputCurrent().
 
 // A single-choice matrix is the one type whose inputs are not questions of the JSON: the mode
 // synthesizes one radiogroup or checkbox per row, with the columns as its choices.
 const MATRIX_TYPE = "matrix";
 
 export interface IInterviewInput {
-  // The string that names this input in answer(name, value), in errors[].name and in the answered
-  // map: the question name at the top level, "medications[0].dose" below it (interview-address.ts).
+  // The name in answer(name, value), errors[].name and the answered map (interview-address.ts).
   address: string;
   // The question a value is written to and read from, and whose errors are the item's errors.
   question: Question;
@@ -45,23 +34,16 @@ export function getInterviewInputs(survey: SurveyModel): Array<IInterviewInput> 
   return res;
 }
 
-// What getSingleElements() would return: the visible questions of the visible, non-start pages, flat
-// and in document order. A start page is a UI concept the mode skips, so its questions are never
-// items - createInterview has already left it (tier 02).
-//
-// Plus the questions inside the selected choices of a radiogroup or a checkbox, right after their
-// owner. The model keeps their values at the top level of data under their own names, so they are
-// roots of their own - a question a visibleIf panel holds, the condition being the choice - and not
-// nested inputs of the owner, whose value stays the plain choice. getSingleElements() does not list
-// them and neither does getAllQuestions() without includeNested (which, with it, renders every page
-// and walks into every container), so the inventory finds them itself.
-function getRootQuestions(survey: SurveyModel): Array<Question> {
+// What getSingleElements() would return: the visible questions of the visible pages, flat; never a
+// start-page question, since createInterview has already left the start page. Plus the questions of
+// the selected choices of a radiogroup or a checkbox, right after their owner: the model keeps their
+// values at the top level of data, so they are roots, not nested inputs of the owner. Neither list
+// holds them, and getAllQuestions(includeNested) would render every page and walk every container.
+export function getRootQuestions(survey: SurveyModel): Array<Question> {
   const res: Array<Question> = [];
   survey.getAllQuestions().forEach(question => {
-    // getAllQuestions() never lists a question inside a choice today. Should a later version put them
-    // in the page list, they are still listed by the choice walk alone: once, after their owner, and
-    // only while their choice is selected - the page list would list them after a deselection too,
-    // since their own visibility never changes.
+    // Should getAllQuestions() ever list choice questions, the choice walk alone still lists them:
+    // the page list would keep them after a deselection, since their own visibility never changes.
     if (!question.isVisibleInSurvey || isOnStartPage(question) || !!getDirectChoiceOwner(question)) return;
     res.push(question);
     addChoiceQuestions(question, res, 0);
@@ -69,21 +51,16 @@ function getRootQuestions(survey: SurveyModel): Array<Question> {
   return res;
 }
 
-// The one switch is the choice's isPanelShowing, which the model sets on every value write whether
-// or not anything renders. A choice-panel question's own visibility is not the switch: it stays
-// visible after the choice is deselected, because the panel is what hides. So a question exists for
-// the interview while both hold, and never on the second alone. item.panel creates the panel on first
-// access and is read only once isPanelShowing said yes - selecting the choice has created it by then
-// - so the inventory creates nothing.
+// The switch is the choice's isPanelShowing, which the model sets on every value write. A
+// choice-panel question stays visible after its choice is deselected (the panel is what hides), so
+// its visibility alone is not enough. choice.panel creates the panel on first access, so it is read
+// only after isPanelShowing (selecting the choice created it) and the inventory creates nothing.
 function addChoiceQuestions(owner: Question, res: Array<Question>, depth: number): void {
-  // Only for a question that belongs to no entry. The model gives a choice panel the survey as its
-  // data provider, so the questions of a select question inside a dynamic panel, a detail panel or a
-  // composite would write to the top level of data, one key shared by every entry - an address that
-  // told the truth about the data would share one value across entries, and one that told the truth
-  // about the structure would name a key the model never writes. Those questions stay out until
-  // ChoiceItem.setPanelSurvey (src/question_baseselect.ts) hands the panel the owner's data provider;
-  // this condition is the one to drop then. A question of a choice has its owner as parentQuestion,
-  // which getParentContainer does not count as a container, so a radiogroup inside a choice passes it.
+  // Only for a question in no entry: the model gives a choice panel the survey as its data provider,
+  // so inside a dynamic panel, a detail panel or a composite every entry would share one top-level
+  // key. Drop this condition once ChoiceItem.setPanelSurvey (src/question_baseselect.ts) hands the
+  // panel the owner's data provider. getParentContainer does not count a choice's owner
+  // (parentQuestion) as a container, so a radiogroup inside a choice passes.
   if (!!getParentContainer(owner) || depth >= MAX_NESTING_DEPTH || !hasChoiceElements(owner)) return;
   const choices: Array<any> = (<any>owner).visibleChoices;
   if (!Array.isArray(choices)) return;
@@ -92,8 +69,7 @@ function addChoiceQuestions(owner: Question, res: Array<Question>, depth: number
     const panel: any = choice.panel;
     // panel.questions flattens the static panels inside the choice, in document order.
     const questions: Array<Question> = !!panel && Array.isArray(panel.questions) ? panel.questions : [];
-    // A question sits in one panel, and a choice's panel belongs to one choice, so nothing is listed
-    // twice.
+    // A question sits in one panel and a choice's panel in one choice: no duplicates.
     questions.forEach(question => {
       if (!question.isVisibleInSurvey) return;
       res.push(question);
@@ -102,18 +78,16 @@ function addChoiceQuestions(owner: Question, res: Array<Question>, depth: number
   });
 }
 
-// The two types whose choices may hold questions - a radiogroup and a checkbox - say so through
-// supportElementsInChoice(); a dropdown, a tagbox and a ranking say false and have no panels.
-// Duck-typed on the method, the way isDynamicContainer duck-types addPanel.
+// A radiogroup and a checkbox; a dropdown, a tagbox and a ranking have no choice panels. Duck-typed,
+// the way isDynamicContainer duck-types addPanel.
 function hasChoiceElements(question: Question): boolean {
   const target: any = question;
   return !!target && typeof target.supportElementsInChoice === "function" &&
     target.supportElementsInChoice() === true;
 }
 
-// The container with a data source that holds the question - the question itself included - at any
-// depth; undefined for one outside every such container. A cell or an entry's question names its
-// container as parentQuestion.
+// The container with a data source that holds the question, or is it, at any depth. A cell or an
+// entry's question names its container as parentQuestion.
 export function getDataSourceOwner(question: Question): Question | undefined {
   let current: any = question;
   for (let depth = 0; depth <= MAX_NESTING_DEPTH && !!current; depth++) {
@@ -123,11 +97,9 @@ export function getDataSourceOwner(question: Question): Question | undefined {
   return undefined;
 }
 
-// The select question whose selected choice holds the question, and for a choice inside a choice the
-// outermost one; undefined for a question that is in no choice. Derived from the model, never
-// remembered: the question's parents are walked up through the static panels to the choice panel,
-// which carries its choice (ChoiceItem.createPanel sets "choiceItem" on it, a plain property), and the
-// choice names its owner.
+// The outermost select question whose selected choice holds the question. Derived, never
+// remembered: a choice panel carries its choice ("choiceItem", set by ChoiceItem.createPanel), and
+// the choice names its owner.
 function getChoiceOwner(question: Question): Question | undefined {
   let res: Question = undefined;
   let owner = getDirectChoiceOwner(question);
@@ -161,36 +133,30 @@ export function isOnStartPage(question: Question): boolean {
 // "depth" is the number of containers above the question (interview-address.ts): a root is at 0.
 function addInputs(survey: SurveyModel, question: Question, root: Question, depth: number,
   res: Array<IInterviewInput>): void {
-  // The host turned nesting off for this question through onCheckSingleInputPerPageMode: the
-  // container is one input holding the whole array or object, exactly as the mode would show it. A
-  // select question with choice questions is one input too - its value is a choice, and the questions
-  // of its choices are roots of their own (getRootQuestions) - and so is a container with a data
-  // source, which is described as unsupported (hasDataSource).
+  // One input, not walked into: a container the host turned nesting off for
+  // (onCheckSingleInputPerPageMode), as the mode shows it; a select question with choice questions,
+  // whose choice questions are roots (getRootQuestions); a container with a data source, described
+  // as unsupported.
   if (!survey.supportsNestedSingleInput(question) || hasChoiceElements(question) || hasDataSource(question)) {
     addInput(question, root, res);
     return;
   }
   const isMatrix = question.getType() === MATRIX_TYPE;
   const isDynamic = isDynamicContainer(question);
-  // Structural and navigation-free: a dynamic panel yields the visible questions of every visible
-  // panel, a matrix its cells row by row, a multiple text its editors, a composite its content
-  // questions. Empty means the question is an input of its own - unless it is a dynamic container,
-  // which has no nested question until an entry is added and whose summary step is exactly what the
-  // interviewee is shown in the meantime.
+  // Navigation-free. Empty means the question is an input of its own, except a dynamic container: it
+  // has no nested question until an entry is added, and shows its summary step meanwhile.
   const children = isMatrix ? getMatrixRowInputs(question) : question.getNestedQuestions(true, false);
   if (depth >= MAX_NESTING_DEPTH && (isMatrix || isDynamic || children.length > 0)) {
-    // A container at the ceiling is not walked into, and it is not an item either - not its summary
-    // step, not its whole value: nothing below the ceiling exists for the interview.
+    // Nothing at the ceiling exists for the interview: not its summary step, not its whole value.
     return;
   }
   if (isMatrix) {
     children.forEach(row => addInput(row, root, res));
     return;
   }
-  // The host's onGetLoopQuestions edits the nested list - drops a question, reorders them - and the
-  // mode asks it before walking a container. The inventory is built from the structure and not from
-  // the mode's list (see above), so it asks the same question itself, or a question the host removed
-  // would still be an item here and would still be asked for.
+  // The host's onGetLoopQuestions may drop or reorder nested questions. The mode's list applies it,
+  // and the inventory does not read that list, so it applies it here, or a question the host removed
+  // would still be asked for.
   survey.updateNestedSingleQuestions(question, children);
   if (children.length === 0 && !isDynamic) {
     addInput(question, root, res);
@@ -203,12 +169,10 @@ function addInputs(survey: SurveyModel, question: Question, root: Question, dept
   }
 }
 
-// The containers whose own errors no item carries. A dynamic panel and a dynamic matrix are not
-// among them - their summary step is an item and it is the container itself - but a single-choice
-// matrix, a matrix dropdown, a multiple text and a composite are: their nested questions are the
-// items and the container is nowhere, so RequiredInAllRowsError, EachRowUniqueError and a
-// required-and-empty container would go unreported at completion. Collected by walking up from the
-// inputs, so a container nested inside another one is found too.
+// The containers whose own errors no item carries: a single-choice matrix, a matrix dropdown, a
+// multiple text and a composite (a dynamic container is its own summary step). Without them
+// RequiredInAllRowsError, EachRowUniqueError and a required empty container would go unreported at
+// completion. Walked up from the inputs, so nested containers are found too.
 export function getUnreportedContainers(inputs: Array<IInterviewInput>): Array<IInterviewContainer> {
   const seen: { [id: string]: boolean } = {};
   const res: Array<IInterviewContainer> = [];
@@ -232,12 +196,11 @@ export interface IInterviewContainer {
   question: Question;
 }
 
-// The panels the inputs sit in: the static panels of a page, the panel of a dynamic panel's entry and
-// the static panels inside it, a choice's panel, a detail panel. A required panel and an onValidatePanel
-// handler give a panel errors of its own, which no item carries, and the mode never validates a panel
-// - in inputPerPage, PanelModelBase.validateCore validates the current question alone. Found by
-// walking up from every input, the ones that cannot be asked included, and from every container above
-// it. A panel that holds nothing visible is not found, and it is invisible: the model skips it too.
+// The panels the inputs sit in: a page's static panels, an entry's panel and the panels in it, a
+// choice's panel, a detail panel. A required panel or an onValidatePanel handler gives a panel errors
+// no item carries, and the mode never validates a panel (in inputPerPage, PanelModelBase.validateCore
+// validates the current question alone). Walked up from every input, unaskable ones included, and
+// every container above it; a panel holding nothing visible is invisible, and the model skips it too.
 export function getInterviewPanels(inputs: Array<IInterviewInput>): Array<IInterviewPanel> {
   const seen: { [id: string]: boolean } = {};
   const res: Array<IInterviewPanel> = [];
@@ -288,13 +251,11 @@ function getMatrixRowInputs(question: Question): Array<Question> {
 
 function addInput(question: Question, root: Question, res: Array<IInterviewInput>, isSummary?: boolean): void {
   const address = getAddress(question);
-  // A container the address grammar cannot walk - a model shape no version of it addresses - has no
-  // item rather than one nobody could answer or report an error against.
+  // A model shape the address grammar cannot name has no item: nobody could answer it.
   if (!address) return;
   const item = createItem(question, address, root);
-  // undefined from the describer means read-only by property: nobody can ever answer it, so it is
-  // not an item at all. A question that carries an enableIf comes back described as disabled, is an
-  // item, and is never made current.
+  // No description means read-only by property, never answerable. A question with an enableIf is an
+  // item described as disabled, and is never made current.
   if (!item) return;
   res.push({
     address: address,
@@ -320,17 +281,14 @@ function createItem(question: Question, address: string, root: Question): IInter
     const entry = getEntryTitle(root);
     if (!!entry) res.entry = entry;
   }
-  // A summary step has no "summary" key here, not even an empty one: updateCurrentItem() adds it once
-  // the item is current, because the model only builds the summary for the container that is the
-  // current single input. Nothing is added to the record between the two, so the key still lands
-  // right after the described keys, before the "error" getCurrentItem() sets.
+  // No "summary" key yet: the model builds the summary only for the current container, so
+  // updateCurrentItem() adds it then, still before the "error" getCurrentItem() sets.
   return res;
 }
 
-// The keys of an item that are read off the model's current single input, and are therefore right
-// only for the item that is current: the entry breadcrumb (the mode processes templateTitle for the
-// panel it is standing in) and the summary of a container (the model builds it for that container
-// alone). Called once the model has been moved to the input, never during a bare read.
+// The keys read off the model's current single input, so right only for the current item: the entry
+// breadcrumb (the mode processes templateTitle for the panel it stands in) and a container's
+// summary. Called once the model has been moved to the input, never during a bare read.
 export function updateCurrentItem(input: IInterviewInput): void {
   if (input.isSummary) {
     input.item.summary = getSummaryDescription(input.question);
@@ -341,47 +299,40 @@ export function updateCurrentItem(input: IInterviewInput): void {
   if (!!entry) input.item.entry = entry;
 }
 
-// The model's own localized breadcrumb for the entry a nested input belongs to - "Panel 2", the
-// processed templateTitle, "Row 1", a row name. The interview has no prose of its own to put here,
-// and the string a UI on the same model shows above the input is exactly this one.
+// The model's localized breadcrumb ("Panel 2", the processed templateTitle, "Row 1", a row name): the
+// string a UI on the same model shows above the input.
 function getEntryTitle(root: Question): string {
   const locTitle: any = root.singleInputLocTitle;
   const res = !!locTitle ? locTitle.textOrHtml : undefined;
   return typeof res === "string" && res.length > 0 ? res : undefined;
 }
 
-// Askable: the interviewee can be asked for this value now. A disabled item and an unsupported one - a
-// file, a signature - stay in the inventory, so an answer that names them hears why it is refused.
-// Neither is ever made current.
+// A disabled or unsupported item stays in the inventory, so an answer that names it hears why it is
+// refused; it is never made current.
 export function isAskableInput(input: IInterviewInput): boolean {
   return !input.item.disabled && !input.item.unsupported;
 }
 
-// A summary step is answered when the interviewee said so - the "done" action, which the interview
-// remembers in its skipped set. Never because the container holds a value: an optional dynamic panel
-// with two entries is not finished until the person says it is, which is exactly what the mode does
-// by keeping the summary in front of them.
+// A summary step is answered by "done" (kept in the skipped set), never by the container holding a
+// value: an optional dynamic panel with two entries is not finished until the person says so, as the
+// mode keeps the summary in front of them.
 export function isInputAnswered(input: IInterviewInput, isSkipped: boolean): boolean {
   if (input.isSummary) return isSkipped;
   return isSkipped || !input.question.isEmpty();
 }
 
-// A read of persisted state, never a validation run. validate(false) would compute the answer and
-// discard it - and it starts the asynchronous validators over on every call, so a plain scan of the
-// items would restart them (overview 2.2). What is read here is what an earlier validate(true) left
-// on the question, plus hasRequiredError(), which is synchronous by construction.
+// Reads what an earlier validate(true) left, never validates: validate(false) restarts the
+// asynchronous validators on every call. hasRequiredError() is synchronous.
 export function isInputValid(input: IInterviewInput): boolean {
   return input.question.errors.length === 0 && !input.question.hasRequiredError();
 }
 
-// Validating a question validates what it holds: a container validates its entries - a dynamic panel
-// whose entry holds a dynamic matrix validates the matrix's empty rows, each of them a record of the
-// value (Bug#12147) - and a radiogroup or a checkbox the questions of its selected choices
-// (QuestionSelectBase.validateElementCore). That run puts "Response required." on inputs nobody has
-// asked for yet, and the next current() would carry the error. An input that is empty, that the call
-// did not touch and that carried no error before the call is therefore left as it was, after every
-// validation run but complete()'s. An unanswered required input is an error at complete(), not the
-// moment its entry comes into being or its choice is selected.
+// Validating a question validates what it holds: a container its entries (a dynamic matrix in an
+// entry validates its empty rows, Bug#12147), a radiogroup or a checkbox the questions of its
+// selected choices (QuestionSelectBase.validateElementCore). That puts "Response required." on inputs
+// nobody has asked for yet. So after every validation run but complete()'s, an input that is empty,
+// untouched by the call and had no error before is cleared: an unanswered required input is an error
+// at complete(), not when its entry appears or its choice is selected.
 export function clearUntouchedInputErrors(inputs: Array<IInterviewInput>,
   isTouched: (input: IInterviewInput) => boolean): void {
   inputs.forEach(input => {
@@ -397,17 +348,15 @@ export function getInputErrors(input: IInterviewInput): Array<string> {
   return input.question.errors.map(error => error.getText());
 }
 
-// The interview selects its own next input (the issue's rule) and then tells the model, so that
-// survey.currentSingleQuestion and its currentSingleInputQuestion always agree with current(): a UI
-// rendering the same model shows the input the interview is asking for.
+// The interview selects its next input itself, then tells the model, so that
+// survey.currentSingleQuestion and currentSingleInputQuestion agree with current() and a UI on the
+// same model shows the input being asked.
 //
-// A root inside a choice is not a page element: the model's current for it is its choice's owner - the
-// outermost one. The mode walks the questions of the owner's selected choices as the owner's own
-// steps (its parentQuestion link), so the question is focused as that step, and a UI on the same model
-// shows it; the survey then also considers itself at the end on the last of them, which a survey with
-// an onServerValidateQuestions handler needs to complete. A host that turned the owner's steps off
-// through onCheckSingleInputPerPageMode gets the owner alone, with the panel under its choice.
-// current() is unaffected: it is derived from the inventory, never read off the model.
+// A root inside a choice is not a page element: the model's current is its outermost choice owner.
+// The mode walks the owner's selected-choice questions as the owner's own steps, so the question is
+// focused as that step; the survey then also sees itself at the end on the last one, which an
+// onServerValidateQuestions handler needs to complete. A host that turned those steps off
+// (onCheckSingleInputPerPageMode) gets the owner alone. current() never reads the model.
 export function makeInputCurrent(survey: SurveyModel, input: IInterviewInput): void {
   if (!input) return;
   const owner = getChoiceOwner(input.root);
@@ -416,9 +365,8 @@ export function makeInputCurrent(survey: SurveyModel, input: IInterviewInput): v
   if (input.question === input.root && !isOwnerStep) {
     survey.currentSingleQuestion = owner || input.root;
   } else {
-    // Sets the root current and walks setSingleInputQuestion down the whole parent chain; its final
-    // focusInputElement is a no-op with no DOM. A container nested inside another one is reached the
-    // same way: it is a nested input of its parent before it is a container of its own.
+    // Sets the root current and walks setSingleInputQuestion down the whole parent chain (its final
+    // focusInputElement is a no-op with no DOM), so a nested container is reached too.
     input.question.singleInputBehavior.focusSingleInput(false);
   }
   if (input.isSummary) {
@@ -442,17 +390,15 @@ export function getAnsweredValue(input: IInterviewInput): any {
   return !!comment ? { value: value, comment: comment } : value;
 }
 
-// Validators run only with fireCallback = true, and only when an input is written, at creation for
-// an input that already holds a value, and at completion. validateSingleInput() is the mode's own
-// call and validates the leaf it considers current; for every other input - a revisit, a dependent
-// input, a plain root the mode has no nested leaf for - the question validates itself.
+// Validators run only with fireCallback = true: on a write, at creation for an input that holds a
+// value, and at completion. validateSingleInput() validates the leaf the mode considers current; any
+// other input (a revisit, a dependent input, a plain root) validates itself.
 export function validateInput(survey: SurveyModel, input: IInterviewInput): void {
   const root = input.root;
   if (input.isSummary) {
-    // The container's own errors - MinRowCountError, a required container with no entries - are
-    // what a summary step reports, and they are written by validating the container itself after
-    // every add and every remove. The same run puts a duplicated key on the key field of every entry
-    // that carries it.
+    // A summary step reports the container's own errors (MinRowCountError, a required container with
+    // no entries), so the container validates itself after every add and remove. The same run marks
+    // a duplicated key on every entry that carries it.
     input.question.validate(true);
     return;
   }

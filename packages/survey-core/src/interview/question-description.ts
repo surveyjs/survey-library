@@ -5,20 +5,16 @@ import {
 } from "survey-core";
 import type { ISelectQuestion, ItemValue, Question, QuestionValueType } from "survey-core";
 
-// One plain record per question: what a consumer that cannot render the model - a chat or voice
-// front end, an AI agent, a JSON -> text generator - needs in order to ask for a value
-// and to accept one back. Nothing is derived here that the model can answer: the value type, the
-// items to offer, the role of each item and whether a question can be answered at all are asked of
-// the question (Question.getValueType(), isSelectQuestion(), hasPlainInput, ISelectQuestion), and
-// the questions this layer reaches for a property of their own are named by their class, never by
-// a table of type strings. Everything is read through the live model, so visibleIf, enableIf,
-// requiredIf, choicesVisibleIf, the locale and the text piping are already applied.
+// One plain record per question: what a consumer that cannot render the model needs to ask for a
+// value and to accept one back. Nothing is derived that the model can answer - the value type, the
+// items, the role of each item and whether there is a plain input are asked of the question - and a
+// question is named by its class, never by a table of type strings. Everything is read through the
+// live model, so the conditions, the locale and the text piping are already applied.
 //
-// Keys are emitted only when they carry information: no "description: undefined", no empty arrays,
-// no "disabled: false". A consumer that sees a key can act on it. One empty array does carry it:
-// "choices: []" says nothing can be chosen now - an empty choicesFromQuestion source, an empty list.
+// A key is written only when it carries information: no "disabled: false", no empty arrays, except
+// "choices: []", which says nothing can be chosen now.
 
-export interface IQuestionChoiceDescription {
+interface IQuestionChoiceDescription {
   value: any;
   // only when it differs from String(value)
   text?: string;
@@ -33,7 +29,7 @@ export interface IQuestionChoiceDescription {
 // An input mask as it resolved for the question, the regional format and maskSettings applied. The
 // stored value is a number (numeric, currency), an ISO string in valueFormat (datetime), or - with
 // saveMaskedValue - the text the input shows.
-export interface IQuestionMask {
+interface IQuestionMask {
   type: string;
   // the pattern mask's pattern, or the datetime mask's display pattern ("dd.mm.yyyy")
   pattern?: string;
@@ -52,7 +48,7 @@ export interface IQuestionMask {
   saveMaskedValue?: true;
 }
 
-export interface IQuestionConstraints {
+interface IQuestionConstraints {
   // numbers, or ISO date strings for the date input types
   min?: any;
   max?: any;
@@ -102,7 +98,7 @@ export interface IQuestionDescription {
   items?: Array<IQuestionDescription>;
 }
 
-export interface IQuestionDescriptionOptions {
+interface IQuestionDescriptionOptions {
   // include questions the consumer cannot answer (readOnly, non-input); default false -> undefined
   includeReadOnly?: boolean;
 }

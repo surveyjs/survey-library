@@ -8,17 +8,11 @@ import { getEntryObjects, removeEntry } from "./interview-dynamic";
 // The summary step of a dynamic panel or a dynamic matrix: the list of entries with add / remove /
 // edit that the mode itself offers a respondent, described as an item and answered with an action.
 //
-// Everything here is the model's. The entry titles are the localized strings the summary shows (the
-// processed templateTitle, "Panel 2", "Row 1", a row name), the add caption is the model's
-// addPanelText / addRowText, and the "no entries" line is the question's own noEntriesText /
-// noRowsText. The interview phrases nothing and decides nothing about the order or the content of
-// the list - see overview 2.1: if the step seems to need something the mode does not offer, the fix
-// goes into the mode, for the UI too.
-//
-// The model builds the summary only for the container that is the current single input
-// (QuestionSingleInputBehavior.singleInputSummary returns undefined otherwise), so the description
-// is read for the item that is current and not for every summary step of the inventory. That is the
-// only item whose summary a document ever renders.
+// Everything here is the model's: the entry titles, the add caption and the "no entries" line are the
+// localized strings the UI shows, and the interview decides nothing about the order or the content of
+// the list. If the step seems to need something the mode does not offer, the fix goes into the mode,
+// for the UI too. The model builds the summary only for the current single input (singleInputSummary
+// is undefined otherwise), so only the current item is described with one.
 
 export function getSummaryDescription(container: Question): IInterviewSummary {
   const summary: any = container.singleInputSummary;
@@ -43,10 +37,10 @@ export function getSummaryDescription(container: Question): IInterviewSummary {
   return <IInterviewSummary>res;
 }
 
-interface ISummaryActionResult {
+export interface ISummaryActionResult {
   error?: IInterviewError;
   // "done" is the only action the model has no notion of: it is the interviewee saying the container
-  // is finished, which the interview remembers in its skipped set (tier 04 3).
+  // is finished, which the interview remembers in its skipped set.
   isDone?: boolean;
   // "edit" moved the model into an entry the rule would not have picked - that entry is answered and
   // valid. The result of this one call follows the model instead of the rule.
@@ -101,7 +95,7 @@ function editEntry(container: Question, address: string, index: any): ISummaryAc
   if (!isEntryIndex(index, entries.length)) {
     return { error: badActionIndexError(address, "edit", index, entries.length) };
   }
-  // singInputEditPanel / singleInputEditRow: the model moves to the entry's first question.
+  // The model's own edit (editRecord): it moves to the entry's first question.
   entries[index].btnEdit.action();
   return { followsModel: true };
 }

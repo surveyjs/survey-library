@@ -7,12 +7,12 @@ import type { ISurveyWebRequest, ISurveyWebResponse } from "survey-core";
 
 import { afterEach, describe, expect, test } from "vitest";
 
-// The survey of the issue's example, and the one every transcript test walks. petAge declares its
+// The survey of the Issue#11818 example, and the one every transcript test walks. petAge declares its
 // bounds as properties, so an out-of-range answer produces the model's own "maxError" text - the
-// string the issue prints under the input.
+// string Issue#11818 prints under the input.
 const petJson = {
   title: "Pet survey",
-  // The issue's transcript expects the answer of a question a condition hides to be gone; the model
+  // The Issue#11818 transcript expects the answer of a question a condition hides to be gone; the model
   // keeps it until completion unless the survey says otherwise, so the survey says so.
   clearInvisibleValues: "onHidden",
   elements: [
@@ -815,7 +815,7 @@ describe("interview choice variants (issue #11818)", () => {
     expect(trimmed.survey.data).toEqual({ level: "low" });
   });
 
-  test("A variant of a choice is written, not dropped by the model's check (B3)", async () => {
+  test("A variant of a choice is written, not dropped by the model's check", async () => {
     const iv = await createInterview({ elements: [
       { type: "radiogroup", name: "r", choices: ["Yes", "No"] },
       { type: "checkbox", name: "c", choices: ["Dog", "Cat"] }] });

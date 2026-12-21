@@ -4,7 +4,7 @@ import { createInterview } from "survey-core/interview";
 import type { IInterviewDocument } from "../../src/interview/interview-types";
 import { load } from "js-yaml";
 // The renderer is internal: a consumer reaches it through describe(). The tests build documents by
-// hand because that is the whole of this tier - the documents themselves arrive in tier 04.
+// hand, so they pin the renderer apart from the interview that builds the documents.
 import { renderInterviewDocument } from "../../src/interview/render";
 
 import { describe, expect, test } from "vitest";
@@ -19,7 +19,7 @@ function getYamlBlock(text: string): string {
   return text.substring(start, end);
 }
 
-// The two documents the issue pins, byte for byte: the start of the pet survey and the state right
+// The two documents Issue#11818 pins, byte for byte: the start of the pet survey and the state right
 // after answer("Yes"). Everything a consumer parses is here - the heading it strips, the fence it
 // looks for, the sections it reads, the quoting that keeps "Yes" a string.
 const petStart: IInterviewDocument = {
@@ -182,8 +182,8 @@ describe("interview document rendering (issue #11818)", () => {
     };
     expect(getYamlBlock(renderInterviewDocument(doc)))
       .toBe(lines("progress:", "  answered: 0", "  remainingRequired: 0"));
-    // No "current" key at all: this document is not from single mode, and "current: null" would
-    // say something it does not know.
+    // No "current" key at all: the renderer writes only what the document holds, and "current: null"
+    // would say something it does not know.
     expect(renderInterviewDocument(doc).indexOf("current")).toBe(-1);
   });
 

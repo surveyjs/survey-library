@@ -58,7 +58,7 @@ const MATRIX = {
 };
 
 describe("interview nested elements in choice items (issue #11818)", () => {
-  // The model's rules the tier is built on, pinned once: a later core change fails here first.
+  // The model's rules these tests rely on, pinned once: a later core change fails here first.
   test("The model: the panel shows on a value write, its questions have their owner as parent question and write to the top", () => {
     const survey = new SurveyModel(petJson());
     const owner: any = survey.getQuestionByName("hasPet");
@@ -78,7 +78,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(petName.isVisibleInSurvey, "visibility is not the switch").toBe(true);
   });
 
-  test("Single mode: the questions of a selected choice are asked right after their owner", async () => {
+  test("The questions of a selected choice are asked right after their owner", async () => {
     const iv = await createInterview(petJson());
     expect(iv.current().name).toBe("hasPet");
     expect(iv.describe()).not.toContain("petName");
@@ -109,7 +109,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     ],
   };
 
-  test("The README transcript, single mode", async () => {
+  test("The README transcript", async () => {
     const iv = await createInterview(readmeJson);
     const res = await iv.answer("Yes");
     expect(res.becameVisible).toEqual(["petName"]);
@@ -140,7 +140,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(done.data).toEqual({ hasPet: "Yes", petName: "Rex" });
   });
 
-  test("Single mode: a choice without questions moves on to the next root", async () => {
+  test("A choice without questions moves on to the next root", async () => {
     const iv = await createInterview(petJson());
     const no = await iv.answer("No");
     expect(no.becameVisible).toEqual([]);
@@ -233,7 +233,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(done.data).toEqual({ hasPet: "No" });
   });
 
-  test("Deselection under onHidden in single mode: the value is gone with the answer", async () => {
+  test("Deselection under onHidden: the value is gone with the answer", async () => {
     const iv = await createInterview(petJson({ clearInvisibleValues: "onHidden" }));
     await iv.answer("Yes");
     await iv.answer("Rex");

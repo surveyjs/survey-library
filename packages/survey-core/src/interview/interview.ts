@@ -12,7 +12,7 @@ import {
   isInputAnswered, isInputValid, makeInputCurrent, updateCurrentItem, validateInput, validatePanels,
 } from "./interview-items";
 import { resolveAddress } from "./interview-address";
-import { applySummaryAction } from "./interview-summary";
+import { ISummaryActionResult, applySummaryAction } from "./interview-summary";
 import { IPreparedValue, prepareValue } from "./interview-values";
 import { ensureDetailPanels } from "./interview-detail";
 import { InterviewSkipped, diffSnapshots, noChanges, takeSnapshot } from "./interview-state";
@@ -22,19 +22,14 @@ import {
   requiredCannotSkipError, surveyCompletedError, unknownQuestionError,
 } from "./interview-errors";
 
-// The interview conducts one SurveyModel the integrator owns (overview 2.6). It sets exactly one
-// property of that model - questionsOnPageMode, the mode it drives - and never disposes it, so the
-// same model may be rendered by a UI at the same time and everything else on it stays whatever the
-// developer configured. Nothing is cached: a value written past the interview, by that UI or by the
-// host's own code, is seen on the next call.
+// The interview conducts one SurveyModel the integrator owns. It sets one property,
+// questionsOnPageMode, and never disposes the model, so a UI may render it at the same time. Nothing
+// is cached: a value written past the interview, by that UI or by the host, is seen on the next call.
 class Interview implements IInterview {
-  // The interview's own state, the part the model has no notion of: which optional items the
-  // interviewee chose to skip, and which summary steps were marked done.
+  // The skipped items and the summary steps marked done.
   private skipped = new InterviewSkipped();
-  // The one input the selection rule is suspended for: the entry a summary step's "edit" action
-  // opened. That entry is answered and valid, so the rule would walk straight past it, and the
-  // interviewee has just asked to see it. It is dropped by the next call that writes anything, which
-  // is where the rule resumes.
+  // The entry a summary step's "edit" opened, which the selection rule would walk past (it is answered
+  // and valid). The next call that writes drops it.
   private editingQuestion: Question;
   private timeoutValue: number;
   // The mutating calls run one at a time: "queued" counts the calls started and not yet settled, and
@@ -42,8 +37,6 @@ class Interview implements IInterview {
   private queued = 0;
   private lastCall: Promise<void> = Promise.resolve();
 
-  // The one way an interview comes into being (createInterview): initialize() runs once, before the
-  // instance is handed out, and is not something a caller can run again.
   public static create(survey: SurveyModel, options?: IInterviewOptions): Promise<Interview> {
     const res = new Interview(survey, options);
     return res.initialize().then(() => res);
@@ -57,9 +50,8 @@ class Interview implements IInterview {
     return this.surveyValue;
   }
 
-  // The model is put into the mode the interview drives and, if it is showing a start page, started:
-  // the start page is a UI concept that getSingleElements() skips, so an interview would otherwise
-  // never ask its questions and never get past it.
+  // A start page is started: getSingleElements() skips it, so the interview could never ask its
+  // questions nor get past it.
   private async initialize(): Promise<void> {
     const survey: any = this.surveyValue;
     // Setting the property re-runs onQuestionsOnPageModeChanged, which resets the single-input state
@@ -72,10 +64,9 @@ class Interview implements IInterview {
       throw createStartPageError(survey);
     }
     await this.settleSurvey();
-    // A model resumed from data may already hold a value that violates a validator. Validators only
-    // ever run with fireCallback = true, so unless they are run here that input would be reported
-    // valid until something wrote to it - and the interview would ask for the next input instead of
-    // the wrong one.
+    // A model resumed from data may hold a value that violates a validator. Validators run only with
+    // fireCallback = true, so unless they run here the interview would ask for the next input instead
+    // of the wrong one.
     const inputs = this.getInputs();
     const hadErrors = getErrorIds(inputs);
     inputs.forEach(input => {
@@ -85,16 +76,14 @@ class Interview implements IInterview {
     });
     await this.settleSurvey();
     const after = this.getInputs();
-    // A container that holds a value validated its empty entries - a dynamic panel's entry holding
-    // the empty rows of a matrix -, and an owner with a choice selected the empty questions of the
+    // That run also validated the empty entries of a container and the empty questions of a selected
     // choice: nobody has been asked for them yet.
     clearUntouchedInputErrors(after, input => hadErrors[input.question.id] === true);
     this.makeCurrent(after);
   }
 
-  // The issue's rule: the first item, in order, that can be asked and is either unanswered or
-  // invalid. A synchronous read of settled state - it never moves the model, never validates and
-  // never starts anything.
+  // The selection rule: the first item, in order, that can be asked and is unanswered or invalid. A
+  // synchronous read: it never moves the model, validates or starts anything.
   public current(): IInterviewItem | null {
     return this.getCurrentItem(this.getInputs());
   }
@@ -121,12 +110,10 @@ class Interview implements IInterview {
     return this.serialize(() => this.completeCore());
   }
 
-  // Two calls without an await between them would interleave at the settle: the second writes while
-  // the first is waiting, and the first then reports the second's write as its own consequence. So a
-  // call starts once every call before it has settled, resolved or rejected - a rejected one never
-  // blocks the next. An idle interview starts the call at once, synchronously up to its first settle,
-  // as it did before anything was queued. The reads are not queued: they read whatever the model
-  // holds when they are called.
+  // Two calls without an await between them would interleave at the settle, and the first would
+  // report the second's write as its own consequence. So a call starts once every earlier one has
+  // settled; a rejected one never blocks the next. An idle interview starts the call at once,
+  // synchronously up to its first settle. Reads are not queued.
   private serialize<T>(run: () => Promise<T>): Promise<T> {
     const call = (): Promise<T> => new Promise<T>(resolve => resolve(run())).then(
       res => { this.queued--; return res; },
@@ -137,7 +124,7 @@ class Interview implements IInterview {
     return res;
   }
 
-  // Skipping lives only in the interview: the model has no notion of it, and the value - if the input already held one - stays. "Skip" means "move on", not "erase".
+  // The model has no notion of a skip, and the value stays: "skip" means "move on", not "erase".
   private async skipCore(): Promise<IInterviewResult> {
     if (this.isCompleted()) return this.createErrorResult(surveyCompletedError(), []);
     const inputs = this.getInputs();
@@ -149,8 +136,7 @@ class Interview implements IInterview {
       return this.createErrorResult(requiredCannotSkipError(target.address), inputs);
     }
     if (!isInputValid(target)) {
-      // The skip keeps the value, and the error keeps the item current whatever the skipped set says:
-      // refused, so that the consumer hears why the same item comes back.
+      // Refused, so the consumer hears why the same item comes back (invalidCannotSkipError).
       return this.createErrorResult(invalidCannotSkipError(target.address), inputs);
     }
     this.skipped.add(target.question);
@@ -169,9 +155,8 @@ class Interview implements IInterview {
     }
     let inputs = this.getInputs();
     inputs.forEach(input => { if (isAskableInput(input)) input.question.validate(true); });
-    // A container whose own errors no item carries - a single-choice matrix, a matrix dropdown, a
-    // multiple text, a composite - validates itself here, or a RequiredInAllRowsError would keep the
-    // model from completing while the interview reported nothing to correct.
+    // A container whose own errors no item carries validates itself here, or a RequiredInAllRowsError
+    // would block completion while the interview reported nothing to correct.
     getUnreportedContainers(inputs).forEach(container => container.question.validate(true));
     // A panel's own errors - a required panel left empty, an onValidatePanel handler - the same way:
     // the mode validates the current question alone, and survey.tryComplete() would not refuse them.
@@ -180,8 +165,7 @@ class Interview implements IInterview {
     inputs = this.getInputs();
     let errors = this.collectErrors(inputs);
     if (errors.length > 0) {
-      // A required input that was never answered is an error here and nowhere else: the interview
-      // cannot know the person is done until every required input holds a value.
+      // An unanswered required input is an error here and nowhere else.
       return { completed: false, errors: errors, data: survey.data, completedHtml: "" };
     }
     this.makeCurrent(inputs);
@@ -192,8 +176,7 @@ class Interview implements IInterview {
     survey.tryComplete();
     await this.settleSurvey();
     const completed = this.isCompleted();
-    // Server validation puts its errors on the questions, so they are read back the same way every
-    // other error is.
+    // Server validation puts its errors on the questions.
     errors = this.collectErrors(inputs);
     if (!completed && errors.length === 0) {
       errors = [completionBlockedError()];
@@ -219,88 +202,79 @@ class Interview implements IInterview {
       return this.createErrorResult(
         notAskableError(target.address, target.item.disabled ? "disabled" : getUnsupportedReason(target.item)), inputs);
     }
-    // The summary step of a dynamic container takes an action - add, remove, edit, done - and not a
-    // value: the entries are grown and shrunk through the model's own summary, which is what the UI
-    // offers a respondent.
+    // A summary step takes an action, not a value: entries are grown and shrunk through the model's
+    // own summary, as in the UI.
     if (target.isSummary) return this.answerSummary(target, value, inputs);
     const prepared = prepareValue(target.item, target.question, target.address, value);
     if (!!prepared.error) {
-      // Nothing was written, so nothing changed: the result carries the one coded error and the same
-      // current item.
+      // Nothing was written: one coded error and the same current item.
       return this.createErrorResult(prepared.error, inputs);
     }
+    return this.writeAndReport(target, inputs, () => {
+      this.write(target, prepared);
+      return {};
+    });
+  }
+
+  // Add, remove and edit are the model's own gestures (interview-summary.ts); the interview adds only
+  // "done", which the model has no notion of.
+  private answerSummary(target: IInterviewInput, value: any,
+    inputs: Array<IInterviewInput>): Promise<IInterviewResult> {
+    // The model builds a container's summary (entries, remove buttons, add caption) only for its
+    // current single input, so the step is made current before it is acted on.
+    makeInputCurrent(this.surveyValue, target);
+    return this.writeAndReport(target, inputs, () => {
+      const applied = applySummaryAction(target.question, target.address, value);
+      if (!!applied.error) return applied;
+      this.editingQuestion = undefined;
+      if (applied.isDone === true) {
+        this.skipped.add(target.question);
+      } else {
+        // Growing, shrinking or revisiting the list re-opens it: a "done" said earlier was about the
+        // list as it was then, and the interviewee gets the summary back when the new entry is filled.
+        this.skipped.remove(target.question);
+      }
+      return applied;
+    });
+  }
+
+  // The one write path of answer(): a value or a summary action. The order of the steps is behaviour.
+  private async writeAndReport(target: IInterviewInput, inputs: Array<IInterviewInput>,
+    write: () => ISummaryActionResult): Promise<IInterviewResult> {
     const before = takeSnapshot(this.surveyValue, inputs);
     // An expression validator or a min/max bound may depend on the value about to be written, so
     // every input that holds an error now is re-validated after the write. Stale errors would
     // otherwise keep an input current forever.
     const wereInvalid = inputs.filter(input => input !== target && input.question.errors.length > 0);
     const hadErrors = getErrorIds(wereInvalid);
-    this.write(target, prepared);
-    // Validation comes before the settle: it is what starts the asynchronous validators the settle
-    // waits for.
-    validateInput(this.surveyValue, target);
-    wereInvalid.forEach(input => {
-      // A visibleIf that hid an input cleared its errors on its own; validating it again would only
-      // put a required error back on a question nobody can see.
-      if (input.question.isVisibleInSurvey) input.question.validate(true);
-    });
-    validateRevealedInputs(inputs, this.getInputs());
-    await this.settleSurvey();
-    const after = this.getInputs();
-    clearUntouchedInputErrors(after, input => input.question === target.question ||
-      hadErrors[input.question.id] === true);
-    this.makeCurrent(after);
-    const errors = getInputErrors(target).map(message => ({ name: target.address, message: message }));
-    return this.createResult(after, diffSnapshots(before, takeSnapshot(this.surveyValue, after)), errors);
-  }
-
-  // An action on a summary step. Adding, removing and editing an entry are the model's own gestures
-  // and they are run through the model (interview-summary.ts); the interview adds only "done", which
-  // the model has no notion of - an optional container with entries in it is not finished until the
-  // interviewee says so, exactly as the mode keeps the summary in front of them.
-  private async answerSummary(target: IInterviewInput, value: any,
-    inputs: Array<IInterviewInput>): Promise<IInterviewResult> {
-    // The model builds a container's summary - the entries, their remove buttons, the add caption -
-    // only for the container that is its current single input, so the step is made current before it
-    // is acted on. A call that answers this step is a write, and moving the model is what every
-    // write ends with anyway.
-    makeInputCurrent(this.surveyValue, target);
-    const before = takeSnapshot(this.surveyValue, inputs);
-    const wereInvalid = inputs.filter(input => input !== target && input.question.errors.length > 0);
-    const hadErrors = getErrorIds(wereInvalid);
-    const applied = applySummaryAction(target.question, target.address, value);
-    if (!!applied.error) {
-      // No entry was added, removed or opened, so nothing changed: the one coded error and the same
-      // current item. The model goes back to that item - it was moved here only to read the summary.
+    const written = write();
+    if (!!written.error) {
+      // A refused summary action: no entry was added, removed or opened, so nothing changed. The
+      // model goes back to the item it left - it was moved here only to read the summary.
       this.makeCurrent(inputs);
-      return this.createErrorResult(applied.error, inputs);
+      return this.createErrorResult(written.error, inputs);
     }
-    this.editingQuestion = undefined;
-    if (applied.isDone === true) {
-      this.skipped.add(target.question);
-    } else {
-      // Growing, shrinking or revisiting the list re-opens it: a "done" said earlier was about the
-      // list as it was then, and the interviewee gets the summary back when the new entry is filled.
-      this.skipped.remove(target.question);
-      // MinRowCountError, a required container that has just lost its last entry: the container's
-      // own errors are written by validating it after every add and every remove, and so is a
-      // duplicated key on the key fields of its entries.
+    // "done" changes nothing in the model, so there is nothing to validate.
+    if (written.isDone !== true) {
+      // Validation comes before the settle: it starts the asynchronous validators the settle waits
+      // for. On a summary step it writes the container's own errors after an add or a remove.
       validateInput(this.surveyValue, target);
       wereInvalid.forEach(input => {
+        // A visibleIf that hid an input cleared its errors on its own; validating it again would only
+        // put a required error back on a question nobody can see.
         if (input.question.isVisibleInSurvey) input.question.validate(true);
       });
       validateRevealedInputs(inputs, this.getInputs());
     }
     await this.settleSurvey();
     const after = this.getInputs();
-    // Validating the container validates its entries with it, and a freshly added entry is empty by
+    // Validating a container validates its entries with it, and a freshly added entry is empty by
     // definition: what that run put on its inputs is dropped again.
     clearUntouchedInputErrors(after, input => input.question === target.question ||
       hadErrors[input.question.id] === true);
-    // "edit" is the one gesture whose current follows the model instead of the rule: the entry it
-    // opens is answered and valid, so the rule would walk straight past it, and the interviewee has
-    // just asked to see it. It stays current until something is written, and the rule resumes there.
-    if (applied.followsModel === true) {
+    // "edit": current follows the model, not the rule. Set before makeCurrent, because
+    // getCurrentInput reads it.
+    if (written.followsModel === true) {
       this.editingQuestion = this.getModelLeaf();
     }
     this.makeCurrent(after);
@@ -324,9 +298,7 @@ class Interview implements IInterview {
     if (prepared.hasComment) {
       target.question.comment = prepared.comment;
     }
-    // An answer un-skips: the interviewee changed their mind about leaving it alone.
     this.skipped.remove(target.question);
-    // The entry an "edit" opened has been answered: the selection rule takes over again.
     this.editingQuestion = undefined;
   }
 
@@ -345,21 +317,16 @@ class Interview implements IInterview {
     return inputs.filter(input => input.question === resolved.question)[0];
   }
 
-  // Two different mistakes, and a consumer acts on them differently. "badAddress": the text is not
-  // an address at all, or it indexes an entry that does not exist - the answer to which is the "add"
-  // action of a summary step, not another address. "unknownQuestion": the address is well formed and
-  // names nothing that is being asked for, and the message lists what is.
+  // Two mistakes a consumer acts on differently. "badAddress": not an address, or an index past the
+  // entries (the fix is the "add" action). "unknownQuestion": well formed but names nothing being
+  // asked for; the message lists what is.
   private createAddressError(inputs: Array<IInterviewInput>, name: string): IInterviewError {
     const resolved = resolveAddress(this.surveyValue, name);
     if (resolved.isBad === true) return badAddressError(name);
     // The model builds the entries of a container with a data source, so the address resolves, but
     // nothing inside it is an item (interview-dynamic.ts hasDataSource).
     if (!!resolved.question && !!getDataSourceOwner(resolved.question)) return notAskableError(name, "dataSource");
-    return unknownQuestionError(name, this.getAskableAddresses(inputs));
-  }
-
-  private getAskableAddresses(inputs: Array<IInterviewInput>): Array<string> {
-    return inputs.filter(input => isAskableInput(input)).map(input => input.address);
+    return unknownQuestionError(name, inputs.filter(input => isAskableInput(input)).map(input => input.address));
   }
 
   private isCompleted(): boolean {
@@ -392,9 +359,7 @@ class Interview implements IInterview {
   private getCurrentItem(inputs: Array<IInterviewInput>): IInterviewItem | null {
     const input = this.getCurrentInput(inputs);
     if (!input) return null;
-    // The two keys that are read off the model's current single input - the entry breadcrumb and a
-    // container's summary - are filled here, for the one item that is current, because the model has
-    // just been moved to it.
+    // The breadcrumb and the summary are read off the model's current single input, so only here.
     updateCurrentItem(input);
     const errors = getInputErrors(input);
     // The first error text goes on the record, where a consumer reads it next to the value it has to
@@ -403,10 +368,9 @@ class Interview implements IInterview {
     return input.item;
   }
 
-  // The interview selects and then tells the model. When there is nothing left to ask, the model is
-  // moved to the last input instead of to nothing: that is where a respondent stands when they press
-  // Complete, and the model's completion path checks it - a survey with an onServerValidateQuestions
-  // handler does not complete unless the mode considers itself at the end.
+  // With nothing left to ask, the model moves to the last input: that is where a respondent stands
+  // when they press Complete, and a survey with an onServerValidateQuestions handler does not
+  // complete unless the mode considers itself at the end.
   private makeCurrent(inputs: Array<IInterviewInput>): void {
     const input = this.getCurrentInput(inputs) || getLastAskableInput(inputs);
     makeInputCurrent(this.surveyValue, input);
@@ -445,17 +409,15 @@ class Interview implements IInterview {
     return { answered: answered, remainingRequired: remainingRequired };
   }
 
-  // The whole map, in item order. The issue calls it "a short answered: map"; a consumer that wants
-  // it short truncates it - the interview does not guess which answers matter. A skipped item is not
-  // in it: it holds whatever it held, and the interviewee said they did not want to answer it.
+  // The whole map, in item order: a consumer that wants it short truncates it; the interview does not
+  // guess which answers matter. A skipped item is left out: the interviewee chose not to answer it.
   private getAnswered(inputs: Array<IInterviewInput>): { [address: string]: any } {
     const res: { [address: string]: any } = {};
     inputs.forEach(input => {
       if (input.question.isEmpty()) return;
       if (input.isSummary) {
-        // The container's whole value - the array of panels, the array of rows - under its own
-        // address, once the interviewee said the list is done. Its inputs stay listed under their own
-        // addresses either way, so a consumer can read the answers at whichever level it works at.
+        // The container's whole value, once the list is done. Its inputs stay listed under their own
+        // addresses either way, so a consumer reads the answers at whichever level it works at.
         if (this.isAnswered(input)) res[input.address] = input.question.value;
         return;
       }
@@ -465,8 +427,6 @@ class Interview implements IInterview {
     return res;
   }
 
-  // The title, the progress, the answers so far, the changes and the errors of the call, and the
-  // item that is current.
   private createDocument(inputs: Array<IInterviewInput>, changes?: IInterviewChanges,
     errors?: Array<IInterviewError>): IInterviewDocument {
     const res: IInterviewDocument = {
@@ -474,8 +434,7 @@ class Interview implements IInterview {
       progress: this.getProgress(inputs),
       answered: this.getAnswered(inputs),
     };
-    // A bare describe() carries neither: they are the consequences of one call, and a document that
-    // is not the answer to a call has no call to report on.
+    // A bare describe() answers no call, so it has no changes or errors to report.
     if (!!changes) res.changes = changes;
     if (!!errors) res.errors = errors;
     res.current = this.getCurrentItem(inputs);
@@ -501,19 +460,16 @@ class Interview implements IInterview {
     return this.createResult(inputs, noChanges(), [error]);
   }
 
-  // Every mutating call ends here, and so does initialize(). The materialization pass comes first: a
-  // row this call made visible - the load, a write that revealed it through rowsVisibleIf, a summary
-  // step that added it - gets its detail panel now, and whatever creating the panel starts (a choicesByUrl
-  // request, an asynchronous validator of a defaultValue) is drained by the settle right after it, in
-  // the same call. No read ever creates a panel (interview-detail.ts).
+  // Every mutating call ends here, and so does initialize(). A row this call made visible gets its
+  // detail panel first, so whatever creating the panel starts (a choicesByUrl request, an
+  // asynchronous validator) is drained by the settle in the same call. No read creates a panel.
   private settleSurvey(): Promise<void> {
     ensureDetailPanels(this.surveyValue);
     return settle(this.surveyValue, this.timeoutValue);
   }
 }
 
-// Which of the inputs carry an error now, by question id: the "before" a call's untouched-errors rule
-// compares with.
+// The "before" of clearUntouchedInputErrors: the inputs that carry an error now.
 function getErrorIds(inputs: Array<IInterviewInput>): { [id: string]: boolean } {
   const res: { [id: string]: boolean } = {};
   inputs.forEach(input => {
@@ -522,12 +478,10 @@ function getErrorIds(inputs: Array<IInterviewInput>): { [id: string]: boolean } 
   return res;
 }
 
-// The inputs a call has revealed - by a visibleIf, a rowsVisibleIf, a selected choice, an added entry
-// - that hold a value. A visibleIf that hid an input cleared its errors, and the value it kept (the
-// model clears it only if the survey says so) was never validated again, so an invalid one would be
-// neither current nor listed and would surface only at complete(). The same holds for a resumed value
-// on a question that was hidden at the hand-over. A summary step is left out: validating a container
-// validates every entry with it, empty ones included, and its entries are inputs of their own here.
+// The inputs a call has revealed that hold a value. Hiding an input cleared its errors, and the value
+// it kept was never validated again, so an invalid one would surface only at complete(); the same for
+// a resumed value on a question hidden at the hand-over. A summary step is left out: validating a
+// container validates every entry, empty ones included, and its entries are inputs of their own.
 function validateRevealedInputs(before: Array<IInterviewInput>, after: Array<IInterviewInput>): void {
   const wereListed: { [id: string]: boolean } = {};
   before.forEach(input => { wereListed[input.question.id] = true; });
@@ -545,11 +499,9 @@ function getLastAskableInput(inputs: Array<IInterviewInput>): IInterviewInput {
   return askable[askable.length - 1];
 }
 
-// A SurveyModel instance is used as is - a subclass is an instance too, and the interview reads and
-// writes it through the public Question/SurveyModel surface only, so a subclass is transparent. A
-// plain object is JSON and becomes a model with nothing else configured: the convenience form for a
-// survey that needs no setup. Anything a developer wants set - locale, data, variables, providers,
-// events - means building the model themselves and passing it.
+// A SurveyModel instance, a subclass included, is used as is. A plain object is JSON and becomes a
+// model with nothing else configured; a locale, data, variables, providers or events mean building
+// the model and passing it.
 export function createInterview(survey: SurveyModel | any, options?: IInterviewOptions): Promise<IInterview> {
   let model: SurveyModel;
   try {
@@ -563,9 +515,8 @@ export function createInterview(survey: SurveyModel | any, options?: IInterviewO
   return Interview.create(model, options);
 }
 
-// The options carry nothing the model can express (interview-types.ts IInterviewOptions). A key that
-// is not one of them - the issue's { data, locale } - would be dropped without a word, and the caller
-// would lose the data they passed, so it is refused and named.
+// The options carry nothing the model can express. An unknown key, such as { data, locale } in
+// Issue#11818, would be dropped without a word and lose the caller's data, so it is refused and named.
 const INTERVIEW_OPTION_KEYS = ["timeout"];
 
 function checkOptions(options: any): void {
@@ -617,10 +568,9 @@ function describeArgument(survey: any): string {
   return "a value of type \"" + typeof survey + "\"";
 }
 
-// start() validates the start page and returns false when a required question on it is empty. Those
-// questions are never items - getSingleElements() skips the start page - so the interview cannot ask
-// them; the owner answers them or turns firstPageIsStartPage off before the hand-over. The model is
-// left in the "starting" state.
+// start() returns false when a required start-page question is empty. The interview never asks
+// start-page questions, so the owner answers them or turns firstPageIsStartPage off before the
+// hand-over. The model stays "starting".
 function createStartPageError(survey: any): IInterviewRejection {
   const names = getStartPageErrorNames(survey);
   const error = createRejection(InterviewErrorCodes.startPageIncomplete, "The survey is showing its " +

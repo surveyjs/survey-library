@@ -1,11 +1,8 @@
 import { IInterviewChanges, IInterviewDocument, IInterviewError, IInterviewItem } from "./interview-types";
 import { toYaml } from "./yaml";
 
-// The one place the interview turns a document into text. Everything else builds an
-// IInterviewDocument and hands it over. Nothing here reads a model - a document is plain records - and nothing anywhere else assembles Markdown
-// or YAML by hand.
-//
-// The shape is a Markdown heading and one fenced yaml block:
+// The one place the interview turns a document into text; nothing here reads a model. The shape is a
+// Markdown heading and one fenced yaml block:
 //
 //   # <title>
 //
@@ -14,16 +11,14 @@ import { toYaml } from "./yaml";
 //   ```
 //
 // A chat UI strips the heading and renders the block; an agent looks for the first fenced yaml
-// block. Both need the document to start the same way every time, which is why a survey with no
-// title still gets a heading.
+// block. Both need the same start every time, so a survey with no title still gets a heading.
 
 const DEFAULT_TITLE = "Survey";
 const FENCE = "```";
 // Non-empty lists only, always in this order.
 const CHANGE_KEYS: Array<keyof IInterviewChanges> = ["becameVisible", "becameHidden", "becameRequired"];
-// The one key of an item record that is not written out. valueType is what a value is, and a reader
-// of the document already knows it from the choices, the input type or the constraints. The item
-// records keep it: they are the API, and this is the text.
+// valueType stays in the item records, which are the API, and is left out of the text: a reader
+// knows it from the choices, the input type or the constraints.
 const ITEM_INTERNAL_KEYS = ["valueType"];
 
 export function renderInterviewDocument(doc: IInterviewDocument): string {
@@ -35,13 +30,12 @@ function getHeading(doc: IInterviewDocument): string {
   return title.length > 0 ? title : DEFAULT_TITLE;
 }
 
-// The heading is the one text outside the block, and the title pipes answers in: "Hello {nm}" with an
-// nm that holds a newline and a ```yaml fence would put a block of the interviewee's making before the
-// real one, and a consumer reads the first. So every line break becomes a space, and a run of three or
-// more backticks or tildes gets a backslash before each. Once the text is one line CommonMark cannot
-// open a fence in it anyway, but a consumer that searches the text for ```yaml could; \` and \~ are
-// CommonMark escapes and render as the plain characters. Any other text written outside the block
-// goes through this function too.
+// The heading is the one text outside the block, and the title pipes answers in: an answer holding a
+// newline and a ```yaml fence would put a block of the interviewee's making before the real one, and
+// a consumer reads the first. So every line break becomes a space, and each character of a run of
+// three or more backticks or tildes is escaped: on one line CommonMark opens no fence anyway, but a
+// consumer that searches the text for ```yaml could. \` and \~ render as the plain characters. Any
+// other text written outside the block goes through this function too.
 const LINE_BREAK_REGEX = /[\r\n\v\f\u0085\u2028\u2029]+/g;
 const FENCE_RUN_REGEX = /`{3,}|~{3,}/g;
 

@@ -183,7 +183,7 @@ describe("interview completion (issue #11818)", () => {
 const PANEL_REQUIRED_ERROR = "Response required: answer at least one question.";
 
 describe("interview completion validates panels (Issue#11818)", () => {
-  test("A required static panel with every field skipped blocks the completion under the panel's name (B1)", async () => {
+  test("A required static panel with every field skipped blocks the completion under the panel's name", async () => {
     const json = { elements: [{ type: "panel", name: "contact", isRequired: true,
       elements: [{ type: "text", name: "phone" }, { type: "text", name: "email" }] }] };
     expect(new SurveyModel(json).tryComplete(), "the model itself refuses").toBe(false);

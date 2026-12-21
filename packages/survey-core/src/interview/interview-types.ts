@@ -1,24 +1,21 @@
 import type { SurveyModel } from "survey-core";
 import type { IQuestionDescription } from "./question-description";
 
-// The public surface of survey-core/interview. Everything the six tiers of issue #11818 add is
-// declared here, so a later tier fills in behavior and never changes a shape a consumer already
-// reads. Nothing the SurveyModel can express appears in the options (overview 2.6): data, locale,
-// variables, providers and events are set on the model by its owner before it is handed over.
+// The public surface of survey-core/interview. Nothing the SurveyModel can express appears in the
+// options: data, locale, variables, providers and events are set on the model by its owner before
+// it is handed over.
 export interface IInterviewOptions {
   // milliseconds to wait for getRunningAsyncOperations() to drain; 0 = do not wait
   timeout?: number;
 }
 
-// An item the interviewee can be asked: one single input of the model's inputPerPage mode
-// (overview 2.1). "name" is the address (overview 1); the description fields come from the
-// question description layer (question-description.ts); the rest is filled by tier 04 (plain questions) and tier 06 (nested
-// inputs, summary steps).
+// An item the interviewee can be asked: one single input of the model's inputPerPage mode. "name"
+// is the address; the description fields come from question-description.ts.
 export interface IInterviewItem extends IQuestionDescription {
   name: string;
   // nested input: the model's localized entry title ("Panel 2", "Row 1", a row name)
   entry?: string;
-  // a dynamic container's summary step (tier 06)
+  // a dynamic container's summary step
   summary?: IInterviewSummary;
   // next to unsupported: "dataSource" is a dynamic container whose records a data source owns, which
   // the interview does not support yet. No reason at all says nothing ever will: a file to upload, a
@@ -48,7 +45,7 @@ export interface IInterviewAction {
 export interface IInterviewError {
   name: string;
   message: string;
-  // present only for errors the interview raises itself (tier 04 table)
+  // present only for errors the interview raises itself (InterviewErrorCodes)
   code?: string;
 }
 

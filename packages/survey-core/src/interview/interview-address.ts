@@ -1,39 +1,23 @@
 import type { Question, SurveyModel } from "survey-core";
 import { getEntryIndexOf, getEntryObjects, isDynamicContainer, isDynamicMatrix } from "./interview-dynamic";
 
-// The address of an input: the string that names it in answer(name, value), in errors[].name and in
-// the answered map. A plain question name at the top level, "medications[0].dose" for a question of
-// the first panel of a dynamic panel, "items[0].quantity" for a cell of a dynamic matrix,
-// "matrix.row1.column1" for a cell of a matrix dropdown, "contact.email" for an item of a multiple
-// text or a question of a composite component, and any nesting of those - "orders[1].items[0].sku".
+// The address of an input names it in answer(name, value), in errors[].name and in the answered map:
+// "email" at the top level, "medications[0].dose" in an entry of a dynamic panel or matrix,
+// "matrix.row1.column1" in a matrix dropdown, "contact.email" in a multiple text or a composite, and
+// any nesting of those. getAddress() writes addresses and resolveAddress() reads them; nothing else
+// composes one.
 //
-// It is the same grammar as the tester's target names (SurveyTestTargets.nameOf / resolve,
-// src/tester/test-targets.ts). The two are twins that must stay in step, and they are separate on
-// purpose: a sub-bundle imports nothing but "survey-core" and the shared src/utils/survey-async.ts
-// (overview 2.5), so neither can import the other, and unifying them by moving the grammar into
-// survey-core is a later task. A test in
-// tests/interview/interviewAddressTests.ts pins the two against each other over a nested fixture.
-//
-// Two differences from the tester, both deliberate:
-//   - an entry is indexed over what the interviewee sees - visiblePanels / visibleRows, the very list
-//     the summary step numbers and the "remove" and "edit" actions index - where the tester indexes
-//     panels. With templateVisibleIf hiding a panel the two disagree, and so does the index into the
-//     data; an interview that emitted an address the summary step cannot act on would be worse.
-//   - a segment that carries a ".", a "[", a "]" or a quote is written as a double-quoted JSON
-//     string ('contact."e.mail"'), which the tester's grammar has no form for at all.
-//
-// The interview composes an address nowhere else: getAddress() writes them and resolveAddress()
-// reads them. getPanelAddress() writes the name a panel's errors are reported under, and
-// getEntryAddress() / getChildAddress() write the segment of an entry or of a row.
+// The grammar is the twin of the tester's (src/tester/test-targets.ts). The two cannot import each
+// other, so interviewAddressTests.ts pins them against each other. Two differences are deliberate:
+// an entry is indexed among the entries shown (visiblePanels / visibleRows), as the summary step's
+// "remove" and "edit" index them, where the tester counts every panel; and a segment that holds ".",
+// "[", "]" or a quote is a JSON string ('contact."e.mail"'), which the tester has no form for.
 
-// The one ceiling of the interview. The depth of a question is the number of container questions
-// above it - the parentQuestion hops from it to a root - so a root is at depth 0 and the address of a
-// question at depth d has d + 1 segments. A question at depth <= MAX_NESTING_DEPTH exists for the
-// interview and nothing deeper does: getAddress() writes no address for it, parseAddress() reads
-// none, the inventory walks no container at the ceiling (interview-items.ts) and no detail panel is
-// created below it (interview-detail.ts). All of them read this constant, so the grammar, the
-// inventory and the document agree on what exists. Nothing a survey can express reaches it; it also stops a cycle in a
-// broken model from hanging the caller. Same value as the tester's MAX_TARGET_DEPTH.
+// The one ceiling of the interview. A question's depth is the number of containers above it, so a
+// root is at depth 0. Nothing deeper than MAX_NESTING_DEPTH exists for the interview: getAddress()
+// writes no address for it, parseAddress() reads none, and the inventory (interview-items.ts) and the
+// detail-panel pass (interview-detail.ts) stop at the ceiling. No survey reaches it; it stops a cycle
+// in a broken model from hanging the caller. Same value as the tester's MAX_TARGET_DEPTH.
 export const MAX_NESTING_DEPTH = 20;
 // A segment is written bare unless it carries one of the characters the grammar itself uses.
 const BARE_SEGMENT_REGEX = /^[^.[\]"]+$/;
@@ -47,35 +31,20 @@ interface IInterviewAddressSegment {
 
 interface IInterviewAddressResolution {
   question?: Question;
-  // The text is malformed, or an index is past the number of entries there are now. The second is
-  // not "unknown": the address is well formed and the entry simply does not exist yet, and the way
-  // to make it exist is the summary step's "add" action, not an answer to an address.
+  // The text is malformed, or an index is past the entries there are now. The second is not
+  // "unknown": the summary step's "add" action makes the entry exist, not an answer to an address.
   isBad?: boolean;
 }
 
-// Names and addresses are arbitrary text, and "constructor", "toString" and
-// "__proto__" are text like any other. A lookup keyed by them has no prototype: a missing name reads
-// undefined rather than an Object.prototype member, and a write never lands on a shared built-in.
+// Names are arbitrary text, "__proto__" and "constructor" included. A lookup without a prototype
+// reads undefined for a missing name, and a write never lands on a shared built-in.
 export function createNameLookup<T>(): { [name: string]: T } {
   return Object.create(null);
 }
 
-// The entry at a position of the container at "address": "medications" and 0 give "medications[0]".
-function getEntryAddress(address: string, index: number): string {
-  return address + "[" + index + "]";
-}
-
-// A named child of what "address" names - a field of an entry, a row of a matrix dropdown, an item of
-// a multiple text: "medications[0]" and "dose" give "medications[0].dose", and a name that carries a
-// delimiter is quoted.
-function getChildAddress(address: string, name: string): string {
-  return address + "." + quoteSegment(name);
-}
-
-// Derived from the model, never remembered: the input the mode handed out is walked up through
-// parentQuestion, and each hop contributes the container's name plus what identifies the entry the
-// input sits in. Returns undefined when a container of the chain cannot be addressed at all - the
-// caller then has no address for that input rather than one that resolves to something else.
+// Derived from the model, never remembered: each container above the question adds its name and the
+// entry the question sits in. Undefined when a container of the chain cannot be addressed: no address
+// is better than one that resolves to another input.
 export function getAddress(question: Question): string | undefined {
   if (!question || !question.name) return undefined;
   let path = quoteSegment(question.name);
@@ -114,11 +83,10 @@ export function getPanelAddress(panel: any, question: Question): string | undefi
 }
 
 // The container a question is an input of: its parentQuestion, except for a question inside a choice
-// of a radiogroup or a checkbox. The model links that question to the select question as its
-// parentQuestion, so that the inputPerPage mode walks it as a step of its owner, but its value stays at
-// the top level of data under its own name. For the interview it is a root - addressed by its bare
-// name - and never a nested input of its owner.
-// Every parent hop of the interview goes through here rather than reading parentQuestion.
+// of a radiogroup or a checkbox. The model makes the select question its parentQuestion, so that the
+// inputPerPage mode walks it as a step of its owner, but its value stays at the top level of data.
+// For the interview it is a root, addressed by its bare name. Every parent hop of the interview goes
+// through here rather than reading parentQuestion.
 export function getParentContainer(question: Question): Question | undefined {
   const parent: any = !!question ? question.parentQuestion : undefined;
   if (!parent || isInChoiceOf(question, parent)) return undefined;
@@ -143,7 +111,8 @@ function isInChoiceOf(question: Question, owner: Question): boolean {
 function getContainerSegment(parent: any, child: any): string | undefined {
   if (isDynamicContainer(parent)) {
     const index = getEntryIndexOf(parent, child);
-    return index < 0 ? undefined : getEntryAddress("", index);
+    // An entry segment: "medications" and 0 give "medications[0]".
+    return index < 0 ? undefined : "[" + index + "]";
   }
   // The one container whose inputs are not questions of the JSON: the mode synthesizes a radiogroup
   // or a checkbox per row, named after the row, so the row needs no segment of its own.
@@ -155,7 +124,8 @@ function getContainerSegment(parent: any, child: any): string | undefined {
     const index = rows.indexOf(child.data);
     if (index >= 0) {
       const rowName = getRowName(rows[index]);
-      return rowName === undefined ? undefined : getChildAddress("", rowName);
+      // A row segment: "matrix" and "row1" give "matrix.row1"; a name with a delimiter is quoted.
+      return rowName === undefined ? undefined : "." + quoteSegment(rowName);
     }
     // A cell of no visible row - a total row, a row a rowsVisibleIf hides - has no address, as the
     // tester has no name for it.
@@ -237,10 +207,9 @@ function readSegmentName(text: string, pos: number): { value: string, pos: numbe
   return end > pos ? { value: text.substring(pos, end), pos: end } : undefined;
 }
 
-// The live structure, not the mode's navigation list and not the interview's inventory: a revisit
-// may name a question of a panel that is complete and valid, which getSingleInputQuestions() leaves
-// out, and the answer to "does this address name anything at all" must not depend on where the
-// respondent happens to stand.
+// Walks the live structure, not the mode's navigation list or the interview's inventory: a revisit
+// may name a question of a complete, valid panel, which getSingleInputQuestions() leaves out, and
+// whether an address names anything must not depend on where the respondent stands.
 export function resolveAddress(survey: SurveyModel, text: string): IInterviewAddressResolution {
   const segments = parseAddress(text);
   if (!segments) return { isBad: true };

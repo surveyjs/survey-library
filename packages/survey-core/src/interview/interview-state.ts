@@ -4,23 +4,20 @@ import { IInterviewInput, isOnStartPage } from "./interview-items";
 import { createNameLookup, getParentContainer } from "./interview-address";
 import { describeQuestion } from "./question-description";
 
-// The state the model has no notion of, and the "before" picture every mutating call is compared
-// against. Two things live here: the set of inputs the interviewee chose to skip, and the
-// snapshot / diff pair that turns one write into the change report the issue asks for.
+// The state the model has no notion of: the inputs the interviewee skipped, and the snapshot /
+// diff pair that turns one write into its change report.
 
-// One address as it was at a moment in time. "visible" is what makes the report possible at all: a
-// question that is not an item yet has to have a "before" entry, or becoming visible would be
-// indistinguishable from having always been there.
+// "visible": a question that is not an item yet still needs a "before" entry, or becoming visible
+// would look the same as having always been there.
 interface IInterviewStateEntry {
   address: string;
   required: boolean;
   visible: boolean;
 }
 
-// The model knows nothing about "skipped": a question a respondent walked past is simply empty. The
-// interview remembers the gesture, because the input it asks next must not be the one it was just
-// told to leave alone. Keyed by the question and not by its address: an address is a position, and
-// removing an entry would hand the skip of medications[0].dose to the entry that moves into its
+// The model has no "skipped": a question walked past is just empty, yet the next input asked must
+// not be the one just skipped. Keyed by the question, not its address: an address is a position,
+// and removing an entry would hand the skip of medications[0].dose to the entry that moves into its
 // place. A summary step's "done" is the container question's, at any depth.
 export class InterviewSkipped {
   private items = createNameLookup<boolean>();
@@ -48,9 +45,8 @@ function getSkipKey(question: Question): string {
   return question.id;
 }
 
-// The inventory as it is now, plus every root that is currently invisible. The invisible ones carry
-// no value and cannot be answered, and they are here for one reason: so that a question a write
-// makes visible has something to be compared with.
+// The inventory plus every invisible root, so that a question a write makes visible has something
+// to be compared with.
 export function takeSnapshot(survey: SurveyModel, inputs: Array<IInterviewInput>): Array<IInterviewStateEntry> {
   const res: Array<IInterviewStateEntry> = [];
   const seen = createNameLookup<boolean>();
@@ -71,13 +67,10 @@ export function takeSnapshot(survey: SurveyModel, inputs: Array<IInterviewInput>
   return res;
 }
 
-// The union of the two snapshots, reported in item order: the "after" order for what appeared or
-// became required, the "before" order for what is no longer there to order by.
-//
-// becameRequired compares the pair (visible, required), not "required" alone: a question that is
-// required in the JSON and invisible was not being asked for, so the write that reveals it does make
-// it required as far as the interviewee is concerned - which is why the issue's transcript lists
-// petType in becameVisible and in becameRequired at once.
+// Reported in item order: the "after" order for what appeared or became required, the "before"
+// order for what is gone. becameRequired compares (visible, required), not "required" alone: an
+// invisible required question was not being asked for, so the write that reveals it makes it
+// required for the interviewee (the Issue#11818 transcript lists petType in both).
 export function diffSnapshots(before: Array<IInterviewStateEntry>, after: Array<IInterviewStateEntry>): IInterviewChanges {
   const beforeMap = toMap(before);
   const afterMap = toMap(after);

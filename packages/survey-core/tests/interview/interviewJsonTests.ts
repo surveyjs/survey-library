@@ -82,7 +82,7 @@ const richJson = {
 };
 
 describe("interview records as JSON (issue #11818)", () => {
-  test("Every item a single-mode conversation hands out is JSON already", async () => {
+  test("Every item a conversation hands out is JSON already", async () => {
     const iv = await createInterview(richJson);
     const answers: Array<Array<any>> = [
       ["petType", { value: "other", comment: "Ferret" }],

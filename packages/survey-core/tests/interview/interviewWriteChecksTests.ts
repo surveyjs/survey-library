@@ -84,7 +84,7 @@ describe("interview checks on write (issue #11818)", () => {
     expect(iv.survey.data).toEqual({});
   });
 
-  test("Single mode checks a nested input of a multiple text", async () => {
+  test("The interview checks a nested input of a multiple text", async () => {
     const iv = await createInterview({
       elements: [{ type: "multipletext", name: "mt", items: [{ name: "nick", maxLength: 2 }] }],
     });
@@ -143,7 +143,7 @@ describe("interview: questions disabled by an ancestor (issue #11818)", () => {
     ],
   };
 
-  test("Single mode refuses a question of a disabled panel as disabled and skips it", async () => {
+  test("The interview refuses a question of a disabled panel as disabled and skips it", async () => {
     const iv = await createInterview(panelJson);
     expect(iv.current().name).toBe("q1");
     const refused = await iv.answer("inner", "x");
@@ -206,7 +206,7 @@ describe("interview: choices that are missing (issue #11818)", () => {
     ],
   };
 
-  test("Single mode refuses a value for choices that are empty now", async () => {
+  test("The interview refuses a value for choices that are empty now", async () => {
     const iv = await createInterview(emptyJson);
     const res = await iv.answer("dst", "a");
     expect(res.errors.map(error => error.code)).toEqual([InterviewErrorCodes.notAChoice]);

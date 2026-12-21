@@ -1,15 +1,14 @@
-// A YAML emitter for the subset the interview documents use: maps, sequences and scalars. No
-// anchors, no tags, no block scalars, no multi-document streams - and no dependency: survey-core
-// ships none and a sub-bundle may import nothing but "survey-core" and the shared async helper
-// (overview 2.5). It is a pure function of plain data; nothing here knows that a SurveyModel exists.
+// A YAML emitter for the subset the interview documents use: maps, sequences and scalars, from plain
+// data. No anchors, no tags, no block scalars - and no dependency: the sub-bundle imports nothing but
+// "survey-core" and the shared async helper.
 //
-// The one thing it has to get right is quoting. A consumer parses this text with a real YAML
-// parser, and a value that comes back as a boolean, a number or a date where the survey said the
-// string "Yes" is a data bug in someone else's code. So everything a parser could read as something
-// other than a string is quoted, and the tests read every fixture back with js-yaml rather than
-// with a second parser of our own, which would only share the assumptions made here.
+// The one thing it has to get right is quoting. A consumer parses this text with a real YAML parser,
+// and a value that comes back as a boolean, a number or a date where the survey said the string "Yes"
+// is a data bug in someone else's code. So everything a parser could read as something other than a
+// string is quoted, and the tests read every fixture back with js-yaml, not with a parser of our own
+// that would share the assumptions made here.
 
-const DEFAULT_INDENT = 2;
+const INDENT = "  ";
 // A sequence of scalars is written inline while the whole line, the key included, stays inside the
 // width a document is comfortable to read at; past it the items go one per line.
 const MAX_FLOW_WIDTH = 80;
@@ -36,20 +35,13 @@ const FLOW_INDICATOR_REGEX = /[,[\]{}]/;
 // A line that starts with the document end marker ends the document: a root "..." reads back as null.
 const DOCUMENT_END_REGEX = /^\.\.\.(?:\s|$)/;
 
-export function toYaml(value: any, options?: { indent?: number }): string {
-  const unit = getIndentUnit(options);
+export function toYaml(value: any): string {
   const lines: Array<string> = [];
-  writeRoot(value, unit, lines);
+  writeRoot(value, lines);
   return lines.join("\n") + "\n";
 }
 
-function getIndentUnit(options?: { indent?: number }): string {
-  const size = !!options && typeof options.indent === "number" && options.indent > 0
-    ? Math.floor(options.indent) : DEFAULT_INDENT;
-  return new Array(size + 1).join(" ");
-}
-
-function writeRoot(value: any, unit: string, lines: Array<string>): void {
+function writeRoot(value: any, lines: Array<string>): void {
   if (isScalarValue(value)) {
     const isDocumentEnd = typeof value === "string" && DOCUMENT_END_REGEX.test(value);
     lines.push(isDocumentEnd ? quote(value) : formatScalar(value, false));
@@ -60,7 +52,7 @@ function writeRoot(value: any, unit: string, lines: Array<string>): void {
     if (flow !== undefined) {
       lines.push(flow);
     } else {
-      writeSequence(value, "", unit, lines);
+      writeSequence(value, "", lines);
     }
     return;
   }
@@ -68,7 +60,7 @@ function writeRoot(value: any, unit: string, lines: Array<string>): void {
     lines.push("{}");
     return;
   }
-  writeMap(value, "", unit, lines);
+  writeMap(value, "", lines);
 }
 
 // Keys come out in insertion order: the documents are built with a fixed key order and the emitter
@@ -78,7 +70,7 @@ function getKeys(value: any): Array<string> {
   return Object.keys(value).filter(key => value[key] !== undefined);
 }
 
-function writeMap(map: any, pad: string, unit: string, lines: Array<string>): void {
+function writeMap(map: any, pad: string, lines: Array<string>): void {
   getKeys(map).forEach(key => {
     const value = map[key];
     const prefix = pad + formatKey(key) + ":";
@@ -92,7 +84,7 @@ function writeMap(map: any, pad: string, unit: string, lines: Array<string>): vo
         lines.push(prefix + " " + flow);
       } else {
         lines.push(prefix);
-        writeSequence(value, pad + unit, unit, lines);
+        writeSequence(value, pad + INDENT, lines);
       }
       return;
     }
@@ -101,14 +93,14 @@ function writeMap(map: any, pad: string, unit: string, lines: Array<string>): vo
       return;
     }
     lines.push(prefix);
-    writeMap(value, pad + unit, unit, lines);
+    writeMap(value, pad + INDENT, lines);
   });
 }
 
-function writeSequence(value: Array<any>, pad: string, unit: string, lines: Array<string>): void {
+function writeSequence(value: Array<any>, pad: string, lines: Array<string>): void {
   const dash = pad + "- ";
   // A map or a nested sequence starts on the dash line and continues under the text after the dash,
-  // which is where its own indentation begins - two columns, whatever the indent option says.
+  // which is where its own indentation begins.
   const childPad = pad + "  ";
   value.forEach(item => {
     if (isScalarValue(item)) {
@@ -122,13 +114,13 @@ function writeSequence(value: Array<any>, pad: string, unit: string, lines: Arra
         lines.push(dash + flow);
         return;
       }
-      writeSequence(item, childPad, unit, sub);
+      writeSequence(item, childPad, sub);
     } else {
       if (getKeys(item).length === 0) {
         lines.push(dash + "{}");
         return;
       }
-      writeMap(item, childPad, unit, sub);
+      writeMap(item, childPad, sub);
     }
     sub[0] = dash + sub[0].substring(childPad.length);
     sub.forEach(line => lines.push(line));

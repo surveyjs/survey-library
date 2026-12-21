@@ -13,7 +13,7 @@ import { ensureDetailPanels } from "../../src/interview/interview-detail";
 
 import { afterEach, describe, expect, test } from "vitest";
 
-// The dynamic panel of the issue: two questions per entry, the first required, and a templateTitle
+// The dynamic panel of Issue#11818: two questions per entry, the first required, and a templateTitle
 // that pipes the entry's own answer so that the summary lists "Aspirin" and not "Panel 1".
 function medicationsJson(extra?: any): any {
   return {
@@ -564,7 +564,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(completed.errors.some(error => error.name === "satisfaction")).toBe(true);
   });
 
-  test("A single-choice matrix asks the rows a rowsVisibleIf reveals (B2)", async () => {
+  test("A single-choice matrix asks the rows a rowsVisibleIf reveals", async () => {
     const iv = await createInterview({ elements: [
       { type: "checkbox", name: "q1", choices: ["a", "b", "c"], isRequired: true },
       { type: "matrix", name: "m", rows: ["a", "b", "c"], columns: ["x", "y"],
@@ -884,7 +884,7 @@ describe("interview detail panels and the depth ceiling (issue #11818)", () => {
     expect(matrix.visibleRows.map(row => row.isDetailPanelShowing)).toEqual([false, false]);
   });
 
-  test("Detail panels in single mode: a detail question is an item from the first current() on", async () => {
+  test("Detail panels: a detail question is an item from the first current() on", async () => {
     const iv = await createInterview({
       elements: [
         { type: "matrixdynamic", name: "items", rowCount: 1, cellType: "text", columns: [{ name: "sku" }],

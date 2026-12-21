@@ -1,10 +1,8 @@
 import type { IInterviewError, IInterviewItem } from "./interview-types";
 
-// Every error the interview raises itself, in one frozen table. A host localizes on the code, the
-// way it localizes on SurveyLintReasons: the message is English prose meant for a developer or for
-// an agent's next turn, and it may be reworded; the code may not be renamed. Errors that come from
-// the model - a failed validator, a required input - carry no code at all: their message is already
-// the localized text the rendered UI shows for the same error.
+// Every error the interview raises itself. A host localizes on the code, as on SurveyLintReasons:
+// the English message may be reworded, the code may not be renamed. Errors from the model (a failed
+// validator, a required input) carry no code: their message is already the localized UI text.
 export const InterviewErrorCodes = Object.freeze({
   nothingToAnswer: "nothingToAnswer",
   unknownQuestion: "unknownQuestion",
@@ -45,13 +43,11 @@ export function createRejection(code: string, message: string): IInterviewReject
   return error;
 }
 
-// An error the interview raises has no address to point at when it is about the interview as a
-// whole and not about one input: "there is nothing left to answer" is true of the survey.
+// The name of an error about the survey as a whole, not one input.
 const NO_TARGET = "";
 
-// A value as a message names it. JSON form, so that the type stays visible: the string "5" and the
-// number 5 are different answers, and a message that prints both as 5 hides the very mistake the
-// reader is looking for. The same rule as the linter's quoteValue.
+// JSON form keeps the type visible: the string "5" and the number 5 are different answers. The
+// same rule as the linter's quoteValue.
 function quoteValue(value: any): string {
   const res = JSON.stringify(value);
   return res === undefined ? String(value) : res;
@@ -89,7 +85,6 @@ const NOT_ASKABLE_REASONS: { [reason: string]: string } = {
   dataSource: "its entries belong to a data source, which the interview does not read or write",
 };
 
-// The reason an unsupported item gives: the one its record names, or none at all - a file, a signature.
 export function getUnsupportedReason(item: IInterviewItem): InterviewNotAskableReason {
   return item.reason || "unsupported";
 }
@@ -172,8 +167,7 @@ export function badActionError(name: string, action: any): IInterviewError {
   };
 }
 
-// One code for every way an answer to a summary step can be wrong, because they are one statement to
-// the caller: the step lists the entries of a container and the four things that can be done to it.
+// One code for every wrong answer to a summary step: to the caller they are one mistake.
 const SUMMARY_ACTIONS = "\"add\", \"remove\" and \"edit\" with an \"index\", and \"done\"";
 
 export function notAnActionError(name: string): IInterviewError {
@@ -205,9 +199,8 @@ export function badActionIndexError(name: string, action: string, index: any, co
   };
 }
 
-// The address grammar refused the text, or an index named an entry that does not exist. The second
-// is not "unknown": the address is well formed and the entry can be brought into being, and the way
-// to do that is the "add" action of the container's summary step.
+// The grammar refused the text, or an index named an entry that does not exist. Not "unknown":
+// the missing entry can be created through the "add" action of the container's summary step.
 export function badAddressError(name: string): IInterviewError {
   return {
     name: typeof name === "string" ? name : "",
@@ -246,9 +239,8 @@ export function requiredCannotSkipError(name: string): IInterviewError {
   };
 }
 
-// A skip keeps the value (skip means "move on", not "erase"), and an input with an error is current
-// whatever the skipped set says, so a skip that went through would change nothing and hand back the
-// same item - a consumer that skips its way forward would spin on it.
+// A skip keeps the value, and an input with an error is current whatever the skipped set says, so
+// the skip would hand back the same item and a consumer that skips its way forward would spin.
 export function invalidCannotSkipError(name: string): IInterviewError {
   return {
     name: name,

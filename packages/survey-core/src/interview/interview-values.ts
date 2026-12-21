@@ -17,14 +17,12 @@ export interface IPreparedValue {
   error?: IInterviewError;
 }
 
-// The checks the model cannot make. It accepts any value a caller assigns - what keeps a respondent
-// from entering an impossible one is the UI: a list of choices, a numeric field, a date picker, an
-// input mask, a text box that stops at maxLength, check boxes that stop at maxSelectedChoices. A
-// text consumer has none of them, so the same mistakes are caught here, each with a code the
-// consumer can act on, and nothing is written when one of them fires. The tester's
-// checkValueEnterable exists for the same reason (src/tester/test-commands.ts); neither imports the
-// other. The question's value before the write is the stored one: a choice that is disabled now is
-// still accepted where it is already selected.
+// The checks the model cannot make. The model accepts any value a caller assigns; what keeps a
+// respondent from entering an impossible one is the UI - a list of choices, a numeric field, a date
+// picker, an input mask, maxLength, maxSelectedChoices. A text consumer has none of them, so the same
+// mistakes are caught here, each with its own code. The tester's checkValueEnterable
+// (src/tester/test-commands.ts) does the same; neither imports the other. The stored value is passed
+// because a choice that is disabled now is still accepted where it is already selected.
 export function prepareValue(item: IInterviewItem, question: Question, address: string, value: any): IPreparedValue {
   if (isAction(value)) {
     return { error: badActionError(address, value.action) };
@@ -57,27 +55,24 @@ function isPlainObject(value: any): boolean {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-// Only when the set can be enumerated: choices that are still loading from a web service, or that a
-// lazy-loading dropdown fetches page by page, are described as choicesUnknown and nothing is checked
-// against them. "other" and "none" are choices like any other - they are in the described list. A
-// rating lists its scale under rateValues and is checked against it the same way.
+// Only when the set can be enumerated: choices still loading from a web service or fetched page by
+// page are choicesUnknown, and nothing is checked against them. A rating is checked against its
+// rateValues the same way.
 //
-// A choice a choicesEnableIf turned off is refused as a new selection - a respondent cannot click it -
-// and accepted where the question already holds it: the UI keeps a checked item checked when it turns
-// off, so resending ["cat", "dog"] with "cat" stored and disabled is the same answer plus "dog".
+// A choice a choicesEnableIf turned off is refused as a new selection and accepted where the question
+// already holds it: the UI keeps a checked item checked when it turns off, so resending ["cat", "dog"]
+// with "cat" stored and disabled is the same answer plus "dog".
 //
-// Two passes per value, and the first that finds something wins. Exact: the comparison the model
-// makes when it clears an unknown value (ItemValue.getItemByValue - case kept, nothing trimmed), so
-// what passes here is never cleared later, and it is written as sent. Normalized, only when nothing
-// matched exactly: case ignored and whitespace trimmed, and the one choice that matches is written as
-// the choice's own value - the variant itself would be dropped by the model's next validation, with no
-// error to say so. A variant that matches several choices ("a" and "A") names none of them.
+// Two passes per value. Exact first: the comparison the model makes when it clears an unknown value
+// (ItemValue.getItemByValue), so what passes is never cleared later; it is written as sent. Then
+// normalized, case ignored and whitespace trimmed, and the one matching choice is written as the
+// choice's own value: the model's next validation would drop the variant with no error. A variant
+// that matches several choices ("a" and "A") names none of them.
 function matchChoices(item: IInterviewItem, address: string, value: any, stored: any): IMatchedChoices {
   const choices = item.choices || item.rateValues;
   if (!choices || item.choicesUnknown || Helpers.isValueEmpty(value)) return { value: value };
   const available = choices.filter(choice => choice.disabled !== true).map(choice => choice.value);
   const storedValues: Array<any> = Helpers.isValueEmpty(stored) ? [] : Array.isArray(stored) ? stored : [stored];
-  // A disabled choice the question already holds is as selectable as an enabled one.
   const selectable = choices.filter(choice => choice.disabled !== true ||
     storedValues.some(storedValue => isExactChoice(choice.value, storedValue)));
   const values: Array<any> = Array.isArray(value) ? value : [value];
@@ -285,9 +280,8 @@ function checkMaxLength(question: Question, address: string, value: any): IInter
   return tooLongError(address, maxLength, value.length);
 }
 
-// The model disables the remaining check boxes at the limit and never checks the count in code, so
-// without this the described maxCount and the stored value disagree. Counted after the
-// choices are matched: a choice sent twice is one selection.
+// The model disables the remaining check boxes at the limit and never checks the count in code.
+// Counted after the choices are matched: a choice sent twice is one selection.
 function checkChoiceCount(question: Question, address: string, value: any): IInterviewError {
   if (!(question instanceof QuestionCheckboxModel) || !Array.isArray(value)) return undefined;
   const max = question.maxSelectedChoices;

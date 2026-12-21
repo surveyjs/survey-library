@@ -15,7 +15,7 @@ function answeredOf(text: string): any {
   return (load(text.substring(start, text.lastIndexOf("```"))) as any).answered;
 }
 
-// The fixture of the issue's address table, with every container type in it and two levels of
+// The fixture of the Issue#11818 address table, with every container type in it and two levels of
 // nesting. Nothing is answered: an address exists because the structure does, not because a value
 // does.
 const addressJson = {
@@ -38,7 +38,7 @@ const addressJson = {
   ],
 };
 
-// The addresses of that fixture, in inventory order. It is the whole table of the issue in one
+// The addresses of that fixture, in inventory order. It is the whole Issue#11818 table in one
 // place: if a segment rule changes, this list says so.
 const addressList = [
   "email",
@@ -170,7 +170,7 @@ describe("interview addresses (issue #11818)", () => {
     result = await iv.answer("matrix.\"row.one\".c1", "x");
     expect(result.errors).toEqual([]);
     expect(iv.survey.data).toEqual({ contact: { "e.mail": "a@b.c" }, matrix: { "row.one": { c1: "x" } } });
-    // The quoted segment is a quoted YAML key on top of it, by the scalar rule of tier 03.
+    // In the document the address is a YAML key, quoted once more around the segment's own quotes.
     expect(iv.describe()).toContain("\"contact.\\\"e.mail\\\"\": a@b.c");
   });
 

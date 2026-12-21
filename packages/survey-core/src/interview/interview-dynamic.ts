@@ -10,12 +10,9 @@ import type { Question } from "survey-core";
 // not the ceiling of interview-address.ts, and importing that one would close an import cycle.
 const MAX_PANEL_WALK = 20;
 
-// Duck-typed, as the tester duck-types the same shapes: a dynamic container is known by the fact that
-// it holds entries one adds, not by a table of type strings that a custom question type registered
-// under another name would fall out of. A question, because PanelModelBase declares an addPanel of its
-// own, so a page, a static panel and the panel of an entry all have one, and the panel of an entry
-// does reach these checks (interview-address.ts isEntryMissing). isQuestion reads nothing and builds
-// nothing.
+// Duck-typed, as in the tester: a custom question type registered under another name still counts.
+// isQuestion is checked too because PanelModelBase has an addPanel of its own, and the panel of an
+// entry does reach these checks (isEntryMissing in interview-address.ts). Neither read builds anything.
 function isQuestionWith(question: any, method: string): boolean {
   return !!question && question.isQuestion === true && typeof question[method] === "function";
 }
@@ -28,20 +25,17 @@ export function isDynamicMatrix(question: any): boolean {
   return isQuestionWith(question, "addRow");
 }
 
-// A container whose value is a list that grows and shrinks - a dynamic panel, a dynamic matrix. Its
-// entries a respondent adds and removes one at a time, so it owns a summary step: the list of entries
-// with add / remove / edit that the mode itself offers. By the method alone, never by visiblePanels or
-// visibleRows: reading either builds the entries of a question nobody has rendered, and a template's
-// own nested question must never be built by a look.
+// A container whose value is a list that grows and shrinks, so it owns a summary step. Known by the
+// method alone, never by visiblePanels or visibleRows: reading either builds the entries of a question
+// nobody has rendered, and a look must never build them.
 export function isDynamicContainer(question: any): boolean {
   return isDynamicPanel(question) || isDynamicMatrix(question);
 }
 
-// A dynamic panel or a dynamic matrix whose records belong to a data source (the records layer's
-// public "dataSource"). The source owns them: the question refuses writes to its value, it may page
-// them on its own terms, and the records are in survey.data only for some sources. The interview does
-// not support it yet (OPEN 32): the container is one unsupported item with reason "dataSource", and
-// nothing below it is an item. Duck-typed, as hasChoiceElements is.
+// A dynamic panel or a dynamic matrix whose records belong to a data source. The source owns them:
+// the question refuses writes to its value, may page them on its own terms, and keeps them in
+// survey.data only for some sources. So the interview does not support it: the container is one
+// unsupported item with reason "dataSource", and nothing below it is an item.
 export function hasDataSource(question: Question): boolean {
   const target: any = question;
   return !!target && !!target.dataSource;

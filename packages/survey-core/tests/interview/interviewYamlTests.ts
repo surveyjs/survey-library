@@ -173,14 +173,6 @@ describe("interview yaml (issue #11818)", () => {
     expect(yamlOf({ k: [[long]] })).toBe("k:\n  - - " + long + "\n");
   });
 
-  test("The indent option widens the map levels", () => {
-    expect(yamlOf({ a: { b: 1 } })).toBe("a:\n  b: 1\n");
-    expect(toYaml({ a: { b: 1 } }, { indent: 4 })).toBe("a:\n    b: 1\n");
-    // A dash and its space are two columns whatever the option says: a map under a dash has to
-    // start where the dash line's text starts.
-    expect(toYaml({ a: [{ b: 1, c: 2 }] }, { indent: 4 })).toBe("a:\n    - b: 1\n      c: 2\n");
-  });
-
   test("A key whose value is undefined is not written", () => {
     expect(yamlOf({ a: 1, b: undefined, c: 2 })).toBe("a: 1\nc: 2\n");
     expect(yamlOf({ a: { b: undefined } })).toBe("a: {}\n");

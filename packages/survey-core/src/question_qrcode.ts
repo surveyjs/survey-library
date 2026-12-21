@@ -91,4 +91,4 @@ Serializer.addClass(
 
 QuestionFactory.Instance.registerQuestion("qrcode", (name) => {
   return new QuestionQrCodeModel(name);
-});
+}, false);

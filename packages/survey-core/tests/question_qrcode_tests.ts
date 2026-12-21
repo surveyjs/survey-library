@@ -2,6 +2,7 @@ import qrcode from "qrcode-generator";
 import { QuestionQrCodeModel } from "../src/question_qrcode";
 import { SurveyModel } from "../src/survey";
 import { Serializer } from "../src/jsonobject";
+import { ElementFactory, QuestionFactory } from "../src/questionfactory";
 import { createQrCodeMatrix, createQrCodeSvg, createQrCodeSvgDataUrl, createQrCodePngDataUrl } from "../src/utils/qrcode";
 
 import { test, expect, vi } from "vitest";
@@ -34,6 +35,12 @@ test("qrcode: serialization", () => {
     elements: [{ type: "qrcode", name: "q3", text: "A", version: 1, errorCorrection: "H", margin: 2 }]
   }).getQuestionByName("q3");
   expect(q3.toJSON()).toEqual({ name: "q3", text: "A", version: 1, errorCorrection: "H", margin: 2 });
+});
+
+test("qrcode: registered, but not shown in toolbox by default", () => {
+  expect(ElementFactory.Instance.getAllTypes()).toContain("qrcode");
+  expect(ElementFactory.Instance.getAllToolboxTypes()).not.toContain("qrcode");
+  expect(QuestionFactory.Instance.createQuestion("qrcode", "q1").getType()).toBe("qrcode");
 });
 
 test("qrcode: localized text", () => {

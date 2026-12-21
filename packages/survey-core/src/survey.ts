@@ -8264,7 +8264,18 @@ export class SurveyModel extends SurveyElementCore
     if (res.isFound) {
       textValue.isExists = true;
       textValue.value = res.value;
+    } else if (this.isEmptyCommentOfQuestion(name)) {
+      textValue.isExists = true;
+      textValue.value = "";
     }
+  }
+  // An empty comment has no key in the data. {q1-Comment} of a question that keeps a comment (a comment area or
+  // an "Other" item) is an existing empty value then, as an empty {q1} is.
+  private isEmptyCommentOfQuestion(name: string): boolean {
+    const suffix = this.commentSuffix.toLocaleLowerCase();
+    if (!suffix || name.length <= suffix.length || !name.endsWith(suffix)) return false;
+    const question = this.getQuestionByValueName(name.substring(0, name.length - suffix.length), true);
+    return !!question && question.requireUpdateCommentValue;
   }
   private clearingUnusedValuesScope = new Scope();
   private get isClearingUnsedValues(): boolean {
@@ -8796,6 +8807,10 @@ export class SurveyModel extends SurveyElementCore
     var question = this.getQuestionByValueName(name);
     if (question) {
       this.fireOnValueChanged(commentName, newValue, question);
+    }
+    // The texts that use {name-Comment} are refreshed as on a value change (notifyValueChanged)
+    if (locNotification !== true && !this.isLoadingFromJson && !this.isDisposed) {
+      this.notifyElementsOnAnyValueOrVariableChanged(commentName, name, this.getLocStrChangesByName(commentName, newValue));
     }
   }
   /**

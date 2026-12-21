@@ -79,8 +79,11 @@ export abstract class LocalDataSource implements IDataSource {
     }
   }
   // An assignment of the owner's array from outside, inside a batch: the batch goes on from it, as writes made one by one would.
+  // The writes before it go with the array they built: the commit stores only the writes made after it, and nothing without one.
   public onArrayAssigned(): void {
-    if (this.isBatching)this.batchArray = this.readStored();
+    if (!this.isBatching) return;
+    this.batchArray = this.readStored();
+    this.batchOperations = [];
   }
   /* The source does not page, so the request has nothing to say to it: the list reads it with no
      request at all wherever it reads through (a method with fewer parameters satisfies the

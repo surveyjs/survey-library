@@ -801,6 +801,34 @@ describe("baseselect", () => {
     q1.clickItemHandler(q1.choices[0], false);
     expect(survey.data.q1, "#4 untick apple").toEqual([{ value: "banana", comment: "c2", name: "text2" }, { value: "orange" }]);
   });
+  test("checkbox vs valuePropertyName: a choice hidden and shown again gets its selection back, Bug#12577", () => {
+    ["value", "car"].forEach(name => {
+      [true, false].forEach(viaData => {
+        const title = name + (viaData ? ", survey.data" : ", clicks");
+        const survey = new SurveyModel({
+          elements: [
+            { type: "text", name: "q1" },
+            { type: "checkbox", name: "q2", valuePropertyName: name,
+              choices: ["item1", "item2", { value: "item3", visibleIf: "{q1}='yes'" }] }
+          ]
+        });
+        const q2 = <QuestionCheckboxModel>survey.getQuestionByName("q2");
+        if (viaData) {
+          survey.data = { q1: "yes", q2: [{ [name]: "item1" }, { [name]: "item3" }] };
+        } else {
+          survey.setValue("q1", "yes");
+          q2.clickItemHandler(q2.choices[0], true);
+          q2.clickItemHandler(q2.choices[2], true);
+        }
+        expect(survey.data.q2, title + ", #1 selected").toEqual([{ [name]: "item1" }, { [name]: "item3" }]);
+        survey.setValue("q1", "no");
+        expect(survey.data.q2, title + ", #2 item3 is hidden").toEqual([{ [name]: "item1" }]);
+        survey.setValue("q1", "yes");
+        expect(survey.data.q2, title + ", #3 item3 is shown again").toEqual([{ [name]: "item1" }, { [name]: "item3" }]);
+        expect([...(q2.renderedValue)], title + ", #3 renderedValue").toEqual(["item1", "item3"]);
+      });
+    });
+  });
   test("checkbox vs valuePropertyName, check selectAll and none", () => {
     const survey = new SurveyModel({
       elements: [

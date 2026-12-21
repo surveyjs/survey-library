@@ -689,7 +689,9 @@ export class QuestionCheckboxModel extends QuestionCheckboxBase {
       } else {
         hasChanged = true;
         if (isUnkown) {
-          this.addIntoInvisibleOldValues(val[i]);
+          // Keyed by the choice value: restoreValuesFromInvisible looks it up by a choice value,
+          // while with valuePropertyName the item itself is an object.
+          this.addIntoInvisibleOldValues(rItemVal);
         }
       }
     }

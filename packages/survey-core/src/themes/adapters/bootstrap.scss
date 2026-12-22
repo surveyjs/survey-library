@@ -115,11 +115,11 @@
   --sjs2-border-effect-component-action-brand-secondary-hovered: inset 0px 0px 0px 1px var(--sjs-bs-light-hover-border);
 
   /* .btn:disabled keeps the enabled palette and fades the whole button (opacity: .65) */
-  --sjs2-color-component-action-brand-secondary-disabled-bg: rgba(from var(--sjs-bs-light-bg) r g b / 0.65);
+  --sjs2-color-component-action-brand-secondary-disabled-bg: rgb(from var(--sjs-bs-light-bg) r g b / 0.65);
   --sjs2-color-component-action-brand-secondary-disabled-icon: var(--sjs-bs-on-light);
   --sjs2-color-component-action-brand-secondary-disabled-label: var(--sjs-bs-on-light);
   --sjs2-border-effect-component-action-brand-secondary-disabled: inset 0px 0px 0px 1px
-    rgba(from var(--sjs-bs-light-border) r g b / 0.65);
+    rgb(from var(--sjs-bs-light-border) r g b / 0.65);
 
   --sjs2-color-component-action-neutral-secondary-default-bg: var(--sjs-bs-secondary-bg);
   --sjs2-color-component-action-neutral-secondary-default-icon: var(--sjs-bs-on-secondary);
@@ -129,7 +129,7 @@
   --sjs2-color-component-action-neutral-secondary-hovered-icon: var(--sjs-bs-on-secondary);
   --sjs2-color-component-action-neutral-secondary-hovered-label: var(--sjs-bs-on-secondary);
 
-  --sjs2-color-component-action-neutral-secondary-disabled-bg: rgba(from var(--sjs-bs-secondary-bg) r g b / 0.65);
+  --sjs2-color-component-action-neutral-secondary-disabled-bg: rgb(from var(--sjs-bs-secondary-bg) r g b / 0.65);
   --sjs2-color-component-action-neutral-secondary-disabled-icon: var(--sjs-bs-on-secondary);
   --sjs2-color-component-action-neutral-secondary-disabled-label: var(--sjs-bs-on-secondary);
 
@@ -231,7 +231,7 @@
   --sjs2-color-bg-basic-secondary-dim: var(--bs-tertiary-bg);
   --sjs2-color-bg-basic-tertiary: var(--bs-tertiary-bg, var(--bs-secondary-bg));
   --sjs2-color-bg-brand-primary-disabled: var(--bs-secondary-bg);
-  --sjs2-color-fg-basic-primary-disabled: rgba(from var(--bs-body-color) r g b / 0.5);
+  --sjs2-color-fg-basic-primary-disabled: rgb(from var(--bs-body-color) r g b / 0.5);
 
   --sjs2-color-border-basic-primary: var(--bs-emphasis-color, var(--bs-body-color));
   --sjs2-color-border-basic-secondary: var(--bs-border-color, #dee2e6);

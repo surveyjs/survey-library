@@ -231,6 +231,30 @@ describe("custom lint rules - severity, suppression and the result", () => {
     const res = lintSurvey(clean, { customRules: [first, second] });
     expect(res.findings.map(f => [f.ruleId, f.severity])).toEqual([["test/first", "warning"]]);
   });
+  test("a rule's own report after one through a stored context is its own", () => {
+    let stored: ILintCustomRuleContext;
+    const first: ILintCustomRule = { id: "test/first", defaultSeverity: "warning", run(ctx) { stored = ctx; } };
+    const second: ILintCustomRule = {
+      id: "test/second", defaultSeverity: "info",
+      run(ctx) {
+        stored.report({ message: "Late.", path: "elements[0]" });
+        ctx.report({ message: "Own.", path: "elements[0]" });
+      },
+    };
+    const res = lintSurvey(clean, { customRules: [first, second] });
+    expect(res.findings.map(f => [f.ruleId, f.severity, f.message]))
+      .toEqual([["test/first", "warning", "Late."], ["test/second", "info", "Own."]]);
+  });
+  test("a suggestion and a non-empty related reach the finding", () => {
+    const related = [{ path: "elements[0]", elementName: "q1" }, { path: "title" }];
+    const rule: ILintCustomRule = {
+      id: "test/pass", defaultSeverity: "warning",
+      run(ctx) { ctx.report({ message: "M", path: "elements[0].name", suggestion: "q2", related: related }); },
+    };
+    const finding = lintSurvey(clean, { customRules: [rule] }).findings[0];
+    expect(finding.suggestion).toBe("q2");
+    expect(finding.related).toEqual(related);
+  });
 });
 
 describe("custom lint rules - a call the host got wrong", () => {

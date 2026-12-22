@@ -262,6 +262,228 @@ describe("container known keys: one rule by value name, one walk, one write per 
   });
 });
 
+describe("a records question's clean-up writes its value once", () => {
+  const cleanupTypes = ["matrixdynamic", "matrixdropdown", "paneldynamic"];
+  const recordQuestions = [{ type: "text", name: "a" }, { type: "dropdown", name: "d", choices: ["a", "b"] }];
+  // Three records, each with an unknown key; the second also with a dropdown answer that is not a choice.
+  const dirtyRecords = [{ a: "1", junk: 1 }, { a: "2", d: "zz", junk: 2 }, { a: "3", d: "a", junk: 3 }];
+  const cleanRecords = [{ a: "1" }, { a: "2" }, { a: "3", d: "a" }];
+  const toValue = (type: string, records: Array<any>): any => {
+    if (type !== "matrixdropdown") return records.map(record => Object.assign({}, record));
+    const res: any = {};
+    records.forEach((record, i) => { res["r" + (i + 1)] = Object.assign({}, record); });
+    return res;
+  };
+  const createQuestion = (type: string, records: Array<any>, props: any = {}): { survey: SurveyModel, q: any } => {
+    const json: any = Object.assign({ type: type, name: "q" }, props);
+    if (type === "paneldynamic") {
+      json.templateElements = recordQuestions;
+    } else {
+      json.columns = recordQuestions.map(toColumn);
+      if (type === "matrixdropdown") json.rows = records.map((_, i) => "r" + (i + 1));
+    }
+    const survey = new SurveyModel({ elements: [json] });
+    survey.data = { q: toValue(type, records) };
+    const q = <any>survey.getQuestionByName("q");
+    if (type === "paneldynamic") q.panels; else q.visibleRows;
+    return { survey: survey, q: q };
+  };
+  const countOwnerEvents = (survey: SurveyModel): { changing: number, changed: number } => {
+    const res = { changing: 0, changed: 0 };
+    survey.onValueChanging.add((_, options) => { if (options.name === "q") res.changing++; });
+    survey.onValueChanged.add((_, options) => { if (options.name === "q") res.changed++; });
+    return res;
+  };
+  const cleanups: Array<{ title: string, run: (survey: SurveyModel, q: any) => void }> = [
+    { title: "survey.clearIncorrectValues(true)", run: survey => survey.clearIncorrectValues(true) },
+    { title: "survey.clearIncorrectValues()", run: survey => survey.clearIncorrectValues() },
+    { title: "the question's clearIncorrectValues()", run: (_, q) => q.clearIncorrectValues() }
+  ];
+  cleanupTypes.forEach(type => {
+    cleanups.forEach(cleanup => {
+      test(type + ": " + cleanup.title + " cleans every record in one write of the question's value", () => {
+        const { survey, q } = createQuestion(type, dirtyRecords);
+        const owner = countOwnerEvents(survey);
+        const writes = vi.spyOn(survey, "setValue");
+        cleanup.run(survey, q);
+        expect(plain(survey.data), "#1").toStrictEqual({ q: toValue(type, cleanRecords) });
+        expect(writes.mock.calls.filter(call => call[0] === "q").length, "#2: survey.setValue calls").toBe(1);
+        expect(owner, "#3: the owner's events").toStrictEqual({ changing: 1, changed: 1 });
+      });
+    });
+    test(type + ": a clean-up with nothing to remove raises no owner event and creates no record list", () => {
+      const { survey, q } = createQuestion(type, cleanRecords);
+      const owner = countOwnerEvents(survey);
+      survey.clearIncorrectValues(true);
+      q.clearIncorrectValues();
+      expect(plain(survey.data), "#1").toStrictEqual({ q: toValue(type, cleanRecords) });
+      expect(owner, "#2").toStrictEqual({ changing: 0, changed: 0 });
+      expect(q["dataListValue"], "#3: no record list").toBeUndefined();
+    });
+    test(type + ", paged (pageSize: 1): the records off the page are cleaned in the same write", () => {
+      const { survey } = createQuestion(type, dirtyRecords, { pageSize: 1 });
+      const owner = countOwnerEvents(survey);
+      survey.clearIncorrectValues(true);
+      expect(plain(survey.data), "#1").toStrictEqual({ q: toValue(type, cleanRecords) });
+      expect(owner, "#2").toStrictEqual({ changing: 1, changed: 1 });
+    });
+  });
+  test("matrixdynamic: a record event handler that assigns a shorter value during the clean-up keeps its count", () => {
+    const { survey, q } = createQuestion("matrixdynamic", dirtyRecords);
+    survey.onMatrixCellValueChanged.add(() => survey.setValue("q", [{ a: "S" }]));
+    survey.clearIncorrectValues(true);
+    expect(plain(survey.data), "#1").toStrictEqual({ q: [{ a: "S" }] });
+    expect(q.rowCount, "#2").toBe(1);
+  });
+  // The rows are built by the clean-up and store what they compute; the records source pads the value it reads to minRowCount.
+  const computedColumn = { type: "expression", name: "c", expression: "{row.a} + 1" };
+  test("matrixdynamic, minRowCount: a clean-up that builds the rows keeps what they compute", () => {
+    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "q", minRowCount: 3,
+      columns: recordQuestions.concat(<any>[computedColumn]).map(toColumn) }] });
+    survey.data = { q: [{ a: 1, d: "zz" }, { a: 2 }] };
+    survey.clearIncorrectValues();
+    expect(plain(survey.data)).toStrictEqual({ q: [{ a: 1, c: 2 }, { a: 2, c: 3 }, { c: 1 }] });
+  });
+  test("matrixdynamic, minRowCount: the clean-up at completion that builds the rows keeps what they compute", () => {
+    const survey = new SurveyModel({ clearInvisibleValues: "onComplete", elements: [{ type: "matrixdynamic", name: "q", minRowCount: 3,
+      columns: [{ type: "text", name: "a" }, { type: "text", name: "b", visibleIf: "{row.a} > 5" }, computedColumn].map(toColumn) }] });
+    survey.data = { q: [{ a: 1, b: "x" }, { a: 2 }] };
+    survey.doComplete();
+    expect(plain(survey.data)).toStrictEqual({ q: [{ a: 1, c: 2 }, { a: 2, c: 3 }, { c: 1 }] });
+  });
+  // The survey stores a value that differs from the stored one only in case: the clean-up goes on from it.
+  test("matrixdynamic: an assignment during the clean-up that differs from the stored value only in case is kept", () => {
+    const { survey, q } = createQuestion("matrixdynamic", [{ a: "x", d: "zz" }, { a: "y" }]);
+    let isAssigned = false;
+    survey.onMatrixCellValueChanged.add(() => {
+      if (isAssigned) return;
+      isAssigned = true;
+      survey.setValue("q", [{ a: "x", d: "zz" }, { a: "Y" }]);
+    });
+    survey.clearIncorrectValues(true);
+    expect(plain(survey.data), "#1").toStrictEqual({ q: [{ a: "x", d: "zz" }, { a: "Y" }] });
+    expect(q.visibleRows[1].getQuestionByName("a").value, "#2").toBe("Y");
+  });
+  // The writes made before the assignment are gone with it: nothing is stored over it, so minRowCount does not pad it.
+  test("matrixdynamic, minRowCount: an assignment during the clean-up with no write after it is stored as assigned", () => {
+    const { survey, q } = createQuestion("matrixdynamic", [{ a: "1", d: "zz" }, { a: "2" }], { minRowCount: 2 });
+    let isAssigned = false;
+    survey.onMatrixCellValueChanged.add(() => {
+      if (isAssigned) return;
+      isAssigned = true;
+      survey.setValue("q", [{ a: "S" }]);
+    });
+    survey.clearIncorrectValues(true);
+    expect(plain(survey.data), "#1").toStrictEqual({ q: [{ a: "S" }] });
+    expect(plain(q.value), "#2").toStrictEqual([{ a: "S" }]);
+  });
+  test("a matrix inside a Dynamic Panel: the panel's record events for the matrix fire once, with the cleaned value, after the cell's", () => {
+    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "q", templateElements: [{ type: "text", name: "t" },
+      { type: "matrixdynamic", name: "m", rowCount: 0, columns: recordQuestions.map(toColumn) }] }] });
+    survey.data = { q: [{ t: "x", m: [{ a: "1", junk: 1 }, { a: "2", d: "zz" }] }] };
+    (<QuestionPanelDynamicModel>survey.getQuestionByName("q")).panels[0].getQuestionByName("m").visibleRows;
+    const log: Array<string> = [];
+    ["onDynamicPanelValueChanging", "onDynamicPanelValueChanged", "onMatrixCellValueChanging", "onMatrixCellValueChanged"].forEach(name => {
+      (<any>survey)[name].add((_: any, options: any) => log.push(name + ":" + (options.name || options.columnName) + ":" + JSON.stringify(options.value)));
+    });
+    survey.clearIncorrectValues(true);
+    expect(plain(survey.data), "#1").toStrictEqual({ q: [{ t: "x", m: [{ a: "1" }, { a: "2" }] }] });
+    const cleaned = JSON.stringify([{ a: "1" }, { a: "2" }]);
+    expect(log, "#2").toStrictEqual(["onMatrixCellValueChanging:d:undefined", "onMatrixCellValueChanged:d:undefined",
+      "onDynamicPanelValueChanging:m:" + cleaned, "onDynamicPanelValueChanged:m:" + cleaned]);
+  });
+  test("paneldynamic, checkErrorsMode onValueChanged: a required answer the clean-up removes shows no error", () => {
+    const survey = new SurveyModel({ checkErrorsMode: "onValueChanged",
+      elements: [{ type: "paneldynamic", name: "q", templateElements: [{ type: "dropdown", name: "d", choices: ["a"], isRequired: true }] }] });
+    survey.data = { q: [{ d: "zz" }] };
+    const q = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+    q.clearIncorrectValues();
+    expect(plain(survey.data), "#1").toStrictEqual({ q: [{}] });
+    expect(q.panels[0].getQuestionByName("d").errors.length, "#2").toBe(0);
+  });
+  // "event:record:key:value:oldValue" (an undefined value is empty); the record is the panel index or the row's position.
+  const logRecordEvents = (survey: SurveyModel, q: any): Array<string> => {
+    const log: Array<string> = [];
+    ["onDynamicPanelValueChanging", "onDynamicPanelValueChanged", "onMatrixCellValueChanging", "onMatrixCellValueChanged"].forEach(name => {
+      (<any>survey)[name].add((_: any, options: any) => {
+        const record = options.panelIndex !== undefined ? options.panelIndex : q.visibleRows.indexOf(options.row);
+        log.push([name, record, options.name || options.columnName, JSON.stringify(options.value), JSON.stringify(options.oldValue)].join(":"));
+      });
+    });
+    return log;
+  };
+  const recordEvents: { [type: string]: Array<string> } = {
+    matrixdynamic: ["onMatrixCellValueChanging:1:d::\"zz\"", "onMatrixCellValueChanged:1:d::\"zz\""],
+    matrixdropdown: ["onMatrixCellValueChanging:1:d::\"zz\"", "onMatrixCellValueChanged:1:d::\"zz\""],
+    paneldynamic: ["onDynamicPanelValueChanging:1:d::\"zz\"", "onDynamicPanelValueChanged:1:d::\"zz\""]
+  };
+  cleanupTypes.forEach(type => {
+    test(type + ": the record's events of the clean-up, their keys and values", () => {
+      const { survey, q } = createQuestion(type, dirtyRecords);
+      const log = logRecordEvents(survey, q);
+      survey.clearIncorrectValues(true);
+      expect(log).toStrictEqual(recordEvents[type]);
+    });
+    test(type + ": a record event handler that writes during the clean-up has its write stored", () => {
+      const { survey, q } = createQuestion(type, dirtyRecords);
+      const written = (options: any): void => {
+        if ((options.name || options.columnName) !== "d") return;
+        const record = options.panel || options.row;
+        record.getQuestionByName("a").value = "set";
+        const last = type === "paneldynamic" ? q.panels[2] : q.visibleRows[2];
+        last.getQuestionByName("a").value = "last";
+      };
+      survey.onDynamicPanelValueChanged.add((_, options) => written(options));
+      survey.onMatrixCellValueChanged.add((_, options) => written(options));
+      survey.clearIncorrectValues(true);
+      expect(plain(survey.data), "#1").toStrictEqual({ q: toValue(type, [{ a: "1" }, { a: "set" }, { a: "last", d: "a" }]) });
+    });
+    test(type + ": a record event handler that assigns the whole value during the clean-up wins; the records after it are still cleaned", () => {
+      const { survey, q } = createQuestion(type, dirtyRecords);
+      const assigned = [{ a: "H1", junk: 9 }, { a: "H2" }, { a: "H3", junk: 8 }];
+      const assign = (options: any): void => {
+        if ((options.name || options.columnName) === "d") survey.setValue("q", toValue(type, assigned));
+      };
+      survey.onDynamicPanelValueChanged.add((_, options) => assign(options));
+      survey.onMatrixCellValueChanged.add((_, options) => assign(options));
+      survey.clearIncorrectValues(true);
+      expect(plain(survey.data), "#1").toStrictEqual({ q: toValue(type, [{ a: "H1", junk: 9 }, { a: "H2" }, { a: "H3" }]) });
+      const shown = type === "paneldynamic" ? q.panels : q.visibleRows;
+      expect(shown.map((item: any) => item.getQuestionByName("a").value), "#2").toStrictEqual(["H1", "H2", "H3"]);
+    });
+    test(type + ": a record event handler that calls mergeData during the clean-up keeps every record cleaned", () => {
+      const { survey } = createQuestion(type, dirtyRecords);
+      survey.onDynamicPanelValueChanged.add(() => survey.mergeData({ other: "o" }));
+      survey.onMatrixCellValueChanged.add(() => survey.mergeData({ other: "o" }));
+      survey.clearIncorrectValues(true);
+      expect(plain(survey.data).q).toStrictEqual(toValue(type, cleanRecords));
+    });
+    test(type + ": a record event handler that throws keeps the writes the clean-up made before it", () => {
+      const { survey } = createQuestion(type, dirtyRecords);
+      const fail = (): void => { throw new Error("handler"); };
+      survey.onDynamicPanelValueChanged.add(fail);
+      survey.onMatrixCellValueChanged.add(fail);
+      expect(() => survey.clearIncorrectValues(true), "#1").toThrow("handler");
+      expect(plain(survey.data).q, "#2: the first records are cleaned").toStrictEqual(toValue(type, [{ a: "1" }, { a: "2", junk: 2 }, { a: "3", d: "a", junk: 3 }]));
+    });
+    test(type + ": the answers a record's own condition hides are cleared at completion in one write", () => {
+      const condition = (type === "paneldynamic" ? "{panel.a}" : "{row.a}") + " <> 'hide'";
+      const hidden = [{ type: "text", name: "a" }, { type: "text", name: "b", visibleIf: condition }];
+      const json: any = { type: type, name: "q" };
+      if (type === "paneldynamic") json.templateElements = hidden; else json.columns = hidden.map(toColumn);
+      if (type === "matrixdropdown") json.rows = ["r1", "r2", "r3"];
+      const survey = new SurveyModel({ clearInvisibleValues: "onComplete", elements: [json] });
+      survey.data = { q: toValue(type, [{ a: "hide", b: "1" }, { a: "hide", b: "2" }, { a: "hide", b: "3" }]) };
+      const q = <any>survey.getQuestionByName("q");
+      if (type === "paneldynamic") q.panels; else q.visibleRows;
+      const owner = countOwnerEvents(survey);
+      survey.tryComplete();
+      expect(plain(survey.data), "#1").toStrictEqual({ q: toValue(type, [{ a: "hide" }, { a: "hide" }, { a: "hide" }]) });
+      expect(owner, "#2").toStrictEqual({ changing: 1, changed: 1 });
+    });
+  });
+});
+
 const events = ["onValueChanging", "onValueChanged", "onDynamicPanelValueChanging", "onDynamicPanelValueChanged",
   "onMatrixCellValueChanging", "onMatrixCellValueChanged"];
 // The events one inner value change raises, in order, as "event:name" (a matrix event logs its column name).

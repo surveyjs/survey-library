@@ -345,6 +345,7 @@
 .sd-question__keyboard-hint-text,
 .sd-question__keyboard-hint-or {
   @include sjs2--typography--small;
+  color: var(--sjs2-color-fg-basic-secondary);
 }
 
 .sd-question__bar {

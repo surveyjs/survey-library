@@ -614,6 +614,51 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
   public get footerRow(): QuestionMatrixDropdownRenderedRow {
     return this.footerRowValue;
   }
+  public getColumnCount(): number {
+    const hasHeader = !!this.headerRow && this.headerRow.cells.length > 0;
+    const cells = hasHeader ? this.headerRow.cells : this.getFirstDataRowCells();
+    let count = 0;
+    for (let i = 0; i < cells.length; i++) {
+      if (hasHeader ? this.isHeaderDataCell(cells[i]) : this.isRowDataCell(cells[i])) count++;
+    }
+    if (count > 0) return count;
+    return this.getVisibleDataColumnCount();
+  }
+  // The header row titles every data column, each choice of a column shown in multiple columns too: the corner and the action cells are empty.
+  private isHeaderDataCell(cell: QuestionMatrixDropdownRenderedCell): boolean {
+    return !!cell && !cell.isEmpty && !cell.isActionsCell && !cell.isErrorsCell;
+  }
+  private getFirstDataRowCells(): Array<QuestionMatrixDropdownRenderedCell> {
+    const rows = this.rows || [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (row.isErrorsRow || row.isDetailRow || row.cells.length === 0) continue;
+      if (row.cells.length === 1 && row.cells[0].colSpans > 1) continue;
+      return row.cells;
+    }
+    return [];
+  }
+  // A data row has an edit cell (a choice or a total cell too) in every data column: the row title, the column title of a transposed table and the action cells have no question.
+  private isRowDataCell(cell: QuestionMatrixDropdownRenderedCell): boolean {
+    return !!cell && cell.hasQuestion;
+  }
+  private getVisibleDataColumnCount(): number {
+    if (!this.matrix.isColumnLayoutHorizontal) {
+      return this.matrix.visibleRows.length + (this.matrix.hasFooter ? 1 : 0);
+    }
+    let count = 0;
+    const columns = this.matrix.visibleColumns;
+    for (let i = 0; i < columns.length; i++) {
+      const column = columns[i];
+      if (this.matrix.IsMultiplyColumn(column)) {
+        const choices = this.getMultipleColumnChoices(column);
+        count += Array.isArray(choices) ? choices.length : 0;
+      } else {
+        count++;
+      }
+    }
+    return count;
+  }
   public get isRowsDragAndDrop(): boolean {
     const matrix = getDynamicMatrix(this.matrix);
     return matrix?.isRowsDragAndDrop && matrix.isColumnLayoutHorizontal && !matrix.isMobile;

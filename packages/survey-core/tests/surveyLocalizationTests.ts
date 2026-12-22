@@ -345,6 +345,23 @@ describe("LocalizationsTests", () => {
       delete surveyLocalization.locales["ef"];
     }
   });
+  test("Bug#12578: questionPerPage progress text has a separator between the current question and the total", () => {
+    const survey = new SurveyModel({
+      showProgressBar: true,
+      questionsOnPageMode: "questionPerPage",
+      elements: [
+        { type: "text", name: "q1" },
+        { type: "text", name: "q2" },
+        { type: "text", name: "q3" }
+      ]
+    });
+    expect(survey.progressText, "en").toBe("Question 1 of 3");
+    survey.locale = "de";
+    expect(survey.progressText, "de").toBe("Frage 1 von 3");
+    survey.locale = "ru";
+    expect(survey.progressText, "ru").toBe("Вопрос 1 из 3"); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    survey.locale = "";
+  });
   test("Bug#11912: rootLang returns the locale in use when the survey uses the default locale", () => {
     const survey = new SurveyModel({ elements: [{ type: "boolean", name: "q1" }] });
     expect(survey.locale, "English by default, locale is empty").toBe("");

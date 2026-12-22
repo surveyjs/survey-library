@@ -39,7 +39,7 @@
 }
 
 .sd-progress-buttons {
-  padding: var(--sjs2-spacing-x300) var(--sjs2-spacing-x500);
+  padding: var(--sjs2-spacing-x300) var(--sd-base-padding);
 }
 
 .sd-progress-buttons--bottom {
@@ -56,6 +56,8 @@
   --sd-progress-buttons-marker-size: var(--sjs2-size-x300);
   --sd-progress-buttons-gap: var(--sjs2-size-x100);
   --sd-progress-buttons-edge-title-max-width: 100%;
+  // keeps a gap between adjacent titles before the row starts scrolling
+  --sd-progress-buttons-step-min-width: var(--sjs2-size-x1200);
 
   position: relative;
   display: flex;
@@ -63,6 +65,12 @@
   width: 100%;
   padding: 0;
   margin: 0;
+}
+
+// Without titles the 96px floor only exists to separate labels. 56px still fits a numbered
+// marker (32px), a gap on each side (8px), and an 8px connector.
+.sd-progress-buttons--no-titles .sd-progress-buttons__list {
+  --sd-progress-buttons-step-min-width: var(--sjs2-size-x700);
 }
 
 .sd-progress-buttons__list li {
@@ -73,9 +81,7 @@
   align-items: center;
   justify-content: flex-end;
   text-align: center;
-  // wider minimum per step so the row starts scrolling before the labels of adjacent
-  // steps run into each other (keeps a gap between the texts on a narrow screen)
-  min-width: var(--sjs2-size-x1200);
+  min-width: var(--sd-progress-buttons-step-min-width);
 
   &::before,
   &::after {
@@ -149,7 +155,7 @@
   &:last-child {
     flex: 0.5 0.5 calc(var(--sd-progress-buttons-marker-size) / 2);
     width: auto;
-    min-width: calc(var(--sjs2-size-x1200) / 2 + var(--sd-progress-buttons-marker-size) / 2);
+    min-width: calc(var(--sd-progress-buttons-step-min-width) / 2 + var(--sd-progress-buttons-marker-size) / 2);
 
     .sd-progress-buttons__page-title,
     .sd-progress-buttons__page-description {

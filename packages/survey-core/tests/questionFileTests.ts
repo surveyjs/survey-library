@@ -2735,6 +2735,60 @@ describe("Survey_QuestionFile", () => {
     expect(q1.value.map(f => f.name)).toEqual(["f2"]);
   });
 
+  test("QuestionFile: show the error text passed to the onClearFiles callback", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", allowMultiple: true, confirmDelete: false, storeDataAsText: false }]
+    });
+    survey.data = {
+      q1: [
+        { name: "f1", type: "text/plain", content: "url1" },
+        { name: "f2", type: "text/plain", content: "url2" },
+      ],
+    };
+    let args: Array<any> = [];
+    survey.onClearFiles.add((_, options) => (<any>options.callback)(...args));
+    const q1 = <QuestionFileModel>survey.getQuestionByName("q1");
+    const getErrors = () => q1.errors.map(err => err.getText());
+    const removeFirst = () => q1.doRemoveFile(q1.value[0], { stopPropagation: () => { } });
+
+    args = ["error", "Cannot delete"];
+    removeFirst();
+    expect(getErrors(), "remove a file").toEqual(["Cannot delete"]);
+    removeFirst();
+    expect(getErrors(), "a retry does not add the same error again").toEqual(["Cannot delete"]);
+    args = ["error", "Cannot clear"];
+    q1.clear();
+    expect(getErrors(), "clear all files").toEqual(["Cannot clear"]);
+    expect(q1.value, "files are kept").toHaveLength(2);
+
+    args = ["error"];
+    q1.clear();
+    expect(getErrors(), "no text, no error").toEqual([]);
+
+    args = ["error", "Cannot delete"];
+    removeFirst();
+    args = ["success"];
+    removeFirst();
+    expect(getErrors(), "the error is removed on success").toEqual([]);
+    expect(q1.value.map(f => f.name)).toEqual(["f2"]);
+  });
+
+  test("QuestionFile: a deletion error is shown on replacing a file and does not block completing", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", storeDataAsText: false }]
+    });
+    survey.data = { q1: [{ name: "f1", type: "text/plain", content: "url1" }] };
+    survey.onClearFiles.add((_, options) => options.callback("error", "Cannot delete"));
+    const q1 = <QuestionFileModel>survey.getQuestionByName("q1");
+
+    q1.loadFiles([<any>{ name: "f2", type: "text/plain" }]);
+    expect(q1.errors.map(err => err.getText())).toEqual(["Cannot delete"]);
+    expect(q1.value.map(f => f.name)).toEqual(["f1"]);
+
+    expect(survey.tryComplete()).toBe(true);
+    expect(survey.state).toBe("completed");
+  });
+
   test("check source type option in onUploadFiles event", () => {
     const survey = new SurveyModel({
       elements: [

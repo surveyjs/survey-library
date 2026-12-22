@@ -878,9 +878,18 @@ export class QuestionFileModel extends QuestionFileModelBase {
           this.indexToShow = 0;
           this.updateFileIndexActionTitle();
         }
+        this.showClearFilesError(status, data);
         this.isClearingFiles = false;
       }
     );
+  }
+  // data is the error text the onClearFiles handler passes as the second callback argument.
+  private showClearFilesError(status: string, data: any): void {
+    if (status !== "error") return;
+    this.errors = [];
+    if (typeof data === "string") {
+      this.addError(data);
+    }
   }
   public get renderCapture(): string {
     if (!this.allowCameraAccess) return undefined;
@@ -944,6 +953,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
             this.value = undefined;
           }
         }
+        this.showClearFilesError(status, data);
         this.isClearingFiles = false;
       }
     );

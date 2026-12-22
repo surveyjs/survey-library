@@ -2674,6 +2674,67 @@ describe("Survey_QuestionFile", () => {
     expect(q1.showLoadingIndicator).toBeFalsy();
   });
 
+  test("QuestionFile: hide loading indicator when removing or clearing files fails", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", allowMultiple: true, confirmDelete: false }]
+    });
+    survey.data = {
+      q1: [
+        { name: "f1", content: "data" },
+        { name: "f2", content: "data" },
+        { name: "f3", content: "data" },
+      ],
+    };
+    let callback!: (status: string) => void;
+    survey.onClearFiles.add((_, options) => {
+      callback = options.callback;
+    });
+    const q1 = <QuestionFileModel>survey.getQuestionByName("q1");
+    expect(q1.fileNavigatorVisible).toBe(true);
+
+    q1.doRemoveFile(q1.previewValue[1], { stopPropagation: () => { } });
+    expect(q1.showLoadingIndicator).toBe(true);
+    callback("error");
+    expect(q1.showLoadingIndicator).toBe(false);
+    expect(q1.value.map(f => f.name)).toEqual(["f1", "f2", "f3"]);
+
+    q1.clear();
+    expect(q1.showLoadingIndicator).toBe(true);
+    callback("error");
+    expect(q1.showLoadingIndicator).toBe(false);
+    expect(q1.fileNavigatorVisible).toBe(true);
+    expect(q1.value.map(f => f.name)).toEqual(["f1", "f2", "f3"]);
+
+    q1.clear();
+    callback("success");
+    expect(q1.showLoadingIndicator).toBe(false);
+    expect(q1.containsMultiplyFiles).toBe(false);
+    expect(q1.isEmpty()).toBe(true);
+  });
+
+  test("QuestionFile: a new file can be chosen after replacing the previous one fails", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", storeDataAsText: false }]
+    });
+    survey.data = { q1: [{ name: "f1", type: "text/plain", content: "url1" }] };
+    let status = "error";
+    survey.onClearFiles.add((_, options) => options.callback(status));
+    survey.onUploadFiles.add((_, options) => {
+      options.callback(options.files.map(file => ({ file: file, content: "url2" })));
+    });
+    const q1 = <QuestionFileModel>survey.getQuestionByName("q1");
+    const files = [<any>{ name: "f2", type: "text/plain" }];
+
+    q1.loadFiles(files);
+    expect(q1.showLoadingIndicator).toBe(false);
+    expect(q1.value.map(f => f.name)).toEqual(["f1"]);
+
+    status = "success";
+    q1.loadFiles(files);
+    expect(q1.showLoadingIndicator).toBe(false);
+    expect(q1.value.map(f => f.name)).toEqual(["f2"]);
+  });
+
   test("check source type option in onUploadFiles event", () => {
     const survey = new SurveyModel({
       elements: [

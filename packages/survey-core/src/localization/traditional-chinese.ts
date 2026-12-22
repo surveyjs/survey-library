@@ -86,7 +86,7 @@ export var traditionalChineseSurveyStrings = {
   // [Auto-translated] "{0} of {1}"
   panelDynamicProgressText: "{1}{0}",
   // [Auto-translated] "Panel {panelIndex}"
-  panelDynamicTabTextFormat: "面板 {面板索引}",
+  panelDynamicTabTextFormat: "面板 {panelIndex}",
   // [Auto-translated] "Answered {0}/{1} questions"
   questionsProgressText: "回答了{0}/{1}問題",
   // [Auto-translated] "Question {0} of {1}"

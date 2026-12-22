@@ -200,7 +200,7 @@ export var welshSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Rhes {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{rhesTeitl}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Ychwanegu o’r newydd",
   // "Remove"

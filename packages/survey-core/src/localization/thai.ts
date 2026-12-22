@@ -200,7 +200,7 @@ export var thaiStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "แถว {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{แถวชื่อ}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "เพิ่ม",
   // "Remove"

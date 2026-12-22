@@ -200,7 +200,7 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Hàng {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{hàng Tiêu đề}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Thêm mới",
   // "Remove"

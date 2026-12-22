@@ -200,7 +200,7 @@ export var greekSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Γραμμή {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{σειράΤίτλος}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Προσθέστε νέο",
   // "Remove"

@@ -86,7 +86,7 @@ export var arabicSurveyStrings = {
   // "{0} of {1}"
   panelDynamicProgressText: "سجل {0} من {1}",
   // [Auto-translated] "Panel {panelIndex}"
-  panelDynamicTabTextFormat: "لوحة {بانل إندكس}",
+  panelDynamicTabTextFormat: "لوحة {panelIndex}",
   // "Answered {0}/{1} questions"
   questionsProgressText: "تمت الإجابة على أسئلة {0} / {1}",
   // [Auto-translated] "Question {0} of {1}"

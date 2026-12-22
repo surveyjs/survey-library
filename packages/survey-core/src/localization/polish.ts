@@ -198,7 +198,7 @@ export var polishSurveyStrings = {
   // "There are no rows."
   noRowsText: "Nie ma rzędów.",
   // [Auto-translated] "Row {rowIndex}"
-  rowIndexTemplateTitle: "Wiersz {indeks wiersza}",
+  rowIndexTemplateTitle: "Wiersz {rowIndex}",
   // [Auto-translated] "{rowTitle}"
   rowNameTemplateTitle: "{rowTitle}",
   // "Add new"

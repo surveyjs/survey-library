@@ -857,6 +857,8 @@ export var defaultCss = {
     labelsContainer: "sd-slider-labels-container",
     label: "sd-slider__label",
     labelLongMod: "sd-slider__label--long",
+    labelFirstMod: "sd-slider__label--first",
+    labelLastMod: "sd-slider__label--last",
     labelTick: "sd-slider__label-tick",
     labelTextContainer: "sd-slider__label-text-container",
     labelText: "sd-slider__label-text",

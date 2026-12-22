@@ -155,6 +155,7 @@ interface ISurveyLintOptions {
   newElementName?: (nameKind: string, taken: Array<string>) => string;  // how a fix names an element
   variablePresets?: ISurveyVariablePresets;   // the variable definition and its named presets
   variableDefinitionModel?: SurveyModel;      // that definition, as a model the host already has
+  customRules?: Array<ILintCustomRule>;       // checks of the host's own, see Custom rules
 }
 ```
 
@@ -184,6 +185,8 @@ interface ISurveyLintOptions {
   *does* change is the model's **data** — every preset it checks is assigned to it — so pass an
   instrument, not a definition a user is filling in at that moment. Anything but a `SurveyModel`
   is a `TypeError`.
+* **`customRules`** adds checks of the host's own to the built-in rules - see
+  [Custom rules](#custom-rules).
 
 ## Fixes
 
@@ -260,6 +263,105 @@ bounds. Neither does one the document has no place for - a reference inside an `
 inside a condition synthesized from a legacy trigger is a string the analysis carved out of
 another one, and no property holds it.
 
+## Custom rules
+
+A host adds checks of its own through `options.customRules`. They run after the built-in rules, on
+the same JSON, and report into the same result. A Creator that hides a property in its Property
+Grid can report the same property when an author writes it in the JSON tab:
+
+```js
+// what the host shows in its Property Grid; a class it does not list is not restricted
+const allowed = { survey: ["title", "pages", "elements"], page: ["name", "elements"], text: ["name", "title"] };
+
+lintSurvey(surveyJson, {
+  customRules: [{
+    id: "acme/property-not-allowed",
+    defaultSeverity: "error",
+    run(ctx) {
+      ctx.properties.forEach(p => {
+        const list = allowed[p.className];
+        if (!list || list.indexOf(p.propertyName) > -1) return;
+        ctx.report({
+          message: "\"" + p.key + "\" cannot be set here.",
+          path: p.path,
+          elementName: p.elementName,
+          fix: { reason: "removeKey", edits: [{ op: "remove", path: p.path }] },
+        });
+      });
+    },
+  }],
+});
+```
+
+```ts
+interface ILintCustomRule {
+  id: string;
+  defaultSeverity: "error" | "warning" | "info" | "off";
+  run(ctx: ILintCustomRuleContext): void;
+}
+
+interface ILintCustomRuleContext {
+  json: any;                                  // the linted JSON as passed - read it, never change it
+  properties: ReadonlyArray<ILintProperty>;
+  report(finding: ILintCustomFinding): void;
+}
+
+interface ILintProperty {
+  className: string;      // the concrete class of the object the key belongs to: "survey", "page", "text", "matrixdropdowncolumn", "choiceitem", ...
+  propertyName: string;   // the property under its own name: "elements" for a key written as "questions"
+  key: string;            // the key as written
+  value: any;
+  path: string;           // addresses the linted JSON, like ILintFinding.path
+  elementName?: string;   // the nearest named element
+  elementType?: string;
+}
+
+interface ILintCustomFinding {
+  message: string;
+  path: string;
+  reason?: string;
+  messageData?: { [key: string]: any };
+  elementName?: string;
+  elementType?: string;
+  suggestion?: string;
+  fix?: ILintFix;
+  related?: Array<{ path: string, elementName?: string }>;
+}
+```
+
+* **The rule is the host's.** Its `id` must not be a built-in rule id or repeat the id of another
+  custom rule. Prefix it with a namespace of the host's own (`acme/...`) rather than a built-in
+  category such as `property/`: an id a later release gives a built-in rule becomes a `TypeError`
+  on upgrade. `options.rules[id]` overrides `defaultSeverity`, and `"off"` keeps `run` from being
+  called at all. `options.suppress` and `reportSuppressed` apply to its findings, which are sorted
+  and counted with the built-in ones. `getRules()` lists the built-in rules only.
+* **`ctx.properties`** is the walk the `property/*` rules read: every key of the JSON that a
+  property of its object's class answers to, matched the way the deserializer matches it. A key no
+  property answers to belongs to `property/unknown`; `type`, the `pos` marker of an annotated JSON
+  and whatever sits inside a value that is data (`defaultValue`, a localized string,
+  `maskSettings`) are not properties, and an object of an unregistered type is not walked. A
+  property an application registers, or a later version of the core adds, shows up in the list
+  without any change to the rule - which is what keeps an allowlist an allowlist. `className` is
+  the concrete class of the object, never a base one: a choice is a `choiceitem`, a text question a
+  `text`, so an allowlist keyed on `question` restricts nothing until the rule matches base classes
+  itself, with `Serializer.isDescendantOf(p.className, "question")`. The list is built the first
+  time a rule reads it and shared by every rule of the run, so the list and its entries are frozen.
+* **`ctx.json`** is the object passed to `lintSurvey`, not a copy. A host may pass a JSON its own
+  parser annotated: the Creator's JSON tab marks every object literal with a `pos` key holding its
+  place in the text, and the root's `pos` refers back to the root. A rule that walks `ctx.json`, or
+  an object-valued `value`, itself skips that key, and never serializes them without a replacer -
+  `JSON.stringify(ctx.json)` throws there, and the exception leaves `lintSurvey` with it.
+* **`ctx.report`** takes the fields of `ILintCustomFinding` and drops anything else; a `message` or
+  a `path` that is not a string is a `TypeError`. `reason` is the host's own and is not listed in
+  `SurveyLintReasons`; a host that localizes composes its sentence from `(ruleId, reason)` and
+  `messageData`, as it does for a built-in rule. A `fix` is applied with `applyFix` like any other.
+* **Errors.** A malformed `customRules` - not an array, a rule without an `id` or a `run`, an
+  unknown `defaultSeverity`, a built-in or repeated `id` - is a `TypeError` before anything is
+  linted. An exception thrown by `run` propagates out of `lintSurvey` unchanged.
+* **`run` is synchronous.** The result is assembled the moment the last rule returns, so a `run`
+  that returns a promise (an `async run`) is a `TypeError`, and a `ctx` kept past the run reports
+  nothing: its `report` throws. A host that loads its allowlist asynchronously loads it before it
+  calls `lintSurvey`.
 
 ## Rules
 
@@ -555,6 +657,7 @@ WARN  expression/unknown-choice
 | `fix-utils.ts` | The four edit shapes a rule's repair takes. |
 | `new-name.ts` | The name a fix gives a new element, asked of the host first. |
 | `rule.ts` | `ILintRule`, `LintContext` (site iteration, memoized verdicts and domains, `report`), severity resolution and suppression matching. |
+| `custom-rules.ts` | The host's rules from `options.customRules`: the call check and the context they run with. |
 | `reasons.ts` | The frozen `(ruleId, reason)` tables a host localizes on. |
 | `rules/` | One file per rule, registered in `rules/index.ts`. |
 | `renderer.ts` | `renderFindings` — the text report. |

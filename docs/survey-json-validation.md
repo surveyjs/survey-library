@@ -322,6 +322,61 @@ const result = lintSurvey(surveyJson, {
 });
 ```
 
+### Add Custom Rules
+
+Built-in rules detect issues that SurveyJS can identify on its own. To enforce your own requirements, pass custom rules in the `customRules` array. Each rule has a unique `id`, a `defaultSeverity`, and a `run(ctx)` function that inspects the survey JSON and reports findings. Custom findings are returned in the same result as built-in findings, and the `rules`, `suppress`, and `reportSuppressed` options apply to them.
+
+The `ctx` object provides the following members:
+
+| Member | Description |
+| --- | --- |
+| `json` | The survey JSON passed to `lintSurvey`. Do not modify it. In the Survey Creator JSON Editor, every object in this JSON has a `pos` key with its position in the text, and the root object's `pos` refers back to the root. Skip this key when you traverse the JSON, and do not pass the JSON or its object values to `JSON.stringify` without a replacer. |
+| `properties` | Properties specified in the survey JSON. Each entry contains the class of the object that owns the property (`className`), the property name (`propertyName`), the key as written in the JSON (`key`), `value`, `path`, and the name and type of the nearest named element (`elementName`, `elementType`). `className` is the object's own class, not a base class. For example, a choice is `"choiceitem"`, and a Single-Line Input question is `"text"`. To match a base class, call `Serializer.isDescendantOf(prop.className, "question")`. |
+| `report(finding)` | Reports a finding. `message` and `path` are required. Optionally, specify `reason`, `messageData`, `elementName`, `elementType`, `suggestion`, `fix`, and `related`. |
+
+The following rule allows only the listed properties for the listed classes. Any other property of these classes, including properties added in future SurveyJS versions, is reported as an error:
+
+```js
+import { lintSurvey } from "survey-core/linter";
+
+const allowedProperties = {
+  survey: ["title", "pages", "elements"],
+  page: ["name", "elements"],
+  text: ["name", "title", "isRequired"]
+};
+
+const result = lintSurvey(surveyJson, {
+  customRules: [{
+    id: "custom/property-not-allowed",
+    defaultSeverity: "error",
+    run(ctx) {
+      ctx.properties.forEach((prop) => {
+        const allowed = allowedProperties[prop.className];
+        if (!allowed || allowed.includes(prop.propertyName)) return;
+        ctx.report({
+          message: `"${prop.key}" is not allowed.`,
+          path: prop.path,
+          elementName: prop.elementName,
+          fix: { reason: "removeKey", edits: [{ op: "remove", path: prop.path }] }
+        });
+      });
+    }
+  }]
+});
+```
+
+In Survey Creator, add custom rules in the `onLintSurvey` event handler to have the JSON Editor report them:
+
+```js
+creator.onLintSurvey.add((_, options) => {
+  options.lintOptions.customRules = [ /* ... */ ];
+});
+```
+
+A custom rule ID must not match a built-in rule ID. Prefix IDs with your own namespace (for example, `custom/`) instead of a built-in category such as `property/`. Otherwise, a built-in rule that a later SurveyJS version adds with the same ID will make `lintSurvey` throw a `TypeError`. If `run` throws an exception, `lintSurvey` rethrows it.
+
+The `run` function must be synchronous. If it returns a promise (for example, when declared as `async`), `lintSurvey` throws a `TypeError`. Do not store `ctx` to report findings later: once `lintSurvey` returns, `ctx.report` throws an error. If your allowlist is loaded asynchronously, load it before you call `lintSurvey`. The `properties` array and its entries are frozen because all custom rules in one `lintSurvey` call share them.
+
 ### Add Linting to a Workflow
 
 #### Lint Survey JSON Files with Node.js

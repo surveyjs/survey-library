@@ -42,6 +42,9 @@ export interface ISurveyLintOptions {
   // data, which validateVariables overwrites with the values of every preset it checks, so
   // this must be an instrument and not a definition someone is filling in at the same time.
   variableDefinitionModel?: SurveyModel;
+  // Checks of the host's own, run after the built-in rules: a Creator that hides a property in
+  // its Property Grid reports it when an author writes it in the JSON tab (custom-rules.ts).
+  customRules?: Array<ILintCustomRule>;
 }
 
 export interface ILintReproductionExpect {
@@ -127,6 +130,48 @@ export interface ILintRuleInfo {
   id: string;
   // "off" for a rule a host turns on itself, like expression/no-reference
   defaultSeverity: LintSeverity;
+}
+
+// A check a host adds to the built-in rules. The id is the host's: it must not spell a built-in
+// rule id, and options.rules / options.suppress address it the way they address a built-in rule.
+export interface ILintCustomRule {
+  id: string;
+  defaultSeverity: LintSeverity;
+  run(ctx: ILintCustomRuleContext): void;
+}
+
+// What a custom rule runs with. "json" is the linted JSON as passed - not a copy, so a rule never
+// changes it - and "properties" is the walk the property/* rules read, built on first use.
+export interface ILintCustomRuleContext {
+  json: any;
+  readonly properties: ReadonlyArray<ILintProperty>;
+  report(finding: ILintCustomFinding): void;
+}
+
+// One key of the JSON that a property of its object's class answers to, the way the deserializer
+// matches it: "propertyName" is the property's own name, "key" the spelling the JSON uses (an
+// alternativeName such as "questions" for "elements"). The element is the nearest named one.
+export interface ILintProperty {
+  className: string;
+  propertyName: string;
+  key: string;
+  value: any;
+  path: string;
+  elementName?: string;
+  elementType?: string;
+}
+
+// What a custom rule states about a finding; the rule id and the severity come from the rule.
+export interface ILintCustomFinding {
+  message: string;
+  path: string;
+  reason?: string;
+  messageData?: { [key: string]: any };
+  elementName?: string;
+  elementType?: string;
+  suggestion?: string;
+  fix?: ILintFix;
+  related?: Array<ILintRelated>;
 }
 
 export interface IRenderOptions {

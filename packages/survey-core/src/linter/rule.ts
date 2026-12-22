@@ -23,7 +23,7 @@ export interface ILintRule {
   run(ctx: LintContext): void;
 }
 
-export function resolveSeverity(rule: ILintRule, options: ISurveyLintOptions): LintSeverity {
+export function resolveSeverity(rule: { id: string, defaultSeverity: LintSeverity }, options: ISurveyLintOptions): LintSeverity {
   const rules = options.rules;
   if (rules && Object.prototype.hasOwnProperty.call(rules, rule.id)) {
     const val = rules[rule.id];

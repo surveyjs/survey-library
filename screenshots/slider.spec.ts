@@ -333,6 +333,34 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, ".sd-question[data-name=q1]", "slider-labels-not-at-ends.png");
     });
 
+    test("Slider: The end labels keep their text shift in RTL, Bug#12575", async ({ page }) => {
+      const json = {
+        elements: [
+          { type: "slider", name: "q1", min: 0, max: 100,
+            customLabels: [{ value: 0, text: "Lowest", showValue: true }, 20, 40, { value: 60, text: "Middle" }, 80, { value: 100, text: "Highest", showValue: true }] },
+          { type: "slider", name: "q2", min: 0, max: 100,
+            customLabels: [
+              { value: 0, text: "long longlong longlong longlong longlong long", showValue: true }, 20, 40, 60, 80,
+              { value: 100, text: "ThreeeThreeeThreeeThreeeThreeeThreee", showValue: true }
+            ] }
+        ],
+      };
+
+      // The slider is mirrored in RTL: the values "0" and "100" stay centered on their ticks,
+      // and a long text starts at the content edge of the question, as in LTR.
+      await page.setViewportSize({ width: 900, height: 1000 });
+      await page.evaluate(() => {
+        document.body.setAttribute("dir", "rtl");
+      });
+      await initSurvey(page, framework, json);
+      await compareScreenshot(page, ".sd-question[data-name=q1]", "slider-end-labels-rtl.png");
+      await compareScreenshot(page, ".sd-question[data-name=q2]", "slider-end-labels-rtl-long.png");
+
+      await page.evaluate(() => {
+        document.body.setAttribute("dir", "ltr");
+      });
+    });
+
     test("Slider: Focused thumb", async ({ page }) => {
       const json = {
         elements: [{

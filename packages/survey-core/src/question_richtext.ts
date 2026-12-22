@@ -56,8 +56,7 @@ export class QuestionRichTextModel extends QuestionCommentModel {
       keyboardHint(this, "keyboardHintItalicText", ["ctrlI"]),
       keyboardHint(this, "keyboardHintUnderlineText", ["ctrlU"])
     ];
-    // Enter starts a paragraph or a list item in the block editor. Only the one-line editor advances on it.
-    return this.acceptCarriageReturn ? hints : hints.concat(super.getKeyboardHintsCore());
+    return hints.concat(super.getKeyboardHintsCore());
   }
   // The limit and the counter are for the text a respondent sees, not for its tags.
   public updateRemainingCharacterCounter(newValue: string): void {

@@ -1488,6 +1488,66 @@ describe("rich text editor keeps the answer", () => {
     expect(survey.currentPageNo).toBe(1);
     expect(element.querySelector("br")).toBeNull();
   });
+
+  test("Enter with auto-advance moves on from a multi-line editor the same way as Comment", () => {
+    const survey = new SurveyModel({
+      autoAdvanceEnabled: true,
+      pages: [
+        { elements: [{ type: "richtext", name: "c" }] },
+        { elements: [{ type: "text", name: "next" }] }
+      ]
+    });
+    const { element, model } = mount(survey.getQuestionByName("c") as QuestionRichTextModel);
+    placeCaret(element, model, true);
+    typeText(element, model, "typed");
+    vi.useFakeTimers();
+    try {
+      const enter = press(element, { key: "Enter" });
+      expect(enter.defaultPrevented).toBe(true);
+      vi.advanceTimersByTime(1000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(survey.data).toEqual({ c: "typed" });
+    expect(survey.currentPageNo).toBe(1);
+    expect(element.querySelectorAll("p").length).toBe(0);
+  });
+
+  test("Enter in a multi-line editor starts a new paragraph when the page cannot advance", () => {
+    const survey = new SurveyModel({
+      autoAdvanceEnabled: true,
+      pages: [
+        { elements: [
+          { type: "richtext", name: "c" },
+          { type: "text", name: "requiredNext", isRequired: true }
+        ] },
+        { elements: [{ type: "text", name: "next" }] }
+      ]
+    });
+    const { element, model } = mount(survey.getQuestionByName("c") as QuestionRichTextModel);
+    placeCaret(element, model, true);
+    typeText(element, model, "typed");
+    press(element, { key: "Enter" });
+    expect(survey.currentPageNo).toBe(0);
+    expect(survey.data).toEqual({ c: "typed" });
+    expect(element.querySelectorAll("p").length).toBeGreaterThan(0);
+  });
+
+  test("Shift+Enter in a multi-line editor does not auto-advance", () => {
+    const survey = new SurveyModel({
+      autoAdvanceEnabled: true,
+      pages: [
+        { elements: [{ type: "richtext", name: "c" }] },
+        { elements: [{ type: "text", name: "next" }] }
+      ]
+    });
+    const { element, model } = mount(survey.getQuestionByName("c") as QuestionRichTextModel);
+    placeCaret(element, model, true);
+    typeText(element, model, "typed");
+    press(element, { key: "Enter", shiftKey: true });
+    expect(survey.currentPageNo).toBe(0);
+    expect(element.querySelector("br")).not.toBeNull();
+  });
 });
 
 describe("rich text editor follows the question", () => {
@@ -1682,9 +1742,8 @@ describe("rich text editor follows the question", () => {
       const { question } = create({ acceptCarriageReturn: acceptCarriageReturn }, { autoAdvanceEnabled: true, showKeyboardHints: true });
       return (question as any).getKeyboardHintsCore().map((hint: any) => hint.keyLabels.join("+"));
     };
-    expect(hints(true).some(keys => keys.toLowerCase().indexOf("enter") > -1)).toBe(false);
-    expect(hints(true).length).toBe(3);
-    expect(hints(false).some(keys => keys.toLowerCase().indexOf("enter") > -1)).toBe(true);
+    expect(hints(true)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Shift+Enter", "Enter"]);
+    expect(hints(false)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Enter"]);
   });
 });
 

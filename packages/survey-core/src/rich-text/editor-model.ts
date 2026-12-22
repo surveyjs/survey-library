@@ -357,12 +357,10 @@ export class RichTextEditorModel {
     if (key !== "enter" || !this.element) return;
     // Enter finishes a link the same way a space does, before the line splits.
     linkifyAroundCaret(this.element, true);
+    // Comment uses Enter to confirm the answer. A new line is kept only when the survey stays.
+    if (this.tryAdvanceOnEnter(event)) return;
     if (this.mode === "inline") {
-      const question = this.question as any;
-      const advance = question && typeof question.isAutoAdvanceEnter === "function" && question.isAutoAdvanceEnter(event);
       event.preventDefault();
-      if (advance && this.dirty)this.commit();
-      if (advance && !question.isEmpty() && typeof question.requestAutoAdvance === "function" && question.requestAutoAdvance()) return;
       this.rememberSelection();
       if (!this.saved || !this.hasRoomForBreak()) return;
       editEnter(this.element, this.saved, true, true);
@@ -378,6 +376,15 @@ export class RichTextEditorModel {
     editEnter(this.element, this.saved, !!event.shiftKey, !!event.shiftKey);
     this.afterEdit();
   };
+
+  private tryAdvanceOnEnter(event: KeyboardEvent): boolean {
+    const question = this.question as any;
+    if (!question || typeof question.isAutoAdvanceEnter !== "function" || !question.isAutoAdvanceEnter(event)) return false;
+    if (this.dirty)this.commit();
+    if (question.isEmpty() || typeof question.requestAutoAdvance !== "function" || !question.requestAutoAdvance()) return false;
+    event.preventDefault();
+    return true;
+  }
 
   // Enter in an empty list item replaces the item with a paragraph. The text does not grow.
   private leavesList(event: KeyboardEvent): boolean {

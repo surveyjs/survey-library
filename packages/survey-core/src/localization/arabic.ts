@@ -29,7 +29,7 @@ export var arabicSurveyStrings = {
   sortOldestFirstText: "الأقدم أولًا",
   // "Sorted by {0}"
   sortOrderText: "تم الفرز حسب {0}",
-  // "{0} ({1})"
+  // [Auto-translated] "{0} ({1})"
   sortOrderLevelText: "{0} ({1})",
   // "{0}, then by {1}"
   sortOrderNextText: "{0}، ثم حسب {1}",
@@ -199,7 +199,7 @@ export var arabicSurveyStrings = {
   noRowsText: "لا توجد صفوف.",
   // "Row {rowIndex}"
   rowIndexTemplateTitle: "الصف {rowIndex}",
-  // "{rowTitle}"
+  // [Auto-translated] "{rowTitle}"
   rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "إضافة جديد",

@@ -1,7 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { Model, Serializer } from "survey-core";
 import {
-  applyFix, ILintCustomRule, ILintCustomRuleContext, ILintFinding, ILintProperty, lintSurvey,
+  applyFix, ILintCustomRule, ILintCustomRuleContext, ILintFinding, ILintFix, ILintProperty, lintSurvey,
 } from "../../src/linter/index";
 
 // A survey no built-in rule reports on, so whatever a test finds there is the custom rule's.
@@ -262,6 +262,59 @@ describe("custom lint rules - a call the host got wrong", () => {
       const rule: ILintCustomRule = { id: "test/bad", defaultSeverity: "warning", run(ctx) { ctx.report(<any>input); } };
       expect(() => lintSurvey(clean, { customRules: [rule] })).toThrow(TypeError);
     });
+  });
+  test("an optional field of a report of the wrong type is a TypeError", () => {
+    // the fields of the report, and the one the error names
+    const wrong: Array<[any, string]> = [
+      [{ reason: 1 }, "reason"], [{ elementName: 5 }, "elementName"], [{ elementType: true }, "elementType"],
+      [{ suggestion: ["q1"] }, "suggestion"], [{ messageData: "data" }, "messageData"], [{ messageData: ["a"] }, "messageData"],
+      [{ related: "elements[0]" }, "related"], [{ related: [null] }, "related[0]"],
+      [{ related: [{ elementName: "q1" }] }, "related[0].path"],
+      [{ related: [{ path: "elements[0]", elementName: 1 }] }, "related[0].elementName"],
+      [{ fix: "remove" }, "fix"], [{ fix: { edits: [] } }, "fix.reason"], [{ fix: { reason: "r" } }, "fix.edits"],
+      [{ fix: { reason: "r", edits: {} } }, "fix.edits"], [{ fix: { reason: "r", edits: [null] } }, "fix.edits[0]"],
+      [{ fix: { reason: "r", edits: [{ op: "drop", path: "title" }] } }, "fix.edits[0].op"],
+      [{ fix: { reason: "r", edits: [{ op: "remove", path: 0 }] } }, "fix.edits[0].path"],
+      [{ fix: { reason: "r", edits: [{ op: "rename", path: "title" }] } }, "fix.edits[0].key"],
+    ];
+    wrong.forEach(([fields, field]) => {
+      const rule: ILintCustomRule = {
+        id: "test/bad", defaultSeverity: "warning",
+        run(ctx) { ctx.report(<any>{ message: "M", path: "elements[0]", ...fields }); },
+      };
+      let caught: any;
+      try {
+        lintSurvey(clean, { customRules: [rule] });
+      } catch(e) {
+        caught = e;
+      }
+      expect(caught instanceof TypeError, JSON.stringify(fields)).toBe(true);
+      expect(caught.message).toContain("reports a finding whose " + field + " is not ");
+    });
+  });
+  test("null in an optional field of a report means it is not set", () => {
+    const rule: ILintCustomRule = {
+      id: "test/nulls", defaultSeverity: "warning",
+      run(ctx) {
+        ctx.report(<any>{
+          message: "M", path: "elements[0]", reason: null, messageData: null, elementName: null,
+          elementType: null, suggestion: null, fix: null, related: null,
+        });
+      },
+    };
+    expect(lintSurvey(clean, { customRules: [rule] }).findings).toEqual([
+      { ruleId: "test/nulls", severity: "warning", message: "M", messageData: {}, path: "elements[0]" },
+    ]);
+  });
+  test("a fix with each of the four ops is taken as it is", () => {
+    const fix: ILintFix = { reason: "repair", edits: [
+      { op: "set", path: "title", value: 1 }, { op: "remove", path: "showTOC" },
+      { op: "rename", path: "questions", key: "elements" }, { op: "wrap", path: "pages[0].elements" },
+    ] };
+    const rule: ILintCustomRule = {
+      id: "test/fix", defaultSeverity: "warning", run(ctx) { ctx.report({ message: "M", path: "", fix: fix }); },
+    };
+    expect(lintSurvey(clean, { customRules: [rule] }).findings[0].fix).toBe(fix);
   });
   test("a rule whose run returns a promise is a TypeError: rules run synchronously", () => {
     const rule: ILintCustomRule = { id: "test/async", defaultSeverity: "warning", run(): any { return Promise.resolve(); } };

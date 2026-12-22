@@ -57,12 +57,65 @@ function toProperties(ctx: LintContext): ReadonlyArray<ILintProperty> {
   }));
 }
 
-// Only the fields a custom finding states: the rule id and the severity are the rule's, and a hint
-// or a reproduction speaks in reasons only the built-in rules have.
-function toReportInput(finding: ILintCustomFinding): ReportInput {
+const FIX_OPS = ["set", "remove", "rename", "wrap"];
+
+function isSet(value: any): boolean {
+  return value !== undefined && value !== null;
+}
+
+function isObject(value: any): boolean {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function findingError(field: string, expected: string): TypeError {
+  return new TypeError("A custom lint rule reports a finding whose " + field + " is not " + expected + ".");
+}
+
+function checkFix(fix: any): void {
+  if (!isObject(fix)) throw findingError("fix", "an object: { reason, edits }");
+  if (typeof fix.reason !== "string") throw findingError("fix.reason", "a string");
+  if (!Array.isArray(fix.edits)) throw findingError("fix.edits", "an array");
+  fix.edits.forEach((edit: any, index: number) => {
+    const name = "fix.edits[" + index + "]";
+    if (!isObject(edit)) throw findingError(name, "an edit: { op, path }");
+    if (FIX_OPS.indexOf(edit.op) < 0) throw findingError(name + ".op", "\"set\", \"remove\", \"rename\" or \"wrap\"");
+    if (typeof edit.path !== "string") throw findingError(name + ".path", "a string");
+    if (edit.op === "rename" && typeof edit.key !== "string") throw findingError(name + ".key", "a string");
+  });
+}
+
+function checkRelated(related: any): void {
+  if (!Array.isArray(related)) throw findingError("related", "an array");
+  related.forEach((entry: any, index: number) => {
+    const name = "related[" + index + "]";
+    if (!isObject(entry)) throw findingError(name, "an object: { path, elementName }");
+    if (typeof entry.path !== "string") throw findingError(name + ".path", "a string");
+    if (isSet(entry.elementName) && typeof entry.elementName !== "string") {
+      throw findingError(name + ".elementName", "a string");
+    }
+  });
+}
+
+// A field of the wrong type would not fail here but far away, in whatever reads the finding:
+// suppression by elementName, a host walking related, a fix written back into the text. So it is a
+// TypeError at the report, like a missing message. undefined and null both mean "not set".
+function checkFinding(finding: ILintCustomFinding): void {
   if (!finding || typeof finding.message !== "string" || typeof finding.path !== "string") {
     throw new TypeError("A custom lint rule reports a finding with a string message and a string path.");
   }
+  ["reason", "elementName", "elementType", "suggestion"].forEach(field => {
+    const value = (<any>finding)[field];
+    if (isSet(value) && typeof value !== "string") throw findingError(field, "a string");
+  });
+  if (isSet(finding.messageData) && !isObject(finding.messageData)) throw findingError("messageData", "an object");
+  if (isSet(finding.fix)) checkFix(finding.fix);
+  if (isSet(finding.related)) checkRelated(finding.related);
+}
+
+// Only the fields a custom finding states: the rule id and the severity are the rule's, and a hint
+// or a reproduction speaks in reasons only the built-in rules have.
+function toReportInput(finding: ILintCustomFinding): ReportInput {
+  checkFinding(finding);
   return {
     message: finding.message, path: finding.path, reason: finding.reason,
     messageData: finding.messageData, elementName: finding.elementName,

@@ -713,6 +713,20 @@ describe("baseselect", () => {
         check("no valuePropertyName", { elements: [checkbox({}), records(type, { valueName: "cars" })] },
           { cars: [{ value: "Ford", comment: "note", rating: 3 }] });
       });
+      test(type + ": without valuePropertyName ticking and a comment change keep the record fields, Bug#12577", () => {
+        const survey = new SurveyModel({ elements: [
+          checkbox({ choices: [{ value: "Ford", showCommentArea: true }, "Vauxhall", "Audi"] }),
+          records(type, { valueName: "cars" })] });
+        const q = <QuestionCheckboxModel>survey.getQuestionByName("cars");
+        survey.data = { cars: [{ value: "Ford", comment: "note", rating: 3 }, { value: "Vauxhall", rating: 4 }] };
+        q.clickItemHandler(q.choices[2], true);
+        expect(survey.data.cars, "#1 tick Audi").toEqual([{ value: "Ford", comment: "note", rating: 3 }, { value: "Vauxhall", rating: 4 }, { value: "Audi" }]);
+        q.setCommentValue(q.choices[0], "note2");
+        expect(survey.data.cars, "#2 change comment").toEqual([{ value: "Ford", comment: "note2", rating: 3 }, { value: "Vauxhall", rating: 4 }, { value: "Audi" }]);
+        q.clickItemHandler(q.choices[1], false);
+        expect(survey.data.cars, "#3 untick Vauxhall").toEqual([{ value: "Ford", comment: "note2", rating: 3 }, { value: "Audi" }]);
+        expect([...(q.renderedValue)], "#3 renderedValue").toEqual(["Ford", "Audi"]);
+      });
     });
     test("keyed by its name alone a dynamic panel still drops the fields", () => {
       const survey = new SurveyModel({ elements: [records("paneldynamic", { name: "cars" }), checkbox({ name: "cb", valueName: "cars", valuePropertyName: "car" })] });
@@ -781,6 +795,69 @@ describe("baseselect", () => {
         { fruit: "orange" }]
     });
     expect([...(q1.renderedValue)], "#6, remove panel, renderedValue").toEqual(["orange"]);
+  });
+  test("checkbox vs valuePropertyName: 'value', the stored item objects keep their other fields, Bug#12577", () => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "checkbox", name: "q1", valuePropertyName: "value",
+        choices: ["apple", { value: "banana", showCommentArea: true }, "orange"]
+      }]
+    });
+    survey.data = { q1: [{ value: "apple", name: "text1" }, { value: "banana", comment: "c1", name: "text2" }] };
+    const q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
+    expect(q1.value, "#1 question value").toEqual([{ value: "apple", name: "text1" }, { value: "banana", comment: "c1", name: "text2" }]);
+    expect(q1.renderedValue, "#1 renderedValue").toEqual(["apple", "banana"]);
+    expect(q1.getCommentValue(q1.choices[1]), "#1 comment").toBe("c1");
+    q1.clickItemHandler(q1.choices[2], true);
+    expect(survey.data.q1, "#2 tick orange").toEqual([{ value: "apple", name: "text1" }, { value: "banana", comment: "c1", name: "text2" }, { value: "orange" }]);
+    q1.setCommentValue(q1.choices[1], "c2");
+    expect(survey.data.q1, "#3 change comment").toEqual([{ value: "apple", name: "text1" }, { value: "banana", comment: "c2", name: "text2" }, { value: "orange" }]);
+    q1.clickItemHandler(q1.choices[0], false);
+    expect(survey.data.q1, "#4 untick apple").toEqual([{ value: "banana", comment: "c2", name: "text2" }, { value: "orange" }]);
+  });
+  test("checkbox vs valuePropertyName: a choice hidden and shown again gets its selection back, Bug#12577", () => {
+    ["value", "car"].forEach(name => {
+      [true, false].forEach(viaData => {
+        const title = name + (viaData ? ", survey.data" : ", clicks");
+        const survey = new SurveyModel({
+          elements: [
+            { type: "text", name: "q1" },
+            { type: "checkbox", name: "q2", valuePropertyName: name,
+              choices: ["item1", "item2", { value: "item3", visibleIf: "{q1}='yes'" }] }
+          ]
+        });
+        const q2 = <QuestionCheckboxModel>survey.getQuestionByName("q2");
+        if (viaData) {
+          survey.data = { q1: "yes", q2: [{ [name]: "item1" }, { [name]: "item3" }] };
+        } else {
+          survey.setValue("q1", "yes");
+          q2.clickItemHandler(q2.choices[0], true);
+          q2.clickItemHandler(q2.choices[2], true);
+        }
+        expect(survey.data.q2, title + ", #1 selected").toEqual([{ [name]: "item1" }, { [name]: "item3" }]);
+        survey.setValue("q1", "no");
+        expect(survey.data.q2, title + ", #2 item3 is hidden").toEqual([{ [name]: "item1" }]);
+        survey.setValue("q1", "yes");
+        expect(survey.data.q2, title + ", #3 item3 is shown again").toEqual([{ [name]: "item1" }, { [name]: "item3" }]);
+        expect([...(q2.renderedValue)], title + ", #3 renderedValue").toEqual(["item1", "item3"]);
+      });
+    });
+  });
+  test("checkbox vs valuePropertyName: a stored value of another type selects the choice, Bug#12577", () => {
+    ["value", "car"].forEach(name => {
+      const survey = new SurveyModel({
+        elements: [{ type: "checkbox", name: "q1", valuePropertyName: name, choices: [1, 2, 3] }]
+      });
+      const q1 = <QuestionCheckboxModel>survey.getQuestionByName("q1");
+      survey.data = { q1: [{ [name]: "1", note: "a" }] };
+      expect(q1.isItemSelected(q1.choices[0]), name + ", #1 choice 1 is selected").toBe(true);
+      expect([...(q1.renderedValue)], name + ", #1 renderedValue").toEqual([1]);
+      expect(survey.data.q1, name + ", #1 the stored record is not changed").toEqual([{ [name]: "1", note: "a" }]);
+      q1.clickItemHandler(q1.choices[1], true);
+      expect(survey.data.q1, name + ", #2 tick 2").toEqual([{ [name]: 1, note: "a" }, { [name]: 2 }]);
+      q1.clickItemHandler(q1.choices[0], false);
+      expect(survey.data.q1, name + ", #3 untick 1").toEqual([{ [name]: 2 }]);
+    });
   });
   test("checkbox vs valuePropertyName, check selectAll and none", () => {
     const survey = new SurveyModel({

@@ -2583,6 +2583,22 @@ describe("Tagbox question", () => {
     expect(survey.data, "#1 survey.data").toEqual(data);
   });
 
+  test("allowCustomChoices & valuePropertyName: survey.data adds only the unknown values as custom choices, Bug#12577", () => {
+    ["value", "car"].forEach(name => {
+      const survey = new SurveyModel({
+        elements: [{ type: "tagbox", name: "q1", allowCustomChoices: true, valuePropertyName: name,
+          choices: ["Long battery life", "Powerful CPU", "Low price"] }]
+      });
+      const question = <QuestionTagboxModel>survey.getAllQuestions()[0];
+      const data = { q1: [{ [name]: "Powerful CPU" }, { [name]: "Low price" }, { [name]: "test" }] };
+      survey.data = data;
+      expect(question.customChoices.map(item => item.value), name + ", custom choices").toEqual(["test"]);
+      expect(question.visibleChoices.map(item => item.value), name + ", visible choices")
+        .toEqual(["test", "Long battery life", "Powerful CPU", "Low price"]);
+      expect(survey.data, name + ", survey.data").toEqual(data);
+    });
+  });
+
   test("allowCustomChoices: custom choices with displayName from survey.data", () => {
     const survey = new SurveyModel({
       elements: [{

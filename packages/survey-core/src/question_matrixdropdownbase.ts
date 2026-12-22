@@ -3369,15 +3369,26 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (index < 0 || !this.generatedVisibleRows || index >= this.generatedVisibleRows.length) return null;
     return this.generatedVisibleRows[index];
   }
+  /* The matrix gets or loses its value while the totals stay the same (a real 0 entered or cleared):
+     the total row does not notify, so the stored totals are written or removed here. */
+  protected onChangeQuestionValue(newValue: any): void {
+    super.onChangeQuestionValue(newValue);
+    if (!this.generatedTotalRow || !this.data) return;
+    const hasStoredTotals = !this.isValueEmpty(this.data.getValue(this.getValueName() + settings.matrix.totalsSuffix));
+    if (hasStoredTotals === this.isEmpty()) {
+      this.onTotalValueChanged();
+    }
+  }
   onTotalValueChanged(): any {
     if (
       !!this.data &&
       !!this.visibleTotalRow &&
       !this.isUpdateLocked
     ) {
+      // A matrix without a value has no totals: a sum of no cells (0) cannot be told apart from a real 0 (#12583).
       this.data.setValue(
         this.getValueName() + settings.matrix.totalsSuffix,
-        this.totalValue,
+        this.isEmpty() ? undefined : this.totalValue,
         false
       );
     }

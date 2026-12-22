@@ -4304,4 +4304,53 @@ describe("Matrix cells copy the template question of their column", () => {
     expect(dropdownCell.isRequired, "isRequired of the dropdown cell").toBe(true);
     expect(dropdownCell.title, "title of the dropdown cell").toBe("Column");
   });
+  test("Matrix totals are not stored while the matrix has no value, Bug#12583", () => {
+    const json = {
+      pages: [
+        { elements: [{ type: "radiogroup", name: "skip", choices: ["yes", "no"] }] },
+        { visibleIf: "{skip} <> 'yes'", elements: [{
+          type: "matrixdropdown", name: "m", rows: ["a", "b"],
+          columns: [{ name: "p", cellType: "text", inputType: "number", totalType: "sum" }]
+        }] }
+      ]
+    };
+    let survey = new SurveyModel(json);
+    expect(survey.data, "#1: right after loading").toEqual({});
+    survey.setValue("skip", "yes");
+    survey.doComplete();
+    expect(survey.data, "#2: the matrix page is skipped").toEqual({ skip: "yes" });
+
+    survey = new SurveyModel(json);
+    const matrix = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("m");
+    expect(matrix.visibleRows.length, "#3: rows are created").toBe(2);
+    expect(matrix.visibleTotalRow.cells[0].question.value, "#4: the total row shows 0").toBe(0);
+    expect(survey.data, "#5: rows and total row are created").toEqual({});
+    matrix.visibleRows[0].cells[0].question.value = 3;
+    expect(survey.data, "#6: the matrix has a value").toEqual({ m: { a: { p: 3 } }, "m-total": { p: 3 } });
+    matrix.visibleRows[0].cells[0].question.clearValue();
+    expect(survey.data, "#7: the cell is cleared").toEqual({});
+    matrix.visibleRows[1].cells[0].question.value = 5;
+    expect(survey.data, "#8: the matrix has a value again").toEqual({ m: { b: { p: 5 } }, "m-total": { p: 5 } });
+    matrix.clearValue();
+    expect(survey.data, "#9: the matrix value is cleared").toEqual({});
+    matrix.visibleRows[1].cells[0].question.value = 7;
+    expect(survey.data, "#10").toEqual({ m: { b: { p: 7 } }, "m-total": { p: 7 } });
+    survey.setValue("skip", "yes");
+    survey.doComplete();
+    expect(survey.data, "#11: the hidden matrix is cleared on complete with its totals").toEqual({ skip: "yes" });
+
+    survey = new SurveyModel(json);
+    const matrix2 = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("m");
+    matrix2.visibleRows[0].cells[0].question.value = 0;
+    expect(survey.data, "#12: a real 0 is kept").toEqual({ m: { a: { p: 0 } }, "m-total": { p: 0 } });
+    matrix2.visibleRows[0].cells[0].question.clearValue();
+    expect(survey.data, "#13: the total does not change, but the matrix has no value").toEqual({});
+    matrix2.visibleRows[0].cells[0].question.value = 0;
+    survey.clearValue("m");
+    expect(survey.data, "#14: survey.clearValue").toEqual({});
+    survey.data = { m: { b: { p: 0 } } };
+    expect(survey.getValue("m-total"), "#15: survey.data is set").toEqual({ p: 0 });
+    survey.data = {};
+    expect(survey.data, "#16: survey.data is cleared").toEqual({});
+  });
 });

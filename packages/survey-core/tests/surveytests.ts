@@ -17280,19 +17280,23 @@ describe("Survey", () => {
       null,
       "checkbox"
     );
-    const survey = new SurveyModel({
-      elements: [
-        {
-          type: "sortablelist",
-          name: "lifepriopity",
-          title: "Life Priorities ",
-          isRequired: true,
-          colCount: 0,
-          choices: ["family", "work", "pets", "travels", "games"],
-        },
-      ],
-    });
-    expect(survey.getAllQuestions().length).toBe(1);
+    try {
+      const survey = new SurveyModel({
+        elements: [
+          {
+            type: "sortablelist",
+            name: "lifepriopity",
+            title: "Life Priorities ",
+            isRequired: true,
+            colCount: 0,
+            choices: ["family", "work", "pets", "travels", "games"],
+          },
+        ],
+      });
+      expect(survey.getAllQuestions().length).toBe(1);
+    } finally {
+      JsonObject.metaData.removeClass("sortablelist");
+    }
   });
   test("progress is not changed on the start page", () => {
     const survey = new SurveyModel({

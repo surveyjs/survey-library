@@ -603,7 +603,8 @@ export class QuestionTextModel extends QuestionTextBase {
             this.minErrorText,
             this.getCalculatedMinMax(this.renderedMin)
           ),
-          this
+          this,
+          this.getLocalizableString("minErrorText")
         );
         minError.onUpdateErrorTextCallback = err => {
           err.text = this.getMinMaxErrorText(
@@ -619,7 +620,8 @@ export class QuestionTextModel extends QuestionTextBase {
             this.maxErrorText,
             this.getCalculatedMinMax(this.renderedMax)
           ),
-          this
+          this,
+          this.getLocalizableString("maxErrorText")
         );
         maxError.onUpdateErrorTextCallback = err => {
           err.text = this.getMinMaxErrorText(
@@ -630,7 +632,7 @@ export class QuestionTextModel extends QuestionTextBase {
         errors.push(maxError);
       }
       if (this.isStepNumberIncorrect) {
-        errors.push(new CustomError(this.getStepErrorText(), this));
+        errors.push(new CustomError(this.getStepErrorText(), this, this.getLocalizableString("stepErrorText")));
       }
       if (errors.length === 0 && !!this.dateValidationMessage) {
         errors.push(new CustomError(this.dateValidationMessage, this));
@@ -1014,6 +1016,9 @@ export class QuestionTextModel extends QuestionTextBase {
     const root = getRootNode(this.input);
     if (!root) return;
     const elementIsFocused = event.target === root.activeElement;
+    // A number input reports an empty text for "12-". Keyup restores the number (updateNumericValue), and until
+    // then the empty text is not an answer.
+    if (elementIsFocused && this.inputType === "number" && event.target.validity?.badInput) return;
     if (!elementIsFocused || this.isInputTextUpdate) {
       this.updateValueOnEvent(event);
     }

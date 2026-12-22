@@ -22,10 +22,16 @@ SvgRegistry.registerIcons(iconsV2);
 const SurveyFormContext = React.createContext(false);
 
 function SurveyForm(props: { onSubmit: (event: React.FormEvent<HTMLFormElement>) => void, children: React.ReactNode }): React.JSX.Element {
-  const nested = React.useContext(SurveyFormContext);
-  const content = <SurveyFormContext.Provider value={true}>{props.children}</SurveyFormContext.Provider>;
-  if (nested) return <div>{content}</div>;
-  return <form onSubmit={props.onSubmit}>{content}</form>;
+  // React 16.5 has createContext and Consumer; useContext arrived with hooks in 16.8.
+  return (
+    <SurveyFormContext.Consumer>
+      {(nested) => {
+        const content = <SurveyFormContext.Provider value={true}>{props.children}</SurveyFormContext.Provider>;
+        if (nested) return <div>{content}</div>;
+        return <form onSubmit={props.onSubmit}>{content}</form>;
+      }}
+    </SurveyFormContext.Consumer>
+  );
 }
 
 export class Survey extends SurveyElementBase<any, any>

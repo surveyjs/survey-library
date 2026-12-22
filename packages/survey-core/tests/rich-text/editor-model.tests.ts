@@ -4,6 +4,8 @@ import { SurveyModel } from "../../src/survey";
 import { RichTextEditorModel } from "../../src/rich-text/editor-model";
 import { RichText } from "../../src/rich-text/api";
 import { QuestionRichTextModel } from "../../src/question_richtext";
+import { englishStrings } from "../../src/localization/english";
+import { surveyLocalization } from "../../src/surveyStrings";
 import "../../src/rich-text/index";
 
 function mount(question: QuestionRichTextModel, mode?: "inline" | "block"): { element: HTMLDivElement, model: RichTextEditorModel } {
@@ -109,6 +111,30 @@ describe("rich text editor model", () => {
     expect(question.getType()).toBe("richtext");
     expect(question.getComponentName()).toBe("sv-rich-text");
     expect(question.toolbarVisibility).toBe("always");
+  });
+
+  test("toolbar labels come from localization strings", () => {
+    const survey = new SurveyModel({
+      locale: "de",
+      elements: [{ type: "richtext", name: "q" }]
+    });
+    const question = <QuestionRichTextModel>survey.getQuestionByName("q");
+    const german = surveyLocalization.getLocaleStrings("de");
+    const previousBold = german.richTextBold;
+    const previousToolbar = englishStrings.richTextToolbar;
+    german.richTextBold = "Bold localized";
+    try {
+      const { model } = mount(question);
+      const bold = model.toolbar.actions.filter(action => action.id === "rich-text-bold")[0];
+      expect(bold.title).toBe("Bold localized");
+      expect(model.toolbarLabel).toBe("Formatting");
+      englishStrings.richTextToolbar = "Format";
+      expect(model.toolbarLabel).toBe("Format");
+    } finally {
+      if (previousBold === undefined) delete german.richTextBold;
+      else german.richTextBold = previousBold;
+      englishStrings.richTextToolbar = previousToolbar;
+    }
   });
 
   test("toggle state is all, none, or mixed from the selection", () => {

@@ -8,7 +8,7 @@ import { richTextCss, richTextLinkSurveyCss } from "./defaultCss";
 import { QuestionRichTextModel } from "../question_richtext";
 import type { RichTextToolbarVisibility } from "../question_richtext";
 import DefaultLightPanelless from "../themes/default-light-panelless";
-import { getRichTextString } from "./rich-text-strings";
+import { getLocaleString } from "../surveyStrings";
 import { escapeHref, escapeText } from "./runs";
 import { hrefScheme, sanitizeHtml, schemeAllowed } from "./sanitizer";
 import { applyRichTextToolbarChrome, createRichTextLinkPreview, createRichTextToolbar, RichTextCommand } from "./toolbar";
@@ -100,7 +100,7 @@ export class RichTextEditorModel {
     this.mode = options?.mode || (question && question.acceptCarriageReturn === false ? "inline" : "block");
     this.onInputCallback = options?.onInput;
     this.commands = options?.commands;
-    this.toolbar = createRichTextToolbar(this, this.mode);
+    this.toolbar = createRichTextToolbar(this, this.mode, this.getLocale());
     this.ensureLinkPreview();
     const linkButton = this.linkAction();
     if (linkButton) linkButton.onMouseDown = (event: any) => this.aimLinkPopup(event);
@@ -126,7 +126,15 @@ export class RichTextEditorModel {
   }
 
   public get toolbarLabel(): string {
-    return getRichTextString("richTextToolbar");
+    return this.getString("richTextToolbar");
+  }
+
+  private getLocale(): string {
+    return this.question ? this.question.getLocale() : "";
+  }
+
+  private getString(key: string): string {
+    return getLocaleString(key, this.getLocale());
   }
 
   public get toolbarVisibility(): RichTextToolbarVisibility {
@@ -706,8 +714,8 @@ export class RichTextEditorModel {
       focusFirstQuestionAutomatic: false,
       widthMode: "responsive",
       elements: [
-        { type: "text", name: "url", title: getRichTextString("richTextLinkUrl"), titleLocation: "top", textUpdateMode: "onTyping" },
-        { type: "text", name: "text", title: getRichTextString("richTextLinkText"), titleLocation: "top", textUpdateMode: "onTyping" }
+        { type: "text", name: "url", title: this.getString("richTextLinkUrl"), titleLocation: "top", textUpdateMode: "onTyping" },
+        { type: "text", name: "text", title: this.getString("richTextLinkText"), titleLocation: "top", textUpdateMode: "onTyping" }
       ]
     });
     // A 320px sheet is under the mobile breakpoint. Width 0 means this survey never switches to mobile.
@@ -719,7 +727,7 @@ export class RichTextEditorModel {
     const removeAppearance: IActionAppearance = { style: "neutral", mode: "secondary", size: "x-small", showBorder: false };
     const remove = survey.addNavigationItem({
       id: "rich-text-remove-link",
-      title: getRichTextString("richTextRemoveLink"),
+      title: this.getString("richTextRemoveLink"),
       iconName: "icon-delete-16x16",
       iconSize: 16,
       visibleIndex: 0,
@@ -766,7 +774,7 @@ export class RichTextEditorModel {
       deleteLink: () => this.deleteHoveredLink(),
       keepSelection: (event: any) => this.keepSelection(event),
       aimLinkPopup: (event: any) => this.aimLinkPopup(event)
-    });
+    }, this.getLocale());
     applyRichTextToolbarChrome(this.linkPreview, "floating");
   }
 
@@ -885,9 +893,9 @@ export class RichTextEditorModel {
   }
 
   private refreshPreviewLabels(): void {
-    this.retitlePreview("rich-text-link-copy", getRichTextString("richTextCopyLink"));
-    this.retitlePreview("rich-text-link-edit", getRichTextString("richTextEditLink"));
-    this.retitlePreview("rich-text-link-delete", getRichTextString("richTextRemoveLink"));
+    this.retitlePreview("rich-text-link-copy", this.getString("richTextCopyLink"));
+    this.retitlePreview("rich-text-link-edit", this.getString("richTextEditLink"));
+    this.retitlePreview("rich-text-link-delete", this.getString("richTextRemoveLink"));
   }
 
   private retitlePreview(id: string, title: string): void {
@@ -1010,9 +1018,9 @@ export class RichTextEditorModel {
     const urlQuestion = survey.getQuestionByName("url");
     const textQuestion = survey.getQuestionByName("text");
     const remove = survey.navigationBar.getActionById("rich-text-remove-link");
-    urlQuestion.title = getRichTextString("richTextLinkUrl");
-    textQuestion.title = getRichTextString("richTextLinkText");
-    if (remove) remove.title = getRichTextString("richTextRemoveLink");
+    urlQuestion.title = this.getString("richTextLinkUrl");
+    textQuestion.title = this.getString("richTextLinkText");
+    if (remove) remove.title = this.getString("richTextRemoveLink");
     urlQuestion.clearErrors();
     const range = this.saved;
     const existing = range && this.element ? linkContaining(range, this.element) : undefined;
@@ -1033,7 +1041,7 @@ export class RichTextEditorModel {
     const url = String(urlQuestion.value || "").trim();
     urlQuestion.clearErrors();
     if (url && !schemeAllowed(hrefScheme(url))) {
-      urlQuestion.addError(getRichTextString("richTextLinkInvalid"));
+      urlQuestion.addError(this.getString("richTextLinkInvalid"));
       return false;
     }
     const target = this.getDialogFocusTarget();

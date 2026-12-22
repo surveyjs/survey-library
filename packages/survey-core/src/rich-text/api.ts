@@ -6,7 +6,6 @@ import { getDeclaredProperty, getDefaultEditMode, RichTextEditMode } from "./edi
 import { findUnsupported, UnsupportedRichText } from "./unsupported";
 import { getDisallowedHtml, sanitizeHtml } from "./sanitizer";
 import { setStringEditModeResolver } from "./survey-strings";
-import { setRichTextStrings } from "./rich-text-strings";
 import { RichTextEditorModel } from "./editor-model";
 
 export type { RichTextEditMode } from "./edit-mode";
@@ -65,5 +64,4 @@ setStringEditModeResolver((owner, name, locStr, defaultMode) => {
   return RichText.getEditMode(owner, name, locStr, defaultMode);
 });
 
-export { setRichTextStrings };
 export type { UnsupportedRichText };

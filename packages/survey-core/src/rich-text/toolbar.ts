@@ -1,6 +1,6 @@
 import { Action } from "../actions/action";
 import { ActionContainer } from "../actions/container";
-import { getRichTextString } from "./rich-text-strings";
+import { getLocaleString } from "../surveyStrings";
 
 export interface IRichTextLinkPreviewHost {
   copyLink(): void;
@@ -17,17 +17,17 @@ export interface IRichTextToolbarHost {
   keepSelection(event: any): void;
 }
 
-export function createRichTextToolbar(host: IRichTextToolbarHost, mode: "inline" | "block"): ActionContainer {
+export function createRichTextToolbar(host: IRichTextToolbarHost, mode: "inline" | "block", locale?: string): ActionContainer {
   const toolbar = new ActionContainer();
   const actions = [
-    button(host, "rich-text-bold", "richTextBold", "bold"),
-    button(host, "rich-text-italic", "richTextItalic", "italic"),
-    button(host, "rich-text-underline", "richTextUnderline", "underline"),
-    button(host, "rich-text-strikethrough", "richTextStrikethrough", "strikeThrough"),
-    button(host, "rich-text-link", "richTextLink", "createLink"),
-    button(host, "rich-text-list-bulleted", "richTextBulletedList", "insertUnorderedList"),
-    button(host, "rich-text-list-numbered", "richTextNumberedList", "insertOrderedList"),
-    button(host, "rich-text-clear", "richTextClearFormatting", "removeFormat")
+    button(host, "rich-text-bold", "richTextBold", "bold", locale),
+    button(host, "rich-text-italic", "richTextItalic", "italic", locale),
+    button(host, "rich-text-underline", "richTextUnderline", "underline", locale),
+    button(host, "rich-text-strikethrough", "richTextStrikethrough", "strikeThrough", locale),
+    button(host, "rich-text-link", "richTextLink", "createLink", locale),
+    button(host, "rich-text-list-bulleted", "richTextBulletedList", "insertUnorderedList", locale),
+    button(host, "rich-text-list-numbered", "richTextNumberedList", "insertOrderedList", locale),
+    button(host, "rich-text-clear", "richTextClearFormatting", "removeFormat", locale)
   ];
   actions[5].visible = mode === "block";
   actions[6].visible = mode === "block";
@@ -51,11 +51,11 @@ export function applyRichTextToolbarChrome(toolbar: ActionContainer, chrome: "fl
 }
 
 // Hovering a link. Copy, the address, edit, delete. Edit is the link button's dropdown.
-export function createRichTextLinkPreview(host: IRichTextLinkPreviewHost): ActionContainer {
+export function createRichTextLinkPreview(host: IRichTextLinkPreviewHost, locale?: string): ActionContainer {
   const preview = new ActionContainer();
-  const copy = getRichTextString("richTextCopyLink");
-  const edit = getRichTextString("richTextEditLink");
-  const remove = getRichTextString("richTextRemoveLink");
+  const copy = getLocaleString("richTextCopyLink", locale);
+  const edit = getLocaleString("richTextEditLink", locale);
+  const remove = getLocaleString("richTextRemoveLink", locale);
   preview.actions = [
     iconButton(host, "rich-text-link-copy", copy, "icon-copy-16x16", () => host.copyLink(), false),
     new Action({
@@ -91,8 +91,8 @@ function iconButton(host: IRichTextLinkPreviewHost, id: string, label: string, i
   });
 }
 
-function button(host: IRichTextToolbarHost, id: string, labelKey: string, command: RichTextCommand): Action {
-  const label = getRichTextString(labelKey);
+function button(host: IRichTextToolbarHost, id: string, labelKey: string, command: RichTextCommand, locale?: string): Action {
+  const label = getLocaleString(labelKey, locale);
   return new Action({
     id: id,
     title: label,

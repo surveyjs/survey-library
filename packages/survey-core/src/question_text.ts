@@ -603,7 +603,8 @@ export class QuestionTextModel extends QuestionTextBase {
             this.minErrorText,
             this.getCalculatedMinMax(this.renderedMin)
           ),
-          this
+          this,
+          this.getLocalizableString("minErrorText")
         );
         minError.onUpdateErrorTextCallback = err => {
           err.text = this.getMinMaxErrorText(
@@ -619,7 +620,8 @@ export class QuestionTextModel extends QuestionTextBase {
             this.maxErrorText,
             this.getCalculatedMinMax(this.renderedMax)
           ),
-          this
+          this,
+          this.getLocalizableString("maxErrorText")
         );
         maxError.onUpdateErrorTextCallback = err => {
           err.text = this.getMinMaxErrorText(
@@ -630,7 +632,7 @@ export class QuestionTextModel extends QuestionTextBase {
         errors.push(maxError);
       }
       if (this.isStepNumberIncorrect) {
-        errors.push(new CustomError(this.getStepErrorText(), this));
+        errors.push(new CustomError(this.getStepErrorText(), this, this.getLocalizableString("stepErrorText")));
       }
       if (errors.length === 0 && !!this.dateValidationMessage) {
         errors.push(new CustomError(this.dateValidationMessage, this));
@@ -670,10 +672,18 @@ export class QuestionTextModel extends QuestionTextBase {
   private getMinMaxErrorText(errorText: string, value: any): string {
     if (Helpers.isValueEmpty(value)) return errorText;
     let errorValue = value.toString();
-    if (this.inputType === "date" && !!value.toDateString) {
-      errorValue = value.toDateString();
+    if (this.inputType === "date" && value instanceof Date) {
+      errorValue = this.getRegionalDateString(value);
     }
     return errorText.replace("{0}", errorValue);
+  }
+  // A "localeDate" date mask owned by the question resolves the date pattern the same way as in an
+  // input: survey.regionalFormat.datePattern, then the pattern of the format locale
+  // (regionalFormat.locale or the survey locale).
+  private getRegionalDateString(date: Date): string {
+    const mask = Serializer.createClass("datetimemask");
+    mask.owner = this;
+    return mask.getMaskedValue(Helpers.convertDateToString(date));
   }
   private getStepErrorText(): string {
     const text = this.stepErrorText;
@@ -1006,6 +1016,9 @@ export class QuestionTextModel extends QuestionTextBase {
     const root = getRootNode(this.input);
     if (!root) return;
     const elementIsFocused = event.target === root.activeElement;
+    // A number input reports an empty text for "12-". Keyup restores the number (updateNumericValue), and until
+    // then the empty text is not an answer.
+    if (elementIsFocused && this.inputType === "number" && event.target.validity?.badInput) return;
     if (!elementIsFocused || this.isInputTextUpdate) {
       this.updateValueOnEvent(event);
     }

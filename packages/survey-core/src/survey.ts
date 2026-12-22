@@ -102,6 +102,7 @@ import { QuestionMultipleTextModel } from "./question_multipletext";
 import { ITheme, ImageFit, ImageAttachment, patchLegacyCSSVariables } from "./themes";
 import { createBaseThemeStyle, createBoxShadowResetVariables, areBaseThemeVariablesInDocument, ensureBaseThemeStyles } from "./utils/base-theme-init";
 import { registerRecordsSortDialogSurvey } from "./records/records-sort-dialog";
+import { htmlForProperty } from "./rich-text/survey-strings";
 import { IConfirmDialogOptions, PopupModel } from "./popup";
 import { Cover } from "./header";
 import { surveyTimerFunctions } from "./surveytimer";
@@ -727,7 +728,9 @@ export class SurveyModel extends SurveyElementCore
    *
    * For information on event handler parameters, refer to descriptions within the interface.
    *
-   * [View Demo](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/ (linkStyle))
+   * [Demo: Convert Markdown to HTML with markdown-it](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/ (linkStyle))
+   *
+   * [Demo: Convert Markdown to HTML with Marked](https://surveyjs.io/form-library/examples/enable-markdown-in-surveys/ (linkStyle))
    */
   public onTextMarkdown: EventBase<SurveyModel, TextMarkdownEvent> = this.addEvent<SurveyModel, TextMarkdownEvent>(() => this.locStrsChanged());
 
@@ -2054,7 +2057,7 @@ export class SurveyModel extends SurveyElementCore
    */
   @property() storeOthersAsComment: boolean;
   /**
-   * Specifies the maximum text length in textual questions ([Single-Line Input](https://surveyjs.io/form-library/examples/text-entry-question/), [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/), [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/)), measured in characters.
+   * Specifies the maximum text length in textual questions ([Single-Line Input](https://surveyjs.io/form-library/examples/text-entry-question/), [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/), [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/), [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/)), measured in characters.
    *
    * Default value: 0 (unlimited)
    *
@@ -2090,7 +2093,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * - The survey does not auto-advance if the last answered question is a Signature, File Upload, Dynamic Matrix, or Dynamic Panel.
    * - A Single-Select Matrix can trigger auto-advance only when all its rows are answered.
-   * - For Checkboxes, Multi-Select Dropdown (Tag Box), Image Picker with `multiSelect: true`, Ranking, Yes/No (Boolean) rendered as a checkbox, and Long Text, respondents must press Enter after answering to trigger auto-advance.
+   * - For Checkboxes, Multi-Select Dropdown (Tag Box), Image Picker with `multiSelect: true`, Ranking, Yes/No (Boolean) rendered as a checkbox, Long Text, and Rich Text, respondents must press Enter after answering to trigger auto-advance.
    * - For Radio Button Group and single-select Image Picker, a mouse or touch selection triggers auto-advance. After a keyboard selection, respondents must press Enter to trigger auto-advance.
    *
    * If you set `autoAdvanceEnabled` to `true`, the survey also completes automatically after the last page. To require respondents to complete it manually, set the [`autoAdvanceAllowComplete`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceAllowComplete) property to `false`.
@@ -2202,6 +2205,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * - [Single-Line Input](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model)
    * - [Long Text](https://surveyjs.io/form-library/documentation/api-reference/comment-field-model)
+   * - [Rich Text](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel)
    * - [Dropdown](https://surveyjs.io/form-library/documentation/api-reference/dropdown-menu-model)
    * @see validationEnabled
    * @see validationAllowSwitchPages
@@ -2211,7 +2215,7 @@ export class SurveyModel extends SurveyElementCore
   @property() validateVisitedEmptyFields: boolean;
   getValidateVisitedEmptyFields(): boolean { return this.validateVisitedEmptyFields && this.isValidateOnValueChange; }
   /**
-   * Specifies whether to increase the height of [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) questions and other text areas to accommodate multi-line text content.
+   * Specifies whether to increase the height of [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) and [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/) questions and other text areas to accommodate multi-line text content.
    *
    * Default value: `false`
    *
@@ -2221,7 +2225,7 @@ export class SurveyModel extends SurveyElementCore
    */
   @property() autoGrowComment: boolean;
   /**
-   * Specifies whether to display a resize handle for [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) questions and other text areas intended for multi-line text content.
+   * Specifies whether to display a resize handle for [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) and [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/) questions and other text areas intended for multi-line text content.
    *
    * Default value: `true`
    *
@@ -3031,6 +3035,9 @@ export class SurveyModel extends SurveyElementCore
   private _updateNavigationItemCssCallback: () => void;
   protected createNavigationActions(): Array<IAction> {
     const onMouseDownCallback = () => this.navigationMouseDown();
+    const onClick = (func: () => void) => () => {
+      if (this.canNavigateOnClick()) func();
+    };
     const navStart = new Action({
       id: "sv-nav-start",
       visible: <any>new ComputedUpdater<boolean>(() => this.isStartPageActive),
@@ -3045,7 +3052,7 @@ export class SurveyModel extends SurveyElementCore
       visibleIndex: 20,
       onMouseDown: onMouseDownCallback,
       locTitle: this.locPagePrevText,
-      action: () => this.performPrevious(),
+      action: onClick(() => this.performPrevious()),
     });
     const navNext = new Action({
       id: "sv-nav-next",
@@ -3054,7 +3061,7 @@ export class SurveyModel extends SurveyElementCore
       visibleIndex: 30,
       onMouseDown: onMouseDownCallback,
       locTitle: this.locPageNextText,
-      action: () => this.nextPageUIClick(),
+      action: onClick(() => this.nextPageUIClick()),
     });
     const navPreview = new Action({
       id: "sv-nav-preview",
@@ -3063,7 +3070,7 @@ export class SurveyModel extends SurveyElementCore
       visibleIndex: 40,
       onMouseDown: onMouseDownCallback,
       locTitle: this.locPreviewText,
-      action: () => this.showPreview(),
+      action: onClick(() => this.showPreview()),
     });
     const navComplete = new Action({
       id: "sv-nav-complete",
@@ -3073,7 +3080,7 @@ export class SurveyModel extends SurveyElementCore
       onMouseDown: onMouseDownCallback,
       locTitle: this.locCompleteText,
       appearance: { mode: "primary" },
-      action: () => this.taskManager.waitAndExecute(() => this.tryComplete()),
+      action: onClick(() => this.taskManager.waitAndExecute(() => this.tryComplete())),
     });
     this._updateNavigationItemCssCallback = () => {
       navStart.innerCss = this.css.navigation.start;
@@ -4441,7 +4448,6 @@ export class SurveyModel extends SurveyElementCore
   private navigationVisibilityScope = new Scope();
   public showPreviewFromNavigation(): boolean {
     if (this.isShowingPreview || !this.isPreviewInNavigation) return false;
-    this.resetNavigationButton();
     const doShowPreview = (): void => {
       if (!this.isValidateOnComplete && this.doServerValidation(true, true)) return;
       this.showPreviewCore();
@@ -5005,7 +5011,6 @@ export class SurveyModel extends SurveyElementCore
   public performNext(): boolean {
     const q: any = this.currentSingleElement;
     if (!q) return this.nextPage();
-    this.resetNavigationButton();
     if (this.isSingleVisibleInput) {
       if (!q.validateSingleInput()) return false;
       if (q.nextSingleInput()) {
@@ -5397,7 +5402,6 @@ export class SurveyModel extends SurveyElementCore
    */
   public prevPage(): boolean {
     if (this.isFirstPage || this.state === "starting") return false;
-    this.resetNavigationButton();
     const curElement = this.currentSingleElement;
     if (this.doSkipOnPrevPage(curElement)) return true;
     if (curElement) return this.prevPageSingleElement(curElement);
@@ -5461,13 +5465,27 @@ export class SurveyModel extends SurveyElementCore
   public completeLastPage(): boolean {
     return this.tryComplete();
   }
-  private isNavigationButtonPressed: boolean = false;
+  // What the respondent sees when they press a navigation button. A blur between the mousedown and the click
+  // commits the focused question's value: it can show an element on the page or move on by auto-advance.
+  // The click acts on what was seen at the mousedown, so it is dropped when that changed.
+  // During the press a value change is not validated, so errors do not move the button from under the pointer.
+  private navigationPress: { page: PageModel, element: any, input: any, isElementShown: boolean } | undefined;
   public navigationMouseDown(): boolean {
-    this.isNavigationButtonPressed = true;
+    const el: any = this.currentSingleElement;
+    this.navigationPress = { page: this.activePage, element: el, input: el?.singleInputQuestion, isElementShown: false };
     return true;
   }
-  private resetNavigationButton() {
-    this.isNavigationButtonPressed = false;
+  private canNavigateOnClick(): boolean {
+    const press = this.navigationPress;
+    this.navigationPress = undefined;
+    if (!press) return true;
+    const el: any = this.currentSingleElement;
+    return !press.isElementShown && press.page === this.activePage && press.element === el && press.input === el?.singleInputQuestion;
+  }
+  private onElementShownOnNavigationPress(page: IPage): void {
+    if (!!this.navigationPress && !!page && page === this.navigationPress.page) {
+      this.navigationPress.isElementShown = true;
+    }
   }
   public nextPageUIClick(): boolean {
     return this.performNext();
@@ -5480,7 +5498,6 @@ export class SurveyModel extends SurveyElementCore
    * @see state
    */
   public showPreview(): boolean {
-    this.resetNavigationButton();
     if (this.validateOnNavigate(true, true) === false) return false;
     return this.isShowingPreview;
   }
@@ -5512,7 +5529,6 @@ export class SurveyModel extends SurveyElementCore
   }
   protected doCurrentPageComplete(doComplete: boolean): boolean {
     if (this.isValidatingOnServer) return false;
-    this.resetNavigationButton();
     return this.validateOnNavigate(doComplete) === true;
   }
   private doCurrentPageCompleteCore(doComplete: boolean): boolean {
@@ -5845,7 +5861,6 @@ export class SurveyModel extends SurveyElementCore
     if (this.isSingleVisibleInput) {
       const addItem = (): void => {
         this.currentSingleQuestion.singleInputAddItem(true);
-        this.resetNavigationButton();
       };
       this.addNavigationItem({ id: actionAddId, visible: false, action: (): void => addItem() });
     } else {
@@ -6300,7 +6315,7 @@ export class SurveyModel extends SurveyElementCore
    * The returned object includes the following properties:
    *
    * - `questionCount`: `number`\
-   * The total number of questions with input fields. [Image](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/), [HTML](https://surveyjs.io/form-library/examples/questiontype-html/), and [Expression](https://surveyjs.io/form-library/examples/questiontype-expression/) questions are excluded.
+   * The total number of questions with input fields. [Image](https://surveyjs.io/form-library/documentation/api-reference/add-image-to-survey), [HTML](https://surveyjs.io/form-library/documentation/api-reference/questionhtmlmodel), [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel), and [Expression](https://surveyjs.io/form-library/documentation/api-reference/questionexpressionmodel) questions are excluded.
    *
    * - `answeredQuestionCount`: `number`\
    * The number of questions that have been answered.
@@ -7476,7 +7491,7 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   private validateQuestionOnValueChanged(question: Question) {
-    if (this.isNavigationButtonPressed) return;
+    if (!!this.navigationPress) return;
     if (
       this.isValidateOnValueChanged ||
       question.getAllErrors().length > 0
@@ -8264,7 +8279,18 @@ export class SurveyModel extends SurveyElementCore
     if (res.isFound) {
       textValue.isExists = true;
       textValue.value = res.value;
+    } else if (this.isEmptyCommentOfQuestion(name)) {
+      textValue.isExists = true;
+      textValue.value = "";
     }
+  }
+  // An empty comment has no key in the data. {q1-Comment} of a question that keeps a comment (a comment area or
+  // an "Other" item) is an existing empty value then, as an empty {q1} is.
+  private isEmptyCommentOfQuestion(name: string): boolean {
+    const suffix = this.commentSuffix.toLocaleLowerCase();
+    if (!suffix || name.length <= suffix.length || !name.endsWith(suffix)) return false;
+    const question = this.getQuestionByValueName(name.substring(0, name.length - suffix.length), true);
+    return !!question && question.requireUpdateCommentValue;
   }
   private clearingUnusedValuesScope = new Scope();
   private get isClearingUnsedValues(): boolean {
@@ -8797,6 +8823,10 @@ export class SurveyModel extends SurveyElementCore
     if (question) {
       this.fireOnValueChanged(commentName, newValue, question);
     }
+    // The texts that use {name-Comment} are refreshed as on a value change (notifyValueChanged)
+    if (locNotification !== true && !this.isLoadingFromJson && !this.isDisposed) {
+      this.notifyElementsOnAnyValueOrVariableChanged(commentName, name, this.getLocStrChangesByName(commentName, newValue));
+    }
   }
   /**
    * Deletes an answer from survey results.
@@ -8834,6 +8864,9 @@ export class SurveyModel extends SurveyElementCore
   }
   questionVisibilityChanged(question: Question, newValue: boolean, resetIndexes: boolean): void {
     this.visibilityChangeCount++;
+    if (newValue && question.isParentVisible) {
+      this.onElementShownOnNavigationPress(question.page);
+    }
     if (!newValue) {
       this.notifyElementHiddenOnComplete();
     }
@@ -8877,6 +8910,9 @@ export class SurveyModel extends SurveyElementCore
   }
   panelVisibilityChanged(panel: PanelModel, newValue: boolean) {
     this.visibilityChangeCount++;
+    if (newValue) {
+      this.onElementShownOnNavigationPress(panel.page);
+    }
     if (!newValue) {
       this.notifyElementHiddenOnComplete();
     }
@@ -9149,6 +9185,12 @@ export class SurveyModel extends SurveyElementCore
       html: null
     };
     this.onTextMarkdown.fire(this, options);
+    // A property typed html or inlinehtml renders here. A handler that sets options.html still wins.
+    if (options.html == null) {
+      const owner = item instanceof Base ? item : element;
+      const html = htmlForProperty(owner, name, text);
+      if (html !== undefined) options.html = html;
+    }
     return options.html;
   }
   public getCorrectedAnswerCount(): number {

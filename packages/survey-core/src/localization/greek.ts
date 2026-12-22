@@ -90,7 +90,7 @@ export var greekSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Απαντήθηκαν {0} / {1} ερωτήσεις",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Ερώτηση {0} του {1}",
+  questionPositionProgressText: "Ερώτηση {0} από {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Δεν υπάρχει καμία ορατή σελίδα ή ορατή ερώτηση σε αυτό το ερωτηματολόγιο.",
   // "Thank you for completing the survey"
@@ -200,7 +200,7 @@ export var greekSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Γραμμή {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{σειράΤίτλος}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Προσθέστε νέο",
   // "Remove"

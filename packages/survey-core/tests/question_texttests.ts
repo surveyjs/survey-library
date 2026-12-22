@@ -1185,6 +1185,41 @@ describe("question text tests", () => {
     expect(result6, "Should keep '-' in a negative exponent of a negative number").toBe("-1E-5");
   });
 
+  test("Numeric input validation - a misplaced '-' does not clear the value while typing", () => {
+    const survey = new SurveyModel({ textUpdateMode: "onTyping", elements: [{ type: "text", name: "q1", inputType: "number" }] });
+    const q = <QuestionTextModel>survey.getQuestionByName("q1");
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    let badInput = false;
+    Object.defineProperty(input, "validity", { get: () => ({ badInput: badInput }) });
+    try {
+      q["input"] = input;
+      input.focus();
+      input.value = "12";
+      q.onChange({ target: input });
+      expect(q.value, "valid text").toBe(12);
+
+      const values: Array<any> = [];
+      survey.onValueChanged.add((_, options) => { values.push(options.value); });
+      q.onKeyDown({ key: "-", target: input, preventDefault: () => {} });
+      // The browser reports an empty value for "12-".
+      input.value = "";
+      badInput = true;
+      q.onChange({ target: input });
+      badInput = false;
+      q.onKeyUp({ key: "-", target: input });
+      expect(input.value).toBe("12");
+      expect(q.value).toBe(12);
+      expect(values).toEqual([]);
+
+      input.value = "";
+      q.onChange({ target: input });
+      expect(q.isEmpty(), "a cleared input").toBe(true);
+    } finally {
+      input.remove();
+    }
+  });
+
   test("Numeric input validation - prevent '-' when min >= 0", () => {
     const q = new QuestionTextModel("q1");
     q.inputType = "number";
@@ -1434,5 +1469,27 @@ describe("question text tests", () => {
       expect(q1.min, "original min is kept").toBe(1);
       expect(q1.max, "original max is kept").toBe(10);
     });
+  });
+  test("Date min/max error texts format the date by the survey's regional format, Bug#12576", () => {
+    const survey = new SurveyModel({
+      locale: "de",
+      elements: [{ type: "text", name: "q1", inputType: "date", min: "2026-11-02", max: "2026-11-13" }]
+    });
+    const q1 = <QuestionTextModel>survey.getQuestionByName("q1");
+    q1.value = "2026-12-01";
+    survey.validate(true);
+    expect(q1.errors.length, "max error").toBe(1);
+    expect(q1.errors[0].getText(), "max error, de").toBe("Der Wert sollte nicht größer als 13.11.2026 sein"); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    survey.locale = "";
+    expect(q1.errors[0].getText(), "max error, default locale").toBe("The value should not be greater than 11/13/2026");
+    q1.value = "2026-10-01";
+    survey.validate(true);
+    expect(q1.errors[0].getText(), "min error, default locale").toBe("The value should not be less than 11/02/2026");
+    survey.locale = "de";
+    expect(q1.errors[0].getText(), "min error, de").toBe("Der Wert sollte nicht kleiner als 02.11.2026 sein");
+    survey.regionalFormat.locale = "en-GB";
+    expect(q1.errors[0].getText(), "min error, de text, en-GB format").toBe("Der Wert sollte nicht kleiner als 02/11/2026 sein");
+    survey.regionalFormat.datePattern = "yyyy-mm-dd";
+    expect(q1.errors[0].getText(), "min error, regional datePattern").toBe("Der Wert sollte nicht kleiner als 2026-11-02 sein");
   });
 });

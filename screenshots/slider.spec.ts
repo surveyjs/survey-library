@@ -297,6 +297,70 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, ".sd-question", "slider-long-labels-show-value.png");
     });
 
+    test("Slider: The first and last labels stay within the question on a narrow screen, Bug#12575", async ({ page }) => {
+      const json = {
+        elements: [
+          { type: "slider", name: "q1", min: 0, max: 100,
+            customLabels: [{ value: 0, text: "strongly disagree" }, { value: 50, text: "neutral" }, { value: 100, text: "strongly agree" }] },
+          { type: "matrixdropdown", name: "q2", rows: ["How tired are you?"],
+            columns: [{ name: "s", cellType: "slider", min: 0, max: 100,
+              customLabels: [{ value: 0, text: "strongly disagree" }, { value: 100, text: "strongly agree" }] }] },
+          { type: "slider", name: "q3" }
+        ],
+      };
+
+      // The end labels grow inward from their ticks: a long text starts at the content edge of the question and
+      // ellipsizes before the middle of the gap, a short one ("0", "100") stays centered on its tick.
+      await page.setViewportSize({ width: 390, height: 1000 });
+      await initSurvey(page, framework, json);
+      await compareScreenshot(page, ".sd-question[data-name=q1]", "slider-end-labels-narrow.png");
+      await compareScreenshot(page, ".sd-question[data-name=q2]", "slider-end-labels-narrow-matrix.png");
+      await compareScreenshot(page, ".sd-question[data-name=q3]", "slider-end-labels-narrow-default.png");
+    });
+
+    test("Slider: Labels away from the track ends stay centered, Bug#12575", async ({ page }) => {
+      const json = {
+        elements: [
+          { type: "slider", name: "q1", min: 0, max: 100,
+            customLabels: [{ value: 20, text: "Disagree" }, { value: 50, text: "Neutral" }, { value: 80, text: "Agree" }] }
+        ],
+      };
+
+      // Only the labels at the track ends grow inward; "Disagree" and "Agree" (20 and 80) stay centered on their ticks.
+      // The end labels with showValue are covered by "Slider: Custom Labels" and "Slider: Long labels".
+      await page.setViewportSize({ width: 1000, height: 1000 });
+      await initSurvey(page, framework, json);
+      await compareScreenshot(page, ".sd-question[data-name=q1]", "slider-labels-not-at-ends.png");
+    });
+
+    test("Slider: The end labels keep their text shift in RTL, Bug#12575", async ({ page }) => {
+      const json = {
+        elements: [
+          { type: "slider", name: "q1", min: 0, max: 100,
+            customLabels: [{ value: 0, text: "Lowest", showValue: true }, 20, 40, { value: 60, text: "Middle" }, 80, { value: 100, text: "Highest", showValue: true }] },
+          { type: "slider", name: "q2", min: 0, max: 100,
+            customLabels: [
+              { value: 0, text: "long longlong longlong longlong longlong long", showValue: true }, 20, 40, 60, 80,
+              { value: 100, text: "ThreeeThreeeThreeeThreeeThreeeThreee", showValue: true }
+            ] }
+        ],
+      };
+
+      // The slider is mirrored in RTL: the values "0" and "100" stay centered on their ticks,
+      // and a long text starts at the content edge of the question, as in LTR.
+      await page.setViewportSize({ width: 900, height: 1000 });
+      await page.evaluate(() => {
+        document.body.setAttribute("dir", "rtl");
+      });
+      await initSurvey(page, framework, json);
+      await compareScreenshot(page, ".sd-question[data-name=q1]", "slider-end-labels-rtl.png");
+      await compareScreenshot(page, ".sd-question[data-name=q2]", "slider-end-labels-rtl-long.png");
+
+      await page.evaluate(() => {
+        document.body.setAttribute("dir", "ltr");
+      });
+    });
+
     test("Slider: Focused thumb", async ({ page }) => {
       const json = {
         elements: [{

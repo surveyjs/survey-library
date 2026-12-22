@@ -80,7 +80,7 @@ export var hindiStrings = {
   // [Auto-translated] "Deselect all"
   deselectAllItemText: "सभी को अचयनित करें",
   // "Page {0} of {1}"
-  progressText: "पृष्ठ 1 में से 0",
+  progressText: "पृष्ठ {1} में से {0}",
   // [Auto-translated] "{0} of {1}"
   indexText: "{1} का {0}",
   // "{0} of {1}"
@@ -90,7 +90,7 @@ export var hindiStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{1} सवालों में से {0} के जवाब दिए",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "{1} प्रश्न {0}",
+  questionPositionProgressText: "प्रश्न {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "सर्वेक्षण में कोई दृश्यमान पृष्ठ या प्रश्न नहीं है",
   // "Thank you for completing the survey"
@@ -200,7 +200,7 @@ export var hindiStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "पंक्ति {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{पंक्तिशीर्षक}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "नया जोड़ें",
   // "Remove"

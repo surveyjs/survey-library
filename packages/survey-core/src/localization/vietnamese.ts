@@ -90,7 +90,7 @@ export var vietnameseSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Đã trả lời {0}/{1} câu hỏi",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Câu hỏi {0} về {1}",
+  questionPositionProgressText: "Câu hỏi {0} trên {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Không có trang hoặc câu hỏi nào được hiển thị trong cuộc khảo sát này.",
   // "Thank you for completing the survey"
@@ -200,7 +200,7 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Hàng {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{hàng Tiêu đề}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Thêm mới",
   // "Remove"

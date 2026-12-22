@@ -90,7 +90,7 @@ export var thaiStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "คำตอบที่ {0}/{1} จำนวนคำถาม",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "คําถาม{0} {1}",
+  questionPositionProgressText: "คำถาม {0} จาก {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "ไม่มีหน้าเพจที่มองเห็น หรือ คำถามใน survey นี้",
   // "Thank you for completing the survey"
@@ -200,7 +200,7 @@ export var thaiStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "แถว {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{แถวชื่อ}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "เพิ่ม",
   // "Remove"

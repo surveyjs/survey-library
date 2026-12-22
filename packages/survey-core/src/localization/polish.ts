@@ -90,7 +90,7 @@ export var polishSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Odpowiedzi na {0}/{1} pytania",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Pytanie {0} {1}",
+  questionPositionProgressText: "Pytanie {0} z {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Nie ma widocznych pytań.",
   // "Thank you for completing the survey"
@@ -198,7 +198,7 @@ export var polishSurveyStrings = {
   // "There are no rows."
   noRowsText: "Nie ma rzędów.",
   // [Auto-translated] "Row {rowIndex}"
-  rowIndexTemplateTitle: "Wiersz {indeks wiersza}",
+  rowIndexTemplateTitle: "Wiersz {rowIndex}",
   // [Auto-translated] "{rowTitle}"
   rowNameTemplateTitle: "{rowTitle}",
   // "Add new"

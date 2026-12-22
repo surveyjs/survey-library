@@ -67,6 +67,7 @@ export function getQuestionValueTypeInfo(type: string, json?: any): IQuestionVal
     case "text":
       return { shape: "scalar", scalarType: getInputValueType(json?.inputType || "text") };
     case "comment":
+    case "richtext":
     case "signaturepad":
       return { shape: "scalar", scalarType: "string" };
     case "boolean":

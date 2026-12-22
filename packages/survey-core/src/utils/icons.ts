@@ -68,6 +68,7 @@ export const renamedIcons: any = {
   "collapse_16x16": "collapse-16x16",
   "color-picker": "dropper-16x16",
   "comment": "toolbox-longtext-24x24",
+  "richtext": "toolbox-richtext-24x24",
   "config": "wrench-24x24",
   "copy": "copy-24x24",
   "default": "toolbox-customquestion-24x24",

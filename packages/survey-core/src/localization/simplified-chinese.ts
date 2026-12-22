@@ -86,11 +86,11 @@ export var simplifiedChineseSurveyStrings = {
   // [Auto-translated] "{0} of {1}"
   panelDynamicProgressText: "{0}{1}",
   // [Auto-translated] "Panel {panelIndex}"
-  panelDynamicTabTextFormat: "面板 {面板索引}",
+  panelDynamicTabTextFormat: "面板 {panelIndex}",
   // "Answered {0}/{1} questions"
   questionsProgressText: "第 {0}/{1} 题",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "问题{0}{1}",
+  questionPositionProgressText: "问题 {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "问卷中没有问题或页面",
   // "Thank you for completing the survey"

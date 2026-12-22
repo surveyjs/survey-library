@@ -90,7 +90,7 @@ export var lithuaniaSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Atsakė į {0} / {1} klausimus",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Klausimas {0} {1}",
+  questionPositionProgressText: "Klausimas {0} iš {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Apklausoje nėra matomo puslapio ar klausimo.",
   // "Thank you for completing the survey"
@@ -200,7 +200,7 @@ export var lithuaniaSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Eilutė {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{eilutėPavadinimas}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Pridėti naują",
   // "Remove"

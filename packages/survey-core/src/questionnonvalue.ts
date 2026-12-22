@@ -3,7 +3,7 @@ import { Serializer } from "./jsonobject";
 import { SurveyError } from "./survey-error";
 
 /**
- * A base class for question types that cannot have a value ([Html](https://surveyjs.io/form-library/documentation/questionhtmlmodel), [Image](https://surveyjs.io/form-library/documentation/questionimagemodel)).
+ * A base class for question types that cannot have a value ([Html](https://surveyjs.io/form-library/documentation/questionhtmlmodel), [Image](https://surveyjs.io/form-library/documentation/questionimagemodel), [Filter](https://surveyjs.io/form-library/documentation/questionfiltermodel)).
  *
  * This class does not implement new functionality&mdash;it only redefines default values of certain properties inherited from the [`Question`](https://surveyjs.io/form-library/documentation/question) class.
  */

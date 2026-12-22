@@ -397,4 +397,23 @@ describe("LocalizationsTests", () => {
       surveyLocalization.defaultLocale = "en";
     }
   });
+  test("Translations keep the placeholders of the English strings", () => {
+    const modules = import.meta.glob("../src/localization/*.ts", { eager: true }) as { [path: string]: any };
+    const getPlaceholders = (str: string): string => Array.from(new Set(str.match(/{[^}]*}+/g) || [])).sort().join(", ");
+    const errors: Array<string> = [];
+    Object.keys(modules).forEach(path => {
+      Object.keys(modules[path]).forEach(exportName => {
+        const strings = modules[path][exportName];
+        Object.keys(strings).forEach(key => {
+          const original = (<any>englishStrings)[key];
+          if (typeof original !== "string" || typeof strings[key] !== "string") return;
+          const expected = getPlaceholders(original);
+          const actual = getPlaceholders(strings[key]);
+          if (actual !== expected) errors.push(`${exportName}.${key}: expected "${expected}", got "${actual}"`);
+        });
+      });
+    });
+    expect(Object.keys(modules).length).toBeGreaterThan(50);
+    expect(errors).toEqual([]);
+  });
 });

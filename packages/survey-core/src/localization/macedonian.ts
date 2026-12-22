@@ -86,7 +86,7 @@ export var macedonianSurveyStrings = {
   // "{0} of {1}"
   panelDynamicProgressText: "Сними {0} од {1}",
   // [Auto-translated] "Panel {panelIndex}"
-  panelDynamicTabTextFormat: "Панел {панел Индекс}",
+  panelDynamicTabTextFormat: "Панел {panelIndex}",
   // "Answered {0}/{1} questions"
   questionsProgressText: "Одговорени на {0} / {1} прашања",
   // [Auto-translated] "Question {0} of {1}"

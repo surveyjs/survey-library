@@ -236,7 +236,7 @@ export var basqueSurveyStrings = {
   // "You have spent {0} on this page."
   timerSpentPage: "Zuk {0} erabili duzu.",
   // "You have spent {0} in total."
-  timerSpentSurvey: "Orotara gastatu duzu.",
+  timerSpentSurvey: "Orotara {0} gastatu duzu.",
   // "You have spent {0} of {1} on this page and {2} of {3} in total."
   timerLimitAll: "{0} gastatu duzu {1}-(e)tik orrialde honetan eta orotara {2} {3}-(e)tik.",
   // "You have spent {0} of {1} on this page."

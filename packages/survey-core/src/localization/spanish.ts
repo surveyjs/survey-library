@@ -236,7 +236,7 @@ export var spanishSurveyStrings = {
   // "You have spent {0} on this page."
   timerSpentPage: "Usted ha pasado {0} en esta página.",
   // "You have spent {0} in total."
-  timerSpentSurvey: "Has gastado en total.",
+  timerSpentSurvey: "Has gastado {0} en total.",
   // "You have spent {0} of {1} on this page and {2} of {3} in total."
   timerLimitAll: "Has gastado {0} de {1} en esta página y {2} de {3} en total.",
   // "You have spent {0} of {1} on this page."

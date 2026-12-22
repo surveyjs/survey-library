@@ -80,7 +80,7 @@ export var hindiStrings = {
   // [Auto-translated] "Deselect all"
   deselectAllItemText: "सभी को अचयनित करें",
   // "Page {0} of {1}"
-  progressText: "पृष्ठ 1 में से 0",
+  progressText: "पृष्ठ {1} में से {0}",
   // [Auto-translated] "{0} of {1}"
   indexText: "{1} का {0}",
   // "{0} of {1}"
@@ -200,7 +200,7 @@ export var hindiStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "पंक्ति {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{पंक्तिशीर्षक}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "नया जोड़ें",
   // "Remove"

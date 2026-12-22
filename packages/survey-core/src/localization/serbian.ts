@@ -198,7 +198,7 @@ export var serbianStrings = {
   // "There are no rows."
   noRowsText: "Nema redova.",
   // [Auto-translated] "Row {rowIndex}"
-  rowIndexTemplateTitle: "Red {rovIndex}",
+  rowIndexTemplateTitle: "Red {rowIndex}",
   // [Auto-translated] "{rowTitle}"
   rowNameTemplateTitle: "{rowTitle}",
   // "Add new"

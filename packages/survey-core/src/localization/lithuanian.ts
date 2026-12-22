@@ -200,7 +200,7 @@ export var lithuaniaSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Eilutė {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{eilutėPavadinimas}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Pridėti naują",
   // "Remove"

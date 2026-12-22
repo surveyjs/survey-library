@@ -1761,12 +1761,18 @@ describe("rich text editor follows the question", () => {
   });
 
   test("keyboard hints promise Enter only when Enter advances", () => {
-    const hints = (acceptCarriageReturn: boolean): string[] => {
-      const { question } = create({ acceptCarriageReturn: acceptCarriageReturn }, { autoAdvanceEnabled: true, showKeyboardHints: true });
-      return (question as any).getKeyboardHintsCore().map((hint: any) => hint.keyLabels.join("+"));
+    const hints = (acceptCarriageReturn: boolean, autoAdvanceEnabled = true): Array<{ text: string, keys: string }> => {
+      const { question } = create({ acceptCarriageReturn: acceptCarriageReturn }, { autoAdvanceEnabled: autoAdvanceEnabled, showKeyboardHints: true });
+      return (question as any).getKeyboardHintsCore().map((hint: any) => ({ text: hint.text, keys: hint.keyLabels.join("+") }));
     };
-    expect(hints(true)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Shift+Enter", "Enter"]);
-    expect(hints(false)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Enter"]);
+    expect(hints(true, false)).toEqual([
+      { text: "for bold", keys: "Ctrl+B" },
+      { text: "for italics", keys: "Ctrl+I" },
+      { text: "for underline", keys: "Ctrl+U" },
+      { text: "for a new line", keys: "Enter" }
+    ]);
+    expect(hints(true).map(hint => hint.keys)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Shift+Enter", "Enter"]);
+    expect(hints(false).map(hint => hint.keys)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Enter"]);
   });
 });
 

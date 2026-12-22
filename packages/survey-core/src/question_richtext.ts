@@ -6,7 +6,7 @@ import { Serializer } from "./jsonobject";
 import { matrixDropdownColumnTypes } from "./question_matrixdropdowncolumn";
 import { richTextCss } from "./rich-text/defaultCss";
 import { getVisibleText } from "./rich-text/visible-text";
-import { keyboardHint, IKeyboardHintData } from "./keyboard-hints";
+import { keyboardHint, advanceKeyboardHints, IKeyboardHintData } from "./keyboard-hints";
 
 export type RichTextToolbarVisibility = "always" | "onFocus" | "onTextSelection" | "never";
 
@@ -50,13 +50,21 @@ export class QuestionRichTextModel extends QuestionCommentModel {
     return "richtext";
   }
   // The editor treats Ctrl and Cmd the same. The chip shows Ctrl, like the other hint keys.
+  // Enter inserts a new line unless auto-advance takes it; then Shift+Enter keeps the line break.
   protected getKeyboardHintsCore(): IKeyboardHintData[] {
     const hints = [
       keyboardHint(this, "keyboardHintBoldText", ["ctrlB"]),
       keyboardHint(this, "keyboardHintItalicText", ["ctrlI"]),
       keyboardHint(this, "keyboardHintUnderlineText", ["ctrlU"])
     ];
-    return hints.concat(super.getKeyboardHintsCore());
+    if (!this.canAdvanceOnEnter()) {
+      hints.push(keyboardHint(this, "keyboardHintNewLineText", ["enter"]));
+      return hints;
+    }
+    if (this.acceptCarriageReturn) {
+      hints.push(keyboardHint(this, "keyboardHintNewLineText", ["shiftEnter"]));
+    }
+    return hints.concat(advanceKeyboardHints(this));
   }
   // The limit and the counter are for the text a respondent sees, not for its tags.
   public updateRemainingCharacterCounter(newValue: string): void {

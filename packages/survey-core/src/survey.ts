@@ -728,7 +728,9 @@ export class SurveyModel extends SurveyElementCore
    *
    * For information on event handler parameters, refer to descriptions within the interface.
    *
-   * [View Demo](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/ (linkStyle))
+   * [Demo: Convert Markdown to HTML with markdown-it](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/ (linkStyle))
+   *
+   * [Demo: Convert Markdown to HTML with Marked](https://surveyjs.io/form-library/examples/enable-markdown-in-surveys/ (linkStyle))
    */
   public onTextMarkdown: EventBase<SurveyModel, TextMarkdownEvent> = this.addEvent<SurveyModel, TextMarkdownEvent>(() => this.locStrsChanged());
 

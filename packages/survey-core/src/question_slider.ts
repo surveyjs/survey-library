@@ -402,7 +402,8 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
   }
 
   public get renderedMaxRangeLength(): number {
-    return this.maxRangeLength ?? this.renderedMax - this.renderedMin;
+    const { renderedMax: max, renderedMin: min } = this;
+    return this.maxRangeLength ?? Helpers.correctAfterPlusMinis(max, min, max - min);
   }
 
   public get renderedMinRangeLength(): number {

@@ -1182,6 +1182,14 @@ describe("question slider", () => {
     expect([...q.value]).toEqual([0.1, 0.8]);
   });
 
+  test("Range slider with a fractional min can span the full range when maxRangeLength is not set", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", sliderType: "range", min: 0.1, max: 0.3, step: 0.1, defaultValue: [0.2, 0.3] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    q.afterRenderQuestionElement(<any>{ querySelector: () => ({ style: { setProperty: () => {} } }) });
+    q.setValueByClick(0.1);
+    expect([...q.value]).toEqual([0.1, 0.3]);
+  });
+
   test("Keyboard gesture keeps a copy of the value it started with", () => {
     const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", sliderType: "range", defaultValue: [20, 60] }] });
     const q = <QuestionSliderModel>survey.getQuestionByName("q1");

@@ -7336,8 +7336,7 @@ export class SurveyModel extends SurveyElementCore
   ): Array<Question> {
     if (includeNested) {
       includeDesignTime = false;
-      const pages = visibleOnly ? this.visiblePages : this.pages;
-      pages.forEach(page => page.onFirstRendering());
+      this.buildPagesForNested(visibleOnly);
     }
     var res: Array<Question> = [];
     for (var i: number = 0; i < this.pages.length; i++) {
@@ -7400,13 +7399,26 @@ export class SurveyModel extends SurveyElementCore
    */
   public getAllPanels(
     visibleOnly: boolean = false,
-    includeDesignTime: boolean = false
+    includeDesignTime: boolean = false,
+    includeNested: boolean = false
   ): Array<IPanel> {
+    if (includeNested) {
+      includeDesignTime = false;
+      this.buildPagesForNested(visibleOnly);
+    }
     var result = new Array<IPanel>();
     for (var i: number = 0; i < this.pages.length; i++) {
       this.pages[i].addPanelsIntoList(result, visibleOnly, includeDesignTime);
     }
+    if (includeNested) {
+      this.getAllQuestions(visibleOnly).forEach(q => q.addNestedPanels(result, visibleOnly));
+    }
     return result;
+  }
+  // The nested elements of a page exist after its first rendering
+  private buildPagesForNested(visibleOnly: boolean): void {
+    const pages = visibleOnly ? this.visiblePages : this.pages;
+    pages.forEach(page => page.onFirstRendering());
   }
   /**
    * Creates and returns a new page but does not add it to the survey.

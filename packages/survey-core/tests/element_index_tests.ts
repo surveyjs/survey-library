@@ -77,6 +77,38 @@ describe("Elements by name: the elements inside choices", () => {
   });
 });
 
+describe("getAllPanels: includeNested", () => {
+  const getNames = (survey: SurveyModel, visibleOnly: boolean): Array<string> => survey.getAllPanels(visibleOnly, false, true).map(p => p.name);
+  test("the panels in choices, Bug#12624", () => {
+    const survey = new SurveyModel({ elements: [{ type: "panel", name: "p", elements: [choiceQuestion] }] });
+    expect(survey.getAllPanels().map(p => p.name), "not nested").toEqual(["p"]);
+    expect(getNames(survey, false)).toEqual(["p", "np", "deepPanel"]);
+    expect(getNames(survey, true), "no choice is selected").toEqual(["p"]);
+    survey.setValue("q1", "a");
+    expect(getNames(survey, true), "one choice is selected").toEqual(["p", "np"]);
+    survey.setValue("q2", ["x"]);
+    expect(getNames(survey, true), "both choices are selected").toEqual(["p", "np", "deepPanel"]);
+    survey.getPanelByName("np").visible = false;
+    expect(getNames(survey, true), "the panel is hidden").toEqual(["p"]);
+  });
+  test("the panels of records on any page, from the same places as getAllQuestions", () => {
+    const elements = [{ type: "panel", name: "rp", elements: [{ type: "text", name: "rq" }] }];
+    const survey = new SurveyModel({ pages: [{ elements: [{ type: "text", name: "t" }] }, { elements: [
+      { type: "paneldynamic", name: "dp", panelCount: 2, templateElements: elements },
+      { type: "matrixdynamic", name: "m", rowCount: 2, columns: [{ name: "c", cellType: "text" }], detailPanelMode: "underRow", detailElements: elements }
+    ] }] });
+    expect(survey.getAllPanels(), "not nested").toHaveLength(0);
+    expect(getNames(survey, false), "two dynamic panel items").toEqual(["rp", "rp"]);
+    (<any>survey.getQuestionByName("m")).visibleRows[0].showDetailPanel();
+    expect(getNames(survey, false), "and one detail panel").toEqual(["rp", "rp", "rp"]);
+    const parents = survey.getAllQuestions(false, false, true).filter(q => q.name === "rq").map(q => q.parent);
+    expect(survey.getAllPanels(false, false, true).every((p, i) => p === <any>parents[i])).toBe(true);
+    expect(parents).toHaveLength(3);
+    survey.getQuestionByName("dp").visible = false;
+    expect(getNames(survey, true), "the dynamic panel is hidden").toEqual(["rp"]);
+  });
+});
+
 describe("Elements by name: names", () => {
   test("a renamed panel, page and question are found by the new name only", () => {
     const survey = new SurveyModel({ pages: [{ name: "page1", elements: [{ type: "panel", name: "p1", elements: [{ type: "text", name: "q1" }] }] }] });

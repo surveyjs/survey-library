@@ -1,6 +1,6 @@
 {
   "name": "ask_user",
-  "description": "Asks the author one clarifying question with 0-6 options. Options that mean an element carry its address.",
+  "description": "Asks the author one clarifying question with 0-6 options. Options that mean an element carry its address. Its result is the author's answer; never ask it again.",
   "side": "client",
   "kind": "conversation",
   "modes": [

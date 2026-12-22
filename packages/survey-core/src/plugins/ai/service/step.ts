@@ -155,10 +155,22 @@ function withoutInstructions(context: any): any {
   Object.keys(context).forEach(key => { if (key !== "instructions") res[key] = context[key]; });
   return res;
 }
+// the author's answer to an ask_user (section 9.6): the next message of the author, when its answerTo names the call
+function answerOf(msgs: Array<any>, from: number, callId: string): any {
+  for (let k = from; k < msgs.length; k++) {
+    const m = msgs[k];
+    if (!!m && m.role === "user") return !!m.answerTo && m.answerTo.toolCallId === callId ? { answer: m.text, optionId: m.answerTo.optionId } : undefined;
+  }
+  return undefined;
+}
+// the result a load of the history shows: the skill's text is in the system prompt, not again in the messages
+const loadedResult = "loaded (its text is in the system prompt)";
 // History -> provider messages. Only the newest context is sent in full, and only the current request's tool results
-// (those after the last user message): an earlier request's are stubs. Every tool call gets a result (ask_user / reply
-// are answered by the next user message, so they get a placeholder).
-function toProviderMessages(request: AIStepRequest): Array<AIProviderMessage> {
+// (those after the last user message): an earlier request's are stubs. Every tool call gets a result (an answered
+// ask_user gets the author's answer; reply and an unanswered ask_user get a placeholder). A turn of the current request
+// that loaded skills shows its loads first (section 9.6): the model sees that it loaded them. own keeps the context's
+// loadable names.
+function toProviderMessages(request: AIStepRequest, own: (names: Array<string>) => Array<string>): Array<AIProviderMessage> {
   const res: Array<AIProviderMessage> = [];
   const msgs: Array<any> = request.messages || [];
   let lastContextIndex = -1;
@@ -177,6 +189,13 @@ function toProviderMessages(request: AIStepRequest): Array<AIProviderMessage> {
       if (!!m.restrictions && i === lastContextIndex) data.restrictions = m.restrictions;
       res.push({ role: "user", content: asData(data) });
     } else if (m.role === "assistant") {
+      const loads = i > lastUserIndex && Array.isArray(m.loadedInstructions) ? own(m.loadedInstructions) : [];
+      if (loads.length > 0) {
+        // ids of letters, digits and "-" only: a name such as "pattern:masks" is not a valid id for every provider
+        const calls = loads.map((n, k) => ({ id: "load-" + i + "-" + k, name: loadToolName, args: { name: n } }));
+        res.push({ role: "assistant", toolCalls: calls });
+        calls.forEach(c => res.push({ role: "tool", toolCallId: c.id, content: asData({ ok: true, data: loadedResult }) }));
+      }
       res.push({ role: "assistant", toolCalls: m.toolCalls });
       const answered: Array<string> = [];
       let j = i + 1;
@@ -186,7 +205,9 @@ function toProviderMessages(request: AIStepRequest): Array<AIProviderMessage> {
       }
       m.toolCalls.forEach((c: AIToolCall) => {
         if (answered.indexOf(c.id) < 0) {
-          res.push({ role: "tool", toolCallId: c.id, content: asData({ ok: true, data: c.name === "ask_user" || c.name === "reply" ? "shown to the author" : "not executed" }) });
+          const answer = c.name === "ask_user" ? answerOf(msgs, j, c.id) : undefined;
+          res.push({ role: "tool", toolCallId: c.id, content: asData({ ok: true,
+            data: !!answer ? answer : c.name === "ask_user" || c.name === "reply" ? "shown to the author" : "not executed" }) });
         }
       });
       i = j - 1;
@@ -213,7 +234,7 @@ export function buildAIPrompt(plan: AIStepPlan, request: AIStepRequest, log?: (e
   loaded.forEach(n => texts.push(files[loadableEntry(loadable[n]).file]));
   return {
     system: texts.join("\n\n---\n\n") + "\n\n---\n\n" + localeLine + contextInstructionsSection(latest, log),
-    messages: toProviderMessages(request),
+    messages: toProviderMessages(request, names => ownLoadable(plan, names)),
     tools: providerTools(offeredTools(plan, loaded, latestRestrictions(request))),
   };
 }
@@ -225,6 +246,56 @@ function detachPrompt(prompt: AIPrompt): AIPrompt {
   return JSON.parse(JSON.stringify(prompt));
 }
 
+// the reads of an answer that loads a skill still run (section 9.3): its reads, and its navigations unless it also
+// writes (a navigation then shows what the dropped write would have made)
+function readsOf(plan: AIStepPlan, calls: Array<AIToolCall>): Array<AIToolCall> {
+  const writes = calls.some(c => kindOf(plan, c.name) === "write");
+  return calls.filter(c => kindOf(plan, c.name) === "read" || (kindOf(plan, c.name) === "navigate" && !writes));
+}
+// the retry of an answer with no calls at all (a model that thinks it is done answers nothing)
+const emptyAnswerRetry = "Your previous answer had no tool calls. If the request is done, call `reply`; otherwise make the next call.";
+function kindOf(plan: AIStepPlan, name: string): string {
+  const tool = plan.tools.filter(t => t.name === name)[0];
+  return !!tool ? tool.kind : undefined;
+}
+// the model's calls checked against the offered tools (section 9.5): the kept ones, and why each other one was dropped
+function checkCalls(plan: AIStepPlan, calls: Array<AIProviderToolCall>, offered: Array<AIToolSchema>, restrictions: any,
+  log: (e: object) => void): { kept: Array<AIToolCall>, dropped: Array<string> } {
+  const caps = plan.limits.caps;
+  const kept: Array<AIToolCall> = [];
+  const dropped: Array<string> = [];
+  let terminal = false;
+  calls.forEach(c => {
+    if (!c) return;
+    const schema = offered.filter(t => t.name === c.name)[0];
+    // a tool of the context that is not offered: its operation is not allowed, or its skill is not loaded yet
+    const known = !schema ? plan.tools.filter(t => t.name === c.name)[0] : undefined;
+    const skill = !!known && isAllowed(known, restrictions) ? skillOf(plan, c.name) : undefined;
+    const errors: Array<string> = !!schema && schema.side === "client" && c.args !== undefined ? validateBySchema(schema.inputSchema, c.args) : [];
+    // a tool whose argument is an expression names it (parseArg): one that does not parse is dropped
+    const parseArg = !!schema && typeof schema.parseArg === "string" ? schema.parseArg : "";
+    const expression = !!parseArg && !!c.args && typeof c.args[parseArg] === "string" ? c.args[parseArg].trim() : "";
+    const why = !!known && !isAllowed(known, restrictions) ? "not_allowed"
+      : !!skill ? "not_loaded"
+        : !schema || schema.side !== "client" ? "unknown_tool"
+          : c.args === undefined ? "bad_json"
+            : errors.length > 0 ? "schema"
+              : !!expression && !new ConditionsParser().parseExpression(expression) ? "unparsable_expression"
+                : (c.name === "ask_user" || c.name === "reply") && terminal ? "second_terminal"
+                  : kept.length >= caps.toolCallsPerStep ? "too_many_calls" : "";
+    // the retry says what was wrong, so the model can fix the call rather than answer something else
+    if (!!why) {
+      const reason = why === "schema" ? errors.slice(0, 3).join("; ") : why === "not_loaded" ? why + " (load_instructions \"" + skill + "\" first)" : why;
+      dropped.push(c.name + ": " + reason);
+      log({ code: "DROPPED", tool: c.name, why: why });
+      return;
+    }
+    if (c.name === "ask_user" || c.name === "reply") terminal = true;
+    kept.push({ id: c.id || createAIId(), name: c.name, args: c.args });
+  });
+  return { kept: kept, dropped: dropped };
+}
+
 export interface AIStepResult {
   calls: Array<AIToolCall>;
   // the instruction names this step loaded (the assistant turn carries them: loadedInstructions)
@@ -232,8 +303,9 @@ export interface AIStepResult {
   usage: AIUsage;
 }
 // One step (sections 9.1, 9.3, 9.5): the model's calls of load_instructions are answered here (a skill's tools are
-// offered from the next model call on); every other call is checked and a wrong one dropped; if nothing is left the
-// model is asked once more with the reasons. A failure of the model rejects: the caller reports it.
+// offered from the next model call on; a skill loaded already gets a short result); every other call is checked and a
+// wrong one dropped; if nothing is left the model is asked once more with the reasons. An answer that loads: its reads
+// are the step's calls, its other calls are dropped (section 9.3). A failure of the model rejects: the caller reports it.
 export async function runAIStep(plan: AIStepPlan, request: AIStepRequest, sendPrompt: AISendPrompt,
   options: { signal: AbortSignal, onLoading?: () => void, log?: (e: object) => void }): Promise<AIStepResult> {
   const log = options.log || ((): void => { });
@@ -242,7 +314,6 @@ export async function runAIStep(plan: AIStepPlan, request: AIStepRequest, sendPr
   const loadable = plan.context.context.loadable || {};
   const loadedEarlier = ownLoadable(plan, loadedNames(request));
   const restrictions = latestRestrictions(request);
-  const caps = plan.limits.caps;
   const messages = prompt.messages;
   const loaded: Array<string> = [];
   const usage: AIUsage = { inputTokens: 0, outputTokens: 0 };
@@ -263,46 +334,27 @@ export async function runAIStep(plan: AIStepPlan, request: AIStepRequest, sendPr
         loads++;
         const name = !!c.args ? c.args.name : undefined;
         const file = hasOwn(loadable, name) ? files[loadableEntry(loadable[name]).file] : undefined;
-        if (file !== undefined && loaded.indexOf(name) < 0 && loadedEarlier.indexOf(name) < 0) loaded.push(name);
-        messages.push({ role: "tool", toolCallId: c.id, content: file !== undefined ? file : JSON.stringify({ ok: false, error: "NOT_FOUND", message: "Unknown instruction file." }) });
+        // a skill loaded already gets a short result: its text again reads as a new instruction (the model redoes its writes)
+        const where = file === undefined ? undefined : loadedEarlier.indexOf(name) > -1 ? "in the system prompt" : loaded.indexOf(name) > -1 ? "above" : undefined;
+        if (file !== undefined && where === undefined) loaded.push(name);
+        messages.push({ role: "tool", toolCallId: c.id, content: file === undefined ? JSON.stringify({ ok: false, error: "NOT_FOUND", message: "Unknown instruction file." }) :
+          where !== undefined ? asData({ ok: true, data: "already loaded (its text is " + where + ")" }) : file });
       });
       offered = offeredTools(plan, loadedEarlier.concat(loaded), restrictions);
+      // the reads of an answer that loads are the step's calls (section 9.3): the model sees their results next; its
+      // writes and terminal calls were written before the skill's text: dropped, the model sends them again
+      const others = calls.filter(c => !!c && c.name !== loadToolName);
+      const reads = readsOf(plan, others);
+      others.forEach(c => { if (reads.indexOf(c) < 0) log({ code: "DROPPED", tool: c.name, why: "with_load" }); });
+      const read = checkCalls(plan, reads, offered, restrictions, log);
+      if (read.kept.length > 0) return { calls: read.kept, loaded: loaded, usage: usage };
       continue;
     }
-    const kept: Array<AIToolCall> = [];
-    const dropped: Array<string> = [];
-    let terminal = false;
-    calls.forEach(c => {
-      if (!c) return;
-      const schema = offered.filter(t => t.name === c.name)[0];
-      // a tool of the context that is not offered: its operation is not allowed, or its skill is not loaded yet
-      const known = !schema ? plan.tools.filter(t => t.name === c.name)[0] : undefined;
-      const skill = !!known && isAllowed(known, restrictions) ? skillOf(plan, c.name) : undefined;
-      const errors: Array<string> = !!schema && schema.side === "client" && c.args !== undefined ? validateBySchema(schema.inputSchema, c.args) : [];
-      // a tool whose argument is an expression names it (parseArg): one that does not parse is dropped
-      const parseArg = !!schema && typeof schema.parseArg === "string" ? schema.parseArg : "";
-      const expression = !!parseArg && !!c.args && typeof c.args[parseArg] === "string" ? c.args[parseArg].trim() : "";
-      const why = !!known && !isAllowed(known, restrictions) ? "not_allowed"
-        : !!skill ? "not_loaded"
-          : !schema || schema.side !== "client" ? "unknown_tool"
-            : c.args === undefined ? "bad_json"
-              : errors.length > 0 ? "schema"
-                : !!expression && !new ConditionsParser().parseExpression(expression) ? "unparsable_expression"
-                  : (c.name === "ask_user" || c.name === "reply") && terminal ? "second_terminal"
-                    : kept.length >= caps.toolCallsPerStep ? "too_many_calls" : "";
-      // the retry says what was wrong, so the model can fix the call rather than answer something else
-      if (!!why) {
-        const reason = why === "schema" ? errors.slice(0, 3).join("; ") : why === "not_loaded" ? why + " (load_instructions \"" + skill + "\" first)" : why;
-        dropped.push(c.name + ": " + reason);
-        log({ code: "DROPPED", tool: c.name, why: why });
-        return;
-      }
-      if (c.name === "ask_user" || c.name === "reply") terminal = true;
-      kept.push({ id: c.id || createAIId(), name: c.name, args: c.args });
-    });
-    if (kept.length > 0 || retried) return { calls: kept, loaded: loaded, usage: usage };
+    const checked = checkCalls(plan, calls, offered, restrictions, log);
+    if (checked.kept.length > 0 || retried) return { calls: checked.kept, loaded: loaded, usage: usage };
     retried = true;
-    messages.push({ role: "user", content: "Your previous answer was discarded: " + dropped.join(" | ") +
-      ". Answer only with valid calls of the offered tools; expressions must parse." });
+    // the retry says what was wrong, or that there was no call at all
+    messages.push({ role: "user", content: checked.dropped.length === 0 ? emptyAnswerRetry : "Your previous answer was discarded: " +
+      checked.dropped.join(" | ") + ". Answer only with valid calls of the offered tools; expressions must parse." });
   }
 }

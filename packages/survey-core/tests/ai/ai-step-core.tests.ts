@@ -5,17 +5,17 @@ import { scriptedModel, stepRequest, testBundle } from "./ai-test-bundle";
 
 // One step of the SurveyJS AI protocol without its transport (moved from survey-ai-server's handler): the AI server
 // and the browser build the same prompt and check the model's calls the same way.
-const prompts = () => mergeAIPrompts(testBundle());
-function planOf(request: any): any {
-  const prepared = prepareAIStep(prompts(), request);
+const prompts = (bundle: any = testBundle()) => mergeAIPrompts(bundle);
+function planOf(request: any, bundle?: any): any {
+  const prepared = prepareAIStep(prompts(bundle), request);
   if (!prepared.plan) throw new Error(JSON.stringify(prepared.error));
   return prepared.plan;
 }
 const promptOf = (request: any, log?: (e: object) => void) => buildAIPrompt(planOf(request), request, log);
-async function run(request: any, answers: Array<Array<any>>, logs?: Array<any>) {
+async function run(request: any, answers: Array<Array<any>>, logs?: Array<any>, bundle?: any) {
   const model = scriptedModel(answers);
   let loading = 0;
-  const result = await runAIStep(planOf(request), request, model.send,
+  const result = await runAIStep(planOf(request, bundle), request, model.send,
     { signal: new AbortController().signal, onLoading: () => { loading++; }, log: (e: object) => { if (!!logs) logs.push(e); } });
   return { result: result, sent: model.prompts, loading: loading };
 }
@@ -82,9 +82,22 @@ describe("buildAIPrompt (section 9.6)", () => {
     const m: Array<any> = promptOf(request).messages;
     expect(m.map(x => x.role), "#1").toEqual(["user", "assistant", "tool", "tool", "user"]);
     expect(m[0].content, "#2").toBe("<survey_data>\n" + JSON.stringify({ text: "first", context: "(an earlier context, replaced by a newer one below)" }) + "\n</survey_data>");
-    expect([m[2].content, m[3].content], "#3").toEqual(["<survey_data>\n{\"ok\":true,\"data\":\"shown to the author\"}\n</survey_data>",
+    expect([m[2].content, m[3].content], "#3").toEqual(["<survey_data>\n{\"ok\":true,\"data\":{\"answer\":\"second\"}}\n</survey_data>",
       "<survey_data>\n{\"ok\":true,\"data\":\"not executed\"}\n</survey_data>"]);
     expect(m[4].content, "#4").toBe("<survey_data>\n" + JSON.stringify({ text: "second", answerTo: { toolCallId: "a1" }, context: { kind: "a", n: 2 }, restrictions: { r: 2 } }) + "\n</survey_data>");
+  });
+  test("an answered ask_user: its result is the author's answer; an unanswered one is shown to the author", () => {
+    const ask = (id: string) => ({ role: "assistant", toolCalls: [{ id: id, name: "ask_user", args: { question: "Which one?" } }], sig: "" });
+    const request = stepRequest({ messages: [
+      { role: "user", text: "first", context: { kind: "a" } }, ask("a1"),
+      { role: "user", text: "Life satisfaction", answerTo: { toolCallId: "a1", optionId: "life" } }, ask("a2"),
+      { role: "user", text: "the second one", answerTo: { toolCallId: "a2" } }, ask("a3"),
+      { role: "user", text: "something else", context: { kind: "a" } }] });
+    const results = promptOf(request).messages.filter((m: any) => m.role === "tool").map((m: any) => m.content);
+    expect(results).toEqual([
+      "<survey_data>\n{\"ok\":true,\"data\":{\"answer\":\"Life satisfaction\",\"optionId\":\"life\"}}\n</survey_data>",
+      "<survey_data>\n{\"ok\":true,\"data\":{\"answer\":\"the second one\"}}\n</survey_data>",
+      "<survey_data>\n{\"ok\":true,\"data\":\"shown to the author\"}\n</survey_data>"]);
   });
   test("tools: name, description and the input schema as parameters", () => {
     expect(promptOf(stepRequest()).tools.filter(t => t.name === "set_value")[0]).toEqual({ name: "set_value", description: "set_value 1.0",
@@ -108,6 +121,29 @@ describe("buildAIPrompt (section 9.6)", () => {
     expect(m[5].content, "#3").toBe("<survey_data>\n{\"ok\":true,\"data\":\"shown to the author\"}\n</survey_data>");
     expect(m[8].content, "#4").toBe("<survey_data>\n" + JSON.stringify(big) + "\n</survey_data>");
   });
+  test("a turn of the current request that loaded skills: its loads come first, each with a short result", () => {
+    const turn = (id: string): Array<any> => [
+      { role: "assistant", toolCalls: [{ id: id, name: "set_value", args: { value: "1" } }], loadedInstructions: ["skill", "constructor"], sig: "" },
+      { role: "tool", toolCallId: id, name: "set_value", result: { ok: true, data: {} } }];
+    const request = stepRequest({ messages: [{ role: "user", text: "first", context: { kind: "a" } }, ...turn("s1"),
+      { role: "user", text: "second", context: { kind: "a" } }, ...turn("s2")] });
+    const m: Array<any> = promptOf(request).messages;
+    expect(m.map(x => x.role), "#1").toEqual(["user", "assistant", "tool", "user", "assistant", "tool", "assistant", "tool"]);
+    expect([m[4].toolCalls, m[5]], "#2").toEqual([[{ id: "load-4-0", name: "load_instructions", args: { name: "skill" } }],
+      { role: "tool", toolCallId: "load-4-0", content: "<survey_data>\n{\"ok\":true,\"data\":\"loaded (its text is in the system prompt)\"}\n</survey_data>" }]);
+    expect(m[6].toolCalls.map((c: any) => c.id), "#3").toEqual(["s2"]);
+  });
+  test("the ids of those loads take letters, digits, - and _ only, whatever the names (Anthropic's tool_use ids)", () => {
+    const bundle: any = testBundle();
+    bundle.files["ctx/masks.md"] = "MASKS";
+    bundle.contexts.ctx.loadable["pattern:masks"] = "ctx/masks.md";
+    const request = stepRequest({ messages: [{ role: "user", text: "x", context: { kind: "a" } },
+      { role: "assistant", toolCalls: [{ id: "s1", name: "set_value", args: { value: "1" } }], loadedInstructions: ["pattern:masks", "skill"], sig: "" },
+      { role: "tool", toolCallId: "s1", name: "set_value", result: { ok: true, data: {} } }] });
+    const loads: Array<any> = (<any>buildAIPrompt(planOf(request, bundle), request).messages[1]).toolCalls;
+    expect(loads.map(c => c.args.name), "#1").toEqual(["pattern:masks", "skill"]);
+    loads.forEach(c => expect(c.id, c.args.name).toMatch(/^[a-zA-Z0-9_-]+$/));
+  });
 });
 
 describe("skills: a loaded file that brings tools (section 9.3)", () => {
@@ -130,6 +166,15 @@ describe("skills: a loaded file that brings tools (section 9.3)", () => {
     expect([names(sent[0]).indexOf("skill_tool"), names(sent[1]).indexOf("skill_tool") > -1], "#1").toEqual([-1, true]);
     expect((<any>sent[1].messages[sent[1].messages.length - 1]).content, "#2").toBe("SKILL");
     expect([result.loaded, result.calls.map(c => c.name)], "#3").toEqual([["skill"], ["skill_tool", "reply"]]);
+  });
+  test("a skill loaded already, at an earlier step or in this one: a short result, not its text again", async () => {
+    const short = (where: string) => "<survey_data>\n" + JSON.stringify({ ok: true, data: "already loaded (its text is " + where + ")" }) + "\n</survey_data>";
+    const earlier = await run(afterSkill(), [[loadSkill], [reply()]]);
+    expect(earlier.sent[1].messages.slice(-1), "#1").toEqual([{ role: "tool", toolCallId: "l1", content: short("in the system prompt") }]);
+    expect(earlier.result.loaded, "#2").toEqual([]);
+    const again = await run(stepRequest({ mode: "apply" }), [[loadSkill], [Object.assign({}, loadSkill, { id: "l2" })], [reply()]]);
+    expect(again.sent[2].messages.slice(-1), "#3").toEqual([{ role: "tool", toolCallId: "l2", content: short("above") }]);
+    expect(again.result.loaded, "#4").toEqual(["skill"]);
   });
   test("a skill's tool called before the skill is loaded: dropped; the retry names the skill to load", async () => {
     const logs: Array<any> = [];
@@ -239,6 +284,12 @@ describe("runAIStep: dropped calls (section 9.5)", () => {
     const { result, sent } = await run(stepRequest(), [[{ id: "u", name: "nope", args: {} }]]);
     expect([sent.length, result.calls]).toEqual([2, []]);
   });
+  test("an answer with no calls: the retry says so and asks for reply when the request is done", async () => {
+    const { result, sent } = await run(stepRequest(), [[], [reply()]]);
+    expect(sent[1].messages[sent[1].messages.length - 1], "#1").toEqual({ role: "user",
+      content: "Your previous answer had no tool calls. If the request is done, call `reply`; otherwise make the next call." });
+    expect(result.calls.map(c => c.id), "#2").toEqual(["r1"]);
+  });
   test("a call without an id gets one; the usage of every model call is summed", async () => {
     const { result } = await run(stepRequest(), [[{ name: "set_value", args: { value: "{a} >" } }], [{ name: "reply", args: { text: "x" } }]]);
     expect([typeof result.calls[0].id, result.calls[0].id.length > 0, result.usage], "#1").toEqual(["string", true, { inputTokens: 2, outputTokens: 4 }]);
@@ -246,5 +297,50 @@ describe("runAIStep: dropped calls (section 9.5)", () => {
   test("the model's failure is the caller's: runAIStep rejects", async () => {
     const failing = async (): Promise<any> => { throw new Error("down"); };
     await expect(runAIStep(planOf(stepRequest()), stepRequest(), failing, { signal: new AbortController().signal })).rejects.toThrow("down");
+  });
+});
+
+describe("runAIStep: the other calls of an answer that loads (section 9.3)", () => {
+  // the test bundle with a read tool and a navigation tool of ctx
+  function withRead(): any {
+    const bundle: any = testBundle();
+    [["get_x", "read"], ["show_x", "navigate"]].forEach(([name, kind]) => {
+      bundle.tools["1.0"].push({ name: name, description: name + " 1.0", side: "client", kind: kind, modes: ["propose", "apply"],
+        contextTypes: ["ctx"], inputSchema: { type: "object", additionalProperties: false, required: [], properties: {} } });
+      bundle.contexts.ctx.tools.push(name);
+    });
+    return bundle;
+  }
+  const load = { id: "l1", name: "load_instructions", args: { name: "more" } };
+  const read = { id: "g1", name: "get_x", args: {} };
+  const write = { id: "v1", name: "set_value", args: { value: "{a} = 1" } };
+  test("its reads are the step's calls, with the loaded name; its writes and terminal calls are dropped", async () => {
+    const logs: Array<any> = [];
+    const { result, sent } = await run(stepRequest(), [[load, read, write, reply()], [reply("r2")]], logs, withRead());
+    expect([sent.length, result.loaded, result.calls], "#1").toEqual([1, ["more"], [read]]);
+    expect(logs, "#2").toEqual([{ code: "DROPPED", tool: "set_value", why: "with_load" }, { code: "DROPPED", tool: "reply", why: "with_load" }]);
+  });
+  test("no read: the model is asked again, and a write sent with the load is not a call of the step", async () => {
+    const { result, sent } = await run(stepRequest(), [[load, write], [reply()]], undefined, withRead());
+    expect([sent.length, result.calls.map(c => c.id)]).toEqual([2, ["r1"]]);
+  });
+  test("a read that fails its check: dropped with its reason; the model is asked again", async () => {
+    const logs: Array<any> = [];
+    const { result, sent } = await run(stepRequest(), [[load, { id: "g2", name: "get_x", args: { n: 1 } }], [reply()]], logs, withRead());
+    expect([sent.length, result.calls.map(c => c.id)], "#1").toEqual([2, ["r1"]]);
+    expect(logs, "#2").toEqual([{ code: "DROPPED", tool: "get_x", why: "schema" }]);
+  });
+  test("a navigation sent with a write is dropped with it (it would show what is not there yet); without a write it is kept", async () => {
+    const show = { id: "n1", name: "show_x", args: {} };
+    const logs: Array<any> = [];
+    const withWrite = await run(stepRequest(), [[load, write, show], [reply()]], logs, withRead());
+    expect([withWrite.sent.length, withWrite.result.calls.map(c => c.id)], "#1").toEqual([2, ["r1"]]);
+    expect(logs, "#2").toEqual([{ code: "DROPPED", tool: "set_value", why: "with_load" }, { code: "DROPPED", tool: "show_x", why: "with_load" }]);
+    const alone = await run(stepRequest(), [[load, read, show], [reply()]], undefined, withRead());
+    expect([alone.sent.length, alone.result.calls.map(c => c.id)], "#3").toEqual([1, ["g1", "n1"]]);
+  });
+  test("a load over maxLoadsPerStep with a read: the load is an unknown tool, the read is kept", async () => {
+    const { result, sent } = await run(stepRequest(), [[load], [load], [load, read]], undefined, withRead());
+    expect([sent.length, result.calls.map(c => c.id)]).toEqual([3, ["g1"]]);
   });
 });

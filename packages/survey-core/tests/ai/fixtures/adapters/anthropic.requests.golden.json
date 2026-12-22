@@ -15,7 +15,7 @@
     "tools": [
       {
         "name": "ask_user",
-        "description": "Asks the author one clarifying question with 0-6 options. Options that mean an element carry its address.",
+        "description": "Asks the author one clarifying question with 0-6 options. Options that mean an element carry its address. Its result is the author's answer; never ask it again.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,
@@ -185,7 +185,7 @@
           {
             "type": "tool_result",
             "tool_use_id": "a1",
-            "content": "<survey_data>\n{\"ok\":true,\"data\":\"shown to the author\"}\n</survey_data>"
+            "content": "<survey_data>\n{\"ok\":true,\"data\":{\"answer\":\"Age over 18\",\"optionId\":\"age\"}}\n</survey_data>"
           },
           {
             "type": "text",
@@ -197,7 +197,7 @@
     "tools": [
       {
         "name": "ask_user",
-        "description": "Asks the author one clarifying question with 0-6 options. Options that mean an element carry its address.",
+        "description": "Asks the author one clarifying question with 0-6 options. Options that mean an element carry its address. Its result is the author's answer; never ask it again.",
         "input_schema": {
           "type": "object",
           "additionalProperties": false,

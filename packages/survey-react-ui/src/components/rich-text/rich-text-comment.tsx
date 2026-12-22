@@ -3,7 +3,6 @@ import { QuestionCommentModel, ResizeManager } from "survey-core";
 import { SurveyQuestionUncontrolledElement } from "../../reactquestion_element";
 import { ReactQuestionFactory } from "../../reactquestion_factory";
 import { ReactElementFactory } from "../../element-factory";
-import { TextAreaComponent } from "../text-area";
 import { SvgIcon } from "../svg-icon/svg-icon";
 import { Popup } from "../popup/popup";
 
@@ -172,7 +171,7 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
     );
   }
 
-  // read / edit / source are different hosts. One shared div keeps the previous node,
+  // Read and edit are different hosts. One shared div keeps the previous node,
   // so a design-mode switch never replaces the contenteditable.
   protected renderElement(): React.JSX.Element {
     this.bindQuestion();
@@ -181,15 +180,6 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
       return this.renderReadOnly();
     }
     const css = question.cssClasses;
-    if (this.model.sourceMode) {
-      return (
-        <div className={css.source}>
-          <div className={css.notice}>{this.model.sourceNotice}</div>
-          <button type="button" className={css.editAnyway} onClick={() => this.model.editAnyway()}>{this.model.editAnywayLabel}</button>
-          {React.createElement(TextAreaComponent, { viewModel: question.textAreaModel })}
-        </div>
-      );
-    }
     const toolbarVisibility = this.model.toolbarVisibility || "always";
     const openClass = toolbarVisibility === "onTextSelection" && this.model.toolbarOpen ? css.toolbarOpen : "";
     const staticToolbar = toolbarVisibility === "always";

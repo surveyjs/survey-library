@@ -298,22 +298,6 @@
   color: var(--sjs2-color-bg-brand-primary);
 }
 
-.sd-rich-text__notice {
-  margin-bottom: var(--sjs2-spacing-x050);
-  color: var(--sjs2-color-fg-basic-primary);
-}
-
-.sd-rich-text__edit-anyway {
-  display: block;
-  margin: 0 0 var(--sjs2-spacing-x100);
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--sjs2-color-bg-brand-primary);
-  cursor: pointer;
-  text-align: start;
-}
-
 .sd-rich-text__toolbar {
   display: none;
   position: absolute;

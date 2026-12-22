@@ -13,12 +13,6 @@
     ></SvComponent>
   </div>
 
-  <div v-else-if="view.source" ref="root" :class="view.css.source">
-    <div :class="view.css.notice">{{ view.model.sourceNotice }}</div>
-    <button type="button" :class="view.css.editAnyway" @click="view.model.editAnyway()">{{ view.model.editAnywayLabel }}</button>
-    <SvComponent :is="'sv-text-area'" :model="question.textAreaModel"></SvComponent>
-  </div>
-
   <div v-else ref="root" :class="classes(question.getRootClass(), view.css.editor, view.modifier, view.openClass)">
     <div
       ref="hostRef"
@@ -138,7 +132,6 @@ const view = computed(() => {
     tick,
     model,
     editing,
-    source: editing && !!model.sourceMode,
     css: classes,
     displayHtml: html,
     displayStyle: area ? { minHeight: area.minHeight, height: area.height, overflow: area.overflow } : undefined,

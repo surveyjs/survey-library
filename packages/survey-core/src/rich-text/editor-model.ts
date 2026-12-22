@@ -10,7 +10,7 @@ import type { RichTextToolbarVisibility } from "../question_richtext";
 import DefaultLightPanelless from "../themes/default-light-panelless";
 import { getRichTextString } from "./rich-text-strings";
 import { escapeHref, escapeText } from "./runs";
-import { getDisallowedHtml, hrefScheme, sanitizeHtml, schemeAllowed } from "./sanitizer";
+import { hrefScheme, sanitizeHtml, schemeAllowed } from "./sanitizer";
 import { applyRichTextToolbarChrome, createRichTextLinkPreview, createRichTextToolbar, RichTextCommand } from "./toolbar";
 import { visibleText } from "./visible-text";
 
@@ -55,9 +55,6 @@ export class RichTextEditorModel {
   private lastCommitted: string | undefined;
   private deferred: string | undefined;
   private timer: any;
-  private editAnywayFlag = false;
-  private sourceValue: string | undefined;
-  private sourceFlag = false;
   private normalizing = false;
   private selectionOpen = false;
   private toolbarHeld = false;
@@ -128,19 +125,6 @@ export class RichTextEditorModel {
     return sanitizeHtml(String(value), { inline: this.inline });
   }
 
-  public get sourceMode(): boolean {
-    if (this.contentAgnostic || !this.isEditing || this.editAnywayFlag) return false;
-    return this.sourceFor(this.currentValue());
-  }
-
-  public get sourceNotice(): string {
-    return getRichTextString("richTextSourceMode");
-  }
-
-  public get editAnywayLabel(): string {
-    return getRichTextString("richTextEditAnyway");
-  }
-
   public get toolbarLabel(): string {
     return getRichTextString("richTextToolbar");
   }
@@ -185,11 +169,6 @@ export class RichTextEditorModel {
       style.overflow = "auto";
     }
     return style;
-  }
-
-  public editAnyway(): void {
-    this.editAnywayFlag = true;
-    this.notify();
   }
 
   public attach(element: HTMLElement): void {
@@ -450,7 +429,6 @@ export class RichTextEditorModel {
     if (!this.focused && this.question)this.question.onFocus(event);
     this.focused = true;
     this.toolbarHeld = false;
-    this.sourceValue = undefined;
     this.refreshLink();
     this.syncEmpty();
     this.rememberSelection();
@@ -492,8 +470,6 @@ export class RichTextEditorModel {
       this.dirty = false;
     }
     if (wasFocused && this.question)this.question.onBlur(event);
-    this.editAnywayFlag = false;
-    if (this.sourceMode)this.notify();
     this.refreshToolbarOpen();
   }
 
@@ -523,8 +499,6 @@ export class RichTextEditorModel {
 
   private onExternalValue(): void {
     if (this.writing || !this.question) return;
-    this.editAnywayFlag = false;
-    this.sourceValue = undefined;
     const next = this.currentValue();
     if (next === this.lastCommitted) {
       this.deferred = undefined;
@@ -1258,14 +1232,6 @@ export class RichTextEditorModel {
   private currentValue(): string {
     if (!this.question || this.question.value === undefined || this.question.value === null) return "";
     return String(this.question.value);
-  }
-
-  private sourceFor(value: string): boolean {
-    if (this.sourceValue !== value) {
-      this.sourceValue = value;
-      this.sourceFlag = getDisallowedHtml(value).length > 0;
-    }
-    return this.sourceFlag;
   }
 
   private onToolbarVisibility(): void {

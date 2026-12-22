@@ -9,13 +9,7 @@
   <sv-ng-action-bar *ngIf="model.hasVisibleInputActions" [model]="model.inputActionsContainer"></sv-ng-action-bar>
 </div>
 
-<div *ngIf="sourceMode" [class]="css.source">
-  <div [class]="css.notice">{{ sourceNotice }}</div>
-  <button type="button" [class]="css.editAnyway" (click)="editAnyway()">{{ editAnywayLabel }}</button>
-  <ng-template [component]="{ name: 'sv-text-area', data: { model: model.textAreaModel } }"></ng-template>
-</div>
-
-<div *ngIf="showEditor" [class]="editorClass">
+<div *ngIf="editing" [class]="editorClass">
   <div
     #host
     #contentElement

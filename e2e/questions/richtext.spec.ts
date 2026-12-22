@@ -400,13 +400,11 @@ frameworks.forEach((framework) => {
       await expect(page.locator(".sd-rich-text__content strong")).toHaveText("locked");
     });
 
-    test("disallowed HTML opens source mode until edit anyway", async ({ page }) => {
+    test("disallowed HTML opens in the editor as sanitized content", async ({ page }) => {
       await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
       await setEditorHtml(page, "<table><tr><td>Hi</td></tr></table>");
-      await expect(page.locator(".sd-rich-text__notice")).toContainText("editing its source");
-      await expect(page.locator(area)).toHaveCount(0);
-      await page.locator(".sd-rich-text__edit-anyway").click();
       await expect(page.locator(".sd-rich-text__notice")).toHaveCount(0);
+      await expect(page.locator(".sd-rich-text__edit-anyway")).toHaveCount(0);
       await expect(page.locator(area)).toContainText("Hi");
       await expect(page.locator(area).locator("table")).toHaveCount(0);
     });

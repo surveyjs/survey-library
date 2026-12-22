@@ -61,12 +61,6 @@ export class RichTextCommentComponent extends QuestionAngular<QuestionCommentMod
   public get editing(): boolean {
     return !!this.editor && !!this.editor.isEditing;
   }
-  public get sourceMode(): boolean {
-    return this.editing && !!this.editor.sourceMode;
-  }
-  public get showEditor(): boolean {
-    return this.editing && !this.sourceMode;
-  }
   public get css(): any {
     return this.model ? this.model.cssClasses : {};
   }
@@ -124,17 +118,8 @@ export class RichTextCommentComponent extends QuestionAngular<QuestionCommentMod
   public get toolbarLabel(): string {
     return this.editor ? this.editor.toolbarLabel : "";
   }
-  public get sourceNotice(): string {
-    return this.editor ? this.editor.sourceNotice : "";
-  }
-  public get editAnywayLabel(): string {
-    return this.editor ? this.editor.editAnywayLabel : "";
-  }
   public get gripIconId(): string {
     return this.css.gripIconId || "";
-  }
-  public editAnyway(): void {
-    if (this.editor)this.editor.editAnyway();
   }
 
   private get toolbarVisibility(): string {
@@ -180,7 +165,7 @@ export class RichTextCommentComponent extends QuestionAngular<QuestionCommentMod
     else editor.detach();
   }
 
-  // read / edit / source are different hosts, so a mode switch replaces the contenteditable
+  // Read and edit are different hosts, so a mode switch replaces the contenteditable
   // instead of leaving the previous node in place.
   private syncHost(): void {
     const editor = this.editor;

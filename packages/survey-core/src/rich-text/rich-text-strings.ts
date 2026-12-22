@@ -14,9 +14,7 @@ export const richTextStrings: { [index: string]: string } = {
   richTextCopyLink: "Copy link",
   richTextEditLink: "Edit link",
   richTextLinkPlaceholder: "http://, https://, or mailto:",
-  richTextLinkInvalid: "Enter a link that starts with http://, https://, or mailto:",
-  richTextSourceMode: "This text contains formatting the editor cannot change. You are editing its source.",
-  richTextEditAnyway: "Edit as rich text (unsupported formatting will be removed)"
+  richTextLinkInvalid: "Enter a link that starts with http://, https://, or mailto:"
 };
 
 export function setRichTextStrings(patch: { [key: string]: string }): void {

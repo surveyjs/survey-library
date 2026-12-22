@@ -511,21 +511,18 @@ describe("rich text editor model", () => {
     expect(updates).toBe(2);
   });
 
-  test("unsupported html stays in source mode until edit anyway, and a plain blur does not rewrite it", () => {
+  test("unsupported html opens in the editor as sanitized content, and a plain blur does not rewrite it", () => {
     const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
     const question = survey.getQuestionByName("c") as QuestionRichTextModel;
     question.value = "<p style=\"color:red\">Red</p><table><tr><td>cell</td></tr></table>";
-    const model = new RichTextEditorModel(question);
-    expect(model.sourceMode).toBe(true);
-    model.editAnyway();
-    expect(model.sourceMode).toBe(false);
-    const element = document.createElement("div");
-    document.body.appendChild(element);
-    model.attach(element);
+    const { element, model } = mount(question);
+    expect(element.querySelector("table")).toBeNull();
+    expect(element.textContent).toContain("Red");
+    expect(element.textContent).toContain("cell");
     element.dispatchEvent(new FocusEvent("focus"));
     element.dispatchEvent(new FocusEvent("blur"));
     expect(question.value).toBe("<p style=\"color:red\">Red</p><table><tr><td>cell</td></tr></table>");
-    expect(model.sourceMode).toBe(true);
+    model.detach();
   });
 
   test("paste drops unsupported formatting and keeps the text", () => {

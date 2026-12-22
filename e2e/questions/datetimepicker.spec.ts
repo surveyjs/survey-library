@@ -508,6 +508,19 @@ frameworks.forEach((framework) => {
       await expect(dateField(page, 1).getByRole("button", { name: "Clear" })).toHaveCount(0);
     });
 
+    test("closes the range popup on an outside click without changing the value", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion({ defaultValue: ["2026-11-05", "2026-11-12"] }));
+
+      await calendarButton(page).first().click();
+      await expect(popupContainer(page)).toBeVisible();
+      await popupContainer(page).getByRole("button", { name: "Today" }).click();
+      await page.mouse.click(10, 10);
+      await expect(popupContainer(page)).not.toBeVisible();
+      expect(await getDateValue(page)).toEqual(["2026-11-05", "2026-11-12"]);
+      await expect(dateInput(page).nth(0)).toHaveValue("11/05/2026");
+      await expect(dateInput(page).nth(1)).toHaveValue("11/12/2026");
+    });
+
     test("opens a mobile sheet with the question header, Today and Apply", async ({ page }) => {
       await initSurvey(page, framework, singleDateQuestion({
         title: "Date",
@@ -681,6 +694,16 @@ frameworks.forEach((framework) => {
       await timeOption(page, "10:00").click();
       expect(await getDateValue(page)).toBe("10:00");
       await expect(popupContainer(page)).not.toBeVisible();
+      await expect(dateInput(page)).toHaveValue("10:00");
+    });
+
+    test("closes the time popup on an outside click without changing the value", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({ defaultValue: "10:00" }));
+      await timeButton(page).click();
+      await expect(popupContainer(page)).toBeVisible();
+      await page.mouse.click(10, 10);
+      await expect(popupContainer(page)).not.toBeVisible();
+      expect(await getDateValue(page)).toBe("10:00");
       await expect(dateInput(page)).toHaveValue("10:00");
     });
 

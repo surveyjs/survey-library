@@ -237,6 +237,247 @@ describe("QuestionDateTimePickerModel", () => {
     outside.remove();
   });
 
+  test("Desktop date and time popups use the dropdown layer and close when focus leaves", () => {
+    const date = createQuestion({ defaultValue: "2026-11-09" });
+    const dateRoot = document.createElement("div");
+    dateRoot.className = "sd-datetimepicker";
+    const dateInput = document.createElement("input");
+    const dateButton = document.createElement("button");
+    dateRoot.appendChild(dateInput);
+    dateRoot.appendChild(dateButton);
+    document.body.appendChild(dateRoot);
+    date.afterRenderQuestionElement(dateRoot);
+    date.togglePopup();
+    expect(date.popupModel.cssClass).toContain("sv-dropdown-popup");
+    expect(date.popupModel.isFocusedContent).toBe(true);
+    expect(date.popupModel.hideOnFocusOut).toBe(true);
+    dateButton.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: dateInput }));
+    expect(date.value).toBe("2026-11-09");
+    expect(date.popupModel.isVisible).toBe(true);
+    date.popupModel.hide();
+    date.beforeDestroyQuestionElement(dateRoot);
+    dateRoot.remove();
+
+    const time = createQuestion({ pickerType: "time", timePattern: "HH:MM", defaultValue: "18:30" });
+    const root = document.createElement("div");
+    root.className = "sd-datetimepicker";
+    const input = document.createElement("input");
+    const button = document.createElement("button");
+    root.appendChild(input);
+    root.appendChild(button);
+    const outside = document.createElement("button");
+    const popup = document.createElement("div");
+    popup.className = "sv-popup";
+    const slot = document.createElement("button");
+    popup.appendChild(slot);
+    document.body.appendChild(root);
+    document.body.appendChild(outside);
+    document.body.appendChild(popup);
+    time.afterRenderQuestionElement(root);
+
+    time.togglePopup();
+    expect(time.popupModel.cssClass).toContain("sv-dropdown-popup");
+    expect(time.popupModel.isFocusedContent).toBe(false);
+    expect(time.popupModel.hideOnFocusOut).toBe(false);
+
+    button.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: slot }));
+    expect(time.popupModel.isVisible).toBe(true);
+
+    button.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
+    expect(time.popupModel.isVisible).toBe(false);
+    expect(time.value).toBe("18:30");
+
+    time.togglePopup();
+    button.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    expect(time.popupModel.isVisible).toBe(false);
+
+    time.isMobile = true;
+    time.togglePopup();
+    expect(time.popupModel.cssClass || "").not.toContain("sv-dropdown-popup");
+    expect(time.popupModel.hideOnFocusOut).toBe(false);
+
+    time.beforeDestroyQuestionElement(root);
+    root.remove();
+    outside.remove();
+    popup.remove();
+  });
+
+  test("Desktop date and time range closes when the field or the picker button loses focus", () => {
+    const q = createQuestion({ pickerType: "dateTime", range: true, timePattern: "HH:MM", step: 60, defaultValue: ["2026-11-05T10:00", "2026-11-06T09:00"] });
+    const root = document.createElement("div");
+    root.className = "sd-datetimepicker";
+    const start = document.createElement("input");
+    const end = document.createElement("input");
+    const button = document.createElement("button");
+    root.appendChild(start);
+    root.appendChild(end);
+    root.appendChild(button);
+    const outside = document.createElement("button");
+    const popup = document.createElement("div");
+    popup.className = "sv-popup";
+    const slot = document.createElement("button");
+    popup.appendChild(slot);
+    document.body.appendChild(root);
+    document.body.appendChild(outside);
+    document.body.appendChild(popup);
+    q.afterRenderQuestionElement(root);
+    start.value = "11/05/2026 10:00";
+    end.value = "11/06/2026 09:00";
+
+    q.togglePopup("start");
+    expect(q.popupModel.cssClass).toContain("sv-dropdown-popup");
+    expect(q.popupModel.isFocusedContent).toBe(false);
+    expect(q.popupModel.hideOnFocusOut).toBe(false);
+
+    q.onBlur({ target: start, relatedTarget: end });
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.value).toEqual(["2026-11-05T10:00", "2026-11-06T09:00"]);
+
+    q.onBlur({ target: start, relatedTarget: outside });
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.value).toEqual(["2026-11-05T10:00", "2026-11-06T09:00"]);
+
+    q.togglePopup("start");
+    button.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: slot }));
+    expect(q.popupModel.isVisible).toBe(true);
+
+    button.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.value).toEqual(["2026-11-05T10:00", "2026-11-06T09:00"]);
+
+    q.beforeDestroyQuestionElement(root);
+    root.remove();
+    outside.remove();
+    popup.remove();
+  });
+
+  test("Mobile date sheet stays open when focus leaves, mobile time list closes", () => {
+    const date = createQuestion({ defaultValue: "2026-11-09" });
+    const dateRoot = document.createElement("div");
+    dateRoot.className = "sd-datetimepicker";
+    const dateInput = document.createElement("input");
+    dateRoot.appendChild(dateInput);
+    const dateOutside = document.createElement("button");
+    document.body.appendChild(dateRoot);
+    document.body.appendChild(dateOutside);
+    date.afterRenderQuestionElement(dateRoot);
+    dateInput.value = "11/09/2026";
+    date.isMobile = true;
+    date.togglePopup();
+    expect(date.popupModel.cssClass).toContain("sv-popup--sheet");
+    expect(date.popupModel.isFocusedContent).toBe(false);
+    date.onBlur({ target: dateInput, relatedTarget: dateOutside });
+    expect(date.popupModel.isVisible).toBe(true);
+    expect(date.value).toBe("2026-11-09");
+    date.popupModel.hide();
+    date.beforeDestroyQuestionElement(dateRoot);
+    dateRoot.remove();
+    dateOutside.remove();
+
+    const time = createQuestion({ pickerType: "time", timePattern: "HH:MM", defaultValue: "18:30" });
+    const root = document.createElement("div");
+    root.className = "sd-datetimepicker";
+    const input = document.createElement("input");
+    const button = document.createElement("button");
+    root.appendChild(input);
+    root.appendChild(button);
+    const outside = document.createElement("button");
+    document.body.appendChild(root);
+    document.body.appendChild(outside);
+    time.afterRenderQuestionElement(root);
+    input.value = "18:30";
+    time.isMobile = true;
+    time.togglePopup();
+    expect(time.popupModel.cssClass).toContain("sv-popup--sheet");
+    expect(time.popupModel.hideOnFocusOut).toBe(false);
+
+    time.onBlur({ target: input, relatedTarget: outside });
+    expect(time.popupModel.isVisible).toBe(false);
+    expect(time.value).toBe("18:30");
+
+    time.togglePopup();
+    button.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
+    expect(time.popupModel.isVisible).toBe(false);
+    expect(time.value).toBe("18:30");
+
+    time.beforeDestroyQuestionElement(root);
+    root.remove();
+    outside.remove();
+  });
+
+  test("Clear button blur keeps the date while the popup is open", () => {
+    const date = createQuestion({ defaultValue: "2026-11-09" });
+    const dateRoot = document.createElement("div");
+    dateRoot.className = "sd-datetimepicker";
+    const dateInput = document.createElement("input");
+    const clear = document.createElement("button");
+    dateRoot.appendChild(dateInput);
+    dateRoot.appendChild(clear);
+    const dateOutside = document.createElement("button");
+    document.body.appendChild(dateRoot);
+    document.body.appendChild(dateOutside);
+    date.afterRenderQuestionElement(dateRoot);
+    dateInput.value = "11/09/2026";
+    date.togglePopup();
+    clear.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: dateOutside }));
+    expect(date.value).toBe("2026-11-09");
+    expect(date.inputValue).toBe("11/09/2026");
+    expect(dateInput.value).toBe("11/09/2026");
+    expect(date.popupModel.isVisible).toBe(true);
+    date.popupModel.hide();
+    date.beforeDestroyQuestionElement(dateRoot);
+    dateRoot.remove();
+    dateOutside.remove();
+
+    const time = createQuestion({ pickerType: "time", timePattern: "HH:MM", defaultValue: "18:30" });
+    const root = document.createElement("div");
+    root.className = "sd-datetimepicker";
+    const input = document.createElement("input");
+    const timeClear = document.createElement("button");
+    root.appendChild(input);
+    root.appendChild(timeClear);
+    const outside = document.createElement("button");
+    document.body.appendChild(root);
+    document.body.appendChild(outside);
+    time.afterRenderQuestionElement(root);
+    input.value = "18:30";
+    time.togglePopup();
+    timeClear.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
+    expect(time.value).toBe("18:30");
+    expect(time.inputValue).toBe("18:30");
+    expect(time.popupModel.isVisible).toBe(false);
+
+    time.beforeDestroyQuestionElement(root);
+    root.remove();
+    outside.remove();
+  });
+
+  test("Calendar button blur does not clear the date", () => {
+    const q = createQuestion({ defaultValue: "2026-11-09" });
+    const root = document.createElement("div");
+    root.className = "sd-datetimepicker";
+    const input = document.createElement("input");
+    const button = document.createElement("button");
+    root.appendChild(input);
+    root.appendChild(button);
+    const outside = document.createElement("button");
+    document.body.appendChild(root);
+    document.body.appendChild(outside);
+    q.afterRenderQuestionElement(root);
+    input.value = "11/09/2026";
+    q.togglePopup();
+    expect(button.value).toBe("");
+    button.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
+    expect(q.value).toBe("2026-11-09");
+    expect(q.inputValue).toBe("11/09/2026");
+    expect(input.value).toBe("11/09/2026");
+    expect(q.popupModel.isVisible).toBe(true);
+
+    q.beforeDestroyQuestionElement(root);
+    root.remove();
+    outside.remove();
+  });
+
   function keyEvent(key: string, keyCode: number, target?: any): any {
     return { key: key, keyCode: keyCode, target: target, preventDefault: () => {}, stopPropagation: () => {} };
   }
@@ -792,7 +1033,8 @@ describe("QuestionDateTimePickerModel", () => {
     button.action();
     expect(q.popupModel.isVisible).toBe(true);
     expect(q.popupModel.isFocusedContent).toBe(true);
-    expect(q.popupModel.cssClass || "").not.toContain("sv-dropdown-popup");
+    expect(q.popupModel.cssClass || "").toContain("sv-dropdown-popup");
+    expect(q.popupModel.hideOnFocusOut).toBe(true);
     button.action();
     expect(q.popupModel.isVisible).toBe(false);
   });

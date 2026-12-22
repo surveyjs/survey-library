@@ -35,6 +35,7 @@ type PickerField = "single" | "start" | "end";
 
 export class QuestionDateTimePickerModel extends Question {
   private inputElements: Array<HTMLInputElement> = [];
+  private pickerFocusRoot: HTMLElement;
   private maskInputAdapters: Array<InputElementAdapter> = [];
   private endMaskValue: InputMaskBase;
   private doNotUpdateInputValue: boolean = false;
@@ -404,12 +405,16 @@ export class QuestionDateTimePickerModel extends Question {
     popup.showCloseButton = isMobile;
     popup.title = isMobile ? this.locTitle.renderedHtml : "";
     popup.description = isMobile ? this.locDescription.renderedHtml : "";
-    const timeDropdown = this.isTime && !isMobile;
-    const fieldDropdown = timeDropdown || (this.isDateTime && this.range && !isMobile);
-    popup.cssClass = toCssClasses(this.cssClasses?.popup, timeDropdown && "sv-dropdown-popup", isMobile && "sv-popup--sheet");
+    const fieldDropdown = !isMobile && (this.isTime || (this.isDateTime && this.range));
+    // Desktop date and time share the dropdown layer: a click outside reaches the page and
+    // closes the popup when the focus leaves the question and the popup.
+    popup.cssClass = toCssClasses(this.cssClasses?.popup, !isMobile && "sv-dropdown-popup", isMobile && "sv-popup--sheet");
     // These popups open from the field's focus. Taking the focus into the popup and returning it
     // on hide focuses the input again and opens the popup once more.
-    popup.isFocusedContent = !isMobile && !fieldDropdown;
+    // A popup that takes the focus closes when that focus leaves it. The others close when the field loses focus.
+    const takesFocus = !isMobile && !fieldDropdown;
+    popup.isFocusedContent = takesFocus;
+    popup.hideOnFocusOut = takesFocus;
     this.updatePopupAnchor();
     // A desktop time list is a dropdown: choosing a slot writes it and closes the popup.
     // On a phone the list keeps Apply, as do the calendar and the time columns.
@@ -727,9 +732,8 @@ export class QuestionDateTimePickerModel extends Question {
         disableTabStop: true,
         enabled: this.isPickerButtonEnabled,
         visible: true,
-        // Keep the caret in the input, so closing the list is this click and not a blur that hides it first.
         onMouseDown: (event: any) => {
-          if (this.isTime && this.isPopupVisible) {
+          if (this.isPopupVisible) {
             event?.preventDefault();
           }
         },
@@ -1376,15 +1380,20 @@ export class QuestionDateTimePickerModel extends Question {
   protected onBlurCore(event: any): void {
     const target = event?.target;
     const inside = this.isFocusInsideQuestion(event);
-    if (!!target && typeof target.value === "string") {
+    // A button also has a string value, and that value is empty. Writing it back would clear the field.
+    if (!!target && target.tagName === "INPUT" && typeof target.value === "string") {
       if (!this.keepCommittedTimeInput(target, target.value)) {
         this.setInputText(target, target.value);
       }
       if (!inside)this.settleTimeDraft(target);
     }
     super.onBlurCore(event);
-    if (inside || !this.isTime || !this.isPopupVisible) return;
+    if (inside || !this.isPopupVisible || !this.closesOnFieldBlur) return;
     this.popupModelValue.hide();
+  }
+  // A popup that took the focus hides when that focus leaves it. A mobile date sheet closes from the overlay.
+  private get closesOnFieldBlur(): boolean {
+    return !this.popupModelValue.isFocusedContent && (!this.isMobile || this.isTime);
   }
   private isFocusInsideQuestion(event: any): boolean {
     const next = event?.relatedTarget;
@@ -1568,6 +1577,24 @@ export class QuestionDateTimePickerModel extends Question {
     this.maskInputAdapters.forEach(adapter => adapter.dispose());
     this.maskInputAdapters = [];
   }
+  private attachPickerFocusOut(el: HTMLElement): void {
+    this.detachPickerFocusOut();
+    if (!el || typeof el.addEventListener !== "function") return;
+    this.pickerFocusRoot = el;
+    el.addEventListener("focusout", this.onPickerFocusOut);
+  }
+  private detachPickerFocusOut(): void {
+    if (!!this.pickerFocusRoot) {
+      this.pickerFocusRoot.removeEventListener("focusout", this.onPickerFocusOut);
+      this.pickerFocusRoot = undefined;
+    }
+  }
+  // Vue and Angular bind blur on the input only. The picker button can keep the focus after it opens the popup.
+  private onPickerFocusOut = (event: FocusEvent): void => {
+    const target = event?.target as HTMLElement;
+    if (!target || this.inputElements.indexOf(target as HTMLInputElement) >= 0) return;
+    this.onBlur(event);
+  };
   private updateMaskAdapterValues(): void {
     if (this.maskInputAdapters.length === 0) return;
     const values = this.timeMaskValues();
@@ -1593,15 +1620,18 @@ export class QuestionDateTimePickerModel extends Question {
       const inputs = el instanceof HTMLInputElement ? [el] : Array.prototype.slice.call(el.querySelectorAll("input"));
       this.inputElements = inputs.slice(0, 2);
       this.createMaskAdapters();
+      this.attachPickerFocusOut(el);
     }
     super.afterRenderQuestionElement(el);
   }
   public beforeDestroyQuestionElement(el: HTMLElement): void {
+    this.detachPickerFocusOut();
     this.deleteMaskAdapters();
     this.inputElements = [];
     super.beforeDestroyQuestionElement(el);
   }
   public dispose(): void {
+    this.detachPickerFocusOut();
     this.deleteMaskAdapters();
     this.disposeEndMask();
     if (!!this.popupModelValue) {

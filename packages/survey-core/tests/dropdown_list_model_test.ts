@@ -12,6 +12,7 @@ import "../src/question_rating";
 import { QuestionButtonGroupModel } from "../src/question_buttongroup";
 import { Question } from "../src/question";
 import { Action } from "../src/actions/action";
+import { settings } from "../src/settings";
 
 import { describe, test, expect, vi } from "vitest";
 describe("DropdownListModel", () => {
@@ -1442,6 +1443,52 @@ describe("DropdownListModel", () => {
     } finally {
       _setIsTouch(false);
     }
+  });
+
+  const createPendingLazyLoadSurvey = (type: string) => {
+    const survey = new SurveyModel({ elements: [{ type: type, name: "q1", choicesLazyLoadEnabled: true }] });
+    const requests: Array<{ setItems: (items: Array<any>, totalCount: number) => void }> = [];
+    survey.onChoicesLazyLoad.add((_, options) => { requests.push(options); });
+    return { question: <QuestionDropdownModel>survey.getQuestionByName("q1"), requests };
+  };
+
+  test("A lazy page for a replaced filter is not added to the list", () => {
+    vi.useFakeTimers();
+    try {
+      settings.dropdownSearchDelay = 500;
+      ["dropdown", "tagbox"].forEach(type => {
+        const { question, requests } = createPendingLazyLoadSurvey(type);
+        const dropdownListModel = question.dropdownListModel;
+        dropdownListModel.popupModel.show();
+        requests[0].setItems(["all"], 1);
+
+        dropdownListModel.inputStringRendered = "a";
+        vi.advanceTimersByTime(500);
+        dropdownListModel.inputStringRendered = "ab";
+        requests[1].setItems(["apple"], 1);
+        expect(question.choices.map(item => item.value), type + ": the old page arrives during the search delay").toEqual(["all"]);
+        expect(question.isReady, type + ": the ignored page ends the loading").toBe(true);
+
+        vi.advanceTimersByTime(500);
+        requests[2].setItems(["abc"], 1);
+        requests[1].setItems(["apple"], 1);
+        expect(question.choices.map(item => item.value), type + ": the old page arrives last").toEqual(["abc"]);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("A lazy page requested before the popup is closed is not added to the reopened list", () => {
+    ["dropdown", "tagbox"].forEach(type => {
+      const { question, requests } = createPendingLazyLoadSurvey(type);
+      const popupModel = question.dropdownListModel.popupModel;
+      popupModel.show();
+      popupModel.hide();
+      popupModel.show();
+      requests.forEach(request => request.setItems(["item1"], 1));
+      expect(question.choices.map(item => item.value), type).toEqual(["item1"]);
+    });
   });
 });
 

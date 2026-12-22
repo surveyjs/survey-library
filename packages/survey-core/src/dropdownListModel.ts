@@ -54,6 +54,7 @@ export class DropdownListModel extends Base {
     }
   }
   private itemsSettings: { skip: number, take: number, totalCount: number, items: any[] } = { skip: 0, take: 0, totalCount: 0, items: [] };
+  private choicesListVersion = 0;
   protected listModel: ListModel<ItemValue>;
   protected listModelFilterStringChanged = (newValue: string) => {
     if (this.filterString !== newValue) {
@@ -100,12 +101,18 @@ export class DropdownListModel extends Base {
     const isFirstPage = this.itemsSettings.skip === 0;
     this.listModel.isAllDataLoaded = false;
     this.setIsChoicesLoading(true);
+    const choicesListVersion = this.choicesListVersion;
     this.question.survey.loadQuestionChoices({
       question: this.question,
       filter: this.filterString,
       skip: this.itemsSettings.skip,
       take: this.itemsSettings.take,
       setItems: (items: Array<any>, totalCount: number) => {
+        if (choicesListVersion !== this.choicesListVersion) {
+          // No newer request may follow, and the question isn't ready until loading ends.
+          this.setIsChoicesLoading(false);
+          return;
+        }
         // A loaded page is measured once, here. A reset measurement from updateItems on every page can run
         // before the renderer applies the reset height, and then the popup grows to its CSS cap.
         this.loadedPageScope.run(() => this.setItems(items || [], totalCount || 0));
@@ -284,6 +291,7 @@ export class DropdownListModel extends Base {
 
   protected onHidePopup(): void {
     if (this.choicesLazyLoadEnabled) {
+      this.choicesListVersion++;
       this.resetItemsSettings();
     }
     this.customValue = undefined;
@@ -439,6 +447,7 @@ export class DropdownListModel extends Base {
     const options = { question: this.question, choices: this.getAvailableItems(), filter: this.filterString, filteredChoices: undefined as Array<ItemValue> };
     (this.question.survey as SurveyModel).onChoicesSearch.fire(this.question.survey as SurveyModel, options);
     this.filteredItems = options.filteredChoices;
+    this.choicesListVersion++;
 
     if (!!this.filterString && !this.popupModel.isVisible) {
       this.popupModel.show();

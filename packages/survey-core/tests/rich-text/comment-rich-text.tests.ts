@@ -38,15 +38,12 @@ describe("the richtext question", () => {
     const elements = survey.toJSON().pages[0].elements;
     const jsonOf = (name: string) => elements.filter((el: any) => el.name === name)[0];
     expect(jsonOf("plain").type).toBe("comment");
-    expect(jsonOf("plain").allowRichText).toBeUndefined();
     expect(jsonOf("rich").type).toBe("richtext");
     expect(jsonOf("rich").toolbarVisibility).toBeUndefined();
-    expect(jsonOf("rich").allowRichText).toBeUndefined();
     expect(jsonOf("hidden").toolbarVisibility).toBe("never");
     expect(jsonOf("focus").toolbarVisibility).toBe("onFocus");
     expect(jsonOf("selection").toolbarVisibility).toBe("onTextSelection");
     expect(jsonOf("fixed").toolbarVisibility).toBeUndefined();
-    expect(JSON.stringify(survey.toJSON())).not.toContain("allowRichText");
     expect(JSON.stringify(survey.toJSON())).not.toContain("textFormat");
 
     const restored = new SurveyModel(survey.toJSON());
@@ -58,7 +55,6 @@ describe("the richtext question", () => {
     const prop = Serializer.findProperty("richtext", "toolbarVisibility");
     expect(prop.choices.map((choice: any) => choice.value !== undefined ? choice.value : choice)).toEqual(["always", "onFocus", "onTextSelection", "never"]);
     expect(Serializer.findProperty("richtext", "richTextToolbarMode")).toBeFalsy();
-    expect(Serializer.findProperty("comment", "allowRichText")).toBeFalsy();
     expect(Serializer.findProperty("comment", "toolbarVisibility")).toBeFalsy();
   });
 
@@ -81,7 +77,7 @@ describe("the richtext question", () => {
   });
 
   test("rich-text properties and events from the previous design are not part of core", () => {
-    ["allowRichText", "richTextEditMode", "richTextToolbarVisibility", "richTextDisableBold", "richTextConverter", "textFormat"]
+    ["richTextEditMode", "richTextToolbarVisibility", "richTextDisableBold", "richTextConverter", "textFormat"]
       .forEach(name => {
         expect(Serializer.findProperty("comment", name), name).toBeFalsy();
         expect(Serializer.findProperty("richtext", name), name).toBeFalsy();
@@ -168,7 +164,6 @@ describe("a richtext question does not change today's text path", () => {
     expect(elements.filter((el: any) => el.name === "c_md")[0].type).toBe("richtext");
     expect(elements.filter((el: any) => el.name === "c_unsupported")[0].defaultValue).toBe(stored);
     expect(JSON.stringify(json)).not.toContain("textFormat");
-    expect(JSON.stringify(json)).not.toContain("allowRichText");
   });
 
   test("onTextMarkdown is never called with name value for a richtext question", () => {

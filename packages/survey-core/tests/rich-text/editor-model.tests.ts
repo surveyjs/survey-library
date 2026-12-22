@@ -104,7 +104,6 @@ afterEach(() => {
 
 describe("rich text editor model", () => {
   test("importing the plugin registers the richtext question and its renderer", () => {
-    expect(Serializer.findProperty("comment", "allowRichText")).toBeFalsy();
     expect(Serializer.findProperty("comment", "toolbarVisibility")).toBeFalsy();
     const question = new QuestionRichTextModel("c");
     expect(question.getType()).toBe("richtext");

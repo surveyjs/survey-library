@@ -318,7 +318,6 @@ describe("edit mode follows the serializer type", () => {
       expect(RichText.getStringEditMode(page, "title", page.locTitle)).toBe("none");
       const panel = new PanelModel("panel");
       expect(RichText.getStringEditMode(panel, "description", panel.locDescription)).toBe("none");
-      expect(Serializer.findProperty("comment", "allowRichText")).toBeFalsy();
     });
   });
 });

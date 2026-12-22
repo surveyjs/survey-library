@@ -123,6 +123,7 @@ import { Scope } from "./utils/scope";
 import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
 import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { ElementIndex } from "./element-index";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
@@ -187,7 +188,7 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
       if (!!page) {
         return new PropertyGetterContext(page).getValue({ path: path.slice(1), isRoot: false, index: -1 });
       }
-      const panel = this.getPanelByName(path[0].name);
+      const panel = this.survey.getPanelByName(path[0].name, true);
       if (!!panel) {
         return new PropertyGetterContext(panel).getValue({ path: path.slice(1), isRoot: false, index: -1 });
       }
@@ -212,17 +213,6 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
     for (let i = 0; i < this.survey.pages.length; i++) {
       if (this.survey.pages[i].name.toLowerCase() === nameLower) {
         return this.survey.pages[i];
-      }
-    }
-    return undefined;
-  }
-  private getPanelByName(name: string): IPanel | undefined {
-    if (!name) return undefined;
-    const nameLower = name.toLowerCase();
-    const panels = this.survey.getAllPanels();
-    for (let i = 0; i < panels.length; i++) {
-      if (panels[i].name && panels[i].name.toLowerCase() === nameLower) {
-        return panels[i];
       }
     }
     return undefined;
@@ -1283,7 +1273,8 @@ export class SurveyModel extends SurveyElementCore
         this.doOnPageAdded(value);
       },
       (value: PageModel) => {
-        // The page leaves the pages now, even when doOnPageRemoved runs later
+        // The page leaves the pages now, even when doOnPageRemoved runs later. Its elements are found until then.
+        this.elementIndex.delete(value);
         this.questionTriggersChanged();
         if (!value.isReadyForClean) {
           value.isReadyForCleanChangedCallback = () => {
@@ -7245,8 +7236,7 @@ export class SurveyModel extends SurveyElementCore
    * @see getQuestionByValueName
    */
   public getQuestionByName(name: string, caseInsensitive: boolean = false): Question {
-    const res = this.getQuestionsFromHash(this.questionHashes.names, this.questionHashes.namesInsensitive, name, caseInsensitive);
-    return !!res ? res[0] : null;
+    return this.elementIndex.getByName(name, "question", caseInsensitive);
   }
   findQuestionByName(name: string): IQuestion {
     return this.getQuestionByName(name);
@@ -7273,23 +7263,12 @@ export class SurveyModel extends SurveyElementCore
    * @see getQuestionByName
    */
   public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
-    return this.getQuestionsFromHash(this.questionHashes.valueNames, this.questionHashes.valueNamesInsensitive, valueName, caseInsensitive);
+    return this.elementIndex.getAllByValueName(valueName, "question", caseInsensitive);
   }
   public getCalculatedValueByName(name: string): CalculatedValue {
     for (var i = 0; i < this.calculatedValues.length; i++) {
       if (name == this.calculatedValues[i].name)
         return this.calculatedValues[i];
-    }
-    return null;
-  }
-  private getQuestionsFromHash(hash: HashTable<any>, hashInsensative: HashTable<any>, name: string, caseInsensitive: boolean): any {
-    if (!name) return null;
-    let res = hash[name];
-    if (!!res) return res;
-    if (caseInsensitive) {
-      name = name.toLowerCase();
-      res = hashInsensative[name];
-      if (!!res) return res;
     }
     return null;
   }
@@ -7330,10 +7309,7 @@ export class SurveyModel extends SurveyElementCore
    * @returns A page with the specified name.
    */
   public getPageByName(name: string): PageModel {
-    for (var i: number = 0; i < this.pages.length; i++) {
-      if (this.pages[i].name == name) return this.pages[i];
-    }
-    return null;
+    return this.elementIndex.getByName(name, "page");
   }
   public getPagesByNames(names: string[]): PageModel[] {
     var result: PageModel[] = [];
@@ -7413,14 +7389,7 @@ export class SurveyModel extends SurveyElementCore
     name: string,
     caseInsensitive: boolean = false
   ): PanelModel {
-    var panels = this.getAllPanels();
-    if (caseInsensitive) name = name.toLowerCase();
-    for (var i: number = 0; i < panels.length; i++) {
-      var panelName = panels[i].name;
-      if (caseInsensitive) panelName = panelName.toLowerCase();
-      if (panelName == name) return <PanelModel>panels[i];
-    }
-    return null;
+    return this.elementIndex.getByName(name, "panel", caseInsensitive);
   }
   /**
    * Returns a list of all [panels](https://surveyjs.io/form-library/documentation/api-reference/panel-model) in the survey.
@@ -8150,7 +8119,6 @@ export class SurveyModel extends SurveyElementCore
     if (!json) return;
     this.resetHasLogo();
     this.resetPropertyValue("titleIsEmpty");
-    this.questionHashesClear();
     this.jsonErrors = null;
     this.sjsVersion = undefined;
     const jsonConverter = new JsonObject();
@@ -8683,7 +8651,7 @@ export class SurveyModel extends SurveyElementCore
   protected doOnPageAdded(page: PageModel): void {
     page.setSurveyImpl(this);
     if (!page.name) page.name = this.generateNewName(this.pages, "page");
-    this.questionHashesPanelAdded(page);
+    this.elementIndex.add(page);
     this.updateVisibleIndexes();
     if (!!this.runningPages) return;
     if (!this.isLoadingFromJson) {
@@ -8699,7 +8667,7 @@ export class SurveyModel extends SurveyElementCore
   }
   protected doOnPageRemoved(page: PageModel): void {
     page.setSurveyImpl(null);
-    this.questionHashesPanelRemoved(page);
+    this.elementIndex.remove(page);
     if (!!this.runningPages) return;
     if (page === this.currentPage) {
       this.updateCurrentPage();
@@ -8931,9 +8899,7 @@ export class SurveyModel extends SurveyElementCore
     if (!question.name) {
       question.name = this.generateNewName(this.getAllQuestions(false, true), "question");
     }
-    if (!!(<Question>question).page) {
-      this.questionHashesAdded(<Question>question);
-    }
+    this.addToElementIndex(question);
     this.questionTriggersChanged();
     if (!this.isLoadingFromJson) {
       if (!this.currentPage) {
@@ -8959,11 +8925,7 @@ export class SurveyModel extends SurveyElementCore
   }
   questionRemoved(question: Question): void {
     this.dropRemovedQuestionsWithPendingWrites();
-    this.questionHashesRemoved(
-      <Question>question,
-      question.name,
-      question.getValueName()
-    );
+    this.elementIndex.remove(question);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(question.page);
     this.onQuestionRemoved.fire(this, {
@@ -8971,110 +8933,20 @@ export class SurveyModel extends SurveyElementCore
       name: question.name,
     });
   }
-  questionRenamed(
-    question: IQuestion,
-    oldName: string,
-    oldValueName: string
-  ): any {
-    this.questionHashesRemoved(<Question>question, oldName, oldValueName);
-    this.questionHashesAdded(<Question>question);
+  elementRenamed(element: ISurveyElement): void {
+    this.elementIndex.rename(element);
   }
-  // Null-prototype hashes: the keys are question names, and "constructor", "toString" or "valueOf"
-  // must not resolve to an Object.prototype member (Bug#11858)
-  private questionHashes = {
-    names: createHash(),
-    namesInsensitive: createHash(),
-    valueNames: createHash(),
-    valueNamesInsensitive: createHash(),
-  };
-  private questionHashesClear() {
-    this.questionHashes.names = createHash();
-    this.questionHashes.namesInsensitive = createHash();
-    this.questionHashes.valueNames = createHash();
-    this.questionHashes.valueNamesInsensitive = createHash();
+  choiceElementsChanged(question: Question, removedElements: Array<IElement>): void {
+    removedElements.forEach(el => this.elementIndex.remove(el));
+    this.addToElementIndex(question);
   }
-  private questionHashesPanelAdded(panel: PanelModelBase) {
-    var questions = panel.questions;
-    for (var i = 0; i < questions.length; i++) {
-      this.questionHashesAdded(questions[i]);
-    }
-  }
-  private questionHashesPanelRemoved(panel: PanelModelBase) {
-    const questions = panel.questions;
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      this.questionHashesRemoved(q, q.name, q.getValueName());
-    }
-  }
-  private questionHashesAdded(question: Question) {
-    this.questionHashAddedCore(
-      this.questionHashes.names,
-      question,
-      question.name
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.namesInsensitive,
-      question,
-      question.name.toLowerCase()
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.valueNames,
-      question,
-      question.getValueName()
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.valueNamesInsensitive,
-      question,
-      question.getValueName().toLowerCase()
-    );
-  }
-  private questionHashesRemoved(
-    question: Question,
-    name: string,
-    valueName: string
-  ) {
-    if (!!name) {
-      this.questionHashRemovedCore(this.questionHashes.names, question, name);
-      this.questionHashRemovedCore(
-        this.questionHashes.namesInsensitive,
-        question,
-        name.toLowerCase()
-      );
-    }
-    if (!!valueName) {
-      this.questionHashRemovedCore(
-        this.questionHashes.valueNames,
-        question,
-        valueName
-      );
-      this.questionHashRemovedCore(
-        this.questionHashes.valueNamesInsensitive,
-        question,
-        valueName.toLowerCase()
-      );
-    }
-  }
-  private questionHashAddedCore(hash: any, question: Question, name: string) {
-    var res = hash[name];
-    if (!!res) {
-      var res = hash[name];
-      if (res.indexOf(question) < 0) {
-        res.push(question);
-      }
-    } else {
-      hash[name] = [question];
-    }
-  }
-  private questionHashRemovedCore(hash: any, question: Question, name: string) {
-    var res = hash[name];
-    if (!res) return;
-    var index = res.indexOf(question);
-    if (index > -1) {
-      res.splice(index, 1);
-    }
-    if (res.length == 0) {
-      delete hash[name];
-    }
+  private elementIndex = new ElementIndex();
+  // The elements of a record or of its template (a dynamic panel, a detail panel) are not in a page of the survey:
+  // their owner finds them.
+  private addToElementIndex(element: IElement): void {
+    let parent = element.parent;
+    while(!!parent && !this.elementIndex.has(parent)) parent = parent.parent;
+    if (!!parent) { this.elementIndex.add(element); }
   }
   panelAdded(panel: PanelModel, index: number, parentPanel: any, rootPanel: any): void {
     if (!panel.name) {
@@ -9083,7 +8955,7 @@ export class SurveyModel extends SurveyElementCore
         "panel"
       );
     }
-    this.questionHashesPanelAdded(<PanelModelBase>(<any>panel));
+    this.addToElementIndex(panel);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);
     if (this.canFireAddElement()) {
@@ -9100,7 +8972,7 @@ export class SurveyModel extends SurveyElementCore
   }
   panelRemoved(panel: PanelModel): void {
     this.dropRemovedQuestionsWithPendingWrites();
-    this.questionHashesPanelRemoved(<PanelModelBase>(<any>panel));
+    this.elementIndex.remove(panel);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);
     this.onPanelRemoved.fire(this, { panel: panel, name: panel.name });

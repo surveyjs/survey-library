@@ -9,7 +9,7 @@ import { ItemValue } from "./itemvalue";
 import { getLocaleString } from "./surveyStrings";
 import { OtherEmptyError } from "./error";
 import { ChoicesRestful } from "./choicesRestful";
-import { ILocalizableOwner, LocalizableString } from "./localizablestring";
+import { ILocalizableOwner, ILocalizableStringChange, LocalizableString } from "./localizablestring";
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { Helpers, HashTable } from "./helpers";
 import { settings } from "./settings";
@@ -22,7 +22,7 @@ import { AnimationGroup, IAnimationGroupConsumer, AnimationBoolean } from "./uti
 import { TextContextProcessor } from "./textPreProcessor";
 import { ValidationContext } from "./question";
 import { PanelModel, PanelModelBase } from "./panel";
-import { Base, ComputedUpdater, IExpressionValidationOptions, IExpressionValidationResult } from "./base";
+import { ArrayChanges, Base, ComputedUpdater, IExpressionValidationOptions, IExpressionValidationResult } from "./base";
 import { ExpressionErrorType } from "./expressions/expressionError";
 import { EventBase } from "./event";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
@@ -294,6 +294,12 @@ export class ChoiceItem extends ItemValue {
   }
 }
 
+function getItemsElements(items: Array<ChoiceItem>): Array<IElement> {
+  const res: Array<IElement> = [];
+  items.forEach(item => { if (!!item.createdPanel) res.push(...item.createdPanel.elements); });
+  return res;
+}
+
 // The choice panels of a select question: every created one, or the showing ones.
 const allChoicePanels: INestedWalkOptions = { build: "none", visibleOnly: false };
 const showingChoicePanels: INestedWalkOptions = { build: "none", visibleOnly: true };
@@ -330,6 +336,13 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     super(name);
     this.createItemValues("choices");
     this.createNewArray("visibleChoices", () => this.updateRenderedChoices(), () => this.updateRenderedChoices());
+  }
+  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base, locChange?: ILocalizableStringChange): void {
+    // Here and not in onPropertyValueChanged: the choices may change while the question loads
+    if (name === "choices" && !!arrayChanges && !!this.survey && this.supportElementsInChoice()) {
+      this.lifecycleCallbacks.choiceElementsChanged(this, getItemsElements(arrayChanges.deletedItems));
+    }
+    super.propertyValueChanged(name, oldValue, newValue, arrayChanges, target, locChange);
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     super.onPropertyValueChanged(name, oldValue, newValue);
@@ -405,6 +418,9 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     const res = new Array<IPanel>();
     this.forEachNestedElement(info => { res.push(<PanelModel>info.element); }, allChoicePanels);
     return res;
+  }
+  public getChoiceElements(): Array<IElement> {
+    return this.supportElementsInChoice() ? getItemsElements(this.choices) : [];
   }
   /* Every choice panel that is created, empty ones included, as getPanels() and disposal see them. A
      panel is created by JSON elements or by reading item.panel, and it stays created after its last

@@ -1,0 +1,198 @@
+import { describe, test, expect } from "vitest";
+import { SurveyModel } from "../src/survey";
+import { QuestionRadiogroupModel } from "../src/question_radiogroup";
+
+const choiceQuestion = {
+  type: "radiogroup", name: "q1", choices: [
+    { value: "a", elements: [
+      { type: "panel", name: "np", elements: [
+        { type: "text", name: "nq", valueName: "nv" },
+        { type: "checkbox", name: "q2", choices: [
+          { value: "x", elements: [{ type: "panel", name: "deepPanel", elements: [{ type: "text", name: "deepQ" }] }] }
+        ] }
+      ] }
+    ] },
+    "b"
+  ]
+};
+function getFound(survey: SurveyModel): Array<string> {
+  const res: Array<string> = [];
+  ["np", "deepPanel"].forEach(name => { if (!!survey.getPanelByName(name)) res.push(name); });
+  ["nq", "q2", "deepQ"].forEach(name => { if (!!survey.getQuestionByName(name)) res.push(name); });
+  if (!!survey.getQuestionByValueName("nv")) res.push("nv");
+  return res;
+}
+const all = ["np", "deepPanel", "nq", "q2", "deepQ", "nv"];
+
+describe("Elements by name: the elements inside choices", () => {
+  test("a panel in a choice is found at any depth, Bug#12624", () => {
+    const survey = new SurveyModel({ elements: [choiceQuestion] });
+    expect(getFound(survey)).toEqual(all);
+    expect(survey.getPanelByName("np") === survey.getQuestionByName("nq").parent).toBe(true);
+    expect(survey.getPanelByName("deepPanel") === survey.getQuestionByName("deepQ").parent).toBe(true);
+    expect(survey.getPanelByName("DEEPPANEL", true)?.name, "case-insensitive").toBe("deepPanel");
+    expect(survey.getPanelByName("DEEPPANEL"), "case-sensitive").toBeNull();
+    expect(survey.getElementByName("np") === survey.getPanelByName("np"), "getElementByName").toBe(true);
+    expect(survey.getAllPanels(), "getAllPanels() lists the panels of the pages, as before").toHaveLength(0);
+  });
+  test("they are not found after their question, its panel or its page is removed", () => {
+    let survey = new SurveyModel({ elements: [choiceQuestion] });
+    survey.getQuestionByName("q1").delete();
+    expect(getFound(survey), "question").toEqual([]);
+    survey = new SurveyModel({ elements: [{ type: "panel", name: "p", elements: [choiceQuestion] }] });
+    survey.getPanelByName("p").delete();
+    expect(getFound(survey), "panel").toEqual([]);
+    survey = new SurveyModel({ elements: [choiceQuestion] });
+    survey.pages[0].delete();
+    expect(getFound(survey), "page").toEqual([]);
+  });
+  test("they are not found after their choice is removed or the choices are replaced", () => {
+    let survey = new SurveyModel({ elements: [choiceQuestion] });
+    let question = <QuestionRadiogroupModel>survey.getQuestionByName("q1");
+    const item = question.choices[0];
+    question.choices.splice(0, 1);
+    expect(getFound(survey), "removed").toEqual([]);
+    question.choices.push(item);
+    expect(getFound(survey), "added back").toEqual(all);
+    question.choices = ["c", "d"];
+    expect(getFound(survey), "replaced").toEqual([]);
+    question.fromJSON(choiceQuestion);
+    expect(getFound(survey), "loaded").toEqual(all);
+    question.fromJSON({ name: "q1", choices: ["c"] });
+    expect(getFound(survey), "loaded without elements").toEqual([]);
+  });
+  test("they are found when the question is built before it is added to a page", () => {
+    const question = new QuestionRadiogroupModel("q1");
+    question.fromJSON(choiceQuestion);
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "t" }] });
+    survey.pages[0].addElement(question);
+    expect(getFound(survey)).toEqual(all);
+  });
+  test("they are found after their question moves to another page", () => {
+    const survey = new SurveyModel({ pages: [{ name: "page1", elements: [choiceQuestion] }, { name: "page2" }] });
+    survey.getQuestionByName("q1").page = survey.pages[1];
+    expect(getFound(survey)).toEqual(all);
+    survey.pages[1].delete();
+    expect(getFound(survey)).toEqual([]);
+  });
+});
+
+describe("Elements by name: names", () => {
+  test("a renamed panel, page and question are found by the new name only", () => {
+    const survey = new SurveyModel({ pages: [{ name: "page1", elements: [{ type: "panel", name: "p1", elements: [{ type: "text", name: "q1" }] }] }] });
+    const [page, panel, question] = [survey.pages[0], survey.getPanelByName("p1"), survey.getQuestionByName("q1")];
+    page.name = "page2";
+    panel.name = "p2";
+    question.name = "q2";
+    expect([survey.getPageByName("page1"), survey.getPanelByName("p1"), survey.getQuestionByName("q1"), survey.getQuestionByValueName("q1")]).toEqual([null, null, null, null]);
+    expect(survey.getPageByName("page2") === page).toBe(true);
+    expect(survey.getPanelByName("p2") === panel).toBe(true);
+    expect(survey.getQuestionByName("q2") === question).toBe(true);
+    question.valueName = "v";
+    expect(survey.getQuestionByValueName("q2")).toBeNull();
+    expect(survey.getQuestionByValueName("v") === question).toBe(true);
+    expect(survey.getQuestionByName("q2") === question).toBe(true);
+  });
+  test("an element renamed while the JSON loads is found by the new name", () => {
+    const survey = new SurveyModel();
+    survey.onPageAdded.add((_, options) => { options.page.name += "_n"; });
+    survey.onPanelAdded.add((_, options) => { options.panel.name += "_n"; });
+    survey.onQuestionAdded.add((_, options) => { options.question.name += "_n"; });
+    survey.fromJSON({ pages: [{ elements: [{ type: "panel", name: "p", elements: [{ type: "text", name: "q" }] }] }] });
+    const page = survey.pages[0];
+    expect(survey.getPageByName(page.name) === page).toBe(true);
+    const panel = <any>page.elements[0];
+    expect(survey.getPanelByName(panel.name) === panel).toBe(true);
+    const question = panel.elements[0];
+    expect(survey.getQuestionByName(question.name) === question).toBe(true);
+  });
+  test("a loaded JSON repeats a name in a page, a panel and questions: each is found by its kind", () => {
+    const survey = new SurveyModel({ pages: [{ name: "a", elements: [
+      { type: "panel", name: "a", elements: [{ type: "text", name: "a" }, { type: "text", name: "b", valueName: "a" }] }
+    ] }] });
+    expect(survey.getPageByName("a").isPage).toBe(true);
+    expect(survey.getPanelByName("a").isPanel).toBe(true);
+    expect(survey.getQuestionByName("a").isQuestion).toBe(true);
+    expect(survey.getQuestionsByValueName("a").map(q => q.name)).toEqual(["a", "b"]);
+  });
+  test("a name of an Object.prototype member is found only when an element has it", () => {
+    const survey = new SurveyModel({ elements: [{ type: "panel", name: "toString" }] });
+    expect(survey.getPanelByName("toString").name).toBe("toString");
+    expect(survey.getPanelByName("constructor")).toBeNull();
+    expect(survey.getPageByName("constructor")).toBeNull();
+  });
+});
+
+describe("Elements by name: pages and records", () => {
+  test("the panels of a removed panel are not found, and are found when it is added back", () => {
+    const survey = new SurveyModel({ elements: [{ type: "panel", name: "p", elements: [{ type: "panel", name: "inner" }] }] });
+    const panel = survey.getPanelByName("p");
+    survey.pages[0].removeElement(panel);
+    expect([survey.getPanelByName("p"), survey.getPanelByName("inner")]).toEqual([null, null]);
+    survey.pages[0].addElement(panel);
+    expect(survey.getPanelByName("p") === panel).toBe(true);
+    expect(survey.getPanelByName("inner")?.name).toBe("inner");
+  });
+  test("a page removed while it is rendered is not found at once", () => {
+    const survey = new SurveyModel({ pages: [{ name: "page1", elements: [{ type: "text", name: "q" }] }, { name: "page2" }] });
+    const page = survey.pages[0];
+    page.enableOnElementRerenderedEvent();
+    survey.removePage(page);
+    expect(survey.getPageByName("page1")).toBeNull();
+    page.disableOnElementRerenderedEvent();
+    survey.addPage(page);
+    expect(survey.getPageByName("page1") === page).toBe(true);
+    expect(survey.getQuestionByName("q")?.name).toBe("q");
+  });
+  test("the single page and the preview: a page is found as a page, and an element added there is found", () => {
+    const survey = new SurveyModel({ questionsOnPageMode: "singlePage", pages: [
+      { name: "page1", elements: [{ type: "panel", name: "p", elements: [{ type: "text", name: "q" }] }] },
+      { name: "page2", elements: [{ type: "text", name: "q2" }] }
+    ] });
+    const check = (label: string, added: string): void => {
+      expect(survey.getPageByName("page2") === survey.pages[1], label + ": page").toBe(true);
+      expect(survey.getPanelByName("page2"), label + ": the page is not a panel").toBeNull();
+      survey.getPageByName("page2").addNewPanel(added).addNewQuestion("text", added + "Q");
+      expect(survey.getPanelByName(added)?.name, label + ": added panel").toBe(added);
+      expect(survey.getQuestionByName(added + "Q")?.name, label + ": added question").toBe(added + "Q");
+      expect(survey.getPanelByName("p")?.name, label + ": panel").toBe("p");
+    };
+    check("single page", "s");
+    survey.showPreview();
+    check("preview", "v");
+    survey.cancelPreview();
+    survey.questionsOnPageMode = "standard";
+    check("standard", "t");
+  });
+  test("a second fromJSON replaces the elements", () => {
+    const survey = new SurveyModel({ pages: [{ name: "page1", elements: [choiceQuestion] }] });
+    survey.fromJSON({ pages: [{ name: "page2", elements: [{ type: "panel", name: "p2" }] }] });
+    expect(getFound(survey)).toEqual([]);
+    expect(survey.getPageByName("page1")).toBeNull();
+    expect(survey.getPageByName("page2").name).toBe("page2");
+    expect(survey.getPanelByName("p2").name).toBe("p2");
+  });
+  test("the elements of a dynamic panel, its template and a detail panel are not found, also after an edit", () => {
+    const elements = [{ type: "panel", name: "rp", elements: [{ type: "text", name: "rq" }] }, choiceQuestion];
+    const survey = new SurveyModel({ elements: [
+      { type: "paneldynamic", name: "dp", panelCount: 1, templateElements: elements },
+      { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c", cellType: "text" }], detailPanelMode: "underRow", detailElements: elements }
+    ] });
+    const dynamicPanel = <any>survey.getQuestionByName("dp");
+    const row = (<any>survey.getQuestionByName("m")).visibleRows[0];
+    row.showDetailPanel();
+    [dynamicPanel.panels[0], dynamicPanel.template, row.detailPanel].forEach(panel => {
+      panel.addNewPanel("added").addNewQuestion("text", "addedQ");
+      const question = panel.getElementByName("rq");
+      question.valueName = "rv";
+      question.name = "rq2";
+      const select = panel.getElementByName("q1");
+      select.choices.push({ value: "z" });
+      select.choices[0].panel.elements[0].name = "np2";
+    });
+    expect(getFound(survey)).toEqual([]);
+    ["rq", "rq2", "addedQ", "q1"].forEach(name => expect(survey.getQuestionByName(name), name).toBeNull());
+    ["rp", "added", "np2"].forEach(name => expect(survey.getPanelByName(name), name).toBeNull());
+    expect(survey.getQuestionByValueName("rv")).toBeNull();
+  });
+});

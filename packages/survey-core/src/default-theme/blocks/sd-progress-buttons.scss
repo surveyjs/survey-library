@@ -67,10 +67,10 @@
   margin: 0;
 }
 
-// Without titles the 96px floor only exists to separate labels. 56px still fits a numbered
-// marker (32px), a gap on each side (8px), and an 8px connector.
+// Without titles the 96px floor only exists to separate labels. 64px still fits a numbered
+// marker (32px), a gap on each side (8px), and a 16px connector.
 .sd-progress-buttons--no-titles .sd-progress-buttons__list {
-  --sd-progress-buttons-step-min-width: var(--sjs2-size-x700);
+  --sd-progress-buttons-step-min-width: var(--sjs2-size-x800);
 }
 
 .sd-progress-buttons__list li {

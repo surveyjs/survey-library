@@ -1557,6 +1557,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const created = panels.filter((panel: PanelModel): boolean => stored.indexOf(panel) < 0);
     if (stored.length > 0)this.runBuildForRecords(true, (): boolean => this.runPanelsCondition(stored, properties));
     if (created.length > 0)this.runPanelsCondition(created, properties);
+    // The survey's data pass clears nothing a visibility change hides (canUpdateValueOnVisibleChanged); a created record isn't loaded data.
+    if (created.length > 0 && this.survey?.isSettingData()) created.forEach((panel: PanelModel): void => panel.questions.forEach((q: Question): void => { if (!q.visible) q.clearValueIfInvisible(); }));
   }
   // A created record that holds nothing is the count's to store, as a default (storeRecordsToCount).
   protected isBuiltItemWritten(item: QuestionRecordItem): boolean {

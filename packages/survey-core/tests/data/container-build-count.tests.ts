@@ -1163,7 +1163,7 @@ const storedPins: IPins = {
 const clearHiddenPins: IPins = {
   "after an answer": {
     md: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 },
-    pd: { count: 2, ev: 2, data: [{ s: "sd" }, { s: "sd" }], bev: 0 }
+    pd: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 }
   },
   "built, nothing answered": {
     md: { count: 2, ev: 1, data: [{ s: "sd" }, { s: "sd" }], bev: 0 },
@@ -1944,6 +1944,47 @@ describe("records: survey data that does not name the question", () => {
       survey.data = JSON.parse(JSON.stringify(data));
       expect(changed, "#1 no onValueChanged during the load").toEqual([]);
       expect(plain(survey.data), "#2 the data as loaded").toEqual(data);
+    });
+  });
+});
+
+describe("records: an object created during the survey's data pass, under clearInvisibleValues onHidden", () => {
+  // h has a default and shows only when its object's a is "x": a created record leaves it out.
+  const answered = (kind: Kind, o: any): IKit => {
+    const kit = hiddenKit(kind, o);
+    build(kit);
+    inObject(kit, objects(kit)[0], "a").value = "x";
+    return kit;
+  };
+  const calls: { [name: string]: (survey: SurveyModel) => void } = {
+    "survey.data = null": survey => { survey.data = null; },
+    "survey.data = {}": survey => { survey.data = {}; },
+    "survey.data of another key": survey => { survey.data = { other: 1 }; },
+    "survey.mergeData of an undefined value": survey => { survey.mergeData({ q: undefined }); },
+    "survey.clear()": survey => { survey.clear(); }
+  };
+  kinds.forEach(kind => {
+    Object.keys(calls).forEach(name => {
+      test(name + " after an answer: the created records leave out the default their own condition hides [" + kind + "]", () => {
+        const kit = answered(kind, { count: 2 });
+        const values: Array<any> = [];
+        kit.survey.onValueChanged.add((_, options) => { if (options.name === "q") values.push(plain(options.value)); });
+        calls[name](kit.survey);
+        expect(dataOf(kit), "#1 the stored records").toStrictEqual([{ s: "sd" }, { s: "sd" }]);
+        expect(values, "#2 onValueChanged reports the stored records once").toStrictEqual([[{ s: "sd" }, { s: "sd" }]]);
+      });
+    });
+    test("survey.data = { q: [] } after an answer: the minimum's created record leaves out the hidden default [" + kind + "]", () => {
+      const kit = answered(kind, { count: 2, min: 1 });
+      kit.survey.data = { q: [] };
+      expect(dataOf(kit)).toStrictEqual([{ s: "sd" }]);
+    });
+    test("survey.data with a shorter value after a longer one: the minimum's created record leaves out the hidden default [" + kind + "]", () => {
+      const kit = hiddenKit(kind, { count: 1, min: 2 });
+      build(kit);
+      kit.survey.data = { q: [{ a: "x" }, { a: "x" }] };
+      kit.survey.data = { q: [{ a: "y" }] };
+      expect(dataOf(kit)).toStrictEqual([{ a: "y" }, { s: "sd" }]);
     });
   });
 });

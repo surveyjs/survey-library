@@ -310,6 +310,9 @@ export class CalendarViewModel extends Base {
     const container = new ActionContainer();
     container.containerCss = css.toolbarActions;
     container.setActionsAppearance({ mode: "tertiary", style: "neutral", size: "small" });
+    // A button disabled or hidden at a limit drops its focus to the page, and a popup that hides on
+    // focus out takes that for a click outside.
+    const keepFocus = (event: any) => event?.preventDefault();
     const button = (id: string, iconName: string, action: () => void): Action => {
       return new Action({
         id: id,
@@ -319,6 +322,7 @@ export class CalendarViewModel extends Base {
         showTitle: false,
         disableShrink: true,
         disableTabStop: true,
+        onMouseDown: keepFocus,
         action: action
       });
     };
@@ -331,6 +335,7 @@ export class CalendarViewModel extends Base {
         iconSize: "auto",
         showTitle: true,
         disableShrink: true,
+        onMouseDown: keepFocus,
         action: () => this.model.zoomOut()
       }),
       button("next", css.nextIconId, () => this.model.next())

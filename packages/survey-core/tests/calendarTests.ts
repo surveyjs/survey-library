@@ -369,6 +369,15 @@ describe("CalendarModel", () => {
     expect(calendar.model.zoom).toBe("day");
   });
 
+  test("Toolbar buttons do not take the focus on mouse down", () => {
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1) });
+    ["prev", "title", "next"].forEach(id => {
+      let prevented = 0;
+      calendar.topToolbar.getActionById(id).doMouseDown({ preventDefault: () => prevented++ });
+      expect(prevented, id).toBe(1);
+    });
+  });
+
   test("The footer toolbar accepts custom actions", () => {
     const calendar = createCalendar({ viewDate: d(2026, 11, 1) });
     const footer = calendar.footerToolbar;

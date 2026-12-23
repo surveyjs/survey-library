@@ -1,11 +1,11 @@
-import { frameworks, url, initSurvey, compareScreenshot, resetFocusToBody, resizeToMobile, baseTest as test, expect } from "../e2e/helper";
+import { frameworks, url, initSurvey, compareScreenshot, resizeToMobile, baseTest as test, expect } from "../e2e/helper";
 import type { Locator, Page } from "@playwright/test";
 import { calendarDay, dateTimeQuestion, fixCalendarToday, openCalendar, popupContainer, rangeQuestion, singleDateQuestion, timeButton, timeOption, timeQuestion, timeSectionOption, timeSectionSelectedClass } from "../e2e/datetimepickerHelper";
 
 const title = "datetimepicker Screenshot";
 
 async function shoot(page: Page, target: string | Locator, name: string): Promise<void> {
-  await resetFocusToBody(page);
+  await page.mouse.move(0, 0);
   await compareScreenshot(page, target, name, { animations: "disabled" });
 }
 

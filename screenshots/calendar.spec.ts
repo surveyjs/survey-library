@@ -1,4 +1,4 @@
-import { frameworks, url, initSurvey, compareScreenshot, resetFocusToBody, resizeToMobile, loadSurveyLocales, baseTest as test, expect } from "../e2e/helper";
+import { frameworks, url, initSurvey, compareScreenshot, resizeToMobile, loadSurveyLocales, baseTest as test, expect } from "../e2e/helper";
 import type { Locator, Page } from "@playwright/test";
 import {
   calendarDay, calendarRoot, calendarTitleButton, fixCalendarToday, openCalendar, popupContainer,
@@ -8,7 +8,7 @@ import {
 const title = "calendar Screenshot";
 
 async function shoot(page: Page, target: string | Locator, name: string): Promise<void> {
-  await resetFocusToBody(page);
+  await page.mouse.move(0, 0);
   await compareScreenshot(page, target, name, { animations: "disabled" });
 }
 

@@ -1670,6 +1670,15 @@ export class Base implements IObjectValueContext {
     if (!str || !str.format) return "";
     return str.format(...args);
   }
+  // Do not remove: public API for custom classes, although nothing in our own packages calls it.
+  // A custom question calls it in the constructor to define a localizable property, see
+  // docs/customize-question-types-add-custom-properties-to-a-form.md ("Define a Custom Localizable Property")
+  // and the "Implement a Descriptive Text Element" demo. It was removed as unused in #12294 (v3.2.6), and that code
+  // failed with "this.createLocString is not a function". Our own classes create strings on demand: getOrCreateLocStr.
+  protected createLocString(params: { name: string, owner?: ILocalizableOwner, supportsMarkdown?: boolean, translationKey?: string, hasTranslation?: boolean }): LocalizableString {
+    const defaultStr = params.translationKey || params.hasTranslation;
+    return this.createLocalizableString(params.name, params.owner, params.supportsMarkdown, defaultStr);
+  }
   protected createLocalizableString(
     name: string,
     owner?: ILocalizableOwner,

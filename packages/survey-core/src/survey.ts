@@ -1273,8 +1273,13 @@ export class SurveyModel extends SurveyElementCore
         this.doOnPageAdded(value);
       },
       (value: PageModel) => {
-        // The page leaves the pages now, even when doOnPageRemoved runs later. Its elements are found until then.
-        this.elementIndex.delete(value);
+        // The page leaves the pages now, even when doOnPageRemoved runs later. Its elements are found until then,
+        // unless a new JSON replaces the page: they must not be found instead of the new ones.
+        if (this.isLoadingFromJson) {
+          this.elementIndex.remove(value);
+        } else {
+          this.elementIndex.delete(value);
+        }
         this.questionTriggersChanged();
         if (!value.isReadyForClean) {
           value.isReadyForCleanChangedCallback = () => {

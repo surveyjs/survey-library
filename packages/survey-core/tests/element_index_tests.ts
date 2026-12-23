@@ -205,6 +205,41 @@ describe("Elements by name: pages and records", () => {
     expect(survey.getPageByName("page2").name).toBe("page2");
     expect(survey.getPanelByName("p2").name).toBe("p2");
   });
+  test("fromJSON while the page is rendered: the new elements are found, not the replaced ones", () => {
+    const getJSON = (text: string): any => ({ elements: [
+      { type: "dropdown", name: "q1", choices: [{ value: 1, text: text }] },
+      { type: "panel", name: "p", elements: [{ type: "text", name: text }] },
+      { type: "text", name: "q2", title: "{q1}" }
+    ] });
+    const survey = new SurveyModel(getJSON("old"));
+    survey.data = { q1: 1 };
+    const oldPage = survey.pages[0];
+    oldPage.enableOnElementRerenderedEvent();
+    const check = (label: string): void => {
+      const [question, panel, titled] = <Array<any>>survey.pages[0].elements;
+      expect(survey.getQuestionByName("q1") === question, label + ": question").toBe(true);
+      expect(survey.getQuestionsByValueName("q1"), label + ": value name").toHaveLength(1);
+      expect(survey.getPanelByName("p") === panel, label + ": panel").toBe(true);
+      expect(survey.getQuestionByName("old"), label + ": a question that is not in the new JSON").toBeNull();
+      expect(survey.getQuestionByName("new")?.name, label + ": a new question").toBe("new");
+      expect(titled.locTitle.textOrHtml, label + ": the title shows the new choice text").toBe("new");
+    };
+    survey.fromJSON(getJSON("new"));
+    expect(survey.pages[0] === oldPage, "the page is replaced").toBe(false);
+    check("the old page is rendered");
+    oldPage.disableOnElementRerenderedEvent();
+    check("the old page is not rendered");
+  });
+  test("fromJSON without pages keeps the elements, and they are found", () => {
+    const survey = new SurveyModel({ pages: [{ name: "page1", elements: [choiceQuestion, { type: "panel", name: "p" }] }] });
+    const [page, question, panel] = [survey.pages[0], survey.getQuestionByName("q1"), survey.getPanelByName("p")];
+    survey.fromJSON({ title: "title" });
+    expect(survey.pages[0] === page, "the page stays").toBe(true);
+    expect(survey.getPageByName("page1") === page, "page").toBe(true);
+    expect(survey.getQuestionByName("q1") === question, "question").toBe(true);
+    expect(survey.getPanelByName("p") === panel, "panel").toBe(true);
+    expect(getFound(survey), "the elements inside choices").toEqual(all);
+  });
   test("the designer: an element added to a template or renamed there is found until it is deleted", () => {
     const survey = new SurveyModel();
     survey.setDesignMode(true);

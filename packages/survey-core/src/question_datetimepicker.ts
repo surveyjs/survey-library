@@ -426,17 +426,20 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private getPopupFooterActions(): Array<IAction> {
     if (this.isTimeListDropdown) return [];
-    const actions: Array<IAction> = [this.getPopupShortcutAction(), {
+    const apply: IAction = {
       id: "sv-datetimepicker-apply",
       title: this.getLocalizationFormatString("modalApplyButtonText"),
-      appearance: { style: "brand", mode: "primary", size: this.isMobile ? "large" : "small" },
+      appearance: { style: "brand", mode: "primary", size: this.isMobile ? "medium" : "small" },
       action: () => this.applyPopupSelection()
-    }];
+    };
+    // The phone sheet stacks the buttons, and Apply, the main one, goes on top.
+    // On a desktop, Today / Now stays on the start edge and Apply on the end edge.
+    const actions: Array<IAction> = this.isMobile ? [apply, this.getPopupShortcutAction()] : [this.getPopupShortcutAction(), apply];
     if (this.isMobile && this.range && !this.isTime && !this.isDateTime) {
       actions.push({
         id: "sv-datetimepicker-reset",
         title: this.getLocalizationFormatString("clearCaption"),
-        appearance: { style: "brand", mode: "secondary", size: "large" },
+        appearance: { style: "brand", mode: "secondary", size: "medium" },
         action: () => this.resetMobileSelection()
       });
     }
@@ -449,7 +452,7 @@ export class QuestionDateTimePickerModel extends Question {
       id: isNow ? "sv-datetimepicker-now" : "sv-datetimepicker-today",
       title: this.getLocalizationFormatString(isNow ? "nowButtonText" : "todayButtonText"),
       css: "sv-datetimepicker-footer-shortcut",
-      appearance: { style: "brand", mode: "secondary", size: this.isMobile ? "large" : "small" },
+      appearance: { style: "brand", mode: "secondary", size: this.isMobile ? "medium" : "small" },
       action: () => isNow ? this.selectNow() : this.selectToday()
     };
   }

@@ -10,6 +10,7 @@ export type {
   IInterviewAction,
   IInterviewError,
   IInterviewChanges,
+  IInterviewDescription,
   IInterviewResult,
   IInterviewCompleteResult,
 } from "../src/interview/interview-types";

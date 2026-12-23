@@ -35,51 +35,29 @@ const petRevealJson = {
   ],
 };
 
-function lines(...text: Array<string>): string {
-  return text.join("\n") + "\n";
-}
+const petStart = {
+  title: "Pet survey",
+  progress: { answered: 0, remainingRequired: 1 },
+  answered: {},
+  current: {
+    name: "hasPet", type: "radiogroup", title: "Do you have a pet?", required: true, valueType: "string",
+    choices: [{ value: "Yes" }, { value: "No" }],
+  },
+};
 
-const petStartText = lines(
-  "# Pet survey",
-  "",
-  "```yaml",
-  "progress:",
-  "  answered: 0",
-  "  remainingRequired: 1",
-  "current:",
-  "  name: hasPet",
-  "  type: radiogroup",
-  "  title: Do you have a pet?",
-  "  required: true",
-  "  choices:",
-  "    - value: \"Yes\"",
-  "    - value: \"No\"",
-  "```"
-);
-
-const petAfterYesText = lines(
-  "# Pet survey",
-  "",
-  "```yaml",
-  "progress:",
-  "  answered: 1",
-  "  remainingRequired: 1",
-  "answered:",
-  "  hasPet: \"Yes\"",
-  "changes:",
-  "  becameVisible: [petType, petAge]",
-  "  becameRequired: [petType]",
-  "current:",
-  "  name: petType",
-  "  type: dropdown",
-  "  title: What kind?",
-  "  required: true",
-  "  choices:",
-  "    - value: Dog",
-  "    - value: Cat",
-  "    - value: Other",
-  "```"
-);
+const petAfterYes = {
+  title: "Pet survey",
+  progress: { answered: 1, remainingRequired: 1 },
+  answered: { hasPet: "Yes" },
+  becameVisible: ["petType", "petAge"],
+  becameHidden: <Array<string>>[],
+  becameRequired: ["petType"],
+  errors: <Array<any>>[],
+  current: {
+    name: "petType", type: "dropdown", title: "What kind?", required: true, valueType: "string",
+    choices: [{ value: "Dog" }, { value: "Cat" }, { value: "Other" }],
+  },
+};
 
 // The interview selects its own next input and then tells the model, so the two may never disagree:
 // a UI rendering the same model shows the input the interview is asking for.
@@ -126,17 +104,12 @@ afterEach(() => {
 describe("interview single-input mode (issue #11818)", () => {
   test("The issue's transcript, end to end", async () => {
     const iv = await createInterview(petJson);
-    expect(iv.describe()).toBe(petStartText);
+    expect(iv.describe()).toEqual(petStart);
     expect(iv.current().name).toBe("hasPet");
     expectModelAgrees(iv);
 
     const yes = await iv.answer("Yes");
-    expect(yes.errors).toEqual([]);
-    expect(yes.becameVisible).toEqual(["petType", "petAge"]);
-    expect(yes.becameHidden).toEqual([]);
-    expect(yes.becameRequired).toEqual(["petType"]);
-    expect(yes.current.name).toBe("petType");
-    expect(yes.describe).toBe(petAfterYesText);
+    expect(yes).toEqual(petAfterYes);
     expectModelAgrees(iv);
 
     const dog = await iv.answer("petType", "Dog");
@@ -148,19 +121,17 @@ describe("interview single-input mode (issue #11818)", () => {
     expect(tooOld.errors).toEqual([{ name: "petAge", message: MAX_AGE_ERROR }]);
     expect(tooOld.current.name).toBe("petAge");
     expect(tooOld.current.error).toBe(MAX_AGE_ERROR);
-    expect(tooOld.describe).toContain("  error: " + MAX_AGE_ERROR);
     // The value stays on the input, as it stays in the box of a rendered UI with the error under it,
     // and the answered map reports what the inputs hold. Keeping an out-of-range number off
     // survey.data until it is inside the bounds is the model's business, not the interview's.
     expect(iv.survey.getQuestionByName("petAge").value).toBe(55);
-    expect(tooOld.describe).toContain("petAge: 55");
+    expect(tooOld.answered.petAge).toBe(55);
     expectModelAgrees(iv);
 
     const four = await iv.answer(4);
     expect(four.errors).toEqual([]);
     expect(four.current).toBe(null);
     expect(iv.current()).toBe(null);
-    expect(four.describe).toContain("current: null");
 
     const done = await iv.complete();
     expect(done.completed).toBe(true);
@@ -180,8 +151,8 @@ describe("interview single-input mode (issue #11818)", () => {
     await iv.answer("b");
     await iv.answer("c");
     expect(walkRoots(json, iv.survey.data)).toEqual(["q1", "q2", "q3"]);
-    // Every answer is still in the map, in item order, after the walk.
-    expect(iv.describe()).toContain(lines("answered:", "  q1: a", "  q2: b", "  q3: c").trim());
+    // Every answer is still in the map after the walk.
+    expect(iv.describe().answered).toEqual({ q1: "a", q2: "b", q3: "c" });
   });
 
   test("The inventory is not the mode's navigation list", async () => {
@@ -195,7 +166,7 @@ describe("interview single-input mode (issue #11818)", () => {
     // The mode has nothing left to walk into inside a plain question - and the interview's record of
     // what exists does not shrink with it.
     expect(second.singleInputBehavior.getSingleInputQuestions()).toEqual([]);
-    expect(iv.describe()).toContain(lines("answered:", "  q1: one", "  q2: two").trim());
+    expect(iv.describe().answered).toEqual({ q1: "one", q2: "two" });
     expect(iv.survey.data).toEqual({ q1: "one", q2: "two" });
   });
 
@@ -207,8 +178,8 @@ describe("interview single-input mode (issue #11818)", () => {
     const no = await iv.answer("hasPet", "No");
     expect(no.becameHidden).toEqual(["petType", "petAge"]);
     expect(no.becameVisible).toEqual([]);
-    expect(no.describe, "what is not asked is not reported").toContain(lines("answered:", "  hasPet: \"No\"").trim());
-    expect(no.describe).toContain("current: null");
+    expect(no.answered, "what is not asked is not reported").toEqual({ hasPet: "No" });
+    expect(no.current).toBe(null);
     expect(iv.survey.data).toEqual({ hasPet: "No" });
     expect(iv.current()).toBe(null);
   });
@@ -347,11 +318,11 @@ describe("interview single-input mode (issue #11818)", () => {
     const skipped = await iv.skip();
     expect(skipped.errors).toEqual([]);
     expect(skipped.current).toBe(null);
-    expect(skipped.describe).not.toContain("q2");
+    expect(skipped.answered).toEqual({ q1: "first" });
 
     const answered = await iv.answer("q2", "later");
     expect(answered.errors).toEqual([]);
-    expect(answered.describe).toContain("q2: later");
+    expect(answered.answered).toEqual({ q1: "first", q2: "later" });
   });
 
   test("skip() keeps the value the input already holds", async () => {
@@ -465,7 +436,7 @@ describe("interview single-input mode (issue #11818)", () => {
     expect(res.errors).toEqual([]);
     expect(iv.survey.data).toEqual({ pet: "other", "pet-Comment": "Ferret" });
     // The map reports the object form back, the same shape answer() takes.
-    expect(iv.describe()).toContain(lines("answered:", "  pet:", "    value: other", "    comment: Ferret").trim());
+    expect(iv.describe().answered).toEqual({ pet: { value: "other", comment: "Ferret" } });
   });
 
   test("Choices that cannot be enumerated are not checked against", async () => {
@@ -580,7 +551,7 @@ describe("interview single-input mode (issue #11818)", () => {
         ] },
       ],
     });
-    expect(iv.describe()).not.toContain("from");
+    expect(JSON.stringify(iv.describe())).not.toContain("from");
     const res = await iv.answer("yes");
     expect(res.becameVisible).toEqual(["from", "to"]);
     expect(res.becameRequired).toEqual(["to"]);
@@ -597,15 +568,15 @@ describe("interview single-input mode (issue #11818)", () => {
     });
     expect(iv.survey.state).toBe("running");
     expect(iv.current().name).toBe("q1");
-    expect(iv.describe()).not.toContain("welcomeName");
+    expect(JSON.stringify(iv.describe())).not.toContain("welcomeName");
     expect((await iv.answer("welcomeName", "x")).errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
   });
 
   test("checkErrorsMode: onValueChanged changes nothing the interview reports", async () => {
     const iv = await createInterview({ ...petJson, checkErrorsMode: "onValueChanged" });
-    expect(iv.describe()).toBe(petStartText);
+    expect(iv.describe()).toEqual(petStart);
     const yes = await iv.answer("Yes");
-    expect(yes.describe).toBe(petAfterYesText);
+    expect(yes).toEqual(petAfterYes);
     await iv.answer("petType", "Dog");
     const tooOld = await iv.answer(55);
     expect(tooOld.errors).toEqual([{ name: "petAge", message: MAX_AGE_ERROR }]);
@@ -642,7 +613,7 @@ describe("interview single-input mode (issue #11818)", () => {
     const german = (<any>surveyLocalization.locales["de"]).maxError.replace("{0}", "40");
     expect(german).not.toBe(MAX_AGE_ERROR);
     expect(res.errors).toEqual([{ name: "petAge", message: german }]);
-    expect(res.describe).toContain(german);
+    expect(res.current.error).toBe(german);
     survey.locale = "";
   });
 
@@ -690,14 +661,16 @@ describe("interview single-input mode (issue #11818)", () => {
         { type: "text", name: "q3", isRequired: true },
       ],
     });
-    expect(iv.describe()).toContain(lines("progress:", "  answered: 0", "  remainingRequired: 2").trim());
+    expect(iv.describe().progress).toEqual({ answered: 0, remainingRequired: 2 });
     await iv.answer("a");
-    expect(iv.describe()).toContain(lines("progress:", "  answered: 1", "  remainingRequired: 1").trim());
+    expect(iv.describe().progress).toEqual({ answered: 1, remainingRequired: 1 });
     // Answered out of order: the map still reads in item order, not in the order the answers arrived.
     await iv.answer("q3", "c");
     await iv.answer("q2", "b");
-    expect(iv.describe()).toContain(lines("answered:", "  q1: a", "  q2: b", "  q3: c").trim());
-    expect(iv.describe()).toContain(lines("progress:", "  answered: 3", "  remainingRequired: 0").trim());
+    const description = iv.describe();
+    expect(description.answered).toEqual({ q1: "a", q2: "b", q3: "c" });
+    expect(Object.keys(description.answered)).toEqual(["q1", "q2", "q3"]);
+    expect(description.progress).toEqual({ answered: 3, remainingRequired: 0 });
   });
 
   test("An invalid answer is not counted as progress and keeps the input current", async () => {
@@ -705,9 +678,9 @@ describe("interview single-input mode (issue #11818)", () => {
     await iv.answer("Yes");
     await iv.answer("petType", "Dog");
     await iv.answer(55);
-    expect(iv.describe()).toContain(lines("progress:", "  answered: 2", "  remainingRequired: 0").trim());
+    expect(iv.describe().progress).toEqual({ answered: 2, remainingRequired: 0 });
     expect(iv.current().name).toBe("petAge");
-    expect(iv.describe()).toContain("petAge: 55");
+    expect(iv.describe().answered.petAge).toBe(55);
   });
 });
 

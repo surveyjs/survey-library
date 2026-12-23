@@ -1,13 +1,12 @@
 // @vitest-environment node
-// The records the documents are rendered from are plain data, and this file is what says so. A host
-// that wants a JSON representation next to the YAML one gets it for free -
-// JSON.stringify(interview.current()) - and that only holds while nothing on the way to a record is
-// a live model object, a function or a cycle. Both halves are pinned here: the round trip, which is
-// what a host does, and a walk that names any leaf JSON cannot carry as itself.
+// What the interview hands out is plain data, and this file is what says so. A host sends it to a
+// chat widget or an agent as JSON - JSON.stringify(interview.describe()) - and that only holds while
+// nothing on the way to it is a live model object, a function or a cycle. Both halves are pinned
+// here: the round trip, which is what a host does, and a walk that names any leaf JSON cannot carry
+// as itself.
 import { createInterview } from "survey-core/interview";
 import type { IInterviewItem } from "survey-core/interview";
 import { SurveyModel } from "survey-core";
-import { load } from "js-yaml";
 
 import { describe, expect, test } from "vitest";
 
@@ -36,27 +35,6 @@ function findAlien(value: any, path?: string, ancestors?: Array<any>): Array<str
   if (owner !== "Object") return [at + ": " + (owner || "no prototype")];
   let res: Array<string> = [];
   Object.keys(value).forEach(key => { res = res.concat(findAlien(value[key], at + "." + key, next)); });
-  return res;
-}
-
-// The document a call rendered, read back with a real parser. The heading is Markdown and the block
-// is the document; the interview never writes anything else.
-function yamlBody(document: string): any {
-  const open = "```yaml\n";
-  const start = document.indexOf(open) + open.length;
-  return load(document.substring(start, document.lastIndexOf("```")));
-}
-
-// The one key of a record the renderer leaves out: it is API, not text (README, "Document format").
-// Everything else has to match, at every level a container nests.
-function stripValueType(record: any): any {
-  if (Array.isArray(record)) return record.map(stripValueType);
-  if (!record || typeof record !== "object") return record;
-  const res: any = {};
-  Object.keys(record).forEach(key => {
-    if (key === "valueType") return;
-    res[key] = stripValueType(record[key]);
-  });
   return res;
 }
 
@@ -133,11 +111,41 @@ describe("interview records as JSON (issue #11818)", () => {
     expect(done.completed).toBe(true);
   });
 
-  test("The JSON of an item and the YAML of the same document carry the same record", async () => {
+  test("describe() is JSON already, and a result carries the same description", async () => {
     const iv = await createInterview(richJson);
-    await iv.answer("petType", "Dog");
-    // The "current" section of the block is the item, minus the one internal key.
-    expect(yamlBody(iv.describe()).current).toEqual(stripValueType(roundTrip(iv.current())));
+    const result = await iv.answer("petType", { value: "other", comment: "Ferret" });
+    const description = iv.describe();
+    expectIsJson(description);
+    expect(description).toEqual({
+      title: "Everything",
+      progress: { answered: 1, remainingRequired: 0 },
+      answered: { petType: { value: "other", comment: "Ferret" } },
+      current: iv.current(),
+    });
+    expect(result).toEqual({
+      ...description, errors: [], becameVisible: [], becameHidden: [], becameRequired: [],
+    });
+  });
+
+  test("The answered values are copies: a host that edits them does not edit the model", async () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "checkbox", name: "pets", choices: ["Dog", "Cat"] },
+        { type: "paneldynamic", name: "meds", templateElements: [{ type: "text", name: "dose" }] },
+      ],
+    });
+    survey.data = { pets: ["Dog"], meds: [{ dose: "10mg" }] };
+    const iv = await createInterview(survey);
+    const done = await iv.answer("meds", { action: "done" });
+    [iv.describe().answered, done.answered].forEach(answered => {
+      expect(answered.meds).toEqual([{ dose: "10mg" }]);
+      answered.pets.push("Cat");
+      answered.meds[0].dose = "changed";
+      answered.meds.push({ dose: "added" });
+    });
+    expect(survey.getQuestionByName("pets").value).toEqual(["Dog"]);
+    expect(survey.getQuestionByName("meds").value).toEqual([{ dose: "10mg" }]);
+    expect(survey.data).toEqual({ pets: ["Dog"], meds: [{ dose: "10mg" }] });
   });
 
   test("Completion hands back the model's own data, which is the host's and not a record", async () => {

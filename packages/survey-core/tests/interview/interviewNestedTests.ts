@@ -29,14 +29,6 @@ function medicationsJson(extra?: any): any {
   };
 }
 
-function lines(...text: Array<string>): string {
-  return text.join("\n") + "\n";
-}
-
-function block(...text: Array<string>): string {
-  return lines(...text).trim();
-}
-
 // add, then the two questions of the new entry.
 async function addEntry(iv: IInterview, name: string, dose: string): Promise<void> {
   await iv.answer({ action: "add" });
@@ -65,24 +57,19 @@ describe("interview nested inputs (issue #11818)", () => {
     const iv = await createInterview(medicationsJson());
     // An empty container is asked for through its summary step, exactly as the mode shows it: the
     // question's own "no entries" line and its own add caption, nothing the interview wrote.
-    expect(iv.describe()).toBe(lines(
-      "# Health check",
-      "",
-      "```yaml",
-      "progress:",
-      "  answered: 0",
-      "  remainingRequired: 0",
-      "current:",
-      "  name: medications",
-      "  type: paneldynamic",
-      "  title: Medications",
-      "  required: false",
-      "  summary:",
-      "    noEntriesText: \"No entries yet.\\nClick the button below to add a new entry.\"",
-      "    canAdd: true",
-      "    addText: Add new",
-      "```"
-    ));
+    expect(iv.describe()).toEqual({
+      title: "Health check",
+      progress: { answered: 0, remainingRequired: 0 },
+      answered: {},
+      current: {
+        name: "medications", type: "paneldynamic", title: "Medications", required: false, valueType: "array",
+        summary: {
+          noEntriesText: "No entries yet.\nClick the button below to add a new entry.",
+          canAdd: true,
+          addText: "Add new",
+        },
+      },
+    });
 
     let result = await iv.answer({ action: "add" });
     expect(result.errors).toEqual([]);
@@ -114,12 +101,15 @@ describe("interview nested inputs (issue #11818)", () => {
     result = await iv.answer({ action: "done" });
     expect(result.errors).toEqual([]);
     expect(result.current).toBe(null);
-    const document = iv.describe();
     // The container's whole value under its own address, once the step counts as answered; the
     // nested inputs stay listed under theirs.
-    expect(document).toContain("  medications:");
-    expect(document).toContain("    - name: Aspirin");
-    expect(document).toContain("  \"medications[0].name\": Aspirin");
+    expect(iv.describe().answered).toEqual({
+      "medications[0].name": "Aspirin",
+      "medications[0].dose": "10mg",
+      "medications[1].name": "Ibuprofen",
+      "medications[1].dose": "20mg",
+      medications: [{ name: "Aspirin", dose: "10mg" }, { name: "Ibuprofen", dose: "20mg" }],
+    });
     const completed = await iv.complete();
     expect(completed.completed).toBe(true);
     expect(completed.data).toEqual({
@@ -151,7 +141,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(result.becameVisible).toEqual([]);
     expect(result.current.summary.entries).toEqual([{ index: 0, title: "Ibuprofen", canRemove: true }]);
     expect(iv.survey.data).toEqual({ medications: [{ name: "Ibuprofen", dose: "20mg" }] });
-    expect(result.describe).toContain("  \"medications[0].name\": Ibuprofen");
+    expect(result.answered["medications[0].name"]).toBe("Ibuprofen");
   });
 
   // The skipped set was keyed by address, and the removal moves the next entry to the skipped one's
@@ -650,7 +640,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(result.current).toBe(null);
   });
 
-  test("The describer's items is what the document keeps when nesting is off", async () => {
+  test("The describer's items is what the item keeps when nesting is off", async () => {
     const survey = new SurveyModel({
       elements: [
         { type: "multipletext", name: "contact", title: "Contact",
@@ -661,10 +651,7 @@ describe("interview nested inputs (issue #11818)", () => {
     // described with the describer's own "items".
     survey.onCheckSingleInputPerPageMode.add((sender, options) => { options.enabled = false; });
     const iv = await createInterview(survey);
-    expect(iv.describe()).toContain(block(
-      "  items:",
-      "    - name: email"
-    ));
+    expect(iv.describe().current.items.map(item => item.name)).toEqual(["email"]);
   });
 
   test("onGetLoopQuestions: a nested question the host drops is not an item", async () => {
@@ -741,51 +728,32 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(completed.errors.map(error => error.name)).toEqual(["orders[1].items[0].sku"]);
   });
 
-  test("The document of a nested input: quoted address, entry, and the summary shape", async () => {
+  test("The description of a nested input: address, entry, and the summary shape", async () => {
     const iv = await createInterview(medicationsJson({ panelCount: 1 }));
     await iv.answer("Aspirin");
-    expect(iv.describe()).toBe(lines(
-      "# Health check",
-      "",
-      "```yaml",
-      "progress:",
-      "  answered: 1",
-      "  remainingRequired: 0",
-      "answered:",
-      "  \"medications[0].name\": Aspirin",
-      "current:",
-      "  name: medications[0].dose",
-      "  type: text",
-      "  title: Dose",
-      "  required: false",
-      "  entry: Aspirin",
-      "```"
-    ));
+    expect(iv.describe()).toEqual({
+      title: "Health check",
+      progress: { answered: 1, remainingRequired: 0 },
+      answered: { "medications[0].name": "Aspirin" },
+      current: {
+        name: "medications[0].dose", type: "text", title: "Dose", required: false, valueType: "string",
+        entry: "Aspirin",
+      },
+    });
     await iv.answer("10mg");
-    expect(iv.describe()).toBe(lines(
-      "# Health check",
-      "",
-      "```yaml",
-      "progress:",
-      "  answered: 2",
-      "  remainingRequired: 0",
-      "answered:",
-      "  \"medications[0].name\": Aspirin",
-      "  \"medications[0].dose\": 10mg",
-      "current:",
-      "  name: medications",
-      "  type: paneldynamic",
-      "  title: Medications",
-      "  required: false",
-      "  summary:",
-      "    entries:",
-      "      - index: 0",
-      "        title: Aspirin",
-      "        canRemove: true",
-      "    canAdd: true",
-      "    addText: Add new",
-      "```"
-    ));
+    expect(iv.describe()).toEqual({
+      title: "Health check",
+      progress: { answered: 2, remainingRequired: 0 },
+      answered: { "medications[0].name": "Aspirin", "medications[0].dose": "10mg" },
+      current: {
+        name: "medications", type: "paneldynamic", title: "Medications", required: false, valueType: "array",
+        summary: {
+          entries: [{ index: 0, title: "Aspirin", canRemove: true }],
+          canAdd: true,
+          addText: "Add new",
+        },
+      },
+    });
   });
 
   test("A dynamic container backed by a dataSource is never current, and its addresses are notAskable", async () => {
@@ -1006,14 +974,14 @@ describe("interview detail panels and the depth ceiling (issue #11818)", () => {
     expect(getAddress(deepLeaf)).toBeUndefined();
     const bad = await iv.answer(pathTo(21) + ".leaf", "x");
     expect(bad.errors[0].code).toBe(InterviewErrorCodes.badAddress);
-    expect(iv.describe()).not.toContain("p21");
+    expect(JSON.stringify(iv.describe())).not.toContain("p21");
     // A value below the ceiling, written past the interview, is in no progress, no answered map and
     // no change report: those are taken over the inputs above the ceiling only.
     deepLeaf.value = "below";
-    const document = iv.describe();
-    expect(document).toContain(lines("progress:", "  answered: 1"));
-    expect(document).not.toContain("below");
-    expect(document).not.toContain("p21");
+    const description = iv.describe();
+    expect(description.progress.answered).toBe(1);
+    expect(JSON.stringify(description)).not.toContain("below");
+    expect(JSON.stringify(description)).not.toContain("p21");
     const changed = await iv.answer(leaf20, "deeper");
     expect(changed.becameVisible).toEqual([]);
 

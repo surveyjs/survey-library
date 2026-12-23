@@ -1,5 +1,4 @@
 import { createInterview } from "survey-core/interview";
-import type { IInterviewResult } from "survey-core/interview";
 
 import { describe, expect, test } from "vitest";
 
@@ -15,21 +14,17 @@ const json = {
   ],
 };
 
-function summarize(res: IInterviewResult): any {
-  return { errors: res.errors, current: !!res.current ? res.current.name : null, describe: res.describe };
-}
-
 describe("concurrent calls on one interview (issue #11818)", () => {
   test("Two answer calls without an await between them answer as two sequential calls", async () => {
     const sequential = await createInterview(json);
-    const first = summarize(await sequential.answer("a"));
-    const second = summarize(await sequential.answer("b"));
+    const first = await sequential.answer("a");
+    const second = await sequential.answer("b");
 
     const iv = await createInterview(json);
     const results = await Promise.all([iv.answer("a"), iv.answer("b")]);
     expect(iv.survey.data).toEqual({ q1: "a", q2: "b" });
-    expect(summarize(results[0])).toEqual(first);
-    expect(summarize(results[1])).toEqual(second);
+    expect(results[0]).toEqual(first);
+    expect(results[1]).toEqual(second);
   });
 
   test("A call that rejects does not block the next one", async () => {

@@ -55,10 +55,19 @@ export interface IInterviewChanges {
   becameRequired: Array<string>;
 }
 
-export interface IInterviewResult extends IInterviewChanges {
-  errors: Array<IInterviewError>;
+// Where the interview stands: plain data, so a host sends it on with JSON.stringify.
+export interface IInterviewDescription {
+  // the survey's processedTitle, "" when it has none
+  title: string;
+  progress: { answered: number, remainingRequired: number };
+  // address -> value, in item order; {} when nothing is answered
+  answered: { [address: string]: any };
+  // null = nothing left to ask
   current: IInterviewItem | null;
-  describe: string;
+}
+
+export interface IInterviewResult extends IInterviewDescription, IInterviewChanges {
+  errors: Array<IInterviewError>;
 }
 
 export interface IInterviewCompleteResult {
@@ -68,21 +77,10 @@ export interface IInterviewCompleteResult {
   completedHtml: string;
 }
 
-// The plain object describe() and every result's describe render (render.ts). Internal: the entry
-// point does not export it.
-export interface IInterviewDocument {
-  title: string;
-  progress: { answered: number, remainingRequired: number };
-  answered?: { [address: string]: any };
-  changes?: Partial<IInterviewChanges>;
-  errors?: Array<IInterviewError>;
-  current?: IInterviewItem | null;
-}
-
 export interface IInterview {
   readonly survey: SurveyModel;
   current(): IInterviewItem | null;
-  describe(): string;
+  describe(): IInterviewDescription;
   answer(value: any): Promise<IInterviewResult>;
   answer(name: string, value: any): Promise<IInterviewResult>;
   skip(): Promise<IInterviewResult>;

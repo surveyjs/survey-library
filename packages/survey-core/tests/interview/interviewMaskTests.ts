@@ -181,10 +181,10 @@ describe("interview input masks and the regional format (issue #11818)", () => {
   test("A change of the regional format changes the next description and what is accepted", async () => {
     const survey = new SurveyModel(enJson);
     const iv = await createInterview(survey);
-    expect(iv.describe()).toContain("mm/dd/yyyy");
+    expect(JSON.stringify(iv.describe())).toContain("mm/dd/yyyy");
     expect((await iv.answer("cs", "$1,234.5")).errors).toEqual([]);
     survey.regionalFormat.locale = "de-DE";
-    expect(iv.describe()).toContain("dd.mm.yyyy");
+    expect(JSON.stringify(iv.describe())).toContain("dd.mm.yyyy");
     expect((await iv.answer("cs", "$1,234.5")).errors.map(error => error.code)).toEqual([InterviewErrorCodes.badFormat]);
     expect((await iv.answer("cs", EUR_SHOWN)).errors).toEqual([]);
     expect(iv.survey.data.cs).toBe(EUR_SHOWN);

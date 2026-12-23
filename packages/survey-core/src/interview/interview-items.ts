@@ -269,7 +269,7 @@ function addInput(question: Question, root: Question, res: Array<IInterviewInput
 function createItem(question: Question, address: string, root: Question): IInterviewItem {
   const description = describeQuestion(question);
   if (!description) return undefined;
-  // The describer's key order is the order the document renders, so the record is copied and only
+  // The describer's key order is the order a reader of the JSON sees, so the record is copied and only
   // "name" is replaced in place; anything added lands after the described keys.
   const res: IInterviewItem = { ...description };
   res.name = address;
@@ -382,9 +382,10 @@ export function makeInputCurrent(survey: SurveyModel, input: IInterviewInput): v
 }
 
 // What answer() reports back for an answered item. An item that accepts a comment - "other", a
-// comment area - reports the object form, the same shape answer() takes.
+// comment area - reports the object form, the same shape answer() takes. The value is a copy: it goes
+// to the host, and question.value is the model's own array or object.
 export function getAnsweredValue(input: IInterviewInput): any {
-  const value = input.question.value;
+  const value = input.question.createValueCopy();
   if (!input.item.comment) return value;
   const comment = input.question.comment;
   return !!comment ? { value: value, comment: comment } : value;

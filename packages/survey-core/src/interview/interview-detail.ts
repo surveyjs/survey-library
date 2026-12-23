@@ -4,8 +4,8 @@ import { getEntryObjects, isDynamicPanel } from "./interview-dynamic";
 import { getRootQuestions } from "./interview-items";
 
 // The one place a row's detail panel is brought into being. A matrix row creates its detail panel
-// lazily, so until something asks for it the row's questions are the cells alone: the first document
-// of a matrix with a detail panel would list the cells only. The interview creates the missing panels.
+// lazily, so until something asks for it the row's questions are the cells alone: the first
+// description of a matrix with a detail panel would list the cells only. The interview creates the missing panels.
 //
 // Only inside a call that writes, before it settles, never in a read: creating a panel fires the
 // host's onCreateDetailPanelCallback, runs surveyLoadCallback, applies a defaultValue and may send a

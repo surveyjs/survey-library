@@ -7,20 +7,8 @@ import { SurveyModel, surveyLocalization } from "survey-core";
 import type { Question } from "survey-core";
 import { getInterviewInputs } from "../../src/interview/interview-items";
 import { getAddress } from "../../src/interview/interview-address";
-import { load } from "js-yaml";
 
 import { describe, expect, test } from "vitest";
-
-// The answered map of a describe(), read back with a real parser from its fenced YAML block.
-function answeredOf(text: string): any {
-  const open = "```yaml\n";
-  const start = text.indexOf(open) + open.length;
-  return (load(text.substring(start, text.lastIndexOf("```"))) as any).answered;
-}
-
-function lines(...text: Array<string>): string {
-  return text.join("\n") + "\n";
-}
 
 const PET_NAME = { type: "text", name: "petName", title: "Pet name", isRequired: true };
 const PET_AGE = { type: "text", name: "petAge", title: "Pet age", inputType: "number" };
@@ -81,7 +69,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
   test("The questions of a selected choice are asked right after their owner", async () => {
     const iv = await createInterview(petJson());
     expect(iv.current().name).toBe("hasPet");
-    expect(iv.describe()).not.toContain("petName");
+    expect(JSON.stringify(iv.describe())).not.toContain("petName");
     const yes = await iv.answer("Yes");
     expect(yes.errors).toEqual([]);
     expect(yes.becameVisible).toEqual(["petName", "petAge"]);
@@ -112,27 +100,16 @@ describe("interview nested elements in choice items (issue #11818)", () => {
   test("The README transcript", async () => {
     const iv = await createInterview(readmeJson);
     const res = await iv.answer("Yes");
-    expect(res.becameVisible).toEqual(["petName"]);
-    expect(res.becameRequired).toEqual(["petName"]);
-    expect(res.describe).toBe(lines(
-      "# Pets",
-      "",
-      "```yaml",
-      "progress:",
-      "  answered: 1",
-      "  remainingRequired: 1",
-      "answered:",
-      "  hasPet: \"Yes\"",
-      "changes:",
-      "  becameVisible: [petName]",
-      "  becameRequired: [petName]",
-      "current:",
-      "  name: petName",
-      "  type: text",
-      "  title: Pet name",
-      "  required: true",
-      "```"
-    ));
+    expect(res).toEqual({
+      title: "Pets",
+      progress: { answered: 1, remainingRequired: 1 },
+      answered: { hasPet: "Yes" },
+      becameVisible: ["petName"],
+      becameHidden: [],
+      becameRequired: ["petName"],
+      errors: [],
+      current: { name: "petName", type: "text", title: "Pet name", required: true, valueType: "string" },
+    });
     expect((await iv.answer("Rex")).current.name).toBe("note");
     expect((await iv.skip()).current).toBe(null);
     const done = await iv.complete();
@@ -147,25 +124,15 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(no.current.name).toBe("contacts");
   });
 
-  test("describe() after the choice was selected, byte for byte", async () => {
+  test("describe() after the choice was selected", async () => {
     const iv = await createInterview(petJson());
     await iv.answer("Yes");
-    expect(iv.describe()).toBe(lines(
-      "# Pets",
-      "",
-      "```yaml",
-      "progress:",
-      "  answered: 1",
-      "  remainingRequired: 1",
-      "answered:",
-      "  hasPet: \"Yes\"",
-      "current:",
-      "  name: petName",
-      "  type: text",
-      "  title: Pet name",
-      "  required: true",
-      "```"
-    ));
+    expect(iv.describe()).toEqual({
+      title: "Pets",
+      progress: { answered: 1, remainingRequired: 1 },
+      answered: { hasPet: "Yes" },
+      current: { name: "petName", type: "text", title: "Pet name", required: true, valueType: "string" },
+    });
   });
 
   test("The model's current is the owner while one of its choice questions is asked", async () => {
@@ -223,10 +190,9 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(no.becameHidden).toEqual(["petName", "petAge"]);
     // Named by the change report and nowhere else: the input is gone, so the answered map, which is a
     // map over the inputs there are, has no key for it.
-    expect(no.describe).toContain("  becameHidden: [petName, petAge]");
-    expect(no.describe.split("petName").length).toBe(2);
-    expect(iv.describe()).not.toContain("petName");
-    expect(answeredOf(iv.describe())).toEqual({ hasPet: "No" });
+    expect(JSON.stringify(no).split("petName").length).toBe(2);
+    expect(JSON.stringify(iv.describe())).not.toContain("petName");
+    expect(iv.describe().answered).toEqual({ hasPet: "No" });
     expect(iv.survey.data.petName, "the interview does not clear what the model keeps").toBe("Rex");
     const done = await iv.complete();
     expect(done.completed).toBe(true);
@@ -264,7 +230,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(iv.current().name).toBe("first");
     expect(iv.survey.getQuestionByName("hasPet").wasRendered).toBe(false);
     expect(iv.survey.data.petName).toBe("Rex");
-    expect(iv.describe()).not.toContain("petName");
+    expect(JSON.stringify(iv.describe())).not.toContain("petName");
     const done = await iv.complete();
     expect(done.completed).toBe(true);
     expect(done.data).toEqual({ hasPet: "No" });
@@ -377,7 +343,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
       expect(summary.name).toBe("orders");
       expect(summary.summary.entries.length).toBe(1);
       expect(iv.survey.currentSingleQuestion.name).toBe("hasPet");
-      expect(iv.describe()).toContain("  summary:\n    entries:\n      - index: 0");
+      expect(iv.describe().current).toEqual(summary);
       await iv.answer({ action: "done" });
       expect(iv.current()).toBe(null);
       const done = await iv.complete();
@@ -535,7 +501,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     expect(yes.errors).toEqual([]);
     expect(yes.becameVisible).toEqual([]);
     expect(iv.current().name).not.toBe("petName");
-    expect(iv.describe()).not.toContain("petName");
+    expect(JSON.stringify(iv.describe())).not.toContain("petName");
     const named = await iv.answer("petName", "x");
     expect(named.errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
   });
@@ -550,7 +516,7 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     const yes = await iv.answer("items[0].hasPet", "Yes");
     expect(yes.errors).toEqual([]);
     expect(yes.becameVisible).toEqual([]);
-    expect(iv.describe()).not.toContain("petName");
+    expect(JSON.stringify(iv.describe())).not.toContain("petName");
     const named = await iv.answer("petName", "x");
     expect(named.errors[0].code).toBe(InterviewErrorCodes.unknownQuestion);
   });
@@ -666,10 +632,9 @@ describe("interview nested elements in choice items (issue #11818)", () => {
     survey.locale = "de";
     try {
       const iv = await createInterview(survey);
-      const start = iv.describe();
-      expect(start).toContain(lines("  choices:", "    - value: \"Yes\"", "    - value: \"No\"").trim());
+      expect(iv.describe().current.choices).toEqual([{ value: "Yes" }, { value: "No" }]);
       await iv.answer("Yes");
-      expect(iv.describe()).toContain("  title: Name des Tieres");
+      expect(iv.describe().current.title).toBe("Name des Tieres");
       // What the locale says, not what this file believes German looks like.
       const german = (<any>surveyLocalization.locales["de"]).requiredError;
       expect(german).not.toBe("Response required.");

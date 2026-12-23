@@ -192,10 +192,10 @@ describe("createInterview takes the model the integrator owns (issue #11818)", (
     survey.locale = "de";
     const interview = await createInterview(survey);
     expect(survey.locale, "the interview never writes the locale").toBe("de");
-    expect(interview.describe().indexOf("# Gesundheitscheck")).toBe(0);
+    expect(interview.describe().title).toBe("Gesundheitscheck");
     // Nothing is cached: a change the owner makes past the interview is seen on the next call.
     survey.locale = "en";
-    expect(interview.describe().indexOf("# Health check")).toBe(0);
+    expect(interview.describe().title).toBe("Health check");
   });
 
   test("A variable the owner set decides what the interview can ask", async () => {

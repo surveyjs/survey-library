@@ -4,8 +4,7 @@
 > change in a minor version, until a release drops this note.
 
 Conducts a **survey** through a text interface: a chat widget, a voice front end or an AI agent. It
-turns a live `SurveyModel` plus its data into **YAML inside Markdown**, accepts values back, and
-reports the consequences of every answer: what became visible, hidden or required, and what failed
+turns a live `SurveyModel` plus its data into **plain data**, accepts values back, and reports the consequences of every answer: what became visible, hidden or required, and what failed
 validation. The model evaluates `visibleIf`, `enableIf`, `requiredIf`, validators, dynamic panels and
 matrices, so the consumer does not re-implement them.
 
@@ -41,7 +40,7 @@ const interview = await createInterview({
   ]
 });
 
-console.log(interview.describe());
+console.log(JSON.stringify(interview.describe(), null, 2));
 const result = await interview.answer("plan", "gold");
 console.log(result.becameVisible);      // ["concierge"]
 ```
@@ -114,8 +113,8 @@ on an idle interview starts at once. A call made while `complete()` waits for an
 | `createInterview(survey, options?): Promise<IInterview>` | Takes a `SurveyModel` (used as is) or a survey JSON object (`new SurveyModel(json)`, nothing else configured). Anything else — a string, an array, `null`, a disposed model, a model from another copy of survey-core — is a `TypeError`, and so is an option other than `timeout`. |
 | `interview.survey` | The model that was passed in. |
 | `interview.current(): IInterviewItem \| null` | The first item that can be asked and is either unanswered or invalid; `null` when there is none. A synchronous read of settled state: it never moves the model, never runs a validator and never starts anything. |
-| `interview.describe(): string` | The current item, the progress and the answers so far, as YAML in Markdown. |
-| `interview.answer(value)` / `answer(name, value)` | Writes one answer, to the current item or to the item at the [address](#addresses) `name`, and reports the errors, what became visible, hidden or required, the next item, and the document. On a [summary step](#the-summary-step) it takes an action (`{ action: "add" }`, `remove`, `edit`, `done`) instead of a value. |
+| `interview.describe(): IInterviewDescription` | The title, the progress, the answers so far and the current item, as [plain data](#the-description). |
+| `interview.answer(value)` / `answer(name, value)` | Writes one answer, to the current item or to the item at the [address](#addresses) `name`, and reports the errors, what became visible, hidden or required, and the new [description](#the-description), the next item included. On a [summary step](#the-summary-step) it takes an action (`{ action: "add" }`, `remove`, `edit`, `done`) instead of a value. |
 | `interview.skip()` | Leaves the current item unanswered and moves on. Refused for a required item. |
 | `interview.complete()` | Validates every item, then calls `tryComplete()`. |
 | `InterviewErrorCodes` | The frozen table of the codes the interview raises itself. A host localizes on the code. |
@@ -139,7 +138,7 @@ included. When it runs out, the call rejects with [`asyncTimeout`](#errors). The
 `survey.getRunningAsyncOperations()`, not for `Question.isReady`: a question with a `choicesByUrl`
 url stays un-ready forever if nothing sends the request.
 
-`timeout: 0` never waits: the document shows what the model holds at that instant, with
+`timeout: 0` never waits: the description shows what the model holds at that instant, with
 `choicesUnknown: true` if the choices are still on their way. A failed request is
 `choicesUnknown: true` as well, with the model's error text under `choicesError`, and so is a URL
 whose `{placeholders}` are not answered yet.
@@ -181,79 +180,50 @@ An error with a code means **nothing was written**: the checks run before the va
 model, and the same current item comes back.
 
 The interview invents no prose for the interviewee. Every text a consumer sees is a localized model
-string (a title, a choice text, an error text, an add-button caption) or a fixed YAML key. The
-messages above are English only, for the developer or for an agent's next turn.
+string: a title, a choice text, an error text, an add-button caption. The messages above are English only, for the developer or for an agent's next turn.
 
-## Document format
+## The description
 
-`describe()` renders a plain object (`{ title, progress, answered, changes, errors, current }`) as
-**YAML inside Markdown**: a heading and one fenced `yaml` block. A chat UI strips the heading and
-renders the block; an agent parses the first fenced `yaml` block.
-[The pet survey, end to end](#the-pet-survey-end-to-end) shows three documents.
+`describe()` returns where the interview stands, as plain data. The result of `answer()` and `skip()`
+is the same description plus `errors`, `becameVisible`, `becameHidden` and `becameRequired`.
+[The pet survey, end to end](#the-pet-survey-end-to-end) shows three of them.
 
-* The heading is the survey's `processedTitle`; a survey with no title gets `# Survey`.
-* The heading is **one line that cannot open a fence**, because the title may pipe in answers. Every
-  line break (`\r\n`, `\r`, `\n`, `\v`, `\f`, U+0085, U+2028, U+2029) becomes a space, and a run of
-  three or more backticks or tildes gets a backslash before each (`` \` `` and `\~` are CommonMark
-  escapes and render as the plain characters). The heading is the only text outside the block.
-* The sections come out in one fixed order: `progress`, `answered`, `changes`, `errors`, `current`.
-* `progress` always carries both `answered` and `remainingRequired`.
-* An optional section that carries nothing is **left out**: `answered` when nothing has been
-  answered, `errors` when nothing failed, `changes` when all its lists are empty. Inside `changes`,
-  each of `becameVisible`, `becameHidden` and `becameRequired` is left out when empty.
-  `current: null` is written: "nothing left to ask" is information.
-* `answered` maps an address to the raw value, in item order, and is the whole map: a checkbox answer
-  is a sequence, a multiple-text answer a nested map, an answer with a comment the
-  `{ value, comment }` object that `answer()` takes. An address that is not an identifier
-  (`medications[0].dose`, `matrix.row.column`) is a quoted key. Skipped items are left out. A dynamic
-  container appears under its own address, with its whole array as the value, once its
-  [summary step](#the-summary-step) counts as answered; the inputs inside it are listed under their
-  own addresses either way.
-* `errors` is a sequence of `{ name, message }`, plus `code` for the errors the interview raises
-  itself. `message` is the localized text the rendered UI shows for the same error.
+```ts
+interface IInterviewDescription {
+  title: string;
+  progress: { answered: number, remainingRequired: number };
+  answered: { [address: string]: any };
+  current: IInterviewItem | null;
+}
+```
+
+The interview writes no text format. A chat widget reads the fields, an HTTP endpoint or an agent
+tool sends `JSON.stringify(interview.describe())`, and a host that wants YAML or Markdown passes the
+object to a library of its choice.
+
+* `title` is the survey's `processedTitle`, `""` for a survey with no title. It may pipe in answers,
+  so treat it as user input when you write it into Markdown or HTML.
+* `answered` maps an address to the raw value, in item order, and is the whole map, `{}` when nothing
+  has been answered: a checkbox answer is an array, an answer with a comment the `{ value, comment }`
+  object that `answer()` takes. Skipped items are left out. A dynamic container appears under its own
+  address, with its whole array as the value, once its [summary step](#the-summary-step) counts as
+  answered; the inputs inside it are listed under their own addresses either way. The values are
+  copies: changing one does not change the model.
 * `current` is one item record: `name` (the [address](#addresses)), `type`, `title`, `description`,
-  `required`, then the type-specific keys, then `entry` (the model's breadcrumb for the entry a nested
-  input sits in) or `summary` (a container's [summary step](#the-summary-step)), and `error` last when
-  the current answer failed validation. A key that carries nothing is not written: there is no
-  `description: null` and no `disabled: false`. The one empty value written is `choices: []`: nothing
-  can be chosen now (an empty `choicesFromQuestion` source, an empty list), and every value is refused
-  with `notAChoice`. A list that cannot be enumerated is `choicesUnknown: true` instead, plus
-  `choicesError` when a `choicesByUrl` request failed.
-* `valueType` is **not** written: the choices, the input type or the constraints already say what a
-  value is. The `IInterviewItem` records a host reads from `current()` and from a result carry it.
+  `required`, `valueType`, then the type-specific keys, then `entry` (the model's breadcrumb for the
+  entry a nested input sits in) or `summary` (a container's [summary step](#the-summary-step)), and
+  `error` when the current answer failed validation. A key that carries nothing is absent: there is no
+  `description: null` and no `disabled: false`. The one empty value is `choices: []`: nothing can be
+  chosen now (an empty `choicesFromQuestion` source, an empty list), and every value is refused with
+  `notAChoice`. A list that cannot be enumerated is `choicesUnknown: true` instead, plus
+  `choicesError` when a `choicesByUrl` request failed. `null` means nothing is left to ask.
+* `errors`, on a result, is an array of `{ name, message }`, plus `code` for the errors the interview
+  raises itself. `message` is the localized text the rendered UI shows for the same error.
 
-The item records, `current()` and a result's `current`, are plain strings, numbers, booleans, objects
-and arrays, so `JSON.stringify` needs no replacer. `complete().data` is the exception: it is
-`survey.data`, the model's own object, so a `Date` a host assigned as a value stays a `Date` there,
-while every record the interview builds holds the model's normalized value.
+A description and a result are plain strings, numbers, booleans, objects and arrays, so
+`JSON.stringify` needs no replacer. `complete().data` is the exception: it is `survey.data`, the
+model's own object, so a `Date` a host assigned as a value stays a `Date` there.
 `tests/interview/interviewJsonTests.ts` pins all of it.
-
-### Quoting
-
-The block is emitted by `toYaml`, a small emitter for what the documents use (maps, block and flow
-sequences, scalars): no anchors, no tags, no block scalars, no multi-document streams. It guarantees
-that **the value a consumer parses back is the value the survey holds**:
-
-* A string a YAML parser would type as something else is double-quoted with JSON escaping: `"Yes"`,
-  `"No"`, `"1"`, `"2024-01-01"`, `""`, `"true"`, `"~"`, a string that starts with an indicator
-  (`- ? : , [ ] { } # & * ! | > ' " % @ \``) or with a space, ends with a space or a colon, or
-  carries `: `, ` #`, a newline or a tab. `Dog`, `petType` and `Do you have a pet?` stay bare.
-* YAML 1.1's rule applies too, for PyYAML and go-yaml v2: `y`, `n` (any case), `=`, `<<` and a
-  base-60 number (`12:30`, `+1:2`, `1:2:3.5`) are quoted, as values and as keys.
-* A string that holds DEL, a C1 control (0x80–0x9f, 0x85 included), U+2028, U+2029, U+FFFE, U+FFFF
-  or a lone surrogate is quoted, and each of those characters is written as a `\uXXXX` escape.
-* A root scalar that is `...`, or starts with `...` and whitespace, is quoted: the line would end the
-  document.
-* A multi-line string, such as an HTML description, is quoted with `\n` in it, never written as a
-  block scalar.
-* A sequence of scalars that fits in 80 columns is inline (`becameVisible: [petType, petAge]`);
-  anything else is a block sequence, and a map inside one starts on its dash line (`- value: Dog`).
-  In a flow sequence a string carrying `,` `[` `]` `{` `}` is quoted: `["a,b"]` is one value.
-* Numbers, booleans and `null` are written as themselves; a non-finite number is quoted, so `NaN` and
-  `Infinity` read back as the strings `"NaN"` and `"Infinity"`.
-
-`tests/interview/interviewYamlTests.ts` pins every rule above and reads each fixture back with
-`js-yaml`.
 
 ## Single-input mode
 
@@ -314,7 +284,7 @@ that selects the choice.
 * The answer that selects a choice validates its questions with the owner. The interview leaves
   that run's errors off, as for a freshly added entry: an empty required question inside a choice is
   current without an error, and is an error at `complete()`.
-* Deselecting the choice takes its questions out of every document. The model decides what happens
+* Deselecting the choice takes its questions out of every description. The model decides what happens
   to their values, by `clearInvisibleValues`: under the default `"onComplete"` a value survives the
   deselection and `complete()` drops it; `"onHidden"` drops it at once (the model clears a choice's
   questions only for an owner it has rendered, and the owner was the current input when it was
@@ -436,22 +406,23 @@ A dynamic panel or a dynamic matrix is not answered with a value. The mode gives
 step**, the list of entries with add / remove / edit that a UI on the same model shows. The interview
 hands it over as one item, last among the container's inputs, and first again once it has been shown:
 
-```yaml
-current:
-  name: medications
-  type: paneldynamic
-  title: Medications
-  required: false
-  summary:
-    entries:
-      - index: 0
-        title: Aspirin           # the model's own entry title
-        canRemove: true
-      - index: 1
-        title: Panel 2
-        canRemove: true
-    canAdd: true
-    addText: Add new             # the model's localized add caption
+```js
+// interview.current()
+{
+  name: "medications",
+  type: "paneldynamic",
+  title: "Medications",
+  required: false,
+  valueType: "array",
+  summary: {
+    entries: [
+      { index: 0, title: "Aspirin", canRemove: true },   // the model's own entry title
+      { index: 1, title: "Panel 2", canRemove: true }
+    ],
+    canAdd: true,
+    addText: "Add new"                                   // the model's localized add caption
+  }
+}
 ```
 
 `constraints.minCount` / `maxCount` are on the item when the container declares them. A subclass of
@@ -529,8 +500,8 @@ written input is validated, the model settles, and the result is assembled:
   becameVisible,    // addresses that were not being asked for before this call and are now
   becameHidden,     // the reverse
   becameRequired,   // required now, and not required-and-visible before
-  current,          // the next item, or null
-  describe          // the document, with the changes and the errors in it
+  title, progress, answered,   // the new description
+  current           // the next item, or null
 }
 ```
 
@@ -587,7 +558,7 @@ and a skip there follows the position.
    `onCompleting` handler that sets `allow = false` produces `completionBlocked`.
 
 After the completion `current()` is `null`, `answer()` and `skip()` return `surveyCompleted`, and
-`describe()` still renders the final progress and answers. Completing an already completed survey is
+`describe()` still returns the final progress and answers. Completing an already completed survey is
 a no-op with the same answer.
 
 ### The pet survey, end to end
@@ -597,84 +568,72 @@ const iv = await createInterview(petSurveyJson);
 iv.describe();
 ```
 
-````markdown
-# Pet survey
-
-```yaml
-progress:
-  answered: 0
-  remainingRequired: 1
-current:
-  name: hasPet
-  type: radiogroup
-  title: Do you have a pet?
-  required: true
-  choices:
-    - value: "Yes"
-    - value: "No"
+```json
+{
+  "title": "Pet survey",
+  "progress": { "answered": 0, "remainingRequired": 1 },
+  "answered": {},
+  "current": {
+    "name": "hasPet",
+    "type": "radiogroup",
+    "title": "Do you have a pet?",
+    "required": true,
+    "valueType": "string",
+    "choices": [{ "value": "Yes" }, { "value": "No" }]
+  }
+}
 ```
-````
 
 ```js
-const res = await iv.answer("Yes");
-// res.becameVisible: ["petType", "petAge"], res.becameRequired: ["petType"]
+await iv.answer("Yes");
 ```
 
-````markdown
-# Pet survey
-
-```yaml
-progress:
-  answered: 1
-  remainingRequired: 1
-answered:
-  hasPet: "Yes"
-changes:
-  becameVisible: [petType, petAge]
-  becameRequired: [petType]
-current:
-  name: petType
-  type: dropdown
-  title: What kind?
-  required: true
-  choices:
-    - value: Dog
-    - value: Cat
-    - value: Other
+```json
+{
+  "title": "Pet survey",
+  "progress": { "answered": 1, "remainingRequired": 1 },
+  "answered": { "hasPet": "Yes" },
+  "current": {
+    "name": "petType",
+    "type": "dropdown",
+    "title": "What kind?",
+    "required": true,
+    "valueType": "string",
+    "choices": [{ "value": "Dog" }, { "value": "Cat" }, { "value": "Other" }]
+  },
+  "becameVisible": ["petType", "petAge"],
+  "becameHidden": [],
+  "becameRequired": ["petType"],
+  "errors": []
+}
 ```
-````
 
 ```js
 await iv.answer("petType", "Dog");
 await iv.answer(55);          // petAge, which is bounded at 40
 ```
 
-````markdown
-# Pet survey
-
-```yaml
-progress:
-  answered: 2
-  remainingRequired: 0
-answered:
-  hasPet: "Yes"
-  petType: Dog
-  petAge: 55
-errors:
-  - name: petAge
-    message: The value should not be greater than 40
-current:
-  name: petAge
-  type: text
-  title: Pet age (years)
-  required: false
-  inputType: number
-  constraints:
-    min: 0
-    max: 40
-  error: The value should not be greater than 40
+```json
+{
+  "title": "Pet survey",
+  "progress": { "answered": 2, "remainingRequired": 0 },
+  "answered": { "hasPet": "Yes", "petType": "Dog", "petAge": 55 },
+  "current": {
+    "name": "petAge",
+    "type": "text",
+    "title": "Pet age (years)",
+    "required": false,
+    "valueType": "number",
+    "inputType": "number",
+    "constraints": { "min": 0, "max": 40 },
+    "error": "The value should not be greater than 40"
+  },
+  "becameVisible": [],
+  "becameHidden": [],
+  "becameRequired": [],
+  "errors": [{ "name": "petAge", "message": "The value should not be greater than 40" }]
+}
 ```
-````
 
 `answer(4)` clears the error, `current()` becomes `null`, and `complete()` answers
 `{ completed: true, data: { hasPet: "Yes", petType: "Dog", petAge: 4 } }`.
@@ -696,57 +655,54 @@ const iv = await createInterview({
 iv.describe();
 ```
 
-````markdown
-# Health check
-
-```yaml
-progress:
-  answered: 0
-  remainingRequired: 0
-current:
-  name: medications
-  type: paneldynamic
-  title: Medications
-  required: false
-  summary:
-    noEntriesText: "No entries yet.\nClick the button below to add a new entry."
-    canAdd: true
-    addText: Add new
+```json
+{
+  "title": "Health check",
+  "progress": { "answered": 0, "remainingRequired": 0 },
+  "answered": {},
+  "current": {
+    "name": "medications",
+    "type": "paneldynamic",
+    "title": "Medications",
+    "required": false,
+    "valueType": "array",
+    "summary": {
+      "noEntriesText": "No entries yet.\nClick the button below to add a new entry.",
+      "canAdd": true,
+      "addText": "Add new"
+    }
+  }
+}
 ```
-````
 
 ```js
 const added = await iv.answer({ action: "add" });
 // added.becameVisible: ["medications[0].name", "medications[0].dose"]
 // added.becameRequired: ["medications[0].name"], added.current.name: "medications[0].name"
 await iv.answer("Aspirin");
-const filled = await iv.answer("10mg");
+await iv.answer("10mg");
+iv.describe();
 ```
 
-````markdown
-# Health check
-
-```yaml
-progress:
-  answered: 2
-  remainingRequired: 0
-answered:
-  "medications[0].name": Aspirin
-  "medications[0].dose": 10mg
-current:
-  name: medications
-  type: paneldynamic
-  title: Medications
-  required: false
-  summary:
-    entries:
-      - index: 0
-        title: Aspirin
-        canRemove: true
-    canAdd: true
-    addText: Add new
+```json
+{
+  "title": "Health check",
+  "progress": { "answered": 2, "remainingRequired": 0 },
+  "answered": { "medications[0].name": "Aspirin", "medications[0].dose": "10mg" },
+  "current": {
+    "name": "medications",
+    "type": "paneldynamic",
+    "title": "Medications",
+    "required": false,
+    "valueType": "array",
+    "summary": {
+      "entries": [{ "index": 0, "title": "Aspirin", "canRemove": true }],
+      "canAdd": true,
+      "addText": "Add new"
+    }
+  }
+}
 ```
-````
 
 ```js
 await iv.answer({ action: "done" });
@@ -770,26 +726,24 @@ const iv = await createInterview({
 iv.describe();
 ```
 
-````markdown
-# Survey
-
-```yaml
-progress:
-  answered: 0
-  remainingRequired: 0
-current:
-  name: matrix.row1.column1
-  type: dropdown
-  title: Rating
-  required: false
-  choices:
-    - value: low
-    - value: high
-  entry: row1
+```json
+{
+  "title": "",
+  "progress": { "answered": 0, "remainingRequired": 0 },
+  "answered": {},
+  "current": {
+    "name": "matrix.row1.column1",
+    "type": "dropdown",
+    "title": "Rating",
+    "required": false,
+    "valueType": "string",
+    "choices": [{ "value": "low" }, { "value": "high" }],
+    "entry": "row1"
+  }
+}
 ```
-````
 
-`answer("low")` moves to `matrix.row2.column1` with `entry: row2`; answering that one leaves
+`answer("low")` moves to `matrix.row2.column1` with `entry: "row2"`; answering that one leaves
 `current()` at `null` and `data.matrix` as `{ row1: { column1: "low" }, row2: { column1: "high" } }`.
 `entry` is the row name here, a processed `templateTitle` in a dynamic panel, `"Row 1"` in a dynamic
 matrix.
@@ -807,29 +761,27 @@ const iv = await createInterview({
     { type: "text", name: "note", title: "Note" }
   ]
 });
-const res = await iv.answer("Yes");
-// res.becameVisible: ["petName"], res.becameRequired: ["petName"]
+await iv.answer("Yes");
 ```
 
-````markdown
-# Pets
-
-```yaml
-progress:
-  answered: 1
-  remainingRequired: 1
-answered:
-  hasPet: "Yes"
-changes:
-  becameVisible: [petName]
-  becameRequired: [petName]
-current:
-  name: petName
-  type: text
-  title: Pet name
-  required: true
+```json
+{
+  "title": "Pets",
+  "progress": { "answered": 1, "remainingRequired": 1 },
+  "answered": { "hasPet": "Yes" },
+  "current": {
+    "name": "petName",
+    "type": "text",
+    "title": "Pet name",
+    "required": true,
+    "valueType": "string"
+  },
+  "becameVisible": ["petName"],
+  "becameHidden": [],
+  "becameRequired": ["petName"],
+  "errors": []
+}
 ```
-````
 
 ```js
 await iv.answer("Rex");      // current: note
@@ -851,7 +803,7 @@ await iv.answer({ action: "remove", index: 0 });
 // answered: { "medications[0].name": "Ibuprofen", ... } - what was medications[1]
 ```
 
-**A consumer keys on the addresses of the current document, never on ones it remembers from an
+**A consumer keys on the addresses of the current description, never on ones it remembers from an
 earlier turn.**
 
 ## Formats and masks
@@ -863,22 +815,22 @@ description and the checks on write deal in the **stored** value.
 **Where the formats come from.** `survey.locale`, then `survey.regionalFormat.locale`, then the
 overrides in `survey.regionalFormat`, then the question's own `maskSettings`. The interview reads the
 result off each question's mask, so a `maskSettings` override always wins. Nothing is cached: a
-change of the locale or the regional format between two calls shows in the next document and changes
-what the next write accepts. A mask the input type ignores (any `inputType` but `text` and `tel`) is
+change of the locale or the regional format between two calls shows in the next description and
+changes what the next write accepts. A mask the input type ignores (any `inputType` but `text` and `tel`) is
 not described and not checked.
 
 `constraints.mask` reports what the mask resolved, each key only for the mask types that use it:
 
-```yaml
-constraints:
-  mask:
-    type: currency
-    decimalSeparator: ","
-    thousandsSeparator: .
-    precision: 2
-    currencySymbol: €
-    currencyPattern: "# @"
-    example: 1.234,5 €
+```json
+{
+  "type": "currency",
+  "decimalSeparator": ",",
+  "thousandsSeparator": ".",
+  "precision": 2,
+  "currencySymbol": "€",
+  "currencyPattern": "# @",
+  "example": "1.234,5 €"
+}
 ```
 
 * `pattern`: a pattern mask's pattern, or a datetime mask's display pattern (`dd.mm.yyyy`).
@@ -909,9 +861,9 @@ each cut to the shorter of the two, so `"2024-12-31T10:30"` is within `max: "202
 
 | File | Responsibility |
 | --- | --- |
-| `interview-types.ts` | The public interfaces: options, item, summary, action, error, changes, result, complete result and `IInterview`. The document type, `IInterviewDocument`, is declared here too and is internal. |
+| `interview-types.ts` | The public interfaces: options, item, summary, action, error, changes, description, result, complete result and `IInterview`. |
 | `question-description.ts` | `describeQuestion()`: one plain record per question, read through the live model, which every item extends. Internal. |
-| `interview.ts` | `createInterview` (model intake, the one property it sets, the start page) and the `Interview` class: the selection rule, the calls and the document. |
+| `interview.ts` | `createInterview` (model intake, the one property it sets, the start page) and the `Interview` class: the selection rule, the calls and the description. |
 | `interview-items.ts` | The inventory of the model's single inputs, the questions inside a selected choice included; the item records; the answered / valid / errors predicates; and the one function that makes an input current. |
 | `interview-address.ts` | The address grammar in both directions: derived from a nested question by walking its containers, and resolved against the live model. The twin of the tester's `test-targets.ts`. |
 | `interview-summary.ts` | A dynamic container's summary step: the entries, the add caption and the "no entries" line as the model words them, and the four actions. |
@@ -921,8 +873,6 @@ each cut to the shorter of the two, so `"2024-12-31T10:30"` is within `max: "202
 | `interview-state.ts` | The state the model has no notion of: the skipped set, and the snapshot / diff pair behind the change report. |
 | `interview-errors.ts` | `InterviewErrorCodes`, frozen, and one composing function per code. |
 | `interview-async.ts` | `settle()`: every mutating call ends with it before it reads the state it returns. An adapter over `src/utils/survey-async.ts`; the timeout error is the interview's own. |
-| `yaml.ts` | `toYaml()`: the emitter, a pure function of plain data, with no options. The quoting rules live here. |
-| `render.ts` | `renderInterviewDocument()`: the document as a Markdown heading and one fenced `yaml` block. Nothing else writes Markdown or YAML. |
 
 `src/interview/**` imports nothing but `"survey-core"`, its own files and `src/utils/survey-async.ts`
 (shared with `survey-core/tester`); nothing else under `src/` and no public entry point reaches it.

@@ -22,8 +22,8 @@ describe("interview completion (issue #11818)", () => {
     expect(res.errors[0].code, "it is the model's error, not one the interview invented").toBeUndefined();
     expect(res.completedHtml).toBe("");
     expect(iv.survey.state).toBe("running");
-    // The transcript still renders: a consumer wants the final progress and answers either way.
-    expect(iv.describe()).toContain("remainingRequired: 1");
+    // describe() still answers: a consumer wants the final progress and answers either way.
+    expect(iv.describe().progress).toEqual({ answered: 0, remainingRequired: 1 });
   });
 
   test("A survey with every required input answered completes", async () => {
@@ -141,7 +141,7 @@ describe("interview completion (issue #11818)", () => {
     expect(res.completed).toBe(true);
   });
 
-  test("Nothing can be answered or skipped after the completion, and describe() still renders", async () => {
+  test("Nothing can be answered or skipped after the completion, and describe() still answers", async () => {
     const iv = await createInterview(twoQuestions);
     await iv.answer("a");
     await iv.answer("b");
@@ -154,10 +154,12 @@ describe("interview completion (issue #11818)", () => {
     expect((await iv.skip()).errors[0].code).toBe(InterviewErrorCodes.surveyCompleted);
     expect(iv.survey.data).toEqual({ q1: "a", q2: "b" });
 
-    const text = iv.describe();
-    expect(text).toContain("# Two");
-    expect(text).toContain(lines("answered:", "  q1: a", "  q2: b").trim());
-    expect(text).toContain("current: null");
+    expect(iv.describe()).toEqual({
+      title: "Two",
+      progress: { answered: 2, remainingRequired: 0 },
+      answered: { q1: "a", q2: "b" },
+      current: null,
+    });
   });
 
   test("Completing a completed survey is a no-op with the same answer", async () => {
@@ -264,7 +266,3 @@ describe("interview completion validates panels (Issue#11818)", () => {
     expect((await iv.complete()).completed).toBe(true);
   });
 });
-
-function lines(...text: Array<string>): string {
-  return text.join("\n") + "\n";
-}

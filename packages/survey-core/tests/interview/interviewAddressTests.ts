@@ -4,16 +4,8 @@ import { createInterview, InterviewErrorCodes } from "survey-core/interview";
 import { SurveyModel } from "survey-core";
 import { SurveyTestTargets } from "survey-core/tester";
 import type { Question } from "survey-core";
-import { load } from "js-yaml";
 
 import { describe, expect, test } from "vitest";
-
-// The answered map of a describe(), read back with a real parser from its fenced YAML block.
-function answeredOf(text: string): any {
-  const open = "```yaml\n";
-  const start = text.indexOf(open) + open.length;
-  return (load(text.substring(start, text.lastIndexOf("```"))) as any).answered;
-}
 
 // The fixture of the Issue#11818 address table, with every container type in it and two levels of
 // nesting. Nothing is answered: an address exists because the structure does, not because a value
@@ -170,8 +162,7 @@ describe("interview addresses (issue #11818)", () => {
     result = await iv.answer("matrix.\"row.one\".c1", "x");
     expect(result.errors).toEqual([]);
     expect(iv.survey.data).toEqual({ contact: { "e.mail": "a@b.c" }, matrix: { "row.one": { c1: "x" } } });
-    // In the document the address is a YAML key, quoted once more around the segment's own quotes.
-    expect(iv.describe()).toContain("\"contact.\\\"e.mail\\\"\": a@b.c");
+    expect(iv.describe().answered["contact.\"e.mail\""]).toBe("a@b.c");
   });
 
   test("Malformed text is badAddress, and so is an index past the entries there are", async () => {
@@ -260,7 +251,7 @@ describe("interview addresses (issue #11818)", () => {
     });
     survey.data = { meds: [{ name: "A" }, { name: "B", dose: "1" }, { name: "C", dose: "2" }] };
     const iv = await createInterview(survey);
-    const answered = answeredOf(iv.describe());
+    const answered = iv.describe().answered;
     expect(Object.keys(answered).filter(key => key.indexOf(".name") > 0).map(key => answered[key])).toEqual(["B", "C"]);
 
     // Position 0 is "B", the first entry that passes; "A" has no address.

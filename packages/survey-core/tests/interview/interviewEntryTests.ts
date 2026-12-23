@@ -1,7 +1,7 @@
 import { createInterview, InterviewErrorCodes } from "survey-core/interview";
 import * as InterviewEntry from "survey-core/interview";
 import type {
-  IInterview, IInterviewAction, IInterviewChanges, IInterviewCompleteResult,
+  IInterview, IInterviewAction, IInterviewChanges, IInterviewCompleteResult, IInterviewDescription,
   IInterviewError, IInterviewItem, IInterviewOptions, IInterviewResult, IInterviewSummary,
 } from "survey-core/interview";
 import * as SurveyCore from "survey-core";
@@ -54,7 +54,12 @@ describe("survey-core/interview entry point (issue #11818)", () => {
     expect(interview.survey).toBe(survey);
     expect(interview.survey.data).toEqual({});
     expect(interview.current().name).toBe("q1");
-    expect(typeof interview.describe()).toBe("string");
+    expect(interview.describe()).toEqual({
+      title: "Entry",
+      progress: { answered: 0, remainingRequired: 0 },
+      answered: {},
+      current: interview.current(),
+    });
   });
 
   test("The declared types are usable from the entry point, with no src/ import", async () => {
@@ -66,7 +71,9 @@ describe("survey-core/interview entry point (issue #11818)", () => {
 
     const changes: IInterviewChanges = { becameVisible: [], becameHidden: [], becameRequired: [] };
     const error: IInterviewError = { name: "q1", message: "Response required.", code: "required" };
-    const result: IInterviewResult = { ...changes, errors: [error], current: null, describe: "" };
+    const description: IInterviewDescription = interview.describe();
+    const result: IInterviewResult = { ...description, ...changes, errors: [error] };
+    expect(result.current.name).toBe("q1");
     expect(result.errors[0].code).toBe("required");
     const summary: IInterviewSummary = { entries: [{ index: 0, title: "Panel 1", canRemove: true }], canAdd: true };
     const item: IInterviewItem = {
@@ -92,7 +99,7 @@ describe("survey-core/interview entry point (issue #11818)", () => {
 
   test("None of it leaks into the main survey-core entry point", () => {
     const main: any = SurveyCore;
-    const names = ["createInterview", "Interview", "SurveyInterview", "toYaml", "renderInterviewDocument"];
+    const names = ["createInterview", "Interview", "SurveyInterview"];
     const leaked = names.filter(name => main[name] !== undefined);
     expect(leaked, "the interview is a separate entry point").toEqual([]);
   });

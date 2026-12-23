@@ -17,8 +17,8 @@ import { getEntryObjects, removeEntry } from "./interview-dynamic";
 export function getSummaryDescription(container: Question): IInterviewSummary {
   const summary: any = container.singleInputSummary;
   const addText = container.getSingleInputAddText();
-  // Built key by key rather than declared in one literal: the keys come out in the order the
-  // document reads in - the entries first, then whether another one may be added.
+  // Built key by key rather than declared in one literal: the keys come out in the order
+  // the summary reads in - the entries first, then whether another one may be added.
   const res: Partial<IInterviewSummary> = {};
   const items: Array<any> = !!summary && Array.isArray(summary.items) ? summary.items : [];
   if (items.length > 0) {

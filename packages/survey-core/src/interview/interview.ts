@@ -1,9 +1,8 @@
 import { SurveyModel } from "survey-core";
 import type { Question } from "survey-core";
 import { settle } from "./interview-async";
-import { renderInterviewDocument } from "./render";
 import {
-  IInterview, IInterviewChanges, IInterviewCompleteResult, IInterviewDocument, IInterviewError,
+  IInterview, IInterviewChanges, IInterviewCompleteResult, IInterviewDescription, IInterviewError,
   IInterviewItem, IInterviewOptions, IInterviewResult,
 } from "./interview-types";
 import {
@@ -88,8 +87,8 @@ class Interview implements IInterview {
     return this.getCurrentItem(this.getInputs());
   }
 
-  public describe(): string {
-    return renderInterviewDocument(this.createDocument(this.getInputs()));
+  public describe(): IInterviewDescription {
+    return this.createDescription(this.getInputs());
   }
 
   public answer(value: any): Promise<IInterviewResult>;
@@ -363,7 +362,7 @@ class Interview implements IInterview {
     updateCurrentItem(input);
     const errors = getInputErrors(input);
     // The first error text goes on the record, where a consumer reads it next to the value it has to
-    // correct; the full list is the errors section of the document.
+    // correct; the full list is the result's "errors".
     if (errors.length > 0) input.item.error = errors[0];
     return input.item;
   }
@@ -418,7 +417,7 @@ class Interview implements IInterview {
       if (input.isSummary) {
         // The container's whole value, once the list is done. Its inputs stay listed under their own
         // addresses either way, so a consumer reads the answers at whichever level it works at.
-        if (this.isAnswered(input)) res[input.address] = input.question.value;
+        if (this.isAnswered(input)) res[input.address] = input.question.createValueCopy();
         return;
       }
       if (this.skipped.has(input.question)) return;
@@ -427,33 +426,20 @@ class Interview implements IInterview {
     return res;
   }
 
-  private createDocument(inputs: Array<IInterviewInput>, changes?: IInterviewChanges,
-    errors?: Array<IInterviewError>): IInterviewDocument {
-    const res: IInterviewDocument = {
+  private createDescription(inputs: Array<IInterviewInput>): IInterviewDescription {
+    return {
       title: this.surveyValue.processedTitle,
       progress: this.getProgress(inputs),
       answered: this.getAnswered(inputs),
+      // The loop condition: "no errors and nothing became visible" is not one - an agent that answers
+      // one of two required questions produces neither and is not done.
+      current: this.getCurrentItem(inputs),
     };
-    // A bare describe() answers no call, so it has no changes or errors to report.
-    if (!!changes) res.changes = changes;
-    if (!!errors) res.errors = errors;
-    res.current = this.getCurrentItem(inputs);
-    return res;
   }
 
   private createResult(inputs: Array<IInterviewInput>, changes: IInterviewChanges,
     errors: Array<IInterviewError>): IInterviewResult {
-    const document = this.createDocument(inputs, changes, errors);
-    return {
-      errors: errors,
-      becameVisible: changes.becameVisible,
-      becameHidden: changes.becameHidden,
-      becameRequired: changes.becameRequired,
-      // The loop condition: "no errors and nothing became visible" is not one - an agent that answers
-      // one of two required questions produces neither and is not done.
-      current: document.current,
-      describe: renderInterviewDocument(document),
-    };
+    return { ...this.createDescription(inputs), ...changes, errors: errors };
   }
 
   private createErrorResult(error: IInterviewError, inputs: Array<IInterviewInput>): IInterviewResult {

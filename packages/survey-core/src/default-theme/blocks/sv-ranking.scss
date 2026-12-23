@@ -607,7 +607,7 @@
     box-shadow: var(--sd-action-boxshadow), var(--sjs2-border-effect-component-action-a11y);
   }
 
-  .sv-ranking-item__index--empty.sv-ranking-item__index--empty {
+  .sv-ranking-item__index--empty.sv-ranking-item__index--empty::before {
     box-shadow: var(--sv-ranking-action-border), var(--sjs2-border-effect-component-action-a11y);
   }
 }
@@ -627,10 +627,12 @@
 }
 
 // Rank dropdown: a neutral tertiary x-small dropdown action with a border (sd-action) that opens the SurveyJS list popup.
-// The variables below size the button's slot and style the "+" of unranked items in select to rank the same way.
+// The variables below pad the x-small action and style the "+" of unranked items in select to rank the same way.
+// The action line-height token is a length in the default theme and can be unitless in a custom theme, so it is
+// not an addend: the element that needs the action's content height takes the token as its line-height and uses 1lh.
 .sv-ranking-item__rank-dropdown,
 .sv-ranking--rank-dropdown .sv-ranking-item__index--empty {
-  --sv-ranking-action-height: calc(var(--sjs2-typography-line-height-component-action-x-small-content) + 2 * (var(--sjs2-layout-component-action-x-small-box-padding-vertical) + var(--sjs2-layout-component-action-x-small-label-padding-vertical)));
+  --sv-ranking-action-inset: calc(var(--sjs2-layout-component-action-x-small-box-padding-vertical) + var(--sjs2-layout-component-action-x-small-label-padding-vertical));
   --sv-ranking-action-bg: var(--sjs2-color-component-action-neutral-tertiary-default-bg);
   --sv-ranking-action-hovered-bg: var(--sjs2-color-component-action-neutral-tertiary-hovered-bg);
   --sv-ranking-action-icon: var(--sjs2-color-component-action-neutral-tertiary-default-icon);
@@ -639,15 +641,16 @@
   --sv-ranking-action-hovered-border: var(--sjs2-border-effect-component-action-neutral-tertiary-hovered);
 }
 
-// Top-aligned so it stays at the first line of a multi-line label; the offset centers it on a single-line row
+// The slot is the first line of the label, including the text padding, so the button stays at the first line of a
+// multi-line label and is centered on a single-line row
 .sv-ranking-item__rank-dropdown {
   position: relative;
   display: flex;
   flex-shrink: 0;
   align-items: center;
   align-self: flex-start;
-  margin-top: calc((1lh + 2 * var(--sjs2-spacing-x100) - var(--sv-ranking-action-height)) / 2);
   @include sjs2--typography--component--label--content;
+  height: calc(1lh + 2 * var(--sjs2-spacing-x100));
 }
 
 // The dropdown action button: the chevron (the action's icon) goes after the rank, as in the pager and the sort bar
@@ -668,7 +671,9 @@
     --sd-action-disabled-title-color: var(--sd-action-title-color);
     --sd-action-disabled-box-shadow: var(--sd-action-boxshadow);
     box-sizing: border-box;
-    min-width: var(--sv-ranking-action-height);
+    font-size: var(--sjs2-typography-font-size-component-action-x-small-content);
+    line-height: var(--sjs2-typography-line-height-component-action-x-small-content);
+    min-width: calc(1lh + 2 * var(--sv-ranking-action-inset));
 
     .sd-action__icon {
       display: none;
@@ -699,22 +704,40 @@
   }
 }
 
-// Select to rank with the rank dropdown: the "+" of unranked items is the same button (icon-only, square)
+// Select to rank with the rank dropdown: the "+" of unranked items is the same button (icon-only, square).
+// The index is the first-line slot; the square is the ::before, which takes the action line-height so 1lh is a length.
 .sv-ranking--rank-dropdown .sv-ranking-item__index--empty.sv-ranking-item__index--empty {
+  position: relative;
   box-sizing: border-box;
-  width: var(--sv-ranking-action-height);
-  height: var(--sv-ranking-action-height);
+  width: auto;
+  height: calc(1lh + 2 * var(--sjs2-spacing-x100));
   padding: 0;
-  margin-top: calc((1lh + 2 * var(--sjs2-spacing-x100) - var(--sv-ranking-action-height)) / 2);
-  background: var(--sv-ranking-action-bg);
-  box-shadow: var(--sv-ranking-action-border);
+  background: transparent;
+  box-shadow: none;
   outline: none;
-  border-radius: var(--sjs2-radius-component-action);
-  transition:
-    background $transition-duration,
-    box-shadow $transition-duration;
+  border-radius: 0;
+
+  &::before {
+    content: "";
+    flex-shrink: 0;
+    box-sizing: content-box;
+    font-size: var(--sjs2-typography-font-size-component-action-x-small-content);
+    line-height: var(--sjs2-typography-line-height-component-action-x-small-content);
+    width: 1lh;
+    height: 1lh;
+    padding: var(--sv-ranking-action-inset);
+    background: var(--sv-ranking-action-bg);
+    box-shadow: var(--sv-ranking-action-border);
+    border-radius: var(--sjs2-radius-component-action);
+    transition:
+      background $transition-duration,
+      box-shadow $transition-duration;
+  }
 
   svg {
+    position: absolute;
+    inset: 0;
+    margin: auto;
     width: var(--sjs2-size-x200);
     height: var(--sjs2-size-x200);
     fill: var(--sv-ranking-action-icon);
@@ -722,8 +745,10 @@
 }
 
 .sv-ranking--rank-dropdown:not(.sv-ranking--design-mode) .sv-ranking-item:not(.sv-ranking-item--readonly, .sv-ranking-item--preview, .sv-ranking-item--disabled) .sv-ranking-item__index--empty.sv-ranking-item__index--empty:hover {
-  background: var(--sv-ranking-action-hovered-bg);
-  box-shadow: var(--sv-ranking-action-hovered-border);
+  &::before {
+    background: var(--sv-ranking-action-hovered-bg);
+    box-shadow: var(--sv-ranking-action-hovered-border);
+  }
 
   svg {
     fill: var(--sv-ranking-action-hovered-icon);

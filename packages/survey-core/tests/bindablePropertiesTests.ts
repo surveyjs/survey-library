@@ -497,4 +497,51 @@ describe("Bindings", () => {
     expect(panel.panels.map(p => p.getQuestionByName("answer").value), "the page shows the next record").toEqual(["a", "c"]);
     expect(survey.getValue("len"), "expression question").toBe(3);
   });
+  [0, 2].forEach(pageSize => {
+    test("bindings.panelCount: the bound count follows a removal after the count was changed, pageSize: " + pageSize + ", Issue#12585", () => {
+      const survey = createCountSurvey({ ...boundPanelJson, pageSize: pageSize });
+      const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+      survey.setValue("count", 3);
+      survey.setValue("q", [{ answer: "a" }, { answer: "b" }, { answer: "c" }]);
+      panel.removePanel(0);
+      expect(survey.getValue("count"), "the first removal").toBe(2);
+      panel.addPanel();
+      expect(survey.getValue("count"), "the add").toBe(3);
+      expect(panel.panelCount, "the add: one panel").toBe(3);
+      expect(survey.getValue("q"), "the add: one record").toEqual([{ answer: "b" }, { answer: "c" }, {}]);
+      panel.removePanel(0);
+      expect(survey.getValue("count"), "the second removal").toBe(2);
+      expect(panel.panelCount, "the second removal: the count").toBe(2);
+      expect(survey.getValue("q"), "the second removal: the records").toEqual([{ answer: "c" }, {}]);
+      expect(survey.getValue("len"), "expression question").toBe(2);
+    });
+    test("bindings.panelCount: a removal down to the authored panelCount reaches the bound question, pageSize: " + pageSize + ", Issue#12585", () => {
+      const survey = createCountSurvey({ ...boundPanelJson, panelCount: 2, pageSize: pageSize });
+      const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+      survey.setValue("count", 3);
+      survey.setValue("q", [{ answer: "a" }, { answer: "b" }, { answer: "c" }]);
+      panel.removePanel(0);
+      expect(survey.getValue("count"), "the bound question follows").toBe(2);
+      expect(survey.getValue("q"), "the others keep their answers").toEqual([{ answer: "b" }, { answer: "c" }]);
+    });
+    test("bindings.panelCount: the removal of the only panel reaches the bound question, pageSize: " + pageSize + ", Issue#12585", () => {
+      const survey = createCountSurvey({ ...boundPanelJson, pageSize: pageSize });
+      const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+      survey.setValue("count", 1);
+      panel.removePanel(0);
+      expect(panel.panelCount, "no panels").toBe(0);
+      expect(survey.getValue("count"), "the bound question follows").toBe(0);
+    });
+  });
+  test("bindings.panelCount: an add under paging adds one record, Issue#12585", () => {
+    const survey = createCountSurvey({ ...boundPanelJson, pageSize: 2 });
+    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+    survey.setValue("count", 3);
+    survey.setValue("q", [{ answer: "a" }, { answer: "b" }, { answer: "c" }]);
+    panel.addPanel();
+    expect(survey.getValue("count"), "the bound question follows").toBe(4);
+    expect(panel.panelCount, "the count").toBe(4);
+    expect(survey.getValue("q"), "one record is added").toEqual([{ answer: "a" }, { answer: "b" }, { answer: "c" }, {}]);
+    expect(survey.getValue("len"), "expression question").toBe(4);
+  });
 });

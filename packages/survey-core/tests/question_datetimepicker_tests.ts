@@ -522,6 +522,25 @@ describe("QuestionDateTimePickerModel", () => {
     expect(time.popupModel.isVisible).toBe(false);
   });
 
+  test("Focusing a range field opens its popup on a desktop and not on a phone", () => {
+    const q = createQuestion({ pickerType: "dateTime", range: true, timePattern: "HH:MM", step: 30 });
+    const root = document.createElement("div");
+    root.appendChild(document.createElement("input"));
+    root.appendChild(document.createElement("input"));
+    document.body.appendChild(root);
+    q.afterRenderQuestionElement(root);
+    const inputs = root.querySelectorAll("input");
+    q.isMobile = true;
+    q.onFocus({ target: inputs[1] });
+    expect(q.popupModel.isVisible, "a phone: the field keeps the focus").toBe(false);
+    q.isMobile = false;
+    q.onFocus({ target: inputs[0] });
+    expect(q.popupModel.isVisible, "a desktop: the field opens its dropdown").toBe(true);
+    q.popupModel.hide();
+    q.beforeDestroyQuestionElement(root);
+    root.remove();
+  });
+
   test("A time list moves with the arrows and Enter or Space selects the slot", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     q.onKeyDown(keyEvent("ArrowDown", 40));

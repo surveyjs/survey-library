@@ -682,7 +682,8 @@ export class QuestionDateTimePickerModel extends Question {
     const index = this.inputElements.indexOf(event?.target);
     const nextField = index === 1 ? "end" : (this.range ? "start" : "single");
     if (nextField === "start" || nextField === "end")this.activeTimeField = nextField;
-    if (this.tabClosesPopup) return;
+    // On a phone the field keeps the focus for typing: the sheet opens from the calendar button only
+    if (this.isMobile || this.tabClosesPopup) return;
     if (!this.popupModel.isVisible) {
       this.openedPopupTarget = nextField;
       this.openPopup();

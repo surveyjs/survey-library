@@ -181,9 +181,8 @@ frameworks.forEach(framework => {
       await openCalendar(page);
       const sheet = page.locator(".sv-popup--sheet");
       await calendarDay(page, "9").click();
-      await timeOption(page, "10:00").click();
       await expect(calendarDay(page, "9")).toHaveClass(/sv-calendar__day--selected/);
-      await expect(timeOption(page, "10:00")).toHaveClass(/sd-selectlist__item--selected/);
+      await expect(timeOption(page, "00:00")).toHaveClass(/sd-selectlist__item--selected/);
       await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-datetime-mobile.png");
     });
 

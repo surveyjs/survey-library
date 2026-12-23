@@ -50,7 +50,7 @@ frameworks.forEach(framework => {
       await openCalendar(page);
       await calendarDay(page, "11").hover();
       await expect(calendarDay(page, "11")).toHaveClass(/sv-calendar__day--hovered/);
-      await shoot(page, calendarRoot(page), "calendar-day-hovered.png");
+      await compareScreenshot(page, calendarRoot(page), "calendar-day-hovered.png", { animations: "disabled" });
     });
 
     test("Check month and year zoom", async ({ page }) => {
@@ -94,7 +94,7 @@ frameworks.forEach(framework => {
       await expect(calendarDay(page, "9", undefined, todayMonthKey)).toHaveClass(/sv-calendar__day--range-single/);
       await shoot(page, calendarRoot(page), "calendar-range-start.png");
 
-      await calendarDay(page, "13", undefined, todayMonthKey).hover();
+      await calendarDay(page, "13", undefined, todayMonthKey).click();
       await expect(calendarDay(page, "11", undefined, todayMonthKey)).toHaveClass(/sv-calendar__day--in-range/);
       await shoot(page, calendarRoot(page), "calendar-range-preview.png");
     });

@@ -83,8 +83,9 @@ export interface ILintFixEdit {
   // addresses the linted JSON the way ILintFinding.path does. "set" names the property to write
   // and is the one op whose last segment may be missing; the others name what is already there.
   path: string;
-  // "set": the new value. A scalar or a string the linter composed, never a piece of the document
-  // itself - so a host that writes an edit back into text never copies an annotation into it.
+  // "set": the new value. A built-in rule writes a scalar or a string the linter composed; a value a
+  // custom rule took from the document is copied without its position markers - so a host that
+  // writes an edit back into text never copies an annotation into it.
   value?: any;
   // "rename": the name the key takes
   key?: string;

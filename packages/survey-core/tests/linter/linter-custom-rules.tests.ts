@@ -300,6 +300,7 @@ describe("custom lint rules - a call the host got wrong", () => {
       [{ fix: { reason: "r", edits: [{ op: "drop", path: "title" }] } }, "fix.edits[0].op"],
       [{ fix: { reason: "r", edits: [{ op: "remove", path: 0 }] } }, "fix.edits[0].path"],
       [{ fix: { reason: "r", edits: [{ op: "rename", path: "title" }] } }, "fix.edits[0].key"],
+      [{ fix: { reason: "r", edits: [{ op: "set", path: "title" }] } }, "fix.edits[0].value"],
     ];
     wrong.forEach(([fields, field]) => {
       const rule: ILintCustomRule = {
@@ -338,11 +339,65 @@ describe("custom lint rules - a call the host got wrong", () => {
     const rule: ILintCustomRule = {
       id: "test/fix", defaultSeverity: "warning", run(ctx) { ctx.report({ message: "M", path: "", fix: fix }); },
     };
-    expect(lintSurvey(clean, { customRules: [rule] }).findings[0].fix).toBe(fix);
+    expect(lintSurvey(clean, { customRules: [rule] }).findings[0].fix).toEqual(fix);
+  });
+  test("null is a value a set edit may write", () => {
+    const rule: ILintCustomRule = {
+      id: "test/null", defaultSeverity: "warning",
+      run(ctx) { ctx.report({ message: "M", path: "", fix: { reason: "r", edits: [{ op: "set", path: "title", value: null }] } }); },
+    };
+    expect(lintSurvey(clean, { customRules: [rule] }).findings[0].fix.edits).toEqual([{ op: "set", path: "title", value: null }]);
+  });
+  test("a set edit that reuses a part of an annotated JSON carries no position markers", () => {
+    // the shape the Creator's JSON tab lints: the marker of every object refers back to the object
+    const annotate = (obj: any): any => {
+      obj.pos = { start: 0, end: 1 };
+      obj.pos.self = obj;
+      return obj;
+    };
+    const choices = [annotate({ value: 1, text: annotate({ default: "One" }) }), annotate({ value: 2 }), 3];
+    const json = annotate({ elements: [annotate({ type: "dropdown", name: "q1", choices: choices })] });
+    const rule: ILintCustomRule = {
+      id: "test/reuse", defaultSeverity: "warning",
+      run(ctx) {
+        const prop = ctx.properties.filter(p => p.propertyName === "choices")[0];
+        const value = prop.value.filter((item: any) => item.value !== 2);
+        ctx.report({ message: "M", path: prop.path, fix: { reason: "r", edits: [{ op: "set", path: prop.path, value: value }] } });
+      },
+    };
+    const finding = lintSurvey(json, { customRules: [rule] }).findings.filter(f => f.ruleId === "test/reuse")[0];
+    expect(finding.fix.edits[0].value).toEqual([{ value: 1, text: { default: "One" } }, 3]);
+    // the linted JSON keeps its markers
+    expect(choices[0].pos.self).toBe(choices[0]);
+  });
+  test("a pos key that is data and not a marker stays in a set edit", () => {
+    const value = [{ pos: 3 }, { pos: { x: 1 } }];
+    const rule: ILintCustomRule = {
+      id: "test/data", defaultSeverity: "warning",
+      run(ctx) { ctx.report({ message: "M", path: "", fix: { reason: "r", edits: [{ op: "set", path: "title", value: value }] } }); },
+    };
+    expect(lintSurvey(clean, { customRules: [rule] }).findings[0].fix.edits[0].value).toEqual([{ pos: 3 }, { pos: { x: 1 } }]);
   });
   test("a rule whose run returns a promise is a TypeError: rules run synchronously", () => {
     const rule: ILintCustomRule = { id: "test/async", defaultSeverity: "warning", run(): any { return Promise.resolve(); } };
     expect(() => lintSurvey(clean, { customRules: [rule] })).toThrow(TypeError);
+  });
+  test("the promise of an async run leaves no unhandled rejection behind", async () => {
+    const unhandled: Array<any> = [];
+    const onUnhandled = (reason: any): void => { unhandled.push(reason); };
+    const rule: ILintCustomRule = {
+      id: "test/async", defaultSeverity: "warning",
+      // the late report throws: the run is over by then
+      async run(ctx): Promise<void> { await Promise.resolve(); ctx.report({ message: "Late.", path: "" }); },
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      expect(() => lintSurvey(clean, { customRules: [rule] })).toThrow(TypeError);
+      await new Promise(resolve => setTimeout(resolve, 10));
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+    expect(unhandled).toEqual([]);
   });
   test("a context kept past its run reports nothing into the returned result", () => {
     let stored: ILintCustomRuleContext;

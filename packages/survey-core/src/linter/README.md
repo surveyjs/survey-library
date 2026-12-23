@@ -209,9 +209,10 @@ interface ILintFixEdit {
 The linter never sees the document text, so an edit says **what** to change and not where in the
 text it stands. `op` acts on what `path` addresses: `set` writes a value and is the one op whose
 last segment may be missing yet, `remove` drops a key or splices an array item, `rename` gives a
-key another name where it stands, and `wrap` turns a value into a one-item array. A `value` is
-always a scalar or a string the linter composed, never a piece of the document itself - so a host
-that writes an edit back into text never copies an annotation into it.
+key another name where it stands, and `wrap` turns a value into a one-item array. The `value`
+of a built-in rule is always a scalar or a string the linter composed, and one a custom rule took
+from the document is copied without its position markers - so a host that writes an edit back into
+text never copies an annotation into it.
 
 `applyFix(json, fix)` applies one fix and returns the repaired JSON. The input is left exactly as
 it was, the way `lintSurvey` leaves it: the containers on the way to the edit are copied and the
@@ -355,13 +356,14 @@ interface ILintCustomFinding {
   a `path` that is not a string is a `TypeError`. So is an optional field of the wrong type: a
   `reason`, `elementName`, `elementType` or `suggestion` that is not a string, a `messageData` that
   is not an object, a `fix` that is not `{ reason, edits }` with every edit an object of an `op`
-  of the four and a string `path` (and a string `key` for `"rename"`), a `related` that is not an
-  array of `{ path, elementName? }` with string values. `undefined` and `null` both mean the field
-  is not set. Unchecked, such a field would fail far from the rule - in suppression by
+  of the four and a string `path` (and a string `key` for `"rename"`, a `value` for `"set"`), a
+  `related` that is not an array of `{ path, elementName? }` with string values. `undefined` and
+  `null` both mean the field is not set. Unchecked, such a field would fail far from the rule - in suppression by
   `elementName`, in a host that walks `related`, in a fix written back into the text.
   `reason` is the host's own and is not listed in `SurveyLintReasons`; a host that localizes
   composes its sentence from `(ruleId, reason)` and `messageData`, as it does for a built-in rule.
-  A `fix` is applied with `applyFix` like any other.
+  A `fix` is applied with `applyFix` like any other. The `value` of a `"set"` edit may be `null` but
+  not `undefined`, and may reuse parts of `ctx.json`: the finding gets a copy without `pos` markers.
 * **Errors.** A malformed `customRules` - not an array, a rule without an `id` or a `run`, an
   unknown `defaultSeverity`, a built-in or repeated `id` - is a `TypeError` before anything is
   linted. An exception thrown by `run` propagates out of `lintSurvey` unchanged.

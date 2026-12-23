@@ -1,7 +1,8 @@
 import {
-  ILintCustomFinding, ILintCustomRule, ILintCustomRuleContext, ILintProperty, ISurveyLintOptions,
+  ILintCustomFinding, ILintCustomRule, ILintCustomRuleContext, ILintFix, ILintProperty, ISurveyLintOptions,
   LintFindingSeverity,
 } from "./types";
+import { POSITION_KEY } from "./property-walk";
 import { LintContext, ReportInput, resolveSeverity } from "./rule";
 import { allRules } from "./rules/index";
 
@@ -81,7 +82,36 @@ function checkFix(fix: any): void {
     if (FIX_OPS.indexOf(edit.op) < 0) throw findingError(name + ".op", "\"set\", \"remove\", \"rename\" or \"wrap\"");
     if (typeof edit.path !== "string") throw findingError(name + ".path", "a string");
     if (edit.op === "rename" && typeof edit.key !== "string") throw findingError(name + ".key", "a string");
+    // written as undefined, the property would be gone from the text; null is a value
+    if (edit.op === "set" && edit.value === undefined) throw findingError(name + ".value", "set");
   });
+}
+
+// What an annotating parser leaves on an object literal; a "pos" key of any other shape is data.
+function isPositionMarker(value: any): boolean {
+  return isObject(value) && typeof value.start === "number";
+}
+
+function withoutPositions(value: any): any {
+  if (Array.isArray(value)) return value.map(withoutPositions);
+  if (!isObject(value)) return value;
+  const res: { [key: string]: any } = {};
+  Object.keys(value).forEach(key => {
+    if (key === POSITION_KEY && isPositionMarker(value[key])) return;
+    res[key] = withoutPositions(value[key]);
+  });
+  return res;
+}
+
+// A rule may compose a new value from pieces of the linted JSON. In the Creator's JSON tab those
+// carry position markers that refer back to their objects, and a host that serializes the edit
+// would throw on them.
+function toFix(fix: ILintFix): ILintFix {
+  if (!isSet(fix)) return fix;
+  return {
+    ...fix,
+    edits: fix.edits.map(edit => edit.op === "set" ? { ...edit, value: withoutPositions(edit.value) } : edit),
+  };
 }
 
 function checkRelated(related: any): void {
@@ -119,7 +149,7 @@ function toReportInput(finding: ILintCustomFinding): ReportInput {
   return {
     message: finding.message, path: finding.path, reason: finding.reason,
     messageData: finding.messageData, elementName: finding.elementName,
-    elementType: finding.elementType, suggestion: finding.suggestion, fix: finding.fix,
+    elementType: finding.elementType, suggestion: finding.suggestion, fix: toFix(finding.fix),
     related: finding.related,
   };
 }
@@ -159,7 +189,10 @@ export function runCustomRules(rules: Array<ILintCustomRule>, ctx: LintContext):
         },
       };
       ctx.setCurrentRule(rule.id, severity);
-      if (isThenable(rule.run(ruleContext))) {
+      const result: any = rule.run(ruleContext);
+      if (isThenable(result)) {
+        // the TypeError tells the host; a rejection nobody handles would end a Node process
+        result.then(undefined, () => {});
         throw ruleError(index, "to run synchronously: its run returned a promise");
       }
     });

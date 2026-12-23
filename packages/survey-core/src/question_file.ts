@@ -177,9 +177,16 @@ export class QuestionFileModelBase extends Question {
       this._previewLoader.dispose();
       this._previewLoader = undefined;
     }
-    if (this.isFileLoading) {
-      this.isFileLoading = false;
-    }
+    // onReadyChanged handlers can read survey.data: readiness is updated once the value is written there.
+    this.isFileLoadingValue = false;
+  }
+  protected setValueCore(newValue: any): void {
+    super.setValueCore(newValue);
+    this.updateIsReady();
+  }
+  updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
+    super.updateValueFromSurvey(newValue, clearData);
+    this.updateIsReady();
   }
 }
 
@@ -1056,12 +1063,17 @@ export class QuestionFileModel extends QuestionFileModelBase {
         );
       });
       this.previewValueChanged();
+    } else if (newValues.length === 0) {
+      this.cancelPreviewLoading();
+      this.previewValueChanged();
     } else {
       if (!!this._previewLoader) {
         this._previewLoader.dispose();
       }
       this.isFileLoading = true;
       this._previewLoader = new FileLoader(this, (status, loaded) => {
+        this._previewLoader.dispose();
+        this._previewLoader = undefined;
         if (status !== "error") {
           loaded.forEach((val) => {
             this.previewValue.push(val);
@@ -1069,8 +1081,6 @@ export class QuestionFileModel extends QuestionFileModelBase {
           this.previewValueChanged();
         }
         this.isFileLoading = false;
-        this._previewLoader.dispose();
-        this._previewLoader = undefined;
       });
       this._previewLoader.load(newValues);
     }
@@ -1455,12 +1465,8 @@ export class FileLoader {
   load(files: Array<any>): void {
     let downloadedCount = 0;
     this.loaded = new Array(files.length);
-    if (files.length === 0) {
-      this.callback("success", this.loaded);
-      return;
-    }
     files.forEach((value, index) => {
-      if (this.fileQuestion.fileCallbacks) {
+      if (this.fileQuestion?.fileCallbacks) {
         this.fileQuestion.fileCallbacks.downloadFile(this.fileQuestion, this.fileQuestion.name, value, (status, data) => {
           if (!this.fileQuestion || !this.callback) {
             return;

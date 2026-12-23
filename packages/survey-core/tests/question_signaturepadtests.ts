@@ -666,6 +666,35 @@ describe("question signaturepad", () => {
     }
   });
 
+  test("A signature can be cleared from onReadyChanged when its image is downloaded", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "signaturepad", name: "signature", storeDataAsText: false }],
+    });
+    const question = <QuestionSignaturePadModel>survey.getQuestionByName("signature");
+    let finish: any;
+    survey.onDownloadFile.add((_, options) => { finish = options.callback; });
+    survey.data = { signature: "file1.svg" };
+    question.onReadyChanged.add(() => {
+      if (question.isReady && !question.isEmpty()) question.clearValue();
+    });
+    finish("success", "data:image/svg+xml;base64,AAAA");
+    expect(question.isEmpty()).toBe(true);
+    expect(question.isReady).toBe(true);
+  });
+
+  test("onReadyChanged is fired after survey.data is updated when a signature is cleared during a download", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "signaturepad", name: "signature", storeDataAsText: false }],
+    });
+    const question = <QuestionSignaturePadModel>survey.getQuestionByName("signature");
+    survey.onDownloadFile.add(() => { });
+    survey.data = { signature: "file1.svg" };
+    const log = new Array<any>();
+    question.onReadyChanged.add(() => { log.push(JSON.parse(JSON.stringify(survey.data))); });
+    question.clearValue();
+    expect(log).toEqual([{}]);
+  });
+
   test("Check isReady flag with onDownloadFile callback", () => {
     var el = document.createElement("div");
     var canv = document.createElement("canvas");

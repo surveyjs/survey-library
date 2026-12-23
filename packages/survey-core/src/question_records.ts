@@ -4111,11 +4111,16 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   /* At load and when attached, and in a record pushed into an object, a question that stores no records takes no
      absent value: only an assignment of the question's own value empties the count. */
-  // Joining a survey that holds no value is no assignment: the question keeps its count and records. A renamed value is read.
+  /* Joining a survey that holds no value is no assignment: the question keeps its count and records, and writes the records
+     it holds, as a write of its own, so the survey holds them too: a later sync with the survey's data reads them back.
+     The designer writes no value (canStoreRecordsToCount). A renamed value is read. */
   protected initDataFromSurvey(): void {
     const val = !!this.data ? this.data.getValue(this.getValueName()) : undefined;
     if (!this.data || val !== undefined && val !== null || this.isLoadingFromJson || this.valueNameChangeScope.isActive) return super.initDataFromSurvey();
     this.initCommentFromSurvey();
+    if (this.getStoredRecordCount() > 0 && !this.isDesignMode && !this.isRemoteData && !this.isEditingSurveyElement) {
+      this.runAsDefaultValueChange((): void => this.setValueToData(this.valueForSurvey));
+    }
   }
   private valueNameChangeScope: Scope = new Scope();
   protected onValueNameChanged(oldValue: string): void {

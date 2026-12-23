@@ -1,6 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { SurveyModel } from "../src/survey";
 import { JsonObject, Serializer } from "../src/jsonobject";
+import { PageModel } from "../src/page";
 import { QuestionRadiogroupModel } from "../src/question_radiogroup";
 
 const choiceQuestion = {
@@ -240,6 +241,25 @@ describe("Elements by name: pages and records", () => {
     expect(survey.getPanelByName("p") === panel, "panel").toBe(true);
     expect(getFound(survey), "the elements inside choices").toEqual(all);
   });
+  test("a page of a custom type is found as a page", () => {
+    class CustomPage extends PageModel {
+      public getType(): string { return "custompage"; }
+    }
+    Serializer.addClass("custompage", [], () => new CustomPage(""), "page");
+    try {
+      const survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }] });
+      const page = new CustomPage("custom");
+      page.addNewQuestion("text", "q2");
+      survey.addPage(page);
+      expect(survey.getPageByName("custom") === page, "page").toBe(true);
+      expect(survey.getPanelByName("custom"), "not a panel").toBeNull();
+      expect(survey.getQuestionByName("q2") === page.elements[0], "its question").toBe(true);
+      survey.currentPage = "custom";
+      expect(survey.currentPage === page, "the current page is set by name").toBe(true);
+    } finally {
+      Serializer.removeClass("custompage");
+    }
+  });
   test("the designer: an element added to a template or renamed there is found until it is deleted", () => {
     const survey = new SurveyModel();
     survey.setDesignMode(true);
@@ -328,6 +348,71 @@ describe("Elements by name: a dynamic panel template in Survey Creator", () => {
     expect(survey.getQuestionByName("question4") === question, "the new name").toBe(true);
     question.delete();
     expect(survey.getQuestionByName("question4"), "deleted").toBeNull();
+  });
+  const templateOwners = [
+    { type: "paneldynamic", name: "owner", templateElements: [{ type: "text", name: "loaded" }, { type: "panel", name: "loadedPanel", elements: [{ type: "text", name: "q" }] }] },
+    { type: "matrixdynamic", name: "owner", columns: [{ name: "c" }], detailPanelMode: "underRow",
+      detailElements: [{ type: "text", name: "loaded" }, { type: "panel", name: "loadedPanel", elements: [{ type: "text", name: "q" }] }] }
+  ];
+  // A question and a panel are added to the template, and a question inside its loaded panel is renamed
+  const editTemplate = (survey: SurveyModel): any => {
+    const owner = <any>survey.getQuestionByName("owner");
+    // The designer renders the row, and the row links the detail panel to the survey
+    if (owner.getType() === "matrixdynamic") owner.visibleRows[0].showDetailPanel();
+    const template = owner.getPanelInDesignMode();
+    template.elements[1].elements[0].name = "renamed";
+    template.addNewQuestion("text", "added");
+    template.addNewPanel("addedPanel").addNewQuestion("text", "inner");
+    return owner;
+  };
+  const getFoundInTemplate = (survey: SurveyModel): Array<string> => {
+    const res = ["loaded", "renamed", "added", "inner"].filter(name => !!survey.getQuestionByName(name));
+    return res.concat(["loadedPanel", "addedPanel"].filter(name => !!survey.getPanelByName(name)));
+  };
+  const edited = ["renamed", "added", "inner", "addedPanel"];
+  templateOwners.forEach(ownerJson => {
+    test("the template elements are not found after their owner is deleted: " + ownerJson.type, () => {
+      let survey = createDesigner({ elements: [ownerJson] });
+      let owner = editTemplate(survey);
+      expect(getFoundInTemplate(survey), "edited").toEqual(edited);
+      owner.delete();
+      expect(getFoundInTemplate(survey), "the owner is deleted").toEqual([]);
+      survey = createDesigner({ elements: [{ type: "panel", name: "p", elements: [ownerJson] }] });
+      editTemplate(survey);
+      survey.getPanelByName("p").delete();
+      expect(getFoundInTemplate(survey), "the panel is deleted").toEqual([]);
+      survey = createDesigner({ pages: [{ name: "page1", elements: [ownerJson] }, { name: "page2" }] });
+      editTemplate(survey);
+      survey.pages[0].delete();
+      expect(getFoundInTemplate(survey), "the page is deleted").toEqual([]);
+      survey = createDesigner({ elements: [{ type: "paneldynamic", name: "root", templateElements: [ownerJson] }] });
+      const root = <any>survey.getQuestionByName("root");
+      root.template.elements[0].name = "owner2";
+      root.template.elements[0].name = "owner";
+      editTemplate(survey);
+      expect(getFoundInTemplate(survey), "edited in a nested template").toEqual(edited);
+      root.delete();
+      expect(getFoundInTemplate(survey), "the root owner is deleted").toEqual([]);
+    });
+    test("the template elements are found again after their owner is moved or its deletion is undone: " + ownerJson.type, () => {
+      const survey = createDesigner({ pages: [{ name: "page1", elements: [ownerJson] }, { name: "page2" }] });
+      const owner = editTemplate(survey);
+      const added = survey.getQuestionByName("added");
+      // The calls of Creator on a drop
+      survey.startMovingQuestion();
+      survey.pages[0].removeElement(owner);
+      survey.pages[1].insertElement(owner);
+      survey.stopMovingQuestion();
+      expect(getFoundInTemplate(survey), "moved: the same elements, not the loaded ones").toEqual(edited);
+      survey.pages[1].removeElement(owner);
+      expect(getFoundInTemplate(survey), "removed").toEqual([]);
+      survey.pages[1].addElement(owner);
+      expect(getFoundInTemplate(survey), "added back").toEqual(edited);
+      added.delete();
+      survey.pages[1].removeElement(owner);
+      survey.pages[1].addElement(owner);
+      expect(getFoundInTemplate(survey), "a deleted template question does not come back").toEqual(["renamed", "inner", "addedPanel"]);
+    });
   });
   test("a removed page, panel or question is not found after it is renamed", () => {
     const survey = createDesigner({ pages: [{ name: "page1", elements: [{ type: "text", name: "q" }] }, { name: "page2", elements: [

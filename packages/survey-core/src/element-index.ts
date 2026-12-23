@@ -1,13 +1,15 @@
 import type { ISurveyElement } from "./base-interfaces";
 import type { HashTable } from "./helpers";
+import { PageModel } from "./page";
 import type { PanelModelBase } from "./panel";
 import type { Question } from "./question";
 
 export type ElementKind = "question" | "panel" | "page";
-// Not isPage and isPanel: a page inside the single page or the preview has a parent, and it is a panel there
+// Not isPage and isPanel: a page inside the single page or the preview has a parent, and it is a panel there.
+// Not getType(): a custom page class has its own type.
 function getKind(el: ISurveyElement): ElementKind {
   if (el.isQuestion) return "question";
-  return el.getType() === "page" ? "page" : "panel";
+  return el instanceof PageModel ? "page" : "panel";
 }
 
 // Elements by a key, exact and lower-case. A key gives a list: questions share value names, and a loaded JSON may
@@ -59,18 +61,24 @@ class ElementHash {
 export class ElementIndex {
   private names = new ElementHash();
   private valueNames = new ElementHash();
+  // The template elements that left the index with their owner. They come back with it: the designer moves an element
+  // and undoes its deletion by adding the same object again.
+  private removedTemplateElements = new WeakSet<ISurveyElement>();
 
   public has(el: ISurveyElement): boolean {
     return this.names.has(el);
   }
-  // With the elements inside it, the ones in the choices of a question included
+  // With the elements inside it, the ones in the choices of a question included. The elements of a template are not
+  // added: only the ones that were in the index before come back.
   public add(el: ISurveyElement): void {
     this.set(el);
     this.getChildren(el).forEach(child => this.add(child));
+    this.getTemplateElements(el).forEach(child => this.restoreTemplateElement(child));
   }
   public remove(el: ISurveyElement): void {
     this.delete(el);
     this.getChildren(el).forEach(child => this.remove(child));
+    this.getTemplateElements(el).forEach(child => this.removeTemplateElement(child));
   }
   // The element only, without the elements inside it
   public delete(el: ISurveyElement): void {
@@ -93,7 +101,21 @@ export class ElementIndex {
     this.names.set(el, el.name);
     this.valueNames.set(el, el.isQuestion ? (<Question>el).getValueName() : el.name);
   }
+  private removeTemplateElement(el: ISurveyElement): void {
+    if (this.has(el)) {
+      this.removedTemplateElements.add(el);
+      this.delete(el);
+    }
+    this.getChildren(el).concat(this.getTemplateElements(el)).forEach(child => this.removeTemplateElement(child));
+  }
+  private restoreTemplateElement(el: ISurveyElement): void {
+    if (this.removedTemplateElements.delete(el)) { this.set(el); }
+    this.getChildren(el).concat(this.getTemplateElements(el)).forEach(child => this.restoreTemplateElement(child));
+  }
   private getChildren(el: ISurveyElement): Array<ISurveyElement> {
     return el.isQuestion ? (<Question>el).getChoiceElements() : (<PanelModelBase><any>el).elements;
+  }
+  private getTemplateElements(el: ISurveyElement): Array<ISurveyElement> {
+    return el.isQuestion ? (<Question>el).getRecordTemplateElements() : [];
   }
 }

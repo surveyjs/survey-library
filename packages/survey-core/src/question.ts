@@ -895,6 +895,8 @@ export class Question extends SurveyElement<Question>
   }
   // The elements inside the choices, of the created choice panels only
   public getChoiceElements(): Array<IElement> { return []; }
+  // The elements of the template the records are built from: a dynamic panel template, a detail panel
+  public getRecordTemplateElements(): Array<IElement> { return []; }
   protected getPageVisibleIndex(): number { return (<any>this.page)?.visibleIndex || -1; }
   public delete(doDispose: boolean = true): void {
     this.removeFromParent();

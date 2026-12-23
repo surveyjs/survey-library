@@ -4155,8 +4155,9 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     this.updateItemsFromRecords(oldRecords);
   }
   protected followCountWithObjects(isRebuilt: boolean, oldRecords?: any): void { }
+  // A position the old value did not hold showed a created record, as one the new value does not hold shows.
   protected isAssignedRecordChanged(oldRecords: any, recordIndex: number): boolean {
-    return QuestionRecordsModel.isRecordChanged(this.recordsSource["readRecordInAnswer"](oldRecords, recordIndex), this.getAssignedRecord(this.getStoredRecords(), recordIndex));
+    return QuestionRecordsModel.isRecordChanged(this.getAssignedRecord(oldRecords, recordIndex), this.getAssignedRecord(this.getStoredRecords(), recordIndex));
   }
   // An empty value padded to the minimum with records that hold nothing stays empty, as the matrix's has.
   private hasPaddedRecordContent(): boolean {

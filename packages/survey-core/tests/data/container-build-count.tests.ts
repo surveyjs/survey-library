@@ -1885,6 +1885,18 @@ describe("records count, padding and assignment: one rule for both types", () =>
       expect(dataOf(kit), "#5: the expression wins, stored").toStrictEqual(records(2));
     });
   });
+  /* An absent value assigned again changes no record: the panels show created records before and after, and stay.
+     survey.data runs the assignment twice (SurveyModel.setDataCore), so one load builds the panels once. */
+  test("an absent value assigned again keeps the panels that show created records [pd]", () => {
+    const kit = create("pd", { count: 2 }, [{ type: "text", name: "a" }]);
+    build(kit);
+    kit.survey.data = null;
+    const panels = kit.q.panels.slice();
+    kit.survey.data = null;
+    expect(kit.q.panels.length, "#1: the panels").toBe(2);
+    expect(kit.q.panels[0] === panels[0] && kit.q.panels[1] === panels[1], "#2: the same panels").toBe(true);
+    expect(panels.some((panel: any) => panel.isDisposed), "#3: none disposed").toBe(false);
+  });
 });
 
 describe("records assignment: the objects, the count and the survey after the value changes", () => {

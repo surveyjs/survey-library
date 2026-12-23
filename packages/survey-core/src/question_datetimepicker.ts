@@ -368,6 +368,7 @@ export class QuestionDateTimePickerModel extends Question {
         if (!!this.survey)this.processPopupVisiblilityChanged(this.popupModelValue, options.isVisible);
         if (options.isVisible) {
           this.discardPopupDraft = true;
+          this.popupSelectionCleared = false;
           this.openedInputDraft = {
             single: this._inputValue,
             start: this._startInputValue,
@@ -430,17 +431,21 @@ export class QuestionDateTimePickerModel extends Question {
       id: "sv-datetimepicker-apply",
       title: this.getLocalizationFormatString("modalApplyButtonText"),
       appearance: { style: "brand", mode: "primary", size: this.isMobile ? "medium" : "small" },
+      css: "sv-datetimepicker-footer-apply",
       action: () => this.applyPopupSelection()
     };
-    // The phone sheet stacks the buttons, and Apply, the main one, goes on top.
-    // On a desktop, Today / Now stays on the start edge and Apply on the end edge.
-    const actions: Array<IAction> = this.isMobile ? [apply, this.getPopupShortcutAction()] : [this.getPopupShortcutAction(), apply];
-    if (this.isMobile && this.range && !this.isTime && !this.isDateTime) {
+    // Today / Now on the start edge, Apply on the end edge. In the phone sheet they share one row:
+    // Today / Now as wide as its text, Apply takes the rest.
+    const actions: Array<IAction> = [this.getPopupShortcutAction(), apply];
+    // Every phone sheet has Clear. It stays in this action bar and CSS places it in the sheet header, before the close button.
+    // The first click clears the selection in the sheet; a click when nothing is selected empties the field and closes the sheet.
+    if (this.isMobile) {
       actions.push({
         id: "sv-datetimepicker-reset",
         title: this.getLocalizationFormatString("clearCaption"),
-        appearance: { style: "brand", mode: "secondary", size: "medium" },
-        action: () => this.resetMobileSelection()
+        css: "sv-datetimepicker-footer-clear",
+        appearance: { style: "brand", mode: "tertiary", size: "small" },
+        action: () => this.isPopupSelectionEmpty() ? this.clearFromPopup() : this.clearPopupSelection()
       });
     }
     return actions;
@@ -487,6 +492,10 @@ export class QuestionDateTimePickerModel extends Question {
     return best;
   }
   private applyPopupSelection(): void {
+    if (this.popupSelectionCleared && !this.hasPopupPick()) {
+      this.clearFromPopup();
+      return;
+    }
     if (this.isDateTime) {
       this.applyDateTimeSelection();
       return;
@@ -595,13 +604,37 @@ export class QuestionDateTimePickerModel extends Question {
     }
     this.popupModel.hide();
   }
-  private resetMobileSelection(): void {
-    this.calendar.value = undefined;
-    this.calendar.setRangeStart(undefined);
+  // Set by Clear: the selection in the popup was cleared, so Apply empties the field. Reset when the popup opens.
+  private popupSelectionCleared: boolean = false;
+  private hasPopupPick(): boolean {
+    return !!this.calendar.value || !!this.calendar.rangeStart || !!this.committedTimeValue[this.activeField()];
+  }
+  private isPopupSelectionEmpty(): boolean {
+    if (this.hasPopupPick()) return false;
+    if (this.popupSelectionCleared) return true;
+    const field = this.activeField();
+    const texts = field === "single" && this.range ? [this._startInputValue, this._endInputValue] : [this.draftOf(field)];
+    return this.isEmpty() && !texts.some(text => this.hasInputText(text));
+  }
+  private clearPopupSelection(): void {
+    this.popupSelectionCleared = true;
+    if (!this.isTime) {
+      this.calendar.value = undefined;
+      this.calendar.setRangeStart(undefined);
+    }
+    // After the calendar: a cleared day must not fill the time back from the value
+    this.committedTimeValue = {};
+    this._inputValue = undefined;
     this._startInputValue = undefined;
     this._endInputValue = undefined;
     this.maskInputAdapters.forEach(adapter => adapter.updateInputElementValue(undefined));
+    this.updateTimeList();
     this.updateEditorButtons();
+  }
+  private clearFromPopup(): void {
+    this.discardPopupDraft = false;
+    this.clearInput();
+    this.hidePopup();
   }
   public togglePopup(field?: string): void {
     const nextField = field || "single";
@@ -1764,7 +1797,7 @@ export class QuestionDateTimePickerModel extends Question {
     const clock = this.clockOptions();
     const current = this.isDateTime && this.range
       ? (this.committedTimeValue[field] || timePart(this.getInputISODate(this.draftOf(field))))
-      : this.isDateTime ? (timePart(this.value) || this.committedTimeValue.single) : this.committedTimeValue[field];
+      : this.isDateTime ? (this.popupSelectionCleared ? this.committedTimeValue.single : (timePart(this.value) || this.committedTimeValue.single)) : this.committedTimeValue[field];
     const filter = this.getTimeFilterText();
     const after = this.laterTimeBound();
     if (!!this.timeListValue) {

@@ -476,7 +476,45 @@ export var ukrainianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "відкривати",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Закрити"
+  keyboardHintCloseText: "Закрити",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "для жирного шрифту",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "для курсиву",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "для підкреслення",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Форматування",
+  // [Auto-translated] "Bold"
+  richTextBold: "Жирний шрифт",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Курсивом",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Підкреслити",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Закреслення",
+  // [Auto-translated] "Link"
+  richTextLink: "Посилання",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Маркований список",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Нумерований список",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Чітке форматування",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Заголовок посилання",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Видалити посилання",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Копіювати посилання",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Редагувати посилання",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// або mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Введіть посилання, яке починається з http://, https:// або mailto:"
 };
 
 setupLocale({ localeCode: "uk", strings: ukrainianSurveyStrings, nativeName: "українська", englishName: "Ukrainian" });

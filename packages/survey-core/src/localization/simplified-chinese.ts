@@ -458,7 +458,45 @@ export var simplifiedChineseSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "开场",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "结束"
+  keyboardHintCloseText: "结束",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "加粗",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "针对斜体",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "用于下划线",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "格式化",
+  // [Auto-translated] "Bold"
+  richTextBold: "粗体",
+  // [Auto-translated] "Italic"
+  richTextItalic: "斜体",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "下划线",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "删除线",
+  // [Auto-translated] "Link"
+  richTextLink: "链接",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "项目符号列表",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "编号列表",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "清晰格式化",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "链接标题",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "移除链接",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "复制链接",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "编辑链接",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://、https:// 或 mailto：",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "请输入以 http://、https:// 或 mailto 开头的链接："
 };
 
 setupLocale({ localeCode: "zh-cn", strings: simplifiedChineseSurveyStrings, nativeName: "简体中文", englishName: "Simplified Chinese" });

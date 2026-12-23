@@ -458,7 +458,45 @@ export var kazakhStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "Ашылу",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "жабу үшін"
+  keyboardHintCloseText: "жабу үшін",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "қалың әріптер үшін",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "курсив үшін",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "астын сызу үшін",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Форматтау",
+  // [Auto-translated] "Bold"
+  richTextBold: "Қалың әріппен",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Курсив",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Астын сызу",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Сызу",
+  // [Auto-translated] "Link"
+  richTextLink: "Сілтеме",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Белгіленген тізім",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Нөмірленген тізім",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Таза форматтау",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Сілтеме тақырыбы",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Сілтемені жою",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Сілтемені көшіру",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Сілтемені өңдеу",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// немесе mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https:// немесе mailto деп басталатын сілтемені енгізіңіз:"
 };
 
 setupLocale({ localeCode: "kk", strings: kazakhStrings, nativeName: "kazakh", englishName: "Kazakh" });

@@ -8947,6 +8947,7 @@ export class SurveyModel extends SurveyElementCore
   }
   elementRenamed(element: ISurveyElement): void {
     this.elementIndex.rename(element);
+    if (this.isInDesignerTemplate(element)) { this.elementIndex.add(element); }
   }
   choiceElementsChanged(question: Question, removedElements: Array<IElement>): void {
     removedElements.forEach(el => this.elementIndex.remove(el));
@@ -8954,11 +8955,18 @@ export class SurveyModel extends SurveyElementCore
   }
   private elementIndex = new ElementIndex();
   // The elements of a record or of its template (a dynamic panel, a detail panel) are not in a page of the survey:
-  // their owner finds them.
+  // their owner finds them. In the designer the survey finds a template element too, once it is added or renamed there.
   private addToElementIndex(element: IElement): void {
     let parent = element.parent;
     while(!!parent && !this.elementIndex.has(parent)) parent = parent.parent;
-    if (!!parent) { this.elementIndex.add(element); }
+    if (!!parent || this.isInDesignerTemplate(element)) { this.elementIndex.add(element); }
+  }
+  private isInDesignerTemplate(element: ISurveyElement): boolean {
+    if (!this.isDesignMode || this.isLoadingFromJson || !element.parent) return false;
+    let root = element.parent;
+    while(!!root.parent) root = root.parent;
+    // A page here is a removed one
+    return !root.isPage;
   }
   panelAdded(panel: PanelModel, index: number, parentPanel: any, rootPanel: any): void {
     if (!panel.name) {

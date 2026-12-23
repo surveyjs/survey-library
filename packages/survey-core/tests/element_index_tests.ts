@@ -1,5 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { SurveyModel } from "../src/survey";
+import { JsonObject, Serializer } from "../src/jsonobject";
 import { QuestionRadiogroupModel } from "../src/question_radiogroup";
 
 const choiceQuestion = {
@@ -204,6 +205,23 @@ describe("Elements by name: pages and records", () => {
     expect(survey.getPageByName("page2").name).toBe("page2");
     expect(survey.getPanelByName("p2").name).toBe("p2");
   });
+  test("the designer: an element added to a template or renamed there is found until it is deleted", () => {
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    survey.fromJSON({ elements: [{ type: "paneldynamic", name: "dp", templateElements: [{ type: "text", name: "q1" }, { type: "text", name: "q2" }] }] });
+    const template = (<any>survey.getQuestionByName("dp")).template;
+    expect(survey.getQuestionByName("q1"), "loaded: as before").toBeNull();
+    const added = template.addNewQuestion("text", "added");
+    expect(survey.getQuestionByName("added") === added, "added").toBe(true);
+    template.addNewPanel("panel").addNewQuestion("text", "inner");
+    expect(survey.getQuestionByName("inner")?.name, "added in a panel").toBe("inner");
+    template.elements[0].name = "renamed";
+    expect(survey.getQuestionByName("renamed") === template.elements[0], "renamed").toBe(true);
+    template.elements[1].valueName = "v";
+    expect(survey.getQuestionByValueName("v") === template.elements[1], "valueName").toBe(true);
+    added.delete();
+    expect(survey.getQuestionByName("added"), "deleted").toBeNull();
+  });
   test("the elements of a dynamic panel, its template and a detail panel are not found, also after an edit", () => {
     const elements = [{ type: "panel", name: "rp", elements: [{ type: "text", name: "rq" }] }, choiceQuestion];
     const survey = new SurveyModel({ elements: [
@@ -226,5 +244,84 @@ describe("Elements by name: pages and records", () => {
     ["rq", "rq2", "addedQ", "q1"].forEach(name => expect(survey.getQuestionByName(name), name).toBeNull());
     ["rp", "added", "np2"].forEach(name => expect(survey.getPanelByName(name), name).toBeNull());
     expect(survey.getQuestionByValueName("rv")).toBeNull();
+  });
+});
+
+describe("Elements by name: a dynamic panel template in Survey Creator", () => {
+  // The calls of Creator: createNewElement(), copyQuestion() and its onQuestionAdded handler, which sets the name again
+  const createDesigner = (json: any): SurveyModel => {
+    const survey = new SurveyModel();
+    survey.setDesignMode(true);
+    survey.fromJSON(json);
+    survey.onQuestionAdded.add((_, options) => { const name = options.question.name; options.question.name = name; });
+    return survey;
+  };
+  const createElement = (json: any, name: string): any => {
+    const element = Serializer.createClass(json.type);
+    new JsonObject().toObject(json, element);
+    element.name = name;
+    return element;
+  };
+  const copyElement = (element: any, name: string): any => {
+    const json = new JsonObject().toJsonObject(element);
+    json.type = element.getType();
+    const res = createElement(json, name);
+    element.parent.addElement(res, element.parent.elements.indexOf(element) + 1);
+    return res;
+  };
+  const json = { logoPosition: "right", pages: [{ name: "page1", elements: [
+    { type: "paneldynamic", name: "question1", templateElements: [{ type: "text", name: "question2" }] }
+  ] }] };
+  const getTemplate = (survey: SurveyModel): any => (<any>survey.getQuestionByName("question1")).template;
+  test("fast copy from paneldynamic", () => {
+    const survey = createDesigner(json);
+    expect(getTemplate(survey).elements).toHaveLength(1);
+    copyElement(getTemplate(survey).elements[0], "question3");
+    expect(survey.pages[0].questions).toHaveLength(1);
+    expect(survey.getQuestionByName("question3")).toBeTruthy();
+    expect(getTemplate(survey).elements).toHaveLength(2);
+    expect(getTemplate(survey).elements[1].name).toEqual("question3");
+    expect(survey.getQuestionByName("question3") === getTemplate(survey).elements[1]).toBe(true);
+  });
+  test("a question added from the toolbox and then renamed, and a deleted one", () => {
+    const survey = createDesigner(json);
+    const question = createElement({ type: "text" }, "question3");
+    getTemplate(survey).addElement(question, -1);
+    expect(survey.getQuestionByName("question3") === question, "added").toBe(true);
+    question.name = "question4";
+    expect(survey.getQuestionByName("question3"), "the old name").toBeNull();
+    expect(survey.getQuestionByName("question4") === question, "the new name").toBe(true);
+    question.delete();
+    expect(survey.getQuestionByName("question4"), "deleted").toBeNull();
+  });
+  test("a removed page, panel or question is not found after it is renamed", () => {
+    const survey = createDesigner({ pages: [{ name: "page1", elements: [{ type: "text", name: "q" }] }, { name: "page2", elements: [
+      { type: "panel", name: "panel1" }, { type: "text", name: "question1" }, { type: "text", name: "question2" }
+    ] }] });
+    const page = survey.pages[1];
+    const [panel, question1, question2] = <Array<any>>page.elements;
+    page.removeElement(panel);
+    page.removeElement(question1);
+    page.enableOnElementRerenderedEvent();
+    survey.removePage(page);
+    page.name = "page3";
+    panel.name = "panel3";
+    question1.name = "question3";
+    expect(survey.getPageByName("page3"), "the page is still rendered").toBeNull();
+    page.disableOnElementRerenderedEvent();
+    page.name = "page4";
+    question2.name = "question4";
+    ["page2", "page3", "page4"].forEach(name => expect(survey.getPageByName(name), name).toBeNull());
+    ["panel1", "panel3"].forEach(name => expect(survey.getPanelByName(name), name).toBeNull());
+    ["question1", "question2", "question3", "question4"].forEach(name => expect(survey.getQuestionByName(name), name).toBeNull());
+  });
+  test("a copied panel with a question", () => {
+    const survey = createDesigner({ elements: [{ type: "paneldynamic", name: "question1", templateElements: [
+      { type: "panel", name: "panel1", elements: [{ type: "text", name: "question2" }] }
+    ] }] });
+    const template = getTemplate(survey);
+    const panelJson = { type: "panel", elements: [{ type: "text", name: "question3" }] };
+    template.addElement(createElement(panelJson, "panel2"), 1);
+    expect(survey.getQuestionByName("question3") === template.elements[1].elements[0]).toBe(true);
   });
 });

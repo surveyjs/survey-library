@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { Question } from "../../src/question";
 import { QuestionCommentModel } from "../../src/question_comment";
 import { QuestionMatrixDropdownModel } from "../../src/question_matrixdropdown";
@@ -184,5 +184,36 @@ describe("a richtext question does not change today's text path", () => {
     expect(question.locTitle.renderedHtml).toBe("Rich answer");
     expect(String(question.displayValue)).toBe("<b>ok</b>");
     expect(names).not.toContain("value");
+  });
+});
+
+describe("the character counter of a richtext question", () => {
+  test("the value is parsed as HTML only when there is a limit to count it against", () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "rich" }] });
+    const question = <QuestionRichTextModel>survey.getQuestionByName("rich");
+    const parse = vi.spyOn(DOMParser.prototype, "parseFromString");
+    try {
+      question.value = "<b>abc</b>";
+      expect(parse, "no limit: nothing is parsed").not.toHaveBeenCalled();
+      expect(question.characterCounter.remainingCharacterCounter, "no limit: no counter").toBe("");
+
+      question.maxLength = 10;
+      expect(parse, "a limit: the value is parsed").toHaveBeenCalled();
+      expect(question.characterCounter.remainingCharacterCounter, "tags are not counted").toBe("3/10");
+      question.value = "<b>abcd</b>";
+      expect(question.characterCounter.remainingCharacterCounter, "the counter follows the value").toBe("4/10");
+
+      parse.mockClear();
+      question.maxLength = 0;
+      question.value = "<b>abcde</b>";
+      expect(parse, "the limit is removed: nothing is parsed").not.toHaveBeenCalled();
+      expect(question.characterCounter.remainingCharacterCounter, "the limit is removed: no counter").toBe("");
+
+      survey.maxTextLength = 20;
+      question.maxLength = -1;
+      expect(question.characterCounter.remainingCharacterCounter, "the survey's limit").toBe("5/20");
+    } finally {
+      parse.mockRestore();
+    }
   });
 });

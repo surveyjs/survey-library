@@ -68,7 +68,10 @@ export class QuestionRichTextModel extends QuestionCommentModel {
   }
   // The limit and the counter are for the text a respondent sees, not for its tags.
   public updateRemainingCharacterCounter(newValue: string): void {
-    super.updateRemainingCharacterCounter(getVisibleText(newValue, !this.acceptCarriageReturn));
+    // Without a limit there is no counter. The visible text needs the HTML parsed, which is slow, and this runs
+    // on every value change.
+    const text = this.getMaxLength() > 0 ? getVisibleText(newValue, !this.acceptCarriageReturn) : newValue;
+    super.updateRemainingCharacterCounter(text);
   }
   // Comment theme classes (form box, input, grip). Rich-text names are added in updateCssClasses.
   protected getCssType(): string {

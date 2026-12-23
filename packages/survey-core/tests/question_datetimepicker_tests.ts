@@ -2079,68 +2079,6 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.popupModel.title).toBe("");
   });
 
-  test("Mobile Clear clears the selection first and empties the field on a second click", () => {
-    const q = createQuestion({ range: true });
-    const root = document.createElement("div");
-    root.appendChild(document.createElement("input"));
-    root.appendChild(document.createElement("input"));
-    q.value = ["2026-11-05", "2026-11-12"];
-    q.afterRenderQuestionElement(root);
-    const inputs = root.querySelectorAll("input");
-    expect(inputs[0].value).toBe("11/05/2026");
-    expect(inputs[1].value).toBe("11/12/2026");
-    const actions = mobileFooterActions(q);
-    const clear = () => actions.filter(action => action.id === "sv-datetimepicker-reset")[0].action();
-    q.isMobile = true;
-    q.popupModel.show();
-    clear();
-    expect(q.popupModel.isVisible, "the first click keeps the sheet open").toBe(true);
-    expect(q.value).toEqual(["2026-11-05", "2026-11-12"]);
-    expect(inputs[0].value).toBe("mm/dd/yyyy");
-    expect(inputs[1].value).toBe("mm/dd/yyyy");
-    expect(q.calendar.value).toBeUndefined();
-    expect(q.calendar.rangeStart).toBeUndefined();
-    clear();
-    expect(q.isEmpty(), "the second click empties the field").toBe(true);
-    expect(q.popupModel.isVisible).toBe(false);
-    q.beforeDestroyQuestionElement(root);
-  });
-
-  test("Mobile Clear and then Apply empties the field, Clear and then close keeps it", () => {
-    const q = createQuestion();
-    q.value = "2026-11-09";
-    const actions = mobileFooterActions(q);
-    const click = (id: string) => actions.filter(action => action.id === id)[0].action();
-    q.isMobile = true;
-    q.popupModel.show();
-    click("sv-datetimepicker-reset");
-    q.popupModel.hide();
-    expect(q.value, "closing without Apply keeps the value").toBe("2026-11-09");
-
-    q.popupModel.show();
-    click("sv-datetimepicker-reset");
-    click("sv-datetimepicker-apply");
-    expect(q.isEmpty()).toBe(true);
-    expect(q.popupModel.isVisible).toBe(false);
-
-    q.popupModel.show();
-    click("sv-datetimepicker-reset");
-    expect(q.popupModel.isVisible, "an empty field: Clear closes at once").toBe(false);
-
-    const time = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
-    time.value = "09:30";
-    const timeActions = mobileFooterActions(time);
-    const clickTime = (id: string) => timeActions.filter(action => action.id === id)[0].action();
-    time.isMobile = true;
-    time.popupModel.show();
-    clickTime("sv-datetimepicker-reset");
-    expect(time.popupModel.isVisible).toBe(true);
-    expect(time.value).toBe("09:30");
-    time.selectTime("10:00");
-    clickTime("sv-datetimepicker-apply");
-    expect(time.value, "a slot picked after Clear is applied").toBe("10:00");
-  });
-
   test("Mobile Apply with only a range start keeps start and leaves end empty", () => {
     const q = createQuestion({ range: true });
     q.value = ["2026-11-05", "2026-11-12"];
@@ -2159,15 +2097,15 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.popupModel.isVisible).toBe(false);
   });
 
-  test("The footer has Today and Apply, and the phone sheet adds Clear", () => {
+  test("The footer has Today and Apply on a phone and on a desktop", () => {
     const q = createQuestion();
     const actions = mobileFooterActions(q);
     const looks = () => actions.map(action => action.appearance?.mode + " " + action.appearance?.size);
     q.isMobile = true;
     q.popupModel.show();
-    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply", "sv-datetimepicker-reset"]);
-    expect(actions.map(action => action.css)).toEqual(["sv-datetimepicker-footer-shortcut", "sv-datetimepicker-footer-apply", "sv-datetimepicker-footer-clear"]);
-    expect(looks(), "the phone sheet").toEqual(["secondary medium", "primary medium", "tertiary small"]);
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply"]);
+    expect(actions.map(action => action.css)).toEqual(["sv-datetimepicker-footer-shortcut", "sv-datetimepicker-footer-apply"]);
+    expect(looks(), "the phone sheet").toEqual(["secondary medium", "primary medium"]);
     q.isMobile = false;
     expect(q.popupModel.showFooter).toBe(true);
     expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply"]);
@@ -2177,7 +2115,7 @@ describe("QuestionDateTimePickerModel range", () => {
     const rangeActions = mobileFooterActions(range);
     range.isMobile = true;
     range.popupModel.show();
-    expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply", "sv-datetimepicker-reset"]);
+    expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply"]);
     range.isMobile = false;
     expect(range.popupModel.showFooter).toBe(true);
     expect(rangeActions.map(action => action.id)).toEqual(["sv-datetimepicker-today", "sv-datetimepicker-apply"]);
@@ -2208,7 +2146,7 @@ describe("QuestionDateTimePickerModel range", () => {
     list.isMobile = true;
     list.popupModel.show();
     expect(list.popupModel.showFooter).toBe(true);
-    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-now", "sv-datetimepicker-apply", "sv-datetimepicker-reset"]);
+    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-now", "sv-datetimepicker-apply"]);
     list.selectTime("09:30");
     expect(list.value).toBeFalsy();
     actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
@@ -2227,7 +2165,7 @@ describe("QuestionDateTimePickerModel range", () => {
     columns.isMobile = true;
     columns.popupModel.show();
     expect(columns.popupModel.showFooter).toBe(true);
-    expect(columnActions.map(action => action.id)).toEqual(["sv-datetimepicker-now", "sv-datetimepicker-apply", "sv-datetimepicker-reset"]);
+    expect(columnActions.map(action => action.id)).toEqual(["sv-datetimepicker-now", "sv-datetimepicker-apply"]);
     columns.selectTime("09:30");
     expect(columns.value).toBeFalsy();
     columnActions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();

@@ -762,20 +762,15 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
   }
 }
 
-// Phone sheet header in one row: the title at the start, then Clear and the close button at the end.
-// Clear stays in the footer action bar and is placed over the header, right before the close button
-// (both are absolute in the sheet container). The title is default-strong;
-// the title and the description are one line each, cut with an ellipsis.
+// Phone sheet header in one row: the title at the start, the close button at the end.
+// The title is default-strong; the title and the description are one line each, cut with an ellipsis.
 .sv-datetimepicker-popup.sv-popup--sheet {
-  // Clear is right before the close button, with no gap. The title keeps room for both (Clear up to size-x1000 wide)
-  --sv-datetimepicker-sheet-clear-end: calc(var(--sjs2-spacing-x200) + var(--sjs2-size-x500));
-
   .sv-popup__body-header {
     box-sizing: border-box;
-    // The buttons are x200 from the top of the sheet. The title is centered on them
+    // The close button is x200 from the top of the sheet. The title is centered on it
     min-height: calc(var(--sjs2-spacing-x200) + var(--sjs2-size-x500));
     justify-content: center;
-    padding: var(--sjs2-spacing-x200) calc(var(--sv-datetimepicker-sheet-clear-end) + var(--sjs2-size-x1000) + var(--sjs2-spacing-x100)) 0 var(--sjs2-spacing-x200);
+    padding: var(--sjs2-spacing-x200) calc(var(--sjs2-spacing-x200) + var(--sjs2-size-x500) + var(--sjs2-spacing-x100)) 0 var(--sjs2-spacing-x200);
     text-align: start;
   }
 
@@ -794,17 +789,5 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
     white-space: nowrap;
     text-overflow: ellipsis;
     text-align: start;
-  }
-
-  .sv-popup__body-footer .sd-action-bar .sd-action-bar__item.sv-datetimepicker-footer-clear {
-    position: absolute;
-    top: var(--sjs2-spacing-x200);
-    inset-inline-end: var(--sv-datetimepicker-sheet-clear-end);
-    width: auto;
-    margin: 0;
-
-    .sd-action-bar__item-content {
-      width: auto;
-    }
   }
 }

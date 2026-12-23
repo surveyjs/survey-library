@@ -458,8 +458,29 @@ export class QuestionDateTimePickerModel extends Question {
       title: this.getLocalizationFormatString(isNow ? "nowButtonText" : "todayButtonText"),
       css: "sv-datetimepicker-footer-shortcut",
       appearance: { style: "brand", mode: "secondary", size: this.isMobile ? "medium" : "small" },
-      action: () => isNow ? this.selectNow() : this.selectToday()
+      // A second click, when today / now is already selected, applies it and closes the popup
+      action: () => {
+        if (this.isShortcutSelected(isNow)) {
+          this.applyPopupSelection();
+          return;
+        }
+        if (isNow)this.selectNow(); else this.selectToday();
+      }
     };
+  }
+  private isShortcutSelected(isNow: boolean): boolean {
+    const today = Helpers.convertDateToString(getToday());
+    const isToday = (date: Date): boolean => !!date && Helpers.convertDateToString(date) === today;
+    if (!this.isTime) {
+      const value = this.calendar.value;
+      const dateSelected = this.range && !isNow
+        ? isToday(this.calendar.rangeStart) || (Array.isArray(value) && isToday(value[0]) && isToday(value[1]))
+        : isToday(this.selectedDate());
+      if (!dateSelected) return false;
+    }
+    if (!isNow) return true;
+    const slot = this.nearestNowSlot();
+    return !!slot && this.committedTimeValue[this.activeField()] === slot;
   }
   private selectToday(): void {
     const today = getToday();

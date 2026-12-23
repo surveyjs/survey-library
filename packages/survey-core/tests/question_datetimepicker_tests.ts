@@ -992,6 +992,82 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.value).toBe("2026-11-18T10:15");
   });
 
+  test("A second click on Today applies today and closes the popup", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 17));
+    const q = createQuestion();
+    q.value = "2026-11-09";
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    const today = actions.filter(action => action.id === "sv-datetimepicker-today")[0];
+    today.action();
+    expect(q.value, "the first click only selects today").toBe("2026-11-09");
+    expect(q.popupModel.isVisible).toBe(true);
+    today.action();
+    expect(q.value).toBe("2026-11-18");
+    expect(q.popupModel.isVisible).toBe(false);
+
+    q.togglePopup();
+    q.calendar.selectDate(d(2026, 11, 12));
+    today.action();
+    expect(q.popupModel.isVisible, "another day is selected: Today selects today").toBe(true);
+    expect(q.calendar.value.getTime()).toBe(d(2026, 11, 18).getTime());
+  });
+
+  test("Today on an already selected today applies it", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 17));
+    const q = createQuestion();
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    q.calendar.selectDate(d(2026, 11, 18));
+    actions.filter(action => action.id === "sv-datetimepicker-today")[0].action();
+    expect(q.value).toBe("2026-11-18");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("A second click on Now applies the slot and closes the popup", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 17));
+    const time = createQuestion({ pickerType: "time", timeView: "multiSection", timePattern: "HH:MM", min: "09:00", max: "12:00", step: 15 });
+    const timeActions = mobileFooterActions(time);
+    time.togglePopup();
+    const timeNow = timeActions.filter(action => action.id === "sv-datetimepicker-now")[0];
+    timeNow.action();
+    expect(time.value).toBeFalsy();
+    expect(time.popupModel.isVisible).toBe(true);
+    timeNow.action();
+    expect(time.value).toBe("10:15");
+    expect(time.popupModel.isVisible).toBe(false);
+
+    const dateTime = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 15 });
+    const dateTimeActions = mobileFooterActions(dateTime);
+    dateTime.togglePopup();
+    const dateTimeNow = dateTimeActions.filter(action => action.id === "sv-datetimepicker-now")[0];
+    dateTimeNow.action();
+    expect(dateTime.isEmpty()).toBe(true);
+    expect(dateTime.popupModel.isVisible).toBe(true);
+    dateTimeNow.action();
+    expect(dateTime.value).toBe("2026-11-18T10:15");
+    expect(dateTime.popupModel.isVisible).toBe(false);
+  });
+
+  test("A second click on Today in a range applies today as the range start", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 17));
+    const q = createQuestion({ range: true });
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    const today = actions.filter(action => action.id === "sv-datetimepicker-today")[0];
+    today.action();
+    expect(q.popupModel.isVisible).toBe(true);
+    today.action();
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.isEmpty(), "the value needs both fields").toBe(true);
+    expect(q.startInputValue).toBe("11/18/2026");
+    expect(q.endInputValue).toBe("mm/dd/yyyy");
+  });
+
   test("Opening the popup resets the calendar view", () => {
     const q = createQuestion();
     q.value = "2026-11-09";

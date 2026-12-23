@@ -30,7 +30,7 @@ import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import {
   QuestionRecordItemGetterContext, QuestionRecordItem, IRecordItemWrite, QuestionRecordsModel, NestedWalkItem, NestedWalkItemVisit,
   QuestionRecordsSingleInputBehavior, IRecordRemoval, IRecordCleanupObject, removeRecordCleanupSkipped, getRecordViewProperties, isSortAllowed,
-  addRecordGetter, isVisibleInTemplate
+  addRecordGetter, isVisibleInTemplate, RecordsValueReset
 } from "./question_records";
 import { IDataSourceField } from "./data-source/data-source-interfaces";
 import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
@@ -2671,7 +2671,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   /* Inside the list side of the assignment (see QuestionRecordsModel.setQuestionValue), before it
      closes. A write the matrix makes itself does not change the row count. The rows take their
      records once the pair is closed (QuestionRecordsModel.onRecordsValueAssigned). */
-  protected onRecordsValueStored(reset?: "cleared" | "absent", assignedCount?: number): void {
+  protected onRecordsValueStored(reset?: RecordsValueReset, assignedCount?: number): void {
     if (!this.isWritingRecords) {
       this.onBeforeValueChanged(this.value);
     }

@@ -1501,12 +1501,8 @@ export class Question extends SurveyElement<Question>
       this.clearValueOnHidding(isClearOnHidden);
     }
     if (isClearOnHidden && this.isVisibleInSurvey) {
-      this.updateValueOnShown();
+      this.updateValueWithDefaults();
     }
-  }
-  // The question, or a panel or a page it is in, becomes visible.
-  public updateValueOnShown(): void {
-    this.updateValueWithDefaults();
   }
   protected clearValueOnHidding(isClearOnHidden: boolean): void {
     if (isClearOnHidden) {
@@ -3594,7 +3590,7 @@ export class Question extends SurveyElement<Question>
   get requireStrictCompare(): boolean { return false; }
   // A value that is not this question's own (a record's field) as an expression reads this question's value.
   getExpressionValue(val: any, isOriginalValue?: boolean): any { return val; }
-  protected getDataLocNotification(): any {
+  private getDataLocNotification(): any {
     return this.isInputTextUpdate ? "text" : false;
   }
   public get isInputTextUpdate(): boolean {

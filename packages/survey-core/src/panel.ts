@@ -1951,7 +1951,7 @@ export class PanelModelBase extends SurveyElement<Question>
           q.clearValueIfInvisible("onHiddenContainer");
           q.onHidingContent();
         } else {
-          q.updateValueOnShown();
+          q.updateValueWithDefaults();
         }
       }
     }

@@ -28,7 +28,7 @@ import { ComputedUpdater } from "./base";
 import { Base } from "./base";
 import { MatrixDropdownBaseSingleInputBehavior } from "./question_matrixdropdownbase";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
-import { IRecordRemoval, IRecordTarget, QuestionRecordItem, NestedWalkItemVisit, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf, addRecordGetter } from "./question_records";
+import { IRecordRemoval, IRecordTarget, QuestionRecordItem, NestedWalkItemVisit, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf, addRecordGetter, RecordsValueReset } from "./question_records";
 import { DataSourceMethod, IDataSource } from "./data-source/data-source-interfaces";
 import { ArrayDataSource, IArrayDataSourceOptions } from "./data-source/data-sources";
 import { isRecordEmpty } from "./data-source/data-source-records";
@@ -421,7 +421,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     if (!Array.isArray(val)) return super.isEmpty();
     return this.areRecordsEmpty(this.isRemoteData ? this.loadedRecordCount : val.length);
   }
-  // A record whose answers are all empty, as a row with no answer.
   /**
    * Specifies a key column. Set this property to a column name, and the question will display `keyDuplicationError` if a user tries to enter a duplicate value in this column.
    * @see keyDuplicationError
@@ -1690,7 +1689,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   }
   /* The rows can be re-created inside a row add or remove, which locks out the reset of the rendered table
      (onStartRowAddingRemoving): its end resets the table instead. */
-  protected followOutsideAssignment(decideView: () => void, reset?: "cleared" | "absent", assignedCount?: number): void {
+  protected followOutsideAssignment(decideView: () => void, reset?: RecordsValueReset, assignedCount?: number): void {
     super.followOutsideAssignment(decideView, reset, assignedCount);
     if (this.isRenderedTableCreated) {
       this.renderedTable.requireReset();

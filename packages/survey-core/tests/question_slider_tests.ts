@@ -1152,6 +1152,44 @@ describe("question slider", () => {
     expect([...q.value], "thumbs are swapped on a drag").toEqual([60, 70]);
   });
 
+  test("A slider with a fractional step stores exact values and reaches max", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", max: 0.6, step: 0.1 }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+
+    q.setValueByClick(0.31);
+    expect(q.value).toBe(0.3);
+    expect(survey.runExpression("{q1} = 0.3")).toBe(true);
+
+    q.step = 0.2;
+    q.setValueByClick(0.6);
+    expect(q.value).toBe(0.6);
+  });
+
+  test("Range slider thumbs with a fractional step can be exactly minRangeLength or maxRangeLength apart", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", sliderType: "range", max: 1, step: 0.1, defaultValue: [0.1, 0.3] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const change = (val: number): any => ({ target: { value: String(val) } });
+    q.afterRenderQuestionElement(<any>{ querySelector: () => ({ style: { setProperty: () => {} } }) });
+
+    q.handlePointerDown(<any>{});
+    q.handleOnChange(change(0.2), 0);
+    q.handlePointerUp(<any>{ stopPropagation: () => {} });
+    expect([...q.value]).toEqual([0.2, 0.3]);
+
+    q.maxRangeLength = 0.7;
+    q.value = [0.1, 0.3];
+    q.setValueByClick(0.8);
+    expect([...q.value]).toEqual([0.1, 0.8]);
+  });
+
+  test("Range slider with a fractional min can span the full range when maxRangeLength is not set", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", sliderType: "range", min: 0.1, max: 0.3, step: 0.1, defaultValue: [0.2, 0.3] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    q.afterRenderQuestionElement(<any>{ querySelector: () => ({ style: { setProperty: () => {} } }) });
+    q.setValueByClick(0.1);
+    expect([...q.value]).toEqual([0.1, 0.3]);
+  });
+
   test("Keyboard gesture keeps a copy of the value it started with", () => {
     const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", sliderType: "range", defaultValue: [20, 60] }] });
     const q = <QuestionSliderModel>survey.getQuestionByName("q1");

@@ -2264,4 +2264,78 @@ describe("choicesRestful transport", () => {
       ChoicesRestful.clearCache();
     }
   });
+  test("XHR transport: a late answer for an old url does not feed the questions waiting for the current url", () => {
+    runWithFakeXhr((sent) => {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "text", name: "region" },
+          { type: "dropdown", name: "q1", choicesByUrl: { url: "http://surveyjs.io/api/items?r={region}" } },
+          { type: "dropdown", name: "q2", choicesByUrl: { url: "http://surveyjs.io/api/items?r={region}" } },
+        ],
+      });
+      const q1 = <QuestionDropdownModel>survey.getQuestionByName("q1");
+      const q2 = <QuestionDropdownModel>survey.getQuestionByName("q2");
+      survey.setValue("region", "a");
+      expect(sent.length, "q1 sends the request for a, q2 waits for it").toBe(1);
+      survey.setValue("region", "b");
+      expect(sent.length, "q1 sends the request for b, q2 waits for it").toBe(2);
+      sent[0].response = JSON.stringify(["a1", "a2"]);
+      sent[0].onload();
+      expect(q2.choicesByUrl.isRunning, "q2 still waits for b").toBe(true);
+      expect(q2.visibleChoices.length, "q2 does not take the choices of a").toBe(0);
+      sent[1].response = JSON.stringify(["b1", "b2", "b3"]);
+      sent[1].onload();
+      expect(q1.visibleChoices.length, "q1 has the choices of b").toBe(3);
+      expect(q2.choicesByUrl.isRunning, "q2 is not running anymore").toBe(false);
+      expect(q2.visibleChoices.length, "q2 has the choices of b").toBe(3);
+    });
+  });
+  test("XHR transport: a late error for an old url does not break the request for the current url", () => {
+    runWithFakeXhr((sent) => {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "text", name: "region" },
+          { type: "dropdown", name: "q1", choicesByUrl: { url: "http://surveyjs.io/api/items?r={region}" } },
+        ],
+      });
+      const q1 = <QuestionDropdownModel>survey.getQuestionByName("q1");
+      survey.setValue("region", "a");
+      survey.setValue("region", "b");
+      expect(sent.length, "a request per url").toBe(2);
+      sent[0].status = 500;
+      sent[0].statusText = "Internal Server Error";
+      sent[0].onload();
+      expect(!!q1.choicesByUrl.error, "the failure of a is not the error of b").toBe(false);
+      expect(q1.choicesByUrl.isRunning, "b is still running").toBe(true);
+      sent[1].response = JSON.stringify(["b1", "b2", "b3"]);
+      sent[1].onload();
+      expect(q1.choicesByUrl.isRunning, "b is loaded").toBe(false);
+      expect(!!q1.choicesByUrl.error, "no error").toBe(false);
+      expect(q1.visibleChoices.length, "the choices of b").toBe(3);
+      survey.setValue("region", "a");
+      expect(sent.length, "a is requested again after its failure").toBe(3);
+    });
+  });
+  test("XHR transport: a late empty answer for an old url does not set an error on the current url", () => {
+    runWithFakeXhr((sent) => {
+      const survey = new SurveyModel({
+        elements: [
+          { type: "text", name: "region" },
+          { type: "dropdown", name: "q1", choicesByUrl: { url: "http://surveyjs.io/api/items?r={region}" } },
+        ],
+      });
+      const q1 = <QuestionDropdownModel>survey.getQuestionByName("q1");
+      survey.setValue("region", "a");
+      survey.setValue("region", "b");
+      expect(sent.length, "a request per url").toBe(2);
+      sent[0].response = JSON.stringify([]);
+      sent[0].onload();
+      expect(!!q1.choicesByUrl.error, "the empty answer for a is not the error of b").toBe(false);
+      sent[1].response = JSON.stringify(["b1", "b2", "b3"]);
+      sent[1].onload();
+      expect(q1.visibleChoices.length, "the choices of b").toBe(3);
+      expect(!!q1.choicesByUrl.error, "no error").toBe(false);
+      expect(q1.errors.length, "no question error").toBe(0);
+    });
+  });
 });

@@ -162,6 +162,9 @@
             "$ref": "#/definitions/comment"
           },
           {
+            "$ref": "#/definitions/richtext"
+          },
+          {
             "$ref": "#/definitions/multipletext"
           },
           {
@@ -766,6 +769,9 @@
               },
               {
                 "$ref": "comment"
+              },
+              {
+                "$ref": "richtext"
               },
               {
                 "$ref": "multipletext"
@@ -1596,6 +1602,9 @@
                     "$ref": "comment"
                   },
                   {
+                    "$ref": "richtext"
+                  },
+                  {
                     "$ref": "multipletext"
                   },
                   {
@@ -1725,7 +1734,8 @@
                 "boolean",
                 "expression",
                 "rating",
-                "slider"
+                "slider",
+                "richtext"
               ]
             },
             "columnColCount": {
@@ -1810,7 +1820,8 @@
             "boolean",
             "expression",
             "rating",
-            "slider"
+            "slider",
+            "richtext"
           ]
         },
         "colCount": {
@@ -2560,6 +2571,9 @@
                   },
                   {
                     "$ref": "comment"
+                  },
+                  {
+                    "$ref": "richtext"
                   },
                   {
                     "$ref": "multipletext"
@@ -3487,6 +3501,28 @@
         }
       ]
     },
+    "richtext": {
+      "type": "object",
+      "$id": "richtext",
+      "allOf": [
+        {
+          "$ref": "comment"
+        },
+        {
+          "properties": {
+            "toolbarVisibility": {
+              "type": "string",
+              "enum": [
+                "always",
+                "onFocus",
+                "onTextSelection",
+                "never"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "multipletext": {
       "type": "object",
       "$id": "multipletext",
@@ -3830,6 +3866,7 @@
             "radiogroup",
             "ranking",
             "rating",
+            "richtext",
             "signaturepad",
             "slider",
             "tagbox",
@@ -4629,6 +4666,9 @@
                   },
                   {
                     "$ref": "comment"
+                  },
+                  {
+                    "$ref": "richtext"
                   },
                   {
                     "$ref": "multipletext"

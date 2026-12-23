@@ -5659,6 +5659,28 @@ describe("Survey_QuestionPanelDynamic", () => {
     expect(rows[0].visibleElements[0].name, "panel2 first row first element name").toBe("panel_q1");
     expect((<any>rows[0].visibleElements[0]).wasRendered, "panel2 first row first element wasRendered").toBe(true);
   });
+  test("checkbox vs valuePropertyName: ticking a choice keeps the panel answers of the selected ones, Bug#12577", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { elements: [{ type: "checkbox", name: "courses", valuePropertyName: "value", choices: ["c1", "c2", "c3"] }] },
+        { elements: [{ type: "paneldynamic", name: "loop", valueName: "courses", templateElements: [{ type: "text", name: "rating" }] }] }
+      ]
+    });
+    const cb = <QuestionCheckboxModel>survey.getQuestionByName("courses");
+    const loop = <QuestionPanelDynamicModel>survey.getQuestionByName("loop");
+    cb.clickItemHandler(cb.choices[0], true);
+    loop.panels[0].getQuestionByName("rating").value = "good";
+    expect(survey.data.courses, "#1").toEqual([{ value: "c1", rating: "good" }]);
+    cb.clickItemHandler(cb.choices[1], true);
+    expect(survey.data.courses, "#2 tick c2").toEqual([{ value: "c1", rating: "good" }, { value: "c2" }]);
+    loop.panels[1].getQuestionByName("rating").value = "bad";
+    cb.clickItemHandler(cb.choices[2], true);
+    expect(survey.data.courses, "#3 tick c3").toEqual([{ value: "c1", rating: "good" }, { value: "c2", rating: "bad" }, { value: "c3" }]);
+    cb.clickItemHandler(cb.choices[0], false);
+    expect(survey.data.courses, "#4 untick c1").toEqual([{ value: "c2", rating: "bad" }, { value: "c3" }]);
+    expect(loop.panels.length, "#4 panels").toBe(2);
+    expect(loop.panels[0].getQuestionByName("rating").value, "#4 panel answer").toBe("bad");
+  });
   test("Incorrect default value in panel dynamic", () => {
     const survey = new SurveyModel({
       elements: [
@@ -12288,4 +12310,29 @@ test("questionPerPage: Next shows the carousel panel with an error, Bug#12459", 
   panel.panels[1].getQuestionByName("q1").value = "b";
   expect(survey.performNext(), "#6").toBe(false);
   expect(panel.currentIndex, "#7").toBe(2);
+});
+test("Design mode: a question with pageSize keeps its template when its page is moved, Bug#12588", () => {
+  const survey = new SurveyModel();
+  survey.setDesignMode(true);
+  survey.fromJSON({
+    pages: [
+      { name: "page1", elements: [{ type: "text", name: "q1" }] },
+      { name: "page2", elements: [{ type: "paneldynamic", name: "loop", pageSize: 1,
+        templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] }] },
+      { name: "page3", elements: [{ type: "text", name: "q3" }] }
+    ]
+  });
+  survey.pages.forEach((p) => p.onFirstRendering());
+  const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("loop");
+  const template = panel.template;
+  expect(panel.renderedPanels, "#1: the template is rendered").toEqual([template]);
+  const page = survey.pages[1];
+  survey.pages.splice(1, 1);
+  survey.pages.splice(2, 0, page);
+  expect(survey.pages.map(p => p.name), "#2").toEqual(["page1", "page3", "page2"]);
+  expect(template.isDisposed, "#3: the template is not disposed").toBe(false);
+  expect(panel.template, "#4").toBe(template);
+  expect(panel.renderedPanels, "#5: the template is rendered").toEqual([template]);
+  expect(panel.toJSON(), "#6").toEqual({ name: "loop", pageSize: 1,
+    templateElements: [{ type: "text", name: "a" }, { type: "text", name: "b" }] });
 });

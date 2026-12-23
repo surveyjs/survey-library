@@ -11,6 +11,7 @@ import { getLocaleString } from "../src/surveyStrings";
 import { _setIsTouch } from "../src/utils/devices";
 import { settings } from "../src/settings";
 import "../src/localization/german";
+import "../src/question_richtext";
 
 const arrows = "↑↓←→"; // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
 const horizontalArrows = "←→"; // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
@@ -63,6 +64,7 @@ test("showKeyboardHints is visible on question types that have hints", () => {
   [
     { type: "text" },
     { type: "comment" },
+    { type: "richtext" },
     { type: "radiogroup", choices: choices },
     { type: "checkbox", choices: choices },
     { type: "imagepicker", choices: choices },
@@ -200,6 +202,9 @@ test("english keyboard hint strings", () => {
   expect(survey.getLocalizationString("keyboardHintMoveText")).toBe("to move");
   expect(survey.getLocalizationString("keyboardHintOpenText")).toBe("to open");
   expect(survey.getLocalizationString("keyboardHintCloseText")).toBe("to close");
+  expect(survey.getLocalizationString("keyboardHintBoldText")).toBe("for bold");
+  expect(survey.getLocalizationString("keyboardHintItalicText")).toBe("for italics");
+  expect(survey.getLocalizationString("keyboardHintUnderlineText")).toBe("for underline");
 });
 
 test("german keyboard hint strings are translated", () => {
@@ -617,6 +622,25 @@ test("keyboard hint classes follow question cssClasses", () => {
   expect(model.cssClasses.keyboardHintContainer).toBe("hints");
   expect(model.cssClasses.keyboardHintItem).toBe("hint");
   expect(model.items[0].parts.map(part => part.className)).toEqual(["key", "label"]);
+});
+
+test("rich text hints formatting shortcuts and enter for a new line", () => {
+  expect(hints({ type: "richtext" })).toEqual([
+    row("for bold", ["Ctrl+B"]),
+    row("for italics", ["Ctrl+I"]),
+    row("for underline", ["Ctrl+U"]),
+    row("for a new line", [enter])
+  ]);
+  expect(hints({ type: "richtext" }, { autoAdvanceEnabled: true })).toEqual([
+    row("for bold", ["Ctrl+B"]),
+    row("for italics", ["Ctrl+I"]),
+    row("for underline", ["Ctrl+U"]),
+    row("for a new line", ["Shift+Enter"]),
+    row("to submit", [enter])
+  ]);
+  expect(hints({ type: "richtext", acceptCarriageReturn: false }, { autoAdvanceEnabled: true }).map(item => item.text)).toEqual([
+    "for bold", "for italics", "for underline", "to submit"
+  ]);
 });
 
 test("long text hints shift+enter and enter", () => {

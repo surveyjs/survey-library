@@ -90,7 +90,7 @@ export var hungarianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Válaszolt kérdések: {0} / {1}",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Kérdés {0} {1}",
+  questionPositionProgressText: "Kérdés {0}/{1}",
   // [Auto-translated] "The survey doesn't contain any visible elements."
   emptySurvey: "A felmérés nem tartalmaz látható elemeket.",
   // "Thank you for completing the survey"
@@ -458,7 +458,45 @@ export var hungarianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "megnyitni",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "zárni"
+  keyboardHintCloseText: "zárni",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "félkövér",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "dőlt betűvel",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "aláhúzáshoz",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formázás",
+  // [Auto-translated] "Bold"
+  richTextBold: "Félkövér",
+  // [Auto-translated] "Italic"
+  richTextItalic: "dőlt betűs",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Aláhúzás",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Áthúzás",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Felsorolásos lista",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Számozott lista",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Tiszta formázás",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Link cím",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Link eltávolítása",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Link másolása",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Link szerkesztése",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// vagy mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Adjon meg egy hivatkozást, amely http://, https:// vagy mailto betűkkel kezdődik:"
 };
 
 setupLocale({ localeCode: "hu", strings: hungarianSurveyStrings, nativeName: "magyar", englishName: "Hungarian" });

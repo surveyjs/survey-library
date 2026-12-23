@@ -90,7 +90,7 @@ export var persianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "تعداد پاسخ {0}/{1} سوال",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "سؤال {0} {1}",
+  questionPositionProgressText: "سؤال {0} از {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "صفحه ای یا گزینه ای برای این پرسشنامه موجود نیست.",
   // "Thank you for completing the survey"
@@ -458,7 +458,45 @@ export var persianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "برای افتتاح",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "برای پایان دادن"
+  keyboardHintCloseText: "برای پایان دادن",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "برای جسورانه",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "برای ایتالیک",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "برای زیرخط",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "قالب بندی",
+  // [Auto-translated] "Bold"
+  richTextBold: "بولد",
+  // [Auto-translated] "Italic"
+  richTextItalic: "ایتالیک",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "زیرخط",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "خط خورده",
+  // [Auto-translated] "Link"
+  richTextLink: "لینک",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "فهرست گلوله ای",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "فهرست شماره دار",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "قالب بندی شفاف",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "آدرس اینترنتی",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "عنوان لینک",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "حذف لینک",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "کپی لینک",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "ویرایش لینک",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://، https:// یا پست:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "لینکی وارد کنید که با http://، https:// یا mailto شروع می شود:"
 };
 
 setupLocale({ localeCode: "fa", strings: persianSurveyStrings, nativeName: "فارْسِى", englishName: "Persian", rtl: true });

@@ -90,7 +90,7 @@ export var urduSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: " سوالات کا جواب دیا۔ {0}/{1}",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "سوال {0} {1}",
+  questionPositionProgressText: "سوال {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "سروے میں کوئی نظر آنے والا صفحہ یا سوال نہیں ہے۔",
   // "Thank you for completing the survey"
@@ -124,11 +124,11 @@ export var urduSurveyStrings = {
   // "The value should be numeric."
   numericError: "اس کا جواب عدد میں ہونا چاہئے۔",
   // "The value should not be less than {0}"
-  minError: "عدد صفر سے کم نہیں ہونی چاہئے",
+  minError: "عدد {0} سے کم نہیں ہونی چاہئے",
   // [Auto-translated] "Please enter a value that matches the step size of {0}."
   stepError: "براہ کرم کوئی قدر درج کریں جو {0} کے مرحلہ کے سائز سے مماثل ہو۔",
   // "The value should not be greater than {0}"
-  maxError: "عدد صفر سے زیادہ نہیں ہونی چاہیے",
+  maxError: "عدد {0} سے زیادہ نہیں ہونی چاہیے",
   // [Auto-translated] "Invalid input"
   invalidInputError: "غلط ان پٹ",
   // [Auto-translated] "Numbers are not allowed."
@@ -136,23 +136,23 @@ export var urduSurveyStrings = {
   // [Auto-translated] "Please complete the value to match the required format."
   incompletePatternError: "براہ کرم مطلوبہ فارمیٹ کے مطابق ویلیو مکمل کریں۔",
   // "Please enter at least {0} character(s)."
-  textMinLength: "براہ کرم کم از کم صفر حروف درج کریں۔",
+  textMinLength: "براہ کرم کم از کم {0} حروف درج کریں۔",
   // "Please enter no more than {0} character(s)."
-  textMaxLength: "براہ کرم صفر سے زیادہ حروف درج نہ کریں۔",
+  textMaxLength: "براہ کرم {0} سے زیادہ حروف درج نہ کریں۔",
   // "Please enter at least {0} and no more than {1} characters."
-  textMinMaxLength: "براہ کرم کم از کم صفر اور ایک سے زیادہ حروف درج کریں۔",
+  textMinMaxLength: "براہ کرم کم از کم {0} اور زیادہ سے زیادہ {1} حروف درج کریں۔",
   // "Please fill in at least {0} row(s)."
-  minRowCountError: "براہ کرم کم از کم صفر صفیں بھریں۔",
+  minRowCountError: "براہ کرم کم از کم {0} صفیں بھریں۔",
   // "Please select at least {0} option(s)."
-  minSelectError: "براہ کرم کم از کم صفر مختلف حالتیں منتخب کریں۔",
+  minSelectError: "براہ کرم کم از کم {0} مختلف حالتیں منتخب کریں۔",
   // "Please select no more than {0} option(s)."
-  maxSelectError: "براہ کرم صفر سے زیادہ متغیرات منتخب نہ کریں۔",
+  maxSelectError: "براہ کرم {0} سے زیادہ متغیرات منتخب نہ کریں۔",
   // "The '{0}' should be at least {1} and at most {2}"
-  numericMinMax: "صفر' کم از کم ایک اور زیادہ سے زیادہ دو ہونا چاہیے'",
+  numericMinMax: "'{0}' کم از کم {1} اور زیادہ سے زیادہ {2} ہونا چاہیے",
   // "The '{0}' should be at least {1}"
-  numericMin: "صفر' کم از کم ایک ہونا چاہیے'",
+  numericMin: "'{0}' کم از کم {1} ہونا چاہیے",
   // "The '{0}' should be at most {1}"
-  numericMax: "صفر زیادہ سے زیادہ ایک ہونا چاہیے",
+  numericMax: "'{0}' زیادہ سے زیادہ {1} ہونا چاہیے",
   // "Please enter a valid e-mail address."
   invalidEmail: "برائے مہربانی درست ای میل ایڈریس لکھیں",
   // "The expression: {0} should return 'true'."
@@ -240,9 +240,9 @@ export var urduSurveyStrings = {
   // "You have spent {0} of {1} on this page and {2} of {3} in total."
   timerLimitAll: "آپ نے اس صفحے پر {0} میں سے {1} اور مجموعی طور پر {2} میں سے {3} خرچ کیے ہیں۔",
   // "You have spent {0} of {1} on this page."
-  timerLimitPage: "آپ نے اس صفحے پر {0} میں سے {0} خرچ کیا ہے۔",
+  timerLimitPage: "آپ نے اس صفحے پر {1} میں سے {0} خرچ کیا ہے۔",
   // "You have spent {0} of {1} in total."
-  timerLimitSurvey: "آپ نے کل {1} میں سے {1} خرچ کیا ہے۔",
+  timerLimitSurvey: "آپ نے کل {1} میں سے {0} خرچ کیا ہے۔",
   // "Clear"
   clearCaption: "صاف",
   // [Auto-translated] "Select"
@@ -458,7 +458,45 @@ export var urduSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "کھولنے کے لیے",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "اختتام کے لیے"
+  keyboardHintCloseText: "اختتام کے لیے",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "بولڈ کے لیے",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "ترچھے حروف کے لیے",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "انڈر لائن کے لیے",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "فارمیٹنگ",
+  // [Auto-translated] "Bold"
+  richTextBold: "بولڈ",
+  // [Auto-translated] "Italic"
+  richTextItalic: "ترچھی",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "انڈر لائن",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "اسٹرائیک تھرو",
+  // [Auto-translated] "Link"
+  richTextLink: "لنک",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "بلٹڈ فہرست",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "نمبر شدہ فہرست",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "واضح فارمیٹنگ",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "یو آر ایل",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "لنک کا عنوان",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "لنک ہٹائیں",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "لنک کاپی کریں",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "لنک میں ترمیم کریں",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://، https://، یا میل ٹو:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "ایک لنک درج کریں جو http://، https://، یا mailto سے شروع ہوتا ہے:"
 };
 
 setupLocale({ localeCode: "ur", strings: urduSurveyStrings, nativeName: "urdu", englishName: "Urdu" });

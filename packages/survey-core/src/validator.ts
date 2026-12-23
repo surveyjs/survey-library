@@ -108,9 +108,10 @@ export class SurveyValidator extends Base {
   getLocale(): string {
     return !!this.owner ? this.owner.getLocale() : "";
   }
+  // The validator goes as the item, so its own properties (text) are looked up on it, as ItemValue does.
   getMarkdownHtml(text: string, name: string, item?: any): string {
     return !!this.owner
-      ? this.owner.getMarkdownHtml(text, name, item)
+      ? this.owner.getMarkdownHtml(text, name, item || this)
       : undefined;
   }
   getRenderer(name: string): string {
@@ -123,7 +124,7 @@ export class SurveyValidator extends Base {
     return !!this.owner ? this.owner.getProcessedText(text) : text;
   }
   protected createCustomError(name: string): SurveyError {
-    const err = new CustomError(this.getErrorText(name), this.owner);
+    const err = new CustomError(this.getErrorText(name), this.owner, this.locText);
     err.onUpdateErrorTextCallback = (err => err.text = this.getErrorText(name));
     return err;
   }
@@ -192,7 +193,7 @@ export class NumericValidator extends SurveyValidator {
     if (!Helpers.isNumber(value)) {
       return new ValidatorResult(
         null,
-        new RequreNumericError(this.text, this.owner)
+        new RequreNumericError(this.text, this.owner, this.locText)
       );
     }
     const result = new ValidatorResult(Helpers.getNumber(value));
@@ -363,6 +364,7 @@ export class RegexValidator extends SurveyValidator {
         const res = this.hasError(re, value[i], name);
         if (res) return res;
       }
+      return null;
     }
     return this.hasError(re, value, name);
   }

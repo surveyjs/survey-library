@@ -1,5 +1,6 @@
 import { SurveyError } from "./survey-error";
 import { ISurveyErrorOwner, DataIssueType } from "./base-interfaces";
+import { LocalizableString } from "./localizablestring";
 
 export class AnswerRequiredError extends SurveyError {
   constructor(
@@ -32,9 +33,10 @@ export class OneAnswerRequiredError extends SurveyError {
 export class RequreNumericError extends SurveyError {
   constructor(
     public text: string = null,
-    errorOwner: ISurveyErrorOwner = null
+    errorOwner: ISurveyErrorOwner = null,
+    locSource?: LocalizableString
   ) {
-    super(text, errorOwner);
+    super(text, errorOwner, locSource);
   }
   public getErrorType(): string {
     return "requirenumeric";
@@ -106,8 +108,8 @@ export class WebRequestEmptyError extends SurveyError {
   }
 }
 export class OtherEmptyError extends SurveyError {
-  constructor(public text: string, errorOwner: ISurveyErrorOwner = null) {
-    super(text, errorOwner);
+  constructor(public text: string, errorOwner: ISurveyErrorOwner = null, locSource?: LocalizableString) {
+    super(text, errorOwner, locSource);
   }
   public getErrorType(): string {
     return "otherempty";
@@ -209,8 +211,8 @@ export class PatternIncompleteError extends SurveyError {
   }
 }
 export class CustomError extends SurveyError {
-  constructor(public text: string, errorOwner: ISurveyErrorOwner = null) {
-    super(text, errorOwner);
+  constructor(public text: string, errorOwner: ISurveyErrorOwner = null, locSource?: LocalizableString) {
+    super(text, errorOwner, locSource);
   }
   public getErrorType(): string {
     return "custom";

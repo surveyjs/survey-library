@@ -90,7 +90,7 @@ export var greekSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Απαντήθηκαν {0} / {1} ερωτήσεις",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Ερώτηση {0} του {1}",
+  questionPositionProgressText: "Ερώτηση {0} από {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Δεν υπάρχει καμία ορατή σελίδα ή ορατή ερώτηση σε αυτό το ερωτηματολόγιο.",
   // "Thank you for completing the survey"
@@ -200,7 +200,7 @@ export var greekSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Γραμμή {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{σειράΤίτλος}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Προσθέστε νέο",
   // "Remove"
@@ -458,7 +458,45 @@ export var greekSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "να ανοίξει",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "να κλείσω"
+  keyboardHintCloseText: "να κλείσω",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "για έντονη γραφή",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "για πλάγια γραφή",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "για υπογράμμιση",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Μορφοποίηση",
+  // [Auto-translated] "Bold"
+  richTextBold: "Έντονο",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Πλάγια γραφή",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Υπογράμμιση",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Διαγραφή",
+  // [Auto-translated] "Link"
+  richTextLink: "Σύνδεσμος",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Λίστα με κουκκίδες",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Αριθμημένη λίστα",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Καθαρή μορφοποίηση",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Τίτλος συνδέσμου",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Αφαίρεση συνδέσμου",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Αντιγραφή συνδέσμου",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Σύνδεσμος επεξεργασίας",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// ή ταχυδρομικά:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Εισάγετε έναν σύνδεσμο που ξεκινά με http://, https:// ή mailto:"
 };
 
 setupLocale({ localeCode: "el", strings: greekSurveyStrings, nativeName: "ελληνικά", englishName: "Greek" });

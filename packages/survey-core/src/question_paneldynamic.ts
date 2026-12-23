@@ -698,9 +698,12 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      list - is disposed when its animation ends, not under it. */
   private panelsToDispose: Array<PanelModel> = [];
   // A panel still rendered waits for its animation; then it is disposed as any object that leaves (disposeLeftObject).
+  /* In design mode the template is the question's only panel. A question that leaves the survey - its page
+     moved in the Creator - is not in design mode until it is back and rebuilds runtime panels in the
+     meantime: the template leaves the panels then, but goes only with the question (dispose), #12588. */
   private disposePanels(panels: Array<PanelModel>): void {
     panels.forEach((panel: PanelModel): void => {
-      if (this.panelsCore.indexOf(panel) > -1) return;
+      if (panel === this.template || this.panelsCore.indexOf(panel) > -1) return;
       this.markPanelsLeft([panel]);
       if (panel.isDisposed) return;
       if (this._renderedPanels.indexOf(panel) > -1) {

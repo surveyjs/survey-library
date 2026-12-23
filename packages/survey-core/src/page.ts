@@ -444,7 +444,7 @@ Serializer.addClass(
       alternativeName: "maxTimeToFinish",
       default: 0,
       minValue: 0,
-      visibleIf: (obj: any) => {
+      enableIf: (obj: any) => {
         return !!obj.survey && obj.survey.showTimer;
       }
     },

@@ -12,7 +12,10 @@ import { surveyLocalization } from "../src/surveyStrings";
 import { englishStrings } from "../src/localization/english";
 import { Base } from "../src/base";
 import { SurveyElement, SurveyElementCore } from "../src/survey-element";
+import { Question } from "../src/question";
+import { ElementFactory } from "../src/questionfactory";
 import { QuestionTextModel } from "../src/question_text";
+import { QuestionHtmlModel } from "../src/question_html";
 import { SurveyModel } from "../src/survey";
 import { ComponentCollection } from "../src/question_custom";
 
@@ -794,6 +797,8 @@ describe("LocalizableString", () => {
     const testerText = new LocalizableTextObjectTester();
     expect(tester.locText.allowLineBreaks).toBeFalsy();
     expect(testerText.locText.allowLineBreaks).toBeTruthy();
+    const htmlQuestion = new QuestionHtmlModel("q1");
+    expect(htmlQuestion.locHtml.allowLineBreaks).toBeTruthy();
   });
   test("Remove locale for en empty string", () => {
     const owner = new LocalizableOwnerTester("");
@@ -863,6 +868,59 @@ describe("LocalizableString", () => {
     expect(q1.locTitle.getStringViewerClassName(), "question title class name").toBe("sv-string-viewer sv-string-viewer--multiline");
     expect(q1.locTitle.getStringViewerClassName("testClass"), "question title class name, use custom class name").toBe("testClass");
     expect(q1.locTitle.getStringViewerClassName(""), "question title class name, use empty custom class name").toBe("");
+  });
+  // createLocString() has no callers in our packages: custom question classes call it. These tests repeat the code of
+  // docs/customize-question-types-add-custom-properties-to-a-form.md ("Define a Custom Localizable Property")
+  // and of the "Implement a Descriptive Text Element" demo. Do not remove them together with the method.
+  test("createLocString: a custom question defines a localizable property as the documentation shows", () => {
+    class CustomLocStringQuestion extends Question {
+      constructor(name: string) {
+        super(name);
+        this.createLocString({ name: "myLocalizableProperty" });
+      }
+      public getType(): string { return "custom-loc-string"; }
+      public get myLocalizableProperty(): string { return this.getLocalizableStringText("myLocalizableProperty"); }
+      public set myLocalizableProperty(val: string) { this.setLocalizableStringText("myLocalizableProperty", val); }
+      public get locMyLocalizableProperty(): LocalizableString { return this.getLocalizableString("myLocalizableProperty"); }
+    }
+    ElementFactory.Instance.registerElement("custom-loc-string", (name) => new CustomLocStringQuestion(name));
+    Serializer.addClass("custom-loc-string",
+      [{ name: "myLocalizableProperty", serializationProperty: "locMyLocalizableProperty" }],
+      () => new CustomLocStringQuestion(""), "question");
+    try {
+      const elements = [{ type: "custom-loc-string", name: "q1", myLocalizableProperty: { default: "text", de: "text de" } }];
+      const survey = new SurveyModel({ elements });
+      const question = <CustomLocStringQuestion>survey.getQuestionByName("q1");
+      expect(question.myLocalizableProperty, "default locale").toBe("text");
+      survey.locale = "de";
+      expect(question.myLocalizableProperty, "de").toBe("text de");
+      question.myLocalizableProperty = "new de";
+      survey.locale = "";
+      expect(question.myLocalizableProperty, "default locale is not changed").toBe("text");
+      expect(question.toJSON()).toEqual({ name: "q1", myLocalizableProperty: { default: "text", de: "new de" } });
+    } finally {
+      ElementFactory.Instance.unregisterElement("custom-loc-string");
+      Serializer.removeClass("custom-loc-string");
+    }
+  });
+  test("createLocString: supportsMarkdown, translationKey, hasTranslation and owner parameters", () => {
+    const owner = new LocalizableOwnerTester("en");
+    class CustomLocStringObject extends Base {
+      public plain = this.createLocString({ name: "plain", owner });
+      public markdown = this.createLocString({ name: "markdown", owner, supportsMarkdown: true });
+      public byKey = this.createLocString({ name: "caption", owner, translationKey: "completeText" });
+      public byName = this.createLocString({ name: "pageNextText", owner, hasTranslation: true });
+    }
+    const obj = new CustomLocStringObject();
+    expect(obj.getLocalizableString("plain") === obj.plain, "the string is registered in the object").toBe(true);
+    expect(obj.plain.owner === owner, "owner").toBe(true);
+    expect(obj.plain.text, "no translation by default").toBeFalsy();
+    obj.plain.text = "markdown";
+    obj.markdown.text = "markdown";
+    expect(obj.plain.textOrHtml, "markdown is off by default").toBe("markdown");
+    expect(obj.markdown.textOrHtml, "supportsMarkdown").toBe(LocalizableOwnerTester.MarkdownText);
+    expect(obj.byKey.text, "translationKey").toBe(englishStrings.completeText);
+    expect(obj.byName.text, "hasTranslation uses the property name as the key").toBe(englishStrings.pageNextText);
   });
 });
 describe("LocalizableString change notification reports the changed locale", () => {

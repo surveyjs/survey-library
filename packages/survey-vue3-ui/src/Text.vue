@@ -21,6 +21,7 @@
           :placeholder="question.renderedPlaceholder"
           :autocomplete="question.autocomplete"
           :value="question.maskHintModel.text"
+          @input="onInput"
           @change="question.onChange"
           @click="question.readOnlyBlocker"
           @pointerdown="question.readOnlyBlocker"
@@ -69,4 +70,9 @@ watch(() => props.question?.maskHintModel, (model, prev) => {
 }, { immediate: true });
 onBeforeUnmount(() => unMakeReactive(props.question?.maskHintModel));
 const inputStyle = computed(() => props.question.inputStyle);
+// React's onChange is the input event. onTyping has to follow it, or a value
+// committed on blur re-renders the dialog and the Apply click never reaches the button.
+function onInput(event: Event): void {
+  if (props.question.isInputTextUpdate) props.question.onChange(event);
+}
 </script>

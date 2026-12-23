@@ -90,7 +90,7 @@ export var finnishSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Olet vastannut {0} / {1} kysymykseen.",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Kysymys {0} {1}",
+  questionPositionProgressText: "Kysymys {0}/{1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Tässä kyselyssä ei ole yhtään näkyvillä olevaa sivua tai kysymystä.",
   // "Thank you for completing the survey"
@@ -476,7 +476,45 @@ export var finnishSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "avaamaan",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "sulkea"
+  keyboardHintCloseText: "sulkea",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "lihavoitu",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "kursivoidulle",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "alleviivaukseen",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Muotoilu",
+  // [Auto-translated] "Bold"
+  richTextBold: "Lihavoitu",
+  // [Auto-translated] "Italic"
+  richTextItalic: "kursiivi",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Alleviivaa",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Yliviivaus",
+  // [Auto-translated] "Link"
+  richTextLink: "Linkki",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Luettelomerkitty lista",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numeroitu lista",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Selkeä muotoilu",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Linkin otsikko",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Poista linkki",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopioi linkki",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Muokkaa linkkiä",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// tai mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Anna linkki, joka alkaa http://, https:// tai mailto:"
 };
 
 setupLocale({ localeCode: "fi", strings: finnishSurveyStrings, nativeName: "suomi", englishName: "Finnish" });

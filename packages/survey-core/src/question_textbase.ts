@@ -22,7 +22,7 @@ export class CharacterCounter extends Base {
 }
 
 /**
- * A base class for the [Single-Line Input](https://surveyjs.io/form-library/documentation/questiontextmodel) and [Long Text](https://surveyjs.io/form-library/documentation/questioncommentmodel) question types.
+ * A base class for the [Single-Line Input](https://surveyjs.io/form-library/documentation/questiontextmodel), [Long Text](https://surveyjs.io/form-library/documentation/questioncommentmodel), and [Rich Text](https://surveyjs.io/form-library/documentation/questionrichtextmodel) question types.
  */
 export class QuestionTextBase extends Question {
   // The display value is the value (a mask depends on its settings, not on names)

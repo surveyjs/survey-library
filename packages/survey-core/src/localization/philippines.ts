@@ -90,7 +90,7 @@ export var philippinesStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Sinagot ang {0}/{1} mga tanong",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Tanong {0} {1}",
+  questionPositionProgressText: "Tanong {0} ng {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Ang survey ay hindi naglalaman ng anumang nakikitang elemento.",
   // "Thank you for completing the survey"
@@ -458,7 +458,45 @@ export var philippinesStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "buksan",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "isara"
+  keyboardHintCloseText: "isara",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "para sa matapang",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "para sa italics",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "para sa underline",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Pag-format",
+  // [Auto-translated] "Bold"
+  richTextBold: "Matapang",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Italiko",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "I-underline",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Listahan ng mga bullet",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Listahan ng mga numero",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Linisin ang format",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Pamagat ng link",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Tanggalin ang link",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopyahin ang link",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "I-edit ang link",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, o mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Ilagay ang link na nagsisimula sa http://, https://, o mailto:"
 };
 
 // Uncomment the lines below if you create a custom dictionary.

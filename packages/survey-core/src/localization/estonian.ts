@@ -90,7 +90,7 @@ export var estonianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Vastatud {0} küsimust {1}-st",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Küsimus {0} {1}",
+  questionPositionProgressText: "Küsimus {0}/{1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Selles uuringus ei ole ühtki nähtavat lehekülge või küsimust.",
   // "Thank you for completing the survey"
@@ -458,7 +458,45 @@ export var estonianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "avada",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "et lõpetada"
+  keyboardHintCloseText: "et lõpetada",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "paksus kirjas",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "kaldkirja jaoks",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "allajoonimiseks",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Vormindus",
+  // [Auto-translated] "Bold"
+  richTextBold: "Paksus kirjas",
+  // [Auto-translated] "Italic"
+  richTextItalic: "kaldkiri",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Allajooni",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Läbikriipsutamine",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Punktidega nimekiri",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Nummerdatud nimekiri",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Selge vormindus",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Lingi pealkiri",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Eemalda link",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopeeri link",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Muuda linki",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// või mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Sisestage link, mis algab sõnadega http://, https:// või mailto:"
 };
 
 setupLocale({ localeCode: "et", strings: estonianSurveyStrings, nativeName: "eesti keel", englishName: "Estonian" });

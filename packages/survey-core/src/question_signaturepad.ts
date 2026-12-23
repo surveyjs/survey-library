@@ -148,6 +148,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
       img.crossOrigin = "anonymous";
       img.src = url;
       img.onload = () => {
+        if (this.value !== url) return;
         if (!!this.canvas) {
           const canvas = DomDocumentHelper.createElement("canvas") as HTMLCanvasElement;
           canvas.width = this.containerWidth;
@@ -160,6 +161,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
         this.isFileLoading = false;
       };
       img.onerror = () => {
+        if (this.value !== url) return;
         this.isFileLoading = false;
       };
     }
@@ -189,6 +191,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   }
   protected loadPreview(newValue: any): void {
     if (!newValue) {
+      this.cancelPreviewLoading();
       if (this.signaturePad && this.canvas) {
         this.canvas.getContext("2d").clearRect(0, 0, this.canvas.width * this.scale, this.canvas.height * this.scale);
         this.signaturePad.clear();

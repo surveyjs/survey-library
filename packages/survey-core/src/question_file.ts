@@ -172,6 +172,15 @@ export class QuestionFileModelBase extends Question {
     this.isFileLoadingValue = val;
     this.updateIsReady();
   }
+  protected cancelPreviewLoading(): void {
+    if (!!this._previewLoader) {
+      this._previewLoader.dispose();
+      this._previewLoader = undefined;
+    }
+    if (this.isFileLoading) {
+      this.isFileLoading = false;
+    }
+  }
 }
 
 export class QuestionFilePage extends Base {
@@ -1026,7 +1035,11 @@ export class QuestionFileModel extends QuestionFileModelBase {
   protected loadPreview(newValue: any): void {
     if (this.showPreview && this.prevLoadedPreviewValue === newValue) return;
     this.previewValue.splice(0, this.previewValue.length);
-    if (!this.showPreview || !newValue) return;
+    if (!this.showPreview || !newValue) {
+      this.prevLoadedPreviewValue = undefined;
+      this.cancelPreviewLoading();
+      return;
+    }
     this.prevLoadedPreviewValue = newValue;
     // A null item in the value (survey.data, a default value) has no file to preview.
     var newValues = (Array.isArray(newValue) ? newValue : [newValue]).filter(val => !!val);
@@ -1442,6 +1455,10 @@ export class FileLoader {
   load(files: Array<any>): void {
     let downloadedCount = 0;
     this.loaded = new Array(files.length);
+    if (files.length === 0) {
+      this.callback("success", this.loaded);
+      return;
+    }
     files.forEach((value, index) => {
       if (this.fileQuestion.fileCallbacks) {
         this.fileQuestion.fileCallbacks.downloadFile(this.fileQuestion, this.fileQuestion.name, value, (status, data) => {

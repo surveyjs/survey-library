@@ -613,6 +613,59 @@ describe("question signaturepad", () => {
     el.remove();
   });
 
+  test("A signature cleared while its image is downloading isn't drawn again", () => {
+    const el = document.createElement("div");
+    el.appendChild(document.createElement("canvas"));
+    const survey = new SurveyModel({
+      elements: [{ type: "signaturepad", name: "signature", storeDataAsText: false }],
+    });
+    const question = <QuestionSignaturePadModel>survey.getQuestionByName("signature");
+    question.initSignaturePad(el);
+    const callbacks = new Array<any>();
+    survey.onDownloadFile.add((_, options) => { callbacks.push(options.callback); });
+    survey.data = { signature: "file1.svg" };
+    expect(callbacks).toHaveLength(1);
+
+    const drawn = vi.spyOn(question.signaturePad, "fromDataURL");
+    question.clearValue();
+    expect(question.isReady).toBe(true);
+    callbacks[0]("success", "data:image/svg+xml;base64,AAAA");
+    expect(drawn).not.toHaveBeenCalled();
+    expect(question.loadedData).toBeUndefined();
+    expect(question.isReady).toBe(true);
+  });
+
+  test("A signature cleared while its image is loading by url isn't drawn again", () => {
+    const images = new Array<any>();
+    vi.stubGlobal("Image", class { constructor() { images.push(this); } });
+    try {
+      const el = document.createElement("div");
+      el.appendChild(document.createElement("canvas"));
+      const survey = new SurveyModel({
+        elements: [{ type: "signaturepad", name: "signature", storeDataAsText: false }],
+      });
+      const question = <QuestionSignaturePadModel>survey.getQuestionByName("signature");
+      question.initSignaturePad(el);
+      survey.data = { signature: "http://localhost/file1.png" };
+      expect(images).toHaveLength(1);
+      expect(question.isReady).toBe(false);
+
+      const drawn = vi.spyOn(<any>question, "fromDataUrl").mockImplementation(() => { });
+      question.clearValue();
+      expect(question.isReady).toBe(true);
+      images[0].onload();
+      expect(drawn).not.toHaveBeenCalled();
+
+      survey.data = { signature: "http://localhost/file2.png" };
+      images[1].onload();
+      expect(drawn).toHaveBeenCalledTimes(1);
+      expect(question.isReady).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   test("Check isReady flag with onDownloadFile callback", () => {
     var el = document.createElement("div");
     var canv = document.createElement("canvas");

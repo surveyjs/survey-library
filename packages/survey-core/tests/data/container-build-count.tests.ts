@@ -1897,12 +1897,37 @@ describe("records count, padding and assignment: one rule for both types", () =>
     expect(kit.q.panels[0] === panels[0] && kit.q.panels[1] === panels[1], "#2: the same panels").toBe(true);
     expect(panels.some((panel: any) => panel.isDisposed), "#3: none disposed").toBe(false);
   });
+  /* A handler assigns a shorter value while the question writes an answer of its own: the objects past the value show
+     created records, so the answers they held do not come back into the survey. */
+  kinds.forEach(kind => {
+    [{ type: "text", name: "e" }, { type: "text", name: "e", defaultValueExpression: "'def'" }].forEach(el => {
+      test("a shorter value onValueChanged assigns during an answer: the padded record holds no old answer, " +
+        (el.defaultValueExpression ? "a default expression" : "no default") + " [" + kind + "]", () => {
+        const kit = create(kind, { count: 2, min: 2 }, [{ type: "text", name: "a" }, el]);
+        kit.survey.data = { q: [{ a: "1" }, { a: "2" }] };
+        build(kit);
+        let isActive = true;
+        kit.survey.onValueChanged.add((_, o) => {
+          if (!isActive || o.name !== "q") return;
+          isActive = false;
+          kit.q.value = [{ a: "9" }];
+        });
+        inObject(kit, objects(kit)[1], "e").value = "typed";
+        const e = el.defaultValueExpression ? { e: "def" } : {};
+        expect(isActive, "#1: the handler ran").toBe(false);
+        expect(dataOf(kit), "#2: stored").toStrictEqual([{ a: "9", ...e }, e]);
+        expect(shownOf(kit, ["a", "e"]), "#3: shown").toStrictEqual([{ a: "9", ...e }, e]);
+        inObject(kit, objects(kit)[0], "a").value = "10";
+        expect(dataOf(kit), "#4: stored after the next answer").toStrictEqual([{ a: "10", ...e }, e]);
+      });
+    });
+  });
   /* A reset builds the panels anew: onDynamicPanelAdded announces each new panel, as the first build announces its own.
      survey.clear() builds them twice (the reset, then the clear's data pass): each panel it leaves shown is announced.
      A grown count adds its panels without the event. */
-  const announcedOf = (call: (kit: IKit) => void): { kit: IKit, announced: Array<any> } => {
+  const announcedOf = (call: (kit: IKit) => void, records: Array<any> = [{ a: "1" }, { a: "2" }]): { kit: IKit, announced: Array<any> } => {
     const kit = create("pd", { count: 2 }, [{ type: "text", name: "a" }]);
-    kit.survey.data = { q: [{ a: "1" }, { a: "2" }] };
+    kit.survey.data = { q: records };
     build(kit);
     const announced: Array<any> = [];
     kit.survey.onDynamicPanelAdded.add((_, o) => { announced.push(o.panel); });
@@ -1923,6 +1948,17 @@ describe("records count, padding and assignment: one rule for both types", () =>
       if (name !== "survey.clear()") expect(announced.length, "#3: one event per panel").toBe(2);
     });
   });
+  // The authored count above the panels shown: the reset builds more panels than it removes, and announces them all.
+  [[{ a: "1" }], []].forEach(records => {
+    Object.keys(resets).forEach(name => {
+      test("a reset to more panels than the " + records.length + " shown announces each of them, " + name + " [pd]", () => {
+        const { kit, announced } = announcedOf(resets[name], records);
+        expect(kit.q.panels.length, "#1: the panels").toBe(2);
+        expect(kit.q.panels.map((panel: any) => announced.indexOf(panel) > -1), "#2: each panel shown is announced").toStrictEqual([true, true]);
+        if (name !== "survey.clear()") expect(announced.length, "#3: one event per panel").toBe(2);
+      });
+    });
+  });
   const growths: { [name: string]: (kit: IKit) => void } = {
     "panelCount = 3": kit => { kit.q.panelCount = 3; },
     "a longer value": kit => { kit.q.value = [{ a: "1" }, { a: "2" }, { a: "3" }]; }
@@ -1932,6 +1968,98 @@ describe("records count, padding and assignment: one rule for both types", () =>
       const { kit, announced } = announcedOf(growths[name]);
       expect(kit.q.panels.length, "#1: the panels").toBe(3);
       expect(announced.length, "#2: no event").toBe(0);
+    });
+  });
+  /* A question created in code holds the records its count or its value gives before it joins a survey. The survey gets
+     them when the question is first rendered, as a question of its own; until then a merge of other keys keeps them. */
+  kinds.forEach(kind => {
+    const newQuestion = (): any => {
+      const q: any = kind === "pd" ? new QuestionPanelDynamicModel("q") : new QuestionMatrixDynamicModel("q");
+      if (kind === "pd") q.template.addNewQuestion("text", "a"); else q.addColumn("a");
+      return q;
+    };
+    const joins: { [name: string]: { call: (q: any) => void, length: number } } = {
+      "the count 5": { call: q => setCount(<any>{ kind, q }, 5), length: 5 },
+      "a value": { call: q => { q.value = [{ a: "x" }]; }, length: 1 }
+    };
+    const json = { elements: [{ type: "text", name: "t" }] };
+    Object.keys(joins).forEach(name => {
+      ["", "onValueChanging"].forEach(checkErrorsMode => {
+        test("a question created in code joins the current page with its records, " + name + (checkErrorsMode ? ", checkErrorsMode " + checkErrorsMode : "") + ": survey.data holds them, and mergeData of other keys keeps them [" + kind + "]", () => {
+          const survey = new SurveyModel(checkErrorsMode ? { checkErrorsMode, ...json } : json);
+          const q = newQuestion();
+          joins[name].call(q);
+          const records = plain(q.value);
+          expect(records.length, "#1: the records before the survey").toBe(joins[name].length);
+          const log: Array<string> = [];
+          survey.onQuestionAdded.add(() => { log.push("added"); });
+          survey.onValueChanging.add((_, o) => { log.push("changing " + o.question?.name); });
+          survey.onValueChanged.add((_, o) => { log.push("changed " + o.question?.name); });
+          survey.pages[0].addElement(q);
+          const kit = kitOf(kind, survey);
+          expect(dataOf(kit), "#2: survey.data").toStrictEqual(records);
+          // The validation of checkErrorsMode builds the matrix's rows inside the write: they write what they hold, as in any assignment.
+          if (!checkErrorsMode) expect(log, "#3: one write, after the question is added").toStrictEqual(["added", "changing q", "changed q"]);
+          expect(log.slice(0, 2), "#3: the first write follows the add and names the question").toStrictEqual(["added", "changing q"]);
+          survey.mergeData({ t: "1" });
+          expect(q[countName(kit)], "#4: mergeData, the count").toBe(records.length);
+          expect(dataOf(kit), "#5: mergeData, stored").toStrictEqual(records);
+        });
+      });
+      test("a question created in code joins a page not rendered yet with its records, " + name + ": mergeData of other keys keeps them, and the page's rendering stores them [" + kind + "]", () => {
+        const survey = new SurveyModel(json);
+        const q = newQuestion();
+        joins[name].call(q);
+        const records = plain(q.value);
+        survey.addNewPage("p2").addElement(q);
+        const kit = kitOf(kind, survey);
+        survey.mergeData({ t: "1" });
+        expect(q[countName(kit)], "#1: mergeData, the count").toBe(records.length);
+        expect(plain(q.value), "#2: mergeData, the value").toStrictEqual(records);
+        survey.nextPage();
+        expect(objects(kit).length, "#3: the objects").toBe(records.length);
+        expect(dataOf(kit), "#4: survey.data").toStrictEqual(records);
+      });
+    });
+    const leaves: { [name: string]: (survey: SurveyModel) => void } = {
+      "survey.clear()": survey => survey.clear(),
+      "survey.data =": survey => { survey.data = { t: "B" }; }
+    };
+    Object.keys(leaves).forEach(name => {
+      test("a removed question joins again after " + name + ": the answers of the data before do not come back [" + kind + "]", () => {
+        const survey = new SurveyModel(json);
+        const q = newQuestion();
+        survey.pages[0].addElement(q);
+        q.value = [{ a: "old" }];
+        survey.pages[0].removeElement(q);
+        leaves[name](survey);
+        survey.pages[0].addElement(q);
+        const kit = kitOf(kind, survey);
+        expect(JSON.stringify(survey.data), "#1: survey.data").not.toContain("old");
+        expect(JSON.stringify(q.value ?? null), "#2: the value").not.toContain("old");
+        expect(JSON.stringify(shownOf(kit, ["a"])), "#3: shown").not.toContain("old");
+      });
+    });
+    test("a removed question gets a value from code and joins again: survey.data holds it [" + kind + "]", () => {
+      const survey = new SurveyModel(json);
+      const q = newQuestion();
+      survey.pages[0].addElement(q);
+      q.value = [{ a: "old" }];
+      survey.pages[0].removeElement(q);
+      survey.clear();
+      q.value = [{ a: "new" }];
+      survey.pages[0].addElement(q);
+      expect(plain(survey.data), "#1").toStrictEqual({ q: [{ a: "new" }] });
+    });
+    test("a hidden question created in code joins under clearInvisibleValues onHidden: survey.data holds its records once it shows [" + kind + "]", () => {
+      const survey = new SurveyModel({ clearInvisibleValues: "onHidden", ...json });
+      const q = newQuestion();
+      joins["the count 5"].call(q);
+      q.visible = false;
+      survey.pages[0].addElement(q);
+      expect(survey.data, "#1: hidden").toStrictEqual({});
+      q.visible = true;
+      expect(plain(survey.data), "#2: shown").toStrictEqual({ q: [{}, {}, {}, {}, {}] });
     });
   });
 });

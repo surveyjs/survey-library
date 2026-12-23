@@ -3147,6 +3147,11 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     super.onFirstRenderingCore();
     this.updateRecordsBar();
   }
+  // Also for a question rendered before in another survey: a page renders the element added to it once it is registered.
+  public onFirstRendering(): void {
+    super.onFirstRendering();
+    this.sendUnsentRecords();
+  }
   public onDesignModeChanged(): void {
     super.onDesignModeChanged();
     this.updateRecordsBar();
@@ -3730,6 +3735,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      the question goes through the value setter instead, and setNewValue skips it. */
   public updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     if (this.isRemoteData || !clearData && !!this.parentQuestion && this.isAbsentValueIgnored(newValue)) return;
+    // The survey never got these records: data that does not name the question says nothing about them.
+    if (this.areRecordsUnsent && !clearData && (newValue === undefined || newValue === null) && !this.isEditingSurveyElement) return;
     // Always an assignment from outside, also when it runs inside one of the question's own.
     const update = (): void => this.ownAssignmentKindScope.run(false, (): void => { super.updateValueFromSurvey(newValue, clearData); });
     // survey.clear() and survey.data = null clear the value, as clearValue() does.
@@ -3765,6 +3772,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const assignment = this.beginValueAssignment(newValue, oldRecords);
     const count = this.recordCount;
     super.setQuestionValue(newValue, false);
+    this.areRecordsUnsent = !this.data && this.getStoredRecordCount() > 0;
     // Compared as the survey compares before it stores (isDataValueEqual): a value that differs only in case or spaces is stored.
     if (!this.isAssigningOwnValue && !isDataValueEqual(oldRecords, newValue))this.recordsSourceValue?.onArrayAssigned();
     this.onRecordsValueStored(reset);
@@ -4111,11 +4119,25 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   /* At load and when attached, and in a record pushed into an object, a question that stores no records takes no
      absent value: only an assignment of the question's own value empties the count. */
-  // Joining a survey that holds no value is no assignment: the question keeps its count and records. A renamed value is read.
+  /* Joining a survey that holds no value is no assignment: the question keeps its count and the records it got without a
+     survey. The records of the survey it left are read again, as any question's value. A renamed value is read. */
   protected initDataFromSurvey(): void {
     const val = !!this.data ? this.data.getValue(this.getValueName()) : undefined;
-    if (!this.data || val !== undefined && val !== null || this.isLoadingFromJson || this.valueNameChangeScope.isActive) return super.initDataFromSurvey();
+    if (!this.data || val !== undefined && val !== null || this.isLoadingFromJson || this.valueNameChangeScope.isActive ||
+      this.getStoredRecordCount() > 0 && !this.areRecordsUnsent) return super.initDataFromSurvey();
     this.initCommentFromSurvey();
+  }
+  /* The question got its records - a count or a value set from code - before it joined a survey. The survey gets them when
+     the question is first rendered, or shown after that: it is registered by then, and its events and the validation find it. */
+  private areRecordsUnsent: boolean = false;
+  protected notifySurveyVisibilityChanged(): void {
+    super.notifySurveyVisibilityChanged();
+    this.sendUnsentRecords();
+  }
+  private sendUnsentRecords(): void {
+    if (!this.areRecordsUnsent || !this.data || !this.canStoreRecordsToCount() || this.isClearValueOnHidden && !this.isVisibleInSurvey) return;
+    this.areRecordsUnsent = false;
+    this.runAsDefaultValueChange((): void => this.setValueToData(this.valueForSurvey));
   }
   private valueNameChangeScope: Scope = new Scope();
   protected onValueNameChanged(oldValue: string): void {
@@ -4143,20 +4165,20 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   /* The list-side pair is closed. oldRecords: a copy of the value the assignment replaced. reset: the value was reset
      (RecordsValueReset), not assigned. The objects follow the count by position, built anew for a cleared value, and the
-     padded records are stored. */
-  protected onRecordsValueAssigned(oldRecords: any, reset?: RecordsValueReset, isCountKept: boolean = false): void {
+     padded records are stored. isShownUnknown: the objects may show other records than oldRecords (followOutsideAssignment). */
+  protected onRecordsValueAssigned(oldRecords: any, reset?: RecordsValueReset, isCountKept: boolean = false, isShownUnknown: boolean = false): void {
     if (!isCountKept && this.canCountFollowValue()) {
       /* A clear creates and stores the authored records, unless the question is hidden; an assignment and an absent value
          store the padded ones only when they hold something (a default, a computed field): empty ones leave the value empty. */
       const isCreated = reset === "cleared" && this.isVisibleInSurvey;
-      this.followCountWithObjects(isCreated, oldRecords);
+      this.followCountWithObjects(isCreated, !!reset, (index: number): boolean => isShownUnknown || this.isAssignedRecordChanged(oldRecords, index));
       if (isCreated || reset !== "cleared" && (this.getStoredRecordCount() > 0 || this.hasPaddedRecordContent()))this.storeRecordsToCount();
     }
     this.updateItemsFromRecords(oldRecords);
   }
-  protected followCountWithObjects(isRebuilt: boolean, oldRecords?: any): void { }
+  protected followCountWithObjects(isRebuilt: boolean, isReset?: boolean, isRecordChanged?: (recordIndex: number) => boolean): void { }
   // A position the old value did not hold showed a created record, as one the new value does not hold shows.
-  protected isAssignedRecordChanged(oldRecords: any, recordIndex: number): boolean {
+  private isAssignedRecordChanged(oldRecords: any, recordIndex: number): boolean {
     return QuestionRecordsModel.isRecordChanged(this.getAssignedRecord(oldRecords, recordIndex), this.getAssignedRecord(this.getStoredRecords(), recordIndex));
   }
   // An empty value padded to the minimum with records that hold nothing stays empty, as the matrix's has.
@@ -4372,7 +4394,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected followOutsideAssignment(decideView: () => void, reset?: RecordsValueReset, assignedCount?: number): void {
     this.onRecordsValueStored(reset, assignedCount);
     decideView();
-    this.onRecordsValueAssigned(undefined, reset);
+    this.onRecordsValueAssigned(undefined, reset, false, true);
   }
   /* An assignment from outside the objects - the survey, a trigger, a bound question - pushes the
      records into the objects that exist, and only into those whose record changed: a question bound

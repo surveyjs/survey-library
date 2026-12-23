@@ -1487,7 +1487,7 @@ export class Question extends SurveyElement<Question>
     }
     return false;
   }
-  private notifySurveyVisibilityChanged(): void {
+  protected notifySurveyVisibilityChanged(): void {
     if (!this.canUpdateValueOnVisibleChanged()) return;
     this.lifecycleCallbacks.questionVisibilityChanged(this, this.isVisible,
       !this.parentQuestion || this.parentQuestion.notifySurveyOnChildrenVisibilityChanged());

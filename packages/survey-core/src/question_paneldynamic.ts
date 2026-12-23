@@ -3328,13 +3328,13 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     return super.canCountFollowValue() && !this.isValidatingExpressions && !this.internalValueChangeScope.isActive && !this.useTemplatePanel;
   }
   // The panels follow the count by position once they are built; a cleared value builds them anew.
-  protected followCountWithObjects(isRebuilt: boolean, oldRecords?: any): void {
+  protected followCountWithObjects(isRebuilt: boolean, isReset?: boolean, isRecordChanged?: (recordIndex: number) => boolean): void {
     if (this.useTemplatePanel) return;
     let from = isRebuilt ? 0 : this.panelsCore.length;
     // The panels past the assigned records whose record changed show created records: they are built anew, as the count's new ones.
     if (!isRebuilt && !this.hasDataListView) {
       for (let i = this.getStoredRecordCount(); i < from; i++) {
-        if (this.isAssignedRecordChanged(oldRecords, i)) from = i;
+        if (isRecordChanged(i)) from = i;
       }
     }
     const oldPanels = this.panelsCore.splice(from);
@@ -3347,9 +3347,10 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       this.updateFooterActions();
       this.fireCallback(this.panelCountChangedCallback);
     }
-    // The panels built in place of the removed ones are announced, as the first build announces its own; a grown count's are not.
+    /* The panels built in place of the removed ones are announced, as the first build announces its own, and so is every
+       panel a reset builds; the panels a longer value adds are not. */
     if (!!this.survey) {
-      const to = Math.min(from + oldPanels.length, this.panelsCore.length);
+      const to = isReset ? this.panelsCore.length : Math.min(from + oldPanels.length, this.panelsCore.length);
       for (let i = from; i < to; i++) {
         this.notifyOnPanelAddedRemoved(true, this.getPanelViewIndex(i), this.panelsCore[i]);
       }
@@ -3359,8 +3360,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      question does not push them back (isWritingRecords): that would re-create a nested dynamic
      question from the stored value and drop its state that is not in the answer, such as an added
      trailing empty row. */
-  protected onRecordsValueAssigned(oldRecords: any, reset?: "cleared" | "absent", isCountKept: boolean = false): void {
-    super.onRecordsValueAssigned(oldRecords, reset, isCountKept);
+  protected onRecordsValueAssigned(oldRecords: any, reset?: "cleared" | "absent", isCountKept: boolean = false, isShownUnknown: boolean = false): void {
+    super.onRecordsValueAssigned(oldRecords, reset, isCountKept, isShownUnknown);
     this.updateIsAnswered();
   }
   public onSurveyValueChanged(newValue: any): void {

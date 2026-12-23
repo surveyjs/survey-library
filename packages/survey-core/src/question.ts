@@ -1487,7 +1487,7 @@ export class Question extends SurveyElement<Question>
     }
     return false;
   }
-  protected notifySurveyVisibilityChanged(): void {
+  private notifySurveyVisibilityChanged(): void {
     if (!this.canUpdateValueOnVisibleChanged()) return;
     this.lifecycleCallbacks.questionVisibilityChanged(this, this.isVisible,
       !this.parentQuestion || this.parentQuestion.notifySurveyOnChildrenVisibilityChanged());
@@ -1496,8 +1496,12 @@ export class Question extends SurveyElement<Question>
       this.clearValueOnHidding(isClearOnHidden);
     }
     if (isClearOnHidden && this.isVisibleInSurvey) {
-      this.updateValueWithDefaults();
+      this.updateValueOnShown();
     }
+  }
+  // The question, or a panel or a page it is in, becomes visible.
+  public updateValueOnShown(): void {
+    this.updateValueWithDefaults();
   }
   protected clearValueOnHidding(isClearOnHidden: boolean): void {
     if (isClearOnHidden) {
@@ -3583,7 +3587,7 @@ export class Question extends SurveyElement<Question>
   get requireStrictCompare(): boolean { return false; }
   // A value that is not this question's own (a record's field) as an expression reads this question's value.
   getExpressionValue(val: any, isOriginalValue?: boolean): any { return val; }
-  private getDataLocNotification(): any {
+  protected getDataLocNotification(): any {
     return this.isInputTextUpdate ? "text" : false;
   }
   public get isInputTextUpdate(): boolean {

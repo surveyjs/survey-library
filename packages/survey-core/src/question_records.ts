@@ -3735,8 +3735,6 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      the question goes through the value setter instead, and setNewValue skips it. */
   public updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     if (this.isRemoteData || !clearData && !!this.parentQuestion && this.isAbsentValueIgnored(newValue)) return;
-    // The survey never got these records: data that does not name the question says nothing about them.
-    if (this.areRecordsUnsent && !clearData && (newValue === undefined || newValue === null) && !this.isEditingSurveyElement) return;
     // Always an assignment from outside, also when it runs inside one of the question's own.
     const update = (): void => this.ownAssignmentKindScope.run(false, (): void => { super.updateValueFromSurvey(newValue, clearData); });
     // survey.clear() and survey.data = null clear the value, as clearValue() does.
@@ -3744,6 +3742,15 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       this.clearingValueScope.run(update);
     } else {
       update();
+    }
+  }
+  public updateFromSurvey(data: ISurveyData, clearData: boolean = false): void {
+    const val = data.getValue(this.getValueName());
+    // The survey never got these records: data that does not name the question says nothing about them.
+    if (this.areRecordsUnsent && !clearData && (val === undefined || val === null) && !this.isEditingSurveyElement) {
+      this.initCommentFromSurvey();
+    } else {
+      super.updateFromSurvey(data, clearData);
     }
   }
   /* The list side of an assignment is the begin/end pair below: every assignment of the value passes
@@ -4130,22 +4137,28 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   /* The question got its records - a count or a value set from code - before it joined a survey. The survey gets them when
      the question is first rendered, or shown after that: it is registered by then, and its events and the validation find it. */
   private areRecordsUnsent: boolean = false;
-  protected notifySurveyVisibilityChanged(): void {
-    super.notifySurveyVisibilityChanged();
+  private unsentRecordsScope: Scope = new Scope();
+  public updateValueOnShown(): void {
+    super.updateValueOnShown();
     this.sendUnsentRecords();
   }
   private sendUnsentRecords(): void {
     if (!this.areRecordsUnsent || !this.data || !this.canStoreRecordsToCount() || this.isClearValueOnHidden && !this.isVisibleInSurvey) return;
     this.areRecordsUnsent = false;
-    this.runAsDefaultValueChange((): void => this.setValueToData(this.valueForSurvey));
+    this.unsentRecordsScope.run((): void => this.runAsDefaultValueChange((): void => this.setValueToData(this.valueForSurvey)));
+  }
+  // The unsent records are no answer of the respondent: as a text update, their write does not advance the survey.
+  protected getDataLocNotification(): any {
+    return this.unsentRecordsScope.isActive ? "text" : super.getDataLocNotification();
   }
   private valueNameChangeScope: Scope = new Scope();
   protected onValueNameChanged(oldValue: string): void {
     this.valueNameChangeScope.run((): void => super.onValueNameChanged(oldValue));
   }
   /* An empty value equal to the stored one changes a count the value doesn't hold: an empty array gives the minimum, an
-     absent value the authored count. */
+     absent value the authored count. The survey holds no value for the unsent records: an empty one clears them. */
   public isEqualSurveyValueChange(newValue: any): boolean {
+    if (this.areRecordsUnsent && !!this.data && this.isValueEmpty(newValue)) return true;
     const names = this.getRecordCountNames();
     if (!names || !this.isValueEmpty(newValue) || this.hasRecordCountExpression || this.isDesignMode || !this.canCountFollowValue() ||
       this.getStoredRecordCount() > 0) return false;

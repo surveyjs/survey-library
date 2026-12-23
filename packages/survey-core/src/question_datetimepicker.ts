@@ -108,6 +108,11 @@ export class QuestionDateTimePickerModel extends Question {
   @property({ localizable: true }) placeholder: string;
   @property({ localizable: true }) startPlaceholder: string;
   @property({ localizable: true }) endPlaceholder: string;
+  // Captions over the two fields of a range: Start and End by default
+  @property({ localizable: { defaultStr: "rangeStartLabel" } }) startLabel: string;
+  @property({ localizable: { defaultStr: "rangeEndLabel" } }) endLabel: string;
+  // false hides the captions from the screen only: the fields still use them as their accessible names
+  @property({ defaultValue: true }) showRangeLabels: boolean;
   @property() datePattern: string;
   @property({ defaultValue: "list" }) timeView: string;
   @property({ defaultValue: 15 }) step: number;
@@ -309,7 +314,7 @@ export class QuestionDateTimePickerModel extends Question {
     return !!this.range;
   }
   public getRootClass(): string {
-    return toCssClasses(this.cssClasses.root, this.range && this.cssClasses.rootRange);
+    return toCssClasses(this.cssClasses.root, this.range && this.cssClasses.rootRange, this.range && !this.showRangeLabels && this.cssClasses.rootRangeLabelsHidden);
   }
   // In range mode each of the two fields is a separate box.
   public getFieldClass(): string {
@@ -329,6 +334,26 @@ export class QuestionDateTimePickerModel extends Question {
   }
   public get endInputId(): string {
     return this.inputId + "_end";
+  }
+  public getRangeLabelClass(): string {
+    return toCssClasses(this.cssClasses.fieldLabel, !this.showRangeLabels && this.cssClasses.fieldLabelHidden);
+  }
+  public get startLabelId(): string {
+    return this.startInputId + "_label";
+  }
+  public get endLabelId(): string {
+    return this.endInputId + "_label";
+  }
+  // A range field is named by the question title and its own caption (Start / End), so the two fields read differently.
+  // With a title element the field refers to both; without one (a hidden title, a matrix cell) it gets them as aria-label.
+  public getRangeInputAriaLabelledBy(index: number): string {
+    const titleId = this.a11y_input_ariaLabelledBy;
+    return titleId ? titleId + " " + (index === 0 ? this.startLabelId : this.endLabelId) : null;
+  }
+  public getRangeInputAriaLabel(index: number): string {
+    if (this.a11y_input_ariaLabelledBy) return null;
+    const label = (index === 0 ? this.locStartLabel : this.locEndLabel).renderedHtml;
+    return [this.a11y_input_ariaLabel, label].filter(text => !!text).join(", ");
   }
   public get rangeSeparatorText(): string {
     return "\u2013";
@@ -1957,6 +1982,9 @@ Serializer.addClass(
     { name: "placeholder", serializationProperty: "locPlaceholder", dependsOn: "range", visibleIf: (obj: any) => !isRangeMode(obj) },
     { name: "startPlaceholder", serializationProperty: "locStartPlaceholder", dependsOn: "range", visibleIf: isRangeMode },
     { name: "endPlaceholder", serializationProperty: "locEndPlaceholder", dependsOn: "range", visibleIf: isRangeMode },
+    { name: "startLabel", serializationProperty: "locStartLabel", dependsOn: "range", visibleIf: isRangeMode },
+    { name: "endLabel", serializationProperty: "locEndLabel", dependsOn: "range", visibleIf: isRangeMode },
+    { name: "showRangeLabels:boolean", default: true, dependsOn: "range", visibleIf: isRangeMode },
     { name: "datePattern", dependsOn: "pickerType", visibleIf: isDateMode },
     {
       name: "timePattern",

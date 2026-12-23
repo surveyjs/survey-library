@@ -1,6 +1,6 @@
 import * as React from "react";
-import { Base, QuestionDateTimePickerModel } from "survey-core";
-import { SurveyQuestionElementBase } from "./reactquestion_element";
+import { Base, LocalizableString, QuestionDateTimePickerModel } from "survey-core";
+import { SurveyElementBase, SurveyQuestionElementBase } from "./reactquestion_element";
 import { ReactQuestionFactory } from "./reactquestion_factory";
 import { SurveyActionBar } from "./components/action-bar/action-bar";
 import { Popup } from "./components/popup/popup";
@@ -44,8 +44,8 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
         onKeyDown={q.onKeyDown}
         onKeyUp={q.onKeyUp}
         aria-required={q.a11y_input_ariaRequired}
-        aria-label={q.a11y_input_ariaLabel}
-        aria-labelledby={q.a11y_input_ariaLabelledBy}
+        aria-label={q.range ? q.getRangeInputAriaLabel(index) : q.a11y_input_ariaLabel}
+        aria-labelledby={q.range ? q.getRangeInputAriaLabelledBy(index) : q.a11y_input_ariaLabelledBy}
         aria-describedby={q.a11y_input_ariaDescribedBy}
         aria-invalid={q.a11y_input_ariaInvalid}
         aria-errormessage={q.a11y_input_ariaErrormessage}
@@ -61,15 +61,25 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
       </div>
     );
   }
+  // A range field with its caption (Start / End) over it
+  private renderRangePart(index: number, id: string, placeholder: string, labelId: string, locLabel: LocalizableString): React.JSX.Element {
+    const q = this.question;
+    return (
+      <div key={id + "_part"} className={q.cssClasses.rangePart}>
+        <label id={labelId} htmlFor={id} className={q.getRangeLabelClass()}>{SurveyElementBase.renderLocString(locLabel)}</label>
+        {this.renderField(index, id, placeholder)}
+      </div>
+    );
+  }
   private renderFields(): React.JSX.Element | Array<React.JSX.Element> {
     const q = this.question;
     if (!q.range) {
       return this.renderField(0, q.inputId, q.renderedPlaceholder);
     }
     return [
-      this.renderField(0, q.startInputId, q.renderedStartPlaceholder),
+      this.renderRangePart(0, q.startInputId, q.renderedStartPlaceholder, q.startLabelId, q.locStartLabel),
       <span key="separator" className={q.cssClasses.rangeSeparator}>{q.rangeSeparatorText}</span>,
-      this.renderField(1, q.endInputId, q.renderedEndPlaceholder)
+      this.renderRangePart(1, q.endInputId, q.renderedEndPlaceholder, q.endLabelId, q.locEndLabel)
     ];
   }
   protected renderElement(): React.JSX.Element {

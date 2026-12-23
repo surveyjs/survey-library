@@ -868,7 +868,11 @@ export var defaultCss = {
   datetimepicker: {
     root: "sd-datetimepicker",
     rootRange: "sd-datetimepicker--range",
+    rootRangeLabelsHidden: "sd-datetimepicker--labels-hidden",
     fields: "sd-datetimepicker__fields",
+    rangePart: "sd-datetimepicker__range-part",
+    fieldLabel: "sd-datetimepicker__field-label",
+    fieldLabelHidden: "sd-datetimepicker__field-label--hidden",
     field: "sd-formbox sd-datetimepicker__field",
     rootDisabled: "sd-formbox--disabled",
     rootReadOnly: "sd-formbox--readonly",

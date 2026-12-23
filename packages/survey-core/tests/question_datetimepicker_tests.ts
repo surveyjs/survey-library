@@ -541,6 +541,52 @@ describe("QuestionDateTimePickerModel", () => {
     root.remove();
   });
 
+  test("A range has Start and End captions that can be changed and serialized", () => {
+    const q = createQuestion({ range: true });
+    expect(q.locStartLabel.renderedHtml).toBe("Start");
+    expect(q.locEndLabel.renderedHtml).toBe("End");
+    expect(q.showRangeLabels).toBe(true);
+    expect(q.toJSON().startLabel, "a default caption is not serialized").toBeUndefined();
+    expect(q.toJSON().showRangeLabels).toBeUndefined();
+    q.startLabel = "Check-in";
+    q.endLabel = "Check-out";
+    q.showRangeLabels = false;
+    const json = q.toJSON();
+    expect(json.startLabel).toBe("Check-in");
+    expect(json.endLabel).toBe("Check-out");
+    expect(json.showRangeLabels).toBe(false);
+    const copy = createQuestion(json);
+    expect(copy.locStartLabel.renderedHtml).toBe("Check-in");
+    expect(copy.locEndLabel.renderedHtml).toBe("Check-out");
+    expect(copy.showRangeLabels).toBe(false);
+  });
+
+  test("Range fields are named by the question title and their captions", () => {
+    const q = createQuestion({ range: true, title: "Stay" });
+    expect(q.getRangeInputAriaLabelledBy(0)).toBe(q.ariaTitleId + " " + q.startLabelId);
+    expect(q.getRangeInputAriaLabelledBy(1)).toBe(q.ariaTitleId + " " + q.endLabelId);
+    expect(q.getRangeInputAriaLabel(0)).toBeNull();
+    expect(q.startLabelId).toBe(q.startInputId + "_label");
+    expect(q.endLabelId).toBe(q.endInputId + "_label");
+
+    q.titleLocation = "hidden";
+    expect(q.getRangeInputAriaLabelledBy(0), "no title element").toBeNull();
+    expect(q.getRangeInputAriaLabel(0)).toBe("Stay, Start");
+    expect(q.getRangeInputAriaLabel(1)).toBe("Stay, End");
+  });
+
+  test("showRangeLabels: false hides the captions from the screen only", () => {
+    const q = createQuestion({ range: true });
+    expect(q.getRootClass()).not.toContain("sd-datetimepicker--labels-hidden");
+    expect(q.getRangeLabelClass()).toBe("sd-datetimepicker__field-label");
+    q.showRangeLabels = false;
+    expect(q.getRootClass()).toContain("sd-datetimepicker--labels-hidden");
+    expect(q.getRangeLabelClass()).toBe("sd-datetimepicker__field-label sd-datetimepicker__field-label--hidden");
+    expect(q.getRangeInputAriaLabelledBy(0), "the hidden caption still names the field").toContain(q.startLabelId);
+    q.range = false;
+    expect(q.getRootClass()).not.toContain("sd-datetimepicker--labels-hidden");
+  });
+
   test("A range question supports container queries, so a narrow question stacks its fields", () => {
     const q = createQuestion({ range: true });
     const css = "sd-question__content--support-container-queries";

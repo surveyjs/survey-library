@@ -36,6 +36,13 @@ registerMarkupTests(
       snapshot: "datetimepicker-range",
     },
     {
+      name: "Date-time picker: Range with hidden captions",
+      json: {
+        elements: [{ name: "name", type: "datetimepicker", range: true, showRangeLabels: false, startLabel: "Check-in", title: "Stay" }]
+      },
+      snapshot: "datetimepicker-range-captions-hidden",
+    },
+    {
       name: "Date-time picker: Read-only",
       json: {
         elements: [{ name: "name", type: "datetimepicker", readOnly: true, defaultValue: "1990-03-15", titleLocation: "hidden" }]

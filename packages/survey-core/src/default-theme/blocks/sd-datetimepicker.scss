@@ -12,9 +12,61 @@
   gap: var(--sjs2-spacing-x150);
 }
 
+// With the captions over the fields, the separator lines up with the inputs, not with the captions
+.sd-datetimepicker--range .sd-datetimepicker__fields {
+  align-items: flex-end;
+
+  .sd-datetimepicker__separator {
+    align-self: flex-end;
+    line-height: var(--sjs2-size-x600, 48px);
+  }
+}
+
 .sd-datetimepicker__field {
   flex: 1 1 0;
   min-width: 0;
+}
+
+// A range field with its caption (Start / End) over it
+.sd-datetimepicker__range-part {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  .sd-datetimepicker__field {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
+// The caption looks like the caption over an input in the Survey Creator property grid
+// (.spg-question__title in a top header): caption content typography, caption text color and paddings
+.sd-datetimepicker__field-label {
+  font-family: var(--sjs2-typography-font-family-component-caption-content), $font-family-fallbacks;
+  font-size: var(--sjs2-typography-font-size-component-caption-content);
+  font-weight: var(--sjs2-typography-font-weight-component-caption-content);
+  line-height: var(--sjs2-typography-line-height-component-caption-content);
+  padding: var(--sjs2-layout-component-caption-content-padding-vertical) var(--sjs2-layout-component-caption-content-padding-horizontal);
+  color: var(--sjs2-color-component-caption-default-text);
+}
+
+.sd-question--disabled .sd-datetimepicker__field-label {
+  color: var(--sjs2-color-component-caption-disabled-text);
+}
+
+// showRangeLabels: false hides the captions from the screen, screen readers still read them
+.sd-datetimepicker__field-label--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .sd-datetimepicker__input {
@@ -28,21 +80,31 @@
   color: $foreground-light;
 }
 
-// A narrow question (a phone) stacks the two fields of a range, each as wide as the question,
-// with the separator centered between them
+// A narrow question (a phone) stacks the two fields of a range, each as wide as the question.
+// The captions tell the fields apart, so the separator is hidden; with the captions hidden it stays, centered
 @container (max-width: #{$sd-panel-normal-min-width}) {
   .sd-datetimepicker--range .sd-datetimepicker__fields {
     flex-direction: column;
     align-items: stretch;
-    gap: var(--sjs2-spacing-x050);
+    gap: var(--sjs2-spacing-x100);
   }
 
-  .sd-datetimepicker--range .sd-datetimepicker__field {
+  .sd-datetimepicker--range .sd-datetimepicker__range-part {
     flex: 0 0 auto;
     width: 100%;
   }
 
-  .sd-datetimepicker--range .sd-datetimepicker__separator {
-    align-self: center;
+  .sd-datetimepicker--range .sd-datetimepicker__fields .sd-datetimepicker__separator {
+    display: none;
+  }
+
+  .sd-datetimepicker--range.sd-datetimepicker--labels-hidden .sd-datetimepicker__fields {
+    gap: var(--sjs2-spacing-x050);
+
+    .sd-datetimepicker__separator {
+      display: block;
+      align-self: center;
+      line-height: inherit;
+    }
   }
 }

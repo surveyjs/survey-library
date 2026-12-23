@@ -3,28 +3,33 @@
     <div v-if="question.range" :class="question.cssClasses.fields">
       <template v-for="(field, index) in fields" :key="field.id">
         <span v-if="index === 1" :class="question.cssClasses.rangeSeparator">{{ question.rangeSeparatorText }}</span>
-        <div :class="question.getFieldClass()">
-          <input
-            :id="field.id"
-            type="text"
-            autocomplete="off"
-            :class="question.getControlClass()"
-            :placeholder="field.placeholder"
-            :disabled="question.isDisabledAttr"
-            :readonly="question.isReadOnlyAttr"
-            ref="inputs"
-            @blur="question.onBlur"
-            @focus="question.onFocus"
-            @keydown="question.onKeyDown"
-            @keyup="question.onKeyUp"
-            :aria-required="question.a11y_input_ariaRequired"
-            :aria-label="question.a11y_input_ariaLabel"
-            :aria-labelledby="question.a11y_input_ariaLabelledBy"
-            :aria-describedby="question.a11y_input_ariaDescribedBy"
-            :aria-invalid="question.a11y_input_ariaInvalid"
-            :aria-errormessage="question.a11y_input_ariaErrormessage"
-          />
-          <SvComponent :is="'sv-action-bar'" :model="question.getEditorButtons(index)"></SvComponent>
+        <div :class="question.cssClasses.rangePart">
+          <label :id="field.labelId" :for="field.id" :class="question.getRangeLabelClass()">
+            <SvComponent :is="'survey-string'" :locString="field.locLabel" />
+          </label>
+          <div :class="question.getFieldClass()">
+            <input
+              :id="field.id"
+              type="text"
+              autocomplete="off"
+              :class="question.getControlClass()"
+              :placeholder="field.placeholder"
+              :disabled="question.isDisabledAttr"
+              :readonly="question.isReadOnlyAttr"
+              ref="inputs"
+              @blur="question.onBlur"
+              @focus="question.onFocus"
+              @keydown="question.onKeyDown"
+              @keyup="question.onKeyUp"
+              :aria-required="question.a11y_input_ariaRequired"
+              :aria-label="question.getRangeInputAriaLabel(index)"
+              :aria-labelledby="question.getRangeInputAriaLabelledBy(index)"
+              :aria-describedby="question.a11y_input_ariaDescribedBy"
+              :aria-invalid="question.a11y_input_ariaInvalid"
+              :aria-errormessage="question.a11y_input_ariaErrormessage"
+            />
+            <SvComponent :is="'sv-action-bar'" :model="question.getEditorButtons(index)"></SvComponent>
+          </div>
         </div>
       </template>
     </div>
@@ -74,8 +79,8 @@ const fields = computed(() => {
     return [{ id: question.inputId, placeholder: question.renderedPlaceholder }];
   }
   return [
-    { id: question.startInputId, placeholder: question.renderedStartPlaceholder },
-    { id: question.endInputId, placeholder: question.renderedEndPlaceholder }
+    { id: question.startInputId, placeholder: question.renderedStartPlaceholder, labelId: question.startLabelId, locLabel: question.locStartLabel },
+    { id: question.endInputId, placeholder: question.renderedEndPlaceholder, labelId: question.endLabelId, locLabel: question.locEndLabel }
   ];
 });
 

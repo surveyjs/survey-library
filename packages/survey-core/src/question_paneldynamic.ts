@@ -3699,7 +3699,12 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   }
   public getShowNoEntriesPlaceholder(): boolean {
     // While the first page of a source is read the panels may still come: the loading overlay shows instead.
-    return !!this.cssClasses.noEntriesPlaceholder && !this.isDesignMode && this.visiblePanelCount === 0 && !this.isFirstDataLoading;
+    // While a Filter Control's filter leaves none, "Nothing found" shows instead (showNothingFound).
+    return !!this.cssClasses.noEntriesPlaceholder && !this.isDesignMode && this.visiblePanelCount === 0 && !this.isFirstDataLoading &&
+      !this.showNothingFound;
+  }
+  protected hasNoVisibleRecords(): boolean {
+    return this.visiblePanelCount === 0;
   }
   public getShowPlaceholderToolbar(): boolean {
     // The single input summary adds panels from the survey navigation bar.

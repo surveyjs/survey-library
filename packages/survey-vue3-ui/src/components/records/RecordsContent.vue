@@ -1,10 +1,10 @@
 <template>
-  <div v-if="question.isDataSourceAssigned" :class="question.getRecordsContentCss()">
+  <div v-if="question.hasRecordsContent" :class="question.getRecordsContentCss()">
     <div :class="question.cssClasses.recordsBody" :aria-busy="question.isDataLoading ? 'true' : undefined"
       :inert="(question.isDataLoading ? '' : undefined) as any">
       <slot></slot>
     </div>
-    <div :class="question.cssClasses.recordsLoadingStatus" role="status">{{ question.loadingStatusText }}</div>
+    <div :class="question.cssClasses.recordsLoadingStatus" role="status">{{ question.recordsStatusText }}</div>
     <SvComponent v-if="question.isDataLoading" :is="'sv-records-loading-overlay'" :question="question" />
   </div>
   <slot v-else></slot>

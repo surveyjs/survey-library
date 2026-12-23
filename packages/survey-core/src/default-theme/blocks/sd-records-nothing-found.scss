@@ -1,0 +1,19 @@
+@use "../variables.scss" as *;
+@use "../mixins.scss" as *;
+@use "../typography-mixins.scss" as *;
+
+/* "Nothing found" in place of the records: a Filter Control's search or filter leaves none
+   (QuestionRecordsModel.showNothingFound) - under the column headers of a matrix, in place of the "No entries"
+   placeholder of a dynamic panel. Figma 6716:104637: a 48px badge, 20px over the text, the block 256px high. */
+.sd-records__nothing-found {
+  @include sjs2--typography--default;
+  @include nothingFoundBlock;
+  gap: var(--sjs2-spacing-x250);
+  padding-block: var(--sjs2-spacing-x1000);
+}
+
+// The padding first: after the mixin's nested rule it would be split into a rule of its own.
+.sd-records__nothing-found-icon {
+  padding: var(--sjs2-spacing-x150);
+  @include nothingFoundIcon;
+}

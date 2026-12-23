@@ -644,10 +644,19 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     this.updateShowTable();
   }
   public updateShowTable() {
+    /* Tells the matrix whether it shows a record (visibleRows), in either column layout: a transposed table keeps
+       its rows with no record at all. Updated with showTable - by the build, an added row and a removed row
+       (QuestionRecordsModel.showNothingFound). visibleRows is null under an update lock: the unlock updates it. */
+    const visibleRows = this.matrix.visibleRows;
+    if (!!visibleRows) {
+      this.matrix.setHasVisibleRows(visibleRows.length > 0);
+    }
+    // A Filter Control's filter keeps the headers over "Nothing found", hideColumnsIfEmpty or not.
     const showTable =
       this.rows.length > 0 ||
       this.matrix.isDesignMode ||
-      !this.matrix.getShowColumnsIfEmpty();
+      !this.matrix.getShowColumnsIfEmpty() ||
+      this.matrix.isControlFilterActive;
     this.setPropertyValue("showTable", showTable);
   }
   public onAddedRow(row: MatrixDropdownRowModelBase, index: number): void {

@@ -125,6 +125,7 @@ import TimerPanel from "./TimerPanel.vue";
 import LoadingIndicator from "./components/LoadingIndicator.vue";
 import RecordsLoadingOverlay from "./components/records/RecordsLoadingOverlay.vue";
 import RecordsContent from "./components/records/RecordsContent.vue";
+import RecordsNothingFound from "./components/records/RecordsNothingFound.vue";
 
 import Header from "./components/header/Header.vue";
 import HeaderCell from "./components/header/HeaderCell.vue";
@@ -314,6 +315,7 @@ function registerComponents(
   registerComponent("sv-loading-indicator", LoadingIndicator);
   registerComponent("sv-records-loading-overlay", RecordsLoadingOverlay);
   registerComponent("sv-records-content", RecordsContent);
+  registerComponent("sv-records-nothing-found", RecordsNothingFound);
   registerComponent("sv-header", Header);
   registerComponent("sv-header-cell", HeaderCell);
   registerComponent("sv-header-mobile", HeaderMobile);

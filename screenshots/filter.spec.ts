@@ -240,6 +240,29 @@ frameworks.forEach(framework => {
       await compareScreenshot(page, modal, "filter-modal-search-empty.png");
     });
 
+    // "Nothing found" in the target: the headers stay, the message under them, Add New and the footer as before.
+    test("nothing found in the matrix", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await initSurvey(page, framework, json({ showSearchBar: true }));
+      await page.locator(".sd-filter .sd-filter__search input").fill("zzz");
+      const question = page.locator(".sd-question").filter({ has: page.locator(".sd-records__nothing-found") });
+      await question.locator(".sd-records__nothing-found").waitFor({ state: "visible" });
+      await settle(page);
+      await compareScreenshot(page, question, "filter-nothing-found-matrix.png");
+    });
+    test("nothing found in the dynamic panel", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await initSurvey(page, framework, { elements: [
+        { type: "filter", name: "f1", targetQuestion: "p", showSearchBar: true, searchFields: ["name"] },
+        { type: "paneldynamic", name: "p", templateElements: [{ type: "text", name: "name", title: "Name" }],
+          defaultValue: [{ name: "Ann" }, { name: "Bob" }] }] });
+      await page.locator(".sd-filter .sd-filter__search input").fill("zzz");
+      const question = page.locator(".sd-question").filter({ has: page.locator(".sd-records__nothing-found") });
+      await question.locator(".sd-records__nothing-found").waitFor({ state: "visible" });
+      await settle(page);
+      await compareScreenshot(page, question, "filter-nothing-found-panel.png");
+    });
+
     test("Edit Preset", async ({ page }) => {
       // Tall enough for the whole dialog: at 900 it scrolls and cuts the footer.
       await page.setViewportSize({ width: 1280, height: 1300 });

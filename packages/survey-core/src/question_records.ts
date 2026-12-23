@@ -2857,7 +2857,18 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      must be able to filter without overwriting it. The key is the control's own, so two controls do
      not overwrite each other, and "" removes the filter that control had set. Control filters are
      runtime state and are not serialized. */
-  public setControlFilter(key: string, expression: string): void { this.paging.setControlFilter(key, expression); }
+  public setControlFilter(key: string, expression: string): void {
+    if (!key) return;
+    // Kept before the write: the write rebuilds the view, and the rendered table reads it (updateShowTable).
+    const isActive = !!expression || this.paging.getControlFilterKeys().some((k: string): boolean => k !== key);
+    this.setPropertyValue("isControlFilterActive", isActive);
+    this.paging.setControlFilter(key, expression);
+  }
+  // Whether a Filter Control bound to this question filters it now: a search, a chip or a preset of one of them.
+  // In the property hash, so the renderers hear it change.
+  public get isControlFilterActive(): boolean {
+    return this.getPropertyValue("isControlFilterActive", false);
+  }
   public getControlFilter(key: string): string { return this.paging.getControlFilter(key); }
   // How many records would be shown if the control with this key filtered by expression instead of
   // what it filters by now; undefined when it cannot be known. Nothing is applied.
@@ -3586,6 +3597,44 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   // True while a data source is assigned (dataSource). The renderers wrap the records in the loading
   // container only then: a question without a source renders as before.
   @property({ defaultValue: false }) isDataSourceAssigned: boolean;
+  // The Filter Controls bound to this question (attachFilterControl), by key.
+  private filterControlKeys: Array<string> = [];
+  public attachFilterControl(key: string): void {
+    if (!key || this.filterControlKeys.indexOf(key) > -1) return;
+    this.filterControlKeys.push(key);
+    this.setPropertyValue("hasFilterControl", true);
+  }
+  public detachFilterControl(key: string): void {
+    const index = this.filterControlKeys.indexOf(key);
+    if (index < 0) return;
+    this.filterControlKeys.splice(index, 1);
+    this.setPropertyValue("hasFilterControl", this.filterControlKeys.length > 0);
+  }
+  /* Whether the renderers wrap the records in the records container: a data source is assigned, or a Filter Control
+     is bound - its status region announces "Nothing found" (recordsStatusText) and has to be there before the text. */
+  public get hasRecordsContent(): boolean {
+    return this.isDataSourceAssigned || this.getPropertyValue("hasFilterControl", false);
+  }
+  /* "Nothing found" in place of the records: a Filter Control's search or filter leaves no record in the view - also
+     in a list that has none at all. Not during the first read of a source (the overlay shows), not in the designer.
+     The authored filterExpression alone does not count: the respondent cannot change it. */
+  public get showNothingFound(): boolean {
+    if (this.isDesignMode || this.isFirstDataLoading || !this.isControlFilterActive) return false;
+    return this.hasNoVisibleRecords();
+  }
+  // Whether the view shows no record: the rows of a matrix, the panels of a dynamic panel.
+  protected hasNoVisibleRecords(): boolean {
+    return false;
+  }
+  public get nothingFoundText(): string {
+    return this.getLocalizationString("filterNoRecordsFound");
+  }
+  /* The text of the status region (role="status") of the records container: "Loading..." while a page is read, the
+     "Nothing found" text while showNothingFound, empty otherwise. loadingStatusText stays the loading text alone. */
+  public get recordsStatusText(): string {
+    if (this.isDataLoading) return this.loadingStatusText;
+    return this.showNothingFound ? this.nothingFoundText : "";
+  }
   // The classes of the container that holds the records and, while a page is read, the loading overlay.
   public getRecordsContentCss(): string {
     return toCssClasses(this.cssClasses.recordsContent, this.isDataLoading && this.cssClasses.recordsContentLoading,

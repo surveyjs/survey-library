@@ -211,6 +211,7 @@ export var englishStrings = {
   filterEditExpression: "Edit...",
   filterSearchInFilters: "Search in filters and presets",
   filterNothingFound: "Nothing found, try different keywords",
+  filterNoRecordsFound: "Nothing found, try different filters or keywords",
   filterAiPromptNew: "Generate a filter with AI",
   filterAiPromptEdit: "Edit preset with AI",
   filterAiPromptPlaceholder: "Describe the filter you want...",

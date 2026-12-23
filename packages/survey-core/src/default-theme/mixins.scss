@@ -203,3 +203,25 @@
   outline: none;
   background: transparent;
 }
+
+// "Nothing found": a search icon in a round tinted badge over a message, centered. The sizes are the caller's:
+// the Filters dialog (.sd-filter-modal__nothing-found) and the records area (.sd-records__nothing-found) differ.
+@mixin nothingFoundBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--sjs2-color-fg-basic-secondary);
+  text-align: center;
+}
+
+@mixin nothingFoundIcon {
+  box-sizing: content-box;
+  width: var(--sjs2-size-x300);
+  height: var(--sjs2-size-x300);
+  border-radius: var(--sjs2-radius-round);
+  background: var(--sjs2-color-bg-brand-secondary);
+
+  use {
+    fill: var(--sjs2-color-fg-brand-primary);
+  }
+}

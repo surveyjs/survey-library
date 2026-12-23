@@ -31,5 +31,61 @@ registerMarkupTests(
       removeIds: true,
       snapshot: "filter-chips-active-preset"
     },
+    {
+      // "Nothing found" (spec H): a search that finds no record keeps the headers, shows the message under them and
+      // puts its text into the status region of the records container - a target without a data source too.
+      name: "Test Filter question markup: Nothing found in a matrixdynamic target",
+      json: {
+        elements: [
+          { type: "filter", name: "f1", titleLocation: "hidden", targetQuestion: "m", searchFields: ["name"] },
+          { type: "matrixdynamic", name: "m", titleLocation: "hidden", rowCount: 0,
+            columns: [{ name: "name", title: "Name", cellType: "text" }], defaultValue: [{ name: "Ann" }] }
+        ]
+      },
+      initSurvey: survey => {
+        (<any>survey.getQuestionByName("f1")).searchString = "zzz";
+      },
+      isCorrectEvent: (options) => {
+        return options.question.name == "m";
+      },
+      removeIds: true,
+      snapshot: "filter-nothing-found-matrixdynamic"
+    },
+    {
+      name: "Test Filter question markup: Nothing found in a matrixdropdown target",
+      json: {
+        elements: [
+          { type: "filter", name: "f1", titleLocation: "hidden", targetQuestion: "m", searchFields: ["name"] },
+          { type: "matrixdropdown", name: "m", titleLocation: "hidden", rows: ["r1"],
+            columns: [{ name: "name", title: "Name", cellType: "text" }], defaultValue: { r1: { name: "Ann" } } }
+        ]
+      },
+      initSurvey: survey => {
+        (<any>survey.getQuestionByName("f1")).searchString = "zzz";
+      },
+      isCorrectEvent: (options) => {
+        return options.question.name == "m";
+      },
+      removeIds: true,
+      snapshot: "filter-nothing-found-matrixdropdown"
+    },
+    {
+      name: "Test Filter question markup: Nothing found in a paneldynamic target",
+      json: {
+        elements: [
+          { type: "filter", name: "f1", titleLocation: "hidden", targetQuestion: "p", searchFields: ["name"] },
+          { type: "paneldynamic", name: "p", titleLocation: "hidden",
+            templateElements: [{ type: "text", name: "name", title: "Name" }], defaultValue: [{ name: "Ann" }] }
+        ]
+      },
+      initSurvey: survey => {
+        (<any>survey.getQuestionByName("f1")).searchString = "zzz";
+      },
+      isCorrectEvent: (options) => {
+        return options.question.name == "p";
+      },
+      removeIds: true,
+      snapshot: "filter-nothing-found-paneldynamic"
+    },
   ]
 );

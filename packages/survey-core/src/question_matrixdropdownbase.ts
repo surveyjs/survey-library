@@ -1629,6 +1629,17 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   public get renderedTable(): QuestionMatrixDropdownRenderedTable {
     return this.renderedTableHost.table;
   }
+  /* Whether the matrix shows a record: the rendered table writes it (updateShowTable) at its build and when a row
+     comes or goes. Kept on the question, not on the table: a renderer observes the question it renders, not always
+     its table (Vue 3 does not), and a row added or removed without a rebuild has to repaint "Nothing found". */
+  public setHasVisibleRows(val: boolean): void {
+    this.setPropertyValue("hasVisibleRows", val);
+  }
+  protected hasNoVisibleRecords(): boolean {
+    // The read builds the table if it is not built yet, and the build writes hasVisibleRows.
+    if (!this.renderedTable) return false;
+    return !this.getPropertyValue("hasVisibleRows", false);
+  }
   protected createRenderedTable(): QuestionMatrixDropdownRenderedTable {
     return new QuestionMatrixDropdownRenderedTable(this);
   }

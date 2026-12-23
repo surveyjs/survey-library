@@ -23,12 +23,13 @@ ReactElementFactory.Instance.registerElement("sv-records-loading-overlay", (prop
   return React.createElement(RecordsLoadingOverlay, props);
 });
 
-/* The records of a question with a data source go into the loading container: a body that is busy and inert
-   while a page is read, the status region (role="status", loadingStatusText) and, while a page is read, the
-   overlay - both outside the inert body. The status region is always there, so a screen reader announces the
-   text that appears in it. Without a source the content is returned as it is. */
+/* The records of a question with a data source, or one a Filter Control is bound to (hasRecordsContent), go into
+   the loading container: a body that is busy and inert while a page is read, the status region (role="status",
+   recordsStatusText: the loading text or "Nothing found") and, while a page is read, the overlay - both outside the
+   inert body. The status region is always there, so a screen reader announces the text that appears in it.
+   Otherwise the content is returned as it is. */
 export function renderRecordsContent(question: QuestionRecordsModel, content: React.ReactNode): React.ReactNode {
-  if (!question.isDataSourceAssigned) return content;
+  if (!question.hasRecordsContent) return content;
   const isLoading = question.isDataLoading;
   /* inert is set on the element, not passed as a prop: React 17 passes an unknown attribute through only with a
      string value, React 19 takes it as a boolean (an empty string is false, with a warning), and preact assigns
@@ -41,7 +42,7 @@ export function renderRecordsContent(question: QuestionRecordsModel, content: Re
   return (
     <div className={question.getRecordsContentCss()}>
       <div className={question.cssClasses.recordsBody} aria-busy={isLoading ? "true" : undefined} ref={setInert}>{content}</div>
-      <div className={question.cssClasses.recordsLoadingStatus} role="status">{question.loadingStatusText}</div>
+      <div className={question.cssClasses.recordsLoadingStatus} role="status">{question.recordsStatusText}</div>
       {isLoading ? ReactElementFactory.Instance.createElement("sv-records-loading-overlay", { question: question }) : null}
     </div>
   );

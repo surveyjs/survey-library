@@ -30,7 +30,8 @@ export interface IPanelDynamicActionsOwner {
    Their visibility is not computed (ComputedUpdater): its dependencies are collected on the first run
    only, and reading the panels builds them. */
 const footerPropertyNames = ["newPanelPosition", "displayMode", "showProgressBar", "allowAddPanel", "panelCountExpression",
-  "maxPanelCount", "isReadOnly", "_isMobile", "isDataLoading", "isDataSourceAssigned"];
+  "maxPanelCount", "isReadOnly", "_isMobile", "isDataLoading", "isDataSourceAssigned",
+  "isControlFilterActive"];
 
 /* The actions of a dynamic panel: the footer toolbar (Previous, Next, Add, the progress text), the
    tabbed menu and each panel's remove button. Every action it creates is disposed by it: a remove
@@ -123,7 +124,8 @@ export class PanelDynamicActions {
       addBtn.visible = question.canAddPanel;
       addBtn.needSpace = question.isMobile && !nextTextBtn.visible && prevTextBtn.visible;
       addBtn.ariaDescribedBy = showNoEntriesPlaceholder ? question.noEntriesTextId : undefined;
-      progressText.visible = !question.isRenderModeList && !isMobile && !showNoEntriesPlaceholder;
+      // No "0 of 0" over an empty view: the No entries placeholder or "Nothing found".
+      progressText.visible = !question.isRenderModeList && !isMobile && !showNoEntriesPlaceholder && !question.showNothingFound;
       progressText.needSpace = !question.isMobile;
     };
     this.updateFooterActionsCallback();

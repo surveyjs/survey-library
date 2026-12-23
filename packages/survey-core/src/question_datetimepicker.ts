@@ -304,6 +304,10 @@ export class QuestionDateTimePickerModel extends Question {
     }
     return this.calendarViewModelValue;
   }
+  // A range stacks its two fields in a narrow question, so its content is a container for container queries
+  protected supportContainerQueries(): boolean {
+    return !!this.range;
+  }
   public getRootClass(): string {
     return toCssClasses(this.cssClasses.root, this.range && this.cssClasses.rootRange);
   }
@@ -1237,6 +1241,8 @@ export class QuestionDateTimePickerModel extends Question {
     }
     if (name === "range") {
       this.onRangeChanged();
+      // The content css depends on range (container queries stack the two fields in a narrow question)
+      this.updateElementCss();
       if (this.pickerType === "dateTime") {
         this.refreshPattern();
         if (!this.isDateTime)this.disposeTimeList();

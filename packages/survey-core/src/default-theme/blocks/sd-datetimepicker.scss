@@ -27,3 +27,22 @@
   flex-shrink: 0;
   color: $foreground-light;
 }
+
+// A narrow question (a phone) stacks the two fields of a range, each as wide as the question,
+// with the separator centered between them
+@container (max-width: #{$sd-panel-normal-min-width}) {
+  .sd-datetimepicker--range .sd-datetimepicker__fields {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sjs2-spacing-x050);
+  }
+
+  .sd-datetimepicker--range .sd-datetimepicker__field {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .sd-datetimepicker--range .sd-datetimepicker__separator {
+    align-self: center;
+  }
+}

@@ -541,6 +541,16 @@ describe("QuestionDateTimePickerModel", () => {
     root.remove();
   });
 
+  test("A range question supports container queries, so a narrow question stacks its fields", () => {
+    const q = createQuestion({ range: true });
+    const css = "sd-question__content--support-container-queries";
+    expect(q.cssContent).toContain(css);
+    q.range = false;
+    expect(q.cssContent).not.toContain(css);
+    q.range = true;
+    expect(q.cssContent).toContain(css);
+  });
+
   test("A time list moves with the arrows and Enter or Space selects the slot", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     q.onKeyDown(keyEvent("ArrowDown", 40));

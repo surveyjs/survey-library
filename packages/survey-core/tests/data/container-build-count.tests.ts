@@ -1809,6 +1809,23 @@ describe("records count, padding and assignment: one rule for both types", () =>
       expect(positions(dataRows(kit.q)), "#4: the rendered table").toStrictEqual([0]);
     });
   });
+  // The panels a shorter value removes go before the count follows it: the Add button and the count callback follow too.
+  ["question.value =", "survey.data ="].forEach(path => {
+    test("a shorter value at maxPanelCount: the Add button shows and the count callback fires, " + path + " [pd]", () => {
+      const kit = create("pd", { count: 3, maxPanelCount: 3 });
+      kit.survey.data = { q: [{ a: "1" }, { a: "2" }, { a: "3" }] };
+      build(kit);
+      const addBtn = kit.q.footerToolbar.getActionById("sv-pd-add-btn");
+      expect(addBtn.visible, "#1: Add at the maximum").toBe(false);
+      let calls = 0;
+      kit.q.panelCountChangedCallback = () => { calls++; };
+      paths[path](kit, [{ a: "1" }]);
+      expect(kit.q.panelCount, "#2: the count").toBe(1);
+      expect(kit.q.canAddPanel, "#3: canAddPanel").toBe(true);
+      expect(addBtn.visible, "#4: Add").toBe(true);
+      expect(calls, "#5: panelCountChangedCallback").toBe(1);
+    });
+  });
 });
 
 describe("records assignment: the objects, the count and the survey after the value changes", () => {

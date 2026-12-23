@@ -3340,7 +3340,13 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const oldPanels = this.panelsCore.splice(from);
     this.markPanelsLeft(oldPanels);
     this.disposePanels(oldPanels);
+    // The panels removed here leave the count reached: setRecordCountCore builds nothing, and the footer and the callback follow here.
+    const isCountReached = oldPanels.length > 0 && !this.hasDataListView && this.panelsCore.length === this.panelCount;
     this.setRecordCountCore(this.panelCount);
+    if (isCountReached) {
+      this.updateFooterActions();
+      this.fireCallback(this.panelCountChangedCallback);
+    }
   }
   /* The panels take their records after the panel count follows the value. A write of a panel
      question does not push them back (isWritingRecords): that would re-create a nested dynamic

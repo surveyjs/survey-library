@@ -6853,3 +6853,28 @@ describe("choicesFromQuestion: the carry-forward state when the source is absent
     expect(values(q.visibleChoices), "#10: the own choices again").toEqual(["a", "b"]);
   });
 });
+
+describe("getPlainData: the number of choice searches", () => {
+  ["checkbox", "tagbox", "ranking"].forEach(type => {
+    test(type + ": getPlainData searches the choices a fixed number of times per selected value", () => {
+      const getSearchCount = (count: number): number => {
+        const values = Array.from({ length: count }, (_, i) => "item" + i);
+        const survey = new SurveyModel({ elements: [{ type: type, name: "q", choices: values }] });
+        survey.setValue("q", values);
+        survey.getPlainData();
+        const search = vi.spyOn(ItemValue, "getItemByValue");
+        try {
+          expect(survey.getPlainData()[0].data).toHaveLength(count);
+          return search.mock.calls.length;
+        } finally {
+          search.mockRestore();
+        }
+      };
+      const count10 = getSearchCount(10);
+      const count20 = getSearchCount(20);
+      const count30 = getSearchCount(30);
+      expect(count10).toBeGreaterThan(0);
+      expect(count30 - count20).toBe(count20 - count10);
+    });
+  });
+});

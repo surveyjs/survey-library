@@ -453,4 +453,36 @@ describe("Bindings", () => {
     expect(survey.getValue("q"), "the removed record is gone, the records follow the lowered count").toEqual([{ answer: "b" }]);
     expect(survey.getValue("len"), "expression question").toBe(1);
   });
+  test("bindings.rowCount: the row onValueChanged adds while a row is removed shows no answer, Issue#12585", () => {
+    const survey = createCountSurvey(boundMatrixJson);
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("q");
+    const target = matrixCountTarget(survey);
+    survey.setValue("count", 2);
+    target.answer(["a", "b"]);
+    // The removal writes the count down, the handler raises it again
+    survey.onValueChanged.add((sender, options) => {
+      if (options.name === "count" && options.value < 2) sender.setValue("count", 2);
+    });
+    target.remove(0);
+    expect(survey.getValue("q"), "the removed record is gone, the added row has its record").toEqual([{ answer: "b" }, {}]);
+    expect(matrix.visibleRows[0].cells[0].question.value, "the row left shows its record").toBe("b");
+    expect(matrix.visibleRows[1].cells[0].question.value, "the added row shows its empty record").toBeUndefined();
+  });
+  test("bindings.rowCount: onValueChanged lowers the count while a row is removed, Issue#12585", () => {
+    const survey = createCountSurvey(boundMatrixJson);
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("q");
+    const target = matrixCountTarget(survey);
+    survey.setValue("count", 3);
+    target.answer(["a", "b", "c"]);
+    // The removal writes the count down, the handler lowers it once more
+    survey.onValueChanged.add((sender, options) => {
+      if (options.name === "count" && options.value === 2) sender.setValue("count", 1);
+    });
+    target.remove(0);
+    expect(survey.getValue("count"), "count is lowered").toBe(1);
+    expect(target.count(), "the bound count follows the lowered value").toBe(1);
+    expect(survey.getValue("q"), "the removed record is gone, the records follow the lowered count").toEqual([{ answer: "b" }]);
+    expect(matrix.visibleRows.map(row => row.cells[0].question.value), "the row left shows its record").toEqual(["b"]);
+    expect(survey.getValue("len"), "expression question").toBe(1);
+  });
 });

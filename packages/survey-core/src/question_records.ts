@@ -1283,12 +1283,17 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     super.updateBindings(propertyName, value);
   }
   // A bound count is an authored write: while a source is assigned it keeps the authored count only.
+  // One that comes while a record is removed waits for the removal to end (recordRemovalScope).
   protected updateBindingProp(propName: string, value: any): void {
     const names = this.getRecordCountNames();
     if (!names || propName !== names.count) {
       super.updateBindingProp(propName, value);
     } else if (!this.hasRecordCountExpression) {
-      this.writeRecordCount(value, "authored");
+      if (this.recordRemovalScope.isActive) {
+        this.boundCountOnRemoval = { value: value };
+      } else {
+        this.writeRecordCount(value, "authored");
+      }
     }
   }
   protected getRecordCountLimitOf(propertyName: string): number {
@@ -2460,26 +2465,36 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const pageIndex = !!this.dataListValue ? this.dataListValue.pageIndex : 0;
     // Not copied: a copy is made only for a handler that calls getRecord (getRemovedRecord).
     removal.record = this.getListRecordAt(removal.recordIndex);
-    const countAfterRemoval = this.getRecordCountCore() - 1;
-    this.recordRemovalScope.run((): void => {
-      this.detachItem(removal);
-      let isRefilled = false;
-      this.runObjectsFollowingWrite((): void => {
-        this.removeStoredRecord(removal, (): void => {
-          if (isRefilled) return;
-          isRefilled = true;
-          this.refillPageAfterRemove(pageIndex);
+    let boundCount: { value: any } = undefined;
+    try {
+      this.recordRemovalScope.run((): void => {
+        this.detachItem(removal);
+        let isRefilled = false;
+        this.runObjectsFollowingWrite((): void => {
+          this.removeStoredRecord(removal, (): void => {
+            if (isRefilled) return;
+            isRefilled = true;
+            this.refillPageAfterRemove(pageIndex);
+          });
         });
       });
-    });
-    // A count the removal's write-back changed again (a handler of the bound question raised or lowered it) gets its records now.
-    if (this.getRecordCountCore() !== countAfterRemoval) {
-      this.storeRecordsToCount();
+    } finally {
+      if (!this.recordRemovalScope.isActive) {
+        boundCount = this.boundCountOnRemoval;
+        this.boundCountOnRemoval = undefined;
+      }
+    }
+    if (!!boundCount) {
+      this.writeRecordCount(boundCount.value, "authored");
     }
   }
   /* A removal removes its own record. The count it writes down reaches a bound question and comes back through the
-     binding: storing the records to that count first would cut the last record beside the removed one, Issue#12585. */
+     binding, with what a handler of that question made of it. Applied while the removed record is still in the list,
+     it would build or cut the objects and the records against it: cut the last record beside the removed one, give a
+     new row the record of the removed one's neighbour. The bound count is applied once the outermost removal ends
+     (updateBindingProp), Issue#12585. */
   private recordRemovalScope: Scope = new Scope();
+  private boundCountOnRemoval: { value: any };
   /* "Add" is a move the respondent makes when the new record lands on another page than the one shown
      (getVisibleIndex: the place it takes in the view): that page is validated first, and the add
      happens once it has passed (leavePage) - later, when its validators are asynchronous. */
@@ -4863,8 +4878,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // Not before the question is rendered: its first rendering stores them. The designer writes no value.
   protected canStoreRecordsToCount(): boolean {
-    return !this.isDesignMode && !this.isRemoteData && !this.isLoadingFromJson && !this.isEditingSurveyElement && !this.isRecordsStoreDeferred &&
-      !this.recordRemovalScope.isActive;
+    return !this.isDesignMode && !this.isRemoteData && !this.isLoadingFromJson && !this.isEditingSurveyElement && !this.isRecordsStoreDeferred;
   }
   protected get isRecordsStoreDeferred(): boolean {
     return !this.wasRendered && !!this.survey;

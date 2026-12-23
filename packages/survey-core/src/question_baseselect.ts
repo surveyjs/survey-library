@@ -75,7 +75,7 @@ export class ChoiceItem extends ItemValue {
   protected getAllChildren(): Base[] {
     return [
       ...super.getAllChildren(),
-      ...(this.hasElements ? this.detailElements : []),
+      ...(this.hasElements ? <Array<Base>><any>this.elements : []),
     ];
   }
   public get choiceOwner(): IChoiceOwner { return this.locOwner as IChoiceOwner; }

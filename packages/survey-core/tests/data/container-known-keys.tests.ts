@@ -364,8 +364,8 @@ describe("a records question's clean-up writes its value once", () => {
     expect(plain(survey.data), "#1").toStrictEqual({ q: [{ a: "x", d: "zz" }, { a: "Y" }] });
     expect(q.visibleRows[1].getQuestionByName("a").value, "#2").toBe("Y");
   });
-  // The writes made before the assignment are gone with it: nothing is stored over it, so minRowCount does not pad it.
-  test("matrixdynamic, minRowCount: an assignment during the clean-up with no write after it is stored as assigned", () => {
+  // The writes made before the assignment are gone with it: the value is stored as an assignment stores it, padded up to minRowCount.
+  test("matrixdynamic, minRowCount: an assignment during the clean-up with no write after it is stored as an assignment is", () => {
     const { survey, q } = createQuestion("matrixdynamic", [{ a: "1", d: "zz" }, { a: "2" }], { minRowCount: 2 });
     let isAssigned = false;
     survey.onMatrixCellValueChanged.add(() => {
@@ -374,8 +374,8 @@ describe("a records question's clean-up writes its value once", () => {
       survey.setValue("q", [{ a: "S" }]);
     });
     survey.clearIncorrectValues(true);
-    expect(plain(survey.data), "#1").toStrictEqual({ q: [{ a: "S" }] });
-    expect(plain(q.value), "#2").toStrictEqual([{ a: "S" }]);
+    expect(plain(survey.data), "#1").toStrictEqual({ q: [{ a: "S" }, {}] });
+    expect(plain(q.value), "#2").toStrictEqual([{ a: "S" }, {}]);
   });
   test("a matrix inside a Dynamic Panel: the panel's record events for the matrix fire once, with the cleaned value, after the cell's", () => {
     const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "q", templateElements: [{ type: "text", name: "t" },

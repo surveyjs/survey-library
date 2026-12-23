@@ -2259,7 +2259,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
         rows.forEach((row: MatrixDropdownRowModelBase, i: number): void => row.updateFromRecord(this.getListRecordAt(indexes[i])));
       } else {
         this.generatingRowsScope.run((): void => { this.generatedVisibleRows = this.generateRows(); });
-        rows.forEach((row: MatrixDropdownRowModelBase): void => row.dispose());
+        // The rows the second build took back stay; a kept row it left out goes with the rebuild (disposeKeptRowsLeftOut).
+        const taken = new Set<MatrixDropdownRowModelBase>(this.generatedVisibleRows);
+        rows.forEach((row: MatrixDropdownRowModelBase): void => {
+          if (!taken.has(row) && !this.isKeptRow(row)) { this.disposeRow(row); }
+        });
       }
     }
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {

@@ -1845,6 +1845,28 @@ describe("records count, padding and assignment: one rule for both types", () =>
       });
     });
   });
+  /* A handler of a row the page rebuild for a hidden record creates assigns a shorter value: the rows are built again for
+     it, and the row the rebuild kept for a record that stays on the page stays alive. */
+  test("pageSize 2: a value a handler assigns while a hidden record rebuilds the page leaves the kept row alive [md]", () => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "hide" },
+      ownerJson("md", { pageSize: 2, rowsVisibleIf: "{row.a} <> {hide}" }, [{ type: "text", name: "a" }])] });
+    const kit = kitOf("md", survey);
+    survey.data = { hide: "x", q: [{ a: "1" }, { a: "2" }, { a: "3" }, { a: "4" }] };
+    build(kit);
+    const kept = kit.q.visibleRows[1];
+    let isActive = true;
+    survey.onQuestionCreated.add(() => {
+      if (!isActive) return;
+      isActive = false;
+      kit.q.value = [{ a: "1" }, { a: "2" }];
+    });
+    survey.setValue("hide", "1");
+    expect(isActive, "#1: the handler ran").toBe(false);
+    expect(kit.q.visibleRows.length, "#2: the rows").toBe(1);
+    expect(kit.q.visibleRows[0] === kept, "#3: the kept row").toBe(true);
+    expect(kept.cells[0].question.isDisposed, "#4: the kept row is alive").toBe(false);
+    expect(shownOf(kit, ["a"]), "#5: shown").toStrictEqual([{ a: "2" }]);
+  });
 });
 
 describe("records assignment: the objects, the count and the survey after the value changes", () => {

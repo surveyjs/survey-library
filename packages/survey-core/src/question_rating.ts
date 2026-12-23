@@ -1117,7 +1117,7 @@ export class QuestionRatingModel extends dropdownQuestionMixin(Question) impleme
       this.isPreviewStyle && this.cssClasses.controlPreview
     );
   }
-  @property({ localizable: { defaultStr: "ratingOptionsCaption" } }) placeholder: string;
+  @property({ localizable: { defaultStr: "ratingOptionsCaption", allowEmpty: true } }) placeholder: string;
   get searchEnabled(): boolean {
     return false;
   }

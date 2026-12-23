@@ -269,7 +269,7 @@ export class QuestionTagboxModel extends questionDropdownMixin(QuestionCheckboxM
 Serializer.addClass(
   "tagbox",
   [
-    { name: "placeholder", serializationProperty: "locPlaceholder" },
+    { name: "placeholder", serializationProperty: "locPlaceholder", allowEmpty: true },
     { name: "allowClear:boolean", default: true },
     { name: "searchEnabled:boolean", default: true },
     {

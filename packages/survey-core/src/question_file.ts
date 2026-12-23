@@ -1416,9 +1416,9 @@ Serializer.addClass(
     { name: "validators", visible: false },
     { name: "confirmDelete:boolean", default: true },
     { name: "sourceType", choices: ["file", "camera", "file-camera"], default: "file" },
-    { name: "fileOrPhotoPlaceholder:text", serializationProperty: "locFileOrPhotoPlaceholder" },
-    { name: "photoPlaceholder:text", serializationProperty: "locPhotoPlaceholder" },
-    { name: "filePlaceholder:text", serializationProperty: "locFilePlaceholder" },
+    { name: "fileOrPhotoPlaceholder:text", serializationProperty: "locFileOrPhotoPlaceholder", allowEmpty: true },
+    { name: "photoPlaceholder:text", serializationProperty: "locPhotoPlaceholder", allowEmpty: true },
+    { name: "filePlaceholder:text", serializationProperty: "locFilePlaceholder", allowEmpty: true },
     { name: "allowCameraAccess:switch", visible: false },
     {
       name: "cameraFacingMode", default: "user", choices: ["user", "environment"],

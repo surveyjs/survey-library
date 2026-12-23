@@ -654,11 +654,6 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   */
   @property() longTap: boolean;
 
-  /**
-   * Specifies whether each ranked choice displays a dropdown that lets users select the choice's rank instead of dragging it.
-   *
-   * Default value: `false`
-   */
   @property({ defaultValue: false }) rankDropdownEnabled: boolean;
 
   public isRankDropdownVisible(item: ItemValue): boolean {

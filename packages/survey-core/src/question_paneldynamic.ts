@@ -2471,7 +2471,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     const list = this.dataList;
     const target = this.getInsertTarget(index);
     const record = this.createNewRecord(this.getCopySourceRecord(), target.at);
-    this.updateBindings("panelCount", list.count + 1);
+    // The bound count comes back through the binding: inside the scope it adds no record beside the one added below.
+    this.panelCountInViewScope.run((): void => this.updateBindings("panelCount", list.count + 1));
     let at = -1;
     this.runInternalValueChange((): void => {
       list.batch((): void => { at = this.runRecordAdd((): number => list.add(record, target.at)); });
@@ -2745,6 +2746,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
      panel yet: its position is kept for the rebuild of that page, which the page clamp of the remove
      asks for. */
   protected detachItem(removal: IPanelRemoval): void {
+    // Read before the panel leaves: under a view the count is the list's, which removes the record only afterwards.
+    const countAfterRemoval = this.panelCount - 1;
     if (removal.position > -1) {
       this.detachingPanelScope.run((): void => {
         this.markPanelsLeft(this.panelsCore.splice(removal.position, 1));
@@ -2759,7 +2762,9 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
         if (successor.visibleIndex > -1)this.keepPendingVisibleIndex(successor.visibleIndex);
       }
     }
-    this.setRecordCountProperty(this.panelCount);
+    this.setRecordCountProperty(countAfterRemoval);
+    // The property does not follow every count change: when it holds this count already, its write is no change.
+    if (!this.isRemoteData)this.updateBindings("panelCount", countAfterRemoval);
     if (!!removal.item) {
       this.singleInputOnRemoveItem(removal.visiblePosition);
     }

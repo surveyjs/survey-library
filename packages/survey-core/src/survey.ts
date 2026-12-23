@@ -7556,7 +7556,9 @@ export class SurveyModel extends SurveyElementCore
     this.updateProgressText(true);
     this.fireOnValueChanged(valueName, newValue, !!questionName ? this.getQuestionByName(questionName) : undefined);
     if (this.isDisposed) return;
-    this.checkElementsBindings(valueName, newValue);
+    // A handler of onValueChanged may have written the name again, and its own notification has applied the
+    // bindings to it: the stale value would write the old count back (read without the copy getValue makes)
+    this.checkElementsBindings(valueName, !this.editingObj ? this.getDataValueCore(this.valuesHash, valueName) : newValue);
     this.notifyElementsOnAnyValueOrVariableChanged(valueName, questionName, this.getLocStrChangesByName(valueName, newValue));
   }
   private getLocStrChangesByName(name: string, value: any): ChangedKeys {
@@ -8644,7 +8646,9 @@ export class SurveyModel extends SurveyElementCore
     questionName?: string
   ) {
     this.updateQuestionValue(name, newValue);
-    if (locNotification === true || this.isDisposed || this.isRunningElementsBindings) return;
+    // A value written while the bindings are applied is announced too: a binding sets the property as code does
+    // (a Dynamic Panel or Matrix that follows its bound count changes its value), Issue#12585
+    if (locNotification === true || this.isDisposed) return;
     questionName = questionName || name;
     const assignment = this.dataAssignment;
     // One held notification for a name written several times, also again in the pass: the first old value and the

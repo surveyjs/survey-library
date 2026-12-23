@@ -3118,11 +3118,13 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     super.onSurveyLoad();
     this.updateRecordsBar();
   }
-  // The count the JSON gives, at least the minimum; a question never loaded has the type's default count.
+  // The count the JSON gives, at least the minimum and at most the maximum; a question never loaded has the type's default count.
   private authoredRecordCountValue: number;
   private get authoredRecordCount(): number {
     const names = this.getRecordCountNames();
-    return Math.max(this.authoredRecordCountValue ?? this.getDefaultPropertyValue(names.count), this.getPropertyValue(names.minCount));
+    // Within the limits, as the load clamps it: a reset writes the count past the setter's clamps (setRecordCountProperty).
+    const count = Math.max(this.authoredRecordCountValue ?? this.getDefaultPropertyValue(names.count), this.getPropertyValue(names.minCount));
+    return Math.min(count, this.getRecordCountLimitOf(names.maxCount));
   }
   public endLoadingFromJson(): void {
     super.endLoadingFromJson();

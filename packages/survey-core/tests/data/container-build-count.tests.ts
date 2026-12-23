@@ -1826,6 +1826,25 @@ describe("records count, padding and assignment: one rule for both types", () =>
       expect(calls, "#5: panelCountChangedCallback").toBe(1);
     });
   });
+  // The authored count above the maximum: the maximum, at the load and after a clear.
+  kinds.forEach(kind => {
+    ["at the load", "after survey.clear()", "after clearValue()", "the maximum lowered from code, then survey.clear()"].forEach(when => {
+      test("the count 4 and the maximum 2, " + when + " [" + kind + "]", () => {
+        const maxName = kind === "pd" ? "maxPanelCount" : "maxRowCount";
+        const isFromCode = when.indexOf("from code") > -1;
+        const kit = create(kind, { count: 4, [maxName]: isFromCode ? 10 : 2 });
+        build(kit);
+        if (isFromCode) kit.q[maxName] = 2;
+        if (when !== "at the load") {
+          inObject(kit, objects(kit)[0], "a").value = "1";
+          if (when === "after clearValue()") kit.q.clearValue(); else kit.survey.clear();
+        }
+        expect(kit.q[countName(kit)], "#1: the count").toBe(2);
+        expect(objects(kit).length, "#2: the objects").toBe(2);
+        expect(dataOf(kit), "#3: stored").toStrictEqual([r("ad"), r("ad")]);
+      });
+    });
+  });
 });
 
 describe("records assignment: the objects, the count and the survey after the value changes", () => {

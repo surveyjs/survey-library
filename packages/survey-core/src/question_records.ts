@@ -2472,8 +2472,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         });
       });
     });
-    // A count the removal's write-back raised again (a handler of the bound question) gets its records now.
-    if (this.getRecordCountCore() > countAfterRemoval) {
+    // A count the removal's write-back changed again (a handler of the bound question raised or lowered it) gets its records now.
+    if (this.getRecordCountCore() !== countAfterRemoval) {
       this.storeRecordsToCount();
     }
   }

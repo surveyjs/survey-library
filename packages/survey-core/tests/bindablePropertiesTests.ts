@@ -436,4 +436,21 @@ describe("Bindings", () => {
     const survey = createCountSurvey(boundMatrixJson);
     checkCountCorrectedByHandler(survey, matrixCountTarget(survey));
   });
+  test("bindings.panelCount: onValueChanged lowers the count while a panel is removed, Issue#12585", () => {
+    const survey = createCountSurvey(boundPanelJson);
+    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+    const target = panelCountTarget(survey);
+    survey.setValue("count", 3);
+    target.answer(["a", "b", "c"]);
+    // The removal writes the count down, the handler lowers it once more
+    survey.onValueChanged.add((sender, options) => {
+      if (options.name === "count" && options.value === 2) sender.setValue("count", 1);
+    });
+    target.remove(0);
+    expect(survey.getValue("count"), "count is lowered").toBe(1);
+    expect(target.count(), "the bound count follows the lowered value").toBe(1);
+    expect(panel.panels[0].getQuestionByName("answer").value, "the panel left shows its record").toBe("b");
+    expect(survey.getValue("q"), "the removed record is gone, the records follow the lowered count").toEqual([{ answer: "b" }]);
+    expect(survey.getValue("len"), "expression question").toBe(1);
+  });
 });

@@ -1,6 +1,20 @@
-import { frameworks, url, initSurvey, test } from "../helper";
+import type { Page } from "@playwright/test";
+import { frameworks, url, initSurvey, test, expect, getButtonByText } from "../helper";
 
 const title = "progressButtons";
+
+async function expectCurrentProgressStepInView(page: Page): Promise<void> {
+  const container = page.locator(".sd-progress-buttons__list-container").first();
+  const current = page.locator(".sd-progress-buttons__list-element--current").first();
+  await expect(current).toBeVisible();
+  await expect.poll(async () => {
+    const containerBox = await container.boundingBox();
+    const currentBox = await current.boundingBox();
+    if (!containerBox || !currentBox) return false;
+    return currentBox.x >= containerBox.x - 1 &&
+      currentBox.x + currentBox.width <= containerBox.x + containerBox.width + 1;
+  }).toBe(true);
+}
 
 frameworks.forEach((framework) => {
   test.describe(`${framework} ${title}`, () => {
@@ -32,6 +46,40 @@ frameworks.forEach((framework) => {
       await page.locator("[title='page2']").click();
       await page.locator("[data-name='question2']").hover();
     });
+
+    test("current progress step is scrolled into view on a narrow screen", async ({ page }) => {
+      await page.goto(`${url}${framework}`);
+      await page.setViewportSize({ width: 320, height: 800 });
+      const pages = [];
+      for (let i = 1; i <= 8; i++) {
+        pages.push({
+          name: "page" + i,
+          elements: [{ type: "text", name: "q" + i }]
+        });
+      }
+      await initSurvey(page, framework, {
+        showProgressBar: true,
+        progressBarLocation: "top",
+        progressBarType: "pages",
+        pages: pages
+      });
+
+      const container = page.locator(".sd-progress-buttons__list-container").first();
+      await expect.poll(async () => {
+        return await container.evaluate((el: HTMLElement) => el.scrollWidth > el.clientWidth);
+      }).toBe(true);
+
+      await expectCurrentProgressStepInView(page);
+
+      for (let i = 2; i <= 8; i++) {
+        await getButtonByText(page, "Next").click();
+        await expect(page.locator("[data-name='q" + i + "']")).toBeVisible();
+        await expectCurrentProgressStepInView(page);
+      }
+
+      await getButtonByText(page, "Previous").click();
+      await expect(page.locator("[data-name='q7']")).toBeVisible();
+      await expectCurrentProgressStepInView(page);
+    });
   });
 });
-

@@ -8,6 +8,8 @@ import { SurveyModel } from "./survey";
 import { getLocaleString } from "./surveyStrings";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { LocalizableString } from "./localizablestring";
+import { DomWindowHelper } from "./global_variables_utils";
+import { revealElementHorizontally } from "./utils/scroll-utils";
 
 export class PreviewNavigationStep extends Base {
   constructor(public survey: SurveyModel) {
@@ -36,10 +38,14 @@ export class ProgressButtons extends Base {
       this.updateItems();
     };
     survey.onCurrentPageChanged.add(this.onCurrentPageChanged);
+    survey.onAfterRenderSurvey.add(this.onAfterRenderSurvey);
     survey.onValueChanged.add(this.onSurveyValueChanged);
     survey.registerFunctionOnPropertiesValueChanged(surveyPropertiesAffectingItems, this.updateItems, this.itemsKey);
     this.visiblePages = survey.visiblePages;
     this.updateItems();
+    if (survey.rootElement) {
+      this.scheduleScrollCurrentItemIntoView();
+    }
   }
 
   @propertyArray() visiblePages: PageModel[];
@@ -202,6 +208,7 @@ export class ProgressButtons extends Base {
 
   public dispose(): void {
     this.survey.onCurrentPageChanged.remove(this.onCurrentPageChanged);
+    this.survey.onAfterRenderSurvey.remove(this.onAfterRenderSurvey);
     this.survey.onValueChanged.remove(this.onSurveyValueChanged);
     this.survey.unRegisterFunctionOnPropertiesValueChanged(surveyPropertiesAffectingItems, this.itemsKey);
     this.previewStepValue?.dispose();
@@ -210,7 +217,24 @@ export class ProgressButtons extends Base {
 
   private readonly onCurrentPageChanged = (): void => {
     this.resetProgressText();
+    this.scheduleScrollCurrentItemIntoView();
   };
+  private readonly onAfterRenderSurvey = (): void => {
+    this.scheduleScrollCurrentItemIntoView();
+  };
+  private scheduleScrollCurrentItemIntoView(): void {
+    if (!DomWindowHelper.isAvailable()) return;
+    setTimeout(() => this.scrollCurrentItemIntoView(), 0);
+  }
+  private scrollCurrentItemIntoView(): void {
+    const root = this.survey.rootElement;
+    const currentClass = this.survey.css.progressButtonsListElementCurrent;
+    if (!root || !currentClass || typeof root.querySelectorAll !== "function") return;
+    const items = root.querySelectorAll("." + currentClass);
+    for (let i = 0; i < items.length; i++) {
+      revealElementHorizontally(items[i] as HTMLElement);
+    }
+  }
   private readonly onSurveyValueChanged = (): void => {
     this.valueChangedCounter++;
   };

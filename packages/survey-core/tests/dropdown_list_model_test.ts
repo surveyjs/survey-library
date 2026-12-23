@@ -1490,6 +1490,41 @@ describe("DropdownListModel", () => {
       expect(question.choices.map(item => item.value), type).toEqual(["item1"]);
     });
   });
+
+  test("A lazy page requested by waitForQuestionIsReady is not added to the list opened before it arrives", () => {
+    ["dropdown", "tagbox"].forEach(type => {
+      const { question, requests } = createPendingLazyLoadSurvey(type);
+      question.waitForQuestionIsReady();
+      question.dropdownListModel.popupModel.show();
+      expect(requests.length, type + ": requests").toBe(2);
+      requests.forEach(request => request.setItems(["item1"], 1));
+      expect(question.choices.map(item => item.value), type).toEqual(["item1"]);
+    });
+  });
+
+  test("An ignored lazy page does not end the loading of the current list", () => {
+    ["dropdown", "tagbox"].forEach(type => {
+      const { question, requests } = createPendingLazyLoadSurvey(type);
+      const dropdownListModel = question.dropdownListModel;
+      dropdownListModel.popupModel.show();
+      dropdownListModel.inputStringRendered = "a";
+      const lastRequest = requests[requests.length - 1];
+      requests[0].setItems(["all"], 1);
+      expect(question.isReady, type + ": the request for 'a' is pending").toBe(false);
+      lastRequest.setItems(["apple"], 1);
+      expect(question.isReady, type + ": the request for 'a' is answered").toBe(true);
+      expect(question.choices.map(item => item.value), type).toEqual(["apple"]);
+    });
+  });
+
+  test("Typing into a closed lazy list sends one request", () => {
+    ["dropdown", "tagbox"].forEach(type => {
+      const { question, requests } = createPendingLazyLoadSurvey(type);
+      question.dropdownListModel.inputStringRendered = "a";
+      expect(question.dropdownListModel.popupModel.isVisible, type + ": opened").toBe(true);
+      expect(requests.map(request => (<any>request).filter), type).toEqual(["a"]);
+    });
+  });
 });
 
 describe("DropdownRenderState, Issue#9014", () => {

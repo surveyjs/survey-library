@@ -1636,7 +1636,6 @@ describe("Tagbox question", () => {
     doneCallback(opts[0]);
     expect([...(question.value)], "question value #3").toEqual([]);
     expect(question.selectedChoices.length).toBe(0);
-    doneCallback(opts[1]);
     list.onItemClick(list.actions[0]);
     expect([...(question.value)], "question value #4").toEqual([999]);
     expect(question.selectedChoices.length).toBe(1);
@@ -1672,19 +1671,19 @@ describe("Tagbox question", () => {
     list.onItemClick(list.actions[0]);
     expect([...(question.value)], "question value #1").toEqual([222]);
     expect(question.selectedChoices.length).toBe(1);
-    doneCallback(opts[1]);
     dropdownListModel.onClear(null);
     expect([...(question.value)], "question value #2").toEqual([]);
     expect(question.selectedChoices.length).toBe(0);
     dropdownListModel.inputStringRendered = "999";
     expect([...(question.value)], "question value #3").toEqual([]);
     expect(question.selectedChoices.length).toBe(0);
-    doneCallback(opts[2]);
+    doneCallback(opts[1]);
     list.onItemClick(list.actions[0]);
     expect([...(question.value)], "question value #4").toEqual([999]);
     expect(question.selectedChoices.length).toBe(1);
     expect(question.selectedChoices[0].value, "question.selectedChoices[0] value #1").toBe(999);
-    doneCallback(opts[3]);
+    // A late page of the closed list is ignored.
+    doneCallback(opts[0]);
     expect([...(question.value)], "question value #5").toEqual([999]);
     expect(question.selectedChoices.length).toBe(1);
     expect(question.selectedChoices[0].value, "question.selectedChoices[0] value #2").toBe(999);

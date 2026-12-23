@@ -7,9 +7,12 @@ export class SurveyError {
   private notificationTypeValue: string;
   public visible: boolean = true;
 
+  // locSource is the localizable string the text comes from (otherErrorText, a validator's text...).
+  // The error then renders as that property does: as HTML when its serializer type is html or inlinehtml.
   constructor(
     public text: string = null,
-    protected errorOwner: ISurveyErrorOwner = null
+    protected errorOwner: ISurveyErrorOwner = null,
+    private locSource?: LocalizableString
   ) { }
   public equals(error: SurveyError): boolean {
     if (!error || !error.getErrorType) return false;
@@ -18,7 +21,7 @@ export class SurveyError {
   }
   public get locText(): LocalizableString {
     if (!this.locTextValue) {
-      this.locTextValue = new LocalizableString(this.errorOwner, true);
+      this.locTextValue = new LocalizableString(this.locSource?.owner || this.errorOwner, true, this.locSource?.name);
       this.locTextValue.storeDefaultText = true;
       this.locTextValue.text = this.getText();
     }

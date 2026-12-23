@@ -1672,6 +1672,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
    * - [`"tagbox"`](https://surveyjs.io/form-library/documentation/api-reference/dropdown-tag-box-model)
    * - [`"text"`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model)
    * - [`"comment"`](https://surveyjs.io/form-library/documentation/api-reference/comment-field-model)
+   * - [`"richtext"`](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel)
    * - [`"boolean"`](https://surveyjs.io/form-library/documentation/api-reference/boolean-question-model)
    * - [`"expression"`](https://surveyjs.io/form-library/documentation/api-reference/expression-model)
    * - [`"rating"`](https://surveyjs.io/form-library/documentation/api-reference/rating-scale-question-model)
@@ -2124,12 +2125,12 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
    * ```js
    * {
    *   "value": any, // A value to be saved in survey results
-   *   "text": string, // A display text. This property supports Markdown. When `text` is undefined, `value` is used.
+   *   "text": string, // A display text. When undefined, `value` is used.
    *   "customProperty": any // Any property that you find useful.
    * }
    * ```
    *
-   * To enable Markdown support for the `text` property, implement Markdown-to-HTML conversion in the [onTextMarkdown](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onTextMarkdown) event handler. For an example, refer to the following demo: [Convert Markdown to HTML with markdown-it](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/).
+   * The `text` property can support rich text formatting. Refer to the following demo for information on how to enable this feature: [Rich Text Content](https://surveyjs.io/form-library/examples/rich-text-in-survey-content/).
    *
    * If you add custom properties, refer to the following help topic to learn how to serialize them into JSON: [Add Custom Properties to Property Grid](https://surveyjs.io/survey-creator/documentation/property-grid#add-custom-properties-to-the-property-grid).
    *
@@ -3360,15 +3361,26 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (index < 0 || !this.generatedVisibleRows || index >= this.generatedVisibleRows.length) return null;
     return this.generatedVisibleRows[index];
   }
+  /* The matrix gets or loses its value while the totals stay the same (a real 0 entered or cleared):
+     the total row does not notify, so the stored totals are written or removed here. */
+  protected onChangeQuestionValue(newValue: any): void {
+    super.onChangeQuestionValue(newValue);
+    if (!this.generatedTotalRow || !this.data) return;
+    const hasStoredTotals = !this.isValueEmpty(this.data.getValue(this.getValueName() + settings.matrix.totalsSuffix));
+    if (hasStoredTotals === this.isEmpty()) {
+      this.onTotalValueChanged();
+    }
+  }
   onTotalValueChanged(): any {
     if (
       !!this.data &&
       !!this.visibleTotalRow &&
       !this.isUpdateLocked
     ) {
+      // A matrix without a value has no totals: a sum of no cells (0) cannot be told apart from a real 0 (#12583).
       this.data.setValue(
         this.getValueName() + settings.matrix.totalsSuffix,
-        this.totalValue,
+        this.isEmpty() ? undefined : this.totalValue,
         false
       );
     }

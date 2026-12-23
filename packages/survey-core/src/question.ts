@@ -835,12 +835,13 @@ export class Question extends SurveyElement<Question>
    * | Radio Button Group | `"string"` \| `"number"` \| `"boolean"` |
    * | Ranking | `"array"` |
    * | Rating Scale | `"number"` \| `"string"` \| `"boolean"` |
+   * | Rich Text | `"string"` |
    * | Slider | `"number"` \| `"array"` |
    * | Signature | `"string"` |
    * | Single-Line Input | `"string"` \| `"number"` \| `"date"` |
    * | Single-Select Matrix | `"object"` |
    * | Yes/No (Boolean) | `"boolean"` \| `"string"` \| `"number"` |
-   * @hidefor QuestionImageModel, QuestionHtmlModel
+   * @hidefor QuestionImageModel, QuestionHtmlModel, QuestionFilterModel
    * @since 3.1.1
    */
   public getValueType(): QuestionValueType {
@@ -1090,28 +1091,32 @@ export class Question extends SurveyElement<Question>
   }
   /**
    * Returns the question type.
+   *
    * Possible values:
-   * - [*"boolean"*](https://surveyjs.io/Documentation/Library?id=questionbooleanmodel)
-   * - [*"checkbox"*](https://surveyjs.io/Documentation/Library?id=questioncheckboxmodel)
-   * - [*"comment"*](https://surveyjs.io/Documentation/Library?id=questioncommentmodel)
-   * - [*"dropdown"*](https://surveyjs.io/Documentation/Library?id=questiondropdownmodel)
-   * - [*"tagbox"*](https://surveyjs.io/form-library/documentation/questiontagboxmodel)
-   * - [*"expression"*](https://surveyjs.io/Documentation/Library?id=questionexpressionmodel)
-   * - [*"file"*](https://surveyjs.io/Documentation/Library?id=questionfilemodel)
-   * - [*"html"*](https://surveyjs.io/Documentation/Library?id=questionhtmlmodel)
-   * - [*"image"*](https://surveyjs.io/Documentation/Library?id=questionimagemodel)
-   * - [*"imagepicker"*](https://surveyjs.io/Documentation/Library?id=questionimagepickermodel)
-   * - [*"matrix"*](https://surveyjs.io/Documentation/Library?id=questionmatrixmodel)
-   * - [*"matrixdropdown"*](https://surveyjs.io/Documentation/Library?id=questionmatrixdropdownmodel)
-   * - [*"matrixdynamic"*](https://surveyjs.io/Documentation/Library?id=questionmatrixdynamicmodel)
-   * - [*"multipletext"*](https://surveyjs.io/Documentation/Library?id=questionmultipletextmodel)
-   * - [*"panel"*](https://surveyjs.io/Documentation/Library?id=panelmodel)
-   * - [*"paneldynamic"*](https://surveyjs.io/Documentation/Library?id=questionpaneldynamicmodel)
-   * - [*"radiogroup"*](https://surveyjs.io/Documentation/Library?id=questionradiogroupmodel)
-   * - [*"rating"*](https://surveyjs.io/Documentation/Library?id=questionratingmodel)
-   * - [*"ranking"*](https://surveyjs.io/Documentation/Library?id=questionrankingmodel)
-   * - [*"signaturepad"*](https://surveyjs.io/Documentation/Library?id=questionsignaturepadmodel)
-   * - [*"text"*](https://surveyjs.io/Documentation/Library?id=questiontextmodel)
+   *
+   * - [`"boolean"`](https://surveyjs.io/Documentation/Library?id=questionbooleanmodel)
+   * - [`"checkbox"`](https://surveyjs.io/Documentation/Library?id=questioncheckboxmodel)
+   * - [`"comment"`](https://surveyjs.io/Documentation/Library?id=questioncommentmodel)
+   * - [`"dropdown"`](https://surveyjs.io/Documentation/Library?id=questiondropdownmodel)
+   * - [`"tagbox"`](https://surveyjs.io/form-library/documentation/questiontagboxmodel)
+   * - [`"expression"`](https://surveyjs.io/Documentation/Library?id=questionexpressionmodel)
+   * - [`"file"`](https://surveyjs.io/Documentation/Library?id=questionfilemodel)
+   * - [`"filter"`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel)
+   * - [`"html"`](https://surveyjs.io/Documentation/Library?id=questionhtmlmodel)
+   * - [`"image"`](https://surveyjs.io/Documentation/Library?id=questionimagemodel)
+   * - [`"imagepicker"`](https://surveyjs.io/Documentation/Library?id=questionimagepickermodel)
+   * - [`"matrix"`](https://surveyjs.io/Documentation/Library?id=questionmatrixmodel)
+   * - [`"matrixdropdown"`](https://surveyjs.io/Documentation/Library?id=questionmatrixdropdownmodel)
+   * - [`"matrixdynamic"`](https://surveyjs.io/Documentation/Library?id=questionmatrixdynamicmodel)
+   * - [`"multipletext"`](https://surveyjs.io/Documentation/Library?id=questionmultipletextmodel)
+   * - [`"panel"`](https://surveyjs.io/Documentation/Library?id=panelmodel)
+   * - [`"paneldynamic"`](https://surveyjs.io/Documentation/Library?id=questionpaneldynamicmodel)
+   * - [`"radiogroup"`](https://surveyjs.io/Documentation/Library?id=questionradiogroupmodel)
+   * - [`"rating"`](https://surveyjs.io/Documentation/Library?id=questionratingmodel)
+   * - [`"ranking"`](https://surveyjs.io/Documentation/Library?id=questionrankingmodel)
+   * - [`"richtext"`](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel)
+   * - [`"signaturepad"`](https://surveyjs.io/Documentation/Library?id=questionsignaturepadmodel)
+   * - [`"text"`](https://surveyjs.io/Documentation/Library?id=questiontextmodel)
    */
   public getType(): string {
     return "question";
@@ -2470,13 +2475,14 @@ export class Question extends SurveyElement<Question>
    * | Radio Button Group | `string` \| `number` \| `boolean` |
    * | Ranking | <code>Array&lt;string &#124; number &#124; boolean&gt;</code> |
    * | Rating Scale | `number` \| `string` \| `boolean` |
+   * | Rich Text | `string` |
    * | Slider | `number` \| `Array<number>` |
    * | Signature | `string` |
    * | Single-Line Input | `string` \| `number` \| `Date` |
    * | Single-Select Matrix | `object` |
    * | Yes/No (Boolean) | `boolean` \| `string` \| `number` |
    * @see getValueType
-   * @hidefor QuestionImageModel, QuestionHtmlModel
+   * @hidefor QuestionImageModel, QuestionHtmlModel, QuestionFilterModel
    */
   public get value(): any {
     return this.getValueCore();
@@ -2562,10 +2568,11 @@ export class Question extends SurveyElement<Question>
   /**
    * Specifies whether to display a button that clears the question value.
    *
-   * The button appears in the question title and stays hidden when the [title is hidden](#titleLocation). A question renders the button only when it supports a title action. Dropdown, Multi-Select Dropdown, and Signature Pad use this property for their own clear button. File Upload, HTML, Image, Expression, Dynamic Matrix, and Dynamic Panel do not show it.
+   * The button appears in the question title and stays hidden when the [title is hidden](#titleLocation). A question renders the button only when it supports a title action. Dropdown, Multi-Select Dropdown, and Signature Pad use this property for their own clear button.
    *
    * Default value: `false`
    * @since 3.2.3
+   * @hidefor QuestionFileModel, QuestionHtmlModel, QuestionImageModel, QuestionFilterModel, QuestionExpressionModel, QuestionMatrixDynamicModel, QuestionPanelDynamicModel
    */
   @property() allowClear: boolean;
   public get canShowClearButton(): boolean {
@@ -2784,7 +2791,7 @@ export class Question extends SurveyElement<Question>
    * @see resetValueIf
    */
   @property() setValueExpression: string;
-  public get resizeStyle() {
+  public get resizeStyle(): "none" | "horizontal" | "vertical" | "both" {
     return this.allowResizeComment ? "both" : "none";
   }
   /**

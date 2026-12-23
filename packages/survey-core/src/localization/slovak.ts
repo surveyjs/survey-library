@@ -476,7 +476,45 @@ export var slovakSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "na otvorenie",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Na záver"
+  keyboardHintCloseText: "Na záver",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "pre tučné",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "pre kurzívu",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "pre podčiarknutie",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formátovanie",
+  // [Auto-translated] "Bold"
+  richTextBold: "Tučné",
+  // [Auto-translated] "Italic"
+  richTextItalic: "kurzíva",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Podčiarknuť",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Prečiarknuť",
+  // [Auto-translated] "Link"
+  richTextLink: "Odkaz",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Odrážkový zoznam",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Číslovaný zoznam",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Jasné formátovanie",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Názov odkazu",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Odstrániť odkaz",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopírovať odkaz",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Odkaz na úpravu",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// alebo mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Zadajte odkaz, ktorý začína na http://, https:// alebo mailto:"
 };
 
 setupLocale({ localeCode: "sk", strings: slovakSurveyStrings, nativeName: "Slovenčina", englishName: "Slovak" });

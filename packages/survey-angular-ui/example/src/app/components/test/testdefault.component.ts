@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, ViewEncapsulation } from "@angular/core";
-import { DefaultLightPanelless, DefaultDark } from "survey-core/themes";
+import { DefaultDark, DefaultDarkPanelless, DefaultLightPanelless } from "survey-core/themes";
 import { TestComponent } from "./test.component";
 
 @Component({
@@ -14,5 +14,6 @@ export class TestDefaultComponent extends TestComponent {
     (window as any).SurveyTheme = (window as any).SurveyTheme || {}; 
     (window as any).SurveyTheme.DefaultLightPanelless = DefaultLightPanelless;
     (window as any).SurveyTheme.DefaultDark = DefaultDark;
+    (window as any).SurveyTheme.DefaultDarkPanelless = DefaultDarkPanelless;
   }
 }

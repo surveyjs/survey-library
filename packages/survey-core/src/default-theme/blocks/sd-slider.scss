@@ -233,6 +233,49 @@
   gap: var(--sjs2-spacing-x050);
 }
 
+/*
+  The labels at the track ends must stay within the question. The label box (inline `max-width` = half the gap
+  to the neighbour) grows inward from its tick, its text may use the side margin of the labels container
+  (the text padding hangs into the question padding). Each text line (the value and the secondary text
+  of `showValue`) is shifted on its own: a short line stays centered on its tick, a long one starts
+  at the content edge of the question and ellipsizes before the middle of the gap.
+  max() / min() are interpolated: otherwise Sass drops their inner calc() and leaves a bare `+` / `-`,
+  which the PostCSS of Angular 12 builds cannot parse.
+*/
+$sd-slider-label-half-tick: calc(var(--sjs2-base-unit-size) * 0.0625);
+$sd-slider-label-edge-room: calc(var(--sjs2-spacing-x150) + var(--sjs2-spacing-x100));
+// The shift of each text line of the end labels. The RTL block below repeats it next to its mirroring scale.
+$sd-slider-label-first-text-shift: #{"max(calc(-50% + #{$sd-slider-label-half-tick}), calc(-1 * #{$sd-slider-label-edge-room}))"};
+$sd-slider-label-last-text-shift: #{"min(calc(50% - #{$sd-slider-label-half-tick}), #{$sd-slider-label-edge-room})"};
+
+.sd-slider__label--first,
+.sd-slider__label--last {
+  .sd-slider__label-text-container {
+    display: flex;
+    flex-direction: column;
+    align-items: inherit;
+    max-width: calc(100% + #{$sd-slider-label-edge-room});
+  }
+}
+
+.sd-slider__label--first {
+  transform: translateX(calc(-1 * #{$sd-slider-label-half-tick}));
+  align-items: flex-start;
+
+  .sd-slider__label-text {
+    transform: translateX($sd-slider-label-first-text-shift);
+  }
+}
+
+.sd-slider__label--last {
+  transform: translateX(calc(-100% + #{$sd-slider-label-half-tick}));
+  align-items: flex-end;
+
+  .sd-slider__label-text {
+    transform: translateX($sd-slider-label-last-text-shift);
+  }
+}
+
 .sd-slider__label-tick {
   display: flex;
   width: calc(var(--sjs2-base-unit-size) * 0.125);
@@ -652,5 +695,20 @@ input[type="range"][name="range-input"].sd-slider__input::-moz-range-thumb {
   .sd-slider__label-text,
   .sd-slider__tooltip-value {
     direction: ltr; // need for the "minus" sign
+  }
+
+  // The slider is mirrored by the transform above, so the end labels' flex-start / flex-end must not be mirrored again by the direction
+  .sd-slider__label--first,
+  .sd-slider__label--last {
+    direction: ltr;
+  }
+
+  // The scale above would replace the shift of the end labels' text lines, so they get both
+  .sd-slider__label--first .sd-slider__label-text {
+    transform: translateX($sd-slider-label-first-text-shift) scale(-1, 1);
+  }
+
+  .sd-slider__label--last .sd-slider__label-text {
+    transform: translateX($sd-slider-label-last-text-shift) scale(-1, 1);
   }
 }

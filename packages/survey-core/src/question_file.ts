@@ -859,7 +859,6 @@ export class QuestionFileModel extends QuestionFileModelBase {
   // removes the key.
   private clearCore(doneCallback: () => void, isByRespondent: boolean) {
     if (!this.fileCallbacks) return;
-    this.containsMultiplyFiles = false;
     this.isClearingFiles = true;
     this.fileCallbacks.clearFiles(
       this,
@@ -868,6 +867,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
       null,
       (status, data) => {
         if (status === "success") {
+          this.containsMultiplyFiles = false;
           if (isByRespondent) {
             this.value = undefined;
           } else {
@@ -877,10 +877,19 @@ export class QuestionFileModel extends QuestionFileModelBase {
           !!doneCallback && doneCallback();
           this.indexToShow = 0;
           this.updateFileIndexActionTitle();
-          this.isClearingFiles = false;
         }
+        this.showClearFilesError(status, data);
+        this.isClearingFiles = false;
       }
     );
+  }
+  // data is the error text the onClearFiles handler passes as the second callback argument.
+  private showClearFilesError(status: string, data: any): void {
+    if (status !== "error") return;
+    this.errors = [];
+    if (typeof data === "string") {
+      this.addError(data);
+    }
   }
   public get renderCapture(): string {
     if (!this.allowCameraAccess) return undefined;
@@ -943,8 +952,9 @@ export class QuestionFileModel extends QuestionFileModelBase {
           } else {
             this.value = undefined;
           }
-          this.isClearingFiles = false;
         }
+        this.showClearFilesError(status, data);
+        this.isClearingFiles = false;
       }
     );
   }

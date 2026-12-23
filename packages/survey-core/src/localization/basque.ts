@@ -236,7 +236,7 @@ export var basqueSurveyStrings = {
   // "You have spent {0} on this page."
   timerSpentPage: "Zuk {0} erabili duzu.",
   // "You have spent {0} in total."
-  timerSpentSurvey: "Orotara gastatu duzu.",
+  timerSpentSurvey: "Orotara {0} gastatu duzu.",
   // "You have spent {0} of {1} on this page and {2} of {3} in total."
   timerLimitAll: "{0} gastatu duzu {1}-(e)tik orrialde honetan eta orotara {2} {3}-(e)tik.",
   // "You have spent {0} of {1} on this page."
@@ -458,7 +458,45 @@ export var basqueSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "irekitzea",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Itxiera"
+  keyboardHintCloseText: "Itxiera",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "lodiz",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "etzana idazteko",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "azpimarratzeko.",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatua",
+  // [Auto-translated] "Bold"
+  richTextBold: "Ausarta",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Etzana",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Azpimarratu",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Marratzea",
+  // [Auto-translated] "Link"
+  richTextLink: "Esteka",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Zerrenda puntuduna",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Zerrenda zenbakitua",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Formatu garbia",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Estekaren izenburua",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Esteka kendu",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopiatu esteka",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Esteka editatu",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// edo mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Sartu http://, https:// edo mailto hitzekin hasten den esteka bat:"
 };
 
 setupLocale({ localeCode: "eu", strings: basqueSurveyStrings, nativeName: "euskara", englishName: "Basque" });

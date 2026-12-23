@@ -88,7 +88,7 @@ export var hebrewSurveyStrings = {
   // [Auto-translated] "Panel {panelIndex}"
   panelDynamicTabTextFormat: "לוח {panelIndex}",
   // "Answered {0}/{1} questions"
-  questionsProgressText: "ענה על שאלות",
+  questionsProgressText: "ענה על {0}/{1} שאלות",
   // [Auto-translated] "Question {0} of {1}"
   questionPositionProgressText: "שאלה {0} מתוך {1}",
   // "The survey doesn't contain any visible elements."
@@ -148,7 +148,7 @@ export var hebrewSurveyStrings = {
   // "Please select no more than {0} option(s)."
   maxSelectError: "בחר עד {0} אפשרויות.",
   // "The '{0}' should be at least {1} and at most {2}"
-  numericMinMax: "'{0}' חייב להיות שווה או גדול מ {1}, ושווה ל- {2} או פחות מ- {}}",
+  numericMinMax: "'{0}' חייב להיות שווה או גדול מ {1}, ושווה או קטן מ- {2}",
   // "The '{0}' should be at least {1}"
   numericMin: "'{0}' חייב להיות שווה או גדול מ {1}",
   // "The '{0}' should be at most {1}"
@@ -200,7 +200,7 @@ export var hebrewSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "שורה {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{כותרת_שורה}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "הוסף חדש",
   // "Remove"
@@ -458,7 +458,45 @@ export var hebrewSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "לפתוח",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "לסיים"
+  keyboardHintCloseText: "לסיים",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "לנועז",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "לכתב נטוי",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "עבור קו תחתון",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "עיצוב",
+  // [Auto-translated] "Bold"
+  richTextBold: "מודגש",
+  // [Auto-translated] "Italic"
+  richTextItalic: "נטוי",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "קו תחתון",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "חיקו דרך",
+  // [Auto-translated] "Link"
+  richTextLink: "קישור",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "רשימת תבליטים",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "רשימה ממוספרת",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "עיצוב ברור",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "כתובת URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "כותרת הקישור",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "הסר קישור",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "העתק קישור",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "עריכת קישור",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, או mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "הזן קישור שמתחיל ב-http://, https:// או mailto:"
 };
 
 setupLocale({ localeCode: "he", strings: hebrewSurveyStrings, nativeName: "עברית", englishName: "Hebrew", rtl: true });

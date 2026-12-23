@@ -691,7 +691,9 @@ export class QuestionCheckboxModel extends QuestionCheckboxBase {
       } else {
         hasChanged = true;
         if (isUnkown) {
-          this.addIntoInvisibleOldValues(val[i]);
+          // Keyed by the choice value: restoreValuesFromInvisible looks it up by a choice value,
+          // while with valuePropertyName the item itself is an object.
+          this.addIntoInvisibleOldValues(rItemVal);
         }
       }
     }
@@ -745,6 +747,13 @@ export class QuestionCheckboxModel extends QuestionCheckboxBase {
     if (!Array.isArray(val)) return [super.valueFromData(val)];
     let value = [];
     for (let i = 0; i < val.length; i++) {
+      // With valuePropertyName (or "value", which a choice comment area implies without it), an item object is
+      // the stored record: it may hold fields of other questions that share the value (a dynamic panel),
+      // so it keeps them even when that name is "value" (#12577).
+      if (this.isValuePropertyNameRecord(val[i])) {
+        value.push(this.getRecordWithChoiceValue(val[i]));
+        continue;
+      }
       const choiceitem = this.getItemByValue(val[i], this.visibleChoices);
       if (!!choiceitem) {
         value.push(this.getChoiceValue(choiceitem, val[i], true));
@@ -753,6 +762,18 @@ export class QuestionCheckboxModel extends QuestionCheckboxBase {
       }
     }
     return value;
+  }
+  private isValuePropertyNameRecord(val: any): boolean {
+    const name = this.getValuePropertyName();
+    return !!name && !!val && typeof val === "object" && !Array.isArray(val) && name in val;
+  }
+  // A stored value of another type (the string "1" for the choice 1) becomes the choice value, as a plain
+  // value does. The record is the survey data: it is copied, not changed.
+  private getRecordWithChoiceValue(record: any): any {
+    const name = this.getValuePropertyName();
+    const choice = this.getItemByValue(record[name], this.visibleChoices);
+    if (!choice || choice.value === record[name]) return record;
+    return Object.assign({}, record, { [name]: choice.value });
   }
   protected rendredValueFromData(val: any): any {
     val = this.convertValueFromObject(val);

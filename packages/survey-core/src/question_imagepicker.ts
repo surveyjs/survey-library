@@ -29,7 +29,7 @@ export class ImageItemValue extends ChoiceItem implements ILocalizableOwner {
     return !!this.locOwner ? this.locOwner.getLocale() : "";
   }
   getMarkdownHtml(text: string, name: string, item?: any): string {
-    return !!this.locOwner ? this.locOwner.getMarkdownHtml(text, name, item) : undefined;
+    return !!this.locOwner ? this.locOwner.getMarkdownHtml(text, name, item || this) : undefined;
   }
   getRenderer(name: string): string {
     return !!this.locOwner ? this.locOwner.getRenderer(name) : null;

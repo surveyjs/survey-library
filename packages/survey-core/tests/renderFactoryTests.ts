@@ -2,9 +2,31 @@ import { Question } from "../src/question";
 import { QuestionRadiogroupModel } from "../src/question_radiogroup";
 import { RendererFactory } from "../src/rendererFactory";
 
-import { describe, test, expect } from "vitest";
+import { afterEach, beforeEach, describe, test, expect } from "vitest";
+
+// clear() replaces the whole registry. A previous file in this worker may already have
+// registered renderers (the rich-text plugin registers richtext.default on import).
+function copyRegistry(inst: RendererFactory): { renderersHash: any, defaultHash: any } {
+  const factory = inst as any;
+  const renderersHash: any = {};
+  Object.keys(factory.renderersHash).forEach(type => {
+    renderersHash[type] = { ...factory.renderersHash[type] };
+  });
+  return { renderersHash, defaultHash: { ...factory.defaultHash } };
+}
+
 describe("RenderFactoryTests", () => {
   const inst = RendererFactory.Instance;
+  let saved: { renderersHash: any, defaultHash: any };
+
+  beforeEach(() => {
+    saved = copyRegistry(inst);
+  });
+  afterEach(() => {
+    const factory = inst as any;
+    factory.renderersHash = saved.renderersHash;
+    factory.defaultHash = saved.defaultHash;
+  });
 
   test("check register/unregister methods", () => {
     expect(inst.getRenderer("testType", "testRenderAs")).toBe("default");

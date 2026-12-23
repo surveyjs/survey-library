@@ -13,7 +13,7 @@ describe("SurveyTimer", () => {
   };
   surveyTimerFunctions.clearTimeout = function(timerId: number) {};
   let nowValue = 1000000000;
-  surveyTimerFunctions.now = function(): number { nowValue += 1000; return nowValue; };
+  surveyTimerFunctions.now = function(): number { return nowValue; };
 
   test("Test timer event", () => {
     var counter = 0;
@@ -31,6 +31,7 @@ describe("SurveyTimer", () => {
   function doTimer(count: number, suspendedSeconds: number = 0) {
     nowValue += suspendedSeconds * 1000;
     for (var i = 0; i < count; i++) {
+      nowValue += 1000;
       SurveyTimer.instance.doTimer();
     }
   }
@@ -660,6 +661,112 @@ describe("SurveyTimer", () => {
 
     survey.fromJSON({ showTimerPanel: "none" });
     testValues("none", false, "bottom", false, false);
+  });
+  function runWithFakeClock(json: any, func: (survey: SurveyModel, advance: (ms: number) => void, getNow: () => number, startSurvey: (json: any) => SurveyModel) => void): void {
+    const prevFunctions = { ...surveyTimerFunctions };
+    let clock = 0;
+    let lastId = 0;
+    let timers: Array<{ id: number, due: number, func: () => any }> = [];
+    surveyTimerFunctions.now = (): number => clock;
+    surveyTimerFunctions.setTimeout = (func: () => any): number => {
+      timers.push({ id: ++lastId, due: clock + 1000, func: func });
+      return lastId;
+    };
+    surveyTimerFunctions.clearTimeout = (id: number): void => {
+      timers = timers.filter(t => t.id !== id);
+    };
+    const advance = (ms: number): void => {
+      const target = clock + ms;
+      let next = timers.filter(t => t.due <= target).sort((a, b) => a.due - b.due)[0];
+      while(next) {
+        timers = timers.filter(t => t !== next);
+        clock = next.due;
+        next.func();
+        next = timers.filter(t => t.due <= target).sort((a, b) => a.due - b.due)[0];
+      }
+      clock = target;
+    };
+    const surveys: Array<SurveyModel> = [];
+    const startSurvey = (json: any): SurveyModel => {
+      const res = new SurveyModel(json);
+      surveys.push(res);
+      res.startTimer();
+      return res;
+    };
+    try {
+      func(startSurvey(json), advance, () => clock, startSurvey);
+    } finally {
+      surveys.forEach(s => s.stopTimer());
+      Object.assign(surveyTimerFunctions, prevFunctions);
+    }
+  }
+  test("Page timeLimit is counted from the moment the page is shown, Bug#12580", () => {
+    runWithFakeClock({
+      pages: [
+        { name: "page1", elements: [{ type: "text", name: "q1" }] },
+        { name: "page2", timeLimit: 3, elements: [{ type: "text", name: "q2" }] },
+        { name: "page3", elements: [{ type: "text", name: "q3" }] }
+      ]
+    }, (survey, advance, getNow) => {
+      advance(1600);
+      expect(survey.pages[0].timeSpent, "page1.timeSpent").toBe(1);
+      survey.nextPage();
+      const shownAt = getNow();
+      advance(2999);
+      expect(survey.currentPage.name, "page2 is shown for less than 3 seconds").toBe("page2");
+      expect(survey.pages[1].timeSpent, "page2.timeSpent before the limit").toBe(2);
+      advance(1);
+      expect(survey.currentPage.name, "page2 is left after 3 seconds").toBe("page3");
+      expect(getNow() - shownAt, "page2 is shown for 3 seconds").toBe(3000);
+      expect(survey.pages[1].timeSpent, "page2.timeSpent").toBe(3);
+    });
+  });
+  test("Survey timeSpent keeps the part of a second spent before a page change, Bug#12580", () => {
+    runWithFakeClock({
+      pages: [
+        { name: "page1", elements: [{ type: "text", name: "q1" }] },
+        { name: "page2", elements: [{ type: "text", name: "q2" }] },
+        { name: "page3", elements: [{ type: "text", name: "q3" }] }
+      ]
+    }, (survey, advance) => {
+      advance(1600);
+      survey.nextPage();
+      advance(1700);
+      survey.nextPage();
+      expect(survey.timeSpent, "3.3 seconds").toBe(3);
+      advance(1000);
+      expect(survey.timeSpent, "4.3 seconds").toBe(4);
+      expect(survey.pages[0].timeSpent, "page1.timeSpent").toBe(1);
+      expect(survey.pages[1].timeSpent, "page2.timeSpent").toBe(1);
+      expect(survey.pages[2].timeSpent, "page3.timeSpent").toBe(1);
+    });
+  });
+  test("A page change in one survey does not delay the timer of another survey, Bug#12580", () => {
+    runWithFakeClock({
+      pages: [1, 2, 3, 4, 5].map(i => ({ name: "page" + i, elements: [{ type: "text", name: "q" + i }] }))
+    }, (surveyA, advance, getNow, startSurvey) => {
+      const surveyB = startSurvey({ timeLimit: 6, elements: [{ type: "text", name: "q1" }] });
+      for (let i = 0; i < 4; i++) {
+        advance(1500);
+        surveyA.nextPage();
+      }
+      expect(surveyB.timeSpent, "surveyB.timeSpent after 6 seconds").toBe(6);
+      expect(surveyB.state, "surveyB is completed after 6 seconds").toBe("completed");
+    });
+  });
+  test("Moving to a question on the same page does not restart the page time, questionPerPage, Bug#12580", () => {
+    runWithFakeClock({
+      questionsOnPageMode: "questionPerPage",
+      pages: [{ name: "page1", timeLimit: 30, elements: [1, 2, 3, 4, 5].map(i => ({ type: "text", name: "q" + i })) }]
+    }, (survey, advance) => {
+      advance(1600);
+      survey.performNext();
+      expect(survey.currentSingleQuestion.name, "the second question is shown").toBe("q2");
+      advance(1700);
+      survey.performNext();
+      expect(survey.timeSpent, "survey.timeSpent").toBe(3);
+      expect(survey.pages[0].timeSpent, "page1.timeSpent").toBe(3);
+    });
   });
   test("Time limit properties stay visible and are disabled without showTimer, Bug#12584", () => {
     const survey = new SurveyModel({

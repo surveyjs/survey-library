@@ -1867,6 +1867,24 @@ describe("records count, padding and assignment: one rule for both types", () =>
     expect(kept.cells[0].question.isDisposed, "#4: the kept row is alive").toBe(false);
     expect(shownOf(kit, ["a"]), "#5: shown").toStrictEqual([{ a: "2" }]);
   });
+  // A data load brings the count expression's inputs with the records: the expression applies once the load runs its conditions.
+  kinds.forEach(kind => {
+    test("a data load assigns the records and the count expression's inputs together: the expression applies after the load [" + kind + "]", () => {
+      const survey = new SurveyModel({ elements: [{ type: "text", name: "n", defaultValue: 2 },
+        ownerJson(kind, { [kind === "pd" ? "panelCountExpression" : "rowCountExpression"]: "{n}" }, [{ type: "text", name: "a" }])] });
+      const kit = kitOf(kind, survey);
+      build(kit);
+      const records = (len: number): Array<any> => ["1", "2", "3", "4"].slice(0, len).map(a => ({ a }));
+      survey.data = { n: 3, q: records(3) };
+      expect(kit.q[countName(kit)], "#1: survey.data, the count").toBe(3);
+      expect(dataOf(kit), "#2: survey.data, stored").toStrictEqual(records(3));
+      survey.mergeData({ n: 4, q: records(4) });
+      expect(dataOf(kit), "#3: mergeData, stored").toStrictEqual(records(4));
+      survey.data = { n: 2, q: records(3) };
+      expect(kit.q[countName(kit)], "#4: the expression wins, the count").toBe(2);
+      expect(dataOf(kit), "#5: the expression wins, stored").toStrictEqual(records(2));
+    });
+  });
 });
 
 describe("records assignment: the objects, the count and the survey after the value changes", () => {

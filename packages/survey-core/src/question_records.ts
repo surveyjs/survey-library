@@ -4097,11 +4097,14 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     this.syncPagingState();
   }
   /* The value is stored and the list-side pair is still open: the count follows it, as the records source pads up to it -
-     the value's length, at least the minimum; a reset value takes the authored count; a count expression keeps its own. */
+     the value's length, at least the minimum; a reset value takes the authored count; a count expression keeps its own.
+     A data load brings the expression's inputs with the value: the count follows the value, and the load's conditions
+     pass runs the expression over the loaded data (SurveyModel.setDataCore). */
   protected onRecordsValueStored(reset?: RecordsValueReset, assignedCount?: number): void {
     if (!this.canCountFollowValue()) return;
     const names = this.getRecordCountNames();
-    const count = this.hasRecordCountExpression ? this.recordCount : !!reset ? this.authoredRecordCount :
+    const isExpressionCount = this.hasRecordCountExpression && !this.survey?.isSettingData();
+    const count = isExpressionCount ? this.recordCount : !!reset ? this.authoredRecordCount :
       Math.max(assignedCount ?? this.getStoredRecordCount(), this.getPropertyValue(names.minCount));
     // In design mode a value grows the authored count and never lowers it.
     this.setRecordCountProperty(this.isDesignMode ? Math.max(count, this.recordCount) : count);

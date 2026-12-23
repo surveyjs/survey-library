@@ -6,6 +6,7 @@ import { LintContext, resolveSeverity } from "./rule";
 import { allRules } from "./rules/index";
 import { buildIndex } from "./walker";
 import { LintMetadata } from "./metadata";
+import { getCustomRules, runCustomRules } from "./custom-rules";
 
 export * from "./types";
 export * from "./reasons";
@@ -56,6 +57,8 @@ export function lintSurvey(json: any, options?: ISurveyLintOptions): ISurveyLint
     throw new TypeError("lintSurvey expects a survey JSON object. Parse JSON strings with JSON.parse before calling.");
   }
   const opts: ISurveyLintOptions = options || {};
+  // a malformed custom rule is a TypeError before the companion below exists, so nothing is left behind
+  const customRules = getCustomRules(opts);
   // one companion per run, never a module-level one: two concurrent lintSurvey calls carry two
   // different definitions, and the companion holds the model they are read from
   const variablePresets = createVariablePresets(opts);
@@ -71,6 +74,7 @@ export function lintSurvey(json: any, options?: ISurveyLintOptions): ISurveyLint
       ctx.setCurrentRule(rule.id, severity);
       rule.run(ctx);
     });
+    runCustomRules(customRules, ctx);
     ctx.findings.sort(compareFindings);
     ctx.suppressed.sort(compareFindings);
     const counts = countBySeverity(ctx.findings);

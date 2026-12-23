@@ -83,11 +83,13 @@ export class QuestionDateTimePickerModel extends Question {
     this.registerFunctionOnPropertyValueChanged("_isMobile", () => {
       if (!!this.popupModelValue)this.updateMobileMode();
     });
-    this.syncRangeErrorLocalization();
   }
-  private syncRangeErrorLocalization(): void {
-    const loc = this.getOrCreateLocStr("rangeErrorText", true, "dateRangeError");
-    loc.localizationName = this.isTime ? "timeRangeError" : "dateRangeError";
+  private getRangeErrorLocName(): string {
+    return this.isTime ? "timeRangeError" : "dateRangeError";
+  }
+  private updateRangeErrorLocalization(): void {
+    const loc = this.getLocalizableString("rangeErrorText");
+    if (!!loc) loc.localizationName = this.getRangeErrorLocName();
   }
   public getType(): string {
     return "datetimepicker";
@@ -123,7 +125,12 @@ export class QuestionDateTimePickerModel extends Question {
   @property() maxValueExpression: string;
   @property({ localizable: { defaultStr: "minError", markdown: true } }) minErrorText: string;
   @property({ localizable: { defaultStr: "maxError", markdown: true } }) maxErrorText: string;
-  @property({ localizable: { defaultStr: "dateRangeError", markdown: true } }) rangeErrorText: string;
+  @property({ localizable: {
+    defaultStr: "dateRangeError", markdown: true,
+    onCreate: (obj: QuestionDateTimePickerModel, locStr: LocalizableString) => {
+      locStr.localizationName = obj.getRangeErrorLocName();
+    }
+  } }) rangeErrorText: string;
   @property() _inputValue: string;
   @property() _startInputValue: string;
   @property() _endInputValue: string;
@@ -250,7 +257,7 @@ export class QuestionDateTimePickerModel extends Question {
     // The question joins the survey before its own properties are read, and a change during
     // loading does not notify, so the calendar still has the survey's week start here.
     this.updateFirstDayOfWeek();
-    this.syncRangeErrorLocalization();
+    this.updateRangeErrorLocalization();
   }
   private disposeEndMask(): void {
     if (!!this.endMaskValue) {
@@ -1237,7 +1244,7 @@ export class QuestionDateTimePickerModel extends Question {
       }
     }
     if (name === "pickerType") {
-      this.syncRangeErrorLocalization();
+      this.updateRangeErrorLocalization();
       this.refreshPattern();
       this.syncCalendarRange();
       this.syncDateTimeRangeCalendarLimits();
@@ -1379,8 +1386,10 @@ export class QuestionDateTimePickerModel extends Question {
     const shown = this.isTime ? value : Helpers.convertDateToString(toISODate(value));
     return errorText.replace("{0}", this.maskSettings.getMaskedValue(shown));
   }
-  private createUpdatableError(getText: () => string): SurveyError {
-    const error = new CustomError(getText(), this);
+  private createUpdatableError(getText: () => string, propertyName?: string): SurveyError {
+    const text = getText();
+    const locSource = !!propertyName ? this.getLocalizableString(propertyName) : undefined;
+    const error = new CustomError(text, this, locSource);
     error.onUpdateErrorTextCallback = err => { err.text = getText(); };
     return error;
   }
@@ -1398,13 +1407,13 @@ export class QuestionDateTimePickerModel extends Question {
       errors.push(this.createUpdatableError(() => this.getRangeIncompleteErrorText()));
     } else if (this.isRangeReversed) {
       removeRequiredError();
-      errors.push(this.createUpdatableError(() => this.rangeErrorText));
+      errors.push(this.createUpdatableError(() => this.rangeErrorText, "rangeErrorText"));
     }
     if (this.isValueLessMin) {
-      errors.push(this.createUpdatableError(() => this.getMinMaxErrorText(this.minErrorText, this.renderedMin)));
+      errors.push(this.createUpdatableError(() => this.getMinMaxErrorText(this.minErrorText, this.renderedMin), "minErrorText"));
     }
     if (this.isValueGreaterMax) {
-      errors.push(this.createUpdatableError(() => this.getMinMaxErrorText(this.maxErrorText, this.renderedMax)));
+      errors.push(this.createUpdatableError(() => this.getMinMaxErrorText(this.maxErrorText, this.renderedMax), "maxErrorText"));
     }
   }
   protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {

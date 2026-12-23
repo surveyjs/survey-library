@@ -11,6 +11,7 @@ import "../../src/question_imagepicker";
 import "../../src/question_matrixdynamic";
 import "../../src/question_multipletext";
 import "../../src/question_paneldynamic";
+import "../../src/question_datetimepicker";
 
 const stringsJson = {
   title: "Rich text <strong>demo</strong>",
@@ -296,6 +297,31 @@ describe("error messages", () => {
       const validator = survey.getQuestionByName("regex").validators[0];
       expect(validator.locText.html).toBe("<strong>Digits</strong> only");
     });
+  });
+
+  test("a datetimepicker error renders as HTML when its property is rich", () => {
+    const saved = Serializer.findClass("datetimepicker").properties.map(prop => ({ prop: prop, type: prop.type }));
+    try {
+      setupRichContent("datetimepicker");
+      const survey = new SurveyModel({
+        elements: [
+          { type: "datetimepicker", name: "min", min: "2026-11-05", minErrorText: "<em>Not before</em> {0}" },
+          { type: "datetimepicker", name: "max", max: "2026-11-20", maxErrorText: "<em>Not after</em> {0}" },
+          { type: "datetimepicker", name: "range", range: true, rangeErrorText: "<strong>Wrong</strong> range" }
+        ]
+      });
+      survey.setValue("min", "2026-11-01");
+      survey.setValue("max", "2026-11-25");
+      const range = <any>survey.getQuestionByName("range");
+      range.startInputValue = "11/20/2026";
+      range.endInputValue = "11/12/2026";
+      survey.validate(true);
+      expect(survey.getQuestionByName("min").errors[0].locText.html).toBe("<em>Not before</em> 11/05/2026");
+      expect(survey.getQuestionByName("max").errors[0].locText.html).toBe("<em>Not after</em> 11/20/2026");
+      expect(range.errors[0].locText.html).toBe("<strong>Wrong</strong> range");
+    } finally {
+      saved.forEach(item => item.prop.type = item.type);
+    }
   });
 });
 

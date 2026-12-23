@@ -669,6 +669,11 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.rangeErrorText).toBe("The start time cannot be later than the end time.");
   });
 
+  test("A time range loaded from JSON uses the time error", () => {
+    const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM" });
+    expect(q.rangeErrorText).toBe("The start time cannot be later than the end time.");
+  });
+
   test("A time range uses one list for both fields", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", range: true, min: "09:00", max: "12:00", step: 60 });
     expect(q.getValueType()).toBe("array");

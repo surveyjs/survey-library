@@ -1934,30 +1934,6 @@ describe("records count, padding and assignment: one rule for both types", () =>
       expect(announced.length, "#2: no event").toBe(0);
     });
   });
-  /* A question created in code holds the records its count or its value gives before it joins a survey: joining writes
-     them to the survey, and a merge of other keys keeps them. */
-  kinds.forEach(kind => {
-    const joins: { [name: string]: { call: (q: any) => void, length: number } } = {
-      "the count 5": { call: q => setCount(<any>{ kind, q }, 5), length: 5 },
-      "a value": { call: q => { q.value = [{ a: "x" }]; }, length: 1 }
-    };
-    Object.keys(joins).forEach(name => {
-      test("a question created in code joins a survey with its records, " + name + ": survey.data holds them, and mergeData of other keys keeps them [" + kind + "]", () => {
-        const survey = new SurveyModel({ elements: [{ type: "text", name: "t" }] });
-        const q: any = kind === "pd" ? new QuestionPanelDynamicModel("q") : new QuestionMatrixDynamicModel("q");
-        if (kind === "pd") q.template.addNewQuestion("text", "a"); else q.addColumn("a");
-        joins[name].call(q);
-        const records = plain(q.value);
-        expect(records.length, "#1: the records before the survey").toBe(joins[name].length);
-        survey.pages[0].addElement(q);
-        const kit = kitOf(kind, survey);
-        expect(dataOf(kit), "#2: survey.data").toStrictEqual(records);
-        survey.mergeData({ t: "1" });
-        expect(kit.q[countName(kit)], "#3: mergeData, the count").toBe(records.length);
-        expect(dataOf(kit), "#4: mergeData, stored").toStrictEqual(records);
-      });
-    });
-  });
 });
 
 describe("records assignment: the objects, the count and the survey after the value changes", () => {

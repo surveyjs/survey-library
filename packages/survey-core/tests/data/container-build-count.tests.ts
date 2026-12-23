@@ -1897,6 +1897,43 @@ describe("records count, padding and assignment: one rule for both types", () =>
     expect(kit.q.panels[0] === panels[0] && kit.q.panels[1] === panels[1], "#2: the same panels").toBe(true);
     expect(panels.some((panel: any) => panel.isDisposed), "#3: none disposed").toBe(false);
   });
+  /* A reset builds the panels anew: onDynamicPanelAdded announces each new panel, as the first build announces its own.
+     survey.clear() builds them twice (the reset, then the clear's data pass): each panel it leaves shown is announced.
+     A grown count adds its panels without the event. */
+  const announcedOf = (call: (kit: IKit) => void): { kit: IKit, announced: Array<any> } => {
+    const kit = create("pd", { count: 2 }, [{ type: "text", name: "a" }]);
+    kit.survey.data = { q: [{ a: "1" }, { a: "2" }] };
+    build(kit);
+    const announced: Array<any> = [];
+    kit.survey.onDynamicPanelAdded.add((_, o) => { announced.push(o.panel); });
+    call(kit);
+    return { kit, announced };
+  };
+  const resets: { [name: string]: (kit: IKit) => void } = {
+    "clearValue()": kit => kit.q.clearValue(),
+    "survey.data = null": kit => { kit.survey.data = null; },
+    "survey.data = {}": kit => { kit.survey.data = {}; },
+    "survey.clear()": kit => kit.survey.clear()
+  };
+  Object.keys(resets).forEach(name => {
+    test("a reset announces each panel it builds anew, " + name + " [pd]", () => {
+      const { kit, announced } = announcedOf(resets[name]);
+      expect(kit.q.panels.length, "#1: the panels").toBe(2);
+      expect(kit.q.panels.every((panel: any) => announced.indexOf(panel) > -1), "#2: each panel shown is announced").toBe(true);
+      if (name !== "survey.clear()") expect(announced.length, "#3: one event per panel").toBe(2);
+    });
+  });
+  const growths: { [name: string]: (kit: IKit) => void } = {
+    "panelCount = 3": kit => { kit.q.panelCount = 3; },
+    "a longer value": kit => { kit.q.value = [{ a: "1" }, { a: "2" }, { a: "3" }]; }
+  };
+  Object.keys(growths).forEach(name => {
+    test("a grown count adds its panels without onDynamicPanelAdded, " + name + " [pd]", () => {
+      const { kit, announced } = announcedOf(growths[name]);
+      expect(kit.q.panels.length, "#1: the panels").toBe(3);
+      expect(announced.length, "#2: no event").toBe(0);
+    });
+  });
 });
 
 describe("records assignment: the objects, the count and the survey after the value changes", () => {

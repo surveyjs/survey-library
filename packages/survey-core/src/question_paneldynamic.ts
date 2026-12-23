@@ -3347,6 +3347,13 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
       this.updateFooterActions();
       this.fireCallback(this.panelCountChangedCallback);
     }
+    // The panels built in place of the removed ones are announced, as the first build announces its own; a grown count's are not.
+    if (!!this.survey) {
+      const to = Math.min(from + oldPanels.length, this.panelsCore.length);
+      for (let i = from; i < to; i++) {
+        this.notifyOnPanelAddedRemoved(true, this.getPanelViewIndex(i), this.panelsCore[i]);
+      }
+    }
   }
   /* The panels take their records after the panel count follows the value. A write of a panel
      question does not push them back (isWritingRecords): that would re-create a nested dynamic

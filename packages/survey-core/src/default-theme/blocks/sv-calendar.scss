@@ -737,3 +737,17 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
     }
   }
 }
+
+// A phone sheet with time only (a time list or time columns, no calendar) is as tall as the sheet can be,
+// like the Date + time sheet, and the list or the columns fill it. The 320px limit is for the desktop dropdown.
+.sv-datetimepicker-popup.sv-popup--sheet:not(:has(.sv-calendar)) {
+  & > .sv-popup__container,
+  & > .sv-popup__container > .sv-popup__body-content {
+    height: calc(var(--sv-popup-overlay-height, 100vh) - var(--sjs2-spacing-x600));
+  }
+
+  .sd-selectlist,
+  .sv-time-sections {
+    max-height: none;
+  }
+}

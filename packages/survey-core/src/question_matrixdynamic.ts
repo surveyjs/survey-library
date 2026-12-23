@@ -809,10 +809,12 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       this.generatedVisibleRows = [];
     }
     // The rows past the assigned records show created records: they are built anew, as the count's new ones.
-    this.generatedVisibleRows.splice(this.getStoredRecordCount()).forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
+    const removedRows = this.generatedVisibleRows.splice(this.getStoredRecordCount());
+    removedRows.forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
     const from = this.generatedVisibleRows.length;
-    // The same count keeps the rows and the rendered table; the rows' index expressions run for their new records.
-    if (!isRebuilt && this.rowCountValue === from) return this.updateRowsVisibleIndexes();
+    /* The same count keeps the rows and the rendered table; the rows' index expressions run for their new records.
+       Rows removed leave visibleRows: with a hidden row it is a list of its own, not the built rows. */
+    if (!isRebuilt && this.rowCountValue === from) return removedRows.length > 0 ? this.onRowsChanged() : this.updateRowsVisibleIndexes();
     // One record appended: its row reaches the rendered table as an add does, also under Survey Creator's lock.
     const isOneAdded = !isRebuilt && this.rowCountValue === from + 1;
     if (isOneAdded)this.onStartRowAddingRemoving();

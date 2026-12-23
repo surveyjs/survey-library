@@ -1794,6 +1794,21 @@ describe("records count, padding and assignment: one rule for both types", () =>
       });
     });
   });
+  /* The rows a shorter value removes leave visibleRows and the rendered table too, also when the rows that stay already
+     match the count. A hidden row makes visibleRows a list of its own, not the built rows. */
+  ["question.value =", "survey.data ="].forEach(path => {
+    test("a shorter value with a hidden row: visibleRows and the rendered table hold only the rows that stay, " + path + " [md]", () => {
+      const kit = kitOf("md", new SurveyModel({ elements: [ownerJson("md", { rowCount: 3, rowsVisibleIf: "{row.a} <> 'h'" }, [{ type: "text", name: "a" }])] }));
+      kit.survey.data = { q: [{ a: "1" }, { a: "h" }, { a: "3" }] };
+      build(kit);
+      expect(kit.q.visibleRows.length, "#1: the visible rows before").toBe(2);
+      paths[path](kit, [{ a: "1" }, { a: "h" }]);
+      const positions = (rows: Array<any>): Array<number> => rows.map(row => kit.q.allRows.indexOf(row));
+      expect(kit.q.rowCount, "#2: the count").toBe(2);
+      expect(positions(kit.q.visibleRows), "#3: visibleRows").toStrictEqual([0]);
+      expect(positions(dataRows(kit.q)), "#4: the rendered table").toStrictEqual([0]);
+    });
+  });
 });
 
 describe("records assignment: the objects, the count and the survey after the value changes", () => {

@@ -485,4 +485,16 @@ describe("Bindings", () => {
     expect(matrix.visibleRows.map(row => row.cells[0].question.value), "the row left shows its record").toEqual(["b"]);
     expect(survey.getValue("len"), "expression question").toBe(1);
   });
+  test("bindings.panelCount: the bound count follows a removal under paging, Issue#12585", () => {
+    const survey = createCountSurvey({ ...boundPanelJson, pageSize: 2 });
+    const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+    survey.setValue("count", 4);
+    survey.setValue("q", [{ answer: "a" }, { answer: "b" }, { answer: "c" }, { answer: "d" }]);
+    panel.removePanel(1);
+    expect(survey.getValue("count"), "the bound question follows").toBe(3);
+    expect(panel.panelCount, "the count").toBe(3);
+    expect(survey.getValue("q"), "the others keep their answers").toEqual([{ answer: "a" }, { answer: "c" }, { answer: "d" }]);
+    expect(panel.panels.map(p => p.getQuestionByName("answer").value), "the page shows the next record").toEqual(["a", "c"]);
+    expect(survey.getValue("len"), "expression question").toBe(3);
+  });
 });

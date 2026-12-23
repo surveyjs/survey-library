@@ -18,7 +18,7 @@ import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
 import { RendererFactory } from "./rendererFactory";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
-import { getElementWidth, isContainerVisible } from "./utils/dom-utils";
+import { getElementWidth, getIdSelector, isContainerVisible } from "./utils/dom-utils";
 import { PopupModel } from "./popup";
 import { ConsoleWarnings } from "./console-warnings";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, PropertyGetterContext, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
@@ -1756,7 +1756,7 @@ export class Question extends SurveyElement<Question>
     if (this.supportComment() || this.supportOther()) {
       this.commentElements = [];
       this.getCommentElementsId().forEach(id => {
-        const commentEl = el?.querySelector(`#${id}`);
+        const commentEl = el?.querySelector(getIdSelector(id));
         if (commentEl)this.commentElements.push(commentEl as HTMLElement);
       });
     }

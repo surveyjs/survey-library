@@ -10,7 +10,7 @@ import type { MatrixDropdownRowModelBase } from "../question_matrixdropdownbase"
 import type { GetMatrixRowActionsEvent, MatrixAllowRemoveRowEvent, MatrixCellValueChangedEvent, MatrixCellValueChangingEvent } from "../survey-events-api";
 import { setUpDialogSurvey } from "../utils/dialog-survey";
 import { focusElement } from "../utils/focus-utils";
-import { getActiveElement } from "../utils/dom-utils";
+import { getActiveElement, getIdSelector } from "../utils/dom-utils";
 import { ISortCriterion, SortDirection } from "../data-source/data-source-interfaces";
 import { getFirstSortDirection, getSortDirectionItems, ISortDirectionItem } from "./records-sort-directions";
 import { copySort, getShownSortField, isFocusInsideOrIdle, isSameSort } from "./records-sort-items";
@@ -391,7 +391,7 @@ export class RecordsSortDialogModel extends Base {
     const id = question.inputId;
     focusElement((): HTMLElement => {
       const root = !!this.surveyValue ? this.surveyValue.rootElement : undefined;
-      return !!root && canMove() ? root.querySelector("#" + id) : null;
+      return !!root && canMove() ? root.querySelector(getIdSelector(id)) : null;
     }, true);
   }
 }

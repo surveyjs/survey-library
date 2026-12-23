@@ -464,7 +464,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
     }, 0);
   }
   private get videoHtmlElement() {
-    return this.contentElement?.querySelector(`#${this.videoId}`) as HTMLVideoElement;
+    return this.contentElement?.querySelector(getIdSelector(this.videoId)) as HTMLVideoElement;
   }
   private startVideoInCamera(): void {
     this.camera.startVideo(this.videoHtmlElement, (stream: MediaStream) => {
@@ -731,7 +731,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
   public chooseFile(event: MouseEvent): void {
     if (!this.contentElement) return;
 
-    const inputElement = this.contentElement.querySelector(`#${this.inputId}`) as HTMLInputElement;
+    const inputElement = this.contentElement.querySelector(getIdSelector(this.inputId)) as HTMLInputElement;
     if (!inputElement) return;
 
     event.preventDefault();

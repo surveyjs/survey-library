@@ -96,7 +96,7 @@ export class ChoiceItem extends ItemValue {
       this.commentAnimaionValue = new AnimationBoolean({
         getAnimatedElement: ()=> {
           const id = (this.choiceOwner as QuestionSelectBase).getItemCommentId(this);
-          return this.choiceOwner.getWrapperElement()?.querySelector(`#${id}`)?.parentElement?.parentElement as HTMLElement;
+          return this.choiceOwner.getWrapperElement()?.querySelector(getIdSelector(id))?.parentElement?.parentElement as HTMLElement;
         },
         getEnterOptions() {
           return { cssClass: cssClasses.onEnter,

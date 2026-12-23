@@ -1,5 +1,6 @@
 import { SurveyModel } from "../src/survey";
 import { SurveyElement } from "../src/survey-element";
+import { QuestionSelectBase } from "../src/question_baseselect";
 import { QuestionFileModel, QuestionFilePage } from "../src/question_file";
 import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
 
@@ -121,6 +122,46 @@ describe("Element roots use renderedId", () => {
     const log = spyScrollToTop();
     survey.getQuestionByName("q1").focus();
     expect(log).toEqual(["q1"]);
+  });
+
+  test("Bug#12635: afterRender keeps the dropdown's other comment with a digit-leading prefix", () => {
+    const survey = new SurveyModel({ elements: [{ type: "dropdown", name: "q1", showOtherItem: true }] });
+    survey.elementIdPrefix = "9f3c-";
+    const q = <QuestionSelectBase>survey.getQuestionByName("q1");
+    q.value = "other";
+    const root = addDiv(document.body, q.renderedId);
+    const comment = document.createElement("textarea");
+    comment.id = q.otherId;
+    root.appendChild(comment);
+    q.afterRender(root);
+    expect(q["commentElements"]).toContain(comment);
+  });
+
+  test("chooseFile clicks the file input with a digit-leading prefix", () => {
+    const survey = new SurveyModel({ elements: [{ type: "file", name: "f1" }] });
+    survey.elementIdPrefix = "9f3c-";
+    const q = <QuestionFileModel>survey.getQuestionByName("f1");
+    const content = addDiv(document.body, "content");
+    const input = document.createElement("input");
+    input.type = "file";
+    input.id = q.inputId;
+    content.appendChild(input);
+    (q as any).contentElement = content;
+    const click = vi.spyOn(input, "click");
+    q.chooseFile(new MouseEvent("click"));
+    expect(click).toHaveBeenCalledOnce();
+  });
+
+  test("Choice comment animation finds its element with a digit-leading prefix", () => {
+    const survey = new SurveyModel({ elements: [{ type: "checkbox", name: "q1", choices: [{ value: "a", showCommentArea: true }] }] });
+    survey.elementIdPrefix = "9f3c-";
+    const q = <QuestionSelectBase>survey.getQuestionByName("q1");
+    const item = q.choices[0];
+    const root = addDiv(document.body, q.renderedId);
+    q.setWrapperElement(root);
+    const panel = addDiv(root, "panel");
+    addDiv(addDiv(panel, "wrapper"), q.getItemCommentId(item));
+    expect(item.commentAnimation.animationOptions.getAnimatedElement()).toBe(panel);
   });
 
   test("Lazy rendering: focus() finds the real element that replaces the skeleton", () => {

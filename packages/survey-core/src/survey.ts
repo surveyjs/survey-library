@@ -1057,7 +1057,7 @@ export class SurveyModel extends SurveyElementCore
    */
   public onMatrixColumnAdded: EventBase<SurveyModel, MatrixColumnAddedEvent> = this.addEvent<SurveyModel, MatrixColumnAddedEvent>();
   /**
-   * An event that is raised on adding a new item in Multiple Text question.
+   * An event that is raised after a new item is added to a [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/) question.
    */
   public onMultipleTextItemAdded: EventBase<SurveyModel, MultipleTextItemAddedEvent> = this.addEvent<SurveyModel, MultipleTextItemAddedEvent>();
   /**

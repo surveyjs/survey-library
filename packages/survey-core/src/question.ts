@@ -2201,9 +2201,7 @@ export class Question extends SurveyElement<Question>
   public get commentId(): string {
     return this.renderedId + "_comment";
   }
-  /**
-   * A unique value for the `name` HTML attribute of grouped inputs (e.g. radio buttons), so that questions sharing the same `name` (such as copies inside a Dynamic Panel) do not collapse into one input group.
-   */
+  // A unique value for the `name` HTML attribute of grouped inputs (e.g. radio buttons), so that questions sharing the same `name` (such as copies inside a Dynamic Panel) do not collapse into one input group.
   public get questionName(): string {
     return this.name + "_" + this.id;
   }
@@ -2870,11 +2868,6 @@ export class Question extends SurveyElement<Question>
   }
   // MERGE(V3): this doc block conflicts every merge - master (V2) adds `@since 2.5.30`, V3 omits
   // it (3.0.0 API in V3). Keep the V3 (no `@since`) doc on merge.
-  /**
-   * Returns the [`correctAnswer`](#correctAnswer) value used in quiz calculations. Descendant
-   * classes can override this method to exclude values that cannot be selected (for example,
-   * non-existent or invisible choices in select-based questions).
-   */
   protected getCorrectAnswerValue(): any {
     return this.correctAnswer;
   }

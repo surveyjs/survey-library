@@ -55,13 +55,13 @@ Each object in this array should have at least the following properties:
 ```js
 {
   "name": any, // A unique value used to identify an input item and save an item value to survey results.
-  "title": string // An item caption. When `title` is undefined, `name` is used. This property supports Markdown.
+  "title": string // An item caption. When undefined, `name` is used.
 }
 ```
 
-To enable Markdown support for the `title` property, implement Markdown-to-HTML conversion in the [`onTextMarkdown`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onTextMarkdown) event handler. For an example, refer to the following demo: [Convert Markdown to HTML with markdown-it](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/).
+The `title` property can support rich text formatting. Refer to the following demo for information on how to enable this feature: [Rich Text Content](https://surveyjs.io/form-library/examples/rich-text-in-survey-content/).
 
-[View Demo](https://surveyjs.io/form-library/examples/multiple-text-box-question/ (linkStyle))
+[Demo: Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/ (linkStyle))
 
 **Related APIs:** [`itemTitleWidth`](#itemTitleWidth), [`addItem`](#addItem)
 

@@ -2,13 +2,13 @@
 title: QuestionTextBase
 product: Form Library
 api-type: class
-description: A base class for the Single-Line Input and Long Text question types.
+description: A base class for the Single-Line Input, Long Text, and Rich Text question types.
 source: https://surveyjs.io/form-library/documentation/api-reference/questiontextbase
 ---
 
 # `QuestionTextBase`
 
-A base class for the [Single-Line Input](https://surveyjs.io/form-library/documentation/questiontextmodel) and [Long Text](https://surveyjs.io/form-library/documentation/questioncommentmodel) question types.
+A base class for the [Single-Line Input](https://surveyjs.io/form-library/documentation/questiontextmodel), [Long Text](https://surveyjs.io/form-library/documentation/questioncommentmodel), and [Rich Text](https://surveyjs.io/form-library/documentation/questionrichtextmodel) question types.
 
 ## Inheritance
 

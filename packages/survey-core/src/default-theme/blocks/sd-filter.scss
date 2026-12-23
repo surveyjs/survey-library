@@ -575,14 +575,11 @@
 
 // "Nothing found": the search icon in a round tinted badge over the message, in the dialog's middle.
 .sd-filter-modal__nothing-found {
-  @include sjs2--typography--small;
   @include nothingFoundBlock;
-  gap: var(--sjs2-spacing-x200);
   padding-block: var(--sjs2-spacing-x300);
 }
 
 .sd-filter-modal__nothing-found-icon {
-  padding: var(--sjs2-spacing-x100);
   @include nothingFoundIcon;
 }
 

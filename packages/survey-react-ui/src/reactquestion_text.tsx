@@ -38,6 +38,7 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
         placeholder={placeholder}
         list={this.question.dataListId}
         autoComplete={this.question.autocomplete}
+        spellCheck={this.question.spellcheck}
         onBlur={(event) => { this.question.onBlur(event); }}
         onFocus={(event) => { this.question.onFocus(event); }}
         onChange={this.question.onChange}

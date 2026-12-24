@@ -385,6 +385,35 @@ describe("Question text: Input mask", () => {
     expect(q.getControlClass()).toBe("sd-formbox__input");
   });
 
+  test("a masked input turns spellcheck off", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "plain" },
+        { type: "text", name: "masked", maskType: "numeric" },
+        { type: "text", name: "tel", inputType: "tel", maskType: "pattern", maskSettings: { pattern: "999-99" } },
+        { type: "text", name: "date", inputType: "date", maskType: "numeric" },
+        { type: "multipletext", name: "multi", items: [{ name: "amount", maskType: "currency" }, { name: "note" }] }
+      ]
+    });
+    const plain = <QuestionTextModel>survey.getQuestionByName("plain");
+    const masked = <QuestionTextModel>survey.getQuestionByName("masked");
+    const tel = <QuestionTextModel>survey.getQuestionByName("tel");
+    const date = <QuestionTextModel>survey.getQuestionByName("date");
+    const multi = <any>survey.getQuestionByName("multi");
+
+    expect(plain.spellcheck, "plain text keeps the browser default").toBeUndefined();
+    expect(masked.spellcheck, "numeric mask").toBe("false");
+    expect(tel.spellcheck, "pattern mask on tel").toBe("false");
+    expect(date.spellcheck, "mask is inactive for inputType date").toBeUndefined();
+    expect(multi.items[0].editor.spellcheck, "multipletext masked item").toBe("false");
+    expect(multi.items[1].editor.spellcheck, "multipletext plain item").toBeUndefined();
+
+    masked.maskType = "none";
+    expect(masked.spellcheck, "removing the mask restores the default").toBeUndefined();
+    plain.maskType = "datetime";
+    expect(plain.spellcheck, "adding a mask turns spellcheck off").toBe("false");
+  });
+
   test("Text aligment inputType is date, maskType is numeric", () => {
     const q = new QuestionTextModel("q1");
     q.fromJSON({

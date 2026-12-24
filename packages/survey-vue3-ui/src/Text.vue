@@ -20,6 +20,7 @@
           :list="question.dataListId"
           :placeholder="question.renderedPlaceholder"
           :autocomplete="question.autocomplete"
+          :spellcheck="question.spellcheck"
           :value="question.maskHintModel.text"
           @input="onInput"
           @change="question.onChange"

@@ -869,6 +869,12 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintQues
       !this.maskTypeIsEmpty && this.cssClasses.hasMask
     );
   }
+  // A masked value is a formatted number, date, or code. Spellcheck marks it as a misspelling.
+  // The string "false" is the HTML attribute value: Preact drops a boolean false.
+  // undefined leaves the attribute unset, so a plain text input keeps the browser default.
+  public get spellcheck(): "false" | undefined {
+    return this.maskTypeIsEmpty ? undefined : "false";
+  }
   public isReadOnlyRenderDiv(): boolean {
     return this.isReadOnly && settings.readOnly.textRenderMode === "div";
   }

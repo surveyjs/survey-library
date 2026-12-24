@@ -10,7 +10,8 @@ export interface ITimeListUpdate {
   hasSeconds: boolean;
   format: (value: string) => string;
   selectedId: string;
-  filter: string;
+  // Text from the field that narrows the list; undefined leaves the list's own search as it is
+  filter?: string;
   scroll: boolean;
   forceScroll: boolean;
   after?: string;
@@ -31,6 +32,16 @@ export class TimeListModel extends Base {
   public get list(): ListModel {
     return this.listValue;
   }
+  // A search box over the list (the phone sheet): it is shown for any number of slots
+  public setSearchEnabled(enabled: boolean): void {
+    if (this.listValue.searchEnabled === enabled && this.listValue.forceShowFilter === enabled) return;
+    this.listValue.forceShowFilter = enabled;
+    this.listValue.setSearchEnabled(enabled);
+    if (!enabled)this.listValue.filterString = "";
+  }
+  public resetSearch(): void {
+    this.listValue.filterString = "";
+  }
   public setCssClasses(classes: any): void {
     if (!!classes)this.listValue.cssClasses = classes;
   }
@@ -44,6 +55,12 @@ export class TimeListModel extends Base {
     const selectedId = this.listValue.selectedItem?.id;
     const selected = this.listValue.actions.filter(action => action.id === options.selectedId)[0];
     this.listValue.selectedItem = selected;
+    if (options.filter === undefined) {
+      if (!!options.scroll && !!selected && this.listValue.isItemVisible(selected) && (!!options.forceScroll || selected.id !== selectedId)) {
+        this.listValue.scrollToSelectedItem();
+      }
+      return;
+    }
     const filter = options.filter || "";
     const filterChanged = this.listValue.filterString !== filter;
     if (filterChanged)this.listValue.filterString = filter;

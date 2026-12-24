@@ -71,6 +71,46 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.timePattern).toBe("hh:MM TT");
   });
 
+  test("The phone time list has its own search box, cleared when the sheet opens", () => {
+    const q = createQuestion({ pickerType: "time", timePattern: "hh:MM tt", step: 15 });
+    const list = q.timeListModel;
+    expect(list.showFilter, "no search box on a desktop").toBe(false);
+    q.isMobile = true;
+    expect(list.showFilter).toBe(true);
+    q.popupModel.show();
+    list.filterString = "7 pm";
+    expect(list.visibleItems.map(item => item.id)).toEqual(["19:00", "19:15", "19:30", "19:45"]);
+    q.selectTime("19:15");
+    expect(list.filterString, "choosing a slot keeps the search").toBe("7 pm");
+    q.popupModel.hide();
+    q.popupModel.show();
+    expect(list.filterString, "a new sheet starts with an empty search").toBe("");
+    expect(list.visibleItems.length).toBe(96);
+    q.popupModel.hide();
+    q.isMobile = false;
+    expect(list.showFilter).toBe(false);
+
+    const columns = createQuestion({ pickerType: "time", timeView: "multiSection" });
+    columns.isMobile = true;
+    expect(columns.timeListModel.showFilter, "time columns have no search").toBe(false);
+    const dateTime = createQuestion({ pickerType: "dateTime" });
+    dateTime.isMobile = true;
+    expect(dateTime.timeListModel.showFilter, "a date and time sheet has no search").toBe(false);
+  });
+
+  test("Searching the time list ignores the hour's leading zero", () => {
+    const q = createQuestion({ pickerType: "time", timePattern: "hh:MM tt", step: 30 });
+    const list = q.timeListModel;
+    q.isMobile = true;
+    q.popupModel.show();
+    list.filterString = "7";
+    expect(list.visibleItems.map(item => item.id)).toEqual(["07:00", "07:30", "19:00", "19:30"]);
+    list.filterString = "07:3";
+    expect(list.visibleItems.map(item => item.id)).toEqual(["07:30", "19:30"]);
+    list.filterString = "12 a";
+    expect(list.visibleItems.map(item => item.id)).toEqual(["00:00", "00:30"]);
+  });
+
   test("Typing filters the time list and choosing a slot stores the time", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "18:00", max: "18:45", step: 15 });
     const list = q.timeListModel;

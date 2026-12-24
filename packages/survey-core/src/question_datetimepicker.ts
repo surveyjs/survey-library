@@ -81,6 +81,7 @@ export class QuestionDateTimePickerModel extends Question {
     });
     // isMobile writes the private _isMobile property, so the open popup hears that name.
     this.registerFunctionOnPropertyValueChanged("_isMobile", () => {
+      if (!!this.timeListValue)this.timeListValue.setSearchEnabled(this.hasTimeListSearch);
       if (!!this.popupModelValue)this.updateMobileMode();
     });
   }
@@ -404,6 +405,7 @@ export class QuestionDateTimePickerModel extends Question {
         if (!!this.survey)this.processPopupVisiblilityChanged(this.popupModelValue, options.isVisible);
         if (options.isVisible) {
           this.discardPopupDraft = true;
+          if (this.hasTimeListSearch && !!this.timeListValue)this.timeListValue.resetSearch();
           this.openedInputDraft = {
             single: this._inputValue,
             start: this._startInputValue,
@@ -439,6 +441,8 @@ export class QuestionDateTimePickerModel extends Question {
     popup.displayMode = isMobile ? "overlay" : "popup";
     popup.overlayDisplayMode = isMobile ? "dropdown-overlay" : "auto";
     popup.showCloseButton = isMobile;
+    // The phone time list sheet has a search box over the slots
+    if (!!this.timeListValue)this.timeListValue.setSearchEnabled(this.hasTimeListSearch);
     popup.title = isMobile ? this.locTitle.renderedHtml : "";
     popup.description = isMobile ? this.locDescription.renderedHtml : "";
     const fieldDropdown = !isMobile && (this.isTime || (this.isDateTime && this.range));
@@ -456,6 +460,11 @@ export class QuestionDateTimePickerModel extends Question {
     // On a phone the list keeps Apply, as do the calendar and the time columns.
     popup.showFooter = !this.isTimeListDropdown;
     popup.onFooterActionsUpdated.fire(popup, { actions: this.getPopupFooterActions() });
+  }
+  // A phone time list (not columns, not a date and time) is searched with its own search box,
+  // not by the text in the field
+  private get hasTimeListSearch(): boolean {
+    return this.isMobile && this.isTime && !this.isMultiSection;
   }
   private get isTimeListDropdown(): boolean {
     return this.isTime && !this.isMultiSection && !this.isMobile;
@@ -1710,6 +1719,7 @@ export class QuestionDateTimePickerModel extends Question {
     if (!this.isTime && !(this.isDateTime && !this.isMultiSection)) return undefined;
     if (!this.timeListValue) {
       this.timeListValue = new TimeListModel((value) => this.selectTime(value));
+      this.timeListValue.setSearchEnabled(this.hasTimeListSearch);
       this.applyTimeListCss();
     }
     return this.timeListValue.list;
@@ -1811,10 +1821,10 @@ export class QuestionDateTimePickerModel extends Question {
     const current = this.isDateTime && this.range
       ? (this.committedTimeValue[field] || timePart(this.getInputISODate(this.draftOf(field))))
       : this.isDateTime ? (timePart(this.value) || this.committedTimeValue.single) : this.committedTimeValue[field];
-    const filter = this.getTimeFilterText();
+    const filter = this.hasTimeListSearch ? undefined : this.getTimeFilterText();
     const after = this.laterTimeBound();
     if (!!this.timeListValue) {
-      const filterChanged = this.timeListValue.list.filterString !== filter;
+      const filterChanged = filter !== undefined && this.timeListValue.list.filterString !== filter;
       this.timeListValue.update({
         min: clock.min,
         max: clock.max,

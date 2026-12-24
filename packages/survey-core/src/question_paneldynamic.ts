@@ -3765,7 +3765,7 @@ Serializer.addClass(
       name: "templateDescription:text",
       serializationProperty: "locTemplateDescription",
     },
-    { name: "noEntriesText:text", serializationProperty: "locNoEntriesText" },
+    { name: "noEntriesText:text", serializationProperty: "locNoEntriesText", allowEmpty: true },
     { name: "allowAddPanel:boolean", default: true },
     { name: "allowRemovePanel:boolean", default: true },
     { name: "newPanelPosition", choices: ["next", "last"], default: "last" },

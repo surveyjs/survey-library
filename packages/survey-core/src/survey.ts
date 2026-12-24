@@ -2622,7 +2622,7 @@ export class SurveyModel extends SurveyElementCore
    * A message that is displayed when a survey does not contain visible pages or questions.
    * @see [Localization & Globalization](https://surveyjs.io/form-library/documentation/survey-localization)
    */
-  @property({ localizable: { defaultStr: "emptySurvey", markdown: true } }) emptySurveyText: string;
+  @property({ localizable: { defaultStr: "emptySurvey", markdown: true, allowEmpty: true } }) emptySurveyText: string;
   //#region Title/Header options
   /**
    * An image URL or a Base64-encoded image to use as a survey logo.
@@ -10136,16 +10136,17 @@ Serializer.addClass("survey", [
   },
   { name: "autoFocusFirstQuestion:boolean", alternativeName: "focusFirstQuestionAutomatic" },
   { name: "autoFocusFirstError:boolean", default: true, alternativeName: "focusOnFirstError" },
-  { name: "completedHtml:html", serializationProperty: "locCompletedHtml" },
+  { name: "completedHtml:html", serializationProperty: "locCompletedHtml", allowEmpty: true },
   {
     name: "completedBeforeHtml:html",
     serializationProperty: "locCompletedBeforeHtml",
+    allowEmpty: true,
   },
   {
     name: "completedHtmlOnCondition:htmlconditions",
     className: "htmlconditionitem", isArray: true
   },
-  { name: "loadingHtml:html", serializationProperty: "locLoadingHtml" },
+  { name: "loadingHtml:html", serializationProperty: "locLoadingHtml", allowEmpty: true },
   { name: "pages:surveypages", className: "page", isArray: true, onSerializeValue: (obj: any): any => { return obj.originalPages || obj.pages; } },
   {
     name: "elements",

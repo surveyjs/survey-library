@@ -1966,6 +1966,7 @@ Serializer.addClass(
     {
       name: "noRowsText:text", alternativeName: "emptyRowsText",
       serializationProperty: "locNoRowsText",
+      allowEmpty: true,
       dependsOn: "hideColumnsIfEmpty",
       visibleIf: function(obj: any): boolean {
         return !obj || obj.hideColumnsIfEmpty;

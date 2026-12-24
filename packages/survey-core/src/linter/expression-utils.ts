@@ -896,21 +896,28 @@ function classifyArrayItemName(name: string, map: CIMultiMap<ElementRecord>): Pa
 }
 
 // The maps a function looks an element up in, in the order it asks them. getQuestionValueByContext
-// walks up from the question the expression belongs to before it asks the survey, so a sibling
-// column or a template question answers its bare name here. It is a question lookup
-// (getQuestionByName), so the sub-elements by name, not the record's fields.
+// walks up from the question the expression belongs to, through every panel around it, before it
+// asks the survey, so a sibling column or a template question - of an outer dynamic panel too -
+// answers its bare name here. It is a question lookup (getQuestionByName), so the sub-elements by
+// name, not the record's fields.
 function getElementNameMaps(def: FunctionNameArgs, site: { scope: Array<ScopeFrame> },
   index: SurveyIndex): Array<CIMultiMap<ElementRecord>> {
   const res: Array<CIMultiMap<ElementRecord>> = [];
-  if (def.scope === "container") {
-    const scope = site.scope || [];
-    const matrixFrame = findFrame<ScopeFrameMatrixRow>(scope, "matrixRow");
-    const panelFrame = findFrame<ScopeFramePanelDynamic>(scope, "panelDynamic");
-    if (matrixFrame) res.push(getFrameNames(matrixFrame));
-    if (panelFrame) res.push(getFrameNames(panelFrame));
+  const scope = def.scope === "container" ? site.scope || [] : [];
+  for (let i = scope.length - 1; i >= 0; i--) {
+    const frame = scope[i];
+    if (frame.kind === "panelDynamic" || frame.kind === "matrixRow") res.push(getFrameNames(frame));
   }
   res.push(index.byName);
   return res;
+}
+
+// The fields of the composite component the expression belongs to: the same walk finds them in its
+// content panel. A component definition is not indexed, so they are names without records.
+function getCompositeFieldNames(def: FunctionNameArgs, site: { scope: Array<ScopeFrame> }): Array<string> {
+  if (def.scope !== "container") return [];
+  const frame = findFrame<ScopeFrameComposite>(site.scope || [], "composite");
+  return !!frame ? frame.fieldNames.names() : [];
 }
 
 // getQuestionByName, getPanelByName and getPageByName compare the whole string with the element
@@ -920,6 +927,7 @@ function classifyElementName(name: string, def: FunctionNameArgs, site: { scope:
   index: SurveyIndex, options: ISurveyLintOptions): ParsedRef {
   const isFindable = (record: ElementRecord): boolean => def.kinds.indexOf(record.kind) > -1;
   const maps = getElementNameMaps(def, site, index);
+  const fields = getCompositeFieldNames(def, site);
   const find = (text: string): ElementRecord | undefined => {
     for (let i = 0; i < maps.length; i++) {
       const record = maps[i].get(text).find(item => item.name === text && isFindable(item));
@@ -934,6 +942,10 @@ function classifyElementName(name: string, def: FunctionNameArgs, site: { scope:
     ref.resolvedKind = record.kind === "page" ? "page" : "element";
     return ref;
   }
+  if (fields.indexOf(name) > -1) {
+    ref.resolvedKind = "scope";
+    return ref;
+  }
   // a name the host adds in code: an element it creates cannot be told from a variable
   if (isKnownVariable(name, index, options)) {
     ref.resolvedKind = "knownVariable";
@@ -941,22 +953,26 @@ function classifyElementName(name: string, def: FunctionNameArgs, site: { scope:
   }
   ref.status = "unknown";
   ref.unknownSegmentIndex = 0;
-  const pool: Array<string> = [];
+  const pool = fields.slice();
   maps.forEach(map => map.forEach(records => records.filter(isFindable).forEach(item => pool.push(item.name))));
-  ref.suggestion = suggestElementName(name, pool, index, text => find(text) || index.byValueName.get(text).find(isFindable));
+  ref.suggestion = suggestElementName(name, pool, index, text => {
+    if (fields.indexOf(text) > -1) return text;
+    const found = find(text) || index.byValueName.get(text).find(isFindable);
+    return !!found ? found.name : undefined;
+  });
   return ref;
 }
 
 // The name a path ends with ('panel1.q1' -> q1, 'q1[0]' -> q1), or the closest spelling of it. The
 // longest ending goes first: 'panel1.address.city' may end with "address.city" or with "city".
 function suggestElementName(name: string, pool: Array<string>, index: SurveyIndex,
-  find: (text: string) => ElementRecord | undefined): string | undefined {
+  findName: (text: string) => string | undefined): string | undefined {
   const segments = parseValuePath(name, true);
   const end = segments[segments.length - 1].to;
   const endings = segments.map(segment => name.substring(segment.from, end));
   for (let i = 0; i < endings.length; i++) {
-    const record = find(endings[i]);
-    if (record) return record.name;
+    const found = findName(endings[i]);
+    if (found) return found;
   }
   // an element the function cannot find from here - a question of another dynamic panel, a panel where
   // a question is expected - is written as it is named, so a similar name is not what the author meant

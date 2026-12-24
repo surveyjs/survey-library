@@ -421,7 +421,8 @@ another one, and no property holds it.
   the columns or template questions of the element the first argument names, exactly as
   `getArrayContextVarNames` does in the core. `displayValue` and `propertyValue` resolve their
   argument the way `getQuestionValueByContext` does, walking up from the owner, so a sibling
-  column answers its bare name; `getComment` and `isContainerReady` resolve theirs against the
+  column, a question of any dynamic panel around the owner and a field of its composite component
+  answer their bare names; `getComment` and `isContainerReady` resolve theirs against the
   survey. These four compare the whole string with element names, letter case included, so the
   argument is not read as a reference: a path (`'panel1.q1'`, `'panel[0].q1'`), a `valueName`, a
   calculated value or a built-in variable is reported, and so is a panel or a page where the

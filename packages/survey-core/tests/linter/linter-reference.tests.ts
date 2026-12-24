@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { Model } from "survey-core";
+import { ComponentCollection, Model } from "survey-core";
 import { lintSurvey, ILintFinding } from "../../src/linter/index";
 import { withSettings } from "./lint-test-helpers";
 
@@ -1157,6 +1157,67 @@ describe("reference/unknown - a function argument is an exact element name (#126
     const findings = unknownRefs(getMatrixJson("displayValue('row.col1')"));
     expect(findings).toHaveLength(1);
     expect(findings[0].suggestion).toBe("col1");
+  });
+  // the function walks up through every panel around the question, not only the nearest one
+  test("inside a nested dynamic panel a question of the outer one is found by its bare name", () => {
+    const getNestedJson = (expression: string): any => ({
+      elements: [{
+        type: "paneldynamic", name: "outer", panelCount: 1,
+        templateElements: [
+          { type: "text", name: "outerText", defaultValue: "a" },
+          {
+            type: "paneldynamic", name: "nested", panelCount: 1,
+            templateElements: [
+              { type: "text", name: "innerText", defaultValue: "b" },
+              { type: "expression", name: "result", expression: expression },
+            ],
+          },
+        ],
+      }],
+    });
+    const calculateInNested = (expression: string): any => {
+      const survey = new Model(getNestedJson(expression));
+      const nested = (<any>survey.getQuestionByName("outer")).panels[0].getQuestionByName("nested");
+      return nested.panels[0].getQuestionByName("result").value;
+    };
+    ["displayValue('outerText')", "propertyValue('outerText', 'value')"].forEach(expression => {
+      expect(calculateInNested(expression), expression).toBe("a");
+      expect(unknownRefs(getNestedJson(expression)), expression).toHaveLength(0);
+    });
+    expect(calculateInNested("displayValue('outerTxt')")).toBeUndefined();
+    const findings = unknownRefs(getNestedJson("displayValue('outerTxt')"));
+    expect(findings).toHaveLength(1);
+    expect(findings[0].suggestion).toBe("outerText");
+  });
+  test("inside a composite component a field is found by its bare name", () => {
+    const calculateAndLint = (expression: string): { value: any, findings: Array<ILintFinding> } => {
+      const elementsJSON = [
+        { type: "text", name: "firstName", defaultValue: "a" },
+        { type: "expression", name: "result", expression: expression },
+      ];
+      const json = { elements: [{ type: "fullname", name: "q1" }] };
+      ComponentCollection.Instance.add({ name: "fullname", elementsJSON: elementsJSON });
+      try {
+        const survey = new Model(json);
+        return {
+          value: (<any>survey.getQuestionByName("q1")).contentPanel.getQuestionByName("result").value,
+          findings: unknownRefs(json, { components: { fullname: { elementsJSON: elementsJSON } } }),
+        };
+      } finally {
+        ComponentCollection.Instance.clear();
+      }
+    };
+    ["displayValue('firstName')", "propertyValue('firstName', 'value')"].forEach(expression => {
+      const res = calculateAndLint(expression);
+      expect(res.value, expression).toBe("a");
+      expect(res.findings, expression).toHaveLength(0);
+    });
+    ["composite.firstName", "FirstName"].forEach(name => {
+      const res = calculateAndLint("displayValue('" + name + "')");
+      expect(res.value, name).toBeUndefined();
+      expect(res.findings, name).toHaveLength(1);
+      expect(res.findings[0].suggestion, name).toBe("firstName");
+    });
   });
   // the host says it adds the name in code: such a question is found, and the JSON does not hold it
   test("a name listed in knownVariables is clean", () => {

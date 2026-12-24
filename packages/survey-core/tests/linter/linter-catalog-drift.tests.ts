@@ -23,7 +23,7 @@ const CORE_ELEMENT_TYPES = [
   "boolean", "buttongroup", "checkbox", "comment", "dropdown", "expression",
   "file", "flowpanel", "html", "image", "imagemap", "imagepicker", "matrix",
   "matrixdropdown", "matrixdynamic", "multipletext", "panel", "paneldynamic",
-  "radiogroup", "ranking", "rating", "signaturepad", "slider", "tagbox", "text",
+  "radiogroup", "ranking", "rating", "richtext", "signaturepad", "slider", "tagbox", "text",
 ];
 
 const CORE_TRIGGER_TYPES = ["complete", "copyvalue", "runexpression", "setvalue", "skip", "visible"];

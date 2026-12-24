@@ -59,6 +59,8 @@ export var thaiStrings = {
   completeText: "สำเร็จ",
   // "Preview"
   previewText: "ดูตัวอย่าง",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "ตัวอย่าง",
   // "Edit"
   editText: "แก้ไข",
   // "Start"
@@ -88,7 +90,7 @@ export var thaiStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "คำตอบที่ {0}/{1} จำนวนคำถาม",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "คําถาม{0} {1}",
+  questionPositionProgressText: "คำถาม {0} จาก {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "ไม่มีหน้าเพจที่มองเห็น หรือ คำถามใน survey นี้",
   // "Thank you for completing the survey"
@@ -198,7 +200,7 @@ export var thaiStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "แถว {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{แถวชื่อ}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "เพิ่ม",
   // "Remove"
@@ -389,6 +391,8 @@ export var thaiStrings = {
   filterPresetTitleExists: "มีพรีเซ็ตที่ใช้ชื่อนี้อยู่แล้ว",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "เลือกอย่างน้อยหนึ่งฟิลด์เพื่อกรอง",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "เลือกค่าอย่างน้อยหนึ่งค่าสําหรับแต่ละฟิลด์ที่เลือก",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "กรอกนิพจน์",
   // [Auto-translated] "The expression is not valid."
@@ -454,7 +458,45 @@ export var thaiStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "เปิด",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "ปิด"
+  keyboardHintCloseText: "ปิด",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "สําหรับตัวหนา",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "สําหรับตัวเอียง",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "ขีดเส้นใต้",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "การจัดรูปแบบ",
+  // [Auto-translated] "Bold"
+  richTextBold: "ตัวหนา",
+  // [Auto-translated] "Italic"
+  richTextItalic: "ตัวเอียง",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "ขีดเส้นใต้",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "การขีดฆ่า",
+  // [Auto-translated] "Link"
+  richTextLink: "ลิงก์",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "รายการหัวข้อย่อย",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "รายการหมายเลข",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "ล้างการจัดรูปแบบ",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "ลิงก์ชื่อเรื่อง",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "ลบลิงก์",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "คัดลอกลิงก์",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "แก้ไขลิงก์",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// หรือ mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "ป้อนลิงก์ที่ขึ้นต้นด้วย http://, https:// หรือ mailto:"
 };
 
 setupLocale({ localeCode: "th", strings: thaiStrings, nativeName: "ไทย", englishName: "Thai" });

@@ -59,6 +59,8 @@ export var basqueSurveyStrings = {
   completeText: "Bukatu",
   // "Preview"
   previewText: "Aurrebista",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Aurrebista",
   // "Edit"
   editText: "Editatu",
   // "Start"
@@ -88,7 +90,7 @@ export var basqueSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Erantzundako galderak {0}/{1}",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Galdera {0} {1}",
+  questionPositionProgressText: "Galdera {0}/{1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Ez dago orrialde bistaragarririk edo ez dago galderarik.",
   // "Thank you for completing the survey"
@@ -234,7 +236,7 @@ export var basqueSurveyStrings = {
   // "You have spent {0} on this page."
   timerSpentPage: "Zuk {0} erabili duzu.",
   // "You have spent {0} in total."
-  timerSpentSurvey: "Orotara gastatu duzu.",
+  timerSpentSurvey: "Orotara {0} gastatu duzu.",
   // "You have spent {0} of {1} on this page and {2} of {3} in total."
   timerLimitAll: "{0} gastatu duzu {1}-(e)tik orrialde honetan eta orotara {2} {3}-(e)tik.",
   // "You have spent {0} of {1} on this page."
@@ -389,6 +391,8 @@ export var basqueSurveyStrings = {
   filterPresetTitleExists: "Izen horrekin aurrezarpen bat dagoeneko existitzen da.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Hautatu gutxienez iragazi nahi duzun eremu bat.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Hautatutako eremu bakoitzerako gutxienez balio bat hautatu.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Sartu adierazpen bat.",
   // [Auto-translated] "The expression is not valid."
@@ -454,7 +458,45 @@ export var basqueSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "irekitzea",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Itxiera"
+  keyboardHintCloseText: "Itxiera",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "lodiz",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "etzana idazteko",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "azpimarratzeko.",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatua",
+  // [Auto-translated] "Bold"
+  richTextBold: "Ausarta",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Etzana",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Azpimarratu",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Marratzea",
+  // [Auto-translated] "Link"
+  richTextLink: "Esteka",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Zerrenda puntuduna",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Zerrenda zenbakitua",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Formatu garbia",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Estekaren izenburua",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Esteka kendu",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopiatu esteka",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Esteka editatu",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// edo mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Sartu http://, https:// edo mailto hitzekin hasten den esteka bat:"
 };
 
 setupLocale({ localeCode: "eu", strings: basqueSurveyStrings, nativeName: "euskara", englishName: "Basque" });

@@ -28,7 +28,7 @@ import { ComputedUpdater } from "./base";
 import { Base } from "./base";
 import { MatrixDropdownBaseSingleInputBehavior } from "./question_matrixdropdownbase";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
-import { IRecordRemoval, IRecordTarget, QuestionRecordItem, NestedWalkItemVisit, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf, addRecordGetter } from "./question_records";
+import { IRecordRemoval, IRecordTarget, QuestionRecordItem, NestedWalkItemVisit, QuestionRecordsModel, QuestionRecordsValueGetterContext, IRecordCountNames, getRecordCountNamesOf, addRecordGetter, RecordsValueReset } from "./question_records";
 import { DataSourceMethod, IDataSource } from "./data-source/data-source-interfaces";
 import { ArrayDataSource, IArrayDataSourceOptions } from "./data-source/data-sources";
 import { isRecordEmpty } from "./data-source/data-source-records";
@@ -103,13 +103,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     sender: QuestionMatrixDynamicModel
   ) => any;
   private rowCounter = 0;
-  private initialRowCount: number;
-  private setRowCountValueFromData: boolean = false;
   private dragOrClickHelper: DragOrClickHelper;
 
   constructor(name: string) {
     super(name);
-    this.initialRowCount = this.getDefaultPropertyValue("rowCount");
     this.dragOrClickHelper = new DragOrClickHelper(this.startDragMatrixRow);
     this.addExpressionProperty("rowCountExpression",
       (obj: Base, res: any) => { this.setRecordCountByExpression(res); });
@@ -223,16 +220,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     return this.columns.every((column: MatrixDropdownColumn): boolean =>
       !column.isShowInMultipleColumns && this.canRebindTemplateQuestion(column.templateQuestion));
   }
-  /* The records source reads question.value padded up to rowCount with copies of the default row
-     value, as createNewValue() pads it. The padding is virtual - it reaches question.value only when a
-     write materializes it - and the array is never truncated: the rowCount setter needs the records
-     beyond the new rowCount in order to remove them through the list. */
-  protected getRecordsSourceOptions(): IArrayDataSourceOptions {
-    const res = super.getRecordsSourceOptions();
-    res.getMinCount = (): number => this.rowCount;
-    res.getDefaultRecord = (): any => this.getDefaultRowValue(false) || {};
-    return res;
-  }
   // The write rules are the matrix's: a removal's count-down, and the value shape of each kind of write.
   protected setListRecords(records: Array<any>, operations: Array<DataSourceMethod>): void {
     // A removal whose count-down waits for the store (removeStoredRecord): the padding stays virtual.
@@ -244,14 +231,9 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     }
     this.storeOwnListRecords(this.normalizeRecords(records, operations));
   }
-  /* A record of a value the caller passes - the records of an assignment -, not of the storage, so it
-     is padded here and not by the records source: a row past the value reads the default row value, as
-     a padded record of the storage does, and a cleared value shows it again. A data source's window and
-     a live-object value are not padded. */
+  // A live-object value is not padded.
   protected getAssignedRecord(value: any, recordIndex: number): any {
-    const record = super.getAssignedRecord(value, recordIndex);
-    if (record !== undefined || recordIndex < 0 || recordIndex >= this.rowCount || this.isRemoteData || this.isEditingObjectValue) return record;
-    return this.getDefaultRowValue(false) || {};
+    return this.isEditingObjectValue ? this.recordsSource["readRecordInAnswer"](value, recordIndex) : super.getAssignedRecord(value, recordIndex);
   }
   /* The value shape rules of a write, as each kind of write has always had them. A cell edit - the writes are updates - drops a value whose records are all
      empty and keeps minRowCount empty records instead; a row the matrix removes itself drops such a
@@ -303,7 +285,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   protected canAppendAddedRow(): boolean {
     return super.canAppendAddedRow() || this.isRecordAddedToShownPage(this.getLastRowRecordIndex());
   }
-  /* The value side of the paged add (see the isPagedByList branch of onBeforeValueChanged): the page
+  /* The value side of the paged add (decideViewAgainCore): the page
      shown got one more record at its end, which gets a row, and the rendered table that row, as the
      unpaged value assignment adds one. An assignment that inserted the record in front of others is not
      told from an append: the rows keep their positions and take the records the value has there, as
@@ -439,10 +421,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     if (!Array.isArray(val)) return super.isEmpty();
     return this.areRecordsEmpty(this.isRemoteData ? this.loadedRecordCount : val.length);
   }
-  // A record whose answers are all empty, as a row with no answer.
-  protected isEmptyRecord(record: any): boolean {
-    return this.isValueEmpty(record, !this.allowSpaceAsAnswer);
-  }
   /**
    * Specifies a key column. Set this property to a column name, and the question will display `keyDuplicationError` if a user tries to enter a duplicate value in this column.
    * @see keyDuplicationError
@@ -504,18 +482,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   protected getRecordAccessibilityTitle(index: number, visibleIndex: number): string {
     return (visibleIndex + 1).toString();
   }
-  protected valueFromData(val: any): any {
-    // No value at all, not isEmpty(): records that are all empty are a value to pad (Bug#12147).
-    if (this.minRowCount < 1 || this.isEditingSurveyElement || this.isValueEmpty(this.value)) return super.valueFromData(val);
-    return this.correctValueForMinMaxRows(val);
-  }
-  /* A row built past the stored value writes it, as the released build did: the value then gets the
-     minRowCount empty records (correctValueForMinMaxRows). Not with a data source or a live object value. */
-  protected isRowWrittenOnBuild(row: MatrixDropdownRowModelBase): boolean {
-    if (this.isRemoteData || this.isEditingObjectValue) return false;
-    const val = this.value;
-    return this.getBuiltRecordIndex(row) >= (Array.isArray(val) ? val.length : 0);
-  }
   // Bug#12147: the rows the respondent has not touched get their records when the matrix is first rendered.
   protected onFirstRenderingCore(): void {
     super.onFirstRenderingCore();
@@ -529,27 +495,11 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   protected canStoreRecordsToCount(): boolean {
     return super.canStoreRecordsToCount() && !this.isEditingObjectValue;
   }
-  /* The padded records reach question.value. The padding stays virtual otherwise: a value assigned
-     shorter than rowCount and a cleared value keep it. A built row gives its record - its cell defaults
-     and expressions -, a record without a row is the default row record. */
-  protected storeRecordsToCountCore(): void {
-    const val = this.value;
-    const storedCount = Array.isArray(val) ? val.length : 0;
-    if (storedCount >= this.rowCount) return;
-    const records = this.createNewValue();
-    for (let i = storedCount; i < records.length; i++) {
-      const row = <MatrixDropdownRowModelBase>this.getItemByRecordIndex(i);
-      if (!!row && !row.isEmpty) {
-        records[i] = row.value;
-      }
-    }
-    this.writeRecords((): void => this.setOwnRecordsValue(records));
-  }
   // With a data source minRowCount only gates the removal: the value is never padded.
   protected correctValueForMinMaxRows(val: any): any {
     if (this.isRemoteData) return val;
     if (!Array.isArray(val)) val = [];
-    for (var i = val.length; i < this.minRowCount; i++) val.push({});
+    for (var i = val.length; i < this.minRowCount; i++) val.push(this.getDefaultRowValue(false, i) || {});
     return val;
   }
   /* Both numbers are created positions; under paging of the whole view, clamped to the records shown as
@@ -794,7 +744,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     super.endLoadingFromJson();
   }
   private setRowCountCore(val: number): void {
-    this.setRowCountValueFromData = false;
     var prevValue = this.rowCountValue;
     this.rowCountValue = val;
     /* rowCount, not a write, decides how many records the list reads: the window is question.value
@@ -813,35 +762,68 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
         this.dataList.batch((): void => { this.dataList.truncate(val); });
       }
     }
-    if (this.isUpdateLocked) {
-      this.initialRowCount = val;
-      return;
-    }
+    if (this.isUpdateLocked) return;
     if (this.generatedVisibleRows || prevValue == 0) {
       if (!this.generatedVisibleRows) {
         this.clearGeneratedRows();
         this.generatedVisibleRows = [];
       }
-      const newRows: Array<MatrixDropdownRowModelBase> = [];
-      if (this.hasDataListView) {
-        this.updateRowsForCreatedIndexes();
-      } else {
-        this.generatedVisibleRows.splice(val).forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
-        // Without a view the rows are built in record order: a row's position is its record index.
-        // A new row shows its record - the default row record - as the record it stores does.
-        for (var i = prevValue; i < val; i++) {
-          newRows.push(this.addRowForRecord((): MatrixDynamicRowModel => this.createMatrixRow(this.getValueForNewRow() || this.getNewRowValue(i)), this.generatedVisibleRows.length));
-        }
-      }
-      const countWalk = this.countWalkScope.value;
-      if (!!countWalk && !this.hasDataListView) {
-        this.runRowsCondition(newRows);
-        countWalk.isOwed = true;
-      } else {
-        this.runCondition(this.getDataFilteredProperties());
-      }
+      this.followRowCount(prevValue);
     }
     this.onRowsChanged();
+  }
+  /* The rows follow rowCount by position: the rows past it go, a row is built for each record from `from` on.
+     isWalked: false for an assignment - the condition run of the assignment follows it. */
+  private followRowCount(from: number, isWalked: boolean = true): void {
+    const newRows: Array<MatrixDropdownRowModelBase> = [];
+    if (this.hasDataListView) {
+      this.updateRowsForCreatedIndexes();
+    } else {
+      const val = this.rowCountValue;
+      this.generatedVisibleRows.splice(val).forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
+      /* A row shows its stored record; a new one its record - the default row record - as the record it stores does.
+         An assignment meanwhile is followed after them. */
+      this.runOwnRecordsChange((): void => {
+        for (let i = from; i < val; i++) {
+          const record = i < this.getStoredRecordCount() ? this.getNewRowValue(i) : this.getValueForNewRow() || this.getNewRowValue(i);
+          newRows.push(this.addRowForRecord((): MatrixDynamicRowModel => this.createMatrixRow(record), this.generatedVisibleRows.length));
+        }
+      });
+    }
+    const countWalk = this.countWalkScope.value;
+    if (!isWalked) return;
+    if (!!countWalk && !this.hasDataListView) {
+      this.runRowsCondition(newRows);
+      countWalk.isOwed = true;
+    } else {
+      this.runCondition(this.getDataFilteredProperties());
+    }
+  }
+  // An assignment: the rows at the positions both values share stay; a cleared value builds them anew.
+  protected followCountWithObjects(isRebuilt: boolean): void {
+    const rows = this.generatedVisibleRows;
+    if (!rows || this.hasDataListView && !isRebuilt) return;
+    if (isRebuilt) {
+      this.clearGeneratedRows();
+      this.generatedVisibleRows = [];
+    }
+    // The rows past the assigned records show created records: they are built anew, as the count's new ones.
+    const removedRows = this.generatedVisibleRows.splice(this.getStoredRecordCount());
+    removedRows.forEach((row: MatrixDropdownRowModelBase): void => { this.disposeRow(row); });
+    const from = this.generatedVisibleRows.length;
+    /* The same count keeps the rows and the rendered table; the rows' index expressions run for their new records.
+       Rows removed leave visibleRows: with a hidden row it is a list of its own, not the built rows. */
+    if (!isRebuilt && this.rowCountValue === from) return removedRows.length > 0 ? this.onRowsChanged() : this.updateRowsVisibleIndexes();
+    // One record appended: its row reaches the rendered table as an add does, also under Survey Creator's lock.
+    const isOneAdded = !isRebuilt && this.rowCountValue === from + 1;
+    if (isOneAdded)this.onStartRowAddingRemoving();
+    try {
+      this.followRowCount(from, false);
+      this.onRowsChanged();
+    } finally {
+      if (isOneAdded)this.unlockResetRenderedTable();
+    }
+    if (isOneAdded)this.onEndRowAdding();
   }
   /* A count change whose records are stored right after it - the rowCount setter, addRow - without a view:
      the rows it builds run their own conditions before the store (runRowsCondition), as the new panels of a
@@ -948,10 +930,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
    */
   @property({ onSetting: (val: number) => val < 0 ? 0 : val }) minRowCount: number;
 
-  // A new minimum raises the row count a cleared matrix starts with as well.
-  protected onMinRecordCountApplied(val: number): void {
-    if (this.initialRowCount < val)this.initialRowCount = val;
-  }
   /**
    * A maximum number of rows in the matrix. Users cannot add new rows if `rowCount` equals `maxRowCount`.
    *
@@ -1110,7 +1088,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
      defaultRowValue and then the copy from the last entry (getLastEntryRecord), appended to the
      storage as the local path appends to question.value. rowCount follows the window. */
   private addRowCoreRemote(): MatrixDropdownRowModelBase {
-    const defaultValue = this.getDefaultRowValue(true);
+    const defaultValue = this.getDefaultRowValue(true, this.loadedRecordCount);
     const added = this.addRecordRemote(this.isValueEmpty(defaultValue) ? {} : defaultValue, this.loadedRecordCount);
     const index = added.index;
     const newRow = <MatrixDropdownRowModelBase>added.item;
@@ -1137,12 +1115,26 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   private addRowCore(): MatrixDropdownRowModelBase {
     if (this.isRemoteData) return this.addRowCoreRemote();
     var prevRowCount = this.rowCount;
+    const assignments = this.outsideValueAssignmentCount;
     const countWalk = this.runCountChange((): void => this.runRecordAdd((): void => { this.setRecordCountCore(this.rowCount + 1); }));
-    var defaultValue = this.getDefaultRowValue(true);
+    /* Under paging the added record's page is shown: it is where the respondent must see the row they
+       added. A move from code - the add itself was validated - before the store, so that the page build
+       stores the new record in its one write, and before onMatrixRowAdded, so that the event gets the new row. */
+    const isAdded = prevRowCount + 1 == this.rowCount;
+    if (isAdded)this.showPageOfInsertedRecord(this.getLastRowRecordIndex());
+    const defaultValue = this.getDefaultRowValue(true, this.getLastRowRecordIndex());
+    // An empty new row is stored as an empty record too, as a new panel is (Bug#12147); a live-object value keeps its own.
     const isWalked = this.runBuildStore((): void => {
-      if (!this.isValueEmpty(defaultValue)) {
-        this.setLastRowRecord(defaultValue, true);
-      }
+      if (!defaultValue && this.isEditingObjectValue) return;
+      // The row keeps what it computed (the store pushes the record into it); a record a handler assigned meanwhile stays.
+      const index = this.getLastRowRecordIndex();
+      const isAssigned = this.outsideValueAssignmentCount !== assignments;
+      const record = isAssigned ? Object.assign({}, this.getListRecordAt(index)) : defaultValue || {};
+      const row = <MatrixDropdownRowModelBase>this.getItemByRecordIndex(index);
+      if (isAssigned) row?.updateFromRecord(record);
+      Object.assign(record, !!row ? row.getUnstoredFields(record) : undefined);
+      // The page build may have stored it: a second write of the same record would run the survey again.
+      if (!this.isRecordStoredAt(index) || !this.isTwoValueEquals(this.getListRecordAt(index), record))this.setLastRowRecord(record, true);
     });
     if (this.data) {
       // The whole question when the count change left its walk to here (runCountChange), the cells otherwise.
@@ -1154,27 +1146,11 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
           this.runCellsCondition(properties);
         }
       });
-      const rows = this.generatedVisibleRows;
-      if (this.isValueEmpty(defaultValue) && rows.length > 0) {
-        const row = rows[rows.length - 1];
-        // A live-object value is never written back from the row here, as before. Under paging the
-        // last row of the page is the new record's only when the page has room for it.
-        const isNewRow = !this.isPagingActive || this.getBuiltRecordIndex(row) === this.getLastRowRecordIndex();
-        // An empty new row is stored as an empty record too, as a new panel is (Bug#12147).
-        const isEmptyRow = this.isValueEmpty(row.value);
-        if (isNewRow && !this.isEditingObjectValue) {
-          this.setLastRowRecord(isEmptyRow ? {} : row.value, true);
-        }
-      }
     }
-    /* Under paging the added record's page is shown: it is where the respondent must see the row they
-       added. A move from code - the add itself was validated - and before onMatrixRowAdded, so that
-       the event gets the new row. */
-    if (prevRowCount + 1 == this.rowCount) {
-      this.showPageOfInsertedRecord(this.getLastRowRecordIndex());
-    }
+    // Again with the stored record: the padded one lacks a copied value a row condition may need.
+    if (isAdded)this.showPageOfInsertedRecord(this.getLastRowRecordIndex());
     const rows = this.allRows;
-    if (prevRowCount + 1 != this.rowCount || rows.length === 0) return null;
+    if (!isAdded || rows.length === 0) return null;
     // Under paging the page may not hold the new record (rowsVisibleIf hides it): no row, no event.
     const row = this.isPagingActive ? <MatrixDropdownRowModelBase>this.getItemByRecordIndex(this.getLastRowRecordIndex()) || null : rows[rows.length - 1];
     if (this.survey) {
@@ -1187,12 +1163,11 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   }
   /* The record a new row starts with, null when nothing applies. A column default goes under the key its
      cell writes (the valueName, else the column name), as defaultRowValue is keyed. */
-  private getDefaultRowValue(isRowAdded: boolean): any {
+  private getDefaultRowValue(isRowAdded: boolean, index?: number): any {
     /* The local add runs after rowCount was already grown, so the count before the add is rowCount - 1; the
        remote add builds the record before the insert. */
     const copyFrom = isRowAdded && this.copyDefaultValueFromLastEntry ? this.getLastEntryRecord(this.rowCount - 1) : undefined;
-    const res = this.composeNewRecord(this.columns, (column: MatrixDropdownColumn): Question => column.templateQuestion,
-      (column: MatrixDropdownColumn): string => column.sortField, this.defaultRowValue, copyFrom);
+    const res = this.composeNewRecord(this.defaultRowValue, copyFrom, index);
     return Object.keys(res).length > 0 ? res : null;
   }
   public focusAddBUtton(): void {
@@ -1305,7 +1280,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       if (!!removal) {
         this.onRowsChanged();
         if (this.survey && !!row) {
-          this.matrixCallbacks.matrixRowRemoved(this, { rowIndex: removal.viewIndex, row: row, getRecord: (): any => this.getRemovedRecord(removal) });
+          this.removedRowScope.run(removal, (): void => this.matrixCallbacks.matrixRowRemoved(this, { rowIndex: removal.viewIndex, row: row, getRecord: (): any => this.getRemovedRecord(removal) }));
         }
       }
       this.singleInputOnRemoveItem(target.visibleIndex);
@@ -1313,9 +1288,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       if (isStarted)this.unlockResetRenderedTable();
     }
     this.onEndRowRemoving(row);
-    if (this.initialRowCount > this.rowCount) {
-      this.initialRowCount = this.rowCount;
-    }
     // The removed row goes once the removal is announced: onMatrixRowRemoved and the rendered table get it alive.
     if (!!removal) {
       this.disposeRow(<MatrixDropdownRowModelBase>removal.item);
@@ -1484,9 +1456,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   }
   protected getDisplayValueCore(keysAsText: boolean, value: any): any {
     if (!value || !Array.isArray(value)) return value;
-    // Reading the rows builds them, as it always has. Under a view - a filter, a sort, paging - a
-    // record without a row is formatted through the columns' template questions.
-    this.getVisibleRows();
     return this.getRecordsDisplayValue(keysAsText, this.getUnbindValue(value));
   }
   protected getConditionObjectRowName(index: number): string {
@@ -1582,7 +1551,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     if (index < 0 || !isRemote && index >= this.rowCount) return null;
     const val = this.value;
     if (Array.isArray(val) && index < val.length) return this.getUnbindValue(val[index]);
-    return isRemote ? null : this.getDefaultRowValue(false) || {};
+    return isRemote ? null : this.getDefaultRowValue(false, index) || {};
   }
   protected createMatrixRow(value: any): MatrixDynamicRowModel {
     this.markBuildStoreChanged();
@@ -1590,12 +1559,6 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   }
   protected createDesignRow(): MatrixDynamicRowModel {
     return this.createMatrixRow({});
-  }
-  /* An assignment from outside keeps the rows - and the visibility their questions remember - when it
-     keeps the count or adds one record; any other count rebuilds the rows (onBeforeValueChanged), as
-     released. */
-  protected keepsHiddenAnswerStates(oldCount: number, newCount: number): boolean {
-    return newCount === oldCount || newCount === oldCount + 1;
   }
   // The temporary row of the records clean-up takes no row number: it is never shown.
   protected createRowForRecordCleanup(index: number, record: any): MatrixDropdownRowModelBase {
@@ -1660,38 +1623,19 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
      then hold a value the question does not show; that is the caller's doing. A setvalue or copyvalue
      trigger aimed at the question goes through the value setter, which skips it (setNewValue). */
   updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
-    // QuestionRecordsModel guards too, but the minRowCount padding below must not run for a source.
+    // QuestionRecordsModel guards too, but Creator's minRowCount step below must not run for a source.
     if (this.isRemoteData) return;
-    const isInProcess = this.setRowCountValueFromData;
-    this.setRowCountValueFromData = true;
-    try {
-      let refreshRows = false;
-      if (!isInProcess && this.minRowCount > 0 && !this.draggedRow) {
-        const newLen = Array.isArray(newValue) ? newValue.length : 0;
-        const isEditingEl = this.isEditingSurveyElement;
-        if (newLen < this.minRowCount && (isEditingEl && this.rowCount > 0 || !isEditingEl && !Helpers.isValueEmpty(this.defaultRowValue))) {
-          if (!Array.isArray(newValue)) {
-            newValue = [];
-          }
-          for (let i = newLen; i < this.minRowCount; i ++) {
-            if (isEditingEl) {
-              this.getValueForNewRow();
-            } else {
-              newValue.push(Helpers.createCopy(this.defaultRowValue));
-            }
-          }
-        }
-        if (isEditingEl && (newLen <= this.minRowCount && this.rowCount > this.minRowCount ||
-          newLen > this.minRowCount && this.rowCount <= this.minRowCount)) {
-          refreshRows = true;
-        }
-      }
-      super.updateValueFromSurvey(newValue, clearData);
-      if (refreshRows) {
-        this.onRowsChanged();
-      }
-    } finally {
-      this.setRowCountValueFromData = false;
+    let refreshRows = false;
+    if (this.minRowCount > 0 && !this.draggedRow && this.isEditingSurveyElement) {
+      const lengthOf = (): number => Array.isArray(newValue) ? newValue.length : 0;
+      const newLen = lengthOf();
+      // A push into the live array runs this again: a step the nested run already made is not made twice.
+      for (let i = newLen; i < this.minRowCount && this.rowCount > 0 && lengthOf() <= i; i ++)this.getValueForNewRow();
+      refreshRows = newLen <= this.minRowCount && this.rowCount > this.minRowCount || newLen > this.minRowCount && this.rowCount <= this.minRowCount;
+    }
+    super.updateValueFromSurvey(newValue, clearData);
+    if (refreshRows) {
+      this.onRowsChanged();
     }
   }
   // Only read, never stored: every padded record can share one default record.
@@ -1721,7 +1665,9 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     if (isEmptyRecords && this.isEditingSurveyElement && Array.isArray(newValue)) {
       this.clearPropertyValue("value");
     }
-    this.clearingEmptyRecordsScope.run(isEmptyRecords && this.isValueEmpty(newValue), () => super.setQuestionValue(newValue, updateIsAnswered));
+    // A clear of a shown question (clearValue, survey.clear) restores the authored count instead.
+    const isKept = isEmptyRecords && this.isValueEmpty(newValue) && !(this.clearingValueScope.isActive && this.isVisibleInSurvey);
+    this.clearingEmptyRecordsScope.run(isKept, () => super.setQuestionValue(newValue, updateIsAnswered));
     /* A cleared value: Base.setPropertyValue empties the stored array in place and keeps it. It goes,
        so that question.value is undefined as survey.getValue is, and the next value - a live object
        array Creator assigns - becomes the stored one instead of being copied into it. */
@@ -1730,60 +1676,21 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
       this.clearPropertyValue("value");
     }
   }
-  protected onBeforeValueChanged(val: any): void {
-    // The record count of a remote-backed matrix comes from the read, never from the length of the
-    // window: the window is one page of a larger table.
-    if (this.isRemoteData) return;
-    if (this.isClearingEmptyRecords) return;
-    if (!val || !Array.isArray(val)) return;
-    var newRowCount = val.length;
-    if (newRowCount == this.rowCount) return;
-    if (!this.setRowCountValueFromData && newRowCount < this.initialRowCount)
-      return;
-    if (this.isEditingObjectValueChanged()) return;
-    const isOneRecordAdded = newRowCount === this.rowCount + 1;
-    this.setRowCountValueFromData = true;
-    this.rowCountValue = newRowCount;
-    // Without rows the flag stays set, as it always has. The exits below reset it, the row rebuild also on a throw.
-    if (!this.generatedVisibleRows) return;
-    /* Under paging the rows are a page, not the records: the rows stay, and the view places one more
-       record (decideViewAgain), as the rows stay without paging. A record that lands at the end of the
-       page shown gets its row there, and the rendered table that row (followRecordAppendedToPage); any
-       other change of the page rebuilds it. */
-    if (this.isPagedByList && isOneRecordAdded) {
-      this.setRowCountValueFromData = false;
-      return;
-    }
-    try {
-      if (newRowCount == this.generatedVisibleRows.length + 1) {
-        this.onStartRowAddingRemoving();
-        try {
-          const newValue = this.getRowValueByIndex(val, newRowCount - 1);
-          this.addRowForRecord((): MatrixDynamicRowModel => this.createMatrixRow(newValue), newRowCount - 1);
-        } finally {
-          this.unlockResetRenderedTable();
-        }
-        this.onEndRowAdding();
-      } else {
-        this.clearGeneratedRows();
-        this.getVisibleRows();
-        this.onRowsChanged();
-      }
-    } finally {
-      this.setRowCountValueFromData = false;
-    }
+  // Creator's live arrays keep their own count (onBeforeValueChanged).
+  protected canCountFollowValue(): boolean {
+    return super.canCountFollowValue() && !this.isEditingSurveyElement;
   }
-  /* The row count follows the assigned value as it does for any assignment from the survey
-     (updateValueFromSurvey). The rows can be re-created inside a row add or remove, which locks out
-     the reset of the rendered table (onStartRowAddingRemoving): its end resets the table instead. */
-  protected followOutsideAssignment(decideView: () => void): void {
-    const prev = this.setRowCountValueFromData;
-    this.setRowCountValueFromData = true;
-    try {
-      super.followOutsideAssignment(decideView);
-    } finally {
-      this.setRowCountValueFromData = prev;
-    }
+  // Creator's live array: the count is its length, and the rows follow the edited objects.
+  protected onBeforeValueChanged(val: any): void {
+    if (!this.isEditingSurveyElement || this.isRemoteData || this.isClearingEmptyRecords || !Array.isArray(val) || val.length === this.rowCount) return;
+    if (this.isEditingObjectValueChanged()) return;
+    this.rowCountValue = val.length;
+    this.followCountWithObjects(true);
+  }
+  /* The rows can be re-created inside a row add or remove, which locks out the reset of the rendered table
+     (onStartRowAddingRemoving): its end resets the table instead. */
+  protected followOutsideAssignment(decideView: () => void, reset?: RecordsValueReset, assignedCount?: number): void {
+    super.followOutsideAssignment(decideView, reset, assignedCount);
     if (this.isRenderedTableCreated) {
       this.renderedTable.requireReset();
     }
@@ -1822,7 +1729,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     const res = this.recordsSource["readRecordInAnswer"](questionValue, index);
     return res !== undefined ? res : null;
   }
-  /* Still reached with an explicit value: updateValueOnRowsGeneration, onRowChanging,
+  /* Still reached with an explicit value: writeBuiltRows, updateRowValueInWholeValue,
      runTriggersOnNewRows, verifyValueCore and getRowObj all compose a value of their own and ask for
      one row of it. The record storage of the question is the list; this is a lookup in a value. */
   protected getRowValueCore(

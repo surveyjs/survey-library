@@ -59,6 +59,8 @@ export var vietnameseSurveyStrings = {
   completeText: "Hoàn thành",
   // "Preview"
   previewText: "Xem trước",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Xem trước",
   // "Edit"
   editText: "Chỉnh sửa",
   // "Start"
@@ -88,7 +90,7 @@ export var vietnameseSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Đã trả lời {0}/{1} câu hỏi",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Câu hỏi {0} về {1}",
+  questionPositionProgressText: "Câu hỏi {0} trên {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Không có trang hoặc câu hỏi nào được hiển thị trong cuộc khảo sát này.",
   // "Thank you for completing the survey"
@@ -198,7 +200,7 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Hàng {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{hàng Tiêu đề}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Thêm mới",
   // "Remove"
@@ -389,6 +391,8 @@ export var vietnameseSurveyStrings = {
   filterPresetTitleExists: "Một thiết lập sẵn với tên này đã tồn tại.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Chọn ít nhất một trường để lọc.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Chọn ít nhất một giá trị cho mỗi trường đã chọn.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Nhập một biểu thức.",
   // [Auto-translated] "The expression is not valid."
@@ -454,7 +458,45 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "mở",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "đóng cửa"
+  keyboardHintCloseText: "đóng cửa",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "in đậm",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "cho chữ nghiêng",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "gạch chân",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Định dạng",
+  // [Auto-translated] "Bold"
+  richTextBold: "In đậm",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Nghiêng",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Gạch chân",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Gạch ngang",
+  // [Auto-translated] "Link"
+  richTextLink: "Liên kết",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Danh sách gạch đầu dòng",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Danh sách đánh số",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Xóa định dạng",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Liên kết tiêu đề",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Xóa liên kết",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Sao chép liên kết",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Chỉnh sửa liên kết",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// hoặc mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Nhập liên kết bắt đầu bằng http://, https:// hoặc mailto:"
 };
 
 setupLocale({ localeCode: "vi", strings: vietnameseSurveyStrings, nativeName: "việt nam", englishName: "Vietnamese" });

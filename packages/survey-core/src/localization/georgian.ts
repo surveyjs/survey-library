@@ -59,6 +59,8 @@ export var georgianSurveyStrings = {
   completeText: "დასრულება",
   // [Auto-translated] "Preview"
   previewText: "გადახედვა",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "წინასწარი ნახვა",
   // [Auto-translated] "Edit"
   editText: "რედაქტირება",
   // [Auto-translated] "Start"
@@ -88,7 +90,7 @@ export var georgianSurveyStrings = {
   // [Auto-translated] "Answered {0}/{1} questions"
   questionsProgressText: "უპასუხეთ {0}/{1} კითხვებს",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "კითხვა {0} {1}",
+  questionPositionProgressText: "კითხვა {0}/{1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "არცერთი კითხვა არ არის.",
   // "Thank you for completing the survey"
@@ -389,6 +391,8 @@ export var georgianSurveyStrings = {
   filterPresetTitleExists: "ამ სახელით წინასწარ განსაზღვრული პარამეტრი უკვე არსებობს.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "აირჩიეთ მინიმუმ ერთი ველი ფილტრაციისთვის.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "აირჩიეთ მინიმუმ ერთი მნიშვნელობა თითოეული არჩეული ველისთვის.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "შეიყვანეთ გამოსახულება.",
   // [Auto-translated] "The expression is not valid."
@@ -454,7 +458,45 @@ export var georgianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "გახსნა",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "დახურვა"
+  keyboardHintCloseText: "დახურვა",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "თამამი",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "დახრილი შრიფტისთვის",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "ხაზგასასმელად",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "ფორმატირება",
+  // [Auto-translated] "Bold"
+  richTextBold: "მტკიცე",
+  // [Auto-translated] "Italic"
+  richTextItalic: "კურსივით",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "ხაზგასმა",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "გადაკვეთა",
+  // [Auto-translated] "Link"
+  richTextLink: "ბმული",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "წერტილოვანი სია",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "ნომრირებული სია",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "სუფთა ფორმატირება",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "ბმულის სათაური",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "ბმულის წაშლა",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "ბმულის კოპირება",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "ბმულის რედაქტირება",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// ან mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "შეიყვანეთ ბმული, რომელიც იწყება http://, https:// ან mailto-თი:"
 };
 
 setupLocale({ localeCode: "ka", strings: georgianSurveyStrings, nativeName: "ქართული", englishName: "Georgian" });

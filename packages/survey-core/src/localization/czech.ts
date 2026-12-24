@@ -59,6 +59,8 @@ export var czechSurveyStrings = {
   completeText: "Dokončit",
   // "Preview"
   previewText: "Náhled",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Náhled",
   // "Edit"
   editText: "Upravit",
   // "Start"
@@ -88,7 +90,7 @@ export var czechSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Zodpovězené otázky: {0} / {1}",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Otázka {0} {1}",
+  questionPositionProgressText: "Otázka {0} z {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Průzkum neobsahuje žádné otázky.",
   // "Thank you for completing the survey"
@@ -389,6 +391,8 @@ export var czechSurveyStrings = {
   filterPresetTitleExists: "Přednastavení s tímto názvem již existuje.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Vyberte alespoň jedno pole, podle kterého chcete filtrovat.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Vyberte alespoň jednu hodnotu pro každé vybrané pole.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Zadejte výraz.",
   // [Auto-translated] "The expression is not valid."
@@ -472,7 +476,45 @@ export var czechSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "otevřít",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Zavřít"
+  keyboardHintCloseText: "Zavřít",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "pro tučné",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "pro kurzívu",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "pro podtržení",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formátování",
+  // [Auto-translated] "Bold"
+  richTextBold: "Tučné",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kurzíva",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Podtržení",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Přeškrtnout",
+  // [Auto-translated] "Link"
+  richTextLink: "Odkaz",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Odrážkový seznam",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Číslovaný seznam",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Jasné formátování",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Název odkazu",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Odstranit odkaz",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopírovat odkaz",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Odkaz na úpravu",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// nebo mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Zadejte odkaz, který začíná na http://, https:// nebo mailto:"
 };
 
 setupLocale({ localeCode: "cs", strings: czechSurveyStrings, nativeName: "čeština", englishName: "Czech" });

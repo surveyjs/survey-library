@@ -52,7 +52,8 @@ function expand(q: QuestionMatrixDropdownModelBase, rowIndex: number): void {
   row.showDetailPanel();
   row.detailPanel.questions.forEach((question: any) => { question.visibleRows; });
 }
-const shownRecord = (t: string): any => ({ t, d: 5, mm1: [{ a: 1 }, { a: 1 }], mm2: [{ c: 3 }] });
+// A row loaded without d shows no d: a stored record takes no static default.
+const shownRecord = (t: string): any => ({ t, mm1: [{ a: 1 }, { a: 1 }], mm2: [{ c: 3 }] });
 
 describe("a row's detail panel first shown writes its values in one write", () => {
   afterEach(() => {
@@ -139,8 +140,7 @@ describe("a row's detail panel first shown writes its values in one write", () =
     panel.ensureDetailPanel();
     vi.spyOn(panel.detailPanel.getQuestionByName("mm2"), "onFirstRendering").mockImplementationOnce(() => { throw new Error("render"); });
     expect(() => panel.showDetailPanel()).toThrow("render");
-    expect(survey.data.m[1].d, "the value written before the throw is stored").toBe(5);
-    expect(survey.data.m[1].mm1).toEqual([{ a: 1 }, { a: 1 }]);
+    expect(survey.data.m[1].mm1, "the value written before the throw is stored").toEqual([{ a: 1 }, { a: 1 }]);
     expect(countPasses(survey, () => expand(q, 2)), "the next show writes in one pass again").toBe(1);
     expect(survey.data.m[2]).toEqual(shownRecord("r2"));
   });

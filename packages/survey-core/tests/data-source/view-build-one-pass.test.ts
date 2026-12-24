@@ -206,11 +206,11 @@ describe("view build runs one pass", () => {
     expect(describeRecords(survey)).toEqual(["r0:m2:p1", "r1:m2:p1", "r2:m2:p1", "r3:m2:p1", "r4", "r5"]);
   });
 
-  test("clearInvisibleValues onHidden and none store the same nested values", () => {
-    ["onHidden", "none"].forEach((clearInvisibleValues: string) => {
-      const { survey, passes } = enter({ view: "paged", clearInvisibleValues });
-      expect(passes, clearInvisibleValues).toBe(1);
-      expect(describeRecords(survey), clearInvisibleValues).toEqual(["r0:m2:p1", "r1:m2:p1", "r2:m2:p1", "r3", "r4"]);
+  test("clearInvisibleValues onHidden and none store the same nested values; onHidden drops the hidden records", () => {
+    [{ mode: "onHidden", records: ["r0:m2:p1", "r1:m2:p1", "r2:m2:p1"] }, { mode: "none", records: ["r0:m2:p1", "r1:m2:p1", "r2:m2:p1", "r3", "r4"] }].forEach(item => {
+      const { survey, passes } = enter({ view: "paged", clearInvisibleValues: item.mode });
+      expect(passes, item.mode).toBe(1);
+      expect(describeRecords(survey), item.mode).toEqual(item.records);
     });
   });
 
@@ -224,9 +224,9 @@ describe("view build runs one pass", () => {
     expect(counts).toEqual({ valueChanged: 1, panelAdded: 7, questionCreated: 25 });
   });
 
-  test("a filtered matrix still writes an expression cell row by row: one extra pass", () => {
-    // The rows' first cell conditions (runCellsCondition) write each expression cell through the row's record;
-    // without a view the rows are generated with their values in one write. A follow-up.
+  test("a filtered matrix writes its expression cells as an unfiltered one: no extra pass", () => {
+    // The records are created with their defaults, and a build writes what its rows compute in one write; the filter
+    // built the rows before the page was shown, so the show has nothing left to write.
     const passes = (filtered: boolean): number => {
       const matrix: any = {
         type: "matrixdynamic", name: "items", keyName: "k", detailPanelMode: "underRow",
@@ -243,8 +243,8 @@ describe("view build runs one pass", () => {
         (<QuestionMatrixDynamicModel>survey.getQuestionByName("items")).visibleRows;
       });
     };
-    expect(passes(false)).toBe(2);
-    expect(passes(true)).toBe(3);
+    expect(passes(false)).toBe(1);
+    expect(passes(true)).toBe(0);
   });
 
   test("a remote source gets no update for the values the new panels compute", async () => {
@@ -283,8 +283,8 @@ describe("view build runs one pass", () => {
     expect(survey.data.items.map((r: any) => r.y)).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
-  test("survey.setValue from a handler during a view build is lost, as during the build without a view", () => {
-    // Pinned: the build's buffer catches question.value (isNewPanelsValueAssignedFromOutside), not a survey write.
+  test("survey.setValue from a handler during a view build is stored and shown, as during the build without a view", () => {
+    // The assignment is followed when the build ends: the panels show it.
     [false, true].forEach((filtered: boolean) => {
       const survey = createSurvey({ view: filtered ? "filter" : "none", count: 6, on: 4 });
       const q = getItems(survey);
@@ -299,7 +299,8 @@ describe("view build runs one pass", () => {
       });
       enterPage(survey);
       expect(fired).toBe(true);
-      expect(survey.data.items[2].k, filtered ? "filtered" : "unfiltered").toBe("r2");
+      expect(survey.data.items[2].k, filtered ? "filtered" : "unfiltered").toBe("changed");
+      expect(q.panels.map(p => p.getQuestionByName("k").value).indexOf("changed") > -1, "shown").toBe(true);
     });
   });
 });

@@ -5,6 +5,7 @@ import { SurveyTimer, SurveyTimerEvent } from "./surveytimer";
 import { property } from "./decorators";
 import { PageModel } from "./page";
 import { SurveyModel } from "./survey";
+import { CurrentPageChangedEvent } from "./survey-events-api";
 import { toCssClasses } from "./utils/cssClassBuilder";
 
 export interface ISurveyTimerText {
@@ -34,12 +35,24 @@ export class SurveyTimerModel extends Base implements ILayoutElementModel {
   @property({ defaultValue: 0 }) spent: number;
   public get survey(): ISurveyTimerText { return <any>this.surveyValue; }
   private timerFunc: any = null;
+  private carriedMs: number = 0;
+  private onPageChanged = (_: SurveyModel, options: CurrentPageChangedEvent): void => {
+    // In questionPerPage mode the event also fires when only the question changes on the same page.
+    if (this.isRunning && options.oldCurrentPage !== options.newCurrentPage) {
+      // A page's time is counted from the moment the page is shown (#12580).
+      // The part of a second that passed since the previous tick still counts for the survey.
+      this.carriedMs += SurveyTimer.instance.restart();
+      const seconds = Math.floor(this.carriedMs / 1000);
+      this.carriedMs -= seconds * 1000;
+      this.spent = this.spent + seconds;
+    }
+    this.update();
+  };
   public start(): void {
     if (!this.survey) return;
     if (this.isRunning || this.isDesignMode) return;
-    this.survey.onCurrentPageChanged.add(() => {
-      this.update();
-    });
+    this.survey.onCurrentPageChanged.add(this.onPageChanged);
+    this.carriedMs = 0;
     this.timerFunc = (sender: SurveyTimer, options: SurveyTimerEvent): void => { this.doTimer(options.seconds); };
     this.setIsRunning(true);
     this.update();

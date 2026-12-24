@@ -13,7 +13,8 @@ import { QuestionCustomWidget } from "./questionCustomWidgets";
 import { CustomWidgetCollection } from "./questionCustomWidgets";
 import { settings } from "./settings";
 import { SurveyModel } from "./survey";
-import { PanelModel } from "./panel";
+import { PanelModel, PanelModelBase } from "./panel";
+import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
 import { RendererFactory } from "./rendererFactory";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -87,7 +88,7 @@ export class QuestionValueGetterContext implements IValueGetterContext {
       if (panel && panel.isPanel) {
         path.shift();
         return params.isProperty ? new PropertyGetterContext(panel).getValue(params) :
-          new QuestionArrayGetterContext(panel.questions).getValue(params);
+          new QuestionArrayGetterContext(panel).getValue(params);
       }
     }
     if (!this.question.isEmpty()) {
@@ -167,23 +168,14 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
   }
   getRootObj(): any { return this.getQuestionData(); }
 }
+// The questions of a panel, by value name, as the survey finds a name.
 export class QuestionArrayGetterContext extends ValueGetterContextCore {
-  constructor(private questions: Array<Question>) {
+  constructor(private panel: PanelModelBase) {
     super();
   }
   protected isSearchNameRevert(): boolean { return true; }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    const lowName = name.toLocaleLowerCase();
-    for (let i = 0; i < this.questions.length; i++) {
-      const q = this.questions[i];
-      const qName = q.getValueName().toLocaleLowerCase();
-      if (qName.toLocaleLowerCase() === lowName) {
-        res.isFound = true;
-        res.obj = q;
-        res.context = q.getValueGetterContext();
-        break;
-      }
-    }
+    setDataQuestion(res, this.panel.getQuestionByValueName(getDataQuestionName(name), true));
   }
 }
 
@@ -708,21 +700,11 @@ export class Question extends SurveyElement<Question>
   }
   protected onValueNameChanged(oldValue: string): void {
     if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      this.name,
-      !!oldValue ? oldValue : this.name
-    );
+    this.notifySurveyOnRenamed();
     this.initDataFromSurvey();
   }
   protected onNameChanged(oldValue: string): void {
     this.locTitle.strChanged();
-    if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      oldValue,
-      this.valueName ? this.valueName : oldValue
-    );
   }
   protected getAllChildren(): Base[] {
     return [
@@ -843,12 +825,13 @@ export class Question extends SurveyElement<Question>
    * | Radio Button Group | `"string"` \| `"number"` \| `"boolean"` |
    * | Ranking | `"array"` |
    * | Rating Scale | `"number"` \| `"string"` \| `"boolean"` |
+   * | Rich Text | `"string"` |
    * | Slider | `"number"` \| `"array"` |
    * | Signature | `"string"` |
    * | Single-Line Input | `"string"` \| `"number"` \| `"date"` |
    * | Single-Select Matrix | `"object"` |
    * | Yes/No (Boolean) | `"boolean"` \| `"string"` \| `"number"` |
-   * @hidefor QuestionImageModel, QuestionHtmlModel
+   * @hidefor QuestionImageModel, QuestionHtmlModel, QuestionFilterModel
    * @since 3.1.1
    */
   public getValueType(): QuestionValueType {
@@ -910,6 +893,10 @@ export class Question extends SurveyElement<Question>
   public getPanels(): Array<IPanel> {
     return null;
   }
+  // The elements inside the choices, of the created choice panels only
+  public getChoiceElements(): Array<IElement> { return []; }
+  // The elements of the template the records are built from: a dynamic panel template, a detail panel
+  public getRecordTemplateElements(): Array<IElement> { return []; }
   protected getPageVisibleIndex(): number { return (<any>this.page)?.visibleIndex || -1; }
   public delete(doDispose: boolean = true): void {
     this.removeFromParent();
@@ -1098,28 +1085,32 @@ export class Question extends SurveyElement<Question>
   }
   /**
    * Returns the question type.
+   *
    * Possible values:
-   * - [*"boolean"*](https://surveyjs.io/Documentation/Library?id=questionbooleanmodel)
-   * - [*"checkbox"*](https://surveyjs.io/Documentation/Library?id=questioncheckboxmodel)
-   * - [*"comment"*](https://surveyjs.io/Documentation/Library?id=questioncommentmodel)
-   * - [*"dropdown"*](https://surveyjs.io/Documentation/Library?id=questiondropdownmodel)
-   * - [*"tagbox"*](https://surveyjs.io/form-library/documentation/questiontagboxmodel)
-   * - [*"expression"*](https://surveyjs.io/Documentation/Library?id=questionexpressionmodel)
-   * - [*"file"*](https://surveyjs.io/Documentation/Library?id=questionfilemodel)
-   * - [*"html"*](https://surveyjs.io/Documentation/Library?id=questionhtmlmodel)
-   * - [*"image"*](https://surveyjs.io/Documentation/Library?id=questionimagemodel)
-   * - [*"imagepicker"*](https://surveyjs.io/Documentation/Library?id=questionimagepickermodel)
-   * - [*"matrix"*](https://surveyjs.io/Documentation/Library?id=questionmatrixmodel)
-   * - [*"matrixdropdown"*](https://surveyjs.io/Documentation/Library?id=questionmatrixdropdownmodel)
-   * - [*"matrixdynamic"*](https://surveyjs.io/Documentation/Library?id=questionmatrixdynamicmodel)
-   * - [*"multipletext"*](https://surveyjs.io/Documentation/Library?id=questionmultipletextmodel)
-   * - [*"panel"*](https://surveyjs.io/Documentation/Library?id=panelmodel)
-   * - [*"paneldynamic"*](https://surveyjs.io/Documentation/Library?id=questionpaneldynamicmodel)
-   * - [*"radiogroup"*](https://surveyjs.io/Documentation/Library?id=questionradiogroupmodel)
-   * - [*"rating"*](https://surveyjs.io/Documentation/Library?id=questionratingmodel)
-   * - [*"ranking"*](https://surveyjs.io/Documentation/Library?id=questionrankingmodel)
-   * - [*"signaturepad"*](https://surveyjs.io/Documentation/Library?id=questionsignaturepadmodel)
-   * - [*"text"*](https://surveyjs.io/Documentation/Library?id=questiontextmodel)
+   *
+   * - [`"boolean"`](https://surveyjs.io/Documentation/Library?id=questionbooleanmodel)
+   * - [`"checkbox"`](https://surveyjs.io/Documentation/Library?id=questioncheckboxmodel)
+   * - [`"comment"`](https://surveyjs.io/Documentation/Library?id=questioncommentmodel)
+   * - [`"dropdown"`](https://surveyjs.io/Documentation/Library?id=questiondropdownmodel)
+   * - [`"tagbox"`](https://surveyjs.io/form-library/documentation/questiontagboxmodel)
+   * - [`"expression"`](https://surveyjs.io/Documentation/Library?id=questionexpressionmodel)
+   * - [`"file"`](https://surveyjs.io/Documentation/Library?id=questionfilemodel)
+   * - [`"filter"`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel)
+   * - [`"html"`](https://surveyjs.io/Documentation/Library?id=questionhtmlmodel)
+   * - [`"image"`](https://surveyjs.io/Documentation/Library?id=questionimagemodel)
+   * - [`"imagepicker"`](https://surveyjs.io/Documentation/Library?id=questionimagepickermodel)
+   * - [`"matrix"`](https://surveyjs.io/Documentation/Library?id=questionmatrixmodel)
+   * - [`"matrixdropdown"`](https://surveyjs.io/Documentation/Library?id=questionmatrixdropdownmodel)
+   * - [`"matrixdynamic"`](https://surveyjs.io/Documentation/Library?id=questionmatrixdynamicmodel)
+   * - [`"multipletext"`](https://surveyjs.io/Documentation/Library?id=questionmultipletextmodel)
+   * - [`"panel"`](https://surveyjs.io/Documentation/Library?id=panelmodel)
+   * - [`"paneldynamic"`](https://surveyjs.io/Documentation/Library?id=questionpaneldynamicmodel)
+   * - [`"radiogroup"`](https://surveyjs.io/Documentation/Library?id=questionradiogroupmodel)
+   * - [`"rating"`](https://surveyjs.io/Documentation/Library?id=questionratingmodel)
+   * - [`"ranking"`](https://surveyjs.io/Documentation/Library?id=questionrankingmodel)
+   * - [`"richtext"`](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel)
+   * - [`"signaturepad"`](https://surveyjs.io/Documentation/Library?id=questionsignaturepadmodel)
+   * - [`"text"`](https://surveyjs.io/Documentation/Library?id=questiontextmodel)
    */
   public getType(): string {
     return "question";
@@ -1482,6 +1473,8 @@ export class Question extends SurveyElement<Question>
      rebuild: their questions write no static default into a record, and a question their first
      conditions hide keeps its answer, as for the objects built while the survey loads its data. */
   protected isBuildingChildrenForStoredRecords(): boolean { return false; }
+  // The question is built inside an object a records question builds for a record it holds (isBuildingChildrenForStoredRecords).
+  protected get isBuiltForStoredRecord(): boolean { return !!this.parentQuestion?.isBuildingChildrenForStoredRecords(); }
   // A records question while its value is being assigned (QuestionRecordsModel): its objects follow the assignment.
   protected isAssigningRecordsOfChildren(): boolean { return false; }
   /* The question is in an object a records question - at any depth - builds or updates while its value is
@@ -2204,9 +2197,7 @@ export class Question extends SurveyElement<Question>
   public get commentId(): string {
     return this.renderedId + "_comment";
   }
-  /**
-   * A unique value for the `name` HTML attribute of grouped inputs (e.g. radio buttons), so that questions sharing the same `name` (such as copies inside a Dynamic Panel) do not collapse into one input group.
-   */
+  // A unique value for the `name` HTML attribute of grouped inputs (e.g. radio buttons), so that questions sharing the same `name` (such as copies inside a Dynamic Panel) do not collapse into one input group.
   public get questionName(): string {
     return this.name + "_" + this.id;
   }
@@ -2472,13 +2463,14 @@ export class Question extends SurveyElement<Question>
    * | Radio Button Group | `string` \| `number` \| `boolean` |
    * | Ranking | <code>Array&lt;string &#124; number &#124; boolean&gt;</code> |
    * | Rating Scale | `number` \| `string` \| `boolean` |
+   * | Rich Text | `string` |
    * | Slider | `number` \| `Array<number>` |
    * | Signature | `string` |
    * | Single-Line Input | `string` \| `number` \| `Date` |
    * | Single-Select Matrix | `object` |
    * | Yes/No (Boolean) | `boolean` \| `string` \| `number` |
    * @see getValueType
-   * @hidefor QuestionImageModel, QuestionHtmlModel
+   * @hidefor QuestionImageModel, QuestionHtmlModel, QuestionFilterModel
    */
   public get value(): any {
     return this.getValueCore();
@@ -2564,10 +2556,11 @@ export class Question extends SurveyElement<Question>
   /**
    * Specifies whether to display a button that clears the question value.
    *
-   * The button appears in the question title and stays hidden when the [title is hidden](#titleLocation). A question renders the button only when it supports a title action. Dropdown, Multi-Select Dropdown, and Signature Pad use this property for their own clear button. File Upload, HTML, Image, Expression, Dynamic Matrix, and Dynamic Panel do not show it.
+   * The button appears in the question title and stays hidden when the [title is hidden](#titleLocation). A question renders the button only when it supports a title action. Dropdown, Multi-Select Dropdown, and Signature Pad use this property for their own clear button.
    *
    * Default value: `false`
    * @since 3.2.3
+   * @hidefor QuestionFileModel, QuestionHtmlModel, QuestionImageModel, QuestionFilterModel, QuestionExpressionModel, QuestionMatrixDynamicModel, QuestionPanelDynamicModel
    */
   @property() allowClear: boolean;
   public get canShowClearButton(): boolean {
@@ -2786,7 +2779,7 @@ export class Question extends SurveyElement<Question>
    * @see resetValueIf
    */
   @property() setValueExpression: string;
-  public get resizeStyle() {
+  public get resizeStyle(): "none" | "horizontal" | "vertical" | "both" {
     return this.allowResizeComment ? "both" : "none";
   }
   /**
@@ -2871,11 +2864,6 @@ export class Question extends SurveyElement<Question>
   }
   // MERGE(V3): this doc block conflicts every merge - master (V2) adds `@since 2.5.30`, V3 omits
   // it (3.0.0 API in V3). Keep the V3 (no `@since`) doc on merge.
-  /**
-   * Returns the [`correctAnswer`](#correctAnswer) value used in quiz calculations. Descendant
-   * classes can override this method to exclude values that cannot be selected (for example,
-   * non-existent or invisible choices in select-based questions).
-   */
   protected getCorrectAnswerValue(): any {
     return this.correctAnswer;
   }
@@ -2905,6 +2893,10 @@ export class Question extends SurveyElement<Question>
   */
   public isAnswerCorrect(): boolean {
     return this.correctAnswerCount == this.quizQuestionCount;
+  }
+  // survey.clear(): the defaults apply again.
+  public updateValueOnSurveyClear(): void {
+    this.updateValueWithDefaults();
   }
   public updateValueWithDefaults(): void {
     if (this.isLoadingFromJson || (!this.isDesignMode && this.isDefaultValueEmpty())) return;
@@ -3168,6 +3160,21 @@ export class Question extends SurveyElement<Question>
       }
     }
   }
+  // The panels inside the nested elements, at any depth, for survey.getAllPanels(). The walk is the one of
+  // collectNestedQuestionsCore. The containers (a dynamic panel item, a detail panel, a choice panel) are not listed.
+  public addNestedPanels(list: Array<IPanel>, visibleOnly: boolean): void {
+    if (visibleOnly && !this.isVisible) return;
+    this.forEachNestedElement(info => {
+      if (info.location === "same" || info.role === "total") return;
+      let questions = getNestedElementQuestions(info);
+      if (info.element.isPanel) {
+        const panel = <PanelModel>info.element;
+        panel.addPanelsIntoList(list, visibleOnly);
+        if (visibleOnly) questions = panel.visibleQuestions;
+      }
+      questions.forEach(q => q.addNestedPanels(list, visibleOnly));
+    }, { build: "rows", visibleOnly: visibleOnly });
+  }
   public getConditionJson(operator: string = null, path: string = null): any {
     const json = new JsonObject().toJsonObject(this);
     json["type"] = this.getType();
@@ -3387,17 +3394,9 @@ export class Question extends SurveyElement<Question>
   public get isAnsweredBeforeValueChange(): boolean { return !!this.isOldAnswered; }
   private isSettingQuestionValue: boolean;
   protected allowNotifyValueChanged = true;
-  /* The old value goes to survey.questionValueChanged, which hands it to onDynamicPanelValueChanged
-     handlers (ISurveyOldValueReads). It is a copy taken before the write, because an array
-     value is updated in place. A records question skips the copy - one of every record - for its own
-     record writes when nothing reads it (getOldValueOnSetNewValue). */
   protected setNewValue(newValue: any): void {
-    if (this.survey) {
-      newValue = this.survey.questionValueChanging(this, newValue);
-    }
     if (this.isNewValueEqualsToValue(newValue)) return;
     if (!this.checkIsValueCorrect(newValue)) return;
-    const oldValue = this.getOldValueOnSetNewValue();
     this.isOldAnswered = this.isAnswered;
     try {
       this.isSettingQuestionValue = true;
@@ -3413,15 +3412,7 @@ export class Question extends SurveyElement<Question>
     } finally {
       this.isOldAnswered = undefined;
     }
-    if (this.survey) {
-      this.survey.questionValueChanged(this, oldValue);
-    }
   }
-
-  protected getOldValueOnSetNewValue(): any {
-    return this.getUnbindValue(this.value);
-  }
-  public getValueChangingOptions(childQuestion: Question): any { return undefined; }
   private checkIsValueCorrect(val: any): boolean {
     const res = this.isValueEmpty(val, !this.allowSpaceAsAnswer) || this.isDataValueCorrect(val);
     if (!res) {
@@ -3624,7 +3615,7 @@ export class Question extends SurveyElement<Question>
   // The write of the value to the data (the survey, or the record item that holds the question). A records question
   // defers it to the end of its operation (QuestionRecordsModel.runOneDataWrite).
   protected setValueToData(newValue: any): void {
-    if (!this.canKeepEmptyValue() && this.isValueEmpty(newValue)) {
+    if (!this.canKeepEmptyValue(newValue) && this.isValueEmpty(newValue)) {
       this.runDeletingEmptyValues((): void => this.setValueToDataCore(newValue));
     } else {
       this.setValueToDataCore(newValue);
@@ -3634,7 +3625,7 @@ export class Question extends SurveyElement<Question>
     this.data.setValue(this.getValueName(), newValue, this.getDataLocNotification(), this.allowNotifyValueChanged, this.name);
   }
   // keepEmptyValues: false for a question whose empty value is never the respondent's own clear.
-  protected canKeepEmptyValue(): boolean {
+  protected canKeepEmptyValue(val?: any): boolean {
     return true;
   }
   protected canSetValueToSurvey(): boolean {
@@ -3659,16 +3650,8 @@ export class Question extends SurveyElement<Question>
   }
   protected setNewComment(newValue: string): void {
     if (this.questionComment === newValue) return;
-    if (!this.isUpdatingValueFromSurvey && this.survey) {
-      newValue = this.survey.questionValueChanging(this, newValue, true);
-    }
-    if (this.questionComment === newValue) return;
-    const oldValue = this.questionComment;
     this.questionComment = newValue;
     this.setCommentIntoData(newValue);
-    if (!this.isUpdatingValueFromSurvey && this.survey) {
-      this.survey.questionValueChanged(this, oldValue, true);
-    }
   }
   protected setCommentIntoData(newValue: string): void {
     if (this.data != null) {
@@ -3684,6 +3667,14 @@ export class Question extends SurveyElement<Question>
   }
   //IQuestion
   protected isUpdatingValueFromSurvey: boolean;
+  // survey.setValue: the value it is about to store for the question's value name; the question may change it.
+  public onSurveyValueChanging(newValue: any): any {
+    return newValue;
+  }
+  // survey.setValue: the value equals the stored one, yet assigning it changes the question.
+  public isEqualSurveyValueChange(newValue: any): boolean {
+    return false;
+  }
   updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     newValue = this.getUnbindValue(newValue);
     newValue = this.valueFromDataCore(newValue);

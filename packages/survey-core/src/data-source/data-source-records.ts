@@ -1,27 +1,21 @@
 import { Helpers } from "../helpers";
+import { isDataValueEqual } from "../data/data-compare";
 import { IDataSourceReadResult } from "./data-source-interfaces";
 
 /* The record utilities of the data layer, also used by the questions: how two records compare, how an
    answer of a source is read, and when a record is empty. They hold no state and know no list,
    channel or question. */
 
-/* The one comparison of the records: case-sensitive, strings not trimmed. It decides that a record
-   changed (DataSourceRecordList.isValueChanged) and which of its fields did (getChangedFields), so a
-   record never changes with no field listed. */
-export function isRecordValueChanged(newValue: any, oldValue: any): boolean {
-  return !Helpers.checkIfValuesEqual(newValue, oldValue, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
-}
+// The survey's compare (isDataValueEqual) decides which fields of a record changed; a key added or removed
+// changed, as the record compare sees it ({ a: "" } is not {}).
 export function getChangedFields(oldRecord: any, newRecord: any): Array<string> {
   const res: Array<string> = [];
+  const oldRec = oldRecord || {}, newRec = newRecord || {};
   const add = (key: string): void => {
-    if (res.indexOf(key) < 0) res.push(key);
+    if (res.indexOf(key) < 0 && (!isDataValueEqual(newRec[key], oldRec[key]) || (key in newRec) !== (key in oldRec))) res.push(key);
   };
-  for (const key in oldRecord || {}) {
-    if (isRecordValueChanged((newRecord || {})[key], (oldRecord || {})[key])) add(key);
-  }
-  for (const key in newRecord || {}) {
-    if (isRecordValueChanged((newRecord || {})[key], (oldRecord || {})[key])) add(key);
-  }
+  for (const key in oldRec) add(key);
+  for (const key in newRec) add(key);
   return res;
 }
 /* The one place an answer is read: a bare array is { records: array }, and an answer that is neither
@@ -43,12 +37,13 @@ export function createIndexes(count: number): Array<number> {
   }
   return res;
 }
-/* The released rule of a row: a record is empty when it holds no value but undefined or null. One rule
-   for an object and for a stored record without one (a cleared cell removes the row's key). */
+/* The released rule of a row: a record is empty when it holds no value but undefined or null, or the empty records of
+   a records question. One rule for an object and for a stored record without one (a cleared cell removes the row's key). */
 export function isRecordEmpty(record: any): boolean {
   if (Helpers.isValueEmpty(record)) return true;
   for (const key in record) {
-    if (record[key] !== undefined && record[key] !== null) return false;
+    const val = record[key];
+    if (val !== undefined && val !== null && !(Array.isArray(val) && val.every(r => Helpers.isValueObject(r, true) && isRecordEmpty(r)))) return false;
   }
   return true;
 }

@@ -9,7 +9,7 @@ import { ItemValue } from "./itemvalue";
 import { getLocaleString } from "./surveyStrings";
 import { OtherEmptyError } from "./error";
 import { ChoicesRestful } from "./choicesRestful";
-import { ILocalizableOwner, LocalizableString } from "./localizablestring";
+import { ILocalizableOwner, ILocalizableStringChange, LocalizableString } from "./localizablestring";
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { Helpers, HashTable } from "./helpers";
 import { settings } from "./settings";
@@ -22,7 +22,7 @@ import { AnimationGroup, IAnimationGroupConsumer, AnimationBoolean } from "./uti
 import { TextContextProcessor } from "./textPreProcessor";
 import { ValidationContext } from "./question";
 import { PanelModel, PanelModelBase } from "./panel";
-import { Base, ComputedUpdater, IExpressionValidationOptions, IExpressionValidationResult } from "./base";
+import { ArrayChanges, Base, ComputedUpdater, IExpressionValidationOptions, IExpressionValidationResult } from "./base";
 import { ExpressionErrorType } from "./expressions/expressionError";
 import { EventBase } from "./event";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
@@ -75,7 +75,7 @@ export class ChoiceItem extends ItemValue {
   protected getAllChildren(): Base[] {
     return [
       ...super.getAllChildren(),
-      ...(this.hasElements ? this.detailElements : []),
+      ...(this.hasElements ? <Array<Base>><any>this.elements : []),
     ];
   }
   public get choiceOwner(): IChoiceOwner { return this.locOwner as IChoiceOwner; }
@@ -294,6 +294,12 @@ export class ChoiceItem extends ItemValue {
   }
 }
 
+function getItemsElements(items: Array<ChoiceItem>): Array<IElement> {
+  const res: Array<IElement> = [];
+  items.forEach(item => { if (!!item.createdPanel) res.push(...item.createdPanel.elements); });
+  return res;
+}
+
 // The choice panels of a select question: every created one, or the showing ones.
 const allChoicePanels: INestedWalkOptions = { build: "none", visibleOnly: false };
 const showingChoicePanels: INestedWalkOptions = { build: "none", visibleOnly: true };
@@ -330,6 +336,13 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     super(name);
     this.createItemValues("choices");
     this.createNewArray("visibleChoices", () => this.updateRenderedChoices(), () => this.updateRenderedChoices());
+  }
+  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base, locChange?: ILocalizableStringChange): void {
+    // Here and not in onPropertyValueChanged: the choices may change while the question loads
+    if (name === "choices" && !!arrayChanges && !!this.survey && this.supportElementsInChoice()) {
+      this.lifecycleCallbacks.choiceElementsChanged(this, getItemsElements(arrayChanges.deletedItems));
+    }
+    super.propertyValueChanged(name, oldValue, newValue, arrayChanges, target, locChange);
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any): void {
     super.onPropertyValueChanged(name, oldValue, newValue);
@@ -405,6 +418,9 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     const res = new Array<IPanel>();
     this.forEachNestedElement(info => { res.push(<PanelModel>info.element); }, allChoicePanels);
     return res;
+  }
+  public getChoiceElements(): Array<IElement> {
+    return this.supportElementsInChoice() ? getItemsElements(this.choices) : [];
   }
   /* Every choice panel that is created, empty ones included, as getPanels() and disposal see them. A
      panel is created by JSON elements or by reading item.panel, and it stays created after its last
@@ -1077,6 +1093,8 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   protected getQuestionComment(): string {
     if (this.showCommentArea) return super.getQuestionComment();
     if (!!this.otherValueCore) return this.otherValueCore;
+    // Both stores hold the same empty value: either branch below returns it.
+    if (super.getQuestionComment() === this.otherValueCore) return this.otherValueCore;
     if (this.showCommentArea || this.getStoreOthersAsComment())
       return super.getQuestionComment();
     return this.otherValueCore;
@@ -1310,10 +1328,11 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   }
   protected updateSelectedItemValues(): void {
     if (this.waitingGetChoiceDisplayValueResponse || !this.survey || this.isEmpty()) return;
+    if (!this.choicesLazyLoadEnabled && !this.hasChoicesUrl) return;
     const value = this.value;
     const valueArray: Array<any> = Array.isArray(value) ? value : [value];
     const hasItemWithoutValues = valueArray.some(val => !this.getItemByValue(val, this.choices));
-    if (hasItemWithoutValues && (this.choicesLazyLoadEnabled || this.hasChoicesUrl)) {
+    if (hasItemWithoutValues) {
       this.waitingGetChoiceDisplayValueResponse = true;
       this.updateIsReady();
       this.choiceCallbacks.getChoiceDisplayValue({
@@ -1471,14 +1490,14 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
    * ```js
    * {
    *   "value": any, // A unique value to be saved in the survey results.
-   *   "text": string, // A display text. This property supports Markdown. When `text` is undefined, `value` is used.
+   *   "text": string, // A display text. When undefined, `value` is used.
    *   "imageLink": string, // A link to the image or video that represents this choice value. Applies only to Image Picker questions.
    *   "elements": Array<object>, // JSON configurations of questions and panels nested within this choice
    *   "customProperty": any // Any property that you find useful.
    * }
    * ```
    *
-   * To enable Markdown support for the `text` property, implement Markdown-to-HTML conversion in the [`onTextMarkdown`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onTextMarkdown) event handler. For an example, refer to the following demo: [Convert Markdown to HTML with markdown-it](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/).
+   * The `text` property can support rich text formatting. Refer to the following demo for information on how to enable this feature: [Rich Text Content](https://surveyjs.io/form-library/examples/rich-text-in-survey-content/).
    *
    * If you add custom properties, refer to the following help topic to learn how to serialize them into JSON: [Add Custom Properties to Property Grid](https://surveyjs.io/survey-creator/documentation/property-grid#add-custom-properties-to-the-property-grid).
    *
@@ -2153,7 +2172,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   protected onCheckForErrors(errors: Array<SurveyError>, isOnValueChanged: boolean, fireCallback: boolean): void {
     super.onCheckForErrors(errors, isOnValueChanged, fireCallback);
     if (this.hasEmptyComments() && (!isOnValueChanged || this.prevOtherErrorValue)) {
-      const otherEmptyError = new OtherEmptyError(this.otherErrorText, this);
+      const otherEmptyError = new OtherEmptyError(this.otherErrorText, this, this.getLocalizableString("otherErrorText"));
       otherEmptyError.onUpdateErrorTextCallback = err => { err.text = this.otherErrorText; };
       errors.push(otherEmptyError);
     }

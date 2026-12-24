@@ -59,6 +59,8 @@ export var portugueseSurveyStrings = {
   completeText: "Finalizar",
   // "Preview"
   previewText: "Pré-visualização",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Prévia",
   // "Edit"
   editText: "Editar",
   // "Start"
@@ -389,6 +391,8 @@ export var portugueseSurveyStrings = {
   filterPresetTitleExists: "Um preset com esse nome já existe.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Selecione pelo menos um campo pelo qual você deseja filtrar.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Selecione pelo menos um valor para cada campo selecionado.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Insira uma expressão.",
   // [Auto-translated] "The expression is not valid."
@@ -472,7 +476,45 @@ export var portugueseSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "abrir",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "para fechar"
+  keyboardHintCloseText: "para fechar",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "para negrito",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "para itálicos",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "para sublinhar",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatação",
+  // [Auto-translated] "Bold"
+  richTextBold: "Ousado",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Itálico",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Sublinhar",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Lista com marcadores",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Lista numerada",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Formatação clara",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Título do link",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Remover link",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Copiar link",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Editar link",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// ou mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Digite um link que comece com http://, https:// ou mailto:"
 };
 
 setupLocale({ localeCode: "pt", strings: portugueseSurveyStrings, nativeName: "português", englishName: "Portuguese" });

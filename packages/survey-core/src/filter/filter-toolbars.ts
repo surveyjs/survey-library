@@ -403,9 +403,9 @@ export class FilterToolbars {
   private getAllFiltersDialogCss(): string {
     return toCssClasses(this.cssClasses.modal, this.owner.isMobile && this.cssClasses.modalMobile);
   }
+  // Called while a preset dialog is open: its frame is the dialog's own.
   private getSubDialogCss(): string {
-    const css = this.cssClasses;
-    return toCssClasses(css.modal, css.presetDialog, this.owner.isMobile && css.modalMobile);
+    return this.subDialogModel.getPopupCss(this.owner.isMobile);
   }
   // The dialog host does not close a dialog on a rotation or a resize: the open dialogs follow the
   // control's isMobile - their frames and the surveys they show.
@@ -437,7 +437,7 @@ export class FilterToolbars {
       new Action({ id: "sv-filter-preset-cancel", title: getLocaleString("modalCancelButtonText", locale), appearance: { style: "brand", mode: "secondary" },
         action: (): void => { dialog.cancel(); } });
     footer.setItems([left,
-      new Action({ id: "sv-filter-preset-apply", title: getLocaleString("filterSaveAsSave", locale), needSpace: true,
+      new Action({ id: "sv-filter-preset-apply", title: dialogModel.applyText, needSpace: true,
         appearance: { style: "brand", mode: "primary" }, enabled: <any>new ComputedUpdater<boolean>((): boolean => dialogModel.canApply),
         action: (): void => { dialog.apply(); } })
     ]);

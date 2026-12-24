@@ -1,4 +1,4 @@
-import { ILocalizableOwner, LocalizableString } from "./localizablestring";
+import { ILocalizableOwner, ILocalizableStringChange, LocalizableString } from "./localizablestring";
 import { Helpers, HashTable } from "./helpers";
 import {
   CustomPropertiesCollection,
@@ -41,6 +41,18 @@ interface IExpressionRunnerInfo {
   canRun?: (obj: Base) => boolean;
   useStrictDependencies?: boolean;
   onReset?: (obj: Base) => void;
+}
+// The runner of an expression property and the state of its runs
+interface IExpressionRunState {
+  runner: ExpressionRunner;
+  // The property value of the last run, to tell a changed expression from one that has run
+  ranExpression?: string;
+  // Set from the start of a run until its result is applied
+  isRunning?: boolean;
+  // Set while an async run waits for its function results
+  isAsyncInFlight?: boolean;
+  // A run requested while the async run was in flight: it runs instead of applying that run's result
+  rerun?: () => void;
 }
 
 export interface IExpressionValidationOptions {
@@ -1183,12 +1195,14 @@ export class Base implements IObjectValueContext {
     this.setPropertyValueCore(this.propertyHash, name, null);
     delete this.propertyHash[name];
   }
+  // locChange: set when a localizable string changed - the locale that changed and its texts
   public onPropertyValueChangedCallback(
     name: string,
     oldValue: any,
     newValue: any,
     sender: Base,
-    arrayChanges: ArrayChanges
+    arrayChanges: ArrayChanges,
+    locChange?: ILocalizableStringChange
   ) { }
   public itemValuePropertyChanged(
     item: ItemValue,
@@ -1215,23 +1229,27 @@ export class Base implements IObjectValueContext {
     }
   }
   protected onPropertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges): void { }
-  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base): void {
+  protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base, locChange?: ILocalizableStringChange): void {
     if (this.isLoadingFromJson) return;
     this.updateBindings(name, newValue);
     this.onPropertyValueChanged(name, oldValue, newValue, arrayChanges);
-    this.onPropertyChanged.fire(this, {
+    const options: any = {
       name: name,
       oldValue: oldValue,
       newValue: newValue,
       arrayChanges: arrayChanges,
       target: target
-    });
+    };
+    // An owner that re-fires a change of its inner element (a column's template question) passes locChange on
+    if (!!locChange) options.locChange = locChange;
+    this.onPropertyChanged.fire(this, options);
     this.doPropertyValueChangedCallback(
       name,
       oldValue,
       newValue,
       arrayChanges,
-      this
+      this,
+      locChange
     );
     this.checkConditionPropertyChanged(name);
     const handlers = this.propChangeHandlers?.get(name);
@@ -1251,11 +1269,12 @@ export class Base implements IObjectValueContext {
     oldValue: any,
     newValue: any,
     arrayChanges?: ArrayChanges,
-    target?: Base
+    target?: Base,
+    locChange?: ILocalizableStringChange
   ) {
     const fireCallback = (obj: Base): void => {
       if (!!obj && !!obj.onPropertyValueChangedCallback) {
-        obj.onPropertyValueChangedCallback(name, oldValue, newValue, target, arrayChanges);
+        obj.onPropertyValueChangedCallback(name, oldValue, newValue, target, arrayChanges, locChange);
       }
     };
     if (this.isInternal) {
@@ -1453,7 +1472,7 @@ export class Base implements IObjectValueContext {
     res.onAfterAsyncRun = (id: number): void => { this.doAfterAsynRun(id); };
     return res;
   }
-  private runExpressionHash: HashTable<any>;
+  private runExpressionHash: HashTable<IExpressionRunState>;
   protected getExpressionFromSurvey(propName: string): string {
     let expression = this[propName];
     if (!expression) return "";
@@ -1468,7 +1487,12 @@ export class Base implements IObjectValueContext {
       const info = this.getExpressionInfoByProperty(propName, expression);
       info.ranExpression = this[propName];
       const runner = info.runner;
-      if (!info.isRunning && (!canRun || canRun(runner))) {
+      if (info.isRunning) {
+        // A request made while the run is synchronous (its own result changing a value it reads) is ignored
+        if (info.isAsyncInFlight && (!canRun || canRun(runner)) && this.isAsyncRunStale(runner, () => this.canSkipRunningExpression(propName))) {
+          info.rerun = () => { this.runExpressionByProperty(propName, properties, onExecute); };
+        }
+      } else if (!canRun || canRun(runner)) {
         const doRun = () => runner.runContext(this.getValueGetterContext(), this.getPropertiesCopy(properties, propName));
         if (!runner.canRun()) {
           doRun();
@@ -1476,6 +1500,16 @@ export class Base implements IObjectValueContext {
         }
         info.isRunning = true;
         runner.onRunComplete = (value: any) => {
+          const rerun = info.rerun;
+          info.rerun = undefined;
+          info.isAsyncInFlight = false;
+          if (rerun) {
+            // The result is computed from the old values: the cache of an async function keeps it,
+            // the property does not get it
+            info.isRunning = false;
+            rerun();
+            return;
+          }
           try {
             onExecute(value);
           } finally {
@@ -1489,6 +1523,8 @@ export class Base implements IObjectValueContext {
           info.isRunning = false;
           throw e;
         }
+        // A run that has not ended by now waits for its async functions
+        info.isAsyncInFlight = info.isRunning;
       }
     }
     return true;
@@ -1512,7 +1548,14 @@ export class Base implements IObjectValueContext {
     if (!expression) return null;
     return this.getExpressionInfoByProperty(propName, expression).runner;
   }
-  private getExpressionInfoByProperty(propName: string, expression: string): any {
+  // A run requested while an async run of the same expression is in flight replaces that run's result:
+  // the function reads the values at the start. It is not needed when the expression reads no value,
+  // or when none of the values it reads changed (canSkip)
+  protected isAsyncRunStale(runner: ExpressionRunner, canSkip: () => boolean): boolean {
+    const variables = runner.getVariables();
+    return Array.isArray(variables) && variables.length > 0 && !canSkip();
+  }
+  private getExpressionInfoByProperty(propName: string, expression: string): IExpressionRunState {
     if (!this.runExpressionHash) {
       this.runExpressionHash = {};
     }
@@ -1627,6 +1670,15 @@ export class Base implements IObjectValueContext {
     if (!str || !str.format) return "";
     return str.format(...args);
   }
+  // Do not remove: public API for custom classes, although nothing in our own packages calls it.
+  // A custom question calls it in the constructor to define a localizable property, see
+  // docs/customize-question-types-add-custom-properties-to-a-form.md ("Define a Custom Localizable Property")
+  // and the "Implement a Descriptive Text Element" demo. It was removed as unused in #12294 (v3.2.6), and that code
+  // failed with "this.createLocString is not a function". Our own classes create strings on demand: getOrCreateLocStr.
+  protected createLocString(params: { name: string, owner?: ILocalizableOwner, supportsMarkdown?: boolean, translationKey?: string, hasTranslation?: boolean }): LocalizableString {
+    const defaultStr = params.translationKey || params.hasTranslation;
+    return this.createLocalizableString(params.name, params.owner, params.supportsMarkdown, defaultStr);
+  }
   protected createLocalizableString(
     name: string,
     owner?: ILocalizableOwner,
@@ -1648,8 +1700,8 @@ export class Base implements IObjectValueContext {
   protected createLocalizableStringCore(owner: ILocalizableOwner, name: string, supportsMarkdown: boolean, locName?: string): LocalizableString {
     const locStr = new LocalizableString(owner, supportsMarkdown, name, locName);
     if (!!name) {
-      locStr.onStrChanged = (oldValue: string, newValue: string) => {
-        this.propertyValueChanged(name, oldValue, newValue);
+      locStr.onStrChanged = (oldValue: string, newValue: string, locChange?: ILocalizableStringChange) => {
+        this.propertyValueChanged(name, oldValue, newValue, undefined, undefined, locChange);
       };
       // The text, or a value it shows, has changed: a component that read the string (getLocStringText) renders it
       // again. The string keeps its value outside the property hash, so setPropertyValueCore does not notify the UI.
@@ -1670,6 +1722,14 @@ export class Base implements IObjectValueContext {
   public getLocalizableString(name: string): LocalizableString {
     const ls = this.localizableStrings;
     return !!ls ? ls[name] : null;
+  }
+  // The string of a property this object takes from its original object (getOriginalByProperty):
+  // a matrix column's title is its template question's string
+  protected getOriginalLocalizableString(name: string): LocalizableString {
+    const obj = this.getOriginalObj();
+    if (!obj || obj === this) return null;
+    const orgObj = this.getOriginalByProperty(name);
+    return !!orgObj && orgObj !== this ? orgObj.getLocalizableString(name) : null;
   }
   protected getOrCreateLocStr(name: string, supportsMarkdown: boolean = false, defaultStr: boolean | string = false, onCreate?: (newLocStr: LocalizableString) => void): LocalizableString {
     let locStr = this.getLocalizableString(name);

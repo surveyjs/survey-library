@@ -154,9 +154,9 @@
   --sjs2-border-effect-component-action-brand-secondary-hovered: 0 0 0 0 transparent;
 
   /* disabled:opacity-50 applies to the whole button, so every part is halved */
-  --sjs2-color-component-action-brand-secondary-disabled-label: rgba(from var(--secondary-foreground) r g b / 0.5);
-  --sjs2-color-component-action-brand-secondary-disabled-icon: rgba(from var(--secondary-foreground) r g b / 0.5);
-  --sjs2-color-component-action-brand-secondary-disabled-bg: rgba(from var(--secondary) r g b / 0.5);
+  --sjs2-color-component-action-brand-secondary-disabled-label: rgb(from var(--secondary-foreground) r g b / 0.5);
+  --sjs2-color-component-action-brand-secondary-disabled-icon: rgb(from var(--secondary-foreground) r g b / 0.5);
+  --sjs2-color-component-action-brand-secondary-disabled-bg: rgb(from var(--secondary) r g b / 0.5);
   --sjs2-border-effect-component-action-brand-secondary-disabled: 0 0 0 0 transparent;
 
   /* secondary buttons */
@@ -172,9 +172,9 @@
   --sjs2-color-component-action-neutral-secondary-hovered-icon: var(--secondary-foreground);
   --sjs2-color-component-action-neutral-secondary-hovered-label: var(--secondary-foreground);
 
-  --sjs2-color-component-action-neutral-secondary-disabled-bg: rgba(from var(--secondary) r g b / 0.5);
-  --sjs2-color-component-action-neutral-secondary-disabled-icon: rgba(from var(--secondary-foreground) r g b / 0.5);
-  --sjs2-color-component-action-neutral-secondary-disabled-label: rgba(from var(--secondary-foreground) r g b / 0.5);
+  --sjs2-color-component-action-neutral-secondary-disabled-bg: rgb(from var(--secondary) r g b / 0.5);
+  --sjs2-color-component-action-neutral-secondary-disabled-icon: rgb(from var(--secondary-foreground) r g b / 0.5);
+  --sjs2-color-component-action-neutral-secondary-disabled-label: rgb(from var(--secondary-foreground) r g b / 0.5);
 
   /* formboxes (input / textarea / dropdown) */
   --sjs2-color-component-formbox-default-bg: var(--background);
@@ -289,7 +289,7 @@
   /* common and other */
   --sjs2-color-bg-basic-primary: var(--background);
   --sjs2-color-bg-basic-primary-dim: var(--muted);
-  --sjs2-color-bg-basic-primary-disabled: rgba(from var(--background) r g b / 0.5);
+  --sjs2-color-bg-basic-primary-disabled: rgb(from var(--background) r g b / 0.5);
   --sjs2-color-bg-basic-secondary: var(--background);
   --sjs2-color-bg-basic-secondary-dim: var(--accent);
   --sjs2-color-bg-basic-tertiary: var(--muted);
@@ -300,11 +300,11 @@
 
   --sjs2-color-project-brand-600: var(--primary);
   --sjs2-color-bg-brand-primary-disabled: var(--muted);
-  --sjs2-color-fg-basic-primary-disabled: rgba(from var(--foreground) r g b / 0.5);
+  --sjs2-color-fg-basic-primary-disabled: rgb(from var(--foreground) r g b / 0.5);
   --sjs2-color-fg-brand-on-primary: var(--primary-foreground);
 
   --sjs2-color-bg-brand-secondary: var(--secondary);
-  --sjs2-color-bg-brand-secondary-dim: rgba(from var(--secondary) r g b / var(--sjs2-opacity-x015));
+  --sjs2-color-bg-brand-secondary-dim: rgb(from var(--secondary) r g b / var(--sjs2-opacity-x015));
   --sjs2-color-bg-brand-secondary-disabled: var(--muted);
   --sjs2-color-fg-brand-on-secondary: var(--secondary-foreground);
 
@@ -313,8 +313,8 @@
   --sjs2-color-bg-alert-primary-dim: color-mix(in oklch, var(--destructive) 90%, black);
   --sjs2-color-bg-alert-primary-disabled: var(--muted);
   --sjs2-color-border-alert-primary: var(--destructive);
-  --sjs2-color-bg-alert-secondary: rgba(from var(--destructive) r g b / var(--sjs2-opacity-x010));
-  --sjs2-color-bg-alert-secondary-dim: rgba(from var(--destructive) r g b / var(--sjs2-opacity-x015));
+  --sjs2-color-bg-alert-secondary: rgb(from var(--destructive) r g b / var(--sjs2-opacity-x010));
+  --sjs2-color-bg-alert-secondary-dim: rgb(from var(--destructive) r g b / var(--sjs2-opacity-x015));
 
   --sjs2-color-border-basic-primary: var(--foreground);
   --sjs2-color-border-basic-secondary: var(--border);
@@ -542,6 +542,16 @@
   --sjs2-layout-component-page-content-area-gap-vertical: var(--sjs2-spacing-large-vertical);
 }
 
+/* The survey is panelless and transparent, so it shows the host's surface (a <Card> is --card).
+   survey-core still fills the basic header and the TOC with --sjs2-color-bg-basic-primary, which is
+   --background here: a darker band than --card in dark mode. Clear the fill on these two elements
+   only: the token also fills controls (step markers, slider thumbs, disabled inputs). The TOC
+   hamburger (--mobile) keeps its own fill. */
+.sjs-theme-overrides .sd-container-modern__title,
+.sjs-theme-overrides .sv_progress-toc:not(.sv_progress-toc--mobile) {
+  background-color: transparent;
+}
+
 .sd-page__title {
   letter-spacing: var(--tracking-tight);
 }
@@ -640,6 +650,16 @@
     var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow),
     var(--tw-shadow);
   background-color: var(--popover);
+}
+
+/* The same lists on a phone or a tablet (dropdowns, the TOC menu) open as a sheet whose container,
+   body and footer read these three tokens, all --background here; give them --popover like the
+   desktop popup above. Tokens defined on the theme root keep their values. */
+.sv-popup--menu-phone,
+.sv-popup--menu-tablet {
+  --sjs2-color-utility-sheet: var(--popover);
+  --sjs2-color-bg-basic-primary: var(--popover);
+  --sjs2-color-bg-basic-secondary: var(--popover);
 }
 
 /* tagbox */

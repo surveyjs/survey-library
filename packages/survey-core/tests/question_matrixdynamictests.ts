@@ -77,6 +77,9 @@ describe("Survey_QuestionMatrixDynamic", () => {
     expect(visibleRows[1].cells[0].value, "value was set").toBe(2);
 
     question.value = null;
+    // The count set in code before the question joins a survey is its authored count: an absent value restores it.
+    expect(question.rowCount, "the count set in code").toBe(3);
+    visibleRows = question.visibleRows;
     visibleRows[1].cells[1].value = 4;
     expect(question.value, "set the cell value correctly").toEqual([{}, { column2: 4 }, {}]);
     visibleRows[1].cells[1].value = null;
@@ -977,10 +980,11 @@ describe("Survey_QuestionMatrixDynamic", () => {
     expect(col2.isRenderedRequired, "col2").toBe(false);
     expect(col3.isRenderedRequired, "col3").toBe(false);
     const rows = question.visibleRows;
-    survey.data = { a: 5 };
+    // setValue and not survey.data: survey.data without "matrix" would empty it.
+    survey.setValue("a", 5);
     expect(col2.isRenderedRequired, "col2, condition is true, #2").toBe(true);
     expect(col3.isRenderedRequired, "col3, #2").toBe(false);
-    survey.data = { a: 3 };
+    survey.setValue("a", 3);
     expect(col2.isRenderedRequired, "col2, condition is false, #3").toBe(false);
     expect(col3.isRenderedRequired, "col3, #3").toBe(false);
     rows[0].cells[0].value = 2;
@@ -2935,6 +2939,7 @@ describe("Survey_QuestionMatrixDynamic", () => {
         {
           type: "matrixdropdown",
           name: "q2",
+          cellType: "text",
           columns: [{ name: "col1" }, { name: "col2" }],
           rows: [{ value: "row1", visibleIf: "{q1} = 1" }, "row2"],
         },
@@ -7080,7 +7085,7 @@ describe("Survey_QuestionMatrixDynamic", () => {
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
     q.value = "1";
     expect(matrix.visibleTotalRow.cells[0].value, "summary for first column is empty").toBeFalsy();
-    expect(survey.data, "matrix is empty: its empty record, Bug#12147").toEqual({ col1: "1", matrix: [{}], "matrix-total": { col2: 0 } });
+    expect(survey.data, "matrix is empty: its empty record, Bug#12147, and no totals, Bug#12583").toEqual({ col1: "1", matrix: [{}] });
   });
   test("Get choices from matrix for default column type", () => {
     const survey = new SurveyModel({
@@ -10832,8 +10837,8 @@ describe("Survey_QuestionMatrixDynamic: DataSourceRecordList integration", () =>
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
     matrix.visibleRows[1].showDetailPanel();
     const panel = <QuestionPanelDynamicModel>matrix.visibleRows[1].detailPanel.getQuestionByName("panel");
-    // A dynamic panel in a detail panel starts empty: its panelCount is not restored from the template.
-    panel.addPanel();
+    // A dynamic panel built for a record without its value starts with its panelCount, as in a dynamic panel's panel.
+    expect(panel.panelCount, "the authored count").toBe(1);
     panel.panels[0].getQuestionByName("q1").value = "a";
     expect(survey.data, "the panel value is stored in the matrix record").toEqual({ matrix: [{}, { panel: [{ q1: "a" }] }] });
     checkLockstep(matrix, "#1");
@@ -11525,7 +11530,7 @@ describe("Survey_QuestionMatrixDynamic: paging and sorting", () => {
     matrix.addRowUI();
     expect(matrix.pageCount, "#1").toBe(3);
     expect(matrix.pageIndex, "#2").toBe(2);
-    expect(matrix.value.length, "#3: the new row is not in the value yet").toBe(4);
+    expect(matrix.value.length, "#3: the new row is stored at add, as a new panel is").toBe(5);
     matrix.removeRowUI(matrix.visibleRows[0]);
     expect(matrix.rowCount, "#4").toBe(4);
     expect(matrix.pageCount, "#5").toBe(2);
@@ -12298,12 +12303,12 @@ describe("Dynamic matrix without paging keeps its released behaviour", () => {
     });
   });
   [true, false].forEach(isBuilt => {
-    test("removeRow with minRowCount: removing the only filled row clears the value, rows " + (isBuilt ? "built" : "not built"), () => {
+    test("removeRow with minRowCount: a value shorter than the minimum counts the minimum, and its removal is refused, rows " + (isBuilt ? "built" : "not built"), () => {
       const { survey, matrix } = createMatrix({ rowCount: 3, minRowCount: 2 });
       matrix.value = [{ a: 1 }];
       if (isBuilt) matrix.visibleRows;
       matrix.removeRow(0);
-      expect(survey.data, "#1").toEqual({});
+      expect(survey.data, "#1").toEqual({ m: [{ a: 1 }, {}] });
       expect(matrix.rowCount, "#2").toBe(2);
     });
   });
@@ -12318,7 +12323,8 @@ describe("Dynamic matrix without paging keeps its released behaviour", () => {
     const { survey, matrix } = createMatrix({ rowCount: 3, minRowCount: 2 });
     matrix.value = [{ a: 1 }];
     matrix.visibleRows[0].getQuestionByColumnName("a").value = "";
-    expect(survey.data, "#1").toEqual({ m: [{}, {}, {}] });
+    // The value of one record counts the minimum, 2 rows.
+    expect(survey.data, "#1").toEqual({ m: [{}, {}] });
   });
   test("lowering rowCount keeps the records it does not cut off as they are, empty ones included", () => {
     const { survey, matrix } = createMatrix({ rowCount: 3 });
@@ -12347,14 +12353,17 @@ describe("Dynamic matrix without paging keeps its released behaviour", () => {
     matrix.maxRowCount = 5000;
     expect(matrix.maxRowCount, "#4: assigned").toBe(1000);
   });
-  test("the rows a new value replaces are disposed, after the next rerender while a UI renders the matrix", () => {
-    const { matrix } = createMatrix({ rowCount: 2 });
-    const first = matrix.visibleRows[0].cells[0].question;
-    matrix.value = [{ a: 1 }, { a: 2 }, { a: 3 }, { a: 4 }];
+  test("the rows a shorter value removes are disposed, after the next rerender while a UI renders the matrix", () => {
+    const { matrix } = createMatrix({ rowCount: 4 });
+    const kept = matrix.visibleRows[0].cells[0].question;
+    const first = matrix.visibleRows[3].cells[0].question;
+    matrix.value = [{ a: 1 }, { a: 2 }];
     expect(first.isDisposed, "#1: without a UI at once").toBe(true);
+    expect(matrix.visibleRows[0].cells[0].question, "#1: the row at a shared index is kept").toBe(kept);
+    matrix.value = [{ a: 1 }, { a: 2 }, { a: 3 }];
     matrix.enableOnElementRerenderedEvent();
-    const second = matrix.visibleRows[0].cells[0].question;
-    matrix.value = [{ a: 5 }, { a: 6 }, { a: 7 }, { a: 8 }, { a: 9 }, { a: 10 }];
+    const second = matrix.visibleRows[2].cells[0].question;
+    matrix.value = [{ a: 5 }];
     expect(second.isDisposed, "#2: not before the UI rerendered").toBe(false);
     matrix.afterRerender();
     expect(second.isDisposed, "#3: after it").toBe(true);
@@ -12393,12 +12402,12 @@ describe("removeRowByIndex on a matrix whose value is shorter than rowCount", ()
     expect(matrix.value, "#1").toEqual([{ c1: 2 }, { c1: 3 }, {}]);
     expect(matrix.rowCount, "#2").toBe(3);
   });
-  test("removing the only stored record leaves the padded rows", () => {
+  test("removing the only record of a value shorter than rowCount leaves no row: the value gave the count", () => {
     const { matrix } = createMatrix({ rowCount: 3 });
     matrix.value = [{ c1: 1 }];
     matrix.removeRowByIndex(0);
-    expect(matrix.value, "#1").toEqual([{}, {}]);
-    expect(matrix.rowCount, "#2").toBe(2);
+    expect(matrix.value, "#1").toEqual([]);
+    expect(matrix.rowCount, "#2").toBe(0);
   });
   test("each removal raises one value-change pair", () => {
     const { survey, matrix } = createMatrix({ rowCount: 3 });
@@ -12407,7 +12416,7 @@ describe("removeRowByIndex on a matrix whose value is shorter than rowCount", ()
     survey.onValueChanging.add((_, options) => { log.push("changing:" + JSON.stringify(options.value)); });
     survey.onValueChanged.add((_, options) => { log.push("changed:" + JSON.stringify(options.value)); });
     matrix.removeRowByIndex(0);
-    expect(log, "#1").toEqual(["changing:[{},{}]", "changed:[{},{}]"]);
+    expect(log, "#1").toEqual(["changing:[]", "changed:[]"]);
     log.length = 0;
     matrix.value = [{ c1: 1 }, { c1: 2 }, { c1: 3 }];
     log.length = 0;
@@ -12470,7 +12479,9 @@ describe("the padded rows of a dynamic matrix show their defaults after a clear"
     matrix.clearValue();
     expect(cells(matrix), "#1").toEqual([["d", undefined], ["d", undefined]]);
     expect(matrix.getRowValue(0), "#2").toEqual({ c1: "d" });
-    expect(matrix.isEmpty(), "#3").toBe(true);
+    // The clear stores the rows it creates, as the first build does.
+    expect(matrix.value, "#3").toEqual([{ c1: "d" }, { c1: "d" }]);
+    expect(matrix.isEmpty(), "#4").toBe(false);
   });
   test("an edit of a row after clearValue keeps the default row value of every row", () => {
     const matrix = createMatrix();
@@ -12479,11 +12490,14 @@ describe("the padded rows of a dynamic matrix show their defaults after a clear"
     matrix.visibleRows[0].getQuestionByColumnName("c2").value = "n";
     expect(matrix.value, "#1").toEqual([{ c1: "d", c2: "n" }, { c1: "d" }]);
   });
-  test("an empty array shows the default row value in every row", () => {
+  test("an empty array gives no row, the minimum's rows show the default row value", () => {
     const matrix = createMatrix();
     matrix.visibleRows;
     matrix.value = [];
-    expect(cells(matrix), "#1").toEqual([["d", undefined], ["d", undefined]]);
+    expect(cells(matrix), "#1").toEqual([]);
+    matrix.minRowCount = 2;
+    matrix.value = [];
+    expect(cells(matrix), "#2").toEqual([["d", undefined], ["d", undefined]]);
   });
   test("clearValue shows the column default value", () => {
     const matrix = createMatrix({ defaultRowValue: undefined });
@@ -12565,7 +12579,7 @@ describe("minRowCount and rowCount when the rows are built", () => {
       expect(log, label + " events").toEqual(events);
     };
     check({ minRowCount: 2, rowCount: 3 }, undefined, { m: [{}, {}, {}] }, 3, [], "min 2, rowCount 3");
-    check({ minRowCount: 3, rowCount: 1 }, undefined, { m: [{}] }, 1, [], "min 3, rowCount 1: one record for the one row");
+    check({ minRowCount: 3, rowCount: 1 }, undefined, { m: [{}, {}, {}] }, 3, [], "min 3, rowCount 1: the minimum's records");
     check({ minRowCount: 1, rowCount: 3 }, [{ a: 1 }], { m: [{ a: 1 }] }, 1, [], "a value shorter than rowCount");
     check({ minRowCount: 2, rowCount: 2 }, undefined, { m: [{}, {}] }, 2, [], "min equal to rowCount");
     check({ minRowCount: 0, rowCount: 2 }, undefined, { m: [{}, {}] }, 2, [], "no minimum");
@@ -12940,10 +12954,11 @@ describe("Dynamic Matrix: the plain data of an other answer is the stored answer
   test("an expression built the rows before the data", () => {
     const { survey, matrix } = create(true);
     const plainData = matrix.getPlainData();
-    expect(plainData.value, "#1: the stored answer").toEqual([{ c: ["x", "zz"] }]);
-    expect(plainData.displayValue, "#2").toEqual([{ c: "x, zz" }]);
-    expect(matrix.getDisplayValue(false), "#3").toEqual([{ c: "x, zz" }]);
-    expect(matrix.getDisplayValue(true), "#4").toEqual([{ c: "x, zz" }]);
+    // The built row stores the comment its other value derives, as the survey does for a question.
+    expect(plainData.value, "#1: the stored answer").toEqual([{ c: ["x", "zz"], "c-Comment": "zz" }]);
+    expect(plainData.displayValue, "#2").toEqual([{ c: "x, zz", "c-Comment": "zz" }]);
+    expect(matrix.getDisplayValue(false), "#3").toEqual([{ c: "x, zz", "c-Comment": "zz" }]);
+    expect(matrix.getDisplayValue(true), "#4").toEqual([{ c: "x, zz", "c-Comment": "zz" }]);
     expect(matrix.value, "#5: the question keeps the stored answer").toEqual(survey.data.m);
   });
   test("without the expression the plain value is the same", () => {

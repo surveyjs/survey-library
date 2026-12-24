@@ -14,6 +14,7 @@ import { ItemValue } from "./itemvalue";
 import { updateListCssValues } from "./utils/dom-utils";
 import { Helpers } from "./helpers";
 import { questionDropdownMixin } from "./question_dropdown_mixin";
+import { PropertyNameArray } from "./propertyNameArray";
 
 /**
  * A class that describes the Multi-Select Dropdown (Tag Box) question type.
@@ -227,7 +228,8 @@ export class QuestionTagboxModel extends questionDropdownMixin(QuestionCheckboxM
       this.customChoices.splice(0, this.customChoices.length);
       const newArr = [];
       const runtimeSettings = this.getSurveyRuntimeSettings();
-      value.forEach(v => {
+      // With valuePropertyName the items are objects: the choices are compared with the values they hold.
+      new PropertyNameArray(value, this.getValuePropertyName()).getValues().forEach(v => {
         const item = items.filter(ch => Helpers.checkIfValuesEqual(ch.id, v, { ignoreOrder: false, caseSensitive: false, settings: runtimeSettings }))[0];
         if (!item) {
           newArr.push(new ItemValue(v));

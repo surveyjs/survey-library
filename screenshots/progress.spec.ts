@@ -241,6 +241,23 @@ frameworks.forEach(framework => {
       await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-bottom-buttons-mobile.png");
     });
 
+    test("Check survey with progress top buttons on a 320px mobile screen", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, {
+        showProgressBar: true,
+        pages: [
+          { name: "page1", title: "Your situation", elements: [{ type: "text", name: "q1" }] },
+          { name: "page2", title: "Ratings", elements: [{ type: "text", name: "q2" }] },
+          { name: "page3", title: "Details", elements: [{ type: "text", name: "q3" }] },
+          { name: "page4", title: "Final", elements: [{ type: "text", name: "q4" }] }
+        ]
+      });
+      await applyHeaderAccentBackgroundColor(page);
+
+      await resizeToMobile(page, 320, 900);
+      await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-buttons-mobile-320.png");
+    });
+
     test("Check survey with progress top and TOC", async ({ page }) => {
       await page.setViewportSize({ width: 1920, height: 1080 });
       const newJSON = { ...json };
@@ -915,6 +932,26 @@ frameworks.forEach(framework => {
       await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-numbered-without-titles.png");
     });
 
+    test("Check survey with progress top buttons - preview step", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, {
+        ...json,
+        showPreviewBeforeComplete: true,
+        showPreviewInNavigation: true,
+        progressBarShowPageNumbers: true,
+        progressBarShowNavigationText: true
+      });
+      await applyHeaderAccentBackgroundColor(page);
+      await page.evaluate(() => {
+        (<any>window).survey.currentPageNo = 1;
+      });
+      await compareScreenshot(page, ".sd-progress-buttons", "survey-progress-bar-top-preview-step.png");
+
+      await page.getByRole("tab", { name: "Preview" }).click();
+      await expect(page.locator(".sd-progress-buttons__list-element--current")).toContainText("Preview");
+      await compareScreenshot(page, ".sd-progress-buttons", "survey-progress-bar-top-preview-step-current.png");
+    });
+
     test("Check survey with progress top buttons - unnumbered with titles and descriptions", async ({ page }) => {
       await page.setViewportSize({ width: 1920, height: 1080 });
       await initSurvey(page, framework, json);
@@ -997,6 +1034,25 @@ frameworks.forEach(framework => {
       });
 
       await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-inline-navigation-text-with-descriptions.png");
+    });
+
+    test("Check survey with progress buttons - inline navigation text centers titles of steps without descriptions", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      // steps with a description stack the title over it; steps without one center the title against the marker
+      const mixedJson = {
+        ...inlineTitlesJson,
+        pages: inlineTitlesJson.pages.map((p, index) => index % 2 === 1 ? { ...p, navigationDescription: "Step details" } : p)
+      };
+      await initSurvey(page, framework, mixedJson);
+      await applyHeaderAccentBackgroundColor(page);
+      await page.evaluate(() => {
+        (<any>window).survey.progressBarType = "pages";
+        (<any>window).survey.progressBarShowNavigationText = true;
+        (<any>window).survey.progressBarNavigationTextLocation = "inline";
+        (<any>window).survey.currentPageNo = 2;
+      });
+
+      await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-inline-navigation-text-mixed-descriptions.png");
     });
 
     test("Check survey with progress buttons - inline navigation text on a narrow screen shows a horizontal scroll", async ({ page }) => {

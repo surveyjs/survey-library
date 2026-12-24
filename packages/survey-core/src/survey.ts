@@ -1,4 +1,4 @@
-import { getNameOfSuffixedKey, HashTable, Helpers, ISurveyDateProvider } from "./helpers";
+import { HashTable, Helpers, ISurveyDateProvider } from "./helpers";
 import { JsonObject, JsonError, Serializer } from "./jsonobject";
 import { property } from "./decorators";
 import { Base, ComputedUpdater } from "./base";
@@ -102,6 +102,7 @@ import { QuestionMultipleTextModel } from "./question_multipletext";
 import { ITheme, ImageFit, ImageAttachment, patchLegacyCSSVariables } from "./themes";
 import { createBaseThemeStyle, createBoxShadowResetVariables, areBaseThemeVariablesInDocument, ensureBaseThemeStyles } from "./utils/base-theme-init";
 import { registerRecordsSortDialogSurvey } from "./records/records-sort-dialog";
+import { htmlForProperty } from "./rich-text/survey-strings";
 import { IConfirmDialogOptions, PopupModel } from "./popup";
 import { Cover } from "./header";
 import { surveyTimerFunctions } from "./surveytimer";
@@ -119,6 +120,10 @@ import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defa
 import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
+import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
+import { getUnknownDataKeys } from "./data/data-keys";
+import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { ElementIndex } from "./element-index";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
@@ -183,7 +188,7 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
       if (!!page) {
         return new PropertyGetterContext(page).getValue({ path: path.slice(1), isRoot: false, index: -1 });
       }
-      const panel = this.getPanelByName(path[0].name);
+      const panel = this.survey.getPanelByName(path[0].name, true);
       if (!!panel) {
         return new PropertyGetterContext(panel).getValue({ path: path.slice(1), isRoot: false, index: -1 });
       }
@@ -212,28 +217,8 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
     }
     return undefined;
   }
-  private getPanelByName(name: string): IPanel | undefined {
-    if (!name) return undefined;
-    const nameLower = name.toLowerCase();
-    const panels = this.survey.getAllPanels();
-    for (let i = 0; i < panels.length; i++) {
-      if (panels[i].name && panels[i].name.toLowerCase() === nameLower) {
-        return panels[i];
-      }
-    }
-    return undefined;
-  }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    const unWrappedNameSuffix = settings.expressionVariables.unwrapPostfix;
-    if (name.endsWith(unWrappedNameSuffix)) {
-      name = name.substring(0, name.length - unWrappedNameSuffix.length);
-    }
-    const question = this.survey.getQuestionByValueName(name, true);
-    if (question) {
-      res.isFound = true;
-      res.obj = question;
-      res.context = question.getValueGetterContext();
-    }
+    setDataQuestion(res, this.survey.getQuestionByValueName(getDataQuestionName(name), true));
   }
   protected isSearchNameRevert(): boolean { return true; }
 }
@@ -733,7 +718,9 @@ export class SurveyModel extends SurveyElementCore
    *
    * For information on event handler parameters, refer to descriptions within the interface.
    *
-   * [View Demo](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/ (linkStyle))
+   * [Demo: Convert Markdown to HTML with markdown-it](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/ (linkStyle))
+   *
+   * [Demo: Convert Markdown to HTML with Marked](https://surveyjs.io/form-library/examples/enable-markdown-in-surveys/ (linkStyle))
    */
   public onTextMarkdown: EventBase<SurveyModel, TextMarkdownEvent> = this.addEvent<SurveyModel, TextMarkdownEvent>(() => this.locStrsChanged());
 
@@ -1060,7 +1047,7 @@ export class SurveyModel extends SurveyElementCore
    */
   public onMatrixColumnAdded: EventBase<SurveyModel, MatrixColumnAddedEvent> = this.addEvent<SurveyModel, MatrixColumnAddedEvent>();
   /**
-   * An event that is raised on adding a new item in Multiple Text question.
+   * An event that is raised after a new item is added to a [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/) question.
    */
   public onMultipleTextItemAdded: EventBase<SurveyModel, MultipleTextItemAddedEvent> = this.addEvent<SurveyModel, MultipleTextItemAddedEvent>();
   /**
@@ -1286,7 +1273,13 @@ export class SurveyModel extends SurveyElementCore
         this.doOnPageAdded(value);
       },
       (value: PageModel) => {
-        // The page leaves the pages now, even when doOnPageRemoved runs later
+        // The page leaves the pages now, even when doOnPageRemoved runs later. Its elements are found until then,
+        // unless a new JSON replaces the page: they must not be found instead of the new ones.
+        if (this.isLoadingFromJson) {
+          this.elementIndex.remove(value);
+        } else {
+          this.elementIndex.delete(value);
+        }
         this.questionTriggersChanged();
         if (!value.isReadyForClean) {
           value.isReadyForCleanChangedCallback = () => {
@@ -1402,7 +1395,7 @@ export class SurveyModel extends SurveyElementCore
     if (bgProps.indexOf(name) > -1) {
       this.resetPropertyValue("backgroundImageStyle");
     }
-    if (name === "showPrevButton" || name === "showCompleteButton") {
+    if (name === "showPrevButton" || name === "showCompleteButton" || name === "showPreviewInNavigation") {
       this.updateButtonsVisibility();
     }
   }
@@ -2060,7 +2053,7 @@ export class SurveyModel extends SurveyElementCore
    */
   @property() storeOthersAsComment: boolean;
   /**
-   * Specifies the maximum text length in textual questions ([Single-Line Input](https://surveyjs.io/form-library/examples/text-entry-question/), [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/), [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/)), measured in characters.
+   * Specifies the maximum text length in textual questions ([Single-Line Input](https://surveyjs.io/form-library/examples/text-entry-question/), [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/), [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/), [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/)), measured in characters.
    *
    * Default value: 0 (unlimited)
    *
@@ -2096,7 +2089,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * - The survey does not auto-advance if the last answered question is a Signature, File Upload, Dynamic Matrix, or Dynamic Panel.
    * - A Single-Select Matrix can trigger auto-advance only when all its rows are answered.
-   * - For Checkboxes, Multi-Select Dropdown (Tag Box), Image Picker with `multiSelect: true`, Ranking, Yes/No (Boolean) rendered as a checkbox, and Long Text, respondents must press Enter after answering to trigger auto-advance.
+   * - For Checkboxes, Multi-Select Dropdown (Tag Box), Image Picker with `multiSelect: true`, Ranking, Yes/No (Boolean) rendered as a checkbox, Long Text, and Rich Text, respondents must press Enter after answering to trigger auto-advance.
    * - For Radio Button Group and single-select Image Picker, a mouse or touch selection triggers auto-advance. After a keyboard selection, respondents must press Enter to trigger auto-advance.
    *
    * If you set `autoAdvanceEnabled` to `true`, the survey also completes automatically after the last page. To require respondents to complete it manually, set the [`autoAdvanceAllowComplete`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceAllowComplete) property to `false`.
@@ -2208,6 +2201,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * - [Single-Line Input](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model)
    * - [Long Text](https://surveyjs.io/form-library/documentation/api-reference/comment-field-model)
+   * - [Rich Text](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel)
    * - [Dropdown](https://surveyjs.io/form-library/documentation/api-reference/dropdown-menu-model)
    * @see validationEnabled
    * @see validationAllowSwitchPages
@@ -2217,7 +2211,7 @@ export class SurveyModel extends SurveyElementCore
   @property() validateVisitedEmptyFields: boolean;
   getValidateVisitedEmptyFields(): boolean { return this.validateVisitedEmptyFields && this.isValidateOnValueChange; }
   /**
-   * Specifies whether to increase the height of [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) questions and other text areas to accommodate multi-line text content.
+   * Specifies whether to increase the height of [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) and [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/) questions and other text areas to accommodate multi-line text content.
    *
    * Default value: `false`
    *
@@ -2227,7 +2221,7 @@ export class SurveyModel extends SurveyElementCore
    */
   @property() autoGrowComment: boolean;
   /**
-   * Specifies whether to display a resize handle for [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) questions and other text areas intended for multi-line text content.
+   * Specifies whether to display a resize handle for [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) and [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/) questions and other text areas intended for multi-line text content.
    *
    * Default value: `true`
    *
@@ -2289,27 +2283,14 @@ export class SurveyModel extends SurveyElementCore
       this.pages[i].clearIncorrectValues();
     }
     if (!removeNonExistingRootKeys) return;
-    var data = this.data;
-    var hasChanges = false;
-    for (var key in data) {
-      // isKnownRootKey() is the same test setData() runs, so the two never disagree.
-      if (this.isKnownRootKey(key)) continue;
-      hasChanges = true;
-      delete data[key];
-    }
-    if (hasChanges) {
-      /* bypass the data setter: this only filters incorrect keys out of the current state
-      and should not mark pages as shown the way an external data assignment does */
-      this.resetValuesHash();
-      this.setDataCore(data);
-    }
-  }
-  private isCorrectValueWithPostPrefix(
-    key: string,
-    postPrefix: string
-  ): boolean {
-    const name = getNameOfSuffixedKey(key, postPrefix);
-    return !!name && !!this.getQuestionByValueName(name);
+    const data = this.data;
+    const keys = this.getUnknownRootKeys(data);
+    if (keys.length === 0) return;
+    keys.forEach(key => { delete data[key]; });
+    /* bypass the data setter: this only filters incorrect keys out of the current state
+    and should not mark pages as shown the way an external data assignment does */
+    this.resetValuesHash();
+    this.setDataCore(data);
   }
   /**
    * Specifies whether to keep values that cannot be assigned to questions, for example, choices unlisted in the `choices` array.
@@ -3050,6 +3031,9 @@ export class SurveyModel extends SurveyElementCore
   private _updateNavigationItemCssCallback: () => void;
   protected createNavigationActions(): Array<IAction> {
     const onMouseDownCallback = () => this.navigationMouseDown();
+    const onClick = (func: () => void) => () => {
+      if (this.canNavigateOnClick()) func();
+    };
     const navStart = new Action({
       id: "sv-nav-start",
       visible: <any>new ComputedUpdater<boolean>(() => this.isStartPageActive),
@@ -3064,7 +3048,7 @@ export class SurveyModel extends SurveyElementCore
       visibleIndex: 20,
       onMouseDown: onMouseDownCallback,
       locTitle: this.locPagePrevText,
-      action: () => this.performPrevious(),
+      action: onClick(() => this.performPrevious()),
     });
     const navNext = new Action({
       id: "sv-nav-next",
@@ -3073,7 +3057,7 @@ export class SurveyModel extends SurveyElementCore
       visibleIndex: 30,
       onMouseDown: onMouseDownCallback,
       locTitle: this.locPageNextText,
-      action: () => this.nextPageUIClick(),
+      action: onClick(() => this.nextPageUIClick()),
     });
     const navPreview = new Action({
       id: "sv-nav-preview",
@@ -3082,7 +3066,7 @@ export class SurveyModel extends SurveyElementCore
       visibleIndex: 40,
       onMouseDown: onMouseDownCallback,
       locTitle: this.locPreviewText,
-      action: () => this.showPreview(),
+      action: onClick(() => this.showPreview()),
     });
     const navComplete = new Action({
       id: "sv-nav-complete",
@@ -3092,7 +3076,7 @@ export class SurveyModel extends SurveyElementCore
       onMouseDown: onMouseDownCallback,
       locTitle: this.locCompleteText,
       appearance: { mode: "primary" },
-      action: () => this.taskManager.waitAndExecute(() => this.tryComplete()),
+      action: onClick(() => this.taskManager.waitAndExecute(() => this.tryComplete())),
     });
     this._updateNavigationItemCssCallback = () => {
       navStart.innerCss = this.css.navigation.start;
@@ -3538,7 +3522,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private canShowProgressBar(): boolean {
     return (
-      !this.isShowingPreview ||
+      !this.isShowingPreview || this.isPreviewStepAvailableInProgressBar ||
       !this.showPreviewBeforeComplete || this.previewMode != "allQuestions"
     );
   }
@@ -4414,6 +4398,14 @@ export class SurveyModel extends SurveyElementCore
     return this.getPageByName(name) || this.getPanelByName(name) || this.getQuestionByName(name);
   }
   public tryNavigateToPage(page: PageModel/*, serverValidationRes?: (res: boolean)=> void*/): boolean {
+    if (this.isShowingPreview) {
+      if (!this.isPreviewInNavigation || this.navigationPages.indexOf(page) < 0) return false;
+      this.cancelPreview(page);
+      if (this.isSinglePage) {
+        this.focusPageAfterRender(page);
+      }
+      return true;
+    }
     if (!this.performValidationOnPageChanging(page)) return false;
     const index = this.visiblePages.indexOf(page);
     const res = index < this.currentPageNo || !this.doServerValidation(false, false, page);
@@ -4431,12 +4423,48 @@ export class SurveyModel extends SurveyElementCore
     if (index < this.currentPageNo || this.canLeavePageWithErrors)
       return true;
     if (!this.validateCurrentPage()) return false;
-    for (let i = this.currentPageNo + 1; i < index; i++) {
+    return this.validatePagesAfterCurrent(index);
+  }
+  private validatePagesAfterCurrent(endIndex: number): boolean {
+    for (let i = this.currentPageNo + 1; i < endIndex; i++) {
       const page = this.visiblePages[i];
       if (!page.validate(true, this.autoFocusFirstError)) return false;
       page.passed = true;
     }
     return true;
+  }
+  public get navigationPages(): Array<PageModel> {
+    return this.pages.filter(page => this.isPageInNavigation(page));
+  }
+  // The preview of answered questions hides empty questions, so a page without answers is invisible there:
+  // the TOC and the progress bar keep it, as the page is still a step the respondent can go back to
+  public isPageInNavigation(page: PageModel): boolean {
+    return this.navigationVisibilityScope.run(() => this.isPageInVisibleList(page));
+  }
+  private navigationVisibilityScope = new Scope();
+  public showPreviewFromNavigation(): boolean {
+    if (this.isShowingPreview || !this.isPreviewInNavigation) return false;
+    const doShowPreview = (): void => {
+      if (!this.isValidateOnComplete && this.doServerValidation(true, true)) return;
+      this.showPreviewCore();
+    };
+    if (this.canLeavePageWithErrors || this.validationAllowComplete) {
+      doShowPreview();
+    } else {
+      // The current and the following pages; async validators report through the callback
+      const pages = this.visiblePages.slice(this.currentPageNo);
+      this.validateElements(pages, true, this.autoFocusFirstError, (hasErrors: boolean) => {
+        if (!hasErrors) doShowPreview();
+      }, true);
+    }
+    return this.isShowingPreview;
+  }
+  public get wasPreviewShown(): boolean {
+    return this.getPropertyValue("wasPreviewShown", false);
+  }
+  // A single-page survey has no progress bar of pages, so its preview step is in the TOC only
+  public get isPreviewStepAvailableInProgressBar(): boolean {
+    return this.isPreviewInNavigation && !this.isSinglePage && this.getEffectiveProgressBarType() === "pages";
   }
 
   private updateCurrentPage(): void {
@@ -4605,6 +4633,9 @@ export class SurveyModel extends SurveyElementCore
   }
   private set isShowingPreview(val: boolean) {
     if (this.isShowingPreview == val) return;
+    if (val) {
+      this.setPropertyValue("wasPreviewShown", true);
+    }
     this.setPropertyValue("isShowingPreview", val);
     this.onShowingPreviewChanged();
   }
@@ -4680,6 +4711,7 @@ export class SurveyModel extends SurveyElementCore
     this.completedByTriggers = undefined;
     this.skippedPages = [];
     this.lastActiveQuestion = undefined;
+    this.setPropertyValue("wasPreviewShown", false);
     if (clearData) {
       this.setDataCore(null, true);
     }
@@ -4710,7 +4742,7 @@ export class SurveyModel extends SurveyElementCore
     for (var i = 0; i < this.pages.length; i++) {
       var questions = this.pages[i].questions;
       for (var j = 0; j < questions.length; j++) {
-        questions[j].updateValueWithDefaults();
+        questions[j].updateValueOnSurveyClear();
       }
     }
   }
@@ -4891,7 +4923,7 @@ export class SurveyModel extends SurveyElementCore
   }
   public get areEmptyElementsHidden(): boolean {
     return (
-      this.isShowingPreview &&
+      !this.navigationVisibilityScope.isActive && this.isShowingPreview &&
       this.showPreviewBeforeComplete && this.previewMode == "answeredQuestions" && this.isAnyQuestionAnswered
     );
   }
@@ -4975,7 +5007,6 @@ export class SurveyModel extends SurveyElementCore
   public performNext(): boolean {
     const q: any = this.currentSingleElement;
     if (!q) return this.nextPage();
-    this.resetNavigationButton();
     if (this.isSingleVisibleInput) {
       if (!q.validateSingleInput()) return false;
       if (q.nextSingleInput()) {
@@ -5013,6 +5044,10 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   public performPrevious(): boolean {
+    if (this.isShowingPreview && this.isPreviewInNavigation) {
+      this.cancelPreview();
+      return true;
+    }
     return this.prevPage();
   }
   private validateOnNavigate(doComplete: boolean, isPreview?: boolean): boolean {
@@ -5166,22 +5201,18 @@ export class SurveyModel extends SurveyElementCore
   private verifyDataCore(context: IVerifyDataContext): void {
     if (context.checks.reportUnknownProperties) {
       const data = this.data;
-      for (const key in data) {
-        if (this.isKnownRootKey(key)) continue;
-        context.addIssue("unknownProperty", key, data[key], undefined);
-      }
+      this.getUnknownRootKeys(data).forEach(key => context.addIssue("unknownProperty", key, data[key], undefined));
     }
     this.pages.forEach(page => page.verifyDataCore(context));
   }
-  // The root keys clearIncorrectValues(true) keeps: a question found by valueName, a comment or a
-  // totals key of such a question, a calculated value that is a part of the result. Also the key of a value
-  // computed on complete: a calculated value's write deletes the key, and a flagged value writes at completion only.
-  private isKnownRootKey(key: string): boolean {
-    if (!!this.getQuestionByValueName(key)) return true;
-    if (this.isCorrectValueWithPostPrefix(key, settings.commentSuffix) ||
-      this.isCorrectValueWithPostPrefix(key, settings.matrix.totalsSuffix)) return true;
-    const calcValue = this.getCalculatedValueByName(key);
-    return !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
+  /* The root keys setData() reports and clearIncorrectValues(true) removes. A value name is stored by a question, or
+     by a calculated value that is a part of the result or computed on complete (its write deletes the key, and a
+     flagged value writes at completion only). */
+  private getUnknownRootKeys(data: any): Array<string> {
+    return getUnknownDataKeys(data, (name: string): boolean => {
+      const calcValue = this.getCalculatedValueByName(name);
+      return !!this.getQuestionByValueName(name) || !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
+    });
   }
   // The expressionResultMismatch diagnostic. Despite the name it is not limited to expressions:
   // every difference between the response and survey.data after loading is something the model did
@@ -5367,7 +5398,6 @@ export class SurveyModel extends SurveyElementCore
    */
   public prevPage(): boolean {
     if (this.isFirstPage || this.state === "starting") return false;
-    this.resetNavigationButton();
     const curElement = this.currentSingleElement;
     if (this.doSkipOnPrevPage(curElement)) return true;
     if (curElement) return this.prevPageSingleElement(curElement);
@@ -5431,13 +5461,27 @@ export class SurveyModel extends SurveyElementCore
   public completeLastPage(): boolean {
     return this.tryComplete();
   }
-  private isNavigationButtonPressed: boolean = false;
+  // What the respondent sees when they press a navigation button. A blur between the mousedown and the click
+  // commits the focused question's value: it can show an element on the page or move on by auto-advance.
+  // The click acts on what was seen at the mousedown, so it is dropped when that changed.
+  // During the press a value change is not validated, so errors do not move the button from under the pointer.
+  private navigationPress: { page: PageModel, element: any, input: any, isElementShown: boolean } | undefined;
   public navigationMouseDown(): boolean {
-    this.isNavigationButtonPressed = true;
+    const el: any = this.currentSingleElement;
+    this.navigationPress = { page: this.activePage, element: el, input: el?.singleInputQuestion, isElementShown: false };
     return true;
   }
-  private resetNavigationButton() {
-    this.isNavigationButtonPressed = false;
+  private canNavigateOnClick(): boolean {
+    const press = this.navigationPress;
+    this.navigationPress = undefined;
+    if (!press) return true;
+    const el: any = this.currentSingleElement;
+    return !press.isElementShown && press.page === this.activePage && press.element === el && press.input === el?.singleInputQuestion;
+  }
+  private onElementShownOnNavigationPress(page: IPage): void {
+    if (!!this.navigationPress && !!page && page === this.navigationPress.page) {
+      this.navigationPress.isElementShown = true;
+    }
   }
   public nextPageUIClick(): boolean {
     return this.performNext();
@@ -5450,7 +5494,6 @@ export class SurveyModel extends SurveyElementCore
    * @see state
    */
   public showPreview(): boolean {
-    this.resetNavigationButton();
     if (this.validateOnNavigate(true, true) === false) return false;
     return this.isShowingPreview;
   }
@@ -5482,7 +5525,6 @@ export class SurveyModel extends SurveyElementCore
   }
   protected doCurrentPageComplete(doComplete: boolean): boolean {
     if (this.isValidatingOnServer) return false;
-    this.resetNavigationButton();
     return this.validateOnNavigate(doComplete) === true;
   }
   private doCurrentPageCompleteCore(doComplete: boolean): boolean {
@@ -5550,7 +5592,9 @@ export class SurveyModel extends SurveyElementCore
    *
    * Default value: `false`
    *
-   * [View Demo](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+   * [Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+   *
+   * [Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
    * @see previewMode
    * @see showPreview
    * @see cancelPreview
@@ -5566,17 +5610,46 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   /**
-   * Specifies whether the [preview of given answers](https://surveyjs.io/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page) includes all or only answered questions.
+   * Specifies whether the [preview of given answers](#showPreviewBeforeComplete) includes all or only answered questions.
    *
    * Possible values:
    *
    * - `"allQuestions"` (default)
    * - `"answeredQuestions"`
    *
-   * [View Demo](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+   * [Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+   *
+   * [Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
    * @since 2.0.0
    */
   @property() previewMode: string;
+  /**
+   * Specifies whether to add the [Preview page](#showPreviewBeforeComplete) as the final step to the [table of contents](#showTOC) and the [page-based progress bar](#progressBarType).
+   *
+   * Default value: `false`
+   *
+   * [Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+   *
+   * [Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+   * @see previewNavigationTitle
+   */
+  @property() showPreviewInNavigation: boolean;
+  /**
+   * Specifies the localizable title of the preview step in the [table of contents](#showTOC) and the [page-based progress bar](#progressBarType). Applies when [`showPreviewInNavigation`](#showPreviewInNavigation) is enabled.
+   *
+   * Default value: `"Preview"` (taken from a [localization dictionary](https://github.com/surveyjs/survey-library/tree/2b40aebc278b4a14972e21b181309eb7094bc23c/packages/survey-core/src/localization))
+   *
+   * Enable [`progressBarShowNavigationText`](#progressBarShowNavigationText) to display the title in the progress bar.
+   *
+   * [Documentation: Preview Page](/form-library/documentation/design-survey/create-a-multi-page-survey#preview-page (linkStyle))
+   *
+   * [Demo: Survey Preview](https://surveyjs.io/form-library/examples/survey-preview/ (linkStyle))
+   * @see previewText
+   */
+  @property({ localizable: { defaultStr: true } }) previewNavigationTitle: string;
+  public get isPreviewInNavigation(): boolean {
+    return !!this.showPreviewBeforeComplete && !!this.showPreviewInNavigation && this.isEditMode && !this.isDesignMode;
+  }
   protected onFirstPageIsStartedChanged(): void {
     this.isStartedState = this.firstPageIsStartPage && this.pages.length > 1;
     this.pageVisibilityChanged(this.pages[0], !this.isStartedState);
@@ -5617,6 +5690,8 @@ export class SurveyModel extends SurveyElementCore
     const previewName = "preview-page";
     let rootPage: PageModel = undefined;
     if (this.isSinglePage) {
+      // The single page has no current page to go to from the preview
+      this.gotoPageFromPreview = null;
       const cPage = this.pageContainerValue;
       if (cPage && cPage.name === previewName) {
         rootPage = <PageModel>cPage.elements[0];
@@ -5782,7 +5857,6 @@ export class SurveyModel extends SurveyElementCore
     if (this.isSingleVisibleInput) {
       const addItem = (): void => {
         this.currentSingleQuestion.singleInputAddItem(true);
-        this.resetNavigationButton();
       };
       this.addNavigationItem({ id: actionAddId, visible: false, action: (): void => addItem() });
     } else {
@@ -5888,6 +5962,7 @@ export class SurveyModel extends SurveyElementCore
     return this.isFirstElement !== undefined ? this.isFirstElement : this.isFirstPage;
   }
   private calcIsShowPrevButton(): boolean {
+    if (this.state === "preview") return this.isPreviewInNavigation && !!this.showPrevButton;
     if (this.isFirstPageOrElement || !this.showPrevButton || this.state !== "running") return false;
     if (this.isFirstElement !== undefined) return true;
     const page = this.visiblePages[this.currentPageNo - 1];
@@ -6236,7 +6311,7 @@ export class SurveyModel extends SurveyElementCore
    * The returned object includes the following properties:
    *
    * - `questionCount`: `number`\
-   * The total number of questions with input fields. [Image](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/), [HTML](https://surveyjs.io/form-library/examples/questiontype-html/), and [Expression](https://surveyjs.io/form-library/examples/questiontype-expression/) questions are excluded.
+   * The total number of questions with input fields. [Image](https://surveyjs.io/form-library/documentation/api-reference/add-image-to-survey), [HTML](https://surveyjs.io/form-library/documentation/api-reference/questionhtmlmodel), [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel), and [Expression](https://surveyjs.io/form-library/documentation/api-reference/questionexpressionmodel) questions are excluded.
    *
    * - `answeredQuestionCount`: `number`\
    * The number of questions that have been answered.
@@ -6646,14 +6721,6 @@ export class SurveyModel extends SurveyElementCore
       options.getRecord = (): any => !!row ? row.getRecord() : null;
       evt.fire(this, options);
     }
-  }
-  matrixCellValueChanged(question: QuestionMatrixDropdownModelBase, options: any): void {
-    options.question = question;
-    this.onMatrixCellValueChanged.fire(this, options);
-  }
-  matrixCellValueChanging(question: QuestionMatrixDropdownModelBase, options: MatrixCellValueChangingEvent): void {
-    options.question = question;
-    this.onMatrixCellValueChanging.fire(this, options);
   }
   get isValidateOnValueChanging(): boolean {
     return this.checkErrorsMode === "onValueChanging";
@@ -7174,8 +7241,7 @@ export class SurveyModel extends SurveyElementCore
    * @see getQuestionByValueName
    */
   public getQuestionByName(name: string, caseInsensitive: boolean = false): Question {
-    const res = this.getQuestionsFromHash(this.questionHashes.names, this.questionHashes.namesInsensitive, name, caseInsensitive);
-    return !!res ? res[0] : null;
+    return this.elementIndex.getByName(name, "question", caseInsensitive);
   }
   findQuestionByName(name: string): IQuestion {
     return this.getQuestionByName(name);
@@ -7202,23 +7268,12 @@ export class SurveyModel extends SurveyElementCore
    * @see getQuestionByName
    */
   public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
-    return this.getQuestionsFromHash(this.questionHashes.valueNames, this.questionHashes.valueNamesInsensitive, valueName, caseInsensitive);
+    return this.elementIndex.getAllByValueName(valueName, "question", caseInsensitive);
   }
   public getCalculatedValueByName(name: string): CalculatedValue {
     for (var i = 0; i < this.calculatedValues.length; i++) {
       if (name == this.calculatedValues[i].name)
         return this.calculatedValues[i];
-    }
-    return null;
-  }
-  private getQuestionsFromHash(hash: HashTable<any>, hashInsensative: HashTable<any>, name: string, caseInsensitive: boolean): any {
-    if (!name) return null;
-    let res = hash[name];
-    if (!!res) return res;
-    if (caseInsensitive) {
-      name = name.toLowerCase();
-      res = hashInsensative[name];
-      if (!!res) return res;
     }
     return null;
   }
@@ -7259,10 +7314,7 @@ export class SurveyModel extends SurveyElementCore
    * @returns A page with the specified name.
    */
   public getPageByName(name: string): PageModel {
-    for (var i: number = 0; i < this.pages.length; i++) {
-      if (this.pages[i].name == name) return this.pages[i];
-    }
-    return null;
+    return this.elementIndex.getByName(name, "page");
   }
   public getPagesByNames(names: string[]): PageModel[] {
     var result: PageModel[] = [];
@@ -7289,8 +7341,7 @@ export class SurveyModel extends SurveyElementCore
   ): Array<Question> {
     if (includeNested) {
       includeDesignTime = false;
-      const pages = visibleOnly ? this.visiblePages : this.pages;
-      pages.forEach(page => page.onFirstRendering());
+      this.buildPagesForNested(visibleOnly);
     }
     var res: Array<Question> = [];
     for (var i: number = 0; i < this.pages.length; i++) {
@@ -7342,14 +7393,7 @@ export class SurveyModel extends SurveyElementCore
     name: string,
     caseInsensitive: boolean = false
   ): PanelModel {
-    var panels = this.getAllPanels();
-    if (caseInsensitive) name = name.toLowerCase();
-    for (var i: number = 0; i < panels.length; i++) {
-      var panelName = panels[i].name;
-      if (caseInsensitive) panelName = panelName.toLowerCase();
-      if (panelName == name) return <PanelModel>panels[i];
-    }
-    return null;
+    return this.elementIndex.getByName(name, "panel", caseInsensitive);
   }
   /**
    * Returns a list of all [panels](https://surveyjs.io/form-library/documentation/api-reference/panel-model) in the survey.
@@ -7360,13 +7404,26 @@ export class SurveyModel extends SurveyElementCore
    */
   public getAllPanels(
     visibleOnly: boolean = false,
-    includeDesignTime: boolean = false
+    includeDesignTime: boolean = false,
+    includeNested: boolean = false
   ): Array<IPanel> {
+    if (includeNested) {
+      includeDesignTime = false;
+      this.buildPagesForNested(visibleOnly);
+    }
     var result = new Array<IPanel>();
     for (var i: number = 0; i < this.pages.length; i++) {
       this.pages[i].addPanelsIntoList(result, visibleOnly, includeDesignTime);
     }
+    if (includeNested) {
+      this.getAllQuestions(visibleOnly).forEach(q => q.addNestedPanels(result, visibleOnly));
+    }
     return result;
+  }
+  // The nested elements of a page exist after its first rendering
+  private buildPagesForNested(visibleOnly: boolean): void {
+    const pages = visibleOnly ? this.visiblePages : this.pages;
+    pages.forEach(page => page.onFirstRendering());
   }
   /**
    * Creates and returns a new page but does not add it to the survey.
@@ -7401,10 +7458,10 @@ export class SurveyModel extends SurveyElementCore
     return options.value;
   }
   private getLocNotification(loc: boolean | "text", value: any, oldValue: any): boolean | "text" {
-    if (loc === false && Helpers.checkIfValuesEqual(value, oldValue, { ignoreOrder: false, caseSensitive: true, trimStrings: false })) return true;
+    if (loc === false && isDataChangeSilent(value, oldValue)) return true;
     return loc;
   }
-  protected updateQuestionValue(valueName: string, newValue: any) {
+  protected updateQuestionValue(valueName: string, newValue: any, questionName?: string) {
     if (this.isLoadingFromJson) return;
     var questions = this.getQuestionsByValueName(valueName);
     if (!!questions) {
@@ -7412,7 +7469,8 @@ export class SurveyModel extends SurveyElementCore
         var qValue = questions[i].value;
         if (
           (qValue === newValue && Array.isArray(qValue) && !!this.editingObj) ||
-          !this.isTwoValueEquals(qValue, newValue)
+          // The question that wrote the value holds it already.
+          !this.isTwoValueEquals(qValue, newValue) || questions[i].name !== questionName && questions[i].isEqualSurveyValueChange(newValue)
         ) {
           questions[i].updateValueFromSurvey(newValue, false);
         }
@@ -7420,7 +7478,7 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   private validateQuestionOnValueChanged(question: Question) {
-    if (this.isNavigationButtonPressed) return;
+    if (!!this.navigationPress) return;
     if (
       this.isValidateOnValueChanged ||
       question.getAllErrors().length > 0
@@ -7485,7 +7543,9 @@ export class SurveyModel extends SurveyElementCore
     this.updateProgressText(true);
     this.fireOnValueChanged(valueName, newValue, !!questionName ? this.getQuestionByName(questionName) : undefined);
     if (this.isDisposed) return;
-    this.checkElementsBindings(valueName, newValue);
+    // A handler of onValueChanged may have written the name again, and its own notification has applied the
+    // bindings to it: the stale value would write the old count back (read without the copy getValue makes)
+    this.checkElementsBindings(valueName, !this.editingObj ? this.getDataValueCore(this.valuesHash, valueName) : newValue);
     this.notifyElementsOnAnyValueOrVariableChanged(valueName, questionName, this.getLocStrChangesByName(valueName, newValue));
   }
   private getLocStrChangesByName(name: string, value: any): ChangedKeys {
@@ -8079,7 +8139,6 @@ export class SurveyModel extends SurveyElementCore
     if (!json) return;
     this.resetHasLogo();
     this.resetPropertyValue("titleIsEmpty");
-    this.questionHashesClear();
     this.jsonErrors = null;
     this.sjsVersion = undefined;
     const jsonConverter = new JsonObject();
@@ -8208,7 +8267,18 @@ export class SurveyModel extends SurveyElementCore
     if (res.isFound) {
       textValue.isExists = true;
       textValue.value = res.value;
+    } else if (this.isEmptyCommentOfQuestion(name)) {
+      textValue.isExists = true;
+      textValue.value = "";
     }
+  }
+  // An empty comment has no key in the data. {q1-Comment} of a question that keeps a comment (a comment area or
+  // an "Other" item) is an existing empty value then, as an empty {q1} is.
+  private isEmptyCommentOfQuestion(name: string): boolean {
+    const suffix = this.commentSuffix.toLocaleLowerCase();
+    if (!suffix || name.length <= suffix.length || !name.endsWith(suffix)) return false;
+    const question = this.getQuestionByValueName(name.substring(0, name.length - suffix.length), true);
+    return !!question && question.requireUpdateCommentValue;
   }
   private clearingUnusedValuesScope = new Scope();
   private get isClearingUnsedValues(): boolean {
@@ -8507,13 +8577,18 @@ export class SurveyModel extends SurveyElementCore
       newValue = this.questionOnValueChanging(name, newQuestionValue);
     }
     if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue)) return;
+    // Compared only: the stored value is read without the copy getValue makes.
+    const storedValue = !this.editingObj && !!name ? this.getDataValueCore(this.valuesHash, name) : undefined;
     if (
       !this.editingObj &&
-      this.isValueEqual(name, newValue) &&
+      isDataValueEqual(newValue, storedValue) &&
       this.isTwoValueEquals(newValue, newQuestionValue) &&
-      !this.isKeptEmptyValueRemoved(name, newValue)
+      !isKeptEmptyValueRemoved(storedValue, newValue, this) &&
+      !this.getQuestionsByValueName(name)?.some((question: Question): boolean => question.isEqualSurveyValueChange(newValue))
     )
       return;
+    // The questions of the value may change it before it is stored: a records question runs its records' Changing.
+    this.getQuestionsByValueName(name)?.forEach((question: Question): void => { newValue = question.onSurveyValueChanging(newValue); });
     var oldValue = this.getValue(name);
     if (this.isValueEmpyOnSetValue(name, newValue)) {
       this.deleteDataValueCore(this.valuesHash, name);
@@ -8531,43 +8606,6 @@ export class SurveyModel extends SurveyElementCore
       questionName
     );
   }
-  // The dynamic panel that fires event for a value change of question: its parent, when the event has handlers.
-  private getDynamicPanelFiring(question: IQuestion, event: EventBase<SurveyModel>): Question {
-    const parentQ = (<Question>question).parentQuestion;
-    return !!parentQ && parentQ.isDescendantOf("paneldynamic") && !event.isEmpty ? parentQ : undefined;
-  }
-  /* The one reader of the old value of questionValueChanged: onDynamicPanelValueChanged (options.oldValue).
-     Private: a records question reaches it through ISurveyOldValueReads. */
-  private isQuestionOldValueRead(question: IQuestion): boolean {
-    return !!this.getDynamicPanelFiring(question, this.onDynamicPanelValueChanged);
-  }
-  private getDynamicPanelOptions(question: IQuestion, event: EventBase<SurveyModel>, isComment?: boolean): any {
-    const q = <Question>question;
-    const parentQ = this.getDynamicPanelFiring(q, event);
-    if (!parentQ) return undefined;
-    const options = parentQ.getValueChangingOptions(q);
-    if (options && isComment) {
-      options.name = Helpers.getCommentKey(q.name);
-    }
-    return options;
-  }
-  questionValueChanging(question: IQuestion, newValue: any, isComment?: boolean): any {
-    const options: any = this.getDynamicPanelOptions(question, this.onDynamicPanelValueChanging, isComment);
-    if (options) {
-      options.value = newValue;
-      this.onDynamicPanelValueChanging.fire(this, options);
-      return options.value;
-    }
-    return newValue;
-  }
-  questionValueChanged(question: IQuestion, oldValue: any, isComment?: boolean): void {
-    const options: any = this.getDynamicPanelOptions(question, this.onDynamicPanelValueChanged, isComment);
-    if (options) {
-      options.value = isComment ? (<Question>question).comment : (<Question>question).value;
-      options.oldValue = oldValue;
-      this.onDynamicPanelValueChanged.fire(this, options);
-    }
-  }
   private deletingEmptyValuesScope = new Scope();
   // A clear made by the survey itself, not by the respondent: Question.clearValue(), clearIfInvisible,
   // clearIncorrectValues, removing a row or a panel. An empty value set while it runs removes the key from
@@ -8575,21 +8613,14 @@ export class SurveyModel extends SurveyElementCore
   runDeletingEmptyValues<T>(func: () => T): T {
     return this.deletingEmptyValuesScope.run(func);
   }
-  // keepEmptyValues: an empty value ("", null, [], {}) set outside a system clear stays in the data.
-  // undefined always removes the key: it is what Question.clearValue() assigns.
-  private isEmptyValueKeptOnSetValue(val: any): boolean {
-    return val !== undefined && !this.deletingEmptyValuesScope.isActive && !!this.runtimeSettings.keepEmptyValues;
+  get isDeletingEmptyValues(): boolean {
+    return this.deletingEmptyValuesScope.isActive;
   }
-  // An empty value the key kept equals undefined and null (isValueEqual), yet a system clear removes it.
-  private isKeptEmptyValueRemoved(name: string, newValue: any): boolean {
-    if (!name || !this.runtimeSettings.keepEmptyValues) return false;
-    return this.getDataValueCore(this.valuesHash, name) !== undefined && this.isValueEmpyOnSetValue(name, newValue);
-  }
+  // Under editingObj an empty value is removed when it is the property's default.
   private isValueEmpyOnSetValue(name: string, val: any): boolean {
+    if (!this.editingObj) return isEmptyDataValueRemoved(val, this);
     if (!this.isValueEmpty(val, false)) return false;
-    if (!this.editingObj && this.isEmptyValueKeptOnSetValue(val)) return false;
-    if (!this.editingObj || val === null || val === undefined) return true;
-    return this.editingObj.getDefaultPropertyValue(name) === val;
+    return val === null || val === undefined || this.editingObj.getDefaultPropertyValue(name) === val;
   }
   // A nested set of the same name notifies first and clears the key; the outer call then skips its notification
   private pendingValueNotifications: any = {};
@@ -8601,8 +8632,10 @@ export class SurveyModel extends SurveyElementCore
     allowNotifyValueChanged: boolean = true,
     questionName?: string
   ) {
-    this.updateQuestionValue(name, newValue);
-    if (locNotification === true || this.isDisposed || this.isRunningElementsBindings) return;
+    this.updateQuestionValue(name, newValue, questionName);
+    // A value written while the bindings are applied is announced too: a binding sets the property as code does
+    // (a Dynamic Panel or Matrix that follows its bound count changes its value), Issue#12585
+    if (locNotification === true || this.isDisposed) return;
     questionName = questionName || name;
     const assignment = this.dataAssignment;
     // One held notification for a name written several times, also again in the pass: the first old value and the
@@ -8638,18 +8671,10 @@ export class SurveyModel extends SurveyElementCore
       delete this.pendingValueNotifications[name];
     }
   }
-  private isValueEqual(name: string, newValue: any): boolean {
-    if (newValue === "" || newValue === undefined) newValue = null;
-    // Compared only: the stored value is read without the copy getValue makes.
-    var oldValue = !name ? null : this.getDataValueCore(this.valuesHash, name);
-    if (oldValue === "" || oldValue === undefined) oldValue = null;
-    if (newValue === null || oldValue === null) return newValue === oldValue;
-    return this.isTwoValueEquals(newValue, oldValue);
-  }
   protected doOnPageAdded(page: PageModel): void {
     page.setSurveyImpl(this);
     if (!page.name) page.name = this.generateNewName(this.pages, "page");
-    this.questionHashesPanelAdded(page);
+    this.elementIndex.add(page);
     this.updateVisibleIndexes();
     if (!!this.runningPages) return;
     if (!this.isLoadingFromJson) {
@@ -8665,7 +8690,7 @@ export class SurveyModel extends SurveyElementCore
   }
   protected doOnPageRemoved(page: PageModel): void {
     page.setSurveyImpl(null);
-    this.questionHashesPanelRemoved(page);
+    this.elementIndex.remove(page);
     if (!!this.runningPages) return;
     if (page === this.currentPage) {
       this.updateCurrentPage();
@@ -8789,6 +8814,10 @@ export class SurveyModel extends SurveyElementCore
     if (question) {
       this.fireOnValueChanged(commentName, newValue, question);
     }
+    // The texts that use {name-Comment} are refreshed as on a value change (notifyValueChanged)
+    if (locNotification !== true && !this.isLoadingFromJson && !this.isDisposed) {
+      this.notifyElementsOnAnyValueOrVariableChanged(commentName, name, this.getLocStrChangesByName(commentName, newValue));
+    }
   }
   /**
    * Deletes an answer from survey results.
@@ -8826,6 +8855,9 @@ export class SurveyModel extends SurveyElementCore
   }
   questionVisibilityChanged(question: Question, newValue: boolean, resetIndexes: boolean): void {
     this.visibilityChangeCount++;
+    if (newValue && question.isParentVisible) {
+      this.onElementShownOnNavigationPress(question.page);
+    }
     if (!newValue) {
       this.notifyElementHiddenOnComplete();
     }
@@ -8869,6 +8901,9 @@ export class SurveyModel extends SurveyElementCore
   }
   panelVisibilityChanged(panel: PanelModel, newValue: boolean) {
     this.visibilityChangeCount++;
+    if (newValue) {
+      this.onElementShownOnNavigationPress(panel.page);
+    }
     if (!newValue) {
       this.notifyElementHiddenOnComplete();
     }
@@ -8887,9 +8922,7 @@ export class SurveyModel extends SurveyElementCore
     if (!question.name) {
       question.name = this.generateNewName(this.getAllQuestions(false, true), "question");
     }
-    if (!!(<Question>question).page) {
-      this.questionHashesAdded(<Question>question);
-    }
+    this.addToElementIndex(question);
     this.questionTriggersChanged();
     if (!this.isLoadingFromJson) {
       if (!this.currentPage) {
@@ -8915,11 +8948,7 @@ export class SurveyModel extends SurveyElementCore
   }
   questionRemoved(question: Question): void {
     this.dropRemovedQuestionsWithPendingWrites();
-    this.questionHashesRemoved(
-      <Question>question,
-      question.name,
-      question.getValueName()
-    );
+    this.elementIndex.remove(question);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(question.page);
     this.onQuestionRemoved.fire(this, {
@@ -8927,110 +8956,28 @@ export class SurveyModel extends SurveyElementCore
       name: question.name,
     });
   }
-  questionRenamed(
-    question: IQuestion,
-    oldName: string,
-    oldValueName: string
-  ): any {
-    this.questionHashesRemoved(<Question>question, oldName, oldValueName);
-    this.questionHashesAdded(<Question>question);
+  elementRenamed(element: ISurveyElement): void {
+    this.elementIndex.rename(element);
+    if (this.isInDesignerTemplate(element)) { this.elementIndex.add(element); }
   }
-  // Null-prototype hashes: the keys are question names, and "constructor", "toString" or "valueOf"
-  // must not resolve to an Object.prototype member (Bug#11858)
-  private questionHashes = {
-    names: createHash(),
-    namesInsensitive: createHash(),
-    valueNames: createHash(),
-    valueNamesInsensitive: createHash(),
-  };
-  private questionHashesClear() {
-    this.questionHashes.names = createHash();
-    this.questionHashes.namesInsensitive = createHash();
-    this.questionHashes.valueNames = createHash();
-    this.questionHashes.valueNamesInsensitive = createHash();
+  choiceElementsChanged(question: Question, removedElements: Array<IElement>): void {
+    removedElements.forEach(el => this.elementIndex.remove(el));
+    this.addToElementIndex(question);
   }
-  private questionHashesPanelAdded(panel: PanelModelBase) {
-    var questions = panel.questions;
-    for (var i = 0; i < questions.length; i++) {
-      this.questionHashesAdded(questions[i]);
-    }
+  private elementIndex = new ElementIndex();
+  // The elements of a record or of its template (a dynamic panel, a detail panel) are not in a page of the survey:
+  // their owner finds them. In the designer the survey finds a template element too, once it is added or renamed there.
+  private addToElementIndex(element: IElement): void {
+    let parent = element.parent;
+    while(!!parent && !this.elementIndex.has(parent)) parent = parent.parent;
+    if (!!parent || this.isInDesignerTemplate(element)) { this.elementIndex.add(element); }
   }
-  private questionHashesPanelRemoved(panel: PanelModelBase) {
-    const questions = panel.questions;
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      this.questionHashesRemoved(q, q.name, q.getValueName());
-    }
-  }
-  private questionHashesAdded(question: Question) {
-    this.questionHashAddedCore(
-      this.questionHashes.names,
-      question,
-      question.name
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.namesInsensitive,
-      question,
-      question.name.toLowerCase()
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.valueNames,
-      question,
-      question.getValueName()
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.valueNamesInsensitive,
-      question,
-      question.getValueName().toLowerCase()
-    );
-  }
-  private questionHashesRemoved(
-    question: Question,
-    name: string,
-    valueName: string
-  ) {
-    if (!!name) {
-      this.questionHashRemovedCore(this.questionHashes.names, question, name);
-      this.questionHashRemovedCore(
-        this.questionHashes.namesInsensitive,
-        question,
-        name.toLowerCase()
-      );
-    }
-    if (!!valueName) {
-      this.questionHashRemovedCore(
-        this.questionHashes.valueNames,
-        question,
-        valueName
-      );
-      this.questionHashRemovedCore(
-        this.questionHashes.valueNamesInsensitive,
-        question,
-        valueName.toLowerCase()
-      );
-    }
-  }
-  private questionHashAddedCore(hash: any, question: Question, name: string) {
-    var res = hash[name];
-    if (!!res) {
-      var res = hash[name];
-      if (res.indexOf(question) < 0) {
-        res.push(question);
-      }
-    } else {
-      hash[name] = [question];
-    }
-  }
-  private questionHashRemovedCore(hash: any, question: Question, name: string) {
-    var res = hash[name];
-    if (!res) return;
-    var index = res.indexOf(question);
-    if (index > -1) {
-      res.splice(index, 1);
-    }
-    if (res.length == 0) {
-      delete hash[name];
-    }
+  private isInDesignerTemplate(element: ISurveyElement): boolean {
+    if (!this.isDesignMode || this.isLoadingFromJson || !element.parent) return false;
+    let root = element.parent;
+    while(!!root.parent) root = root.parent;
+    // A page here is a removed one
+    return !root.isPage;
   }
   panelAdded(panel: PanelModel, index: number, parentPanel: any, rootPanel: any): void {
     if (!panel.name) {
@@ -9039,7 +8986,7 @@ export class SurveyModel extends SurveyElementCore
         "panel"
       );
     }
-    this.questionHashesPanelAdded(<PanelModelBase>(<any>panel));
+    this.addToElementIndex(panel);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);
     if (this.canFireAddElement()) {
@@ -9056,7 +9003,7 @@ export class SurveyModel extends SurveyElementCore
   }
   panelRemoved(panel: PanelModel): void {
     this.dropRemovedQuestionsWithPendingWrites();
-    this.questionHashesPanelRemoved(<PanelModelBase>(<any>panel));
+    this.elementIndex.remove(panel);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);
     this.onPanelRemoved.fire(this, { panel: panel, name: panel.name });
@@ -9141,6 +9088,12 @@ export class SurveyModel extends SurveyElementCore
       html: null
     };
     this.onTextMarkdown.fire(this, options);
+    // A property typed html or inlinehtml renders here. A handler that sets options.html still wins.
+    if (options.html == null) {
+      const owner = item instanceof Base ? item : element;
+      const html = htmlForProperty(owner, name, text);
+      if (html !== undefined) options.html = html;
+    }
     return options.html;
   }
   public getCorrectedAnswerCount(): number {
@@ -9716,6 +9669,13 @@ export class SurveyModel extends SurveyElementCore
       this.focusQuestionInfo();
     }
     return true;
+  }
+  // Leaving the preview renders the page again: afterRenderPage focuses the question once its input exists
+  private focusPageAfterRender(page: PageModel): void {
+    const question = page.getFirstQuestionToFocus(false, true);
+    if (!!question) {
+      this.focusingQuestionInfo = { question: question, onError: false };
+    }
   }
   private focusQuestionInfo(): void {
     const question = this.focusingQuestionInfo?.question;
@@ -10420,6 +10380,15 @@ Serializer.addClass("survey", [
     name: "editText",
     serializationProperty: "locEditText",
     visibleIf: (obj: any) => { return obj.showPreviewBeforeComplete; }
+  },
+  {
+    name: "showPreviewInNavigation:boolean",
+    visibleIf: (obj: any) => { return obj.showPreviewBeforeComplete; }
+  },
+  {
+    name: "previewNavigationTitle",
+    serializationProperty: "locPreviewNavigationTitle",
+    visibleIf: (obj: any) => { return obj.showPreviewBeforeComplete && obj.showPreviewInNavigation; }
   },
   { name: "requiredMark", default: "*", alternativeName: "requiredText" },
   {

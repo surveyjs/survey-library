@@ -258,11 +258,12 @@ describe("dynamic panel without a survey or a parent chain", () => {
     const actions = q.getPanelActions(q.panels[0]);
     expect(actions.length > 0, "#1").toBe(true);
   });
-  test("getValueChangingOptions for a question without a parent", () => {
+  test("a panel question's write without a survey stores the record and raises nothing", () => {
     const q = new QuestionPanelDynamicModel("q");
     q.templateElements.push(new QuestionTextModel("a"));
     q.panelCount = 1;
-    expect(q.getValueChangingOptions(new QuestionTextModel("x")), "#1").toBeUndefined();
+    q.panels[0].getQuestionByName("a").value = "x";
+    expect(q.value, "#1").toEqual([{ a: "x" }]);
   });
 });
 
@@ -509,7 +510,7 @@ describe("a throw while the dynamic matrix's row count follows an assigned value
     expect(survey.data, "#3").toEqual({ m: [{ c: "x" }, { c: "d" }] });
     expect(matrix.rowCount, "#4").toBe(2);
   });
-  test("a cell throws while the assigned value rebuilds the rows: the next value below the initial row count keeps the rows", () => {
+  test("a cell throws while the assigned value rebuilds the rows: the next value gives the row count, as without the throw", () => {
     const { survey, matrix } = createMatrix({ columns: [{ name: "c", cellType: "throwingonattach" }] });
     throwOnNextCell();
     try {
@@ -520,8 +521,8 @@ describe("a throw while the dynamic matrix's row count follows an assigned value
     matrix.value = [{ c: "x" }];
     expect(matrix.value, "#2").toEqual([{ c: "x" }]);
     expect(survey.data, "#3").toEqual({ m: [{ c: "x" }] });
-    expect(matrix.rowCount, "#4").toBe(4);
-    expect(matrix.visibleRows.length, "#5").toBe(4);
+    expect(matrix.rowCount, "#4").toBe(1);
+    expect(matrix.visibleRows.length, "#5").toBe(1);
   });
 });
 
@@ -705,8 +706,9 @@ describe("Bug#12147 a Dynamic Matrix keeps its empty rows in the value, as a Dyn
     const { survey, m } = createSurveyWithBoth({ rowCount: 2 });
     setCell(m, 0, "v");
     m.clearValue();
-    expect(m.value, "#1").toBeUndefined();
-    expect(survey.getValue("m"), "#2").toBeUndefined();
+    // A clear restores the authored count; the built rows store their created records.
+    expect(m.value, "#1").toEqual([{}, {}]);
+    expect(survey.getValue("m"), "#2").toEqual([{}, {}]);
     survey.data = {};
     expect(m.value, "#3").toEqual(survey.getValue("m"));
   });

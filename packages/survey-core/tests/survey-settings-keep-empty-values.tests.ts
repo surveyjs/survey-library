@@ -150,7 +150,7 @@ describe("keepEmptyValues: a respondent's own clear", () => {
       expect(q.isEmpty(), "#2").toBe(true);
     });
   });
-  test("values inside a dynamic panel item or a matrix row are not kept: an erased text leaves the item or row empty", () => {
+  test("values inside a dynamic panel item or a matrix row are kept, as in the survey: an erased text keeps \"\"", () => {
     const survey = createSurvey({ elements: [
       { type: "paneldynamic", name: "p", panelCount: 1, templateElements: [{ type: "text", name: "t" }] },
       { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c", cellType: "text" }] }
@@ -161,7 +161,7 @@ describe("keepEmptyValues: a respondent's own clear", () => {
     blurText(p.panels[0].getQuestionByName("t"), "");
     m.visibleRows[0].cells[0].question.value = "x";
     m.visibleRows[0].cells[0].question.value = "";
-    expect(survey.data).toStrictEqual({ p: [{}], m: [{}] });
+    expect(survey.data).toStrictEqual({ p: [{ t: "" }], m: [{ c: "" }] });
   });
   test("an empty value assigned in code or by a setvalue trigger is kept, as a respondent's clear", () => {
     const survey = createSurvey({

@@ -59,6 +59,8 @@ export var danishSurveyStrings = {
   completeText: "Færdig",
   // "Preview"
   previewText: "Forpremiere",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Forhåndsvisning",
   // "Edit"
   editText: "Redigér",
   // [Auto-translated] "Start"
@@ -88,7 +90,7 @@ export var danishSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Besvarede {0} / {1} spørgsmål",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Spørgsmål {0} {1}",
+  questionPositionProgressText: "Spørgsmål {0} af {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Der er ingen synlige spørgsmål.",
   // "Thank you for completing the survey"
@@ -389,6 +391,8 @@ export var danishSurveyStrings = {
   filterPresetTitleExists: "Et preset med dette navn eksisterer allerede.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Vælg mindst ét felt til filtrering.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Vælg mindst én værdi for hvert valgt felt.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Indtast et udtryk.",
   // [Auto-translated] "The expression is not valid."
@@ -472,7 +476,45 @@ export var danishSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "at åbne",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Lukker"
+  keyboardHintCloseText: "Lukker",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "for fed",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "for kursiv",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "for understrik",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatering",
+  // [Auto-translated] "Bold"
+  richTextBold: "Fed",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kursiv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Understrik",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Opdelte punktopstillinger",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Nummereret liste",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Klar formatering",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Linktitel",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Fjern link",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopier link",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Rediger link",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// eller mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Indtast et link, der starter med http://, https:// eller mailto:"
 };
 
 setupLocale({ localeCode: "da", strings: danishSurveyStrings, nativeName: "dansk", englishName: "Danish" });

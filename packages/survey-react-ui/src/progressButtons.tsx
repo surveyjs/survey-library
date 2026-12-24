@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ProgressButtons, PageModel, Base } from "survey-core";
+import { ProgressButtons, ProgressButtonsItem, Base } from "survey-core";
 import { SurveyNavigationBase } from "./reactSurveyNavigationBase";
 import { ReactElementFactory } from "./element-factory";
 import { SurveyElementBase } from "./reactquestion_element";
@@ -38,12 +38,12 @@ export class SurveyProgressButtons extends SurveyNavigationBase {
   }
   protected getListElements(): React.JSX.Element[] {
     let buttons: React.JSX.Element[] = [];
-    this.model.visiblePages.forEach((page: PageModel, index: number) => {
+    this.model.items.forEach((page: ProgressButtonsItem, index: number) => {
       buttons.push(this.renderListElement(page, index));
     });
     return buttons;
   }
-  protected renderListElement(page: PageModel, index: number): React.JSX.Element {
+  protected renderListElement(page: ProgressButtonsItem, index: number): React.JSX.Element {
     const text = SurveyElementBase.renderLocString(page.locNavigationTitle);
     const onClickHandler = this.model.isListElementClickable(index) ? () => this.model.clickListElement(page) : undefined;
     return (

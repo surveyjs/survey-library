@@ -55,11 +55,10 @@ export interface ISurveyElementLifecycle {
   ): any;
   questionRemoved(question: IQuestion): any;
   panelRemoved(panel: IElement): any;
-  questionRenamed(
-    question: IQuestion,
-    oldName: string,
-    oldValueName: string
-  ): any;
+  // The name or the value name of a question, a panel or a page changed
+  elementRenamed(element: ISurveyElement): void;
+  // The choices of a question changed. removedElements: the elements inside the choices that are gone
+  choiceElementsChanged(question: IQuestion, removedElements: Array<IElement>): void;
   // A trigger property of a question changed, or the question order changed without an add or a remove
   questionTriggersChanged(): void;
   pageVisibilityChanged(page: IPage, newValue: boolean): any;
@@ -110,8 +109,6 @@ export interface ISurveyMatrixCallbacks {
   updateMatrixCellCss(question: IQuestion, options: any): void;
   updateMatrixRowCss(question: IQuestion, options: any): void;
   matrixAfterCellRender(options: any): any;
-  matrixCellValueChanged(question: IQuestion, options: any): any;
-  matrixCellValueChanging(question: IQuestion, options: any): any;
   matrixCellValidate(question: IQuestion, options: any): SurveyError;
   matrixDragHandleArea: string;
 }
@@ -136,13 +133,6 @@ export interface ISurveyDataSourceCallbacks {
    the source rejected one of the writes that settled. */
 export interface ISurveyDataSourceWrites {
   dataSourceWritesChanged(question: IQuestion, hasPendingWrites: boolean, isFailed?: boolean): void;
-}
-/* Whether questionValueChanged passes the old value of a question on to a handler, so that the question
-   needs a copy of it. Not part of ISurvey and not exported by the entries: SurveyModel keeps it private,
-   and a records question asks a survey for it by its member (getOldValueOnSetNewValue) - a custom ISurvey
-   without it gets the copy, as released. */
-export interface ISurveyOldValueReads {
-  isQuestionOldValueRead(question: IQuestion): boolean;
 }
 /* How many times an element of the survey changed its visibility (SurveyModel.visibilityChangeCount). Not
    part of ISurvey and not exported by the entries: SurveyModel keeps it private, and a records question

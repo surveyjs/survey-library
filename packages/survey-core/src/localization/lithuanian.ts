@@ -59,6 +59,8 @@ export var lithuaniaSurveyStrings = {
   completeText: "Baigti",
   // "Preview"
   previewText: "Peržiūra",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Peržiūra",
   // "Edit"
   editText: "Redaguoti",
   // "Start"
@@ -88,7 +90,7 @@ export var lithuaniaSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Atsakė į {0} / {1} klausimus",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Klausimas {0} {1}",
+  questionPositionProgressText: "Klausimas {0} iš {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Apklausoje nėra matomo puslapio ar klausimo.",
   // "Thank you for completing the survey"
@@ -198,7 +200,7 @@ export var lithuaniaSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Eilutė {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{eilutėPavadinimas}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Pridėti naują",
   // "Remove"
@@ -389,6 +391,8 @@ export var lithuaniaSurveyStrings = {
   filterPresetTitleExists: "Jau egzistuoja išankstinis nustatymas su šiuo pavadinimu.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Pasirinkite bent vieną lauką filtravimui.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Pasirinkite bent vieną reikšmę kiekvienam pasirinktam laukui.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Įeina išraiška.",
   // [Auto-translated] "The expression is not valid."
@@ -454,7 +458,45 @@ export var lithuaniaSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "atidaryti",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "uždaryti"
+  keyboardHintCloseText: "uždaryti",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "paryškintam",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "kursyvui",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "pabraukimui",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatavimas",
+  // [Auto-translated] "Bold"
+  richTextBold: "Paryškinti",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kursyvu",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Pabraukimas",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Nuoroda",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Punktų sąrašas",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numeruotas sąrašas",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Aiškus formatavimas",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Nuorodos pavadinimas",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Pašalinti nuorodą",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopijuoti nuorodą",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Redagavimo nuoroda",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// arba mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Įveskite nuorodą, prasidedančią http://, https:// arba mailto:"
 };
 
 setupLocale({ localeCode: "lt", strings: lithuaniaSurveyStrings, nativeName: "lietuvių", englishName: "Lithuanian" });

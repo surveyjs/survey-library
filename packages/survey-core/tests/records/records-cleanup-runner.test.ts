@@ -34,7 +34,7 @@ class FakeOwner implements IRecordCleanupRunnerOwner {
     this.writes.push(changes);
     changes.forEach((change: { index: number, record: any }): void => { this.records[change.index] = change.record; });
   }
-  public getRecordUnknownKeys(recordIndex: number, record: any, item: any): Array<string> {
+  public getRecordUnknownKeys(recordIndex: number, record: any): Array<string> {
     return Object.keys(record).filter((key: string): boolean => key.indexOf("unknown") === 0);
   }
   public getRecordTemplateQuestion(key: string): any { return this.templates.filter((t: FakeTemplate) => t.name === key)[0]; }
@@ -51,7 +51,6 @@ function createObject(item: any, actions: { runCondition?: () => void, clean?: (
     item: item,
     runCondition: (): void => { if (!!actions.runCondition) actions.runCondition(); },
     clearIncorrectValues: (): void => { if (!!actions.clean) actions.clean(); },
-    clearValueIfInvisible: (): void => { if (!!actions.clean) actions.clean(); },
     validate: (): boolean => true,
     dispose: (): void => { if (!!actions.onDispose) actions.onDispose(); }
   };
@@ -159,8 +158,8 @@ describe("RecordCleanupRunner: the walk over the records without an object", () 
     const { owner, runner } = create(records);
     owner.items[0] = {};
     owner.skipped = ["skipped"];
-    const container: any = { questions: [new FakeTemplate("q1", (value: any): "clear" | "keep" => value === "bad" ? "clear" : "keep"),
-      new FakeTemplate("q2", (value: any): undefined => value === "x3" ? undefined : <any>"keep"), new FakeTemplate("skipped", (): "clear" => "clear")] };
+    const questions: any = [new FakeTemplate("q1", (value: any): "clear" | "keep" => value === "bad" ? "clear" : "keep"),
+      new FakeTemplate("q2", (value: any): undefined => value === "x3" ? undefined : <any>"keep"), new FakeTemplate("skipped", (): "clear" => "clear")];
     owner.createObject = (index: number): IRecordCleanupObject => {
       const item: any = {};
       return createObject(item, { clean: (): void => {
@@ -168,7 +167,8 @@ describe("RecordCleanupRunner: the walk over the records without an object", () 
         runner.writeRecordCleanupCopy(item, false, "q1", "from the object");
       } });
     };
-    runner.cleanRecordsWithoutObjectsAtComplete(container, (o: IRecordCleanupObject): void => o.clearValueIfInvisible("onComplete"));
+    // The object's own clean-up (the stand-in for clearing its invisible questions).
+    runner.cleanRecordsWithoutObjectsAtComplete(questions, (o: IRecordCleanupObject): void => o.clearIncorrectValues());
     expect(owner.built, "#1: an object only for the answer only a built question can tell").toEqual([3]);
     expect(owner.records[0], "#2: the record with an object is left to it").toEqual(records[0]);
     expect(owner.records[2], "#3: judged over its stored answer; a skipped question keeps its answer")

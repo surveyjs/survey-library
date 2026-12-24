@@ -65,6 +65,9 @@ const keyboardHintLabels = {
   shiftEnter: "Shift+Enter",
   tab: "Tab",
   esc: "Esc",
+  ctrlB: "Ctrl+B",
+  ctrlI: "Ctrl+I",
+  ctrlU: "Ctrl+U",
   arrowDown: "↓", // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
   arrowsVertical: "↑↓", // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
   arrowsHorizontal: "←→", // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code

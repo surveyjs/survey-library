@@ -59,6 +59,8 @@ export var germanSurveyStrings = {
   completeText: "Abschließen",
   // "Preview"
   previewText: "Vorschau",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Vorschau",
   // "Edit"
   editText: "Bearbeiten",
   // [Auto-translated] "Start"
@@ -88,7 +90,7 @@ export var germanSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0}/{1} Fragen beantwortet",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Frage {0} {1}",
+  questionPositionProgressText: "Frage {0} von {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Es sind keine Fragen vorhanden.",
   // "Thank you for completing the survey"
@@ -389,6 +391,8 @@ export var germanSurveyStrings = {
   filterPresetTitleExists: "Ein Preset mit diesem Namen existiert bereits.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Wählen Sie mindestens ein Feld zum Filtern aus.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Wählen Sie mindestens einen Wert für jedes ausgewählte Feld aus.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Geben Sie einen Ausdruck ein.",
   // [Auto-translated] "The expression is not valid."
@@ -472,7 +476,45 @@ export var germanSurveyStrings = {
   // "to open"
   keyboardHintOpenText: "zum Öffnen",
   // "to close"
-  keyboardHintCloseText: "zum Schließen"
+  keyboardHintCloseText: "zum Schließen",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "für fett",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "für kursiv",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "zum Unterstreichen",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatierung",
+  // [Auto-translated] "Bold"
+  richTextBold: "Kühn",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kursiv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Unterstreichen",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Durchstreich",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Aufzählungsliste",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Nummerierte Liste",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Klare Formatierung",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Linktitel",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Link entfernen",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Link kopieren",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Link bearbeiten",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// oder Mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Geben Sie einen Link ein, der mit http://, https:// oder mailto beginnt:"
 };
 
 setupLocale({ localeCode: "de", strings: germanSurveyStrings, nativeName: "deutsch", englishName: "German" });

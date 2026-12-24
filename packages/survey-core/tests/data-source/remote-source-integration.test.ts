@@ -769,6 +769,8 @@ describe("Remote data source: attaching and detaching a source", () => {
   test("matrix: after a detach the records of the authored rowCount are stored", async () => {
     const { survey, question } = createLocalMatrix({ rowCount: 3 });
     question.value = [{ col1: "a" }];
+    // The value gives the count; rowCount pads it again.
+    question.rowCount = 3;
     expect(question.rowCount, "#1").toBe(3);
     expect(question["dataList"].loadedCount, "#2: padded up to rowCount").toBe(3);
     question.dataSource = new FakeServerSource(serverRecords(2));
@@ -3734,7 +3736,7 @@ describe("Remote data source: survey clean-ups and outside assignments leave the
     expectUntouched(survey, question, source, before);
   });
   test("matrix: completing with rowsVisibleIf hiding a row and a hidden column sends nothing", async () => {
-    const json = { rowsVisibleIf: "{row.col1} != 'v1'", columns: [{ name: "col1" }, { name: "col2" }, { name: "hidden1", visibleIf: "false" }] };
+    const json = { rowsVisibleIf: "{row.col1} != 'v1'", cellType: "text", columns: [{ name: "col1" }, { name: "col2" }, { name: "hidden1", visibleIf: "false" }] };
     const { survey, question, source } = await createOwned("matrix", ownedRecords(5), json);
     const before = takeState(question);
     expect(survey.tryComplete(), "#1").toBe(true);

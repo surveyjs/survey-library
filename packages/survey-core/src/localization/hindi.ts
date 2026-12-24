@@ -59,6 +59,8 @@ export var hindiStrings = {
   completeText: "पूरा",
   // "Preview"
   previewText: "पूर्वसमीक्षा",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "पूर्वावलोकन",
   // "Edit"
   editText: "संपादित",
   // "Start"
@@ -78,7 +80,7 @@ export var hindiStrings = {
   // [Auto-translated] "Deselect all"
   deselectAllItemText: "सभी को अचयनित करें",
   // "Page {0} of {1}"
-  progressText: "पृष्ठ 1 में से 0",
+  progressText: "पृष्ठ {1} में से {0}",
   // [Auto-translated] "{0} of {1}"
   indexText: "{1} का {0}",
   // "{0} of {1}"
@@ -88,7 +90,7 @@ export var hindiStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{1} सवालों में से {0} के जवाब दिए",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "{1} प्रश्न {0}",
+  questionPositionProgressText: "प्रश्न {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "सर्वेक्षण में कोई दृश्यमान पृष्ठ या प्रश्न नहीं है",
   // "Thank you for completing the survey"
@@ -198,7 +200,7 @@ export var hindiStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "पंक्ति {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{पंक्तिशीर्षक}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "नया जोड़ें",
   // "Remove"
@@ -389,6 +391,8 @@ export var hindiStrings = {
   filterPresetTitleExists: "इस नाम वाला एक प्रीसेट पहले से मौजूद है।",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "फ़िल्टर करने के लिए कम से कम एक फ़ील्ड चुनें।",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "प्रत्येक चयनित फ़ील्ड के लिए कम से कम एक मान चुनें।",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "एक अभिव्यक्ति दर्ज करें।",
   // [Auto-translated] "The expression is not valid."
@@ -454,7 +458,45 @@ export var hindiStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "खोलने के लिए",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "बंद करने के लिए"
+  keyboardHintCloseText: "बंद करने के लिए",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "साहसिक रूप से",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "इटैलिक के लिए",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "रेखांकित करने के लिए",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "फॉर्मेटिंग",
+  // [Auto-translated] "Bold"
+  richTextBold: "बोल्ड",
+  // [Auto-translated] "Italic"
+  richTextItalic: "तिरछा",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "रेखांकित करें",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "स्ट्राइकथ्रू",
+  // [Auto-translated] "Link"
+  richTextLink: "लिंक",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "बुलेटेड सूची",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "क्रमांकित सूची",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "स्पष्ट स्वरूपण",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "लिंक शीर्षक",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "लिंक हटाएँ",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "लिंक कॉपी करें",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "लिंक संपादित करें",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, या mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https://, या mailto से शुरू होने वाला लिंक दर्ज करें:"
 };
 
 setupLocale({ localeCode: "hi", strings: hindiStrings, nativeName: "हिन्दी", englishName: "Hindi" });

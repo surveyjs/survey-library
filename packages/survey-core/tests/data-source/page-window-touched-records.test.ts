@@ -187,7 +187,10 @@ describe("Page window: an assignment made while another one is running", () => {
     data.splice(1, 1);
     survey.setValue("pd", data);
     expect(calls, "#2: the outer assignment and the nested one").toBe(2);
-    expect(getPageState(question).edited, "#3: the edited record is record 2 now; record 0 was written").toEqual([0, 2]);
+    /* The count follows the assigned value after its handlers, as the matrix's rowCount does: the nested write reads
+       the records padded up to the old count, stores them, and the whole changed part is marked. */
+    expect(question.panelCount, "#3: the nested write stored the padded record").toBe(6);
+    expect(getPageState(question).edited, "#4").toEqual([0, 1, 2, 3, 4, 5]);
   });
   test("matrix: the outer assignment still moves the edited set along", () => {
     const survey = createMatrixSurvey({ pageSize: 2, columns: [{ name: "id", cellType: "text" }, { name: "a", cellType: "text" }] },
@@ -444,14 +447,13 @@ describe("Page window: matrix duplicates off the page", () => {
     expect(unpaged.tryComplete(), "#3: the same without paging").toBe(true);
   });
   test("padded records are read as the default row value", () => {
-    // A value assigned shorter than rowCount after the rows are built keeps rowCount (the rowCount setter
-    // stores the records, and a build writes the default row value back).
-    const survey = createMatrixSurvey({ rowCount: 12, pageSize: 5, keyName: "name", defaultRowValue: { name: "same" } });
+    // A value below the minimum counts the minimum: records 10 and 11 are created with the default row value, and stored.
+    const survey = createMatrixSurvey({ minRowCount: 12, pageSize: 5, keyName: "name", defaultRowValue: { name: "same" } });
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("md");
     matrix.visibleRows;
     matrix.value = records(10);
     expect(matrix.rowCount, "#1: rowCount").toBe(12);
-    expect(matrix.getPropertyValueWithoutDefault("value").length, "#1: records 10 and 11 are padded, not stored").toBe(10);
+    expect(matrix.getPropertyValueWithoutDefault("value").length, "#1: records 10 and 11 are stored").toBe(12);
     expect(matrix.pageIndex, "#2").toBe(0);
     expect(survey.tryComplete(), "#3: the two padded records are a pair").toBe(false);
     expect(matrix.pageIndex, "#4").toBe(2);
@@ -2194,11 +2196,11 @@ describe("Paged dynamic panel: clearing invisible values gives the unpaged answe
       { type: "panel", name: "box", visibleIf: "{panel.show} = 'yes'", elements: [{ type: "text", name: "secret" }] }];
     expect(expectSameAsUnpaged({ templateElements: template }, sixRecords(showOnThree)).pd).toEqual(onlyThreeKeepsSecret);
   });
-  test("a record templateVisibleIf hides keeps its visible answers and loses the invisible ones", () => {
+  test("a record templateVisibleIf hides goes at complete; a visible record loses its invisible answers", () => {
     const template = [{ type: "text", name: "show" }, { type: "text", name: "a" }, { type: "text", name: "secret", visibleIf: "{panel.a} = 'x'" }];
     const data = sixRecords((i: number): any => ({ show: i % 2 === 1 ? "hide" : "no", a: "y", secret: "s" + i }));
     expect(expectSameAsUnpaged({ templateVisibleIf: "{panel.show} != 'hide'", templateElements: template }, data).pd)
-      .toEqual(sixRecords((i: number): any => ({ show: i % 2 === 1 ? "hide" : "no", a: "y" })));
+      .toEqual([{ show: "no", a: "y" }, { show: "no", a: "y" }, { show: "no", a: "y" }]);
   });
   test("clearIfInvisible none keeps every answer", () => {
     const template = [{ type: "text", name: "show" }, { type: "text", name: "secret", visibleIf: "{panel.show} = 'yes'", clearIfInvisible: "none" }];

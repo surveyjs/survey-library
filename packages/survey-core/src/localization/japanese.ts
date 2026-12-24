@@ -59,6 +59,8 @@ export var japaneseSurveyStrings = {
   completeText: "完了",
   // "Preview"
   previewText: "プレビュー",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "プレビュー",
   // "Edit"
   editText: "編集",
   // "Start"
@@ -88,7 +90,7 @@ export var japaneseSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0}/{1}問回答済",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "質問{0}{1}",
+  questionPositionProgressText: "質問 {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "アンケートに表示可能な要素がありません。",
   // "Thank you for completing the survey"
@@ -389,6 +391,8 @@ export var japaneseSurveyStrings = {
   filterPresetTitleExists: "この名前のプリセットはすでに存在します。",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "フィルター対象のフィールドを少なくとも1つ選択してください。",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "選択した各フィールドに対して少なくとも1つの値を選択してください。",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "式を入力してください。",
   // [Auto-translated] "The expression is not valid."
@@ -454,7 +458,45 @@ export var japaneseSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "開会",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "締めくくり"
+  keyboardHintCloseText: "締めくくり",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "太字の場合",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "斜体の場合",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "下線の場合",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "フォーマット",
+  // [Auto-translated] "Bold"
+  richTextBold: "太字",
+  // [Auto-translated] "Italic"
+  richTextItalic: "斜体",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "下線",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "削除線",
+  // [Auto-translated] "Link"
+  richTextLink: "リンク",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "箇条書きリスト",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "番号付きリスト",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "明確な書式設定",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "リンクタイトル",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "リンクを削除する",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "リンクをコピー",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "編集リンク",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://、https://、またはメールト:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://、https://、または mailto で始まるリンクを入力してください:"
 };
 
 setupLocale({ localeCode: "ja", strings: japaneseSurveyStrings, nativeName: "日本語", englishName: "Japanese" });

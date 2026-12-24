@@ -2183,11 +2183,11 @@ describe("custom questions", () => {
     expect(onValueChangedCounter, "#2").toBe(0);
     expect(q.value, "#3").toEqual({ corner: 0, cornerRadius: "0px" });
 
+    // The expression's recompute is written inside the write of corner: the survey notifies once, with both keys.
     q.contentPanel.getQuestionByName("corner").value = 5;
-    expect(onValueChangedCounter, "#4").toBe(2);
+    expect(onValueChangedCounter, "#4").toBe(1);
     expect(q.value, "#5").toEqual({ corner: 5, cornerRadius: "5px" });
-    expect(_data[0], "#6").toEqual({ corner: 5, cornerRadius: "0px" });
-    expect(_data[1], "#7").toEqual({ corner: 5, cornerRadius: "5px" });
+    expect(_data[0], "#6").toEqual({ corner: 5, cornerRadius: "5px" });
 
     q.value = { corner: 4 };
     expect(q.value, "#8").toEqual({ corner: 4, cornerRadius: "4px" });

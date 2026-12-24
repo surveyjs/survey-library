@@ -44,8 +44,8 @@ In single- and multiple-selection question types (Dropdown, Checkbox, Radio Butt
 
 Certain question types can contain multiple values. Use a dot symbol to access a specific value (item or cell):
 
-<div class="v2-class---doc-table-container">
-  <table class="v2-class---doc-table-container__table">
+<div class="sio-doc-table-container">
+  <table class="sio-doc-table-container__table">
     <thead>
       <tr>
         <th>Question Type</th>
@@ -76,8 +76,8 @@ Certain question types can contain multiple values. Use a dot symbol to access a
 
 In question types whose value is an array, you can use zero-based indices to access a specific item, question, or matrix cell:
 
-<div class="v2-class---doc-table-container">
-  <table class="v2-class---doc-table-container__table">
+<div class="sio-doc-table-container">
+  <table class="sio-doc-table-container__table">
     <thead>
       <tr>
         <th>Question Type</th>
@@ -115,8 +115,8 @@ In question types whose value is an array, you can use zero-based indices to acc
 
 You can also use prefixes, such as `row`, `panel`, `parentPanel`, and `composite` to access a specific question or cell relative to the question you configure: 
 
-<div class="v2-class---doc-table-container">
-  <table class="v2-class---doc-table-container__table">
+<div class="sio-doc-table-container">
+  <table class="sio-doc-table-container__table">
     <thead>
       <tr>
         <th>Question Type</th>

@@ -59,6 +59,8 @@ export var koreanStrings = {
   completeText: "완료",
   // "Preview"
   previewText: "미리보기",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "미리보기",
   // "Edit"
   editText: "수정",
   // "Start"
@@ -389,6 +391,8 @@ export var koreanStrings = {
   filterPresetTitleExists: "이 이름을 가진 프리셋이 이미 존재합니다.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "필터링할 필드 중 적어도 하나 선택하세요.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "선택된 각 필드에 대해 최소 하나의 값을 선택하십시오.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "식을 입력하세요.",
   // [Auto-translated] "The expression is not valid."
@@ -454,7 +458,45 @@ export var koreanStrings = {
   // "to open"
   keyboardHintOpenText: "열기",
   // "to close"
-  keyboardHintCloseText: "닫기"
+  keyboardHintCloseText: "닫기",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "굵기",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "이탤릭체에 대하여",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "밑줄 밑줄",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "서식",
+  // [Auto-translated] "Bold"
+  richTextBold: "굵게",
+  // [Auto-translated] "Italic"
+  richTextItalic: "이탤릭",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "밑줄 긋기",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "취소",
+  // [Auto-translated] "Link"
+  richTextLink: "링크",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "글머리표 목록",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "번호가 매겨진 목록",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "명확한 서식",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "링크 제목",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "링크 제거",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "링크 복사",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "편집 링크",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, 또는 메일토:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https:// 또는 mailto로 시작하는 링크를 입력하세요:"
 };
 
 setupLocale({ localeCode: "ko", strings: koreanStrings, nativeName: "한국어", englishName: "Korean" });

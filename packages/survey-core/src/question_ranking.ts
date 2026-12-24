@@ -201,8 +201,37 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   }
 
   updateValueFromSurvey(newValue: any, clearData: boolean): void {
+    this.completeStoredValueInPlace(newValue);
     super.updateValueFromSurvey(newValue, clearData);
     if (newValue)this.isValueSetByUser = true;
+  }
+  // A partial order (question.value, defaultValue) is completed before it reaches the survey,
+  // so the survey gets one write with the completed order (#11672)
+  protected setNewValue(newValue: any): void {
+    super.setNewValue(this.getCompletedRankedValue(newValue));
+  }
+  private getCompletedRankedValue(value: any): any {
+    if (this.selectToRankEnabled || this.isLoadingFromJson || !Array.isArray(value) || value.length === 0) return value;
+    const res = this.getRankedValueByVisibleChoices(value);
+    return this.isSameOrder(res, value) ? value : res;
+  }
+  private isSameOrder(x: Array<any>, y: Array<any>): boolean {
+    return Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((item, index) => item === y[index]);
+  }
+  // survey.setValue stores the array it passes to updateValueFromSurvey and reports the same array in onValueChanged:
+  // completing a partial order in place makes the completed order the stored and reported one, with no second
+  // write (#11672). Other callers (survey.data, mergeData) pass a copy: the copy is restored and
+  // onSurveyValueChanged writes the completed order to the data as before. A question in a panel or a row
+  // keeps that behavior too: its container holds its own copy of the survey value.
+  private completeStoredValueInPlace(value: any): void {
+    if (!this.survey || <any>this.data !== this.survey) return;
+    const res = this.getCompletedRankedValue(value);
+    if (res === value) return;
+    const original = value.slice();
+    value.splice(0, value.length, ...res);
+    if (!this.isSameOrder(this.data.getValue(this.getValueName()), res)) {
+      value.splice(0, value.length, ...original);
+    }
   }
 
   public localeChanged = (): void => {

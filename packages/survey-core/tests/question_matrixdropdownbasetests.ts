@@ -3788,9 +3788,9 @@ describe("the Multi-Select Matrix rows and their answers", () => {
       expect(edit(pageSize, {}), name + "an empty record").toEqual({ r1: { a: 5 }, r2: { a: 2 }, r3: {} });
       expect(edit(pageSize, 7), name + "a record that is not an object").toEqual({ r1: { a: 5 }, r2: { a: 2 }, r3: 7 });
       expect(edit(pageSize, { b: null }), name + "an empty key that is not a column").toEqual({ r1: { a: 5 }, r2: { a: 2 }, r3: { b: null } });
-      expect(edit(pageSize, { a: null, b: null }), name + "an empty column key goes").toEqual({ r1: { a: 5 }, r2: { a: 2 }, r3: { b: null } });
+      expect(edit(pageSize, { a: null, b: null }), name + "an empty column key stays").toEqual({ r1: { a: 5 }, r2: { a: 2 }, r3: { a: null, b: null } });
       [null, 0, false, ""].forEach(falsy => {
-        expect(edit(pageSize, falsy), name + "a falsy record goes, as a built row drops it: " + JSON.stringify(falsy)).toEqual({ r1: { a: 5 }, r2: { a: 2 } });
+        expect(edit(pageSize, falsy), name + "a falsy record stays: " + JSON.stringify(falsy)).toEqual({ r1: { a: 5 }, r2: { a: 2 }, r3: falsy });
       });
     });
     const survey = new SurveyModel({ elements: [{ type: "matrixdropdown", name: "m", rows: ["r1", "r2"], columns: [{ name: "c1", cellType: "text" }] }] });
@@ -3798,9 +3798,8 @@ describe("the Multi-Select Matrix rows and their answers", () => {
     (<QuestionMatrixDropdownModel>survey.getQuestionByName("m")).visibleRows[1].cells[0].question.value = "b";
     expect(survey.getValue("m"), "the edited row is the second one").toEqual({ r1: {}, r2: { c1: "b" } });
   });
-  /* Generating the rows cleans the record of every row, in one value change: a falsy record goes, and so
-     does a column key with an empty value. A write after that keeps the records of the other rows as they
-     are stored. The expected values are the released ones. */
+  /* Generating the rows writes no record: a falsy record and a column key with an empty value stay as they are
+     stored, as survey.data stores them. A write keeps the records of the other rows as they are stored. */
   const createTwoColumns = (json?: any): { survey: SurveyModel, matrix: QuestionMatrixDropdownModel, events: () => number } => {
     const survey = new SurveyModel({ elements: [Object.assign({ type: "matrixdropdown", name: "m", rows: ["r1", "r2"],
       columns: [{ name: "c1", cellType: "text" }, { name: "c2", cellType: "text" }] }, json)] });
@@ -3809,7 +3808,7 @@ describe("the Multi-Select Matrix rows and their answers", () => {
     return { survey: survey, matrix: <QuestionMatrixDropdownModel>survey.getQuestionByName("m"), events: (): number => events };
   };
   const falsyRecords = [null, 0, false, ""];
-  test("building the rows drops a falsy row record with one value change, also at completion", () => {
+  test("building the rows keeps a falsy row record without a value change, also at completion", () => {
     falsyRecords.forEach(falsy => {
       const build = (how: (survey: SurveyModel, matrix: QuestionMatrixDropdownModel) => void): { data: any, events: number } => {
         const { survey, matrix, events } = createTwoColumns();
@@ -3818,7 +3817,7 @@ describe("the Multi-Select Matrix rows and their answers", () => {
         return { data: survey.data, events: events() };
       };
       const name = JSON.stringify(falsy) + ": ";
-      const expected = { data: { m: { r2: { c1: "b" } } }, events: 1 };
+      const expected = { data: { m: { r1: falsy, r2: { c1: "b" } } }, events: 0 };
       expect(build((survey, matrix): void => { matrix.visibleRows; }), name + "visibleRows").toEqual(expected);
       expect(build((survey, matrix): void => { matrix.renderedTable; }), name + "renderedTable").toEqual(expected);
       let completed: any;
@@ -3829,12 +3828,12 @@ describe("the Multi-Select Matrix rows and their answers", () => {
       expect(completed, name + "the completion data").toEqual(expected.data);
     });
   });
-  test("a value holding only a falsy row record is cleared when the rows are built, and kept by a completion that builds none", () => {
+  test("a value holding only a falsy row record is kept when the rows are built and by a completion that builds none", () => {
     const built = createTwoColumns();
     built.survey.data = { m: { r1: null } };
     built.matrix.visibleRows;
-    expect(built.survey.data, "#1").toEqual({});
-    expect(built.events(), "#2").toBe(1);
+    expect(built.survey.data, "#1").toEqual({ m: { r1: null } });
+    expect(built.events(), "#2").toBe(0);
     const completed = createTwoColumns();
     completed.survey.data = { m: { r1: null } };
     completed.survey.doComplete();
@@ -3851,14 +3850,14 @@ describe("the Multi-Select Matrix rows and their answers", () => {
       expect(events() - before, JSON.stringify(r1) + ": one change").toBe(1);
     });
   });
-  test("addColumn generates the rows again and drops a falsy row record without a value change event", () => {
+  test("addColumn generates the rows again and keeps a falsy row record without a value change event", () => {
     [null, ""].forEach(r1 => {
       const { survey, matrix, events } = createTwoColumns();
       survey.data = { m: { r1: r1, r2: { c1: "b" } } };
       matrix.visibleRows;
       const before = events();
       matrix.addColumn("c3");
-      expect(survey.data, JSON.stringify(r1)).toEqual({ m: { r2: { c1: "b" } } });
+      expect(survey.data, JSON.stringify(r1)).toEqual({ m: { r1: r1, r2: { c1: "b" } } });
       expect(events() - before, JSON.stringify(r1) + ": no event").toBe(0);
     });
     const { survey, matrix } = createTwoColumns();
@@ -3866,22 +3865,22 @@ describe("the Multi-Select Matrix rows and their answers", () => {
     matrix.addColumn("c3");
     expect(survey.data, "rows not built: nothing is generated").toEqual({ m: { r1: null, r2: { c1: "b" } } });
   });
-  test("a rows change: the records are cleaned when the rows are generated", () => {
+  test("a rows change: generating the rows writes no record; a write drops a removed row and a falsy record", () => {
     const notBuilt = createTwoColumns();
     notBuilt.survey.data = { m: { r1: null, r2: { c1: "b" } } };
     notBuilt.matrix.rows = <any>["r1"];
     expect(notBuilt.survey.data, "#1").toEqual({ m: { r1: null, r2: { c1: "b" } } });
     expect(notBuilt.events(), "#2: nothing is generated yet").toBe(0);
     notBuilt.matrix.visibleRows;
-    expect(notBuilt.survey.data, "#3").toEqual({ m: { r2: { c1: "b" } } });
-    expect(notBuilt.events(), "#4").toBe(1);
+    expect(notBuilt.survey.data, "#3").toEqual({ m: { r1: null, r2: { c1: "b" } } });
+    expect(notBuilt.events(), "#4").toBe(0);
     const built = createTwoColumns();
     built.survey.data = { m: { r1: null, r2: 0 } };
     built.matrix.visibleRows;
     const before = built.events();
     built.matrix.rows = <any>["r2"];
     expect(built.survey.data, "#5").toEqual({});
-    expect(built.events() - before, "#6: the build cleaned the value already").toBe(0);
+    expect(built.events() - before, "#6: the rows change writes the value").toBe(1);
   });
   test("a cell write into a row whose record is not an object stores the cell alone", () => {
     ["x", 5, [1]].forEach(r1 => {
@@ -3894,7 +3893,7 @@ describe("the Multi-Select Matrix rows and their answers", () => {
       });
     });
   });
-  test("paging: building the page cleans the records of the other pages, as without paging", () => {
+  test("paging: building the page keeps the records of the other pages as stored, as without paging", () => {
     [null, { c1: "" }].forEach(r3 => {
       const run = (pageSize: number): { built: any, completed: any } => {
         const { survey, matrix } = createTwoColumns({ rows: ["r1", "r2", "r3"], pageSize: pageSize });
@@ -3905,27 +3904,27 @@ describe("the Multi-Select Matrix rows and their answers", () => {
         return { built: built, completed: survey.data };
       };
       const unpaged = run(0);
-      expect(unpaged.built, JSON.stringify(r3) + ": #1").toEqual({ m: { r1: { c1: "a" }, r2: { c1: "b" } } });
+      expect(unpaged.built, JSON.stringify(r3) + ": #1").toEqual({ m: { r1: { c1: "a" }, r2: { c1: "b" }, r3: r3 } });
       expect(run(1), JSON.stringify(r3) + ": #2").toEqual(unpaged);
     });
   });
 });
 
 describe("the shared record rules of the matrices, on the released path", () => {
-  test("a matrix keeps a comment key, a totals key and drops an unknown key, as released", () => {
+  test("a matrix keeps a comment key and drops an unknown key and a key with the totals suffix in the middle", () => {
     const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 0, columns: [{ name: "a", cellType: "text" }] }] });
     survey.data = { m: [{ a: 1, "a-Comment": "c", "x-total-y": 2, zz: 3, "b-Comment": 4 }] };
     (<QuestionMatrixDynamicModel>survey.getQuestionByName("m")).visibleRows;
     survey.clearIncorrectValues();
-    expect(survey.data).toEqual({ m: [{ "a-Comment": "c", "x-total-y": 2, a: 1 }] });
+    expect(survey.data).toEqual({ m: [{ "a-Comment": "c", a: 1 }] });
   });
-  test("a cleared cell removes the row's key, and a write drops a record holding only null, on and off the page", () => {
+  test("a cleared cell removes the row's key, and a write keeps a record holding only null, on and off the page", () => {
     [0, 1].forEach(pageSize => {
       const survey = new SurveyModel({ elements: [{ type: "matrixdropdown", name: "m", pageSize: pageSize, rows: ["r1", "r2", "r3"], columns: [{ name: "a", cellType: "text" }] }] });
       survey.data = { m: { r1: { a: 1 }, r2: { a: 2 }, r3: { a: null } } };
       const matrix = <QuestionMatrixDropdownModel>survey.getQuestionByName("m");
       matrix.visibleRows[0].cells[0].question.value = null;
-      expect(survey.data, "pageSize " + pageSize).toEqual({ m: { r2: { a: 2 } } });
+      expect(survey.data, "pageSize " + pageSize).toEqual({ m: { r2: { a: 2 }, r3: { a: null } } });
     });
   });
   test("the display value and the filtered data of two rows with one key, as released", () => {
@@ -4004,14 +4003,19 @@ describe("Multi-Select Matrix: the plain data of an other answer is the stored a
   test("an expression built the rows before the data", () => {
     const { survey, matrix } = create(true);
     const plainData = matrix.getPlainData();
-    expect(plainData.value, "#1: the stored answer").toEqual({ r1: { c: ["x", "zz"] } });
-    expect(plainData.displayValue, "#2").toEqual({ r1: { c: "x, zz" } });
-    expect(matrix.getDisplayValue(false), "#3").toEqual({ r1: { c: "x, zz" } });
-    expect(matrix.getDisplayValue(true), "#4").toEqual({ r1: { c: "x, zz" } });
+    // The built row stores the comment its other value derives, as the survey does for a question.
+    expect(plainData.value, "#1: the stored answer").toEqual({ r1: { c: ["x", "zz"], "c-Comment": "zz" } });
+    expect(plainData.displayValue, "#2").toEqual({ r1: { c: "x, zz", "c-Comment": "zz" } });
+    expect(matrix.getDisplayValue(false), "#3").toEqual({ r1: { c: "x, zz", "c-Comment": "zz" } });
+    expect(matrix.getDisplayValue(true), "#4").toEqual({ r1: { c: "x, zz", "c-Comment": "zz" } });
     expect(matrix.value, "#5: the question keeps the stored answer").toEqual(survey.data.m);
   });
-  test("without the expression the plain value is the same", () => {
-    expect(create(false).matrix.getPlainData().value).toEqual(create(true).matrix.getPlainData().value);
+  test("without the expression the plain value is the same once the rows are built", () => {
+    // The rows store the comment the other value derives when they are built (build timing).
+    const matrix = create(false).matrix;
+    expect(matrix.getPlainData().value, "#1: not built").toEqual({ r1: { c: ["x", "zz"] } });
+    matrix.visibleRows;
+    expect(matrix.getPlainData().value, "#2").toEqual(create(true).matrix.getPlainData().value);
   });
 });
 describe("Matrix dropdown: row lookup by name", () => {
@@ -4299,5 +4303,54 @@ describe("Matrix cells copy the template question of their column", () => {
     expect(dropdownCell.getType(), "row 2").toBe("dropdown");
     expect(dropdownCell.isRequired, "isRequired of the dropdown cell").toBe(true);
     expect(dropdownCell.title, "title of the dropdown cell").toBe("Column");
+  });
+  test("Matrix totals are not stored while the matrix has no value, Bug#12583", () => {
+    const json = {
+      pages: [
+        { elements: [{ type: "radiogroup", name: "skip", choices: ["yes", "no"] }] },
+        { visibleIf: "{skip} <> 'yes'", elements: [{
+          type: "matrixdropdown", name: "m", rows: ["a", "b"],
+          columns: [{ name: "p", cellType: "text", inputType: "number", totalType: "sum" }]
+        }] }
+      ]
+    };
+    let survey = new SurveyModel(json);
+    expect(survey.data, "#1: right after loading").toEqual({});
+    survey.setValue("skip", "yes");
+    survey.doComplete();
+    expect(survey.data, "#2: the matrix page is skipped").toEqual({ skip: "yes" });
+
+    survey = new SurveyModel(json);
+    const matrix = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("m");
+    expect(matrix.visibleRows.length, "#3: rows are created").toBe(2);
+    expect(matrix.visibleTotalRow.cells[0].question.value, "#4: the total row shows 0").toBe(0);
+    expect(survey.data, "#5: rows and total row are created").toEqual({});
+    matrix.visibleRows[0].cells[0].question.value = 3;
+    expect(survey.data, "#6: the matrix has a value").toEqual({ m: { a: { p: 3 } }, "m-total": { p: 3 } });
+    matrix.visibleRows[0].cells[0].question.clearValue();
+    expect(survey.data, "#7: the cell is cleared").toEqual({});
+    matrix.visibleRows[1].cells[0].question.value = 5;
+    expect(survey.data, "#8: the matrix has a value again").toEqual({ m: { b: { p: 5 } }, "m-total": { p: 5 } });
+    matrix.clearValue();
+    expect(survey.data, "#9: the matrix value is cleared").toEqual({});
+    matrix.visibleRows[1].cells[0].question.value = 7;
+    expect(survey.data, "#10").toEqual({ m: { b: { p: 7 } }, "m-total": { p: 7 } });
+    survey.setValue("skip", "yes");
+    survey.doComplete();
+    expect(survey.data, "#11: the hidden matrix is cleared on complete with its totals").toEqual({ skip: "yes" });
+
+    survey = new SurveyModel(json);
+    const matrix2 = <QuestionMatrixDropdownModelBase>survey.getQuestionByName("m");
+    matrix2.visibleRows[0].cells[0].question.value = 0;
+    expect(survey.data, "#12: a real 0 is kept").toEqual({ m: { a: { p: 0 } }, "m-total": { p: 0 } });
+    matrix2.visibleRows[0].cells[0].question.clearValue();
+    expect(survey.data, "#13: the total does not change, but the matrix has no value").toEqual({});
+    matrix2.visibleRows[0].cells[0].question.value = 0;
+    survey.clearValue("m");
+    expect(survey.data, "#14: survey.clearValue").toEqual({});
+    survey.data = { m: { b: { p: 0 } } };
+    expect(survey.getValue("m-total"), "#15: survey.data is set").toEqual({ p: 0 });
+    survey.data = {};
+    expect(survey.data, "#16: survey.data is cleared").toEqual({});
   });
 });

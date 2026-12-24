@@ -21,6 +21,7 @@ export class SurveyElementBase<P, S> extends React.Component<P, S> {
     const key = options.name;
     if (!this.canUsePropInState(key)) return;
     this.changedStatePropNameValue = key;
+    this.changedElements.add(stateElement);
     this.setState((state: any) => {
       var newState: { [index: string]: any } = {};
       newState[key] = options.newValue;
@@ -62,6 +63,7 @@ export class SurveyElementBase<P, S> extends React.Component<P, S> {
   componentWillUnmount() {
     this.disableStateElementsRerenderEvent(Array.from(this.rerenderEventStateElements));
     this.rerenderEventStateElements.clear();
+    this.changedElements.clear();
     this.propertyAccessTracker.unsubscribe();
   }
   componentDidUpdate(prevProps: any, prevState: any) {
@@ -70,7 +72,19 @@ export class SurveyElementBase<P, S> extends React.Component<P, S> {
     stateElements.forEach((el) => {
       el.afterRerender();
     });
+    /* A component may render a property of an element that is not its state element: the question
+       component renders the question's choices, and only the SurveyQuestion wrapper has the question as
+       its state element. That element's animations wait for its rerender event, so it is fired here. */
+    const changedElements = Array.from(this.changedElements);
+    this.changedElements.clear();
+    changedElements.forEach((el) => {
+      if (stateElements.indexOf(el) < 0) {
+        el.afterRerender();
+      }
+    });
   }
+  // The elements whose tracked properties changed since the last render was committed.
+  private changedElements = new Set<Base>();
   private rerenderEventStateElements = new Set<Base>();
   private syncStateElementsRerenderEvent(): Array<Base> {
     const stateElements = this.getStateElements();

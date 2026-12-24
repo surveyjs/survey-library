@@ -754,7 +754,7 @@ describe("Records questions: writes through an item", () => {
   const editLogs: { [type: string]: Array<string> } = {
     matrixdynamic: matrixEditLog,
     matrixdropdown: matrixEditLog,
-    paneldynamic: ["changing:q", "changed:q", "trigger:x", "changing:q", "changed:q", "panelChanged:b=t:x", "panelChanged:a=x"]
+    paneldynamic: ["changing:q", "changed:q", "panelChanged:a=x", "trigger:x", "changing:q", "changed:q", "panelChanged:b=t:x"]
   };
   writeKinds.forEach(kind => {
     test("a child edit stores the record and runs the callbacks and the trigger in their order, " + kind.type, () => {
@@ -2235,7 +2235,8 @@ describe("Records questions: one survey write per operation", () => {
     });
     const nested = new SurveyModel(nestedJson);
     expect(countEvents(nested, () => { nested.data = copy(nestedData); }), "#2: a data load of the nested panels").toEqual({
-      "onDynamicPanelValueChanged:e": 6, "onDynamicPanelValueChanged:inner": 15, "onValueChanging:outer": 2, "onValueChanged:outer": 1
+      // The nested panels' builds write no record event: the first record's computed e is written in its build too.
+      "onDynamicPanelValueChanged:inner": 3, "onValueChanging:outer": 1, "onValueChanged:outer": 1
     });
     const matrix = new SurveyModel(rowsJson(["r0", "r1", "r2"]));
     matrix.getQuestionByName("m").visibleRows;
@@ -2282,8 +2283,9 @@ describe("Records questions: one survey write per operation", () => {
     survey.setValue("src", "");
     panel.value = [{ extra: "new" }, { extra: "new" }];
     expect(survey.getValue("outer"), "#2: the assignment").toEqual([{ extra: "new" }, { extra: "new" }]);
+    // The assignment changes extra and b of panel 1: its two events read the assigned value.
     survey.setValue("src", "w");
-    expect(reads, "#3").toEqual(["new/w"]);
+    expect(reads, "#3").toEqual(["new/", "new/", "new/w"]);
     expect(survey.runExpression("{outer[1].extra} + '/' + {outer[1].b}"), "#3: after the operation").toBe("new/w");
   });
   [
@@ -2473,8 +2475,9 @@ describe("Records questions: one survey write per operation", () => {
       items: (survey: SurveyModel): Array<any> => (<QuestionMatrixDropdownModel>survey.getQuestionByName("m")).visibleRows,
       // A matrix cell shows no required error on a value change: neither does a cell the respondent clears.
       result: { r0: { c: "v" }, r1: { c: "v" }, r2: { c: "v" } }, prefix: "row", clearError: 0,
-      // A row refuses a cell write that fails its validation on value changing (prepareRecordWrite).
-      atOnceWrites: 4, refusedData: { r0: answered(), r1: answered(), r2: answered() }
+      /* A row refuses a cell write that fails its validation on value changing (prepareRecordWrite). A row writes the
+         cleared field, as a panel does, so each clear goes at once. */
+      atOnceWrites: 7, refusedData: { r0: answered(), r1: answered(), r2: answered() }
     }
   ];
   const errorsOf = (items: Array<any>, name: string): Array<number> => items.map((item: any) => item.getQuestionByName(name).errors.length);

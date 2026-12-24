@@ -1,5 +1,6 @@
 import { QuestionCheckboxModel } from "../src/question_checkbox";
 import { QuestionRankingModel } from "../src/question_ranking";
+import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
 import { SurveyModel } from "../src/survey";
 import { settings as Settings, settings } from "../src/settings";
 import { Serializer } from "../src/jsonobject";
@@ -1144,6 +1145,62 @@ describe("question ranking", () => {
     expect(q.unRankingChoices.map((item) => item.value), "unRankingChoices").toEqual(q.visibleChoices.map((item) => item.value).filter((v) => v !== "c" && v !== "a"));
   });
 
+  test.each([
+    ["setValue", "order"], ["defaultValue", "order"],
+    ["setValue", "constructor"], ["defaultValue", "constructor"],
+    ["setValue", "toString"], ["defaultValue", "toString"]
+  ])("A partial ranking from %s for %s reports just the completed order, #11672", (source, name) => {
+    const survey = new SurveyModel({
+      elements: [{ type: "ranking", name, choices: ["a", "b", "c"] }]
+    });
+    const changes: Array<any> = [];
+    survey.onValueChanged.add((sender, options) => {
+      changes.push({ value: options.value, stored: sender.getValue(options.name) });
+    });
+    if (source === "setValue") {
+      survey.setValue(name, ["c"]);
+    } else {
+      survey.getQuestionByName(name).defaultValue = ["c"];
+    }
+    const expected = ["c", "a", "b"];
+    expect(survey.getValue(name)).toEqual(expected);
+    expect(changes).toEqual([{ value: expected, stored: expected }]);
+  });
+
+  test("A partial ranking from question.value or with an unknown item reports just the completed order, #11672", () => {
+    const survey = new SurveyModel({ elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"] }] });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    const changes: Array<any> = [];
+    survey.onValueChanged.add((_, options) => { changes.push(options.value); });
+    q.value = ["c"];
+    expect(survey.getValue("q1"), "question.value").toEqual(["c", "a", "b"]);
+    expect(changes, "question.value").toEqual([["c", "a", "b"]]);
+    changes.splice(0);
+    survey.setValue("q1", ["x", "b"]);
+    expect(survey.getValue("q1"), "unknown item").toEqual(["b", "a", "c"]);
+    expect(changes, "unknown item").toEqual([["b", "a", "c"]]);
+    changes.splice(0);
+    survey.setValue("q1", ["c", "b", "a"]);
+    expect(changes, "complete order").toEqual([["c", "b", "a"]]);
+  });
+  test("A partial ranking from survey.data, mergeData or in a dynamic panel is still completed in the data, #11672", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "ranking", name: "q1", choices: ["a", "b", "c"] },
+      { type: "paneldynamic", name: "pd", panelCount: 1, templateElements: [{ type: "ranking", name: "q2", choices: ["a", "b", "c"] }] }
+    ] });
+    survey.data = { q1: ["c"] };
+    expect(survey.data, "survey.data").toEqual({ q1: ["c", "a", "b"] });
+    survey.mergeData({ q1: ["b"] });
+    expect(survey.getValue("q1"), "mergeData").toEqual(["b", "a", "c"]);
+    const pd = <QuestionPanelDynamicModel>survey.getQuestionByName("pd");
+    const changes: Array<any> = [];
+    survey.onDynamicPanelValueChanged.add((_, options) => { changes.push(options.value); });
+    pd.panels[0].getQuestionByName("q2").value = ["c"];
+    expect(survey.getValue("pd"), "panel question value").toEqual([{ q2: ["c", "a", "b"] }]);
+    expect(changes, "panel question value").toEqual([["c", "a", "b"]]);
+    survey.setValue("pd", [{ q2: ["b"] }]);
+    expect(survey.getValue("pd"), "dynamic panel value").toEqual([{ q2: ["b", "a", "c"] }]);
+  });
   test("A11Y", () => {
     expect(new QuestionRankingModel("q1").ariaRole, "aria-role").toEqual("group");
   });

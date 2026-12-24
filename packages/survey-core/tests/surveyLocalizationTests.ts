@@ -275,6 +275,17 @@ describe("LocalizationsTests", () => {
     expect(surveyLocalization.getString("loadingFile", "pt-br"), "get from pt-br").toBe("Carregando...");
   });
 
+  test("pt-br: translations use the right meaning of the English text", () => {
+    const getString = (name: string) => surveyLocalization.getString(name, "pt-br");
+    expect(getString("matrix_row"), "a row of a table, not to row a boat").toBe("Linha");
+    expect(getString("noRowsText"), "rows, not queues").toBe("Não há linhas."); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    expect(getString("moveRowAriaLabel"), "a row, not a queue").toBe("Mover a linha {0}");
+    expect(getString("filterClearChip"), "to clear").toBe("Limpar {0}");
+    expect(getString("filterEditExpression"), "is translated").toBe("Editar...");
+    expect(getString("timerSec"), "is abbreviated as sec").toBe("seg");
+    expect(getString("ok")).toBe("OK");
+  });
+
   test("Support language dialect & current locale", () => {
     const locABABTest = {
       prop1: "Prop1 ABABTest",
@@ -334,6 +345,23 @@ describe("LocalizationsTests", () => {
       delete surveyLocalization.locales["ef"];
     }
   });
+  test("Bug#12578: questionPerPage progress text has a separator between the current question and the total", () => {
+    const survey = new SurveyModel({
+      showProgressBar: true,
+      questionsOnPageMode: "questionPerPage",
+      elements: [
+        { type: "text", name: "q1" },
+        { type: "text", name: "q2" },
+        { type: "text", name: "q3" }
+      ]
+    });
+    expect(survey.progressText, "en").toBe("Question 1 of 3");
+    survey.locale = "de";
+    expect(survey.progressText, "de").toBe("Frage 1 von 3");
+    survey.locale = "ru";
+    expect(survey.progressText, "ru").toBe("Вопрос 1 из 3"); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    survey.locale = "";
+  });
   test("Bug#11912: rootLang returns the locale in use when the survey uses the default locale", () => {
     const survey = new SurveyModel({ elements: [{ type: "boolean", name: "q1" }] });
     expect(survey.locale, "English by default, locale is empty").toBe("");
@@ -368,5 +396,24 @@ describe("LocalizationsTests", () => {
     } finally {
       surveyLocalization.defaultLocale = "en";
     }
+  });
+  test("Translations keep the placeholders of the English strings", () => {
+    const modules = import.meta.glob("../src/localization/*.ts", { eager: true }) as { [path: string]: any };
+    const getPlaceholders = (str: string): string => Array.from(new Set(str.match(/{[^}]*}+/g) || [])).sort().join(", ");
+    const errors: Array<string> = [];
+    Object.keys(modules).forEach(path => {
+      Object.keys(modules[path]).forEach(exportName => {
+        const strings = modules[path][exportName];
+        Object.keys(strings).forEach(key => {
+          const original = (<any>englishStrings)[key];
+          if (typeof original !== "string" || typeof strings[key] !== "string") return;
+          const expected = getPlaceholders(original);
+          const actual = getPlaceholders(strings[key]);
+          if (actual !== expected) errors.push(`${exportName}.${key}: expected "${expected}", got "${actual}"`);
+        });
+      });
+    });
+    expect(Object.keys(modules).length).toBeGreaterThan(50);
+    expect(errors).toEqual([]);
   });
 });

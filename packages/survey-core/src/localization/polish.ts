@@ -59,6 +59,8 @@ export var polishSurveyStrings = {
   completeText: "Gotowe",
   // "Preview"
   previewText: "Premiera",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Zapowiedź",
   // "Edit"
   editText: "Edycja",
   // [Auto-translated] "Start"
@@ -88,7 +90,7 @@ export var polishSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Odpowiedzi na {0}/{1} pytania",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Pytanie {0} {1}",
+  questionPositionProgressText: "Pytanie {0} z {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Nie ma widocznych pytań.",
   // "Thank you for completing the survey"
@@ -196,7 +198,7 @@ export var polishSurveyStrings = {
   // "There are no rows."
   noRowsText: "Nie ma rzędów.",
   // [Auto-translated] "Row {rowIndex}"
-  rowIndexTemplateTitle: "Wiersz {indeks wiersza}",
+  rowIndexTemplateTitle: "Wiersz {rowIndex}",
   // [Auto-translated] "{rowTitle}"
   rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
@@ -389,6 +391,8 @@ export var polishSurveyStrings = {
   filterPresetTitleExists: "Preset o tej nazwie już istnieje.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Wybierz co najmniej jedno pole do filtrowania.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Wybierz co najmniej jedną wartość dla każdego wybranego pola.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Wprowadź wyrażenie.",
   // [Auto-translated] "The expression is not valid."
@@ -472,7 +476,45 @@ export var polishSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "Otworzyć",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "do zamknięcia"
+  keyboardHintCloseText: "do zamknięcia",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "dla pogrubienia",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "dla kursywy",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "dla podkreślenia",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatowanie",
+  // [Auto-translated] "Bold"
+  richTextBold: "Pogrubienie",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kursywa",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Podkreśl",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Przekreśl",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Lista punktowana",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Lista numerowana",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Wyraźne formatowanie",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Tytuł linku",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Usuń link",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopiuj link",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Edytuj link",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// lub mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Wprowadź link zaczynający się od http://, https:// lub mailto:"
 };
 
 setupLocale({ localeCode: "pl", strings: polishSurveyStrings, nativeName: "polski", englishName: "Polish" });

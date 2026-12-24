@@ -502,10 +502,12 @@ const expectedReach: { [walk: string]: { reached: Array<string>, builds?: Array<
   "updateValueFromSurvey": {
     reached: ["md.cell", "md.hiddenRowCell", "md.detail", "md.detail.pd.item", "md.total", "mx.cell", "mx.hiddenRowCell", "pd.item", "pd.hiddenItem", "pd.static", "pd.choicePanel", "mt.editor", "cb.shownPanel", "cb.hiddenPanel", "rg.panel"]
   },
-  // matrices: the records model judges cell values by record. hidden item: cleared as a whole. multiple text, custom: the
-  // container clears its own value. showing choice panels: their questions are visible survey questions, cleared by the survey.
+  // records: the questions of the rows visibleRows gives (a matrixdropdown builds them) and of the panels; a hidden row is the
+  // owner's, cleared as a whole. hidden item: cleared as a whole. multiple text, custom: the container clears its own value.
+  // showing choice panels: their questions are visible survey questions, cleared by the survey.
   "clearValueIfInvisible": {
-    reached: ["pd.item", "pd.static", "cp.content", "cp.nested", "cb.hiddenPanel"]
+    reached: ["md.detail", "md.detail.pd.item", "pd.item", "pd.static", "cp.content", "cp.nested", "cb.hiddenPanel"],
+    builds: ["md.cell", "mx.cell"]
   },
   // matrices: a row gives its cells the survey when it is built. choice panels: a panel is bound to the survey when it is created.
   "setSurveyImpl": {

@@ -59,6 +59,8 @@ export var indonesianStrings = {
   completeText: "Selesai",
   // "Preview"
   previewText: "Pratinjau",
+  // [Auto-translated] "Preview"
+  previewNavigationTitle: "Pratinjau",
   // "Edit"
   editText: "Sunting",
   // "Start"
@@ -389,6 +391,8 @@ export var indonesianStrings = {
   filterPresetTitleExists: "Preset dengan nama ini sudah ada.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Pilih setidaknya satu bidang untuk difilter.",
+  // [Auto-translated] "Select at least one value for each selected field."
+  filterPresetNoFieldValues: "Pilih setidaknya satu nilai untuk setiap bidang yang dipilih.",
   // [Auto-translated] "Enter an expression."
   filterPresetNoExpression: "Masukkan sebuah ekspresi.",
   // [Auto-translated] "The expression is not valid."
@@ -454,7 +458,45 @@ export var indonesianStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "membuka",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "menutup"
+  keyboardHintCloseText: "menutup",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "untuk berani",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "untuk huruf miring",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "untuk garis bawah",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Format",
+  // [Auto-translated] "Bold"
+  richTextBold: "tebal",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Miring",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Garis bawah",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Tautan",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Daftar poin-poin",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Daftar bernomor",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Bersihkan format",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Judul tautan",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Hapus tautan",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Salin tautan",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Edit tautan",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, atau mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Masukkan tautan yang dimulai dengan http://, https://, atau mailto:"
 };
 
 setupLocale({ localeCode: "id", strings: indonesianStrings, nativeName: "bahasa indonesia", englishName: "Indonesian" });

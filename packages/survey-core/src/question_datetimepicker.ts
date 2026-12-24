@@ -199,6 +199,11 @@ export class QuestionDateTimePickerModel extends Question {
   private get hasSeparateFieldPopup(): boolean {
     return this.range && (this.isTime || this.isDateTime);
   }
+  // A desktop field works as a dropdown: the focus opens its popup and typing filters the time list.
+  // Ranges of time or date and time, and a time list.
+  private get opensOnFocus(): boolean {
+    return this.hasSeparateFieldPopup || (this.isTime && !this.isMultiSection);
+  }
   private get isMultiSection(): boolean {
     return this.timeView === "multiSection";
   }
@@ -422,6 +427,7 @@ export class QuestionDateTimePickerModel extends Question {
         if (!options.isVisible && !!this.timeListValue) {
           this.timeListValue.list.resetFocusedItem();
         }
+        if (!options.isVisible)this.keepTypedFilter = false;
         if (!options.isVisible && this.discardPopupDraft) {
           this.restoreOpenedInputDraft();
           this.updateCalendarValue();
@@ -667,7 +673,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   public onFocus(event: any): void {
     super.onFocus(event);
-    if (!this.hasSeparateFieldPopup || this.isInputReadOnly) return;
+    if (!this.opensOnFocus || this.isInputReadOnly) return;
     const index = this.inputElements.indexOf(event?.target);
     const nextField = index === 1 ? "end" : (this.range ? "start" : "single");
     if (nextField === "start" || nextField === "end")this.activeTimeField = nextField;
@@ -1470,7 +1476,18 @@ export class QuestionDateTimePickerModel extends Question {
       this.setInputText(target, target.value);
       if (this.isTime)this.syncTimeInputElement(target, field);
     }
+    // Typing into a desktop time list field (closed with Escape, say) opens the list filtered by the text
+    if (this.isTime && !this.isMultiSection && !this.isMobile && !this.isInputReadOnly && !this.isPopupVisible && this.isTypingKey(event)) {
+      this.keepTypedFilter = true;
+      this.openPopupForField(this.fieldOf(target));
+    }
   };
+  // Set while a list opened by typing is shown: the typed text keeps filtering it
+  private keepTypedFilter: boolean = false;
+  private isTypingKey(event: any): boolean {
+    const key = event?.key;
+    return typeof key === "string" && (key.length === 1 || key === "Backspace" || key === "Delete") && !event.ctrlKey && !event.metaKey && !event.altKey;
+  }
   public onKeyDown = (event: any): void => {
     if (this.isInputReadOnly || !event) return;
     const keyCode = event.keyCode || event.which;
@@ -1747,7 +1764,7 @@ export class QuestionDateTimePickerModel extends Question {
     // value from when the list opened, so it must not hide the rest of the slots.
     const opened = this.openedInputDraft;
     const openedText = !!opened ? (field === "end" ? opened.end : field === "start" ? opened.start : opened.single) : undefined;
-    if (this.isPopupVisible && input === openedText) return "";
+    if (this.isPopupVisible && input === openedText && !this.keepTypedFilter) return "";
     return input;
   }
   public selectTime(value: string, field?: "start" | "end"): void {

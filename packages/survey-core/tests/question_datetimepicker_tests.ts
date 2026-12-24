@@ -581,6 +581,36 @@ describe("QuestionDateTimePickerModel", () => {
     root.remove();
   });
 
+  test("A desktop time list works as a dropdown: the focus opens it and typing filters it", () => {
+    const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", step: 30 });
+    const root = document.createElement("div");
+    const input = document.createElement("input");
+    root.appendChild(input);
+    document.body.appendChild(root);
+    q.afterRenderQuestionElement(root);
+    const list = q.timeListModel;
+    q.isMobile = true;
+    q.onFocus({ target: input });
+    expect(q.popupModel.isVisible, "a phone: the field keeps the focus").toBe(false);
+    q.isMobile = false;
+    q.onFocus({ target: input });
+    expect(q.popupModel.isVisible, "the focus opens the list").toBe(true);
+    expect(list.visibleItems.length, "the whole list").toBe(48);
+    q.popupModel.hide();
+    input.value = "07";
+    q.onKeyUp({ target: input, key: "7" });
+    expect(q.popupModel.isVisible, "typing opens the closed list").toBe(true);
+    expect(list.visibleItems.map(item => item.id)).toEqual(["07:00", "07:30"]);
+    q.popupModel.hide();
+    q.onKeyUp({ target: input, key: "Shift" });
+    expect(q.popupModel.isVisible, "a modifier key does not open it").toBe(false);
+    const columns = createQuestion({ pickerType: "time", timeView: "multiSection" });
+    columns.onFocus({ target: {} });
+    expect(columns.popupModel.isVisible, "time columns open from the button").toBe(false);
+    q.beforeDestroyQuestionElement(root);
+    root.remove();
+  });
+
   test("A range has Start and End captions that can be changed and serialized", () => {
     const q = createQuestion({ range: true });
     expect(q.locStartLabel.renderedHtml).toBe("Start");

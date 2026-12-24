@@ -940,6 +940,76 @@ describe("reference/unknown - names in function arguments", () => {
     expect(withExpression("propertyValue('nosuchq', 'isVisible')")).toHaveLength(1);
     expect(withExpression("isContainerReady('nosuchpanel')")).toHaveLength(1);
   });
+  describe("a path is not a name (#12636)", () => {
+    const json = {
+      elements: [
+        { type: "panel", name: "panel1", elements: [
+          { type: "text", name: "q1", defaultValue: "a" },
+          { type: "panel", name: "panel2", elements: [{ type: "text", name: "q2" }] },
+        ] },
+        { type: "text", name: "address.city", defaultValue: "b" },
+        { type: "text", name: "q3", valueName: "shared" },
+        {
+          type: "paneldynamic", name: "dynamicPanel", panelCount: 1,
+          templateElements: [{ type: "text", name: "tq1", defaultValue: "c" }],
+        },
+      ],
+    };
+    function getSuggestion(expression: string): string | undefined {
+      const findings = withExpression(expression, json);
+      expect(findings, expression).toHaveLength(1);
+      expect(findings[0].reason, expression).toBe("functionArgNotFound");
+      return findings[0].suggestion;
+    }
+    test("displayValue reads a question by its name only", () => {
+      const run = (expression: string): any => {
+        const survey = new Model({ elements: json.elements.concat(<any>[{ type: "expression", name: "e1", expression: expression }]) });
+        return survey.getValue("e1");
+      };
+      expect(run("displayValue('q1')")).toBe("a");
+      expect(run("displayValue('address.city')")).toBe("b");
+      expect(run("displayValue('panel1.q1')")).toBeUndefined();
+      expect(run("displayValue('dynamicPanel[0].tq1')")).toBeUndefined();
+    });
+    test("a path is reported, with the name it ends with as the suggestion", () => {
+      expect(getSuggestion("displayValue('panel1.q1')")).toBe("q1");
+      expect(getSuggestion("displayValue('panel1.panel2.q2')")).toBe("q2");
+      expect(getSuggestion("displayValue('nosuchpanel.q1')")).toBe("q1");
+      expect(getSuggestion("displayValue('panel1.address.city')")).toBe("address.city");
+      expect(getSuggestion("displayValue('q1[0]')")).toBe("q1");
+    });
+    test("the finding names the whole path", () => {
+      const finding = withExpression("displayValue('panel1.q1')", json)[0];
+      expect(finding.messageData.name).toBe("panel1.q1");
+      expect(finding.message).toContain("\"panel1.q1\" is not found");
+    });
+    test("the suggestion is a name the function can find", () => {
+      expect(getSuggestion("displayValue('panel1.no_such_question')")).toBeUndefined();
+      // from outside the dynamic panel, the function does not find its template questions
+      expect(getSuggestion("displayValue('dynamicPanel[0].tq1')")).not.toBe("tq1");
+      // the function does not read a valueName
+      expect(getSuggestion("displayValue('panel1.shared')")).toBe("q3");
+      expect(getSuggestion("displayValue('address.cty')")).toBe("address.city");
+    });
+    test("the other functions that read an element by name", () => {
+      expect(getSuggestion("propertyValue('panel1.q1', 'isVisible')")).toBe("q1");
+      expect(getSuggestion("getComment('panel1.q1')")).toBe("q1");
+      expect(getSuggestion("isContainerReady('panel1.panel2')")).toBe("panel2");
+    });
+    test("a name with a dot in it is clean", () => {
+      expect(withExpression("displayValue('address.city')", json)).toHaveLength(0);
+    });
+    test("a path with a scope prefix is reported inside a dynamic panel", () => {
+      const lintInPanel = (expression: string): Array<ILintFinding> => unknownRefs({
+        elements: [{
+          type: "paneldynamic", name: "p1",
+          templateElements: [{ type: "text", name: "tq1" }, { type: "expression", name: "tq2", expression: expression }],
+        }],
+      });
+      expect(lintInPanel("displayValue('tq1')")).toHaveLength(0);
+      expect(lintInPanel("displayValue('panel.tq1')")[0].suggestion).toBe("tq1");
+    });
+  });
   test("a computed argument is not a name", () => {
     expect(withExpression("displayValue({q1})")).toHaveLength(0);
     expect(withExpression("sumInArray({m1}, {q1})")).toHaveLength(0);

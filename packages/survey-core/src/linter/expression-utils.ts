@@ -907,6 +907,30 @@ function classifyContainerName(name: string, site: { scope: Array<ScopeFrame> },
   return classifyTargetName(name, index, options);
 }
 
+// getQuestionByName, getPanelByName and getPageByName compare the whole string with the element
+// names, so 'panel1.q1' and 'q1[0]' find nothing, although {panel1.q1} and {q1[0]} are references.
+// A dotted name an element does have is one segment here, so it is no path. The suggestion is the
+// name the path ends with, if the same lookup finds it.
+function classifyExactName(name: string, classify: (text: string) => ParsedRef): ParsedRef {
+  const ref = classify(name);
+  const segments = ref.segments;
+  const last = segments.length - 1;
+  if (last < 0 || last === 0 && segments[0].index === undefined) return ref;
+  let suggestion: string | undefined;
+  if (last === 0) {
+    suggestion = !!ref.resolvedTo ? ref.resolvedTo.name : ref.suggestion;
+  } else {
+    const inner = classifyExactName(name.substring(segments[1].from), classify);
+    const isFound = inner.status === "resolved" && !!inner.resolvedTo;
+    // a typo in a dotted name: the suggestion spells the whole path
+    const isWhole = ref.status === "unknown" && ref.suggestionEnd === last;
+    suggestion = isFound ? inner.resolvedTo.name : isWhole ? ref.suggestion : inner.suggestion;
+  }
+  return {
+    raw: name, segments: [{ name: name }], status: "unknown", unknownSegmentIndex: 0, suggestion: suggestion,
+  };
+}
+
 function classifyFunctionArgName(name: string, scope: FunctionArgNameScope, fn: FunctionOperand,
   site: { scope: Array<ScopeFrame> }, index: SurveyIndex, options: ISurveyLintOptions):
   { ref: ParsedRef, container?: ElementRecord } | undefined {
@@ -916,8 +940,10 @@ function classifyFunctionArgName(name: string, scope: FunctionArgNameScope, fn: 
     if (!source) return undefined;
     return { ref: classifyArrayItemName(name, source.map), container: source.record };
   }
-  if (scope === "container") return { ref: classifyContainerName(name, site, index, options) };
-  return { ref: classifyTargetName(name, index, options) };
+  return {
+    ref: classifyExactName(name, text => scope === "container" ?
+      classifyContainerName(text, site, index, options) : classifyTargetName(text, index, options))
+  };
 }
 
 export function classifyFunctionArgRefs(site: ExpressionSite, index: SurveyIndex,

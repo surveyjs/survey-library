@@ -180,7 +180,7 @@ function getStickyOverlapDelta(el: HTMLElement, scroller: HTMLElement): number {
   return 0;
 }
 
-function revealElementInHorizontalScroller(el: HTMLElement, scroller: HTMLElement): void {
+export function revealElementInHorizontalScroller(el: HTMLElement, scroller: HTMLElement): void {
   const elRect = el.getBoundingClientRect();
   const { left, right } = getHorizontalViewport(scroller);
   const delta = getNearestScrollDelta(elRect.left, elRect.right, left, right, DomDocumentHelper.isRtlDirection(scroller));

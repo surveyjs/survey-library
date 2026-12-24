@@ -700,21 +700,11 @@ export class Question extends SurveyElement<Question>
   }
   protected onValueNameChanged(oldValue: string): void {
     if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      this.name,
-      !!oldValue ? oldValue : this.name
-    );
+    this.notifySurveyOnRenamed();
     this.initDataFromSurvey();
   }
   protected onNameChanged(oldValue: string): void {
     this.locTitle.strChanged();
-    if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      oldValue,
-      this.valueName ? this.valueName : oldValue
-    );
   }
   protected getAllChildren(): Base[] {
     return [
@@ -903,6 +893,10 @@ export class Question extends SurveyElement<Question>
   public getPanels(): Array<IPanel> {
     return null;
   }
+  // The elements inside the choices, of the created choice panels only
+  public getChoiceElements(): Array<IElement> { return []; }
+  // The elements of the template the records are built from: a dynamic panel template, a detail panel
+  public getRecordTemplateElements(): Array<IElement> { return []; }
   protected getPageVisibleIndex(): number { return (<any>this.page)?.visibleIndex || -1; }
   public delete(doDispose: boolean = true): void {
     this.removeFromParent();
@@ -1479,6 +1473,8 @@ export class Question extends SurveyElement<Question>
      rebuild: their questions write no static default into a record, and a question their first
      conditions hide keeps its answer, as for the objects built while the survey loads its data. */
   protected isBuildingChildrenForStoredRecords(): boolean { return false; }
+  // The question is built inside an object a records question builds for a record it holds (isBuildingChildrenForStoredRecords).
+  protected get isBuiltForStoredRecord(): boolean { return !!this.parentQuestion?.isBuildingChildrenForStoredRecords(); }
   // A records question while its value is being assigned (QuestionRecordsModel): its objects follow the assignment.
   protected isAssigningRecordsOfChildren(): boolean { return false; }
   /* The question is in an object a records question - at any depth - builds or updates while its value is
@@ -2201,9 +2197,7 @@ export class Question extends SurveyElement<Question>
   public get commentId(): string {
     return this.renderedId + "_comment";
   }
-  /**
-   * A unique value for the `name` HTML attribute of grouped inputs (e.g. radio buttons), so that questions sharing the same `name` (such as copies inside a Dynamic Panel) do not collapse into one input group.
-   */
+  // A unique value for the `name` HTML attribute of grouped inputs (e.g. radio buttons), so that questions sharing the same `name` (such as copies inside a Dynamic Panel) do not collapse into one input group.
   public get questionName(): string {
     return this.name + "_" + this.id;
   }
@@ -2870,11 +2864,6 @@ export class Question extends SurveyElement<Question>
   }
   // MERGE(V3): this doc block conflicts every merge - master (V2) adds `@since 2.5.30`, V3 omits
   // it (3.0.0 API in V3). Keep the V3 (no `@since`) doc on merge.
-  /**
-   * Returns the [`correctAnswer`](#correctAnswer) value used in quiz calculations. Descendant
-   * classes can override this method to exclude values that cannot be selected (for example,
-   * non-existent or invisible choices in select-based questions).
-   */
   protected getCorrectAnswerValue(): any {
     return this.correctAnswer;
   }
@@ -2904,6 +2893,10 @@ export class Question extends SurveyElement<Question>
   */
   public isAnswerCorrect(): boolean {
     return this.correctAnswerCount == this.quizQuestionCount;
+  }
+  // survey.clear(): the defaults apply again.
+  public updateValueOnSurveyClear(): void {
+    this.updateValueWithDefaults();
   }
   public updateValueWithDefaults(): void {
     if (this.isLoadingFromJson || (!this.isDesignMode && this.isDefaultValueEmpty())) return;
@@ -3166,6 +3159,21 @@ export class Question extends SurveyElement<Question>
         questions.push(this);
       }
     }
+  }
+  // The panels inside the nested elements, at any depth, for survey.getAllPanels(). The walk is the one of
+  // collectNestedQuestionsCore. The containers (a dynamic panel item, a detail panel, a choice panel) are not listed.
+  public addNestedPanels(list: Array<IPanel>, visibleOnly: boolean): void {
+    if (visibleOnly && !this.isVisible) return;
+    this.forEachNestedElement(info => {
+      if (info.location === "same" || info.role === "total") return;
+      let questions = getNestedElementQuestions(info);
+      if (info.element.isPanel) {
+        const panel = <PanelModel>info.element;
+        panel.addPanelsIntoList(list, visibleOnly);
+        if (visibleOnly) questions = panel.visibleQuestions;
+      }
+      questions.forEach(q => q.addNestedPanels(list, visibleOnly));
+    }, { build: "rows", visibleOnly: visibleOnly });
   }
   public getConditionJson(operator: string = null, path: string = null): any {
     const json = new JsonObject().toJsonObject(this);
@@ -3662,6 +3670,10 @@ export class Question extends SurveyElement<Question>
   // survey.setValue: the value it is about to store for the question's value name; the question may change it.
   public onSurveyValueChanging(newValue: any): any {
     return newValue;
+  }
+  // survey.setValue: the value equals the stored one, yet assigning it changes the question.
+  public isEqualSurveyValueChange(newValue: any): boolean {
+    return false;
   }
   updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     newValue = this.getUnbindValue(newValue);

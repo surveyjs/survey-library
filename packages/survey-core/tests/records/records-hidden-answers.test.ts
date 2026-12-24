@@ -33,7 +33,6 @@ class FakeOwner implements IHiddenAnswerTrackerOwner {
   public selfHidden = new Set<string>();
   public containerHidden = new Set<number>();
   public clearsOnContainer = true;
-  public keeps = true;
   public writes: Array<{ index: number, record: any }> = [];
   constructor(public records: Array<any>) { }
   public getSurvey(): any { return this.survey; }
@@ -70,7 +69,6 @@ class FakeOwner implements IHiddenAnswerTrackerOwner {
       this.records[change.index] = change.record;
     });
   }
-  public keepsHiddenAnswerStates(oldCount: number, newCount: number): boolean { return this.keeps; }
   public forEachBuiltRecordItem(func: (key: any, item: any) => void): void {
     this.items.forEach((item: FakeItem, index: number): void => { if (!!item) func(index, item); });
   }
@@ -153,19 +151,14 @@ describe("HiddenAnswerTracker: the states follow the record indexes", () => {
     expect(tracker["states"].get(0), "#1: the hidden one is first now").toEqual({ a: 2 });
     expect(tracker["states"].get(1), "#2").toEqual({ a: 3 });
   });
-  test("the end of an assignment from outside keeps the states of the records that stay, where the type keeps them", () => {
+  test("the end of an assignment from outside keeps the states of the records that stay", () => {
     const kept = createWithStates();
     kept.tracker.follow({ kind: "valueAssigned", oldRecords: [{}, {}, {}], newRecords: [{}, {}] });
     expect(keys(kept.tracker), "#1: the records past the new count go").toEqual([0, 1]);
-    const dropped = createWithStates();
-    dropped.owner.keeps = false;
-    dropped.tracker.follow({ kind: "valueAssigned", oldRecords: [{}, {}, {}], newRecords: [{}, {}, {}] });
-    expect(keys(dropped.tracker), "#2: a type that rebuilds its objects drops them").toEqual([]);
   });
   test("a key that is not an index - a keyed source's - is neither renumbered nor dropped by an assignment", () => {
     const { owner, tracker } = create([{ id: "x", a: 1 }]);
     owner.recordsSource = { getRecordStateKey: (index: number, record: any): any => "k" + record.id };
-    owner.keeps = false;
     tracker.clearHiddenAnswersWithoutObjects({});
     tracker.follow({ kind: "remove", remap: (): number => -1 });
     tracker.follow({ kind: "valueAssigned", oldRecords: [{}], newRecords: [] });
@@ -199,7 +192,7 @@ describe("HiddenAnswerTracker: an assignment that builds objects anew", () => {
     expect(selfHidden.cleared, "#2: the record's own flags, taken from the walk").toEqual(["onHidden"]);
     expect(containerHidden.cleared, "#3: the flags of the object it had").toEqual(["onHiddenContainer"]);
   });
-  test("an object that existed before clears nothing here, and nothing is taken where the type does not keep the states", () => {
+  test("an object that existed before clears nothing here, and nothing is taken for a source-owned question", () => {
     const { owner, tracker } = create([{ a: 0 }]);
     const question = new FakeItemQuestion(true, true);
     owner.items[0] = new FakeItem({ a: question });
@@ -207,10 +200,7 @@ describe("HiddenAnswerTracker: an assignment that builds objects anew", () => {
     question.visible = false;
     tracker.clearAnswersHiddenInNewObjects(taken);
     expect(question.cleared, "#1: it clears when it runs the assignment's conditions").toEqual([]);
-    owner.keeps = false;
-    expect(tracker.takeHiddenAnswerFlags([{ a: 0 }]), "#2").toBeUndefined();
-    owner.keeps = true;
     owner.isRemoteData = true;
-    expect(tracker.takeHiddenAnswerFlags([{ a: 0 }]), "#3: a source-owned question").toBeUndefined();
+    expect(tracker.takeHiddenAnswerFlags([{ a: 0 }]), "#2: a source-owned question").toBeUndefined();
   });
 });

@@ -15,7 +15,7 @@ export class ListComponent extends BaseAngular {
   @ViewChild("listContainerElement") listContainerElement!: ElementRef<HTMLDivElement>;
 
   trackItemBy = (_: any, item: Action) => {
-    return item.id;
+    return item.uniqueId;
   };
   getModel() {
     return this.model;

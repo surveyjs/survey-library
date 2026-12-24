@@ -65,6 +65,11 @@
   }
 }
 
+.sv-components-container-left:has(.sv_progress-toc--mobile) ~ .sv-components-column .sd-page__empty-header .sd-page__header {
+  // Without a survey header, the TOC button is placed over the page title
+  padding-right: calc(var(--sjs2-spacing-x400) + var(--sjs2-size-x600));
+}
+
 .sv_progress-toc.sv_progress-toc--sticky {
   position: sticky;
   height: auto;

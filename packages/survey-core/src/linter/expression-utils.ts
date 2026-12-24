@@ -1,11 +1,11 @@
 import { ArrayOperand, BinaryOperand, ConditionsParser, Const, findNameByPath, FunctionFactory, FunctionOperand, getBuiltInVariableNames, IExpressionError, IQuestionValueTypeInfo, isReturnColumnParam, Operand, parseValuePath, UnaryOperand, Variable } from "survey-core";
-import { FUNCTION_NAME_ARGS, FunctionArgNameScope } from "./catalog";
+import { FUNCTION_NAME_ARGS, FunctionNameArgs } from "./catalog";
 import { ISurveyLintOptions, LintReproductionStep } from "./types";
 import { SurveyLintHintReasons, SurveyLintReasons } from "./reasons";
 import { ILintResolvedSettings } from "./lint-settings";
 import { ExpressionNameFixer, parseReference, RefSuggestion, suggestForSegments } from "./name-fixer";
 import {
-  ElementRecord, ExpressionSite, getEffectiveType, NameRef, ParsedRef, ParsedRefSegment, ScopeFrame,
+  ElementKind, ElementRecord, ExpressionSite, getEffectiveType, NameRef, ParsedRef, ParsedRefSegment, ScopeFrame,
   ScopeFrameArrayItem, ScopeFrameComposite, ScopeFrameItemValue, ScopeFrameMatrixRow, ScopeFramePanelDynamic,
   SegmentLevel, SurveyIndex, CIMap, CIMultiMap, TriggerRecord,
   ITEM_FIELD_TYPE, SCOPE_INDEX_VARIABLE_TYPE, SCOPE_ROW_VALUE_TYPE,
@@ -854,6 +854,8 @@ export interface FunctionArgRef {
   argIndex: number;
   // the element whose entries the name is read from, for an inArray call
   container?: ElementRecord;
+  // what the function finds by the name, for any other call
+  kinds?: Array<ElementKind>;
 }
 
 // Variable extends Const, so the type tag - not instanceof - tells a written-out string from
@@ -893,31 +895,89 @@ function classifyArrayItemName(name: string, map: CIMultiMap<ElementRecord>): Pa
   return ref;
 }
 
-// getQuestionValueByContext walks up from the question the expression belongs to before it
-// asks the survey, so a sibling column or a template question answers its bare name here.
-// It is a question lookup (getQuestionByName), so the sub-elements by name, not the record's fields.
-function classifyContainerName(name: string, site: { scope: Array<ScopeFrame> },
-  index: SurveyIndex, options: ISurveyLintOptions): ParsedRef {
-  const scope = site.scope || [];
-  const panelFrame = findFrame<ScopeFramePanelDynamic>(scope, "panelDynamic");
-  const matrixFrame = findFrame<ScopeFrameMatrixRow>(scope, "matrixRow");
-  const local = matrixFrame && getFrameNames(matrixFrame).has(name) ? getFrameNames(matrixFrame)
-    : panelFrame && getFrameNames(panelFrame).has(name) ? getFrameNames(panelFrame) : undefined;
-  if (local) return classifyArrayItemName(name, local);
-  return classifyTargetName(name, index, options);
+// The maps a function looks an element up in, in the order it asks them. getQuestionValueByContext
+// walks up from the question the expression belongs to before it asks the survey, so a sibling
+// column or a template question answers its bare name here. It is a question lookup
+// (getQuestionByName), so the sub-elements by name, not the record's fields.
+function getElementNameMaps(def: FunctionNameArgs, site: { scope: Array<ScopeFrame> },
+  index: SurveyIndex): Array<CIMultiMap<ElementRecord>> {
+  const res: Array<CIMultiMap<ElementRecord>> = [];
+  if (def.scope === "container") {
+    const scope = site.scope || [];
+    const matrixFrame = findFrame<ScopeFrameMatrixRow>(scope, "matrixRow");
+    const panelFrame = findFrame<ScopeFramePanelDynamic>(scope, "panelDynamic");
+    if (matrixFrame) res.push(getFrameNames(matrixFrame));
+    if (panelFrame) res.push(getFrameNames(panelFrame));
+  }
+  res.push(index.byName);
+  return res;
 }
 
-function classifyFunctionArgName(name: string, scope: FunctionArgNameScope, fn: FunctionOperand,
+// getQuestionByName, getPanelByName and getPageByName compare the whole string with the element
+// names, letter case included. So the argument is not read as a reference: a path ('panel1.q1',
+// 'q1[0]'), a valueName, a calculated value or a built-in variable names nothing here.
+function classifyElementName(name: string, def: FunctionNameArgs, site: { scope: Array<ScopeFrame> },
+  index: SurveyIndex, options: ISurveyLintOptions): ParsedRef {
+  const isFindable = (record: ElementRecord): boolean => def.kinds.indexOf(record.kind) > -1;
+  const maps = getElementNameMaps(def, site, index);
+  const find = (text: string): ElementRecord | undefined => {
+    for (let i = 0; i < maps.length; i++) {
+      const record = maps[i].get(text).find(item => item.name === text && isFindable(item));
+      if (record) return record;
+    }
+    return undefined;
+  };
+  const ref: ParsedRef = { raw: name, segments: [{ name: name }], status: "resolved" };
+  const record = find(name);
+  if (record) {
+    ref.resolvedTo = record;
+    ref.resolvedKind = record.kind === "page" ? "page" : "element";
+    return ref;
+  }
+  // a name the host adds in code: an element it creates cannot be told from a variable
+  if (isKnownVariable(name, index, options)) {
+    ref.resolvedKind = "knownVariable";
+    return ref;
+  }
+  ref.status = "unknown";
+  ref.unknownSegmentIndex = 0;
+  const pool: Array<string> = [];
+  maps.forEach(map => map.forEach(records => records.filter(isFindable).forEach(item => pool.push(item.name))));
+  ref.suggestion = suggestElementName(name, pool, index, text => find(text) || index.byValueName.get(text).find(isFindable));
+  return ref;
+}
+
+// The name a path ends with ('panel1.q1' -> q1, 'q1[0]' -> q1), or the closest spelling of it. The
+// longest ending goes first: 'panel1.address.city' may end with "address.city" or with "city".
+function suggestElementName(name: string, pool: Array<string>, index: SurveyIndex,
+  find: (text: string) => ElementRecord | undefined): string | undefined {
+  const segments = parseValuePath(name, true);
+  const end = segments[segments.length - 1].to;
+  const endings = segments.map(segment => name.substring(segment.from, end));
+  for (let i = 0; i < endings.length; i++) {
+    const record = find(endings[i]);
+    if (record) return record.name;
+  }
+  // an element the function cannot find from here - a question of another dynamic panel, a panel where
+  // a question is expected - is written as it is named, so a similar name is not what the author meant
+  if (endings.some(text => index.elementNames.get(text).some(item => item.name === text))) return undefined;
+  for (let i = 0; i < endings.length; i++) {
+    const closest = ExpressionNameFixer.getClosestNames(endings[i], pool, 1)[0];
+    if (closest) return closest;
+  }
+  return undefined;
+}
+
+function classifyFunctionArgName(name: string, def: FunctionNameArgs, fn: FunctionOperand,
   site: { scope: Array<ScopeFrame> }, index: SurveyIndex, options: ISurveyLintOptions):
   { ref: ParsedRef, container?: ElementRecord } | undefined {
-  if (scope === "arrayItem") {
+  if (def.scope === "arrayItem") {
     const source = getArrayItemSource(fn.paramValues[0], index);
     // an unresolved first argument is reported on its own; what it holds is unknown here
     if (!source) return undefined;
     return { ref: classifyArrayItemName(name, source.map), container: source.record };
   }
-  if (scope === "container") return { ref: classifyContainerName(name, site, index, options) };
-  return { ref: classifyTargetName(name, index, options) };
+  return { ref: classifyElementName(name, def, site, index, options) };
 }
 
 export function classifyFunctionArgRefs(site: ExpressionSite, index: SurveyIndex,
@@ -936,10 +996,11 @@ export function classifyFunctionArgRefs(site: ExpressionSite, index: SurveyIndex
         // condition, which the runtime decides with this very function
         if (def.scope === "arrayItem" && argIndex > 1 &&
           !isReturnColumnParam(name, params[argIndex])) return;
-        const arg = classifyFunctionArgName(name, def.scope, fn, site, index, options);
+        const arg = classifyFunctionArgName(name, def, fn, site, index, options);
         if (!arg) return;
         res.push({
           ref: arg.ref, functionName: fn.functionName, argIndex: argIndex, container: arg.container,
+          kinds: def.kinds,
         });
       });
     });

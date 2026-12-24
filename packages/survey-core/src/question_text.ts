@@ -13,7 +13,7 @@ import { QuestionValueType, IVerifyDataContext } from "./question";
 import { getInputValueType } from "./questionValueTypes";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { InputMaskBase } from "./mask/mask_base";
-import { IMaskHintQuestion, MaskHintModel } from "./mask/mask_hint";
+import { IMaskHintSource, MaskHintModel } from "./mask/mask_hint";
 import { getAvailableMaskTypeChoices, IInputMask, IMaskLocaleChange } from "./mask/mask_utils";
 import { getRootNode } from "./utils/dom-utils";
 
@@ -28,7 +28,7 @@ import { getRootNode } from "./utils/dom-utils";
  *
  * [Color Input Demo](https://surveyjs.io/form-library/examples/color-input-question/ (linkStyle))
  */
-export class QuestionTextModel extends QuestionTextBase implements IMaskHintQuestion {
+export class QuestionTextModel extends QuestionTextBase implements IMaskHintSource {
   // Keeps the mask hint and owns the input element adapter.
   public readonly maskHintModel: MaskHintModel = new MaskHintModel(this);
   private doNotUpdateInputValue: boolean = false;

@@ -728,6 +728,64 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(completed.errors.map(error => error.name)).toEqual(["orders[1].items[0].sku"]);
   });
 
+  // A UI on the same model stands where its respondent is, so the entry is never read off that place.
+  const records = [{ a: "x" }, { a: "z" }];
+  const cells = [{ name: "a", cellType: "text" }, { name: "b", cellType: "text" }];
+  const inputs = [{ type: "text", name: "a" }, { type: "text", name: "b" }];
+  test.each([
+    ["paneldynamic", { panelCount: 1, templateTitle: "Pet #{panelIndex}", templateElements: inputs }, "list[0].a", "Pet #1"],
+    ["matrixdynamic", { rowCount: 1, columns: cells }, "list[0].a", "Row 1"],
+    ["matrixdynamic", { rowCount: 1, singleInputTitleTemplate: "Pet #{rowIndex}", columns: cells }, "list[0].a", "Pet #1"],
+    ["matrixdropdown", { rows: ["r1"], columns: cells }, "list.r1.a", "r1"],
+  ])("entry: a %s revealed past the interview has its title processed, %#", async (type, json: any, name, entry) => {
+    const survey = new SurveyModel({ elements: [
+      { type: "boolean", name: "hasPet" },
+      { ...json, type: type, name: "list", visibleIf: "{hasPet} = true" },
+    ] });
+    const iv = await createInterview(survey);
+    survey.setValue("hasPet", true);
+    expect(survey.currentSingleQuestion.name, "the model did not move").toBe("hasPet");
+    expect(iv.current().name).toBe(name);
+    expect(iv.current().entry).toBe(entry);
+    expect(survey.currentSingleQuestion.name, "nor did the read move it").toBe("hasPet");
+  });
+
+  test.each([
+    ["paneldynamic, a templateTitle", { type: "paneldynamic", templateTitle: "#{panelIndex} {panel.a}", templateElements: inputs }, records, "#2 z"],
+    ["paneldynamic, the default title", { type: "paneldynamic", templateElements: inputs }, records, "Panel 2"],
+    ["paneldynamic, a question in a static panel", { type: "paneldynamic", templateElements: [{ type: "panel", name: "p", elements: inputs }] },
+      records, "Panel 2"],
+    ["matrixdynamic, the default title", { type: "matrixdynamic", columns: cells }, records, "Row 2"],
+    ["matrixdynamic, a singleInputTitleTemplate", { type: "matrixdynamic", singleInputTitleTemplate: "#{rowIndex} {row.a}", columns: cells },
+      records, "#2 z"],
+    ["matrixdropdown, the row name", { type: "matrixdropdown", columns: cells, rows: ["r1", { value: "r2", text: "Second" }] },
+      { r1: records[0], r2: records[1] }, "Second"],
+  ])("entry: the input's own entry, while the model stands on another one: %s", async (_, json: any, value: any, entry: string) => {
+    const survey = new SurveyModel({ elements: [{ ...json, name: "list" }] });
+    survey.data = { list: value };
+    const iv = await createInterview(survey);
+    const list: any = survey.getQuestionByName("list");
+    const first = list.singleInputQuestion;
+    expect(first.name, "the model stands on the first entry").toBe("b");
+    first.value = "y";
+    expect(list.singleInputQuestion, "and stays there").toBe(first);
+    expect(iv.current().entry).toBe(entry);
+    expect(list.singleInputQuestion, "a read does not move it").toBe(first);
+  });
+
+  test("entry: onTextMarkdown applies, as in the UI", async () => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q" },
+      { type: "paneldynamic", name: "list", panelCount: 1, templateTitle: "*{panelIndex}*", templateElements: inputs }] });
+    survey.onTextMarkdown.add((_, options) => {
+      if (options.text.indexOf("*") === 0) options.html = options.text.replace("*", "<b>").replace("*", "</b>");
+    });
+    survey.data = { q: "answered" };
+    const iv = await createInterview(survey);
+    expect(iv.current().entry, "the model stands on the input").toBe("<b>1</b>");
+    survey.currentSingleQuestion = survey.getQuestionByName("q");
+    expect(iv.current().entry, "the model stands on another question").toBe("<b>1</b>");
+  });
+
   test("The description of a nested input: address, entry, and the summary shape", async () => {
     const iv = await createInterview(medicationsJson({ panelCount: 1 }));
     await iv.answer("Aspirin");

@@ -1,7 +1,7 @@
 import type { PanelModel, Question, SurveyModel } from "survey-core";
 import type { IInterviewItem } from "./interview-types";
 import { MAX_NESTING_DEPTH, getAddress, getPanelAddress, getParentContainer } from "./interview-address";
-import { hasDataSource, isDynamicContainer } from "./interview-dynamic";
+import { getEntryIndexOf, getEntryObjects, hasDataSource, isDynamicContainer, isDynamicPanel } from "./interview-dynamic";
 import { getSummaryDescription } from "./interview-summary";
 import { describeQuestion } from "./question-description";
 
@@ -253,7 +253,7 @@ function addInput(question: Question, root: Question, res: Array<IInterviewInput
   const address = getAddress(question);
   // A model shape the address grammar cannot name has no item: nobody could answer it.
   if (!address) return;
-  const item = createItem(question, address, root);
+  const item = createItem(question, address);
   // No description means read-only by property, never answerable. A question with an enableIf is an
   // item described as disabled, and is never made current.
   if (!item) return;
@@ -266,7 +266,7 @@ function addInput(question: Question, root: Question, res: Array<IInterviewInput
   });
 }
 
-function createItem(question: Question, address: string, root: Question): IInterviewItem {
+function createItem(question: Question, address: string): IInterviewItem {
   const description = describeQuestion(question);
   if (!description) return undefined;
   // The describer's key order is the order a reader of the JSON sees, so the record is copied and only
@@ -277,34 +277,46 @@ function createItem(question: Question, address: string, root: Question): IInter
     res.unsupported = true;
     res.reason = "dataSource";
   }
-  if (question !== root) {
-    const entry = getEntryTitle(root);
-    if (!!entry) res.entry = entry;
-  }
-  // No "summary" key yet: the model builds the summary only for the current container, so
-  // updateCurrentItem() adds it then, still before the "error" getCurrentItem() sets.
+  // No "entry" and no "summary" yet: only the current item is shown with them, so
+  // updateCurrentItem() adds them then, still before the "error" getCurrentItem() sets.
   return res;
 }
 
-// The keys read off the model's current single input, so right only for the current item: the entry
-// breadcrumb (the mode processes templateTitle for the panel it stands in) and a container's
-// summary. Called once the model has been moved to the input, never during a bare read.
+// The keys only the current item is described with. The summary is read off the model's current single
+// input, so it is complete only while the model stands on the container.
 export function updateCurrentItem(input: IInterviewInput): void {
   if (input.isSummary) {
     input.item.summary = getSummaryDescription(input.question);
     return;
   }
-  if (input.question === input.root) return;
-  const entry = getEntryTitle(input.root);
+  const entry = getEntryTitle(input);
   if (!!entry) input.item.entry = entry;
 }
 
-// The model's localized breadcrumb ("Panel 2", the processed templateTitle, "Row 1", a row name): the
-// string a UI on the same model shows above the input.
-function getEntryTitle(root: Question): string {
-  const locTitle: any = root.singleInputLocTitle;
-  const res = !!locTitle ? locTitle.textOrHtml : undefined;
-  return typeof res === "string" && res.length > 0 ? res : undefined;
+// The breadcrumb a UI on the same model shows above the input ("Panel 2", the processed templateTitle,
+// "Row 1", a row name): the title of the root's entry the input sits in. Not singleInputLocTitle: the
+// model processes that one for the entry it stands on, and a respondent may have left it on another.
+function getEntryTitle(input: IInterviewInput): string {
+  const root: any = input.root;
+  let child = input.question;
+  for (let depth = 0; depth < MAX_NESTING_DEPTH && !!child && getParentContainer(child) !== root; depth++) {
+    child = getParentContainer(child);
+  }
+  if (!child) return undefined;
+  let locTitle: any;
+  let text: string;
+  if (isDynamicPanel(root)) {
+    const panel = getEntryObjects(root)[getEntryIndexOf(root, child)];
+    if (!panel) return undefined;
+    locTitle = root.locTemplateTitle;
+    text = panel.getProcessedText(locTitle.text || root.getLocalizationString("panelDynamicTabTextFormat"));
+  } else if (typeof root.processSingleInputTitle === "function") {
+    // A dynamic matrix and a matrix dropdown: a cell question's "data" is its row.
+    locTitle = root.locSingleInputTitleTemplate;
+    text = root.processSingleInputTitle(locTitle.text, child.data);
+  }
+  if (!text) return undefined;
+  return root.getMarkdownHtml(text, locTitle.name) || text;
 }
 
 // A disabled or unsupported item stays in the inventory, so an answer that names it hears why it is

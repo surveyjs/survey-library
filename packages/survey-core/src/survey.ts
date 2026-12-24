@@ -1337,12 +1337,19 @@ export class SurveyModel extends SurveyElementCore
    *
    * Set this property *before* rendering the survey.
    *
+   * The prefix is corrected if it cannot be used in a CSS selector: special characters are replaced with `_`, and `_` is added in front of a leading digit. For example, `"9f3c-"` becomes `"_9f3c-"`. Read this property to get the actual prefix.
+   *
    * Default value: `""`
    * @since 3.0.0
    */
   public get elementIdPrefix(): string { return this.getPropertyValue("elementIdPrefix", ""); }
   public set elementIdPrefix(val: string) {
-    this.setPropertyValue("elementIdPrefix", val || "");
+    this.setPropertyValue("elementIdPrefix", this.correctElementIdPrefix(val));
+  }
+  // Element ids are used in "#id" selectors, here and in Survey Creator, so the prefix has to be a valid
+  // start of a CSS identifier. Non-ASCII characters are valid there.
+  private correctElementIdPrefix(val: string): string {
+    return String(val || "").replace(/[^\w\-\u0080-\uFFFF]/g, "_").replace(/^-?\d/, "_$&");
   }
   public getElementId(id: string): string {
     return (this.elementIdPrefix || "") + id;

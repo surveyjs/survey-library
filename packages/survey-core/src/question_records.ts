@@ -237,6 +237,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         onItem?: (index: number, record: any, item: QuestionRecordItem) => void): Array<{ index: number, record: any }> =>
         question.collectRecordChangesWithoutObjects(properties, clean, onItem),
       isRecordInputContainerVisible: (visibility: IRecordElementVisibility, q: Question): boolean => question.isRecordInputContainerVisible(visibility, q),
+      getQuestionsByValueName: (name: string): Array<Question> => question.getQuestionsByValueName(name),
       removeRecordAnswer: (record: any, cleared: any, name: string): any => question.removeRecordAnswer(record, cleared, name),
       writeRecordChanges: (changes: Array<{ index: number, record: any }>): void => { question.writeRecordChanges(changes); },
       forEachBuiltRecordItem: (func: (key: any, item: QuestionRecordItem) => void): void => { question.forEachBuiltRecordItem(func); },
@@ -383,23 +384,20 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   // recordIndex, not an object position: the other question may hold its objects (rows, panels) for
   // another set of records or in another order.
   public getSharedQuestionFromArray(name: string, recordIndex: number): Question {
-    return !!this.survey && !!this.valueName ? <Question>(this.survey.getQuestionByValueNameFromRecord(this.valueName, name, recordIndex)) : null;
+    if (!this.valueName) return null;
+    return this.getQuestionsSharingValue().reduce((res: Question, q: Question): Question => res || <Question>q.getQuestionFromRecord(name, recordIndex), null);
   }
   /* A key another records question on the same value name can store is known, whether or not that
      question built its rows or panels: its columns, its template or its detail panel decide
      (getRecordTemplateQuestion), so nothing is built for the check. */
   protected isRecordKeyStoredByAnotherQuestion(key: string): boolean {
     if (!this.survey || !this.valueName) return false;
-    return this.getQuestionsSharingValue(this.valueName).some((question: IQuestion): boolean =>
+    return this.getQuestionsSharingValue().some((question: IQuestion): boolean =>
       question !== this && question instanceof QuestionRecordsModel && !!question.getRecordTemplateQuestion(key));
   }
   public getBindedQuestions(): Array<IQuestion> {
     if (!this.survey || !this.valueName) return [];
-    return this.getQuestionsSharingValue(this.valueName);
-  }
-  // The survey hashes no question inside a dynamic panel or a matrix detail panel and answers null for it.
-  private getQuestionsSharingValue(name: string): Array<IQuestion> {
-    return this.survey.getQuestionsByValueName(name) || [];
+    return this.getQuestionsSharingValue();
   }
   /* The record fields the template questions of a dynamic panel, or the column and detail panel questions
      of a matrix, contribute to the list: one per question, under its value name, and one more for a comment,
@@ -628,7 +626,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const list = this.dataListValue;
     const isPagedHidden = this.isPagedByList && list.getVisibleIndexes().length !== list.getCreatedIndexes().length;
     if (!isPagedHidden && !this.someItem((item: QuestionRecordItem): boolean => !this.isItemVisible(item))) return;
-    if ((this.survey?.questionsByValueName(this.getValueName()) || []).length < 2) {
+    if (this.getQuestionsSharingValue().length < 2) {
       this.value = this.getValueWithoutHiddenRecords();
     }
   }
@@ -772,7 +770,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      in-place write. */
   private isInPlaceWriteOfSibling(newValue: any, oldRecords: any): boolean {
     if (!Array.isArray(newValue) || !Array.isArray(oldRecords) || newValue.length !== oldRecords.length || !this.survey) return false;
-    return this.getQuestionsSharingValue(this.getValueName()).some((question: IQuestion): boolean => {
+    return this.getQuestionsSharingValue().some((question: IQuestion): boolean => {
       if (question === this || !(question instanceof QuestionRecordsModel)) return false;
       const write = question.inPlaceWrite;
       return !!write && write.after.length === newValue.length &&
@@ -2126,7 +2124,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       if (question instanceof QuestionRecordsModel && res.indexOf(question) < 0 && question.isExpressionFieldsComputed()) res.push(question);
     };
     if (!!this.survey) {
-      this.getQuestionsSharingValue(this.getValueName()).forEach(add);
+      this.getQuestionsSharingValue().forEach(add);
     }
     add(this);
     return res;
@@ -2260,7 +2258,8 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
         if (isSelfVisible && !isRecordVisible) return;
         const isParentVisible = this.isVisible && isRecordVisible && this.isRecordInputContainerVisible(visibility, q);
         const canClear = reason === "onHiddenContainer" && !isParentVisible ||
-          !(isSelfVisible && isParentVisible) && !isStartPage && !this.survey.hasVisibleQuestionByValueName(q);
+          !(isSelfVisible && isParentVisible) && !isStartPage &&
+          !(this.isVisible && isRecordVisible && this.getQuestionsByValueName(q.getValueName()).some((other: Question): boolean => other !== q && visibility.isVisible(other) && this.isRecordInputContainerVisible(visibility, other)));
         if (canClear) cleared = this.removeRecordAnswer(record, cleared, q.getValueName());
       });
       return cleared;
@@ -2373,11 +2372,14 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      have changed (updateRecordsBar), and a hit checks the question's value name. */
   private recordTemplateIndex: ValueNameIndex;
   protected getRecordTemplateQuestion(key: string, caseInsensitive?: boolean): Question {
+    const res = this.getQuestionsByValueName(key, caseInsensitive)[0];
+    return res?.getValueName().toLowerCase() === key.toLowerCase() ? res : undefined;
+  }
+  protected getQuestionsByValueName(valueName: string, caseInsensitive?: boolean): Array<Question> {
     if (!this.recordTemplateIndex) {
       this.recordTemplateIndex = new ValueNameIndex(this.getRecordTemplateQuestions());
     }
-    const res = this.recordTemplateIndex.get(key, caseInsensitive)[0];
-    return res?.getValueName().toLowerCase() === key.toLowerCase() ? res : undefined;
+    return this.recordTemplateIndex.get(valueName, caseInsensitive);
   }
   // The copy a temporary object of the clean-up reads, and its build (RecordCleanupRunner).
   protected getRecordCleanupCopy(item: ISurveyData, isUnknownItem: boolean): any {
@@ -2397,7 +2399,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // A template question the clean-up does not judge (see RecordCleanupRunner).
   protected isRecordCleanupSkipped(question: Question): boolean {
-    return isRecordCleanupSkipped(question);
+    return this.getQuestionsByValueName(question.getValueName()).some(isRecordCleanupSkipped);
   }
   /* The write capabilities of a data source are declared by the presence of its optional methods (its
      read capabilities by flags, see data-source-interfaces.ts), and need a keyField for any source
@@ -3594,7 +3596,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   private isValueStoredByAnotherQuestion(): boolean {
     if (!this.survey) return false;
-    return this.getQuestionsSharingValue(this.getValueName()).some((question: IQuestion): boolean =>
+    return this.getQuestionsSharingValue().some((question: IQuestion): boolean =>
       question !== this && !(question instanceof QuestionRecordsModel && question.isRemoteData));
   }
   /* Detaching: the window is dropped and the question reads the survey hash again. With an answer
@@ -3806,7 +3808,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // A question sharing the value writes it: its write announced the change, the others take it as it is - no loop between them.
   private isValueWrittenByOther(): boolean {
-    return !!this.survey && this.getQuestionsSharingValue(this.getValueName()).some((question: IQuestion): boolean =>
+    return !!this.survey && this.getQuestionsSharingValue().some((question: IQuestion): boolean =>
       question !== this && !!(<QuestionRecordsModel><any>question).dataWriteScope?.isActive);
   }
   private fireAssignedRecordsEvents(isChanging: boolean, oldRecords: any, newRecords: any): boolean {
@@ -4047,7 +4049,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     });
   }
   private isValueSharedInSurvey(): boolean {
-    return !!this.survey && this.getQuestionsSharingValue(this.getValueName()).some((question: IQuestion): boolean => question !== this);
+    return !!this.survey && this.getQuestionsSharingValue().some((question: IQuestion): boolean => question !== this);
   }
   private isSurveySettingValueOnExpression(): boolean {
     const survey: any = this.survey;
@@ -4689,7 +4691,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   private isRecordKeyOfSharedItem(key: string): boolean {
     if (!this.survey || !this.valueName) return false;
-    return this.getQuestionsSharingValue(this.valueName).some((question: IQuestion): boolean =>
+    return this.getQuestionsSharingValue().some((question: IQuestion): boolean =>
       question !== this && question instanceof Question && question.hasValueItemKey(key));
   }
   /* One record of the question's own storage (see getListRecordAt), as the records source reads it,

@@ -1446,6 +1446,9 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   getValue(name: string): any {
     return this.value?.[name];
   }
+  getQuestionsByValueName(name: string): Array<Question> {
+    return this.contentPanel?.getQuestionsByValueName(name) || [];
+  }
   protected getQuestionByName(name: string): IQuestion {
     return !!this.contentPanel ? this.contentPanel.getQuestionByName(name) : undefined;
   }
@@ -1500,7 +1503,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   // Every question on the value name takes the value, a case-only change included, as in records.
   private setNewValueIntoQuestion(name: string, newValue: any): void {
     this.contentPanel?.questions.forEach(q => {
-      if (q.getValueName() === name && !isDataValueEqual(newValue, q.value)) q.value = newValue;
+      if (q.getValueName() === name && !isDataValueEqual(newValue, q.value)) q.value = this.isEditingSurveyElement ? newValue : q["getUnbindValue"](newValue);
     });
   }
   public addConditionObjectsByContext(

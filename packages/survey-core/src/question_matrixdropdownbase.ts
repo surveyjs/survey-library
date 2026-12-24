@@ -788,12 +788,18 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   }
   protected buildCells(value: any) {
     this.runSettingValue((): void => {
-      var columns = this.data.columns;
-      for (var i = 0; i < columns.length; i++) {
-        var cell = this.createCell(columns[i]);
+      const columns = this.data.columns;
+      let waiting: Array<Question> = [];
+      columns.forEach((column: MatrixDropdownColumn, index: number): void => {
+        const cell = this.createCell(column);
         this.cells.push(cell);
-        this.fillQuestionFromStoredFields(cell.question, value);
-      }
+        // "Other" asks the questions that share the value about a choice its question lacks: that question is filled once they all exist.
+        waiting = waiting.concat(cell.question).filter(q => {
+          const isWaiting = q["showOtherItem"] && !!q.valueName && columns.some((c, i) => i > index && (c.valueName || c.name) === q.valueName);
+          if (!isWaiting)this.fillQuestionFromStoredFields(q, value);
+          return isWaiting;
+        });
+      });
     });
   }
   // A new question keeps what it computed for a field the record lacks; a row with nothing stored, its defaults.

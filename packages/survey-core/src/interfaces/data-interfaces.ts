@@ -15,6 +15,8 @@ export interface ISurveyData {
   setComment(name: string, newValue: string, locNotification: boolean | "text"): any;
   getFilteredProperties(): any;
   findQuestionByName(name: string): IQuestion;
+  // The questions that store their values here under the value name. Without it no question shares a value here.
+  getQuestionsByValueName?(valueName: string): Array<IQuestion>;
 }
 export interface ITextProcessorProp {
   text: string;

@@ -124,7 +124,7 @@ export class RecordCleanupRunner {
           const key = q.getValueName();
           const cleanup = q["getAnswerCleanupAtComplete"](record[key]);
           if (cleanup === undefined) objectQuestions.push(q);
-          if (cleanup === "clear") delete res[key];
+          if (cleanup === "clear" && !templateQuestions.some((other: Question): boolean => other !== q && other.getValueName() === key)) delete res[key];
         });
         if (objectQuestions.length === 0) return res;
         const cleaned = this.cleanRecordWithObject(index, record, clean);

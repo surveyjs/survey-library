@@ -205,12 +205,12 @@ describe("progress: one count per record", () => {
     expect(matrix.visibleRows.length, "#2: the row without a value is never built").toBe(2);
     expect(progress(matrix), "#3: rows built, the same count").toEqual([4, 1, 2, 1]);
   });
-  test("dynamic matrix: a padded row counts as unanswered until its row shows the default row value", () => {
-    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 3, defaultRowValue: { b: "x" }, columns: twoColumns }] });
+  test("dynamic matrix: a padded row is a created record: it counts with its default row value before its row is built", () => {
+    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", minRowCount: 3, defaultRowValue: { b: "x" }, columns: twoColumns }] });
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
     matrix.value = [{ a: 1 }];
-    expect(matrix.rowCount, "#1: rowCount stays above the value's length").toBe(3);
-    expect(progress(matrix), "#2: rows not built").toEqual([6, 1, 3, 1]);
+    expect(matrix.rowCount, "#1: the minimum, above the value's length").toBe(3);
+    expect(progress(matrix), "#2: rows not built").toEqual([6, 3, 3, 1]);
     matrix.visibleRows;
     expect(progress(matrix), "#3: rows built").toEqual([6, 3, 3, 1]);
   });

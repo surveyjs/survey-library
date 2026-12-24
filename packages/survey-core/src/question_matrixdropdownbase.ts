@@ -30,7 +30,7 @@ import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import {
   QuestionRecordItemGetterContext, QuestionRecordItem, IRecordItemWrite, QuestionRecordsModel, NestedWalkItem, NestedWalkItemVisit,
   QuestionRecordsSingleInputBehavior, IRecordRemoval, IRecordCleanupObject, removeRecordCleanupSkipped, getRecordViewProperties, isSortAllowed,
-  addRecordGetter, isVisibleInTemplate
+  addRecordGetter, isVisibleInTemplate, RecordsValueReset
 } from "./question_records";
 import { IDataSourceField } from "./data-source/data-source-interfaces";
 import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
@@ -402,17 +402,6 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       if (!!comment) {
         res[Helpers.getCommentKey(valueName)] = comment;
       }
-    });
-    return res;
-  }
-  // What the questions hold and the record lacks: values they computed, or were given, while they were built.
-  public getUnstoredFields(record: any): any {
-    let res: any;
-    this.questions.forEach(question => {
-      const valueName = question.getValueName();
-      const comment = question.getPropertyValue("comment");
-      if (!question.isEmpty() && !(valueName in record)) (res = res || {})[valueName] = question.value;
-      if (!!comment && !(Helpers.getCommentKey(valueName) in record)) (res = res || {})[Helpers.getCommentKey(valueName)] = comment;
     });
     return res;
   }
@@ -1101,8 +1090,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   /**
    * A Boolean expression that is evaluated against each matrix row. If the expression evaluates to `false`, the row becomes hidden.
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * Use the `{item}` placeholder to reference the current row in the expression.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
@@ -1114,8 +1101,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   @property() rowsVisibleIf: string;
   /**
    * A Boolean expression that is evaluated against each matrix column. If the expression evaluates to `false`, the column becomes hidden.
-   *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
    *
    * Use the `{item}` placeholder to reference the current column in the expression.
    *
@@ -1473,6 +1458,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return !!pnl ? [pnl] : null;
   }
   public getPanelInDesignMode(): PanelModel { return this.detailPanelMode !== "none" ? this.detailPanel : null; }
+  // Not detailPanel: it creates the panel
+  public getRecordTemplateElements(): Array<IElement> { return !!this.detailPanelValue ? this.detailPanelValue.elements : []; }
   /**
    * An array of survey elements (questions and panels) to be displayed in detail sections.
    *
@@ -1524,7 +1511,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.updateRowsVisibleIndexes();
     this.resetSurveyProgressTotal();
   }
-  private updateRowsVisibleIndexes(): void {
+  protected updateRowsVisibleIndexes(): void {
     const rows = this.visibleRows;
     if (!Array.isArray(rows)) return;
     const vriName = settings.expressionVariables.visibleRowIndex;
@@ -2259,9 +2246,25 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return row.visibleIndex;
   }
   private generateVisibleRows(): void {
+    const assignments = this.outsideValueAssignmentCount;
     this.generatingRowsScope.run((): void => {
       this.generatedVisibleRows = this.generateRows();
     });
+    // A handler assigned the value while the rows were built: they take the stored records, or are built for new ones.
+    if (this.outsideValueAssignmentCount !== assignments) {
+      const rows = this.generatedVisibleRows;
+      const indexes = this.getRecordIndexesForRows();
+      if (indexes.length === rows.length && rows.every((row: MatrixDropdownRowModelBase, i: number): boolean => this.getBuiltRecordIndex(row) === indexes[i])) {
+        rows.forEach((row: MatrixDropdownRowModelBase, i: number): void => row.updateFromRecord(this.getListRecordAt(indexes[i])));
+      } else {
+        this.generatingRowsScope.run((): void => { this.generatedVisibleRows = this.generateRows(); });
+        // The rows the second build took back stay; a kept row it left out goes with the rebuild (disposeKeptRowsLeftOut).
+        const taken = new Set<MatrixDropdownRowModelBase>(this.generatedVisibleRows);
+        rows.forEach((row: MatrixDropdownRowModelBase): void => {
+          if (!taken.has(row) && !this.isKeptRow(row)) { this.disposeRow(row); }
+        });
+      }
+    }
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {
       const row = this.generatedVisibleRows[i];
       this.setRowVisibleIndex(row, i);
@@ -2285,28 +2288,15 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     rows.forEach(row => { if (row.isVisible) res.push(row); });
     return res.length === rows.length ? rows : res;
   }
-  /* Built rows write in one write what their objects computed and their records lack (getUnstoredFields); a row
-     with nothing stored writes its created record. isPadded: the padded records go with it. A remote window takes the
-     records one by one, so that what it shows waits for the record's next update. */
-  writeBuiltRows(rows: Array<MatrixDropdownRowModelBase>, isPadded?: boolean): void {
-    const changes: Array<{ index: number, record: any }> = [];
-    let newValue: any = isPadded ? this.createNewValue() : undefined;
-    rows.forEach((row: MatrixDropdownRowModelBase): void => {
-      const index = this.getBuiltRecordIndex(row);
-      if (!!row.editingObj || index < 0) return;
-      const isStored = this.isRecordStoredAt(index);
-      const stored = this.getListRecordAt(index);
-      const record = Helpers.isValueObject(stored, true) ? stored : isStored ? {} : this.composeNewRecord(undefined, undefined, index);
-      const fields = row.getUnstoredFields(record);
-      if (isStored && !fields) return;
-      changes.push({ index: index, record: Object.assign({}, record, fields) });
-      newValue = this.getNewValueOnRowChanged(row, "", changes[changes.length - 1].record, false, newValue || this.createNewValue()).value;
-    });
-    if (!isPadded && (!newValue || this.isTwoValueEquals(this.createNewValue(true), newValue))) return;
-    this.runComputedWrites((): void => this.runShowingRecords((): void => {
-      if (this.isRemoteData) return this.writeRecordChanges(changes);
-      this.writeRecords((): void => this.setOwnRecordsValue(newValue));
-    }));
+  // writeBuiltRows: the matrix's value shape.
+  protected createBuiltValue(nullOnEmpty?: boolean): any {
+    return this.createNewValue(nullOnEmpty);
+  }
+  protected setBuiltRecord(value: any, item: QuestionRecordItem, index: number, record: any): any {
+    return this.getNewValueOnRowChanged(<MatrixDropdownRowModelBase>item, "", record, false, value).value;
+  }
+  protected isBuiltItemWritten(item: QuestionRecordItem): boolean {
+    return !(<MatrixDropdownRowModelBase>item).editingObj;
   }
   public get totalValue(): any {
     if (!this.hasTotal || !this.visibleTotalRow) return {};
@@ -2395,7 +2385,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
      values through it, as released - only getItemRecord does. */
   private buildingRowRecordScope = new ValueScope<number>();
   private buildRowForRecord<T extends MatrixDropdownRowModelBase>(recordIndex: number, createRow: () => T): T {
-    return this.buildingRowRecordScope.run(recordIndex, (): T => this.runBuildForRecords(this.isRecordStoredAt(recordIndex), createRow));
+    return this.buildingRowRecordScope.run(recordIndex, (): T => this.buildForRecord(recordIndex, createRow));
   }
   // While onMatrixRowRemoved runs, the removed row reads the record it held.
   protected removedRowScope = new ValueScope<IRecordRemoval>();
@@ -2679,10 +2669,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   /* Inside the list side of the assignment (see QuestionRecordsModel.setQuestionValue), before it
      closes. A write the matrix makes itself does not change the row count. The rows take their
      records once the pair is closed (QuestionRecordsModel.onRecordsValueAssigned). */
-  protected onRecordsValueStored(): void {
+  protected onRecordsValueStored(reset?: RecordsValueReset, assignedCount?: number): void {
     if (!this.isWritingRecords) {
       this.onBeforeValueChanged(this.value);
     }
+    super.onRecordsValueStored(reset, assignedCount);
     this.updateIsAnswered();
   }
   // The QuestionRecordsModel hooks in matrix terms.
@@ -2822,8 +2813,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   /* The rows a rebuild for a record shown or hidden keeps (getKeepItemsReason), by the record each one was
      built for: the rows of the records that stay on the page, as the rows stay without paging. An
-     assignment from outside rebuilds them, as the rows without paging are rebuilt for any count but one
-     more record (onBeforeValueChanged). The rebuild disposes the others, builds rows for the new records
+     assignment from outside rebuilds them. The rebuild disposes the others, builds rows for the new records
      only, and announces only those (onMatrixRowCreated). */
   private keptRows: Map<number, MatrixDropdownRowModelBase>;
   private getRowsToKeep(): Map<number, MatrixDropdownRowModelBase> {
@@ -3578,7 +3568,7 @@ Serializer.addClass(
     {
       name: "choices:itemvalue[]", uniqueProperty: "value", visibleIf: (obj): boolean => obj.isSelectCellType()
     },
-    { name: "placeholder", alternativeName: "optionsCaption", serializationProperty: "locPlaceholder" },
+    { name: "placeholder", alternativeName: "optionsCaption", serializationProperty: "locPlaceholder", allowEmpty: true },
     { name: "keyDuplicationError", serializationProperty: "locKeyDuplicationError", },
     {
       name: "singleInputTitleTemplate", serializationProperty: "locSingleInputTitleTemplate",

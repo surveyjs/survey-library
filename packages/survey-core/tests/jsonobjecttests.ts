@@ -2835,6 +2835,59 @@ describe("JsonSerializationTests", () => {
     requiedValues = Serializer.getRequiredProperties("text");
     expect(requiedValues, "required #3").toEqual(["name"]);
   });
+  test("allowEmpty attribute of a custom localizable property, #12625", () => {
+    Serializer.addProperty("question", { name: "prop1", isLocalizable: true, default: "Default text" });
+    Serializer.addProperty("question", { name: "prop2", isLocalizable: true, default: "Default text", allowEmpty: true });
+    try {
+      expect(Serializer.findProperty("question", "prop1").allowEmpty, "prop1.allowEmpty").toBeFalsy();
+      expect(Serializer.findProperty("text", "prop2").allowEmpty, "prop2.allowEmpty").toBe(true);
+      const question = new Question("q1");
+      expect(question["prop2"], "prop2 is not set").toBe("Default text");
+      question["prop1"] = "";
+      question["prop2"] = "";
+      expect(question["prop1"], "prop1 is empty").toBe("Default text");
+      expect(question["prop2"], "prop2 is empty").toBe("");
+      expect(question.toJSON(), "only prop2 is stored").toEqual({ name: "q1", prop2: "" });
+      question.resetPropertyValue("prop2");
+      expect(question["prop2"], "prop2 is reset").toBe("Default text");
+    } finally {
+      Serializer.removeProperty("question", "prop1");
+      Serializer.removeProperty("question", "prop2");
+    }
+  });
+  test("allowEmpty attribute can be changed for an existing property, #12625", () => {
+    const prop = Serializer.findProperty("survey", "completeText");
+    expect(new SurveyModel({ completeText: "" }).completeText, "default behavior").toBe("Complete");
+    prop.allowEmpty = true;
+    try {
+      const survey = new SurveyModel({ completeText: "" });
+      expect(survey.completeText, "allowEmpty is true").toBe("");
+      expect(survey.toJSON(), "allowEmpty is true, JSON").toEqual({ completeText: "" });
+    } finally {
+      prop.allowEmpty = undefined;
+    }
+  });
+  test("Placeholders, empty state messages and survey HTML texts allow an empty string", () => {
+    const check = (type: string, names: Array<string>) => {
+      names.forEach(name => {
+        const obj = type === "survey" ? new SurveyModel() : Serializer.createClass(type);
+        expect(obj[name], type + "." + name + " has the default text").toBeTruthy();
+        obj[name] = "";
+        expect(obj[name], type + "." + name + " is empty").toBe("");
+      });
+    };
+    check("survey", ["completedHtml", "completedBeforeHtml", "loadingHtml", "emptySurveyText"]);
+    check("dropdown", ["placeholder"]);
+    check("tagbox", ["placeholder"]);
+    check("rating", ["placeholder"]);
+    check("buttongroup", ["placeholder"]);
+    check("matrixdropdown", ["placeholder"]);
+    check("matrixdynamic", ["placeholder", "noRowsText"]);
+    check("paneldynamic", ["noEntriesText"]);
+    check("ranking", ["selectToRankEmptyRankedAreaText", "selectToRankEmptyUnrankedAreaText"]);
+    check("signaturepad", ["placeholder", "placeholderReadOnly"]);
+    check("file", ["fileOrPhotoPlaceholder", "photoPlaceholder", "filePlaceholder"]);
+  });
   test("Create localizable property with default value", () => {
     Serializer.addProperty("question", { name: "customProp:text", isLocalizable: true, default: "Question text" });
     Serializer.addProperty("page", { name: "customProp:text", isLocalizable: true, default: "Page text" });

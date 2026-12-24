@@ -123,6 +123,7 @@ import { Scope } from "./utils/scope";
 import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
 import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { ElementIndex } from "./element-index";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
@@ -187,7 +188,7 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
       if (!!page) {
         return new PropertyGetterContext(page).getValue({ path: path.slice(1), isRoot: false, index: -1 });
       }
-      const panel = this.getPanelByName(path[0].name);
+      const panel = this.survey.getPanelByName(path[0].name, true);
       if (!!panel) {
         return new PropertyGetterContext(panel).getValue({ path: path.slice(1), isRoot: false, index: -1 });
       }
@@ -212,17 +213,6 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
     for (let i = 0; i < this.survey.pages.length; i++) {
       if (this.survey.pages[i].name.toLowerCase() === nameLower) {
         return this.survey.pages[i];
-      }
-    }
-    return undefined;
-  }
-  private getPanelByName(name: string): IPanel | undefined {
-    if (!name) return undefined;
-    const nameLower = name.toLowerCase();
-    const panels = this.survey.getAllPanels();
-    for (let i = 0; i < panels.length; i++) {
-      if (panels[i].name && panels[i].name.toLowerCase() === nameLower) {
-        return panels[i];
       }
     }
     return undefined;
@@ -1057,7 +1047,7 @@ export class SurveyModel extends SurveyElementCore
    */
   public onMatrixColumnAdded: EventBase<SurveyModel, MatrixColumnAddedEvent> = this.addEvent<SurveyModel, MatrixColumnAddedEvent>();
   /**
-   * An event that is raised on adding a new item in Multiple Text question.
+   * An event that is raised after a new item is added to a [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/) question.
    */
   public onMultipleTextItemAdded: EventBase<SurveyModel, MultipleTextItemAddedEvent> = this.addEvent<SurveyModel, MultipleTextItemAddedEvent>();
   /**
@@ -1283,7 +1273,13 @@ export class SurveyModel extends SurveyElementCore
         this.doOnPageAdded(value);
       },
       (value: PageModel) => {
-        // The page leaves the pages now, even when doOnPageRemoved runs later
+        // The page leaves the pages now, even when doOnPageRemoved runs later. Its elements are found until then,
+        // unless a new JSON replaces the page: they must not be found instead of the new ones.
+        if (this.isLoadingFromJson) {
+          this.elementIndex.remove(value);
+        } else {
+          this.elementIndex.delete(value);
+        }
         this.questionTriggersChanged();
         if (!value.isReadyForClean) {
           value.isReadyForCleanChangedCallback = () => {
@@ -1341,12 +1337,19 @@ export class SurveyModel extends SurveyElementCore
    *
    * Set this property *before* rendering the survey.
    *
+   * The prefix is corrected if it cannot be used in a CSS selector: special characters are replaced with `_`, and `_` is added in front of a leading digit. For example, `"9f3c-"` becomes `"_9f3c-"`. Read this property to get the actual prefix.
+   *
    * Default value: `""`
    * @since 3.0.0
    */
   public get elementIdPrefix(): string { return this.getPropertyValue("elementIdPrefix", ""); }
   public set elementIdPrefix(val: string) {
-    this.setPropertyValue("elementIdPrefix", val || "");
+    this.setPropertyValue("elementIdPrefix", this.correctElementIdPrefix(val));
+  }
+  // Element ids are used in "#id" selectors, here and in Survey Creator, so the prefix has to be a valid
+  // start of a CSS identifier. Non-ASCII characters are valid there.
+  private correctElementIdPrefix(val: string): string {
+    return String(val || "").replace(/[^\w\-\u0080-\uFFFF]/g, "_").replace(/^-?\d/, "_$&");
   }
   public getElementId(id: string): string {
     return (this.elementIdPrefix || "") + id;
@@ -2254,7 +2257,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
    *
-   * > Do not use the `"onTyping"` mode if your survey contains many expressions. Expressions are re-evaluated each time a question value is changed. In `"onTyping"` mode, the question value changes frequently. This may cause performance degradation.
+   * > The `"onTyping"` mode can reduce performance in surveys with many expressions.
    *
    * You can override this setting for individual questions: [`textUpdateMode`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#textUpdateMode).
    */
@@ -2626,7 +2629,7 @@ export class SurveyModel extends SurveyElementCore
    * A message that is displayed when a survey does not contain visible pages or questions.
    * @see [Localization & Globalization](https://surveyjs.io/form-library/documentation/survey-localization)
    */
-  @property({ localizable: { defaultStr: "emptySurvey", markdown: true } }) emptySurveyText: string;
+  @property({ localizable: { defaultStr: "emptySurvey", markdown: true, allowEmpty: true } }) emptySurveyText: string;
   //#region Title/Header options
   /**
    * An image URL or a Base64-encoded image to use as a survey logo.
@@ -3645,7 +3648,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * When you set the `data` property in code, the new object overrides the old object that may contain default question values and entered data. If you want to *merge* the new and old objects, call the [`mergeData(newDataObj)`](https://surveyjs.io/form-library/documentation/surveymodel#mergeData) method.
    *
-   * If you assign a new object while a respondent takes the survey, set the [`currentPageNo`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#currentPageNo) property to 0 to start the survey from the beginning. This will also cause the survey to re-evaluate the [`visibleIf`](https://surveyjs.io/form-library/documentation/api-reference/question#visibleIf), [`enableIf`](https://surveyjs.io/form-library/documentation/api-reference/question#enableIf), and other [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions).
+   * If you assign a new object while a respondent takes the survey, set the [`currentPageNo`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#currentPageNo) property to 0 to start the survey from the beginning.
    * @see setValue
    * @see getValue
    */
@@ -4746,7 +4749,7 @@ export class SurveyModel extends SurveyElementCore
     for (var i = 0; i < this.pages.length; i++) {
       var questions = this.pages[i].questions;
       for (var j = 0; j < questions.length; j++) {
-        questions[j].updateValueWithDefaults();
+        questions[j].updateValueOnSurveyClear();
       }
     }
   }
@@ -7245,8 +7248,7 @@ export class SurveyModel extends SurveyElementCore
    * @see getQuestionByValueName
    */
   public getQuestionByName(name: string, caseInsensitive: boolean = false): Question {
-    const res = this.getQuestionsFromHash(this.questionHashes.names, this.questionHashes.namesInsensitive, name, caseInsensitive);
-    return !!res ? res[0] : null;
+    return this.elementIndex.getByName(name, "question", caseInsensitive);
   }
   findQuestionByName(name: string): IQuestion {
     return this.getQuestionByName(name);
@@ -7273,23 +7275,12 @@ export class SurveyModel extends SurveyElementCore
    * @see getQuestionByName
    */
   public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
-    return this.getQuestionsFromHash(this.questionHashes.valueNames, this.questionHashes.valueNamesInsensitive, valueName, caseInsensitive);
+    return this.elementIndex.getAllByValueName(valueName, "question", caseInsensitive);
   }
   public getCalculatedValueByName(name: string): CalculatedValue {
     for (var i = 0; i < this.calculatedValues.length; i++) {
       if (name == this.calculatedValues[i].name)
         return this.calculatedValues[i];
-    }
-    return null;
-  }
-  private getQuestionsFromHash(hash: HashTable<any>, hashInsensative: HashTable<any>, name: string, caseInsensitive: boolean): any {
-    if (!name) return null;
-    let res = hash[name];
-    if (!!res) return res;
-    if (caseInsensitive) {
-      name = name.toLowerCase();
-      res = hashInsensative[name];
-      if (!!res) return res;
     }
     return null;
   }
@@ -7330,10 +7321,7 @@ export class SurveyModel extends SurveyElementCore
    * @returns A page with the specified name.
    */
   public getPageByName(name: string): PageModel {
-    for (var i: number = 0; i < this.pages.length; i++) {
-      if (this.pages[i].name == name) return this.pages[i];
-    }
-    return null;
+    return this.elementIndex.getByName(name, "page");
   }
   public getPagesByNames(names: string[]): PageModel[] {
     var result: PageModel[] = [];
@@ -7360,8 +7348,7 @@ export class SurveyModel extends SurveyElementCore
   ): Array<Question> {
     if (includeNested) {
       includeDesignTime = false;
-      const pages = visibleOnly ? this.visiblePages : this.pages;
-      pages.forEach(page => page.onFirstRendering());
+      this.buildPagesForNested(visibleOnly);
     }
     var res: Array<Question> = [];
     for (var i: number = 0; i < this.pages.length; i++) {
@@ -7413,14 +7400,7 @@ export class SurveyModel extends SurveyElementCore
     name: string,
     caseInsensitive: boolean = false
   ): PanelModel {
-    var panels = this.getAllPanels();
-    if (caseInsensitive) name = name.toLowerCase();
-    for (var i: number = 0; i < panels.length; i++) {
-      var panelName = panels[i].name;
-      if (caseInsensitive) panelName = panelName.toLowerCase();
-      if (panelName == name) return <PanelModel>panels[i];
-    }
-    return null;
+    return this.elementIndex.getByName(name, "panel", caseInsensitive);
   }
   /**
    * Returns a list of all [panels](https://surveyjs.io/form-library/documentation/api-reference/panel-model) in the survey.
@@ -7431,13 +7411,26 @@ export class SurveyModel extends SurveyElementCore
    */
   public getAllPanels(
     visibleOnly: boolean = false,
-    includeDesignTime: boolean = false
+    includeDesignTime: boolean = false,
+    includeNested: boolean = false
   ): Array<IPanel> {
+    if (includeNested) {
+      includeDesignTime = false;
+      this.buildPagesForNested(visibleOnly);
+    }
     var result = new Array<IPanel>();
     for (var i: number = 0; i < this.pages.length; i++) {
       this.pages[i].addPanelsIntoList(result, visibleOnly, includeDesignTime);
     }
+    if (includeNested) {
+      this.getAllQuestions(visibleOnly).forEach(q => q.addNestedPanels(result, visibleOnly));
+    }
     return result;
+  }
+  // The nested elements of a page exist after its first rendering
+  private buildPagesForNested(visibleOnly: boolean): void {
+    const pages = visibleOnly ? this.visiblePages : this.pages;
+    pages.forEach(page => page.onFirstRendering());
   }
   /**
    * Creates and returns a new page but does not add it to the survey.
@@ -7475,7 +7468,7 @@ export class SurveyModel extends SurveyElementCore
     if (loc === false && isDataChangeSilent(value, oldValue)) return true;
     return loc;
   }
-  protected updateQuestionValue(valueName: string, newValue: any) {
+  protected updateQuestionValue(valueName: string, newValue: any, questionName?: string) {
     if (this.isLoadingFromJson) return;
     var questions = this.getQuestionsByValueName(valueName);
     if (!!questions) {
@@ -7483,7 +7476,8 @@ export class SurveyModel extends SurveyElementCore
         var qValue = questions[i].value;
         if (
           (qValue === newValue && Array.isArray(qValue) && !!this.editingObj) ||
-          !this.isTwoValueEquals(qValue, newValue)
+          // The question that wrote the value holds it already.
+          !this.isTwoValueEquals(qValue, newValue) || questions[i].name !== questionName && questions[i].isEqualSurveyValueChange(newValue)
         ) {
           questions[i].updateValueFromSurvey(newValue, false);
         }
@@ -7780,7 +7774,7 @@ export class SurveyModel extends SurveyElementCore
   private conditionUpdateVisibleIndexes: boolean = false;
   private conditionNotifyElementsOnAnyValueOrVariableChanged: boolean = false;
   /**
-   * Recalculates all [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) in the survey.
+   * Reevaluates conditions (such as [`visibleIf`](https://surveyjs.io/form-library/documentation/api-reference/question#visibleIf)) and updates [`calculatedValues`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#calculatedValues).
    */
   public runExpressions(): void {
     this.runConditions();
@@ -8152,7 +8146,6 @@ export class SurveyModel extends SurveyElementCore
     if (!json) return;
     this.resetHasLogo();
     this.resetPropertyValue("titleIsEmpty");
-    this.questionHashesClear();
     this.jsonErrors = null;
     this.sjsVersion = undefined;
     const jsonConverter = new JsonObject();
@@ -8477,9 +8470,7 @@ export class SurveyModel extends SurveyElementCore
     return name;
   }
   /**
-   * Sets multiple variables at once.
-   *
-   * Unlike multiple [`setVariable(name, value)`](#setVariable) calls, this method updates all variables before recalculating expressions and running triggers. Pass `true` as the `clearPrevious` parameter to remove variables that are not included in the `variables` object.
+   * Sets multiple variables in a single update so survey logic uses the new values together.
    *
    * [Variables](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#variables (linkStyle))
    * @param variables An object containing the variable names and their new values.
@@ -8571,7 +8562,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * [View Demo](https://surveyjs.io/form-library/examples/create-a-scored-quiz/ (linkStyle))
    *
-   * > This method executes all triggers and reevaluates conditions (`visibleIf`, `requiredIf`, and others). It also switches the survey to the next page if the [`autoAdvanceEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceEnabled) property is enabled and all questions on the current page have correct answers.
+   * > If [`autoAdvanceEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceEnabled) is set to `true` and all questions on the current page have correct answers, this method also advances the survey to the next page.
    * @param name A question name.
    * @param newValue A new question value.
    * @param locNotification For internal use.
@@ -8597,7 +8588,8 @@ export class SurveyModel extends SurveyElementCore
       !this.editingObj &&
       isDataValueEqual(newValue, storedValue) &&
       this.isTwoValueEquals(newValue, newQuestionValue) &&
-      !isKeptEmptyValueRemoved(storedValue, newValue, this)
+      !isKeptEmptyValueRemoved(storedValue, newValue, this) &&
+      !this.getQuestionsByValueName(name)?.some((question: Question): boolean => question.isEqualSurveyValueChange(newValue))
     )
       return;
     // The questions of the value may change it before it is stored: a records question runs its records' Changing.
@@ -8645,7 +8637,7 @@ export class SurveyModel extends SurveyElementCore
     allowNotifyValueChanged: boolean = true,
     questionName?: string
   ) {
-    this.updateQuestionValue(name, newValue);
+    this.updateQuestionValue(name, newValue, questionName);
     // A value written while the bindings are applied is announced too: a binding sets the property as code does
     // (a Dynamic Panel or Matrix that follows its bound count changes its value), Issue#12585
     if (locNotification === true || this.isDisposed) return;
@@ -8687,7 +8679,7 @@ export class SurveyModel extends SurveyElementCore
   protected doOnPageAdded(page: PageModel): void {
     page.setSurveyImpl(this);
     if (!page.name) page.name = this.generateNewName(this.pages, "page");
-    this.questionHashesPanelAdded(page);
+    this.elementIndex.add(page);
     this.updateVisibleIndexes();
     if (!!this.runningPages) return;
     if (!this.isLoadingFromJson) {
@@ -8703,7 +8695,7 @@ export class SurveyModel extends SurveyElementCore
   }
   protected doOnPageRemoved(page: PageModel): void {
     page.setSurveyImpl(null);
-    this.questionHashesPanelRemoved(page);
+    this.elementIndex.remove(page);
     if (!!this.runningPages) return;
     if (page === this.currentPage) {
       this.updateCurrentPage();
@@ -8935,9 +8927,7 @@ export class SurveyModel extends SurveyElementCore
     if (!question.name) {
       question.name = this.generateNewName(this.getAllQuestions(false, true), "question");
     }
-    if (!!(<Question>question).page) {
-      this.questionHashesAdded(<Question>question);
-    }
+    this.addToElementIndex(question);
     this.questionTriggersChanged();
     if (!this.isLoadingFromJson) {
       if (!this.currentPage) {
@@ -8963,11 +8953,7 @@ export class SurveyModel extends SurveyElementCore
   }
   questionRemoved(question: Question): void {
     this.dropRemovedQuestionsWithPendingWrites();
-    this.questionHashesRemoved(
-      <Question>question,
-      question.name,
-      question.getValueName()
-    );
+    this.elementIndex.remove(question);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(question.page);
     this.onQuestionRemoved.fire(this, {
@@ -8975,110 +8961,34 @@ export class SurveyModel extends SurveyElementCore
       name: question.name,
     });
   }
-  questionRenamed(
-    question: IQuestion,
-    oldName: string,
-    oldValueName: string
-  ): any {
-    this.questionHashesRemoved(<Question>question, oldName, oldValueName);
-    this.questionHashesAdded(<Question>question);
+  elementRenamed(element: ISurveyElement): void {
+    this.elementIndex.rename(element);
+    // In the designer a rename adds a loaded template element, but not a panel of a choice
+    if (this.isDesignMode && !!element.parent && !(<any>element)["choiceItem"]) { this.addToElementIndex(element); }
   }
-  // Null-prototype hashes: the keys are question names, and "constructor", "toString" or "valueOf"
-  // must not resolve to an Object.prototype member (Bug#11858)
-  private questionHashes = {
-    names: createHash(),
-    namesInsensitive: createHash(),
-    valueNames: createHash(),
-    valueNamesInsensitive: createHash(),
-  };
-  private questionHashesClear() {
-    this.questionHashes.names = createHash();
-    this.questionHashes.namesInsensitive = createHash();
-    this.questionHashes.valueNames = createHash();
-    this.questionHashes.valueNamesInsensitive = createHash();
+  choiceElementsChanged(question: Question, removedElements: Array<IElement>): void {
+    removedElements.forEach(el => this.elementIndex.remove(el));
+    this.addToElementIndex(question);
   }
-  private questionHashesPanelAdded(panel: PanelModelBase) {
-    var questions = panel.questions;
-    for (var i = 0; i < questions.length; i++) {
-      this.questionHashesAdded(questions[i]);
-    }
+  private elementIndex = new ElementIndex();
+  // An element is added when one of its containers is in the index. A removed element has no such container.
+  private addToElementIndex(element: ISurveyElement): void {
+    let container = this.getElementContainer(element);
+    while(!!container && !this.elementIndex.has(container)) container = this.getElementContainer(container);
+    if (!!container) { this.elementIndex.add(element); }
   }
-  private questionHashesPanelRemoved(panel: PanelModelBase) {
-    const questions = panel.questions;
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      this.questionHashesRemoved(q, q.name, q.getValueName());
-    }
-  }
-  private questionHashesAdded(question: Question) {
-    this.questionHashAddedCore(
-      this.questionHashes.names,
-      question,
-      question.name
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.namesInsensitive,
-      question,
-      question.name.toLowerCase()
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.valueNames,
-      question,
-      question.getValueName()
-    );
-    this.questionHashAddedCore(
-      this.questionHashes.valueNamesInsensitive,
-      question,
-      question.getValueName().toLowerCase()
-    );
-  }
-  private questionHashesRemoved(
-    question: Question,
-    name: string,
-    valueName: string
-  ) {
-    if (!!name) {
-      this.questionHashRemovedCore(this.questionHashes.names, question, name);
-      this.questionHashRemovedCore(
-        this.questionHashes.namesInsensitive,
-        question,
-        name.toLowerCase()
-      );
-    }
-    if (!!valueName) {
-      this.questionHashRemovedCore(
-        this.questionHashes.valueNames,
-        question,
-        valueName
-      );
-      this.questionHashRemovedCore(
-        this.questionHashes.valueNamesInsensitive,
-        question,
-        valueName.toLowerCase()
-      );
-    }
-  }
-  private questionHashAddedCore(hash: any, question: Question, name: string) {
-    var res = hash[name];
-    if (!!res) {
-      var res = hash[name];
-      if (res.indexOf(question) < 0) {
-        res.push(question);
-      }
-    } else {
-      hash[name] = [question];
-    }
-  }
-  private questionHashRemovedCore(hash: any, question: Question, name: string) {
-    var res = hash[name];
-    if (!res) return;
-    var index = res.indexOf(question);
-    if (index > -1) {
-      res.splice(index, 1);
-    }
-    if (res.length == 0) {
-      delete hash[name];
-    }
+  private getElementContainer(element: any): ISurveyElement {
+    const choice = element["choiceItem"];
+    // Not parent: the panel of a choice keeps the first one when the question moves or the choice is removed
+    if (!!choice) return choice.choiceOwner?.choices?.indexOf(choice) > -1 ? choice.choiceOwner : null;
+    const parent = element.parent;
+    // A question is a parent of its inner questions only (a custom question, a multiple text item): they stay out
+    if (!!parent) return parent.isQuestion ? null : parent;
+    // The elements of a record or of its template (a dynamic panel, a detail panel) are not in a page of the survey:
+    // their owner finds them. In the designer the survey finds a template element too, once it is added or renamed there.
+    if (!this.isDesignMode || this.isLoadingFromJson) return null;
+    const owner = element.selectedElementInDesign;
+    return owner !== element ? owner : null;
   }
   panelAdded(panel: PanelModel, index: number, parentPanel: any, rootPanel: any): void {
     if (!panel.name) {
@@ -9087,7 +8997,7 @@ export class SurveyModel extends SurveyElementCore
         "panel"
       );
     }
-    this.questionHashesPanelAdded(<PanelModelBase>(<any>panel));
+    this.addToElementIndex(panel);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);
     if (this.canFireAddElement()) {
@@ -9104,7 +9014,7 @@ export class SurveyModel extends SurveyElementCore
   }
   panelRemoved(panel: PanelModel): void {
     this.dropRemovedQuestionsWithPendingWrites();
-    this.questionHashesPanelRemoved(<PanelModelBase>(<any>panel));
+    this.elementIndex.remove(panel);
     this.questionTriggersChanged();
     this.updateVisibleIndexes(panel.page);
     this.onPanelRemoved.fire(this, { panel: panel, name: panel.name });
@@ -10245,16 +10155,17 @@ Serializer.addClass("survey", [
   },
   { name: "autoFocusFirstQuestion:boolean", alternativeName: "focusFirstQuestionAutomatic" },
   { name: "autoFocusFirstError:boolean", default: true, alternativeName: "focusOnFirstError" },
-  { name: "completedHtml:html", serializationProperty: "locCompletedHtml" },
+  { name: "completedHtml:html", serializationProperty: "locCompletedHtml", allowEmpty: true },
   {
     name: "completedBeforeHtml:html",
     serializationProperty: "locCompletedBeforeHtml",
+    allowEmpty: true,
   },
   {
     name: "completedHtmlOnCondition:htmlconditions",
     className: "htmlconditionitem", isArray: true
   },
-  { name: "loadingHtml:html", serializationProperty: "locLoadingHtml" },
+  { name: "loadingHtml:html", serializationProperty: "locLoadingHtml", allowEmpty: true },
   { name: "pages:surveypages", className: "page", isArray: true, onSerializeValue: (obj: any): any => { return obj.originalPages || obj.pages; } },
   {
     name: "elements",

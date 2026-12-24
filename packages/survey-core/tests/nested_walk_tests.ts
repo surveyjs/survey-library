@@ -506,8 +506,8 @@ const expectedReach: { [walk: string]: { reached: Array<string>, builds?: Array<
   // owner's, cleared as a whole. hidden item: cleared as a whole. multiple text, custom: the container clears its own value.
   // showing choice panels: their questions are visible survey questions, cleared by the survey.
   "clearValueIfInvisible": {
-    reached: ["md.cell", "md.detail", "md.detail.pd.item", "pd.item", "pd.static", "cp.content", "cp.nested", "cb.hiddenPanel"],
-    builds: ["mx.cell"]
+    reached: ["md.detail", "md.detail.pd.item", "pd.item", "pd.static", "cp.content", "cp.nested", "cb.hiddenPanel"],
+    builds: ["md.cell", "mx.cell"]
   },
   // matrices: a row gives its cells the survey when it is built. choice panels: a panel is bound to the survey when it is created.
   "setSurveyImpl": {

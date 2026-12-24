@@ -774,8 +774,6 @@ export class PanelModelBase extends SurveyElement<Question>
   /**
    * A Boolean expression. If it evaluates to `false`, this panel/page becomes hidden.
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    * @see visible
    * @see isVisible
@@ -1076,8 +1074,6 @@ export class PanelModelBase extends SurveyElement<Question>
   @property() isRequired: boolean;
   /**
    * A Boolean expression. If it evaluates to `true`, this panel/page becomes required (at least one question in the panel/page should have an answer).
-   *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    * @see isRequired
@@ -2069,8 +2065,6 @@ export class PanelModelBase extends SurveyElement<Question>
   }
   /**
    * A Boolean expression. If it evaluates to `false`, this panel/page becomes read-only.
-   *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    * @see readOnly

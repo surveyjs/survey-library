@@ -171,6 +171,8 @@ describe("Dynamic questions: {q[i]} names a record for both questions", () => {
     });
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("q");
     matrix.value = [{ x: "a" }];
+    // The value gives the count; rowCount pads it again.
+    matrix.rowCount = 3;
     expect(matrix.rowCount, "#1").toBe(3);
     const res = readItem(matrix, 2, "x");
     expect(res.isFound, "#2").toBe(true);
@@ -447,6 +449,7 @@ describe("Dynamic questions: the record-visibility pass under paging", () => {
       defaultRowValue: { x: "d" }, rowsVisibleIf: "{row.x} != 'd'", columns: [{ name: "x", cellType: "text" }] }] });
     const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
     matrix.value = [{ x: "a" }, { x: "b" }];
+    matrix.rowCount = 4;
     expect(matrix.rowCount, "#1").toBe(4);
     expect(matrix["dataList"].visibleCount, "#2: records 2 and 3 are padded with x = 'd'").toBe(2);
     expect(matrix.pageCount, "#3").toBe(1);

@@ -1,0 +1,14 @@
+@use "../mixins.scss" as *;
+
+/* "Nothing found" in place of the records: a Filter Control's search or filter leaves none
+   (QuestionRecordsModel.showNothingFound) - under the column headers of a matrix, in place of the "No entries"
+   placeholder of a dynamic panel. Figma 6716:104637: the block 256px high; the badge and the text are those of
+   the Filters dialog (nothingFoundBlock). */
+.sd-records__nothing-found {
+  @include nothingFoundBlock;
+  padding-block: var(--sjs2-spacing-x1000);
+}
+
+.sd-records__nothing-found-icon {
+  @include nothingFoundIcon;
+}

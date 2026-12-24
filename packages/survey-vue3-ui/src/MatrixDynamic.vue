@@ -17,6 +17,7 @@
         v-else-if="question.showNoRowsPlaceholder"
         :question="question"
       />
+      <SvComponent :is="'sv-records-nothing-found'" v-if="question.showNothingFound" :question="question" />
     </SvComponent>
     <div v-if="question.showPager || question.getShowToolbar('bottom')" :class="question.cssClasses.footerBar">
       <SvComponent v-if="question.getShowToolbar('bottom')" :is="'sv-action-bar'" :model="question.toolbar"></SvComponent>

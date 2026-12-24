@@ -1,0 +1,7 @@
+<ng-template #template>
+    <div [class]="question.cssClasses.nothingFound">
+        <svg [iconName]="'icon-search-24x24'" [size]="'auto'" [partCss]="question.cssClasses.nothingFoundIcon" sv-ng-svg-icon></svg>
+        <div aria-hidden="true">{{ question.nothingFoundText }}</div>
+        <sv-ng-action-bar *ngIf="toolbar" [model]="toolbar"></sv-ng-action-bar>
+    </div>
+</ng-template>

@@ -114,6 +114,11 @@ export class SurveyQuestionPanelDynamic extends SurveyQuestionElementBase {
     </div>);
   }
   protected renderPlaceholder(cssClasses: any): React.JSX.Element | null {
+    if (this.question.showNothingFound) {
+      // "Nothing found" in place of No entries, with the Add button under the message as in the placeholder.
+      const toolbar = this.question.getShowPlaceholderToolbar() ? this.question.footerToolbar : undefined;
+      return ReactElementFactory.Instance.createElement("sv-records-nothing-found", { question: this.question, toolbar: toolbar });
+    }
     if (this.question.getShowNoEntriesPlaceholder())
       return ReactElementFactory.Instance.createElement("sv-placeholder-paneldynamic", { cssClasses: cssClasses, question: this.question });
     return null;

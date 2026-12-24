@@ -494,6 +494,44 @@ frameworks.forEach((framework) => {
       await expect.poll(() => getVisibleRowCount(page)).toBe(3);
     });
 
+    test("a search that finds nothing shows Nothing found and announces it", async ({ page }) => {
+      await initSurvey(page, framework, json([nameColumn], { showSearchBar: true, searchFields: ["name"] }));
+      const input = page.locator(".sd-filter .sd-filter__search input");
+      const status = page.locator(".sd-records__loading-status");
+      await expect(status, "the region is there before the text").toHaveText("");
+      await type(input, "zzz");
+      await expect.poll(() => getVisibleRowCount(page)).toBe(0);
+      await expect(page.locator(".sd-records__nothing-found")).toHaveText("Nothing found, try different filters or keywords");
+      await expect(status).toHaveText("Nothing found, try different filters or keywords");
+      await expect(page.locator(".sd-table thead"), "the headers stay").toBeVisible();
+      await page.locator(".sd-filter__search-clear").click();
+      await expect.poll(() => getVisibleRowCount(page)).toBe(3);
+      await expect(page.locator(".sd-records__nothing-found")).toHaveCount(0);
+      await expect(status).toHaveText("");
+    });
+    // A row that comes or goes under the filter without a rebuild of the table (onAddedRow, onRemovedRow)
+    // repaints the message and the status region.
+    test("a row added under Nothing found takes the message away", async ({ page }) => {
+      await initSurvey(page, framework, json([nameColumn], { showSearchBar: true, searchFields: ["name"] }));
+      const status = page.locator(".sd-records__loading-status");
+      await type(page.locator(".sd-filter .sd-filter__search input"), "zzz");
+      await expect(page.locator(".sd-records__nothing-found")).toBeVisible();
+      await page.getByRole("button", { name: "Add Row" }).click();
+      await expect.poll(() => getVisibleRowCount(page)).toBe(1);
+      await expect(page.locator(".sd-records__nothing-found")).toHaveCount(0);
+      await expect(status).toHaveText("");
+    });
+    test("removing the last row the search shows brings Nothing found", async ({ page }) => {
+      await initSurvey(page, framework, json([nameColumn], { showSearchBar: true, searchFields: ["name"] }));
+      const status = page.locator(".sd-records__loading-status");
+      await type(page.locator(".sd-filter .sd-filter__search input"), "Ann");
+      await expect.poll(() => getVisibleRowCount(page)).toBe(1);
+      await page.getByRole("button", { name: "Remove" }).click();
+      await expect.poll(() => getVisibleRowCount(page)).toBe(0);
+      await expect(page.locator(".sd-records__nothing-found")).toHaveText("Nothing found, try different filters or keywords");
+      await expect(status).toHaveText("Nothing found, try different filters or keywords");
+    });
+
     test("a custom value is added in a chip's popup", async ({ page }) => {
       await initSurvey(page, framework, json([{ name: "city", title: "City", cellType: "dropdown", allowCustomChoices: true,
         choices: ["Berlin", "Paris"] }]));

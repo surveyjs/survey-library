@@ -1,5 +1,6 @@
 @use "../variables.scss" as *;
 @use "../typography-mixins.scss" as *;
+@use "../mixins.scss" as *;
 
 // The Filter Control: an optional search row (the box and the Filters button), then the quick filters
 // row - the chips, wrapping or cut to one row with "Show More", and Clear All at its right end.
@@ -574,27 +575,12 @@
 
 // "Nothing found": the search icon in a round tinted badge over the message, in the dialog's middle.
 .sd-filter-modal__nothing-found {
-  @include sjs2--typography--small;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sjs2-spacing-x200);
+  @include nothingFoundBlock;
   padding-block: var(--sjs2-spacing-x300);
-  color: var(--sjs2-color-fg-basic-secondary);
-  text-align: center;
 }
 
 .sd-filter-modal__nothing-found-icon {
-  box-sizing: content-box;
-  width: var(--sjs2-size-x300);
-  height: var(--sjs2-size-x300);
-  padding: var(--sjs2-spacing-x100);
-  border-radius: var(--sjs2-radius-round);
-  background: var(--sjs2-color-bg-brand-secondary);
-
-  use {
-    fill: var(--sjs2-color-fg-brand-primary);
-  }
+  @include nothingFoundIcon;
 }
 
 .sd-filter-modal__section-title {

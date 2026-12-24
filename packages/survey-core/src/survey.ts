@@ -40,7 +40,7 @@ import { CalculatedValue } from "./calculatedValue";
 import { QuestionExpressionModel } from "./question_expression";
 import { PageModel } from "./page";
 import { TextContextProcessor, TextPreProcessorValue } from "./textPreProcessor";
-import { HashKeyIndex, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterNameInfo, PropertyGetterContext, ValueGetter, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
+import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterNameInfo, PropertyGetterContext, ValueGetter, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { ChangedKeys } from "./conditions/conditionProcessValue";
 import { getBuiltInVariableNames, getBuiltInVariableValue } from "./conditions/builtInVariables";
 import { surveyLocalization } from "./surveyStrings";
@@ -120,18 +120,16 @@ import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defa
 import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
-import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
+import { isDataChangeSilent } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
 import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { DataScope } from "./data/data-scope";
+import { createHash, HashDataStore, ObjectDataStore } from "./data/data-store";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
 
 export var DefaultTheme = DefaultLightTheme;
 
-// A hash keyed by names an author chooses (question names, value names, variable names)
-function createHash(): HashTable<any> {
-  return Object.create(null);
-}
 // Every key of the variables hash is lower-case (setVariableCore lower-cases the names), so the one
 // key that can answer a name ignoring letter case is the name's lower-case form: no key scan
 function getVariableByName(variablesHash: HashTable<any>, name: string): any {
@@ -140,10 +138,6 @@ function getVariableByName(variablesHash: HashTable<any>, name: string): any {
 }
 function createVariablesContext(variablesHash: HashTable<any>): VariableGetterContext {
   return new VariableGetterContext(variablesHash, (name: string): any => getVariableByName(variablesHash, name));
-}
-// The stored answers only, by name ignoring letter case, the way expressions read the values hash
-function createDataContext(valuesHash: HashTable<any>, valuesKeyIndex: HashKeyIndex): VariableGetterContext {
-  return new VariableGetterContext(valuesHash, (name: string): any => valuesKeyIndex.getValue(valuesHash, name));
 }
 
 // The built-in variables live in their own module; the name list stays exported from here
@@ -168,7 +162,8 @@ interface IDataAssignment {
 }
 
 class SurveyValueGetterContext extends ValueGetterContextCore {
-  constructor (private survey: SurveyModel, private valuesHash: HashTable<any>, private variablesHash: HashTable<any>, private valuesKeyIndex: HashKeyIndex) {
+  private valuesHash: HashTable<any> = this.store.hash;
+  constructor (private survey: SurveyModel, private store: HashDataStore, private variablesHash: HashTable<any>) {
     super();
   }
   public getObj(): Base { return this.survey; }
@@ -199,8 +194,8 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
     if (!!res && res.isFound) return res;
     res = super.getValue(params);
     if (!!res && res.isFound) return res;
-    return isKey ? this.getKeyValue(this.valuesKeyIndex.getValue(this.valuesHash, path[0].name)) :
-      createDataContext(this.valuesHash, this.valuesKeyIndex).getValue(params);
+    return isKey ? this.getKeyValue(this.store.getByName(this.valuesHash, path[0].name)) :
+      this.store.createContext(this.valuesHash).getValue(params);
   }
   // A context over the hash answers undefined as not found
   private getKeyValue(value: any): IValueGetterInfo {
@@ -304,13 +299,9 @@ export class SurveyModel extends SurveyElementCore
     this.commentSuffix = val;
   }
 
-  // Both hashes are created by createHash() - null-prototype objects: the keys are question value
-  // names and variable names, and a name like "constructor" or "valueOf" must not read an
-  // Object.prototype member back (Bug#11858)
-  private valuesHash: HashTable<any> = createHash();
-  // Expressions read the values hash by name ignoring letter case, which used to scan every key of
-  // the hash. Reset whenever the hash gains or loses a key or is replaced.
-  private valuesKeyIndex: HashKeyIndex = new HashKeyIndex();
+  private valuesStore: HashDataStore = new HashDataStore(this);
+  // Over valuesStore, or over the edited object's properties while editingObj is set
+  private dataScope: DataScope = new DataScope(this, this.valuesStore);
   private variablesHash: HashTable<any> = createHash();
   private editingObjValue: Base;
 
@@ -2293,7 +2284,7 @@ export class SurveyModel extends SurveyElementCore
     keys.forEach(key => { delete data[key]; });
     /* bypass the data setter: this only filters incorrect keys out of the current state
     and should not mark pages as shown the way an external data assignment does */
-    this.resetValuesHash();
+    this.valuesStore.reset();
     this.setDataCore(data);
   }
   /**
@@ -3651,14 +3642,12 @@ export class SurveyModel extends SurveyElementCore
    */
   public get data(): any {
     var result: { [index: string]: any } = {};
-    var keys = this.getValuesKeys();
-    for (var i = 0; i < keys.length; i++) {
-      var key = keys[i];
-      var dataValue = this.getDataValueCore(this.valuesHash, key);
+    this.dataScope.getKeys().forEach((key: string): void => {
+      const dataValue = this.dataScope.get(key);
       if (dataValue !== undefined) {
         result[key] = dataValue;
       }
-    }
+    });
     this.setCalculatedValuesIntoResult(result);
     return result;
   }
@@ -3668,7 +3657,7 @@ export class SurveyModel extends SurveyElementCore
   // The data setter and setData() both assign through here, so the two can never drift apart.
   private assignData(data: any): void {
     this.dropHeldCompletion();
-    this.resetValuesHash();
+    this.valuesStore.reset();
     this.setDataCore(data, !data);
     this.markAnsweredPagesAsShown();
     this.checkTriggersOnSettingData();
@@ -3696,22 +3685,10 @@ export class SurveyModel extends SurveyElementCore
   public clearEmptyValues(): void {
     // A property grid edits an object's properties: they are not survey data
     if (!!this.editingObj) return;
-    const changedKeys = new Set<string>();
-    const keys = this.getValuesKeys();
-    for (let i = 0; i < keys.length; i++) {
-      const key = keys[i];
-      const value = this.getDataValueCore(this.valuesHash, key);
-      const newValue = Helpers.removeEmptyKeys(value);
-      if (Helpers.isValueEmpty(newValue)) {
-        this.deleteDataValueCore(this.valuesHash, key);
-      } else if (newValue !== value) {
-        this.setDataValueCore(this.valuesHash, key, newValue);
-      } else continue;
-      changedKeys.add(key);
-    }
+    const changedKeys = this.dataScope.removeEmptyKeys();
     if (changedKeys.size === 0) return;
     const locStrKeys = createHash();
-    changedKeys.forEach((key: string): void => { locStrKeys[key] = this.getDataValueCore(this.valuesHash, key); });
+    changedKeys.forEach((key: string): void => { locStrKeys[key] = this.dataScope.get(key); });
     const questions = this.getAllQuestions();
     for (let i = 0; i < questions.length; i++) {
       const q = <Question>questions[i];
@@ -3834,14 +3811,9 @@ export class SurveyModel extends SurveyElementCore
   private settingDataScope = new Scope();
   public setDataCore(data: any, clearData: boolean = false): void {
     if (clearData) {
-      this.resetValuesHash();
+      this.valuesStore.reset();
     }
-    if (data) {
-      for (var key in data) {
-        const dataKey = typeof key === "string" ? key.trim() : key;
-        this.setDataValueCore(this.valuesHash, dataKey, data[key]);
-      }
-    }
+    this.dataScope.load(data);
     const prevAssignment = this.dataAssignment;
     const assignment: IDataAssignment = { triggers: "none", isUpdatingQuestions: true, written: new Map<string, () => void>() };
     this.dataAssignment = assignment;
@@ -3885,10 +3857,6 @@ export class SurveyModel extends SurveyElementCore
   private dataAssignment: IDataAssignment;
   public isSettingData(): boolean { return this.settingDataScope.isActive; }
   public getDataAssignmentTriggers(): "none" | "computed" | undefined { return this.dataAssignment?.triggers; }
-  private resetValuesHash(): void {
-    this.valuesHash = createHash();
-    this.valuesKeyIndex.reset();
-  }
   public get isSurvey(): boolean { return true; }
   /**
    * Returns an object with survey results.
@@ -3965,6 +3933,7 @@ export class SurveyModel extends SurveyElementCore
     if (this.editingObj == val) return;
     this.unConnectEditingObj();
     this.editingObjValue = val;
+    this.dataScope.store = !!val ? new ObjectDataStore(val) : this.valuesStore;
     if (this.isDisposed) return;
     if (!val) {
       var questions = this.getAllQuestions();
@@ -4028,23 +3997,20 @@ export class SurveyModel extends SurveyElementCore
       }
     });
     if (!!options.includeValues) {
-      const keys = this.getValuesKeys();
-      for (var i = 0; i < keys.length; i++) {
-        var key = keys[i];
-        if (questionValueNames.indexOf(key) == -1) {
-          var dataValue = this.getDataValueCore(this.valuesHash, key);
-          if (!!dataValue) {
-            result.push({
-              name: key,
-              title: key,
-              value: dataValue,
-              displayValue: dataValue,
-              isNode: false,
-              getString: (val: any) => this.getValueAsString(val),
-            });
-          }
+      this.dataScope.getKeys().forEach((key: string): void => {
+        if (questionValueNames.indexOf(key) > -1) return;
+        const dataValue = this.dataScope.get(key);
+        if (!!dataValue) {
+          result.push({
+            name: key,
+            title: key,
+            value: dataValue,
+            displayValue: dataValue,
+            isNode: false,
+            getString: (val: any) => this.getValueAsString(val),
+          });
         }
-      }
+      });
     }
     return result;
   }
@@ -4053,11 +4019,7 @@ export class SurveyModel extends SurveyElementCore
     for (var key in this.variablesHash) values[key] = this.variablesHash[key];
     this.addCalculatedValuesIntoFilteredValues(values);
     if (!this.isDesignMode) {
-      const keys = this.getValuesKeys();
-      for (var i = 0; i < keys.length; i++) {
-        var key = keys[i];
-        values[key] = this.getDataValueCore(this.valuesHash, key);
-      }
+      this.dataScope.getKeys().forEach((key: string): void => { values[key] = this.dataScope.get(key); });
       this.getAllQuestions().forEach(q => {
         if (q.hasFilteredValue) {
           values[q.getValueName()] = q.getFilteredValue(true);
@@ -4132,73 +4094,9 @@ export class SurveyModel extends SurveyElementCore
   getFilteredProperties(): any {
     return { survey: this };
   }
-  private getValuesKeys(): Array<string> {
-    if (!this.editingObj) return Object.keys(this.valuesHash);
-    var props = Serializer.getPropertiesByObj(this.editingObj);
-    var res = [];
-    for (var i = 0; i < props.length; i++) {
-      res.push(props[i].name);
-    }
-    return res;
-  }
-  public getDataValueCore(valuesHash: any, key: string): any {
-    if (!!this.editingObj)
-      return Serializer.getObjPropertyValue(this.editingObj, key);
-    return this.getDataFromValueHash(valuesHash, key);
-  }
-  public setDataValueCore(valuesHash: any, key: string, value: any) {
-    // "__proto__" is never stored (Bug#11858): the data getter copies values into a plain object,
-    // where this key would replace the prototype of the returned data instead of adding a key
-    if (isProtoKey(key)) return;
-    if (!!this.editingObj) {
-      Serializer.setObjPropertyValue(this.editingObj, key, value);
-    } else {
-      this.setDataToValueHash(valuesHash, key, value);
-    }
-  }
-  public deleteDataValueCore(valuesHash: any, key: string) {
-    if (!!this.editingObj) {
-      (<any>this.editingObj)[key] = null;
-    } else {
-      this.deleteDataFromValueHash(valuesHash, key);
-    }
-  }
   valueHashGetDataCallback: (valuesHash: any, key: string) => any;
   valueHashSetDataCallback: (valuesHash: any, key: string, value: any) => void;
   valueHashDeleteDataCallback: (valuesHash: any, key: string) => void;
-  private getDataFromValueHash(valuesHash: any, key: string): any {
-    if (!!this.valueHashGetDataCallback) return this.valueHashGetDataCallback(valuesHash, key);
-    return valuesHash[key];
-  }
-  private setDataToValueHash(valuesHash: any, key: string, value: any): void {
-    const hadKey = this.isValuesHashKey(valuesHash, key);
-    if (!!this.valueHashSetDataCallback) {
-      this.valueHashSetDataCallback(valuesHash, key, value);
-    } else {
-      valuesHash[key] = value;
-    }
-    this.updateValuesKeyIndex(valuesHash, key, hadKey);
-  }
-  private deleteDataFromValueHash(valuesHash: any, key: string): void {
-    const hadKey = this.isValuesHashKey(valuesHash, key);
-    if (!!this.valueHashDeleteDataCallback) {
-      this.valueHashDeleteDataCallback(valuesHash, key);
-    } else {
-      delete valuesHash[key];
-    }
-    this.updateValuesKeyIndex(valuesHash, key, hadKey);
-  }
-  // The key index follows the key set of the survey's own values hash, decided from the hash and
-  // not from who wrote it: a callback may write the hash or keep the data in a store of its own.
-  // A new value under an existing key keeps the index.
-  private isValuesHashKey(valuesHash: any, key: string): boolean {
-    return !!valuesHash && valuesHash === this.valuesHash && Object.prototype.hasOwnProperty.call(valuesHash, key);
-  }
-  private updateValuesKeyIndex(valuesHash: any, key: string, hadKey: boolean): void {
-    if (valuesHash === this.valuesHash && hadKey !== this.isValuesHashKey(valuesHash, key)) {
-      this.valuesKeyIndex.reset();
-    }
-  }
   /**
    * An object with all comment values.
    * @see Question.showCommentArea
@@ -4206,13 +4104,11 @@ export class SurveyModel extends SurveyElementCore
    */
   public get comments(): any {
     var result: { [index: string]: any } = {};
-    var keys = this.getValuesKeys();
-    for (var i = 0; i < keys.length; i++) {
-      var key = keys[i];
+    this.dataScope.getKeys().forEach((key: string): void => {
       if (key.indexOf(this.commentSuffix) > 0) {
-        result[key] = this.getDataValueCore(this.valuesHash, key);
+        result[key] = this.dataScope.get(key);
       }
-    }
+    });
     return result;
   }
   /**
@@ -7559,7 +7455,7 @@ export class SurveyModel extends SurveyElementCore
     if (this.isDisposed) return;
     // A handler of onValueChanged may have written the name again, and its own notification has applied the
     // bindings to it: the stale value would write the old count back (read without the copy getValue makes)
-    this.checkElementsBindings(valueName, !this.editingObj ? this.getDataValueCore(this.valuesHash, valueName) : newValue);
+    this.checkElementsBindings(valueName, !this.editingObj ? this.dataScope.get(valueName) : newValue);
     this.notifyElementsOnAnyValueOrVariableChanged(valueName, questionName, this.getLocStrChangesByName(valueName, newValue));
   }
   private getLocStrChangesByName(name: string, value: any): ChangedKeys {
@@ -8465,14 +8361,11 @@ export class SurveyModel extends SurveyElementCore
     }
   }
   // The only place that writes the variables hash. A variable shadows a data key with the same
-  // name, so the data key is deleted under the name exactly as it was passed in, before the
-  // variable name itself is lower-cased. Callers skip "__proto__" before calling it (Bug#11858).
+  // name, so the data key is deleted from the hash under the name exactly as it was passed in, before
+  // the variable name itself is lower-cased. Callers skip "__proto__" before calling it (Bug#11858).
   // createVariablesContext() relies on it: every key of the variables hash is lower-case.
   private setVariableCore(name: string, newValue: any): string {
-    if (this.isValuesHashKey(this.valuesHash, name)) {
-      delete this.valuesHash[name];
-      this.valuesKeyIndex.reset();
-    }
+    this.valuesStore.deleteFromHash(name);
     name = name.toLowerCase();
     this.variablesHash[name] = newValue;
     return name;
@@ -8562,8 +8455,7 @@ export class SurveyModel extends SurveyElementCore
    */
   public getValue(name: string): any {
     if (!name || name.length == 0) return null;
-    var value = this.getDataValueCore(this.valuesHash, name);
-    const res = this.getUnbindValue(value);
+    const res = !!this.editingObj ? this.dataScope.get(name) : this.dataScope.getCopy(name);
     expressionSurveyCachedValue(name, res);
     return res;
   }
@@ -8592,24 +8484,22 @@ export class SurveyModel extends SurveyElementCore
       newValue = this.questionOnValueChanging(name, newQuestionValue);
     }
     if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue)) return;
-    // Compared only: the stored value is read without the copy getValue makes.
-    const storedValue = !this.editingObj && !!name ? this.getDataValueCore(this.valuesHash, name) : undefined;
     if (
       !this.editingObj &&
-      isDataValueEqual(newValue, storedValue) &&
+      !this.dataScope.isValueChanged(name, newValue) &&
       this.isTwoValueEquals(newValue, newQuestionValue) &&
-      !isKeptEmptyValueRemoved(storedValue, newValue, this) &&
       !this.getQuestionsByValueName(name)?.some((question: Question): boolean => question.isEqualSurveyValueChange(newValue))
     )
       return;
     // The questions of the value may change it before it is stored: a records question runs its records' Changing.
     this.getQuestionsByValueName(name)?.forEach((question: Question): void => { newValue = question.onSurveyValueChanging(newValue); });
     var oldValue = this.getValue(name);
-    if (this.isValueEmpyOnSetValue(name, newValue)) {
-      this.deleteDataValueCore(this.valuesHash, name);
+    if (!this.editingObj) {
+      newValue = this.dataScope.write(name, newValue);
+    } else if (this.isEditingObjValueRemoved(name, newValue)) {
+      this.dataScope.delete(name);
     } else {
-      newValue = this.getUnbindValue(newValue);
-      this.setDataValueCore(this.valuesHash, name, newValue);
+      this.dataScope.set(name, newValue);
     }
     locNotification = this.getLocNotification(locNotification, newValue, oldValue);
     this.updateOnSetValue(
@@ -8632,8 +8522,7 @@ export class SurveyModel extends SurveyElementCore
     return this.deletingEmptyValuesScope.isActive;
   }
   // Under editingObj an empty value is removed when it is the property's default.
-  private isValueEmpyOnSetValue(name: string, val: any): boolean {
-    if (!this.editingObj) return isEmptyDataValueRemoved(val, this);
+  private isEditingObjValueRemoved(name: string, val: any): boolean {
     if (!this.isValueEmpty(val, false)) return false;
     return val === null || val === undefined || this.editingObj.getDefaultPropertyValue(name) === val;
   }
@@ -8807,9 +8696,9 @@ export class SurveyModel extends SurveyElementCore
     const oldValue = this.getComment(name);
     locNotification = this.getLocNotification(locNotification, newValue, oldValue);
     if (this.isValueEmpty(newValue)) {
-      this.deleteDataValueCore(this.valuesHash, commentName);
+      this.dataScope.delete(commentName);
     } else {
-      this.setDataValueCore(this.valuesHash, commentName, newValue);
+      this.dataScope.set(commentName, newValue);
     }
     var questions = this.getQuestionsByValueName(name);
     if (!!questions) {
@@ -9153,12 +9042,12 @@ export class SurveyModel extends SurveyElementCore
     return this.processText(options.html, true);
   }
   public getValueGetterContext(): IValueGetterContext {
-    return new SurveyValueGetterContext(this, this.valuesHash, this.variablesHash, this.valuesKeyIndex);
+    return new SurveyValueGetterContext(this, this.valuesStore, this.variablesHash);
   }
   // The stored data alone: no question, variable or calculated value answers a name, so a key that
   // holds an empty value is found and a missing key is not. The hasValue('name') expression function reads it.
   public getDataValueGetterContext(): IValueGetterContext {
-    return createDataContext(this.valuesHash, this.valuesKeyIndex);
+    return this.valuesStore.createContext(this.valuesStore.hash);
   }
   processText(text: string, returnDisplayValue: boolean, context?: any): string {
     return this.processTextEx({ text: text, returnDisplayValue: returnDisplayValue, doEncoding: false, context: context }).text;

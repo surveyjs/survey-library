@@ -545,14 +545,6 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       questions[i].clearValue(keepComment, fromUI);
     }
   }
-  public getDataValueCore(valuesHash: any, key: string): any {
-    var survey = this.getSurvey();
-    if (!!survey) {
-      return (<any>survey).getDataValueCore(valuesHash, key);
-    } else {
-      return valuesHash[key];
-    }
-  }
   // The field goes to the owner after the record's Changing and, when the matrix validates on value changing, after the cell passed.
   protected prepareRecordWrite(name: string, newValue: any, isComment: boolean): IRecordItemWrite {
     if (this.creatingDetailPanelScope.isActive) return undefined;

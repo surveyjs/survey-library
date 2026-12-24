@@ -310,7 +310,7 @@ describe("a single-field write copies the whole array only where a caller needs 
   test("survey.setValue hands the triggers and the conditions a copy of the old value", () => {
     const survey = new SurveyModel({ elements: [{ type: "text", name: "t" }] });
     survey.setValue("rec", [{ a: 1 }]);
-    const stored = survey.getDataValueCore((<any>survey).valuesHash, "rec");
+    const stored = survey.data.rec;
     const spy = vi.spyOn(<any>survey, "checkTriggersAndRunConditions");
     survey.setValue("rec", [{ a: 2 }]);
     const oldValue = spy.mock.calls[0][2];

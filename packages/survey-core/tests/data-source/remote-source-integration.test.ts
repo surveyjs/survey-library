@@ -769,6 +769,8 @@ describe("Remote data source: attaching and detaching a source", () => {
   test("matrix: after a detach the records of the authored rowCount are stored", async () => {
     const { survey, question } = createLocalMatrix({ rowCount: 3 });
     question.value = [{ col1: "a" }];
+    // The value gives the count; rowCount pads it again.
+    question.rowCount = 3;
     expect(question.rowCount, "#1").toBe(3);
     expect(question["dataList"].loadedCount, "#2: padded up to rowCount").toBe(3);
     question.dataSource = new FakeServerSource(serverRecords(2));

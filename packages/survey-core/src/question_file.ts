@@ -172,6 +172,22 @@ export class QuestionFileModelBase extends Question {
     this.isFileLoadingValue = val;
     this.updateIsReady();
   }
+  protected cancelPreviewLoading(): void {
+    if (!!this._previewLoader) {
+      this._previewLoader.dispose();
+      this._previewLoader = undefined;
+    }
+    // onReadyChanged handlers can read survey.data: readiness is updated once the value is written there.
+    this.isFileLoadingValue = false;
+  }
+  protected setValueCore(newValue: any): void {
+    super.setValueCore(newValue);
+    this.updateIsReady();
+  }
+  updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
+    super.updateValueFromSurvey(newValue, clearData);
+    this.updateIsReady();
+  }
 }
 
 export class QuestionFilePage extends Base {
@@ -859,7 +875,6 @@ export class QuestionFileModel extends QuestionFileModelBase {
   // removes the key.
   private clearCore(doneCallback: () => void, isByRespondent: boolean) {
     if (!this.fileCallbacks) return;
-    this.containsMultiplyFiles = false;
     this.isClearingFiles = true;
     this.fileCallbacks.clearFiles(
       this,
@@ -868,6 +883,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
       null,
       (status, data) => {
         if (status === "success") {
+          this.containsMultiplyFiles = false;
           if (isByRespondent) {
             this.value = undefined;
           } else {
@@ -877,10 +893,19 @@ export class QuestionFileModel extends QuestionFileModelBase {
           !!doneCallback && doneCallback();
           this.indexToShow = 0;
           this.updateFileIndexActionTitle();
-          this.isClearingFiles = false;
         }
+        this.showClearFilesError(status, data);
+        this.isClearingFiles = false;
       }
     );
+  }
+  // data is the error text the onClearFiles handler passes as the second callback argument.
+  private showClearFilesError(status: string, data: any): void {
+    if (status !== "error") return;
+    this.errors = [];
+    if (typeof data === "string") {
+      this.addError(data);
+    }
   }
   public get renderCapture(): string {
     if (!this.allowCameraAccess) return undefined;
@@ -943,8 +968,9 @@ export class QuestionFileModel extends QuestionFileModelBase {
           } else {
             this.value = undefined;
           }
-          this.isClearingFiles = false;
         }
+        this.showClearFilesError(status, data);
+        this.isClearingFiles = false;
       }
     );
   }
@@ -1016,7 +1042,11 @@ export class QuestionFileModel extends QuestionFileModelBase {
   protected loadPreview(newValue: any): void {
     if (this.showPreview && this.prevLoadedPreviewValue === newValue) return;
     this.previewValue.splice(0, this.previewValue.length);
-    if (!this.showPreview || !newValue) return;
+    if (!this.showPreview || !newValue) {
+      this.prevLoadedPreviewValue = undefined;
+      this.cancelPreviewLoading();
+      return;
+    }
     this.prevLoadedPreviewValue = newValue;
     // A null item in the value (survey.data, a default value) has no file to preview.
     var newValues = (Array.isArray(newValue) ? newValue : [newValue]).filter(val => !!val);
@@ -1033,12 +1063,17 @@ export class QuestionFileModel extends QuestionFileModelBase {
         );
       });
       this.previewValueChanged();
+    } else if (newValues.length === 0) {
+      this.cancelPreviewLoading();
+      this.previewValueChanged();
     } else {
       if (!!this._previewLoader) {
         this._previewLoader.dispose();
       }
       this.isFileLoading = true;
       this._previewLoader = new FileLoader(this, (status, loaded) => {
+        this._previewLoader.dispose();
+        this._previewLoader = undefined;
         if (status !== "error") {
           loaded.forEach((val) => {
             this.previewValue.push(val);
@@ -1046,8 +1081,6 @@ export class QuestionFileModel extends QuestionFileModelBase {
           this.previewValueChanged();
         }
         this.isFileLoading = false;
-        this._previewLoader.dispose();
-        this._previewLoader = undefined;
       });
       this._previewLoader.load(newValues);
     }
@@ -1406,9 +1439,9 @@ Serializer.addClass(
     { name: "validators", visible: false },
     { name: "confirmDelete:boolean", default: true },
     { name: "sourceType", choices: ["file", "camera", "file-camera"], default: "file" },
-    { name: "fileOrPhotoPlaceholder:text", serializationProperty: "locFileOrPhotoPlaceholder" },
-    { name: "photoPlaceholder:text", serializationProperty: "locPhotoPlaceholder" },
-    { name: "filePlaceholder:text", serializationProperty: "locFilePlaceholder" },
+    { name: "fileOrPhotoPlaceholder:text", serializationProperty: "locFileOrPhotoPlaceholder", allowEmpty: true },
+    { name: "photoPlaceholder:text", serializationProperty: "locPhotoPlaceholder", allowEmpty: true },
+    { name: "filePlaceholder:text", serializationProperty: "locFilePlaceholder", allowEmpty: true },
     { name: "allowCameraAccess:switch", visible: false },
     {
       name: "cameraFacingMode", default: "user", choices: ["user", "environment"],
@@ -1433,7 +1466,7 @@ export class FileLoader {
     let downloadedCount = 0;
     this.loaded = new Array(files.length);
     files.forEach((value, index) => {
-      if (this.fileQuestion.fileCallbacks) {
+      if (this.fileQuestion?.fileCallbacks) {
         this.fileQuestion.fileCallbacks.downloadFile(this.fileQuestion, this.fileQuestion.name, value, (status, data) => {
           if (!this.fileQuestion || !this.callback) {
             return;

@@ -66,7 +66,7 @@ export class QuestionButtonGroupModel extends dropdownQuestionMixin(QuestionChec
   public getInputId(index: number): string {
     return this.inputId + "_" + index;
   }
-  @property({ localizable: { defaultStr: "buttongroupOptionsCaption" } }) placeholder: string;
+  @property({ localizable: { defaultStr: "buttongroupOptionsCaption", allowEmpty: true } }) placeholder: string;
   // allowClear stays the dropdown input button. The title does not get a second Clear button.
   public get supportClearTitleAction(): boolean {
     return false;

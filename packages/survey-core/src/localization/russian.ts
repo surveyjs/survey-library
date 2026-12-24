@@ -476,7 +476,45 @@ export var russianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "открывать",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Закрыть"
+  keyboardHintCloseText: "Закрыть",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "для жирного шрифта",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "для курсива",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "для подчёркивания",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Форматирование",
+  // [Auto-translated] "Bold"
+  richTextBold: "Жирным шрифтом",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Курсивом",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Подчеркнуть",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Зачерчкивание",
+  // [Auto-translated] "Link"
+  richTextLink: "Ссылка",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Маркированный список",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Нумерованный список",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Четкое форматирование",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Заголовок ссылки",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Удалить ссылку",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Скопировать ссылку",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Редактировать ссылку",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// или mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Введите ссылку, которая начинается с http://, https:// или mailto:"
 };
 
 setupLocale({ localeCode: "ru", strings: russianSurveyStrings, nativeName: "русский", englishName: "Russian" });

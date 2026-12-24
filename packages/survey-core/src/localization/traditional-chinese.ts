@@ -458,7 +458,45 @@ export var traditionalChineseSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "開場",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "結束"
+  keyboardHintCloseText: "結束",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "粗體",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "針對斜體",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "針對底線",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "格式化",
+  // [Auto-translated] "Bold"
+  richTextBold: "粗體",
+  // [Auto-translated] "Italic"
+  richTextItalic: "斜體",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "底線",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "刪除線",
+  // [Auto-translated] "Link"
+  richTextLink: "連結",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "項目符號列表",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "編號清單",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "清晰格式化",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "網址",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "連結標題",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "移除連結",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "複製連結",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "編輯連結",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://、https:// 或 mailto：",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "請輸入以 http://、https:// 或 mailto 開頭的連結："
 };
 
 setupLocale({ localeCode: "zh-tw", strings: traditionalChineseSurveyStrings, nativeName: "繁體中文", englishName: "Tranditional Chinese" });

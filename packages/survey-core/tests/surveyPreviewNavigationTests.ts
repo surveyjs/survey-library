@@ -57,6 +57,25 @@ describe("Preview in navigation", () => {
     expect(survey.locPreviewNavigationTitle.renderedHtml, "de locale").toBe("Zusammenfassung");
     survey.locale = "";
   });
+  test("The preview step shows the default title when previewNavigationTitle is empty, Bug#12625", () => {
+    const survey = new SurveyModel(createJson({ previewNavigationTitle: "", showTOC: true }));
+    const getTOCTitle = () => {
+      const actions = createTOCListModel(survey).actions;
+      return actions[actions.length - 1].locTitle.renderedHtml;
+    };
+    const getProgressTitle = () => {
+      const items = new ProgressButtons(survey).items;
+      return items[items.length - 1].renderedNavigationTitle;
+    };
+    expect(getTOCTitle(), "TOC, empty title in JSON").toBe("Preview");
+    expect(getProgressTitle(), "progress bar, empty title in JSON").toBe("Preview");
+    survey.previewNavigationTitle = "Summary";
+    expect(getTOCTitle(), "TOC, custom title").toBe("Summary");
+    survey.previewNavigationTitle = "";
+    expect(getTOCTitle(), "TOC, cleared title").toBe("Preview");
+    expect(getProgressTitle(), "progress bar, cleared title").toBe("Preview");
+    expect(survey.toJSON().previewNavigationTitle, "a cleared title is not serialized").toBeUndefined();
+  });
   test("serialization and property visibility", () => {
     const survey = new SurveyModel(createJson({ previewNavigationTitle: "Summary" }));
     const json = survey.toJSON();

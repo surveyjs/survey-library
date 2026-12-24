@@ -32,6 +32,7 @@ export class DropdownListModel extends Base {
   private _markdownMode = false;
   private skipListFilterUpdateScope = new ValueScope<boolean>(false);
   private loadedPageScope = new Scope();
+  private showForFilterScope = new Scope();
   private _popupModel: PopupModel;
   private renderStateValue: DropdownRenderState;
   private ownEditorButtons: DropdownEditorButtons;
@@ -55,6 +56,7 @@ export class DropdownListModel extends Base {
   }
   private itemsSettings: { skip: number, take: number, totalCount: number, items: any[] } = { skip: 0, take: 0, totalCount: 0, items: [] };
   private choicesListVersion = 0;
+  private choicesListPendingRequests = 0;
   protected listModel: ListModel<ItemValue>;
   protected listModelFilterStringChanged = (newValue: string) => {
     if (this.filterString !== newValue) {
@@ -84,16 +86,34 @@ export class DropdownListModel extends Base {
   }
 
   private resetItemsSettings() {
+    // A reset starts a new list: pages requested for the previous one are ignored.
+    this.choicesListVersion++;
+    this.choicesListPendingRequests = 0;
     this.itemsSettings.skip = 0;
     this.itemsSettings.take = Math.max(this.minPageSize, this.question.choicesLazyLoadPageSize);
     this.itemsSettings.totalCount = 0;
     this.itemsSettings.items = [];
   }
   private setItems(items: Array<any>, totalCount: number) {
+    const append = this.itemsSettings.items.length > 0;
     this.itemsSettings.items = [].concat(this.itemsSettings.items, items);
     this.itemsSettings.totalCount = totalCount;
     this.listModel.isAllDataLoaded = this.choicesLazyLoadEnabled && this.itemsSettings.items.length == this.itemsSettings.totalCount;
-    this.question.choices = this.itemsSettings.items;
+    this.applyLoadedChoices(items, append);
+  }
+  // A later page is appended. Assigning the whole list would build new choice items for the rows
+  // already on screen. The list keys those rows by the choice item, and the loading row keeps its
+  // key, so the new page is inserted above it and the scroll position jumps to keep it in view.
+  private applyLoadedChoices(items: Array<any>, append: boolean): void {
+    const question = <QuestionSelectBase>this.question;
+    if (!append) {
+      question.choices = this.itemsSettings.items;
+      return;
+    }
+    const itemType = (<any>question).getItemValueType();
+    const loaded = items.map(item => item instanceof ItemValue ? item : Base.createItemValue(item, itemType));
+    if (loaded.length === 0) return;
+    question.choices.splice(question.choices.length, 0, ...loaded);
   }
   private _loadQuestionChoices(callbackAfterItemsLoaded?: () => void) {
     const _filterString = this.filterString;
@@ -102,6 +122,7 @@ export class DropdownListModel extends Base {
     this.listModel.isAllDataLoaded = false;
     this.setIsChoicesLoading(true);
     const choicesListVersion = this.choicesListVersion;
+    this.choicesListPendingRequests++;
     this.question.survey.loadQuestionChoices({
       question: this.question,
       filter: this.filterString,
@@ -109,10 +130,14 @@ export class DropdownListModel extends Base {
       take: this.itemsSettings.take,
       setItems: (items: Array<any>, totalCount: number) => {
         if (choicesListVersion !== this.choicesListVersion) {
-          // No newer request may follow, and the question isn't ready until loading ends.
-          this.setIsChoicesLoading(false);
+          // A pending request of the current list ends the loading when it is answered. Without one,
+          // no answer may follow, and the question isn't ready until loading ends.
+          if (!this.choicesListPendingRequests) {
+            this.setIsChoicesLoading(false);
+          }
           return;
         }
+        this.choicesListPendingRequests = Math.max(0, this.choicesListPendingRequests - 1);
         // A loaded page is measured once, here. A reset measurement from updateItems on every page can run
         // before the renderer applies the reset height, and then the popup grows to its CSS cap.
         this.loadedPageScope.run(() => this.setItems(items || [], totalCount || 0));
@@ -121,7 +146,7 @@ export class DropdownListModel extends Base {
           callbackAfterItemsLoaded();
         }
         this.loadedPageScope.run(() => this.processCustomValue(_filterString));
-        this.setIsChoicesLoading(false);
+        this.setIsChoicesLoading(this.choicesListPendingRequests > 0);
       }
     });
     this.itemsSettings.skip += this.itemsSettings.take;
@@ -240,8 +265,10 @@ export class DropdownListModel extends Base {
     if (isVisible && this.choicesLazyLoadEnabled) {
       this.listModel.actions = [];
       this.listModel.isAllDataLoaded = false;
-      this.resetItemsSettings();
-      this.updateQuestionChoices();
+      if (!this.showForFilterScope.isActive) {
+        this.resetItemsSettings();
+        this.updateQuestionChoices();
+      }
     }
 
     if (isVisible) {
@@ -291,7 +318,6 @@ export class DropdownListModel extends Base {
 
   protected onHidePopup(): void {
     if (this.choicesLazyLoadEnabled) {
-      this.choicesListVersion++;
       this.resetItemsSettings();
     }
     this.customValue = undefined;
@@ -299,6 +325,16 @@ export class DropdownListModel extends Base {
     this.resetKeyboardPreviewState();
   }
 
+  // Same rows a radio or checkbox group renders. In design mode the popup list draws this
+  // array, so a drag that reorders it moves those rows too. A custom choice the respondent
+  // is typing is not one of them, so it stays at the end of the list.
+  protected getRenderedQuestionChoices(): Array<ItemValue> {
+    const choices = (this.question as QuestionSelectBase).renderedChoices;
+    if (this.allowCustomChoices && this.customItemValue.visible && choices.indexOf(this.customItemValue) < 0) {
+      return choices.concat(this.customItemValue);
+    }
+    return choices;
+  }
   protected getAvailableItems(): Array<ItemValue> {
     if (this.allowCustomChoices) {
       return [].concat(this.question.visibleChoices, [this.customItemValue]);
@@ -332,7 +368,8 @@ export class DropdownListModel extends Base {
       locOwner: this.question,
       elementId: this.listElementId
     };
-    const res = new ListModel<ItemValue>(listOptions as any);
+    const res = new ListModel<ItemValue>(listOptions);
+    res.renderedActionsCallback = () => this.getRenderedQuestionChoices();
     this.setOnTextSearchCallbackForListModel(res);
     res.renderElements = false;
     res.forceShowFilter = this.question.choicesLazyLoadEnabled || this.question.allowCustomChoices;
@@ -447,10 +484,10 @@ export class DropdownListModel extends Base {
     const options = { question: this.question, choices: this.getAvailableItems(), filter: this.filterString, filteredChoices: undefined as Array<ItemValue> };
     (this.question.survey as SurveyModel).onChoicesSearch.fire(this.question.survey as SurveyModel, options);
     this.filteredItems = options.filteredChoices;
-    this.choicesListVersion++;
 
     if (!!this.filterString && !this.popupModel.isVisible) {
-      this.popupModel.show();
+      // The list for the new filter is requested below, once.
+      this.showForFilterScope.run(() => this.popupModel.show());
     }
     const updateAfterFilterStringChanged = () => {
       this.setFilterStringToListModel(this.filterString);

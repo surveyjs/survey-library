@@ -812,7 +812,7 @@ frameworks.forEach((framework) => {
       await page.evaluate(() => {
         window.survey.getQuestionByName("matrix").value = [{ col1: "row1" }];
       });
-      await expect(page.getByRole("textbox", { name: "row 0, column col1" })).toHaveValue("row1");
+      await expect(page.getByRole("textbox", { name: "row 1, column col1" })).toHaveValue("row1");
       await expect(removeButtons).toHaveCount(1);
 
       await getButtonByText(page, "Complete").click();

@@ -791,6 +791,7 @@ Serializer.addClass(
     {
       name: "selectToRankEmptyRankedAreaText:text",
       serializationProperty: "locSelectToRankEmptyRankedAreaText",
+      allowEmpty: true,
       dependsOn: "selectToRankEnabled",
       visibleIf: (obj: any) => {
         return !!obj.selectToRankEnabled;
@@ -799,6 +800,7 @@ Serializer.addClass(
     {
       name: "selectToRankEmptyUnrankedAreaText:text",
       serializationProperty: "locSelectToRankEmptyUnrankedAreaText",
+      allowEmpty: true,
       dependsOn: "selectToRankEnabled",
       visibleIf: (obj: any) => {
         return !!obj.selectToRankEnabled;

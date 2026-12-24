@@ -1328,12 +1328,19 @@ export class SurveyModel extends SurveyElementCore
    *
    * Set this property *before* rendering the survey.
    *
+   * The prefix is corrected if it cannot be used in a CSS selector: special characters are replaced with `_`, and `_` is added in front of a leading digit. For example, `"9f3c-"` becomes `"_9f3c-"`. Read this property to get the actual prefix.
+   *
    * Default value: `""`
    * @since 3.0.0
    */
   public get elementIdPrefix(): string { return this.getPropertyValue("elementIdPrefix", ""); }
   public set elementIdPrefix(val: string) {
-    this.setPropertyValue("elementIdPrefix", val || "");
+    this.setPropertyValue("elementIdPrefix", this.correctElementIdPrefix(val));
+  }
+  // Element ids are used in "#id" selectors, here and in Survey Creator, so the prefix has to be a valid
+  // start of a CSS identifier. Non-ASCII characters are valid there.
+  private correctElementIdPrefix(val: string): string {
+    return String(val || "").replace(/[^\w\-\u0080-\uFFFF]/g, "_").replace(/^-?\d/, "_$&");
   }
   public getElementId(id: string): string {
     return (this.elementIdPrefix || "") + id;
@@ -2241,7 +2248,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
    *
-   * > Do not use the `"onTyping"` mode if your survey contains many expressions. Expressions are re-evaluated each time a question value is changed. In `"onTyping"` mode, the question value changes frequently. This may cause performance degradation.
+   * > The `"onTyping"` mode can reduce performance in surveys with many expressions.
    *
    * You can override this setting for individual questions: [`textUpdateMode`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#textUpdateMode).
    */
@@ -2613,7 +2620,7 @@ export class SurveyModel extends SurveyElementCore
    * A message that is displayed when a survey does not contain visible pages or questions.
    * @see [Localization & Globalization](https://surveyjs.io/form-library/documentation/survey-localization)
    */
-  @property({ localizable: { defaultStr: "emptySurvey", markdown: true } }) emptySurveyText: string;
+  @property({ localizable: { defaultStr: "emptySurvey", markdown: true, allowEmpty: true } }) emptySurveyText: string;
   //#region Title/Header options
   /**
    * An image URL or a Base64-encoded image to use as a survey logo.
@@ -3632,7 +3639,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * When you set the `data` property in code, the new object overrides the old object that may contain default question values and entered data. If you want to *merge* the new and old objects, call the [`mergeData(newDataObj)`](https://surveyjs.io/form-library/documentation/surveymodel#mergeData) method.
    *
-   * If you assign a new object while a respondent takes the survey, set the [`currentPageNo`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#currentPageNo) property to 0 to start the survey from the beginning. This will also cause the survey to re-evaluate the [`visibleIf`](https://surveyjs.io/form-library/documentation/api-reference/question#visibleIf), [`enableIf`](https://surveyjs.io/form-library/documentation/api-reference/question#enableIf), and other [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions).
+   * If you assign a new object while a respondent takes the survey, set the [`currentPageNo`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#currentPageNo) property to 0 to start the survey from the beginning.
    * @see setValue
    * @see getValue
    */
@@ -7663,7 +7670,7 @@ export class SurveyModel extends SurveyElementCore
   private conditionUpdateVisibleIndexes: boolean = false;
   private conditionNotifyElementsOnAnyValueOrVariableChanged: boolean = false;
   /**
-   * Recalculates all [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) in the survey.
+   * Reevaluates conditions (such as [`visibleIf`](https://surveyjs.io/form-library/documentation/api-reference/question#visibleIf)) and updates [`calculatedValues`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#calculatedValues).
    */
   public runExpressions(): void {
     this.runConditions();
@@ -8356,9 +8363,7 @@ export class SurveyModel extends SurveyElementCore
     return name;
   }
   /**
-   * Sets multiple variables at once.
-   *
-   * Unlike multiple [`setVariable(name, value)`](#setVariable) calls, this method updates all variables before recalculating expressions and running triggers. Pass `true` as the `clearPrevious` parameter to remove variables that are not included in the `variables` object.
+   * Sets multiple variables in a single update so survey logic uses the new values together.
    *
    * [Variables](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#variables (linkStyle))
    * @param variables An object containing the variable names and their new values.
@@ -8449,7 +8454,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * [View Demo](https://surveyjs.io/form-library/examples/create-a-scored-quiz/ (linkStyle))
    *
-   * > This method executes all triggers and reevaluates conditions (`visibleIf`, `requiredIf`, and others). It also switches the survey to the next page if the [`autoAdvanceEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceEnabled) property is enabled and all questions on the current page have correct answers.
+   * > If [`autoAdvanceEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceEnabled) is set to `true` and all questions on the current page have correct answers, this method also advances the survey to the next page.
    * @param name A question name.
    * @param newValue A new question value.
    * @param locNotification For internal use.
@@ -8848,26 +8853,32 @@ export class SurveyModel extends SurveyElementCore
   }
   elementRenamed(element: ISurveyElement): void {
     this.elementIndex.rename(element);
-    if (this.isInDesignerTemplate(element)) { this.elementIndex.add(element); }
+    // In the designer a rename adds a loaded template element, but not a panel of a choice
+    if (this.isDesignMode && !!element.parent && !(<any>element)["choiceItem"]) { this.addToElementIndex(element); }
   }
   choiceElementsChanged(question: Question, removedElements: Array<IElement>): void {
     removedElements.forEach(el => this.elementIndex.remove(el));
     this.addToElementIndex(question);
   }
   private elementIndex = new ElementIndex();
-  // The elements of a record or of its template (a dynamic panel, a detail panel) are not in a page of the survey:
-  // their owner finds them. In the designer the survey finds a template element too, once it is added or renamed there.
-  private addToElementIndex(element: IElement): void {
-    let parent = element.parent;
-    while(!!parent && !this.elementIndex.has(parent)) parent = parent.parent;
-    if (!!parent || this.isInDesignerTemplate(element)) { this.elementIndex.add(element); }
+  // An element is added when one of its containers is in the index. A removed element has no such container.
+  private addToElementIndex(element: ISurveyElement): void {
+    let container = this.getElementContainer(element);
+    while(!!container && !this.elementIndex.has(container)) container = this.getElementContainer(container);
+    if (!!container) { this.elementIndex.add(element); }
   }
-  private isInDesignerTemplate(element: ISurveyElement): boolean {
-    if (!this.isDesignMode || this.isLoadingFromJson || !element.parent) return false;
-    let root = element.parent;
-    while(!!root.parent) root = root.parent;
-    // A page here is a removed one
-    return !root.isPage;
+  private getElementContainer(element: any): ISurveyElement {
+    const choice = element["choiceItem"];
+    // Not parent: the panel of a choice keeps the first one when the question moves or the choice is removed
+    if (!!choice) return choice.choiceOwner?.choices?.indexOf(choice) > -1 ? choice.choiceOwner : null;
+    const parent = element.parent;
+    // A question is a parent of its inner questions only (a custom question, a multiple text item): they stay out
+    if (!!parent) return parent.isQuestion ? null : parent;
+    // The elements of a record or of its template (a dynamic panel, a detail panel) are not in a page of the survey:
+    // their owner finds them. In the designer the survey finds a template element too, once it is added or renamed there.
+    if (!this.isDesignMode || this.isLoadingFromJson) return null;
+    const owner = element.selectedElementInDesign;
+    return owner !== element ? owner : null;
   }
   panelAdded(panel: PanelModel, index: number, parentPanel: any, rootPanel: any): void {
     if (!panel.name) {
@@ -10026,16 +10037,17 @@ Serializer.addClass("survey", [
   },
   { name: "autoFocusFirstQuestion:boolean", alternativeName: "focusFirstQuestionAutomatic" },
   { name: "autoFocusFirstError:boolean", default: true, alternativeName: "focusOnFirstError" },
-  { name: "completedHtml:html", serializationProperty: "locCompletedHtml" },
+  { name: "completedHtml:html", serializationProperty: "locCompletedHtml", allowEmpty: true },
   {
     name: "completedBeforeHtml:html",
     serializationProperty: "locCompletedBeforeHtml",
+    allowEmpty: true,
   },
   {
     name: "completedHtmlOnCondition:htmlconditions",
     className: "htmlconditionitem", isArray: true
   },
-  { name: "loadingHtml:html", serializationProperty: "locLoadingHtml" },
+  { name: "loadingHtml:html", serializationProperty: "locLoadingHtml", allowEmpty: true },
   { name: "pages:surveypages", className: "page", isArray: true, onSerializeValue: (obj: any): any => { return obj.originalPages || obj.pages; } },
   {
     name: "elements",

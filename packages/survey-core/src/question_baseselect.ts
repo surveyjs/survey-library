@@ -839,8 +839,6 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   /**
    * A Boolean expression that is evaluated against each choice item. If the expression evaluates to `false`, the choice item becomes hidden.
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * Use the `{item}` placeholder to reference the current choice item in the expression.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
@@ -850,8 +848,6 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   @property() choicesVisibleIf: string;
   /**
    * A Boolean expression that is evaluated against each choice item. If the expression evaluates to `false`, the choice item becomes read-only.
-   *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
    *
    * Use the `{item}` placeholder to reference the current choice item in the expression.
    *

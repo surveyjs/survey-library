@@ -518,12 +518,14 @@ Serializer.addClass(
     {
       name: "placeholder:text",
       serializationProperty: "locPlaceholder",
+      allowEmpty: true,
       dependsOn: "showPlaceholder",
       visibleIf: (obj: QuestionSignaturePadModel) => obj.showPlaceholder
     },
     {
       name: "placeholderReadOnly:text",
       serializationProperty: "locPlaceholderReadOnly",
+      allowEmpty: true,
       dependsOn: "showPlaceholder",
       visibleIf: (obj: QuestionSignaturePadModel) => obj.showPlaceholder
     },

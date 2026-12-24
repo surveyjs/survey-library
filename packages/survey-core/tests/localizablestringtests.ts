@@ -734,10 +734,38 @@ describe("LocalizableString", () => {
     locString.setJson("default-2");
     expect(locString.getJson(), "#4").toEqual("default-2");
   });
-  test("Allow to set empty string if there is localization name", () => {
+  test("Empty string means the default text if there is localization name, Bug#12625", () => {
     const owner = new LocalizableOwnerTester("");
     const locString = new LocalizableString(owner, true);
     locString.localizationName = "completeText";
+    locString.text = "Send";
+    expect(locString.renderedHtml, "custom text").toBe("Send");
+    locString.text = "";
+    expect(locString.renderedHtml, "cleared, renderedHtml").toBe("Complete");
+    expect(locString.text, "cleared, text").toBe("Complete");
+    expect(locString.getJson(), "cleared, nothing is stored").toBeFalsy();
+    locString.setJson("");
+    expect(locString.renderedHtml, "empty string in JSON").toBe("Complete");
+    locString.setJson({ default: "Send", de: "" }, true);
+    owner.locale = "de";
+    expect(locString.text, "an empty translation falls back to the default locale").toBe("Send");
+  });
+  test("allowEmpty is taken from the shared string", () => {
+    const owner = new LocalizableOwnerTester("");
+    const locString = new LocalizableString(owner, true);
+    locString.localizationName = "completeText";
+    locString.allowEmpty = true;
+    const sharedString = new LocalizableString(owner, true);
+    sharedString.sharedData = locString;
+    expect(sharedString.text, "default text").toBe("Complete");
+    locString.text = "";
+    expect(sharedString.text, "empty text").toBe("");
+  });
+  test("Allow to set empty string if there is localization name and allowEmpty is true", () => {
+    const owner = new LocalizableOwnerTester("");
+    const locString = new LocalizableString(owner, true);
+    locString.localizationName = "completeText";
+    locString.allowEmpty = true;
     expect(locString.renderedHtml, "get value from localizationName, renderedHtml").toBe("Complete");
     expect(locString.text, "get value from localizationName, text").toBe("Complete");
     locString.text = "";
@@ -746,6 +774,7 @@ describe("LocalizableString", () => {
     expect(locString.getJson(), "Return empty string in getJson()").toBe("");
     const locString2 = new LocalizableString(owner, true);
     locString2.localizationName = "completeText";
+    locString2.allowEmpty = true;
     expect(locString2.renderedHtml, "locString2 = default value, renderedHtml").toBe("Complete");
     locString2.setJson("");
     expect(locString2.renderedHtml, "locString2 = empty string after setJson, renderedHtml").toBe("");

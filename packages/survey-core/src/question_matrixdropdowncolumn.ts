@@ -540,7 +540,7 @@ export class MatrixDropdownColumn extends Base
   /**
    * An expression that calculates a value for all cells in this column.
    *
-   * The `setValueExpression` is re-evaluated whenever a referenced question's value changes. If you also specify the [`setValueIf`](#setValueIf) expression, re-evaluation occurs only when it returns `true`.
+   * To apply the result conditionally, specify [`setValueIf`](#setValueIf).
    *
    * [Expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions (linkStyle))
    * @see defaultValueExpression

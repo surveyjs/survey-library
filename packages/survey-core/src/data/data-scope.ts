@@ -1,6 +1,6 @@
 import { Helpers } from "../helpers";
 import { isProtoKey } from "../utils/utils";
-import { isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data-compare";
+import { isDataValueEqual, isEmptyDataValueRemoved } from "./data-compare";
 import type { IDataStore } from "./data-store";
 import type { ISurvey } from "../interfaces/survey-interfaces";
 
@@ -17,10 +17,12 @@ export class DataScope {
     this.store.set(key, value);
   }
   public delete(key: string): void { this.store.delete(key); }
-  // Compared only: the stored value is read without a copy.
+  // Compared only: the stored value is read without a copy. A kept empty value equals undefined and null, yet an
+  // empty value that removes the key changes it.
   public isValueChanged(key: string, value: any): boolean {
     const storedValue = !!key ? this.store.get(key) : undefined;
-    return !isDataValueEqual(value, storedValue) || isKeptEmptyValueRemoved(storedValue, value, this.survey);
+    return !isDataValueEqual(value, storedValue) || storedValue !== undefined &&
+      !!this.survey?.runtimeSettings.keepEmptyValues && isEmptyDataValueRemoved(value, this.survey);
   }
   // Returns the value as stored: the copy, or the empty value that removed the key
   public write(key: string, value: any): any {

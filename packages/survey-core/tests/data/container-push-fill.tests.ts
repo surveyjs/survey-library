@@ -350,6 +350,37 @@ describe("container fill: a created record and its build, every records type", (
       expect(events, "one write").toBe(1);
     });
   });
+  // Two questions on one value name compute different values: the record holds the last one's.
+  all.forEach(kind => {
+    const shared = [{ type: "text", name: "s1", valueName: "v", defaultValueExpression: "1+1" },
+      { type: "text", name: "s2", valueName: "v", defaultValueExpression: "2+2" }];
+    const createShared = (count: number, data?: any): { survey: SurveyModel, q: any } => {
+      const matrix = { name: "q", detailPanelMode: "underRow", columns: [{ name: "a", cellType: "text" }], detailElements: shared };
+      const survey = new SurveyModel({ elements: [kind === "pd" ? { type: "paneldynamic", name: "q", panelCount: count, templateElements: shared } :
+        Object.assign(kind === "md" ? { type: "matrixdynamic", rowCount: count } : { type: "matrixdropdown", rows: ["r1"] }, matrix)] });
+      if (data) survey.data = data;
+      return { survey: survey, q: survey.getQuestionByName("q") };
+    };
+    const buildShared = (q: any): void => {
+      q.onFirstRendering();
+      if (kind === "pd") q.panels; else q.visibleRows.forEach((row: any) => row.showDetailPanel());
+    };
+    const recordOf = (survey: SurveyModel): any => kind === "fixed" ? survey.data.q.r1 : survey.data.q[0];
+    test("two questions on one valueName with different computed values: the record holds the last one's [" + kind + "]", () => {
+      const created = createShared(1);
+      buildShared(created.q);
+      expect(recordOf(created.survey).v, "a new record").toBe(4);
+      const loaded = createShared(1, { q: kind === "fixed" ? { r1: { a: "x" } } : [{ a: "x" }] });
+      buildShared(loaded.q);
+      expect(recordOf(loaded.survey), "a loaded record").toStrictEqual({ a: "x", v: 4 });
+      if (kind === "fixed") return;
+      const added = createShared(0);
+      buildShared(added.q);
+      if (kind === "pd") added.q.addPanel(); else added.q.addRow();
+      buildShared(added.q);
+      expect(recordOf(added.survey).v, "an added record").toBe(4);
+    });
+  });
   // A page move shows each stored record as it is stored: a missing key shows no default.
   dyn.forEach(kind => {
     test("a page move fills by the stored record: a missing key shows no default [" + kind + "]", () => {

@@ -20,7 +20,3 @@ export function isEmptyDataValueRemoved(val: any, survey: ISurvey): boolean {
   if (!Helpers.isValueEmpty(val)) return false;
   return val === undefined || !survey?.runtimeSettings.keepEmptyValues || survey.isDeletingEmptyValues;
 }
-// A kept empty value equals undefined and null (isDataValueEqual), yet an empty value that removes the key changes it.
-export function isKeptEmptyValueRemoved(oldValue: any, newValue: any, survey: ISurvey): boolean {
-  return oldValue !== undefined && !!survey?.runtimeSettings.keepEmptyValues && isEmptyDataValueRemoved(newValue, survey);
-}

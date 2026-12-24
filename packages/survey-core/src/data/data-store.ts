@@ -70,6 +70,15 @@ export class HashDataStore implements IDataStore {
   }
 }
 
+// A record of a row or a panel, or a copy of one: an object with its values by key
+export class RecordDataStore implements IDataStore {
+  constructor(private record: any) { }
+  public getKeys(): Array<string> { return Object.keys(this.record); }
+  public get(key: string): any { return this.record[key]; }
+  public set(key: string, value: any): void { this.record[key] = value; }
+  public delete(key: string): void { delete this.record[key]; }
+}
+
 // The properties of an object, edited as answers (SurveyModel.editingObj)
 export class ObjectDataStore implements IDataStore {
   constructor(private obj: Base) { }

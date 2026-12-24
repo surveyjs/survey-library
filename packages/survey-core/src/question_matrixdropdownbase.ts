@@ -28,7 +28,7 @@ import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValuePa
 import { ValidationContext } from "./question";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import {
-  QuestionRecordItemGetterContext, QuestionRecordItem, IRecordItemWrite, QuestionRecordsModel, NestedWalkItem, NestedWalkItemVisit,
+  QuestionRecordItemGetterContext, QuestionRecordItem, QuestionRecordsModel, NestedWalkItem, NestedWalkItemVisit,
   QuestionRecordsSingleInputBehavior, IRecordRemoval, IRecordCleanupObject, removeRecordCleanupSkipped, getRecordViewProperties, isSortAllowed,
   addRecordGetter, isVisibleInTemplate, RecordsValueReset
 } from "./question_records";
@@ -36,7 +36,6 @@ import { IDataSourceField } from "./data-source/data-source-interfaces";
 import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
 import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
-import { isEmptyDataValueRemoved } from "./data/data-compare";
 import type { QuestionExpressionModel } from "./question_expression";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
@@ -546,9 +545,9 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
   }
   // The field goes to the owner after the record's Changing and, when the matrix validates on value changing, after the cell passed.
-  protected prepareRecordWrite(name: string, newValue: any, isComment: boolean): IRecordItemWrite {
+  protected prepareRecordWrite(name: string, fieldName: string, newValue: any, isComment: boolean): { value: any, copy: any } {
     if (this.creatingDetailPanelScope.isActive) return undefined;
-    const write = super.prepareRecordWrite(name, newValue, isComment);
+    const write = super.prepareRecordWrite(name, fieldName, newValue, isComment);
     if (this.data.isValidateOnValueChanging && !this.validateCellQuestion(this.getQuestionByName(name))) return undefined;
     return write;
   }
@@ -2350,7 +2349,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     }
     var rows = this.generatedVisibleRows;
     if (rowIndex >= rows.length) return null;
-    return this.unbindRowValue(this.getRowValueByIndexCore(rowIndex));
+    return this.copyItemRecord(this.getRowValueByIndexCore(rowIndex));
   }
   /* The seam for the record storage: matrix dynamic reads the record from its DataSourceRecordList,
      matrix dropdown keeps reading the object keyed by rowName. The unbinding and the range checks
@@ -2358,17 +2357,12 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   protected getRowValueByIndexCore(index: number): any {
     return this.getRowValueCore(this.generatedVisibleRows[index], this.value);
   }
-  // A copy, unless the value is a survey element edited in place (Creator): then it is the record itself.
-  private unbindRowValue(rowValue: any): any {
-    if (this.isValueSurveyElement(this.value)) return rowValue;
-    return Helpers.getUnbindValue(rowValue);
-  }
   /* The record as it is stored - never row.value, which assembles the cells and the detail questions
      only and would drop the fields without one (a key, server-only fields) - unbound as getRowValue
      returns it. null for no record. */
   private getStoredRecordValue(recordIndex: number): any {
     const record = recordIndex < 0 ? undefined : this.getListRecordAt(recordIndex);
-    return this.unbindRowValue(record !== undefined ? record : null);
+    return this.copyItemRecord(record !== undefined ? record : null);
   }
   // The record of the row at a position in generatedVisibleRows: the row's own, without looking it up.
   private getRowRecordValue(position: number): any {
@@ -2383,7 +2377,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   // While onMatrixRowRemoved runs, the removed row reads the record it held.
   protected removedRowScope = new ValueScope<IRecordRemoval>();
-  // getItemData already gives the copy (unbindRowValue, which copyItemRecord is): a second one would only cost.
+  // getItemData already gives the copy (copyItemRecord): a second one would only cost.
   protected getItemRecord(item: QuestionRecordItem): any {
     if (this.isRowBeingBuilt(item)) return this.getStoredRecordValue(this.buildingRowRecordScope.value);
     return this.removedRowScope.value?.item === item ? this.getRemovedRecord(this.removedRowScope.value) : this.getItemData(item);
@@ -2397,7 +2391,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   // A row without a record reads null; a panel reads {}. Both as released.
   public getItemData(item: ISurveyData): any {
     const copy = this.getRecordCleanupCopy(item, this.getItemIndex(item) < 0);
-    if (copy !== undefined) return this.unbindRowValue(copy);
+    if (copy !== undefined) return this.copyItemRecord(copy);
     return this.getStoredRecordValue(this.getRecordIndexOf(item));
   }
   public checkIfValueInRowDuplicated(

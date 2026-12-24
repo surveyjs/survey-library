@@ -316,6 +316,113 @@ describe("a matrix row's one-field write and what the build leaves", () => {
     });
   });
 });
+describe("a record's write: what the owner stores", () => {
+  afterEach(() => { clearContainers(); });
+  const records = recordNames.concat(fixedNames);
+  const itemOf = (c: IContainer): any => c.name === "dynamicPanel" ? (<any>c.owner).panels[0].data : (<any>c.owner).visibleRows[0];
+  const storedOf = (c: IContainer): any => {
+    const val = c.owner.value;
+    return Array.isArray(val) ? val[0] : val.r1;
+  };
+  const checkbox = [{ type: "checkbox", name: "b", choices: [1, 2, 3] }];
+  records.forEach(name => {
+    test(titles[name] + ": an override of updateItemValue gets a copy of the question's array", () => {
+      const c = createContainer(name, checkbox);
+      const b = c.q("b");
+      const owner = <any>c.owner;
+      const updateItemValue = owner.updateItemValue;
+      const values: Array<any> = [];
+      owner.updateItemValue = function(item: any, key: string, val: any, isDeleting: boolean): void {
+        values.push(val);
+        updateItemValue.call(this, item, key, val, isDeleting);
+      };
+      b.value = [1];
+      expect(values, "#1").toStrictEqual([[1]]);
+      expect(values[0], "#2: not the question's own").not.toBe(b.value);
+      expect(storedOf(c).b, "#3: the question's own is not stored").not.toBe(b.value);
+    });
+    test(titles[name] + ": an object an override of updateItemValue passes on is stored as given", () => {
+      class Answer { constructor(public text: string) { } }
+      const c = createContainer(name, inner);
+      const t = c.q("t");
+      const owner = <any>c.owner;
+      const updateItemValue = owner.updateItemValue;
+      const answer = new Answer("x");
+      owner.updateItemValue = function(item: any, key: string, val: any, isDeleting: boolean): void {
+        updateItemValue.call(this, item, key, answer, isDeleting);
+      };
+      t.value = "x";
+      expect(storedOf(c).t).toBe(answer);
+    });
+    test(titles[name] + ": \"__proto__\" is not stored and does not replace the record's prototype", () => {
+      const c = createContainer(name, inner);
+      c.q("t").value = "x";
+      itemOf(c).setValue("__proto__", { evil: 1 });
+      const record = storedOf(c);
+      expect(record.evil, "#1").toBeUndefined();
+      expect(Object.getPrototypeOf(record), "#2").toBe(Object.prototype);
+      expect(Object.keys(record), "#3").toStrictEqual(["t"]);
+    });
+  });
+  records.forEach(name => {
+    test(titles[name] + ": a comment equal to the answer is a change of the comment", () => {
+      const c = createContainer(name, inner);
+      const names: Array<string> = [];
+      c.survey.onDynamicPanelValueChanging.add((_, options) => { names.push(options.name); });
+      c.survey.onMatrixCellValueChanging.add((_, options) => { names.push(options.columnName); });
+      c.q("c").value = "a";
+      c.q("c").comment = "a";
+      expect(names.length, "#1").toBe(2);
+      expect(plain(storedOf(c)), "#2").toStrictEqual({ c: "a", "c-Comment": "a" });
+    });
+    test(titles[name] + ": a Changing handler that puts the stored value back stops the write", () => {
+      const c = createContainer(name, inner);
+      const t = c.q("t");
+      t.value = "x";
+      const restore = (_: any, options: any): void => { options.value = "x"; };
+      c.survey.onDynamicPanelValueChanging.add(restore);
+      c.survey.onMatrixCellValueChanging.add(restore);
+      const write = vi.spyOn(<any>c.owner, "updateItemValue");
+      t.value = "y";
+      expect(write, "#1").not.toHaveBeenCalled();
+      expect(t.value, "#2").toBe("x");
+    });
+  });
+  fixedNames.forEach(name => {
+    test(titles[name] + ": \"__proto__\" written into a row without a record raises no Changed event", () => {
+      const c = createContainer(name, inner);
+      let count = 0;
+      c.survey.onMatrixCellValueChanged.add(() => { count++; });
+      itemOf(c).setValue("__proto__", { evil: 1 });
+      expect(count).toBe(0);
+    });
+  });
+  (<Array<ContainerName>>["matrixCell", "matrixDetail", "fixedCell", "fixedDetail"]).forEach(name => {
+    test(titles[name] + ": getRowValue() and getItemData() give copies of the record", () => {
+      const c = createContainer(name, inner);
+      c.q("t").value = "x";
+      const owner = <any>c.owner;
+      owner.getRowValue(0).t = "edited";
+      owner.getItemData(itemOf(c)).t = "edited";
+      expect(storedOf(c)).toStrictEqual({ t: "x" });
+    });
+    test(titles[name] + ": a handler that edits the array it validates on value changing does not edit the stored one", () => {
+      const c = createContainer(name, checkbox, { survey: { checkErrorsMode: "onValueChanging" } });
+      const b = c.q("b");
+      let count = 0;
+      const pushValue = (_: any, options: any): void => {
+        if (options.name === "m" || !Array.isArray(options.value)) return;
+        count++;
+        options.value.push(3);
+      };
+      c.survey.onValidateQuestion.add(pushValue);
+      c.survey.onMatrixCellValidate.add(pushValue);
+      b.value = [1];
+      expect(count, "#1: the handlers run").toBeGreaterThan(0);
+      expect(storedOf(c), "#2").toStrictEqual({ b: [1] });
+    });
+  });
+});
 // A composite holding a records question: the records the inner question pads are no answer, as the survey's own
 // records question with empty records is empty. cq.value stays the stored object.
 describe("a composite's emptiness: each content question by its own rule", () => {

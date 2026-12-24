@@ -493,13 +493,18 @@ frameworks.forEach((framework) => {
 
     test("a toolbar click restores the caret after the editor loses focus", async ({ page }) => {
       await initSurvey(page, framework, {
-        elements: [{ type: "richtext", name: "q", defaultValue: "Rich Text" }]
+        elements: [
+          { type: "richtext", name: "q", defaultValue: "Rich Text" },
+          { type: "text", name: "other" }
+        ]
       });
       const editor = page.locator(area);
+      const other = page.locator("[data-name='other'] input");
       await expect(editor).toContainText("Rich Text");
       await placeCaret(editor, "Ri");
-      await page.getByRole("button", { name: "Complete" }).click();
+      await other.click();
       await expect(editor).not.toBeFocused();
+      await expect(other).toBeFocused();
       await tool(page, "Bold").click();
       await expect(editor).toBeFocused();
       expect(await caretOffset(editor)).toBe(2);

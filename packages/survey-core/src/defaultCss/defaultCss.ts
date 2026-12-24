@@ -977,6 +977,7 @@ export var defaultCss = {
     itemDisabled: "sv-ranking-item--disabled",
     itemReadOnly: "sv-ranking-item--readonly",
     itemPreview: "sv-ranking-item--preview",
+    itemAllowHover: "sv-ranking-item--allowhover",
     controlLabel: "sv-ranking-item__text",
     itemGhostNode: "sv-ranking-item__ghost",
     itemIconContainer: "sv-ranking-item__icon-container",

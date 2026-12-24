@@ -104,7 +104,14 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     return true;
   }
   protected getItemClassCore(item: ItemValue, options: any): string {
-    return toCssClasses(super.getItemClassCore(item, options), this.currentDropTarget === item && this.cssClasses.itemGhostMod);
+    const isEditable = !this.isReadOnly && !this.isDesignMode;
+    return toCssClasses(
+      super.getItemClassCore(item, options),
+      isEditable && !item.isEnabled && this.cssClasses.itemDisabled,
+      // Not cssClasses.itemHover: the base class adds it to the items of a read-only question as well
+      isEditable && item.isEnabled && this.cssClasses.itemAllowHover,
+      this.currentDropTarget === item && this.cssClasses.itemGhostMod
+    );
   }
 
   public getContainerClasses(containerType?: string) {

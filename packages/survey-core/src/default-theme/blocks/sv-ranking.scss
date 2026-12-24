@@ -8,7 +8,6 @@
   -webkit-user-select: none;
 }
 
-// Cursor: open hand over a draggable item, pointing finger over the rank dropdown, closed hand while dragging
 .sv-ranking-item {
   cursor: grab;
   position: relative;
@@ -20,17 +19,15 @@
   cursor: grabbing;
 }
 
-// Select to rank: a click on an unranked item adds it to the ranked area, so its "+" shows a pointing finger
-.sv-ranking--select-to-rank:not(.sv-ranking--design-mode) .sv-ranking__container--from .sv-ranking-item:not(.sv-ranking-item--readonly, .sv-ranking-item--preview, .sv-ranking-item--disabled) .sv-ranking-item__index--empty {
+.sv-ranking--select-to-rank .sv-ranking-item--allowhover .sv-ranking-item__index--empty {
   cursor: pointer;
 }
 
-// Items are not draggable in design mode
 .sv-ranking--design-mode .sv-ranking-item {
   cursor: default;
 }
 
-// When only the handle starts a drag (settings.rankingDragHandleArea = "icon"), only the handle shows the hand
+// settings.rankingDragHandleArea = "icon": only the handle starts a drag
 .sv-ranking--drag-handle-area-icon {
   .sv-ranking-item {
     cursor: default;
@@ -41,15 +38,8 @@
   }
 }
 
+// A focused item shows the keyboard (arrows) icon in place of the drag handle
 .sv-ranking-item:focus .sv-ranking-item__icon--hover {
-  visibility: hidden;
-}
-
-.sv-ranking-item:hover:not(:focus) .sv-ranking-item__icon--hover {
-  visibility: visible;
-}
-
-.sv-question--disabled .sv-ranking-item:hover .sv-ranking-item__icon--hover {
   visibility: hidden;
 }
 
@@ -87,8 +77,7 @@
   align-self: flex-start;
   padding-left: var(--sjs2-spacing-x000);
   padding-right: var(--sjs2-spacing-x100);
-  // The drag handle sits inside the container padding. The icon has 8px of built-in whitespace around the dots,
-  // so it is pulled left by 8px to align the dots with the question title.
+  // The icon has 8px of built-in whitespace around the dots: pulled left so the dots align with the question title
   margin-left: var(--sjs2-spacing-negative-x100);
   box-sizing: content-box;
 }
@@ -99,29 +88,9 @@
   cursor: initial;
   user-select: initial;
   -webkit-user-select: initial;
-
-  .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
-    .sv-ranking-item__icon.sv-ranking-item__icon {
-      visibility: hidden;
-    }
-  }
 }
 
-// Blocked items of an editable question (disabled choices, unranked items at the maxSelectedChoices limit)
-// keep their drag handle, in the disabled color, like their "+" and rank button
-.sv-ranking:not(.sd-ranking--readonly, .sd-ranking--preview, .sv-ranking--design-mode) {
-  .sv-ranking-item--disabled.sv-ranking-item--disabled,
-  .sv-ranking-item--readonly.sv-ranking-item--readonly {
-    .sv-ranking-item__icon-container .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
-      visibility: visible;
-      fill: var(--sjs2-color-fg-basic-tertiary-disabled);
-    }
-  }
-}
-
-// A read-only or preview question can't be dragged: drop the handle's space so the rank lines up with the question title.
-// Keyed to the question, not the item: disabled choices also get the item's read-only class, and they keep the space
-// so they stay aligned with the enabled choices around them.
+// The question, not the item: disabled choices keep the handle's space to stay aligned with the other choices
 .sv-ranking.sd-ranking--readonly,
 .sv-ranking.sd-ranking--preview {
   .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
@@ -134,9 +103,21 @@
   height: 1lh;
   width: 1lh;
   visibility: hidden;
-  fill: $primary;
+  fill: var(--sjs2-color-fg-basic-tertiary);
   position: absolute;
   top: var(--sjs2-spacing-x100);
+}
+
+.sv-ranking-item__icon.sv-ranking-item__icon--hover {
+  visibility: visible;
+}
+
+.sv-ranking--design-mode .sv-ranking-item__icon.sv-ranking-item__icon--hover {
+  visibility: hidden;
+}
+
+.sv-ranking-item--disabled .sv-ranking-item__icon--hover {
+  fill: var(--sjs2-color-fg-basic-tertiary-disabled);
 }
 
 .sv-ranking-item__index.sv-ranking-item__index {
@@ -169,6 +150,7 @@
 
 .sv-ranking-item__text {
   @include sjs2--typography--component--label--content;
+  flex: 1;
   display: inline-block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -187,12 +169,7 @@
   }
 }
 
-// Disabled text uses the label disabled token, as in the other choice-based questions (sd-item):
-// a disabled question, disabled choices, and in select to rank the unranked items blocked by
-// maxSelectedChoices (they get the item --readonly class)
-.sd-ranking--disabled .sv-ranking-item__text,
-.sv-ranking-item--disabled .sv-ranking-item__text,
-.sv-ranking:not(.sd-ranking--readonly, .sd-ranking--preview, .sv-ranking--design-mode) .sv-ranking__container--from .sv-ranking-item--readonly .sv-ranking-item__text {
+.sv-ranking-item--disabled .sv-ranking-item__text {
   color: var(--sjs2-color-component-label-disabled-text);
 }
 
@@ -213,12 +190,12 @@
   display: none;
   background-color: $background-dim;
   border-radius: var(--sjs2-radius-component-ranking);
-  width: calc(var(--sjs2-base-unit-size) * 31);
   @include sjs2--typography--component--label--content;
   height: calc(1lh + var(--sjs2-spacing-x200));
   z-index: 1;
   position: absolute;
   left: 0;
+  right: 0;
   top: var(--sjs2-spacing-x050);
 }
 
@@ -252,30 +229,14 @@
   display: block;
 }
 
-.sv-ranking-item--ghost .sv-ranking-item__content {
+.sv-ranking-item--ghost .sv-ranking-item__content,
+.sv-ranking-item--ghost .sv-ranking-item__icon-container .sv-ranking-item__icon {
   visibility: hidden;
 }
 
 .sv-ranking-item--drag .sv-ranking-item__content {
   box-shadow: $shadow-medium-large;
   border-radius: var(--sjs2-radius-component-ranking);
-}
-
-.sv-ranking--drag .sv-ranking-item:hover .sv-ranking-item__icon {
-  visibility: hidden;
-}
-
-.sv-ranking-item--drag .sv-ranking-item__icon--hover {
-  visibility: visible;
-}
-
-.sv-ranking--mobile .sv-ranking-item__icon--hover {
-  visibility: visible;
-  fill: $foreground-light;
-}
-
-.sv-ranking--mobile.sv-ranking--drag .sv-ranking-item--ghost .sv-ranking-item__icon.sv-ranking-item__icon--hover {
-  visibility: hidden;
 }
 
 .sv-ranking--mobile.sv-ranking-shortcut {
@@ -292,31 +253,12 @@
   }
 }
 
-.sv-ranking--design-mode .sv-ranking-item:hover .sv-ranking-item__icon {
-  visibility: hidden;
-}
-
 .sv-ranking-shortcut[hidden] {
   display: none;
 }
 
-.sv-ranking-shortcut .sv-ranking-item__icon {
-  fill: var(--sjs2-color-fg-basic-tertiary);
-}
-
 .sv-ranking-shortcut .sv-ranking-item__text {
   margin-right: var(--sjs2-spacing-x400);
-}
-
-.sv-ranking-shortcut .sv-ranking-item__icon--hover {
-  visibility: visible;
-}
-
-.sv-ranking-shortcut .sv-ranking-item__icon {
-  @include sjs2--typography--component--label--content;
-  height: 1lh;
-  width: 1lh;
-  top: var(--sjs2-spacing-x100);
 }
 
 .sv-ranking-shortcut {
@@ -432,8 +374,7 @@
     max-width: calc(50% - 1px);
   }
 
-  // The gap around the divider belongs to the divider, so items in both areas start at their area's edge
-  // (and nothing is left over when the areas stack vertically in a narrow container)
+  // The gap belongs to the divider, so it is gone when the areas stack vertically in a narrow container
   .sv-ranking__containers-divider {
     width: 1px;
     margin-inline: var(--sjs2-spacing-x200);
@@ -441,10 +382,6 @@
 
   .sv-ranking__container--empty {
     &.sv-ranking__container--to {
-      .sv-ranking-item {
-        left: initial;
-      }
-
       .sv-ranking__container-placeholder {
         padding-left: var(--sjs2-spacing-x500);
       }
@@ -492,25 +429,8 @@
   }
 }
 
-.sv-ranking--select-to-rank-horizontal .sv-ranking__container--to .sv-ranking-item {
-  left: 0 !important;
-}
-
 .sv-ranking--select-to-rank-swap-areas {
   flex-direction: row-reverse;
-
-  .sv-ranking__container--to {
-    .sv-ranking-item {
-      padding-left: 0;
-      left: 0 !important;
-    }
-  }
-
-  .sv-ranking__container--from {
-    .sv-ranking-item {
-      left: 0;
-    }
-  }
 
   .sv-ranking__container--empty {
     &.sv-ranking__container--to {
@@ -540,54 +460,10 @@
   }
 }
 
-// Drag handle and drag area (regular ranking and rank dropdown)
-// The drag handle is always visible, in the tertiary color (no color change on hover).
-// Desktop: the drag handle stays on the left. Mobile (narrow survey or touch device): it moves to the right.
-// Ranking starts at the container padding (only the handle icon's built-in whitespace hangs outside), so the item
-// (drag/drop hit area), its ghost and its drag shortcut match the container width exactly.
-.sv-ranking {
-  .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
-    visibility: visible;
-    fill: var(--sjs2-color-fg-basic-tertiary);
-  }
-
-  // Keep handles visible while another item is dragged over them
-  &.sv-ranking--drag .sv-ranking-item:hover .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
-    visibility: visible;
-  }
-
-  // A focused item shows the keyboard (arrows) icon in place of the drag handle
-  .sv-ranking-item:focus .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
-    visibility: hidden;
-  }
-
-  // The keyboard (arrows) icon has the same tertiary color as the drag handle
-  .sv-ranking-item__icon--focus.sv-ranking-item__icon--focus {
-    fill: var(--sjs2-color-fg-basic-tertiary);
-  }
-
-  // The ghost hides its content; a visible handle would show through it
-  .sv-ranking-item--ghost .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
-    display: none;
-  }
-
-  .sv-ranking-item__text {
-    flex: 1;
-  }
-
-  .sv-ranking-item__ghost.sv-ranking-item__ghost {
-    width: auto;
-    right: 0;
-  }
-}
-
-// Hover effect on the whole item: a fill in the list item hover color, 8px wider than the item on both sides.
-// The side parts are box-shadows (no pseudo-element, no z-index), so items don't create stacking contexts
-// that would cover popups (e.g. the rank dropdown list).
-// Not shown where the item can't be dragged or clicked (incl. unranked items blocked by maxSelectedChoices),
-// while dragging, on the drag shortcut or on touch screens.
+// The item's hover fill is 8px wider on both sides. The sides are box-shadows, not a pseudo-element with a z-index:
+// a stacking context on the items would cover popups (the rank dropdown list).
 @media (hover: hover) {
-  .sv-ranking:not(.sv-ranking-shortcut, .sd-ranking--readonly, .sd-ranking--preview, .sv-ranking--design-mode, .sv-ranking--drag) .sv-ranking-item:not(.sv-ranking-item--disabled, .sv-ranking-item--readonly, .sv-ranking-item--ghost):hover .sv-ranking-item__content {
+  .sv-ranking:not(.sv-ranking--drag, .sv-ranking-shortcut) .sv-ranking-item--allowhover:hover .sv-ranking-item__content {
     background: var(--sjs2-color-bg-basic-primary-dim);
     box-shadow:
       calc(-1 * var(--sjs2-spacing-x100)) 0 0 0 var(--sjs2-color-bg-basic-primary-dim),
@@ -595,13 +471,6 @@
   }
 }
 
-// Design mode keeps the handles hidden, as before
-.sv-ranking.sv-ranking--design-mode .sv-ranking-item__icon--hover.sv-ranking-item__icon--hover {
-  visibility: hidden;
-}
-
-// Keyboard focus on an item (rank dropdown): the arrows icon replaces the handle, as in the regular ranking,
-// and the rank button (or the "+") gets the action focus ring, as the regular ranking outlines its index
 .sv-ranking--rank-dropdown .sv-ranking-item:focus-visible {
   .sd-action.sv-ranking-item__rank-dropdown-control {
     box-shadow: var(--sd-action-boxshadow), var(--sjs2-border-effect-component-action-a11y);
@@ -612,24 +481,23 @@
   }
 }
 
+// Mobile (narrow survey or touch device): the drag handle moves to the right
 .sv-ranking.sv-ranking--mobile,
 .sd-question--mobile .sv-ranking {
-  .sv-ranking-item.sv-ranking-item {
-    left: 0;
+  .sv-ranking-item {
     width: 100%;
   }
 
-  .sv-ranking-item__icon-container.sv-ranking-item__icon-container {
+  .sv-ranking-item__icon-container {
     order: 1;
     margin-left: 0;
     margin-right: 0;
   }
 }
 
-// Rank dropdown: a neutral tertiary x-small dropdown action with a border (sd-action) that opens the SurveyJS list popup.
-// The variables below pad the x-small action and style the "+" of unranked items in select to rank the same way.
-// The action line-height token is a length in the default theme and can be unitless in a custom theme, so it is
-// not an addend: the element that needs the action's content height takes the token as its line-height and uses 1lh.
+// The rank dropdown is an x-small neutral tertiary sd-action; the "+" of unranked items is styled the same way.
+// The action line-height token can be unitless in a custom theme, so it is not an addend: an element that needs
+// the action's content height takes the token as its line-height and uses 1lh.
 .sv-ranking-item__rank-dropdown,
 .sv-ranking--rank-dropdown .sv-ranking-item__index--empty {
   --sv-ranking-action-inset: calc(var(--sjs2-layout-component-action-x-small-box-padding-vertical) + var(--sjs2-layout-component-action-x-small-label-padding-vertical));
@@ -641,8 +509,7 @@
   --sv-ranking-action-hovered-border: var(--sjs2-border-effect-component-action-neutral-tertiary-hovered);
 }
 
-// The slot is the first line of the label, including the text padding, so the button stays at the first line of a
-// multi-line label and is centered on a single-line row
+// The slot is the label's first line, so the button stays there when the label wraps
 .sv-ranking-item__rank-dropdown {
   position: relative;
   display: flex;
@@ -653,7 +520,6 @@
   height: calc(1lh + 2 * var(--sjs2-spacing-x100));
 }
 
-// The dropdown action button: the chevron (the action's icon) goes after the rank, as in the pager and the sort bar
 .sd-action.sv-ranking-item__rank-dropdown-control {
   flex-direction: row-reverse;
 
@@ -663,9 +529,7 @@
     text-align: center;
   }
 
-  // Read-only / design mode (not the disabled state): the default-state look without the chevron,
-  // at least square, the rank centered. The button can't be used there, so it is also disabled:
-  // its disabled variables take the default values.
+  // Read-only and design mode: the action is disabled but keeps the default look, without the chevron
   &.sv-ranking-item__rank-dropdown-control--readonly {
     --sd-action-disabled-background: var(--sd-action-background);
     --sd-action-disabled-title-color: var(--sd-action-title-color);
@@ -681,17 +545,7 @@
   }
 }
 
-// Select to rank: when maxSelectedChoices is reached, unranked items are blocked (the item gets --readonly)
-// and their "+" takes the disabled look of the tertiary action
-.sv-ranking--rank-dropdown:not(.sd-ranking--readonly, .sd-ranking--preview) .sv-ranking__container--from .sv-ranking-item--readonly .sv-ranking-item__index--empty.sv-ranking-item__index--empty {
-  --sv-ranking-action-bg: var(--sjs2-color-component-action-neutral-tertiary-disabled-bg);
-  --sv-ranking-action-icon: var(--sjs2-color-component-action-neutral-tertiary-disabled-icon);
-  --sv-ranking-action-border: var(--sjs2-border-effect-component-action-neutral-tertiary-disabled);
-}
-
-// The question has an error (required, minSelectedChoices or a validator): the error belongs to the whole
-// question, so every marker gets the alert background, as all index circles do in the regular ranking:
-// the rank buttons and the "+" of unranked items
+// The error belongs to the whole question, so every rank button and "+" gets the alert background
 .sv-ranking.sv-ranking-item--error {
   .sv-ranking-item__index--empty {
     --sv-ranking-action-bg: var(--sjs2-color-component-action-alert-secondary-default-bg);
@@ -704,8 +558,14 @@
   }
 }
 
-// Select to rank with the rank dropdown: the "+" of unranked items is the same button (icon-only, square).
-// The index is the first-line slot; the square is the ::before, which takes the action line-height so 1lh is a length.
+.sv-ranking--rank-dropdown .sv-ranking-item--disabled .sv-ranking-item__index--empty {
+  --sv-ranking-action-bg: var(--sjs2-color-component-action-neutral-tertiary-disabled-bg);
+  --sv-ranking-action-icon: var(--sjs2-color-component-action-neutral-tertiary-disabled-icon);
+  --sv-ranking-action-border: var(--sjs2-border-effect-component-action-neutral-tertiary-disabled);
+}
+
+// The "+" of unranked items: the index is the first-line slot, the square button is its ::before
+// (it takes the action line-height so 1lh is a length)
 .sv-ranking--rank-dropdown .sv-ranking-item__index--empty.sv-ranking-item__index--empty {
   position: relative;
   box-sizing: border-box;
@@ -744,7 +604,7 @@
   }
 }
 
-.sv-ranking--rank-dropdown:not(.sv-ranking--design-mode) .sv-ranking-item:not(.sv-ranking-item--readonly, .sv-ranking-item--preview, .sv-ranking-item--disabled) .sv-ranking-item__index--empty.sv-ranking-item__index--empty:hover {
+.sv-ranking--rank-dropdown .sv-ranking-item--allowhover .sv-ranking-item__index--empty:hover {
   &::before {
     background: var(--sv-ranking-action-hovered-bg);
     box-shadow: var(--sv-ranking-action-hovered-border);

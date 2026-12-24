@@ -58,18 +58,8 @@
       max-width: initial;
     }
 
-    .sv-ranking__container--to {
-      .sv-ranking-item {
-        left: initial;
-      }
-    }
-
     .sv-ranking__container--empty {
       &.sv-ranking__container--to {
-        .sv-ranking-item {
-          left: initial;
-        }
-
         .sv-ranking__container-placeholder {
           padding-left: var(--sjs2-spacing-x300);
           padding-right: var(--sjs2-spacing-x300);
@@ -94,17 +84,6 @@
         margin-right: var(--sjs2-spacing-negative-x500);
       }
     }
-  }
-}
-
-.sd-element--with-frame .sv-ranking--mobile {
-  .sv-ranking-item__icon-container {
-    margin-left: 0;
-    margin-right: var(--sjs2-spacing-x100);
-  }
-
-  .sv-ranking-item {
-    left: 0;
   }
 }
 

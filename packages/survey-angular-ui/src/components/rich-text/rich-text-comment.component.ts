@@ -115,6 +115,9 @@ export class RichTextCommentComponent extends QuestionAngular<QuestionCommentMod
   public releaseLinkPreview(): void {
     if (this.editor)this.editor.releaseLinkPreview();
   }
+  public keepSelection(event: MouseEvent): void {
+    if (this.editor)this.editor.keepSelection(event);
+  }
   public get toolbarLabel(): string {
     return this.editor ? this.editor.toolbarLabel : "";
   }

@@ -32,7 +32,7 @@
     [ngStyle]="linkPreviewStyle"
     (mouseenter)="holdLinkPreview()"
     (mouseleave)="releaseLinkPreview()"
-    (mousedown)="$event.preventDefault()"
+    (mousedown)="keepSelection($event)"
   >
     <sv-ng-action-bar [model]="linkPreview"></sv-ng-action-bar>
   </div>

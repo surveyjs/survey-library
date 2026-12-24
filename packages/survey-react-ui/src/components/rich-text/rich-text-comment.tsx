@@ -145,7 +145,7 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
         style={this.model.linkPreviewStyle}
         onMouseEnter={() => this.model.holdLinkPreview()}
         onMouseLeave={() => this.model.releaseLinkPreview()}
-        onMouseDown={(event) => event.preventDefault()}
+        onMouseDown={(event) => this.model.keepSelection(event)}
       >
         {ReactElementFactory.Instance.createElement("sv-action-bar", { model: this.model.linkPreview })}
       </div>

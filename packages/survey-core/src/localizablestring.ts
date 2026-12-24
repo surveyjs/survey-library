@@ -104,6 +104,8 @@ export class LocalizableString implements ILocalizableString {
   public searchText: string;
   public searchIndex: number;
   public disableLocalization: boolean;
+  // An empty string is a value of its own; otherwise it means "not set" and the string shows its default text
+  public allowEmpty: boolean;
   public defaultValue: string;
   constructor(public owner: ILocalizableOwner, public useMarkdown: boolean = false,
     public name?: string, locName?: string) {
@@ -251,10 +253,9 @@ export class LocalizableString implements ILocalizableString {
     if (this.isValueEmpty(res) && loc !== this.defaultLoc) {
       res = this.getValue(this.defaultLoc);
     }
-    if (this.isValueEmpty(res) && !!this.getLocalizationName()) {
-      res = this.getLocalizationStr();
+    if (this.isValueEmpty(res)) {
+      res = this.getLocalizationStr() || this.defaultValue || "";
     }
-    if (!res) res = this.defaultValue || "";
     return res;
   }
   private getRootDialect(loc: string): string {
@@ -355,8 +356,7 @@ export class LocalizableString implements ILocalizableString {
   }
   private isValueEmpty(val: string): boolean {
     if (val === undefined || val === null) return true;
-    if (this.localizationName) return false;
-    return val === "";
+    return val === "" && !(this.sharedData || this).allowEmpty;
   }
   private get curLocale(): string {
     return !!this.locale ? this.locale : this.defaultLoc;

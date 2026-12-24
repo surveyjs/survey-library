@@ -3572,7 +3572,7 @@ Serializer.addClass(
     {
       name: "choices:itemvalue[]", uniqueProperty: "value", visibleIf: (obj): boolean => obj.isSelectCellType()
     },
-    { name: "placeholder", alternativeName: "optionsCaption", serializationProperty: "locPlaceholder" },
+    { name: "placeholder", alternativeName: "optionsCaption", serializationProperty: "locPlaceholder", allowEmpty: true },
     { name: "keyDuplicationError", serializationProperty: "locKeyDuplicationError", },
     {
       name: "singleInputTitleTemplate", serializationProperty: "locSingleInputTitleTemplate",

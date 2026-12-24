@@ -1695,6 +1695,7 @@ export class Base implements IObjectValueContext {
     const locStr = this.createLocalizableStringCore(owner, name, supportsMarkdown, locName);
     const prop = this.getPropertyByName(name);
     locStr.disableLocalization = prop && prop.isLocalizable === false;
+    locStr.allowEmpty = !!prop && prop.allowEmpty === true;
     return locStr;
   }
   protected createLocalizableStringCore(owner: ILocalizableOwner, name: string, supportsMarkdown: boolean, locName?: string): LocalizableString {

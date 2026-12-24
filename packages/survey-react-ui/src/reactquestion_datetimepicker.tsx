@@ -18,22 +18,33 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
     return this.question;
   }
   // The input text is written to the DOM, not rendered as a value attribute.
-  // Reading it here still subscribes the component to the draft properties.
+  // Reading the hint still subscribes the component to the displayed parts.
   protected forceHiddenDependencies(): void {
-    this.getRenderedTexts();
+    this.question.getMaskHintModels().forEach(hint => { hint.text; hint.tail; });
   }
-  private getRenderedTexts(): Array<string> {
+  private getDisplayedTexts(): Array<string> {
+    return this.question.getMaskHintModels().map(hint => hint.text);
+  }
+  private renderMaskHint(index: number): React.JSX.Element | null {
     const q = this.question;
-    return q.range ? [q.renderedStartInputValue, q.renderedEndInputValue] : [q.renderedInputValue];
+    const hint = q.getMaskHintModel(index);
+    if (!hint.tail) return null;
+    return (
+      <div className={q.cssClasses.maskHint} aria-hidden="true">
+        <span className={q.cssClasses.maskHintOffset}>{hint.text}</span>
+        <span>{hint.tail}</span>
+      </div>
+    );
   }
   private renderInput(index: number, id: string, placeholder: string): React.JSX.Element {
     const q = this.question;
-    return (
+    const input = (
       <input
         key={id}
         id={id}
         type="text"
         autoComplete="off"
+        spellCheck="false"
         className={q.getControlClass()}
         placeholder={placeholder}
         disabled={q.isDisabledAttr}
@@ -50,6 +61,13 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
         aria-invalid={q.a11y_input_ariaInvalid}
         aria-errormessage={q.a11y_input_ariaErrormessage}
       />
+    );
+    if (!q.getMaskHintModel(index).hasHint) return input;
+    return (
+      <div className={q.cssClasses.maskWrapper}>
+        {input}
+        {this.renderMaskHint(index)}
+      </div>
     );
   }
   private renderField(index: number, id: string, placeholder: string): React.JSX.Element {
@@ -91,7 +109,7 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
   }
   // The mask writes an entry in progress to the focused input directly; the model gets it on blur.
   private syncInputs(): void {
-    const texts = this.getRenderedTexts();
+    const texts = this.getDisplayedTexts();
     this.inputs.forEach((input, index) => {
       const isFocused = !!input && input.ownerDocument.activeElement === input;
       if (!!input && !isFocused && index < texts.length && input.value !== texts[index]) {

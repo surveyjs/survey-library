@@ -17,6 +17,11 @@ function createQuestion(json: any = {}, surveyJson: any = {}): QuestionDateTimeP
   const survey = new SurveyModel(Object.assign({ elements: [Object.assign({ type: "datetimepicker", name: "q1" }, json)] }, surveyJson));
   return <QuestionDateTimePickerModel>survey.getQuestionByName("q1");
 }
+function bindInputs(q: QuestionDateTimePickerModel, inputs: Array<HTMLInputElement>): void {
+  const root = document.createElement("div");
+  inputs.forEach(input => root.appendChild(input.parentElement || input));
+  q.afterRenderQuestionElement(root);
+}
 function findDay(calendar: CalendarViewModel, date: Date): CalendarItem {
   return calendar.months[0].days.filter(item => !item.isOutside && item.date.getTime() === date.getTime())[0];
 }
@@ -75,10 +80,9 @@ describe("QuestionDateTimePickerModel", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "18:00", max: "18:45", step: 15 });
     const list = q.timeListModel;
     const input = document.createElement("input");
-    q["inputElements"] = [input];
+    bindInputs(q, [input]);
     q.value = "18:15";
     q.inputValue = "18";
-    input.value = "18";
     expect(q.value).toBe("18:15");
     expect(q.inputValue).toBe("18");
     expect(list.visibleItems.map(item => item.id)).toEqual(["18:00", "18:15", "18:30", "18:45"]);
@@ -88,12 +92,11 @@ describe("QuestionDateTimePickerModel", () => {
     expect(input.value).toBe("18:15");
 
     q.inputValue = "18:3";
-    input.value = "18:3";
     q.onKeyUp({ target: input });
     expect(q.value).toBe("18:15");
-    expect(q.inputValue).toBe("18:3");
+    expect(q.inputValue).toBe("18:3M");
     expect(input.value).toBe("18:3");
-    expect(list.filterString).toBe("18:3");
+    expect(list.filterString).toBe("18:3M");
     expect(list.visibleItems.map(item => item.id)).toEqual(["18:30"]);
     q.onBlur({ target: input });
     expect(q.value).toBe("18:30");
@@ -116,11 +119,10 @@ describe("QuestionDateTimePickerModel", () => {
 
   test("A typed time that is not a slot stays in the field and reports the step", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    const input = document.createElement("input");
+    bindInputs(q, [input]);
     q.inputValue = "09:10";
     expect(q.inputValue).toBe("09:10");
-    const input = document.createElement("input");
-    input.value = "09:10";
-    q["inputElements"] = [input];
     q.onBlur({ target: input });
     expect(q.value).toBe("09:10");
     expect(q.inputValue).toBe("09:10");
@@ -129,7 +131,6 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.errors.map(error => error.text)).toEqual(["Please enter a value that matches the step size of 30."]);
 
     q.inputValue = "09:30";
-    input.value = "09:30";
     q.onBlur({ target: input });
     expect(q.value).toBe("09:30");
     expect(q.validate()).toBe(true);
@@ -137,10 +138,9 @@ describe("QuestionDateTimePickerModel", () => {
 
   test("A typed time outside min and max stays in the field and reports the limit", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
-    q.inputValue = "08:00";
     const input = document.createElement("input");
-    input.value = "08:00";
-    q["inputElements"] = [input];
+    bindInputs(q, [input]);
+    q.inputValue = "08:00";
     q.onBlur({ target: input });
     expect(q.value).toBe("08:00");
     expect(q.inputValue).toBe("08:00");
@@ -148,7 +148,6 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.errors.map(error => error.text)).toEqual(["The value should not be less than 09:00"]);
 
     q.inputValue = "10:30";
-    input.value = "10:30";
     q.onBlur({ target: input });
     expect(q.value).toBe("10:30");
     expect(q.validate()).toBe(false);
@@ -158,7 +157,7 @@ describe("QuestionDateTimePickerModel", () => {
   test("A time range keeps a typed end time that is not a slot and reports the step", () => {
     const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "11:00", step: 60 });
     const end = document.createElement("input");
-    q["inputElements"] = [document.createElement("input"), end];
+    bindInputs(q, [document.createElement("input"), end]);
     q.selectTime("09:00", "start");
     q.endInputValue = "09:30";
     expect(q.endInputValue).toBe("09:30");
@@ -201,7 +200,7 @@ describe("QuestionDateTimePickerModel", () => {
     const endField = document.createElement("div");
     const end = document.createElement("input");
     endField.appendChild(end);
-    q["inputElements"] = [start, end];
+    bindInputs(q, [start, end]);
 
     q.togglePopup("start");
     expect(q.popupModel.isVisible).toBe(true);
@@ -578,7 +577,7 @@ describe("QuestionDateTimePickerModel", () => {
   test("A time list can replace the value it already shows", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     const input = document.createElement("input");
-    q["inputElements"] = [input];
+    bindInputs(q, [input]);
     q.value = "09:00";
     input.value = "09:00";
     q.togglePopup();
@@ -593,7 +592,7 @@ describe("QuestionDateTimePickerModel", () => {
   test("ArrowDown on the end time field opens only the later slots", () => {
     const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     const end = document.createElement("input");
-    q["inputElements"] = [document.createElement("input"), end];
+    bindInputs(q, [document.createElement("input"), end]);
     q.selectTime("09:30", "start");
     q.onKeyDown(keyEvent("ArrowDown", 40, end));
     expect(q.popupModel.isVisible).toBe(true);
@@ -605,7 +604,7 @@ describe("QuestionDateTimePickerModel", () => {
     const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "11:00", step: 60 });
     const start = document.createElement("input");
     const end = document.createElement("input");
-    q["inputElements"] = [start, end];
+    bindInputs(q, [start, end]);
     q.selectTime("09:00", "start");
     q.togglePopup("end");
     q.endInputValue = "10:";
@@ -631,7 +630,7 @@ describe("QuestionDateTimePickerModel", () => {
   test("Enter commits the highlighted time slot of an incomplete range field", () => {
     const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
     const end = document.createElement("input");
-    q["inputElements"] = [document.createElement("input"), end];
+    bindInputs(q, [document.createElement("input"), end]);
     q.selectTime("09:00", "start");
     q.togglePopup("end");
     q.endInputValue = "1";
@@ -651,7 +650,7 @@ describe("QuestionDateTimePickerModel", () => {
     const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
     const start = document.createElement("input");
     const end = document.createElement("input");
-    q["inputElements"] = [start, end];
+    bindInputs(q, [start, end]);
     q.onKeyDown(keyEvent("ArrowDown", 40, start));
     expect(q.popupModel.isVisible).toBe(true);
     expect(q.timeListModel.focusedItem.id).toBe("09:00");
@@ -857,14 +856,15 @@ describe("QuestionDateTimePickerModel", () => {
     const root = document.createElement("div");
     root.appendChild(document.createElement("input"));
     q.afterRenderQuestionElement(root);
-    const adapters = (<any>q).maskInputAdapters.slice();
+    const adapters = [q.getMaskHintModel(0)["adapter"]];
     expect(adapters).toHaveLength(1);
     q.min = "2026-01-01";
     q.maxValueExpression = "today(30)";
-    expect((<any>q).maskInputAdapters).toEqual(adapters);
+    expect([q.getMaskHintModel(0)["adapter"]]).toEqual(adapters);
     q.datePattern = "dd.mm.yyyy";
-    expect((<any>q).maskInputAdapters[0]).not.toBe(adapters[0]);
-    expect(root.querySelector("input").value).toBe("dd.mm.yyyy");
+    expect(q.getMaskHintModel(0)["adapter"]).not.toBe(adapters[0]);
+    expect(root.querySelector("input").value).toBe("");
+    expect(q.getMaskHintModel(0).tail).toBe("dd.mm.yyyy");
     q.beforeDestroyQuestionElement(root);
   });
 
@@ -1784,7 +1784,8 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(inputs[1].value).toBe("11/12/2026");
     q.endEditorButtons.getActionById("clear").action();
     expect(inputs[0].value).toBe("11/05/2026");
-    expect(inputs[1].value).toBe("mm/dd/yyyy");
+    expect(inputs[1].value).toBe("");
+    expect(q.getMaskHintModel(1).tail).toBe("mm/dd/yyyy");
     q.beforeDestroyQuestionElement(root);
   });
 
@@ -1997,8 +1998,10 @@ describe("QuestionDateTimePickerModel range", () => {
     q.isMobile = true;
     q.popupModel.show();
     actions.filter(action => action.id === "sv-datetimepicker-reset")[0].action();
-    expect(inputs[0].value).toBe("mm/dd/yyyy");
-    expect(inputs[1].value).toBe("mm/dd/yyyy");
+    expect(inputs[0].value).toBe("");
+    expect(inputs[1].value).toBe("");
+    expect(q.getMaskHintModel(0).tail).toBe("mm/dd/yyyy");
+    expect(q.getMaskHintModel(1).tail).toBe("mm/dd/yyyy");
     expect(q.renderedStartInputValue).toBe("");
     expect(q.renderedEndInputValue).toBe("");
     expect(q.value).toEqual(["2026-11-05", "2026-11-12"]);
@@ -2166,7 +2169,7 @@ describe("QuestionDateTimePickerModel date and time", () => {
     const endField = document.createElement("div");
     const end = document.createElement("input");
     endField.appendChild(end);
-    q["inputElements"] = [start, end];
+    bindInputs(q, [start, end]);
     expect(q.calendar.range).toBe(false);
     expect(q.popupModel.contentComponentName).toBe("sv-datetime");
     expect(Serializer.findProperty("datetimepicker", "timeView").isVisible("", q)).toBe(true);
@@ -2413,5 +2416,228 @@ describe("QuestionDateTimePickerModel view mode", () => {
     expect(q.endInputValue).toBe("20-12-2026");
     expect(q.displayValue).toBe("17-12-2026 \u2013 20-12-2026");
     expect(q.viewDisplayText).toBe("17-12-2026 \u2013 20-12-2026");
+  });
+
+  function renderPicker(q: QuestionDateTimePickerModel, count: number = 1): { root: HTMLElement, inputs: Array<HTMLInputElement> } {
+    const root = document.createElement("div");
+    root.className = "sd-datetimepicker";
+    const inputs: Array<HTMLInputElement> = [];
+    for (let i = 0; i < count; i++) {
+      const input = document.createElement("input");
+      input.placeholder = i === 1 ? q.renderedEndPlaceholder : (q.range ? q.renderedStartPlaceholder : q.renderedPlaceholder);
+      root.appendChild(input);
+      inputs.push(input);
+    }
+    document.body.appendChild(root);
+    q.afterRenderQuestionElement(root);
+    return { root, inputs };
+  }
+  function typeMasked(input: HTMLInputElement, chars: string): void {
+    if (input.ownerDocument.activeElement !== input) {
+      input.focus();
+    }
+    if (!input.value) input.setSelectionRange(0, 0);
+    chars.split("").forEach(ch => {
+      input.dispatchEvent(new InputEvent("beforeinput", { data: ch, inputType: "insertText", bubbles: true, cancelable: true }));
+    });
+  }
+
+  test("A date field shows the unfilled mask as a hint after typing starts", () => {
+    const q = createQuestion();
+    const { root, inputs } = renderPicker(q);
+    const input = inputs[0];
+    try {
+      expect(q.getMaskHintModel(0).hasHint).toBe(true);
+      expect(input.value, "the placeholder is shown instead of the empty mask").toBe("");
+      expect(q.getMaskHintModel(0).tail, "no hint while the placeholder is shown").toBe("");
+
+      input.dispatchEvent(new Event("focus"));
+      expect(input.value, "the empty mask has no filled part").toBe("");
+      expect(q.getMaskHintModel(0).tail, "the placeholder stays until a part is filled").toBe("");
+
+      typeMasked(input, "1225");
+      expect(input.value, "the filled part stays in the field").toBe("12/25/");
+      expect(q.getMaskHintModel(0).text).toBe("12/25/");
+      expect(q.getMaskHintModel(0).tail, "the unfilled year").toBe("yyyy");
+      expect(q.getMaskHintModel(0).elementText, "the model keeps the whole masked text").toBe("12/25/yyyy");
+
+      input.dispatchEvent(new Event("blur"));
+      q.onBlur({ target: input });
+      expect(q.inputValue).toBe("12/25/yyyy");
+      expect(q.value).toBeUndefined();
+      expect(input.value).toBe("12/25/");
+      expect(q.getMaskHintModel(0).tail).toBe("yyyy");
+    } finally {
+      q.beforeDestroyQuestionElement(root);
+      root.remove();
+    }
+  });
+
+  test("A time field keeps the typed digits for the list and shows the rest as a hint", () => {
+    const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "18:00", max: "18:45", step: 15 });
+    const { root, inputs } = renderPicker(q);
+    const input = inputs[0];
+    try {
+      q.togglePopup();
+      typeMasked(input, "18");
+      expect(input.value, "the filled part stays in the field").toBe("18:");
+      expect(q.getMaskHintModel(0).tail).toBe("MM");
+      expect(q.getMaskHintModel(0).elementText).toBe("18:MM");
+      expect(q.inputValue, "the draft keeps the whole masked text").toBe("18:MM");
+      expect(q.visibleTimeItems.map(item => item.value)).toEqual(["18:00", "18:15", "18:30", "18:45"]);
+
+      typeMasked(input, "3");
+      expect(input.value).toBe("18:3");
+      expect(q.getMaskHintModel(0).tail).toBe("M");
+      expect(q.inputValue).toBe("18:3M");
+      expect(q.visibleTimeItems.map(item => item.value)).toEqual(["18:30"]);
+    } finally {
+      q.beforeDestroyQuestionElement(root);
+      root.remove();
+    }
+  });
+
+  test("A date-time field shows the unfilled rest of the mask as a hint", () => {
+    const q = createQuestion({ pickerType: "dateTime", datePattern: "mm/dd/yyyy", timePattern: "HH:MM" });
+    const { root, inputs } = renderPicker(q);
+    const input = inputs[0];
+    try {
+      typeMasked(input, "1109");
+      expect(input.value).toBe("11/09/");
+      expect(q.getMaskHintModel(0).tail).toBe("yyyy HH:MM");
+      expect(q.getMaskHintModel(0).elementText).toBe("11/09/yyyy HH:MM");
+    } finally {
+      q.beforeDestroyQuestionElement(root);
+      root.remove();
+    }
+  });
+
+  test("The time popup is anchored to the field around the mask hint", () => {
+    const q = createQuestion({ pickerType: "time", timePattern: "HH:MM" });
+    const root = document.createElement("div");
+    const field = document.createElement("div");
+    field.className = "sd-formbox sd-datetimepicker__field";
+    const mask = document.createElement("div");
+    mask.className = "sd-formbox__mask";
+    const input = document.createElement("input");
+    mask.appendChild(input);
+    field.appendChild(mask);
+    root.appendChild(field);
+    document.body.appendChild(root);
+    try {
+      q.afterRenderQuestionElement(root);
+      q.togglePopup();
+      expect(q.popupModel.getTargetCallback()).toBe(field);
+    } finally {
+      q.beforeDestroyQuestionElement(root);
+      root.remove();
+    }
+  });
+
+  test("Choosing a range time writes the unfocused field", () => {
+    const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
+    const { root, inputs } = renderPicker(q, 2);
+    try {
+      q.selectTime("09:00", "start");
+      expect(q.value).toBeUndefined();
+      expect(inputs[0].value).toBe("09:00");
+      expect(q.getMaskHintModel(0).text).toBe("09:00");
+      q.selectTime("11:00", "end");
+      expect(q.value).toEqual(["09:00", "11:00"]);
+      expect(inputs[0].value).toBe("09:00");
+      expect(inputs[1].value).toBe("11:00");
+    } finally {
+      q.beforeDestroyQuestionElement(root);
+      root.remove();
+    }
+  });
+
+  test("Range fields keep independent mask hints", () => {
+    const q = createQuestion({ range: true });
+    const { root, inputs } = renderPicker(q, 2);
+    try {
+      typeMasked(inputs[0], "1109");
+      expect(inputs[0].value).toBe("11/09/");
+      expect(q.getMaskHintModel(0).tail).toBe("yyyy");
+      expect(inputs[1].value).toBe("");
+      expect(q.getMaskHintModel(1).tail).toBe("");
+
+      typeMasked(inputs[1], "1112");
+      expect(inputs[1].value).toBe("11/12/");
+      expect(q.getMaskHintModel(1).tail).toBe("yyyy");
+      expect(q.getMaskHintModel(0).elementText).toBe("11/09/yyyy");
+      expect(q.getMaskHintModel(1).elementText).toBe("11/12/yyyy");
+
+      inputs[0].dispatchEvent(new Event("blur"));
+      q.onBlur({ target: inputs[0] });
+      inputs[1].dispatchEvent(new Event("blur"));
+      q.onBlur({ target: inputs[1] });
+      expect(q.startInputValue).toBe("11/09/yyyy");
+      expect(q.endInputValue).toBe("11/12/yyyy");
+      expect(inputs[0].value).toBe("11/09/");
+      expect(inputs[1].value).toBe("11/12/");
+    } finally {
+      q.beforeDestroyQuestionElement(root);
+      root.remove();
+    }
+  });
+
+  test("Setting a date draft updates the rendered field", () => {
+    const q = createQuestion();
+    const { root, inputs } = renderPicker(q);
+    try {
+      q.inputValue = "11/0d/yyyy";
+      expect(q.inputValue).toBe("11/0d/yyyy");
+      expect(inputs[0].value).toBe("11/0");
+      expect(q.getMaskHintModel(0).tail).toBe("d/yyyy");
+    } finally {
+      q.beforeDestroyQuestionElement(root);
+      root.remove();
+    }
+  });
+
+  test("Setting a range date draft updates that field", () => {
+    const q = createQuestion({ range: true });
+    const { root, inputs } = renderPicker(q, 2);
+    try {
+      q.startInputValue = "11/05/2026";
+      expect(q.startInputValue).toBe("11/05/2026");
+      expect(inputs[0].value).toBe("11/05/2026");
+      expect(inputs[1].value).toBe("");
+      q.endInputValue = "11/12/yyyy";
+      expect(q.endInputValue).toBe("11/12/yyyy");
+      expect(inputs[1].value).toBe("11/12/");
+      expect(q.getMaskHintModel(1).tail).toBe("yyyy");
+    } finally {
+      q.beforeDestroyQuestionElement(root);
+      root.remove();
+    }
+  });
+
+  test("Apply with only a range start writes that day into the start field", () => {
+    const q = createQuestion({ range: true, defaultValue: ["2026-11-05", "2026-11-12"] });
+    const { root, inputs } = renderPicker(q, 2);
+    try {
+      q.togglePopup();
+      q.calendar.viewDate = d(2026, 11, 1);
+      q.calendarViewModel.selectItem(findRangeDay(q.calendarViewModel, d(2026, 11, 20)));
+      applyPopup(q);
+      expect(q.startInputValue).toBe("11/20/2026");
+      expect(q.endInputValue).toBe("mm/dd/yyyy");
+      expect(inputs[0].value).toBe("11/20/2026");
+      expect(inputs[1].value).toBe("");
+    } finally {
+      q.beforeDestroyQuestionElement(root);
+      root.remove();
+    }
+  });
+
+  test("getMaskHintModel returns no hint for a missing field", () => {
+    const q = createQuestion();
+    expect(q.getMaskHintModel(0)).toBe(q.getMaskHintModels()[0]);
+    expect(q.getMaskHintModel(1)).toBeUndefined();
+    q.range = true;
+    expect(q.getMaskHintModels()).toHaveLength(2);
+    expect(q.getMaskHintModel(1)).toBe(q.getMaskHintModels()[1]);
   });
 });

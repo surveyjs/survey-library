@@ -22,9 +22,7 @@ export class DateTimePickerQuestionComponent extends QuestionAngular<QuestionDat
     this.renderedRange = this.model.range;
   }
   private renderedTexts(): Array<string> {
-    return this.model.range
-      ? [this.model.renderedStartInputValue, this.model.renderedEndInputValue]
-      : [this.model.renderedInputValue];
+    return this.model.getMaskHintModels().map(hint => hint.text);
   }
   private syncInputs(): void {
     const texts = this.renderedTexts();

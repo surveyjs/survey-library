@@ -22,6 +22,11 @@
   min-width: 0;
 }
 
+.sd-datetimepicker__field .sd-formbox__mask {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .sd-datetimepicker__separator {
   @include sjs2--typography--component--input--content;
   flex-shrink: 0;

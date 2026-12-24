@@ -7,7 +7,8 @@ import { QuestionFactory } from "./questionfactory";
 import { SurveyError } from "./survey-error";
 import { CustomError, PatternIncompleteError } from "./error";
 import { InputMaskBase } from "./mask/mask_base";
-import { InputElementAdapter } from "./mask/input_element_adapter";
+import { MaskHintModel } from "./mask/mask_hint";
+import { DateTimePickerField, PickerField } from "./datetimepicker-field";
 import { PopupModel } from "./popup";
 import { Action, IAction } from "./actions/action";
 import { ActionContainer } from "./actions/container";
@@ -31,13 +32,9 @@ function isRangeValue(val: any): boolean {
   return Array.isArray(val) && val.length === 2 && !!parseISODate(val[0]) && !!parseISODate(val[1]) && val[0] <= val[1];
 }
 
-type PickerField = "single" | "start" | "end";
-
 export class QuestionDateTimePickerModel extends Question {
-  private inputElements: Array<HTMLInputElement> = [];
+  private fields: Array<DateTimePickerField> = [];
   private pickerFocusRoot: HTMLElement;
-  private maskInputAdapters: Array<InputElementAdapter> = [];
-  private endMaskValue: InputMaskBase;
   private doNotUpdateInputValue: boolean = false;
   private calendarValue: CalendarModel;
   private calendarViewModelValue: CalendarViewModel;
@@ -70,8 +67,8 @@ export class QuestionDateTimePickerModel extends Question {
     });
     this.calendarValue.onRangeStartSelected.add((_, options) => {
       if (this.isPopupVisible) return;
-      this._startInputValue = this.maskSettings.getMaskedValue(Helpers.convertDateToString(options.date));
-      this._endInputValue = undefined;
+      this.setDraft("start", this.maskSettings.getMaskedValue(Helpers.convertDateToString(options.date)));
+      this.setDraft("end", undefined);
       this.onRangeInputChanged();
     });
     this.calendarValue.onZoomChanged.add(() => {
@@ -174,14 +171,69 @@ export class QuestionDateTimePickerModel extends Question {
     return mask;
   }
   // Each input element adapter keeps its own entry state in the mask, so the end field gets a copy of maskSettings.
-  private get endMask(): InputMaskBase {
-    if (!this.endMaskValue) {
-      const mask = Serializer.createClass("datetimemask");
-      mask.owner = this;
-      mask.setData(this.maskSettings.getData());
-      this.endMaskValue = mask;
-    }
-    return this.endMaskValue;
+  private createEndMask(): InputMaskBase {
+    const mask = Serializer.createClass("datetimemask");
+    mask.owner = this;
+    mask.setData(this.maskSettings.getData());
+    return mask;
+  }
+  private createField(name: PickerField): DateTimePickerField {
+    const ownsMask = name === "end";
+    return new DateTimePickerField(
+      name,
+      ownsMask ? this.createEndMask() : this.maskSettings,
+      ownsMask,
+      () => this.draftOf(name),
+      () => this.placeholderOf(name)
+    );
+  }
+  private placeholderOf(field: PickerField): string {
+    if (field === "end") return this.renderedEndPlaceholder;
+    if (field === "start") return this.renderedStartPlaceholder;
+    return this.renderedPlaceholder;
+  }
+  private ensureFields(): void {
+    const names: Array<PickerField> = this.range ? ["start", "end"] : ["single"];
+    if (this.fields.length === names.length && names.every((name, index) => this.fields[index].name === name)) return;
+    const previous = this.fields.map(field => ({ name: field.name, input: field.input }));
+    this.disposeFields();
+    this.fields = names.map(name => this.createField(name));
+    this.fields.forEach((field, index) => {
+      const same = previous.filter(item => item.name === field.name)[0];
+      if (!!same) field.input = same.input;
+      else if (!!previous[index]) field.input = previous[index].input;
+    });
+  }
+  private disposeFields(): void {
+    this.fields.forEach(field => field.dispose());
+    this.fields = [];
+  }
+  private refreshEndMask(): void {
+    const end = this.fields.filter(field => field.name === "end")[0];
+    if (!!end) end.replaceOwnedMask(this.createEndMask());
+  }
+  public getMaskHintModels(): Array<MaskHintModel> {
+    this.ensureFields();
+    return this.fields.map(field => field.hint);
+  }
+  public getMaskHintModel(index: number = 0): MaskHintModel | undefined {
+    return this.getMaskHintModels()[index];
+  }
+  private fieldByName(name: PickerField): DateTimePickerField {
+    this.ensureFields();
+    return this.fields.filter(field => field.name === name)[0] || this.fields[0];
+  }
+  private fieldByElement(target: any): DateTimePickerField {
+    this.ensureFields();
+    return this.fields.filter(field => field.input === target)[0];
+  }
+  private hasMaskAdapters(): boolean {
+    return this.fields.some(field => field.hint.hasAdapter);
+  }
+  private readInputText(target: any): string {
+    if (!target || typeof target.value !== "string") return "";
+    const text = this.fieldByElement(target)?.hint.elementText;
+    return text !== undefined ? text : target.value;
   }
   public get isTime(): boolean {
     return this.pickerType === "time";
@@ -259,16 +311,10 @@ export class QuestionDateTimePickerModel extends Question {
     this.updateFirstDayOfWeek();
     this.updateRangeErrorLocalization();
   }
-  private disposeEndMask(): void {
-    if (!!this.endMaskValue) {
-      this.endMaskValue.dispose();
-      this.endMaskValue = undefined;
-    }
-  }
   private onMaskFormatChanged(): void {
-    this.disposeEndMask();
+    this.refreshEndMask();
     this.updateInputValue();
-    if (this.maskInputAdapters.length > 0) {
+    if (this.hasMaskAdapters()) {
       this.createMaskAdapters();
     }
   }
@@ -510,11 +556,11 @@ export class QuestionDateTimePickerModel extends Question {
     const [start, end] = this.getRangeInputDates();
     const toEnd = day === end || (day !== start && this.openedPopupTarget === "end");
     if (toEnd) {
-      this._startInputValue = undefined;
-      this._endInputValue = text;
+      this.setDraft("start", undefined);
+      this.setDraft("end", text);
     } else {
-      this._startInputValue = text;
-      this._endInputValue = undefined;
+      this.setDraft("start", text);
+      this.setDraft("end", undefined);
     }
     this.onRangeInputChanged();
     this.discardPopupDraft = false;
@@ -569,7 +615,7 @@ export class QuestionDateTimePickerModel extends Question {
     const field = this.activeField();
     const time = this.committedTimeValue[field];
     if (!!time)this.commitTime(time, field === "single" ? undefined : field);
-    else this.settleTimeDraft(this.inputElements[this.fieldIndex(field)]);
+    else this.settleTimeDraft(this.fieldByName(field).input);
     this.hidePopup();
   }
   private applyMobileSelection(): void {
@@ -586,9 +632,8 @@ export class QuestionDateTimePickerModel extends Question {
   private resetMobileSelection(): void {
     this.calendar.value = undefined;
     this.calendar.setRangeStart(undefined);
-    this._startInputValue = undefined;
-    this._endInputValue = undefined;
-    this.maskInputAdapters.forEach(adapter => adapter.updateInputElementValue(undefined));
+    this.setDraft("start", undefined);
+    this.setDraft("end", undefined);
     this.updateEditorButtons();
   }
   public togglePopup(field?: string): void {
@@ -606,8 +651,8 @@ export class QuestionDateTimePickerModel extends Question {
   public onFocus(event: any): void {
     super.onFocus(event);
     if (!this.hasSeparateFieldPopup || this.isInputReadOnly) return;
-    const index = this.inputElements.indexOf(event?.target);
-    const nextField = index === 1 ? "end" : (this.range ? "start" : "single");
+    const focused = this.fieldByElement(event?.target);
+    const nextField = !!focused ? focused.name : (this.range ? "start" : "single");
     if (nextField === "start" || nextField === "end")this.activeTimeField = nextField;
     if (this.tabClosesPopup) return;
     if (!this.popupModel.isVisible) {
@@ -630,8 +675,11 @@ export class QuestionDateTimePickerModel extends Question {
     else this.popupModel.recalculatePosition(false);
   }
   private getTimePopupTarget(): HTMLElement {
-    const input = this.inputElements[this.fieldIndex(this.activeField())];
-    return !!input ? input.parentElement : undefined;
+    const input = this.fieldByName(this.activeField()).input;
+    if (!input) return undefined;
+    const selector = (this.cssClasses?.field || "").split(" ").filter(name => !!name).map(name => "." + name).join("");
+    const field = !!selector ? input.closest(selector) as HTMLElement : undefined;
+    return field || input.parentElement;
   }
   private updatePopupAnchor(): void {
     const popup = this.popupModelValue;
@@ -744,22 +792,14 @@ export class QuestionDateTimePickerModel extends Question {
       this.clearInput();
       return;
     }
-    const index = field === "start" ? 0 : 1;
-    if (index === 0) {
-      this._startInputValue = undefined;
-    } else {
-      this._endInputValue = undefined;
-    }
+    this.setDraft(field, undefined);
     this.onRangeInputChanged();
-    const adapter = this.maskInputAdapters[index];
-    if (!!adapter) {
-      adapter.updateInputElementValue(undefined);
-    }
+    this.fieldByName(field).hint.updateElementValue(undefined);
   }
   public clearInput(): void {
-    this._inputValue = undefined;
-    this._startInputValue = undefined;
-    this._endInputValue = undefined;
+    this.setDraft("single", undefined);
+    this.setDraft("start", undefined);
+    this.setDraft("end", undefined);
     this.committedTimeValue = {};
     this.clearValueFromUI();
     this.updateInputValue();
@@ -788,13 +828,24 @@ export class QuestionDateTimePickerModel extends Question {
     if (field === "end")this._endInputValue = value;
     else if (field === "start")this._startInputValue = value;
     else this._inputValue = value;
+    this.syncDraftToElement(field);
   }
-  private fieldIndex(field: PickerField): number {
-    return field === "end" ? 1 : 0;
+  // A range time can change one field without changing the question value, so the element
+  // has to follow the draft. A focused entry already owns the element text.
+  private syncDraftToElement(field: PickerField): void {
+    this.ensureFields();
+    const model = this.fields.filter(item => item.name === field)[0];
+    if (!model) return;
+    const hint = model.hint;
+    if (!hint.hasAdapter) return;
+    const text = this.draftOf(field) || "";
+    if (hint.isElementFocused && hint.elementText === (text || this.emptyInputText)) return;
+    hint.updateElementText(text);
   }
   private fieldOf(target: any): PickerField {
-    if (!this.range) return "single";
-    return this.inputElements.indexOf(target) === 1 ? "end" : "start";
+    const field = this.fieldByElement(target);
+    if (!!field) return field.name;
+    return this.range ? "start" : "single";
   }
   // A range popup edits start or end. A single popup has no range field.
   private editingField(field?: "start" | "end"): "start" | "end" | undefined {
@@ -856,17 +907,21 @@ export class QuestionDateTimePickerModel extends Question {
   private syncTimeInputElement(target: any, field: PickerField): void {
     if (!target) return;
     const kept = this.fieldDraftText(field);
+    const hint = this.fieldByName(field).hint;
+    if (hint.hasAdapter) {
+      if (hint.elementText === kept) return;
+      hint.updateElementText(kept);
+      return;
+    }
     if (target.value === kept) return;
     target.value = kept;
-    const adapter = this.maskInputAdapters[this.fieldIndex(field)];
-    if (!!adapter) adapter.updateInputElementText(kept);
   }
   private restoreCommittedTime(field: PickerField): void {
     const time = this.committedTimeValue[field];
     const text = !!time ? this.maskSettings.getMaskedValue(time) : undefined;
     this.setDraft(field, text);
-    const adapter = this.maskInputAdapters[this.fieldIndex(field)];
-    if (!!adapter) adapter.updateInputElementValue(time);
+    const hint = this.fieldByName(field).hint;
+    if (hint.hasAdapter) hint.updateElementValue(time);
     this.updateTimeList();
   }
   private settleTimeDraft(target: any): void {
@@ -939,7 +994,7 @@ export class QuestionDateTimePickerModel extends Question {
     if (this.writeTimeDraft("single", val)) return;
     let value: string = this.maskSettings.getUnmaskedValue(val);
     const isIncomplete = this.isDateTime ? !isDateTimeValue(value) : !value;
-    this._inputValue = isIncomplete ? val : this.maskSettings.getMaskedValue(value);
+    this.setDraft("single", isIncomplete ? val : this.maskSettings.getMaskedValue(value));
     if (isIncomplete) value = undefined;
     this.setValueFromInput(value, isIncomplete);
     this.updateTimeList();
@@ -949,7 +1004,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   public set startInputValue(val: string) {
     if (this.writeTimeDraft("start", val)) return;
-    this._startInputValue = this.normalizeInputText(val);
+    this.setDraft("start", this.normalizeInputText(val));
     this.onRangeInputChanged(this.getInputISODate(val));
   }
   public get endInputValue(): string {
@@ -957,7 +1012,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   public set endInputValue(val: string) {
     if (this.writeTimeDraft("end", val)) return;
-    this._endInputValue = this.normalizeInputText(val);
+    this.setDraft("end", this.normalizeInputText(val));
     this.onRangeInputChanged(this.getInputISODate(val));
   }
   // The fields are drafts: the value is [start, end] only while both are complete and ordered.
@@ -976,14 +1031,11 @@ export class QuestionDateTimePickerModel extends Question {
       return;
     }
     this.rememberCommittedTimes();
-    this._inputValue = this.openedInputDraft.single;
-    this._startInputValue = this.openedInputDraft.start;
-    this._endInputValue = this.openedInputDraft.end;
-    if (this.maskInputAdapters.length > 0) {
-      const texts = this.range ? [this._startInputValue, this._endInputValue] : [this._inputValue];
-      this.maskInputAdapters.forEach((adapter, index) => {
-        adapter.updateInputElementValue(this.getInputISODate(texts[index]));
-      });
+    if (this.range) {
+      this.setDraft("start", this.openedInputDraft.start);
+      this.setDraft("end", this.openedInputDraft.end);
+    } else {
+      this.setDraft("single", this.openedInputDraft.single);
     }
     this.updateTimeList();
   }
@@ -993,10 +1045,10 @@ export class QuestionDateTimePickerModel extends Question {
     const value = this.value;
     if (this.range) {
       const hasValue = Array.isArray(value);
-      this._startInputValue = hasValue ? this.maskSettings.getMaskedValue(value[0]) : undefined;
-      this._endInputValue = hasValue ? this.maskSettings.getMaskedValue(value[1]) : undefined;
+      this.setDraft("start", hasValue ? this.maskSettings.getMaskedValue(value[0]) : undefined);
+      this.setDraft("end", hasValue ? this.maskSettings.getMaskedValue(value[1]) : undefined);
     } else {
-      this._inputValue = this.maskSettings.getMaskedValue(typeof value === "string" ? value : "");
+      this.setDraft("single", this.maskSettings.getMaskedValue(typeof value === "string" ? value : ""));
     }
     this.updateMaskAdapterValues();
     this.updateTimeList();
@@ -1038,9 +1090,9 @@ export class QuestionDateTimePickerModel extends Question {
   private onRangeChanged(): void {
     this.syncCalendarRange();
     if (this.isLoadingFromJson) return;
-    this._inputValue = undefined;
-    this._startInputValue = undefined;
-    this._endInputValue = undefined;
+    this.setDraft("single", undefined);
+    this.setDraft("start", undefined);
+    this.setDraft("end", undefined);
     const val = this.value;
     const committed = (item: any): boolean => this.isTime ? parseTimeMinutes(item) !== undefined : this.isDateTime ? isDateTimeValue(item) : !!parseISODate(item);
     let newValue: any = undefined;
@@ -1055,7 +1107,7 @@ export class QuestionDateTimePickerModel extends Question {
     this.updateInputValue();
     this.updateCalendarValue();
     this.updateEditorButtons();
-    if (this.maskInputAdapters.length > 0) {
+    if (this.hasMaskAdapters()) {
       this.createMaskAdapters();
     }
   }
@@ -1101,8 +1153,8 @@ export class QuestionDateTimePickerModel extends Question {
     this.maskSettings.localeChanged();
     this.onMaskFormatChanged();
     if (this.range) {
-      this._startInputValue = !!drafts[0] ? this.maskSettings.getMaskedValue(drafts[0]) : undefined;
-      this._endInputValue = !!drafts[1] ? this.maskSettings.getMaskedValue(drafts[1]) : undefined;
+      this.setDraft("start", !!drafts[0] ? this.maskSettings.getMaskedValue(drafts[0]) : undefined);
+      this.setDraft("end", !!drafts[1] ? this.maskSettings.getMaskedValue(drafts[1]) : undefined);
     }
     if (!!this.calendarViewModelValue) {
       this.calendarViewModelValue.locale = this.getLocale();
@@ -1350,10 +1402,10 @@ export class QuestionDateTimePickerModel extends Question {
       this.inputValue = text;
       return;
     }
-    const index = this.inputElements.indexOf(target);
-    if (index === 0) {
+    const field = this.fieldByElement(target);
+    if (!!field && field.name === "start") {
       this.startInputValue = text;
-    } else if (index === 1) {
+    } else if (!!field && field.name === "end") {
       this.endInputValue = text;
     }
   }
@@ -1362,8 +1414,9 @@ export class QuestionDateTimePickerModel extends Question {
     const inside = this.isFocusInsideQuestion(event);
     // A button also has a string value, and that value is empty. Writing it back would clear the field.
     if (!!target && target.tagName === "INPUT" && typeof target.value === "string") {
-      if (!this.keepCommittedTimeInput(target, target.value)) {
-        this.setInputText(target, target.value);
+      const text = this.readInputText(target);
+      if (!this.keepCommittedTimeInput(target, text)) {
+        this.setInputText(target, text);
       }
       if (!inside)this.settleTimeDraft(target);
     }
@@ -1387,9 +1440,10 @@ export class QuestionDateTimePickerModel extends Question {
   public onKeyUp = (event: any): void => {
     const target = event?.target;
     if (!target || typeof target.value !== "string") return;
-    if (this.isTime || !!this.getInputISODate(target.value)) {
+    const text = this.readInputText(target);
+    if (this.isTime || !!this.getInputISODate(text)) {
       const field = this.fieldOf(target);
-      this.setInputText(target, target.value);
+      this.setInputText(target, text);
       if (this.isTime)this.syncTimeInputElement(target, field);
     }
   };
@@ -1519,9 +1573,9 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private writeTimeInput(event: any, value: string): void {
     const field = this.getFieldFromEvent(event);
-    const adapter = this.maskInputAdapters[this.fieldIndex(field)];
-    if (!!adapter) adapter.updateInputElementValue(value);
-    if (!!event?.target && typeof event.target.value === "string") {
+    const hint = this.fieldByName(field).hint;
+    if (hint.hasAdapter) hint.updateElementValue(value);
+    else if (!!event?.target && typeof event.target.value === "string") {
       event.target.value = this.maskSettings.getMaskedValue(value);
     }
   }
@@ -1529,33 +1583,24 @@ export class QuestionDateTimePickerModel extends Question {
     const target = event?.target;
     if (!this.isTime || !target || typeof target.value !== "string") return;
     const field = this.fieldOf(target);
-    this.setInputText(target, target.value);
+    this.setInputText(target, this.readInputText(target));
     this.syncTimeInputElement(target, field);
   };
   private createMaskAdapters(): void {
     this.deleteMaskAdapters();
-    const elements = this.inputElements;
+    this.ensureFields();
     const values = this.timeMaskValues();
-    if (this.range) {
-      if (!!elements[0]) {
-        this.maskInputAdapters.push(new InputElementAdapter(this.maskSettings, elements[0], values[0]));
-      }
-      if (!!elements[1]) {
-        this.maskInputAdapters.push(new InputElementAdapter(this.endMask, elements[1], values[1]));
-      }
-    } else if (!!elements[0]) {
-      this.maskInputAdapters.push(new InputElementAdapter(this.maskSettings, elements[0], values[0]));
-    }
-    elements.forEach(input => {
-      if (!!input) input.addEventListener("beforeinput", this.onTimeBeforeInput);
+    this.fields.forEach((field, index) => {
+      if (!field.input) return;
+      field.hint.attach(field.maskSettings, field.input, values[index]);
+      field.input.addEventListener("beforeinput", this.onTimeBeforeInput);
     });
   }
   private deleteMaskAdapters(): void {
-    this.inputElements.forEach(input => {
-      if (!!input) input.removeEventListener("beforeinput", this.onTimeBeforeInput);
+    this.fields.forEach(field => {
+      if (!!field.input) field.input.removeEventListener("beforeinput", this.onTimeBeforeInput);
+      field.hint.detach();
     });
-    this.maskInputAdapters.forEach(adapter => adapter.dispose());
-    this.maskInputAdapters = [];
   }
   private attachPickerFocusOut(el: HTMLElement): void {
     this.detachPickerFocusOut();
@@ -1572,13 +1617,13 @@ export class QuestionDateTimePickerModel extends Question {
   // Vue and Angular bind blur on the input only. The picker button can keep the focus after it opens the popup.
   private onPickerFocusOut = (event: FocusEvent): void => {
     const target = event?.target as HTMLElement;
-    if (!target || this.inputElements.indexOf(target as HTMLInputElement) >= 0) return;
+    if (!target || !!this.fieldByElement(target)) return;
     this.onBlur(event);
   };
   private updateMaskAdapterValues(): void {
-    if (this.maskInputAdapters.length === 0) return;
+    if (!this.hasMaskAdapters()) return;
     const values = this.timeMaskValues();
-    this.maskInputAdapters.forEach((adapter, index) => adapter.updateInputElementValue(values[index]));
+    this.fields.forEach((field, index) => field.hint.updateElementValue(values[index]));
   }
   private timeMaskValues(): Array<any> {
     if (!this.range) return [this.value];
@@ -1598,7 +1643,8 @@ export class QuestionDateTimePickerModel extends Question {
   public afterRenderQuestionElement(el: HTMLElement): void {
     if (!!el) {
       const inputs = el instanceof HTMLInputElement ? [el] : Array.prototype.slice.call(el.querySelectorAll("input"));
-      this.inputElements = inputs.slice(0, 2);
+      this.ensureFields();
+      this.fields.forEach((field, index) => { field.input = inputs[index]; });
       this.createMaskAdapters();
       this.attachPickerFocusOut(el);
     }
@@ -1607,13 +1653,13 @@ export class QuestionDateTimePickerModel extends Question {
   public beforeDestroyQuestionElement(el: HTMLElement): void {
     this.detachPickerFocusOut();
     this.deleteMaskAdapters();
-    this.inputElements = [];
+    this.fields.forEach(field => { field.input = undefined; });
     super.beforeDestroyQuestionElement(el);
   }
   public dispose(): void {
     this.detachPickerFocusOut();
     this.deleteMaskAdapters();
-    this.disposeEndMask();
+    this.disposeFields();
     if (!!this.popupModelValue) {
       this.popupModelValue.dispose();
       this.popupModelValue = undefined;

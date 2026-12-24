@@ -3,7 +3,7 @@ import { InputMaskBase } from "./mask_base";
 import { IInputElementAdapterOwner, InputElementAdapter } from "./input_element_adapter";
 import { IMaskedTextParts } from "./mask_utils";
 
-export interface IMaskHintQuestion {
+export interface IMaskHintSource {
   readonly maskTypeIsEmpty: boolean;
   readonly maskSettings: InputMaskBase;
   readonly inputValue: string;
@@ -11,15 +11,15 @@ export interface IMaskHintQuestion {
   readonly renderedPlaceholder: string;
 }
 
-// The hint of unfilled mask positions of a text question. It owns the input element adapter and
+// The hint of unfilled mask positions of one masked input. It owns the input element adapter and
 // keeps the parts of the masked text the adapter reports, so a renderer subscribes to this object.
 export class MaskHintModel extends Base implements IInputElementAdapterOwner {
   private adapter: InputElementAdapter;
-  constructor(private question: IMaskHintQuestion) {
+  constructor(private source: IMaskHintSource) {
     super();
   }
   public get inputTextAlignment(): "left" | "right" | "auto" {
-    return this.question.inputTextAlignment;
+    return this.source.inputTextAlignment;
   }
   public onMaskTextPartsChanged(parts: IMaskedTextParts | undefined): void {
     this.setPropertyValue("text", parts?.text);
@@ -28,12 +28,12 @@ export class MaskHintModel extends Base implements IInputElementAdapterOwner {
   // The element of a mask that can render a hint is wrapped, so that the hint is laid over it.
   // The wrapper does not depend on the current text, so typing does not recreate the element.
   public get hasHint(): boolean {
-    return !this.question.maskTypeIsEmpty && this.question.maskSettings.hasMaskHint();
+    return !this.source.maskTypeIsEmpty && this.source.maskSettings.hasMaskHint();
   }
   // text and tail are read together on a render, so the parts are computed once for the same input
   private modelParts: { key: string, parts: IMaskedTextParts } | undefined;
   private get partsFromModel(): IMaskedTextParts {
-    const q = this.question;
+    const q = this.source;
     const key = [q.inputValue, q.inputTextAlignment, !!q.renderedPlaceholder].join("\u0000");
     if (this.modelParts?.key !== key) {
       this.modelParts = { key: key, parts: q.maskSettings.getDisplayedTextParts(q.inputValue, q.inputTextAlignment, !!q.renderedPlaceholder) };

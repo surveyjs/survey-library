@@ -28,6 +28,20 @@ frameworks.forEach(framework => {
       await shoot(page, ".sd-question", "datetimepicker-answered.png");
     });
 
+    test("Check mask hint", async ({ page }) => {
+      await initSurvey(page, framework, singleDateQuestion());
+      const input = page.locator(".sd-datetimepicker__input");
+      await input.click();
+      await expect(input).toHaveValue("");
+      await expect(page.locator(".sd-formbox__mask-hint")).toHaveCount(0);
+      await shoot(page, ".sd-question", "datetimepicker-focused-empty.png");
+
+      await page.keyboard.type("1225");
+      await expect(input).toHaveValue("12/25/");
+      await expect(page.locator(".sd-formbox__mask-hint")).toContainText("yyyy");
+      await shoot(page, ".sd-question", "datetimepicker-focused-hint.png");
+    });
+
     test("Check range question", async ({ page }) => {
       await initSurvey(page, framework, rangeQuestion());
       await shoot(page, ".sd-question", "datetimepicker-range-empty.png");

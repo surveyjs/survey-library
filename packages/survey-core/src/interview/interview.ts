@@ -8,13 +8,13 @@ import {
 import {
   IInterviewContainer, IInterviewInput, IInterviewPanel, clearUntouchedInputErrors, getAnsweredValue,
   getDataSourceOwner, getInputErrors, getInterviewInputs, getInterviewPanels, getUnreportedContainers, isAskableInput,
-  isInputAnswered, isInputValid, makeInputCurrent, updateCurrentItem, validateInput, validatePanels,
+  isInEntry, isInputAnswered, isInputValid, makeInputCurrent, updateCurrentItem, validateInput, validatePanels,
 } from "./interview-items";
 import { resolveAddress } from "./interview-address";
 import { ISummaryActionResult, applySummaryAction } from "./interview-summary";
 import { IPreparedValue, prepareValue } from "./interview-values";
 import { ensureDetailPanels } from "./interview-detail";
-import { InterviewSkipped, diffSnapshots, noChanges, takeSnapshot } from "./interview-state";
+import { InterviewQuestionSet, diffSnapshots, noChanges, takeSnapshot } from "./interview-state";
 import {
   IInterviewRejection, InterviewErrorCodes, badAddressError, completionBlockedError,
   createRejection, getUnsupportedReason, invalidCannotSkipError, notAskableError, nothingToAnswerError,
@@ -26,10 +26,10 @@ import {
 // is cached: a value written past the interview, by that UI or by the host, is seen on the next call.
 class Interview implements IInterview {
   // The skipped items and the summary steps marked done.
-  private skipped = new InterviewSkipped();
-  // The entry a summary step's "edit" opened, which the selection rule would walk past (it is answered
-  // and valid). The next call that writes drops it.
-  private editingQuestion: Question;
+  private skipped = new InterviewQuestionSet();
+  // The entry a summary step's "edit" opened. Its inputs are answered and valid, so the selection rule
+  // would walk past them: "pending" holds those still to be asked again.
+  private editing: { container: Question, entry: any, pending: InterviewQuestionSet };
   private timeoutValue: number;
   // The mutating calls run one at a time: "queued" counts the calls started and not yet settled, and
   // "lastCall" settles when the latest of them has, whether it resolved or rejected (serialize()).
@@ -129,7 +129,10 @@ class Interview implements IInterview {
     const inputs = this.getInputs();
     const target = this.getCurrentInput(inputs);
     if (!target) return this.createErrorResult(nothingToAnswerError(), inputs);
-    if (target.item.required === true) {
+    // An input with a valid value is current only while its entry is edited: the skip keeps the value,
+    // and the input is not a skipped one.
+    const isKept = !target.isSummary && !target.question.isEmpty() && isInputValid(target);
+    if (target.item.required === true && !isKept) {
       // Required means asked. The same item stays current, so a consumer that loops on current()
       // does not spin past it.
       return this.createErrorResult(requiredCannotSkipError(target.address), inputs);
@@ -138,8 +141,10 @@ class Interview implements IInterview {
       // Refused, so the consumer hears why the same item comes back (invalidCannotSkipError).
       return this.createErrorResult(invalidCannotSkipError(target.address), inputs);
     }
-    this.skipped.add(target.question);
-    this.editingQuestion = undefined;
+    if (!isKept) {
+      this.skipped.add(target.question);
+    }
+    this.editing?.pending.remove(target.question);
     await this.settleSurvey();
     const after = this.getInputs();
     this.makeCurrent(after);
@@ -219,21 +224,42 @@ class Interview implements IInterview {
   // "done", which the model has no notion of.
   private answerSummary(target: IInterviewInput, value: any,
     inputs: Array<IInterviewInput>): Promise<IInterviewResult> {
+    const isCurrent = target === this.getCurrentInput(inputs);
     // The model builds a container's summary (entries, remove buttons, add caption) only for its
     // current single input, so the step is made current before it is acted on.
     makeInputCurrent(this.surveyValue, target);
     return this.writeAndReport(target, inputs, () => {
       const applied = applySummaryAction(target.question, target.address, value);
       if (!!applied.error) return applied;
-      this.editingQuestion = undefined;
+      // While an entry is edited, the current input is in it: a list nested in the entry is a step of
+      // the edit. An action on any other list ends the edit.
+      if (!isCurrent) {
+        this.editing = undefined;
+      }
+      if (!!applied.editedEntry) {
+        this.startEditing(target.question, applied.editedEntry, inputs);
+      }
       if (applied.isDone === true) {
         this.skipped.add(target.question);
+        this.editing?.pending.remove(target.question);
       } else {
         // Growing, shrinking or revisiting the list re-opens it: a "done" said earlier was about the
         // list as it was then, and the interviewee gets the summary back when the new entry is filled.
         this.skipped.remove(target.question);
       }
       return applied;
+    });
+  }
+
+  // An entry edited inside another one joins the edit in progress, which goes on after it.
+  private startEditing(container: Question, entry: any, inputs: Array<IInterviewInput>): void {
+    if (!this.editing) {
+      this.editing = { container: container, entry: entry, pending: new InterviewQuestionSet() };
+    }
+    inputs.forEach(input => {
+      if (isInEntry(container, entry, input)) {
+        this.editing.pending.add(input.question);
+      }
     });
   }
 
@@ -271,22 +297,9 @@ class Interview implements IInterview {
     // definition: what that run put on its inputs is dropped again.
     clearUntouchedInputErrors(after, input => input.question === target.question ||
       hadErrors[input.question.id] === true);
-    // "edit": current follows the model, not the rule. Set before makeCurrent, because
-    // getCurrentInput reads it.
-    if (written.followsModel === true) {
-      this.editingQuestion = this.getModelLeaf();
-    }
     this.makeCurrent(after);
     const errors = getInputErrors(target).map(message => ({ name: target.address, message: message }));
     return this.createResult(after, diffSnapshots(before, takeSnapshot(this.surveyValue, after)), errors);
-  }
-
-  // Where the model stands now: the leaf of the single-input mode, the input a UI on the same model
-  // would be showing.
-  private getModelLeaf(): Question {
-    const root = this.surveyValue.currentSingleQuestion;
-    if (!root) return undefined;
-    return root.singleInputBehavior.currentSingleInputQuestion || root;
   }
 
   // Through the question, never through survey.data: a top-level question routes into
@@ -298,7 +311,7 @@ class Interview implements IInterview {
       target.question.comment = prepared.comment;
     }
     this.skipped.remove(target.question);
-    this.editingQuestion = undefined;
+    this.editing?.pending.remove(target.question);
   }
 
   private getInputs(): Array<IInterviewInput> {
@@ -344,15 +357,16 @@ class Interview implements IInterview {
 
   private getCurrentInput(inputs: Array<IInterviewInput>): IInterviewInput {
     if (this.isCompleted()) return undefined;
-    if (!!this.editingQuestion) {
-      const editing = inputs.filter(input => input.question === this.editingQuestion &&
-        isAskableInput(input))[0];
-      if (!!editing) return editing;
-      // The entry it belonged to is gone, or the input is no longer being asked for.
-      this.editingQuestion = undefined;
+    const editing = this.editing;
+    const open = inputs.filter(input => isAskableInput(input) &&
+      (!this.isAnswered(input) || !isInputValid(input) || editing?.pending.has(input.question)));
+    if (!!editing) {
+      const next = open.filter(input => isInEntry(editing.container, editing.entry, input))[0];
+      if (!!next) return next;
+      // Everything in the entry has been asked again, or the entry is gone.
+      this.editing = undefined;
     }
-    return inputs.filter(input => isAskableInput(input) &&
-      (!this.isAnswered(input) || !isInputValid(input)))[0];
+    return open[0];
   }
 
   private getCurrentItem(inputs: Array<IInterviewInput>): IInterviewItem | null {

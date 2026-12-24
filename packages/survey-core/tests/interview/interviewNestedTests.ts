@@ -223,7 +223,7 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(settings.confirmActionAsync).toBeTypeOf("function");
   });
 
-  test("edit: the entry becomes current even though it is answered, and the rule resumes after it", async () => {
+  test("edit: every input of the entry is asked again, answered or not, and then the summary", async () => {
     const iv = await createInterview(medicationsJson());
     await addEntry(iv, "Aspirin", "10mg");
     await addEntry(iv, "Ibuprofen", "20mg");
@@ -232,11 +232,156 @@ describe("interview nested inputs (issue #11818)", () => {
     // It stays current for the reads that follow, or the next answer(value) would land on the
     // summary step the rule would have picked.
     expect(iv.current().name).toBe("medications[0].name");
+    expect(result.answered["medications[0].name"], "the value to edit is in the description").toBe("Aspirin");
     expect(iv.survey.currentSingleQuestion.singleInputQuestion.name).toBe("name");
-    const written = await iv.answer("Paracetamol");
+    let written = await iv.answer("Paracetamol");
+    expect(written.current.name).toBe("medications[0].dose");
+    expect(iv.survey.currentSingleQuestion.singleInputQuestion.name).toBe("dose");
+    written = await iv.answer("30mg");
     // The rule takes over again: everything else is answered and valid, so the summary is next.
     expect(written.current.name).toBe("medications");
-    expect(iv.survey.data.medications[0]).toEqual({ name: "Paracetamol", dose: "10mg" });
+    expect(iv.survey.data.medications).toEqual([{ name: "Paracetamol", dose: "30mg" }, { name: "Ibuprofen", dose: "20mg" }]);
+    expect((await iv.answer({ action: "done" })).current).toBe(null);
+  });
+
+  test.each([
+    ["a dynamic matrix", { type: "matrixdynamic", rowCount: 0, columns: [{ name: "a", cellType: "text", isRequired: true }, { name: "b", cellType: "text" }] },
+      ["list[1].a", "list[1].b"]],
+    ["a detail panel", { type: "matrixdynamic", rowCount: 0, columns: [{ name: "a", cellType: "text" }], detailPanelMode: "underRow",
+      detailElements: [{ type: "text", name: "b" }] }, ["list[1].a", "list[1].b"]],
+    ["a static panel in an entry", { type: "paneldynamic", templateElements: [
+      { type: "panel", name: "p", elements: [{ type: "text", name: "a", isRequired: true }] }, { type: "text", name: "b" }] },
+    ["list[1].a", "list[1].b"]],
+  ])("edit: skip() keeps the value and moves to the next input of the entry, a required one included: %s", async (_, json: any, names) => {
+    const survey = new SurveyModel({ elements: [{ ...json, name: "list" }] });
+    const data = { list: [{ a: "x", b: "y" }, { a: "z", b: "w" }] };
+    survey.data = data;
+    const iv = await createInterview(survey);
+    let result = await iv.answer({ action: "edit", index: 1 });
+    const asked: Array<string> = [];
+    while(!result.current.summary && asked.length < 5) {
+      asked.push(result.current.name);
+      result = await iv.skip();
+      expect(result.errors).toEqual([]);
+    }
+    expect(asked).toEqual(names);
+    expect(result.current.name).toBe("list");
+    expect(survey.data).toEqual(data);
+    // Kept, not skipped: a skipped item is left out of the map.
+    expect(result.answered["list[1].a"]).toBe("z");
+  });
+
+  test("edit: an input skipped earlier is asked again; an empty required one still cannot be skipped", async () => {
+    const iv = await createInterview(medicationsJson());
+    await iv.answer({ action: "add" });
+    await iv.answer("Aspirin");
+    await iv.skip();
+    expect(iv.current().name).toBe("medications");
+    await iv.answer({ action: "edit", index: 0 });
+    await iv.answer(null);
+    expect(iv.current().name).toBe("medications[0].name");
+    expect((await iv.skip()).errors[0].code).toBe(InterviewErrorCodes.requiredCannotSkip);
+    expect((await iv.answer("Ibuprofen")).current.name).toBe("medications[0].dose");
+    const skipped = await iv.skip();
+    expect(skipped.current.name).toBe("medications");
+    expect(iv.survey.data).toEqual({ medications: [{ name: "Ibuprofen" }] });
+  });
+
+  test("edit: an invalid value stays current, and an input the edit reveals is asked in its place", async () => {
+    const iv = await createInterview({ elements: [{ type: "paneldynamic", name: "pets", templateElements: [
+      { type: "text", name: "kind", validators: [{ type: "text", maxLength: 3 }] },
+      { type: "text", name: "breed", visibleIf: "{panel.kind} = 'dog'" },
+      { type: "text", name: "age" },
+    ] }] });
+    await iv.answer({ action: "add" });
+    await iv.answer("cat");
+    await iv.answer("3");
+    await iv.answer({ action: "edit", index: 0 });
+    const wrong = await iv.answer("horse");
+    expect(wrong.errors.length).toBe(1);
+    expect(wrong.current.name).toBe("pets[0].kind");
+    expect((await iv.answer("dog")).current.name).toBe("pets[0].breed");
+    expect((await iv.answer("Poodle")).current.name).toBe("pets[0].age");
+    expect((await iv.answer("4")).current.name).toBe("pets");
+    expect(iv.survey.data).toEqual({ pets: [{ kind: "dog", breed: "Poodle", age: "4" }] });
+  });
+
+  function ordersJson(): any {
+    return { elements: [{ type: "text", name: "owner" }, { type: "paneldynamic", name: "orders", templateElements: [
+      { type: "text", name: "code" },
+      { type: "paneldynamic", name: "items", templateElements: [{ type: "text", name: "sku" }, { type: "text", name: "qty" }] },
+      { type: "text", name: "note" },
+    ] }] };
+  }
+  async function createOrders(): Promise<IInterview> {
+    const survey = new SurveyModel(ordersJson());
+    survey.data = { owner: "Jane", orders: [
+      { code: "1", items: [{ sku: "a", qty: "1" }], note: "n1" }, { code: "2", note: "n2" }] };
+    const iv = await createInterview(survey);
+    await iv.answer("orders[0].items", { action: "done" });
+    await iv.answer("orders[1].items", { action: "done" });
+    expect(iv.current().name).toBe("orders");
+    return iv;
+  }
+
+  test("edit: a list nested in the entry is walked, edited and grown, and the entry goes on after it", async () => {
+    const iv = await createOrders();
+    const steps: Array<[string, () => Promise<any>]> = [
+      ["orders", () => iv.answer({ action: "edit", index: 0 })],
+      ["orders[0].code", () => iv.skip()],
+      ["orders[0].items[0].sku", () => iv.skip()],
+      ["orders[0].items[0].qty", () => iv.skip()],
+      ["orders[0].items", () => iv.answer({ action: "edit", index: 0 })],
+      ["orders[0].items[0].sku", () => iv.answer("b")],
+      ["orders[0].items[0].qty", () => iv.skip()],
+      ["orders[0].items", () => iv.answer({ action: "add" })],
+      ["orders[0].items[1].sku", () => iv.answer("c")],
+      ["orders[0].items[1].qty", () => iv.answer("5")],
+      ["orders[0].items", () => iv.answer({ action: "remove", index: 0 })],
+      ["orders[0].items", () => iv.answer({ action: "done" })],
+      ["orders[0].note", () => iv.answer("n3")],
+      ["orders", () => iv.answer({ action: "done" })],
+    ];
+    for (let i = 0; i < steps.length; i++) {
+      expect(iv.current().name, "step " + i).toBe(steps[i][0]);
+      expect((await steps[i][1]()).errors).toEqual([]);
+    }
+    expect(iv.current()).toBe(null);
+    expect(iv.survey.data).toEqual({ owner: "Jane", orders: [
+      { code: "1", items: [{ sku: "c", qty: "5" }], note: "n3" }, { code: "2", note: "n2" }] });
+  });
+
+  test("edit: a write by address elsewhere, or a refused action, does not end it", async () => {
+    const iv = await createOrders();
+    await iv.answer({ action: "edit", index: 1 });
+    expect((await iv.answer("owner", "John")).current.name).toBe("orders[1].code");
+    expect((await iv.answer("orders", { action: "remove", index: 7 })).current.name).toBe("orders[1].code");
+    // Answered out of turn, so it is not asked for any more.
+    expect((await iv.answer("orders[1].note", "n4")).current.name).toBe("orders[1].code");
+    expect((await iv.skip()).current.name).toBe("orders[1].items");
+    expect((await iv.answer({ action: "done" })).current.name).toBe("orders");
+  });
+
+  test.each([
+    ["done", { action: "done" }, null],
+    ["edit of another entry", { action: "edit", index: 1 }, "orders[1].code"],
+    ["add", { action: "add" }, "orders[2].code"],
+    ["remove", { action: "remove", index: 0 }, "orders"],
+  ])("edit: an action on the list itself ends it: %s", async (_, action, name) => {
+    const iv = await createOrders();
+    await iv.answer({ action: "edit", index: 0 });
+    expect(iv.current().name).toBe("orders[0].code");
+    const { current } = await iv.answer("orders", action);
+    expect(!!current ? current.name : null).toBe(name);
+  });
+
+  test("edit: the entry goes first, whatever else is unanswered, and complete() does not wait for it", async () => {
+    const survey = new SurveyModel(ordersJson());
+    survey.data = { orders: [{ code: "1", note: "n" }] };
+    const iv = await createInterview(survey);
+    expect(iv.current().name).toBe("owner");
+    expect((await iv.answer("orders", { action: "edit", index: 0 })).current.name).toBe("orders[0].code");
+    expect((await iv.complete()).completed).toBe(true);
   });
 
   test("cannotAdd at maxPanelCount, cannotRemove with allowRemovePanel false", async () => {

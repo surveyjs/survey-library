@@ -115,7 +115,7 @@ on an idle interview starts at once. A call made while `complete()` waits for an
 | `interview.current(): IInterviewItem \| null` | The first item that can be asked and is either unanswered or invalid; `null` when there is none. A synchronous read of settled state: it never moves the model, never runs a validator and never starts anything. |
 | `interview.describe(): IInterviewDescription` | The title, the progress, the answers so far and the current item, as [plain data](#the-description). |
 | `interview.answer(value)` / `answer(name, value)` | Writes one answer, to the current item or to the item at the [address](#addresses) `name`, and reports the errors, what became visible, hidden or required, and the new [description](#the-description), the next item included. On a [summary step](#the-summary-step) it takes an action (`{ action: "add" }`, `remove`, `edit`, `done`) instead of a value. |
-| `interview.skip()` | Leaves the current item unanswered and moves on. Refused for a required item. |
+| `interview.skip()` | Leaves the current item as it is and moves on. Refused for a required item, unless it is asked again by an `edit` and holds a valid value. |
 | `interview.complete()` | Validates every item, then calls `tryComplete()`. |
 | `InterviewErrorCodes` | The frozen table of the codes the interview raises itself. A host localizes on the code. |
 
@@ -169,7 +169,7 @@ Every mutating call answers with an `errors` array of `{ name, message, code? }`
 | `badAddress` | `answer(name, value)` with text that is not an [address](#addresses) at all, or with an index past the entries the container holds now. Only the summary step's `add` creates an entry. |
 | `cannotAdd` | `{ action: "add" }` on a container that has reached its maximum count or has adding turned off. The error is named after the container. |
 | `cannotRemove` | `{ action: "remove" }` on an entry the model offers no remove button for. The error is named after the container. |
-| `requiredCannotSkip` | `skip()` on a required item. It stays current. |
+| `requiredCannotSkip` | `skip()` on a required item, unless an `edit` asks it again and it holds a valid value. It stays current. |
 | `invalidCannotSkip` | `skip()` on an optional item that has an error, a value a validator refuses. A skip keeps the value, and the value would still block `complete()`, so the item stays current; correct the value, or clear it with `answer(null)`, and then skip. |
 | `completionBlocked` | A handler of `onCompleting` set `allow = false`. |
 | `surveyCompleted` | `answer()` or `skip()` after the survey completed. |
@@ -312,9 +312,8 @@ current input are set to the item, or, for a question inside a choice, to the ch
 nothing is left to ask, the model stays on the last input, where a respondent stands when they press
 Complete.
 
-One exception lasts one gesture: the `edit` action of a [summary step](#the-summary-step) opens an
-entry that is answered and valid. That entry stays current until something is written; then the rule
-applies again.
+One exception: the `edit` action of a [summary step](#the-summary-step) opens an entry that is
+answered and valid. Every input of that entry is asked again first; then the rule applies again.
 
 ### When validators run
 
@@ -441,12 +440,19 @@ container's `noEntriesText` / `noRowsText` takes its place. `canAdd` and `canRem
 | --- | --- | --- |
 | `{ action: "add" }` | Adds an entry, through the model's own add. | the new entry's first input |
 | `{ action: "remove", index }` | Removes that entry. | the summary step again |
-| `{ action: "edit", index }` | Opens that entry. | its first input, **even though it is answered** — the one place the current follows the model instead of the rule, until something is written |
+| `{ action: "edit", index }` | Opens that entry. | its first input, **even though it is answered**, then every other input of the entry (see below) |
 | `{ action: "done" }` | Says the list is finished. | the next item |
 
 * **`done` is the interview's own**; the model has no notion of it. A container is not finished
   because it holds entries, so the step counts as answered when, and only when, the interviewee says
   `done`. Adding, removing or editing an entry afterwards re-opens it, and `done` is asked for again.
+* **`edit` asks every input of the entry again**, in document order: the answered, the skipped, those an
+  answer reveals on the way, and a list nested in the entry with its own summary step. The values stay
+  until they are overwritten, and `answered` holds them under the items' addresses. `skip()` keeps the
+  value and moves on, on a required item too. An input answered by its address is not asked again. The
+  edit ends when every input has been asked, or with an action on a list that is not the current item:
+  `answer("medications", { action: "done" })` leaves the entry in the middle. `complete()` does not
+  wait for the rest.
 * A **required container with no entries is invalid** by the model's own rule, so `done` does not
   get past it: the step stays current and `complete()` reports it.
 * The container's own errors (`MinRowCountError`, a required container left empty) are reported
@@ -532,6 +538,9 @@ input holds is **not** erased, so an optional item with an error (`55` against a
 refused with `invalidCannotSkip` and stays current too: the kept value would still block
 `complete()`. Correct it, or clear it with `answer(null)`, and then skip. Answering a skipped item
 un-skips it, and a skipped item that a `requiredIf` turns required is asked again.
+
+When an `edit` asks an answered item again, `skip()` keeps its value, required or not, and the item still
+counts as answered, not as skipped.
 
 A skipped item is left out of the `answered` map and counts as done for `progress.answered`.
 
@@ -870,7 +879,7 @@ each cut to the shorter of the two, so `"2024-12-31T10:30"` is within `max: "202
 | `interview-values.ts` | The checks of a value before it reaches the model: choices, numbers, formats, masks, lengths and counts. |
 | `interview-dynamic.ts` | The one place that knows a dynamic container is a dynamic panel or a dynamic matrix: the checks, the entries and an entry's position, the remove, and whether a data source owns the records. |
 | `interview-detail.ts` | The pass every settle starts with: it creates the missing detail panel of every visible row in every matrix reachable from the roots, the questions of a selected choice included. |
-| `interview-state.ts` | The state the model has no notion of: the skipped set, and the snapshot / diff pair behind the change report. |
+| `interview-state.ts` | The state the model has no notion of: the skipped set, the inputs an edit still has to ask, and the snapshot / diff pair behind the change report. |
 | `interview-errors.ts` | `InterviewErrorCodes`, frozen, and one composing function per code. |
 | `interview-async.ts` | `settle()`: every mutating call ends with it before it reads the state it returns. An adapter over `src/utils/survey-async.ts`; the timeout error is the interview's own. |
 

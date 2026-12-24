@@ -4,8 +4,8 @@ import { IInterviewInput, isOnStartPage } from "./interview-items";
 import { createNameLookup, getParentContainer } from "./interview-address";
 import { describeQuestion } from "./question-description";
 
-// The state the model has no notion of: the inputs the interviewee skipped, and the snapshot /
-// diff pair that turns one write into its change report.
+// The state the model has no notion of: the inputs the interviewee skipped, the inputs an edit still has
+// to ask, and the snapshot / diff pair that turns one write into its change report.
 
 // "visible": a question that is not an item yet still needs a "before" entry, or becoming visible
 // would look the same as having always been there.
@@ -19,17 +19,17 @@ interface IInterviewStateEntry {
 // not be the one just skipped. Keyed by the question, not its address: an address is a position,
 // and removing an entry would hand the skip of medications[0].dose to the entry that moves into its
 // place. A summary step's "done" is the container question's, at any depth.
-export class InterviewSkipped {
+export class InterviewQuestionSet {
   private items = createNameLookup<boolean>();
 
   public has(question: Question): boolean {
-    return this.items[getSkipKey(question)] === true;
+    return this.items[getQuestionKey(question)] === true;
   }
   public add(question: Question): void {
-    this.items[getSkipKey(question)] = true;
+    this.items[getQuestionKey(question)] = true;
   }
   public remove(question: Question): void {
-    delete this.items[getSkipKey(question)];
+    delete this.items[getQuestionKey(question)];
   }
 }
 
@@ -37,7 +37,7 @@ export class InterviewSkipped {
 // single-choice matrix: the matrix disposes of those and builds new ones whenever its visible rows or
 // columns change, so the row is named instead - the matrix's id and the row name, which is all the
 // address says of it too.
-function getSkipKey(question: Question): string {
+function getQuestionKey(question: Question): string {
   const parent: any = getParentContainer(question);
   if (!!parent && typeof parent.getMatrixSingleInputQuestions === "function") {
     return parent.id + "." + question.name;

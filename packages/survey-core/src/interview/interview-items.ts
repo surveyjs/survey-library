@@ -297,10 +297,7 @@ export function updateCurrentItem(input: IInterviewInput): void {
 // model processes that one for the entry it stands on, and a respondent may have left it on another.
 function getEntryTitle(input: IInterviewInput): string {
   const root: any = input.root;
-  let child = input.question;
-  for (let depth = 0; depth < MAX_NESTING_DEPTH && !!child && getParentContainer(child) !== root; depth++) {
-    child = getParentContainer(child);
-  }
+  const child = getEntryChild(root, input.question);
   if (!child) return undefined;
   let locTitle: any;
   let text: string;
@@ -316,6 +313,21 @@ function getEntryTitle(input: IInterviewInput): string {
   }
   if (!text) return undefined;
   return root.getMarkdownHtml(text, locTitle.name) || text;
+}
+
+// The question, or the container above it, that an entry of the container holds directly.
+function getEntryChild(container: Question, question: Question): Question {
+  let res = question;
+  for (let depth = 0; depth < MAX_NESTING_DEPTH && !!res && getParentContainer(res) !== container; depth++) {
+    res = getParentContainer(res);
+  }
+  return res;
+}
+
+// Whether the entry, a panel or a row, holds the input at any depth. false once the entry is gone.
+export function isInEntry(container: Question, entry: any, input: IInterviewInput): boolean {
+  const child = getEntryChild(container, input.question);
+  return !!child && getEntryObjects(container)[getEntryIndexOf(container, child)] === entry;
 }
 
 // A disabled or unsupported item stays in the inventory, so an answer that names it hears why it is

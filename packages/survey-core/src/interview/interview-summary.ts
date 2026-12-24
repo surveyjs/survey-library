@@ -45,9 +45,9 @@ export interface ISummaryActionResult {
   // "done" is the only action the model has no notion of: it is the interviewee saying the container
   // is finished, which the interview remembers in its skipped set.
   isDone?: boolean;
-  // "edit" moved the model into an entry the rule would not have picked - that entry is answered and
-  // valid. The result of this one call follows the model instead of the rule.
-  followsModel?: boolean;
+  // The panel or the row "edit" opens. The rule would not pick its inputs - they are answered and
+  // valid - so the interview asks them again itself.
+  editedEntry?: any;
 }
 
 export function applySummaryAction(container: Question, address: string, value: any): ISummaryActionResult {
@@ -98,9 +98,7 @@ function editEntry(container: Question, address: string, index: any): ISummaryAc
   if (!isEntryIndex(index, entries.length)) {
     return { error: badActionIndexError(address, "edit", index, entries.length) };
   }
-  // The model's own edit (editRecord): it moves to the entry's first question.
-  entries[index].btnEdit.action();
-  return { followsModel: true };
+  return { editedEntry: getEntryObjects(container)[index] };
 }
 
 function getEntries(container: Question): Array<any> {

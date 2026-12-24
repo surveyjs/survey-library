@@ -37,6 +37,7 @@ import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IData
 import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
 import { isEmptyDataValueRemoved } from "./data/data-compare";
+import { findQuestionsByValueName } from "./data/value-name-index";
 import type { QuestionExpressionModel } from "./question_expression";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
@@ -657,26 +658,8 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     return res;
   }
   public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
-    if (caseInsensitive) {
-      name = name.toLocaleLowerCase();
-    }
-    let res = [];
-    for (var i = 0; i < this.cells.length; i++) {
-      const cell = this.cells[i];
-      const q = cell.question;
-      if (!q) continue;
-      let valueName = q.getValueName();
-      if (caseInsensitive) {
-        valueName = valueName.toLocaleLowerCase();
-      }
-      if (valueName === name) {
-        res.push(cell.question);
-      }
-    }
-    if (!!this.detailPanel) {
-      res = res.concat(this.detailPanel.getQuestionsByValueName(name, caseInsensitive));
-    }
-    return res;
+    const questions = this.cells.map(cell => cell.question).concat(this.detailPanel?.getQuestionsByValueName(name, caseInsensitive) || []);
+    return findQuestionsByValueName(questions, name, caseInsensitive);
   }
   // The questions of the record's keys clear their own answers; the owner removes the unknown keys (clearRecordUnknownKeys).
   public clearIncorrectValues(val: any): void {

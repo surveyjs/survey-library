@@ -12,7 +12,8 @@ import { DataSourceRecordList } from "./data-source/data-source-record-list";
 import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
 import { isPlainObject } from "./survey-settings";
 import { getUnknownDataKeys } from "./data/data-keys";
-import { formatDataDisplayValue, getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { formatDataDisplayValue, setDataQuestion } from "./data/data-questions";
+import { ValueNameIndex } from "./data/value-name-index";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterItem, VariableGetterContext, getUnwrappedName } from "./conditions/conditionProcessValue";
@@ -2370,32 +2371,13 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      question of a value name stores it (getRecordTemplateQuestions). Records are read through it field
      by field, so the questions are indexed by value name; the index is dropped whenever the template may
      have changed (updateRecordsBar), and a hit checks the question's value name. */
-  private recordTemplateIndex: Map<string, Array<Question>>;
+  private recordTemplateIndex: ValueNameIndex;
   protected getRecordTemplateQuestion(key: string, caseInsensitive?: boolean): Question {
     if (!this.recordTemplateIndex) {
-      this.recordTemplateIndex = this.createRecordTemplateIndex();
+      this.recordTemplateIndex = new ValueNameIndex(this.getRecordTemplateQuestions());
     }
-    const name = key.toLowerCase();
-    const list = this.recordTemplateIndex.get(name);
-    if (!list) return undefined;
-    for (let i = 0; i < list.length; i++) {
-      const valueName = list[i].getValueName();
-      if (caseInsensitive ? valueName.toLowerCase() === name : valueName === key) return list[i];
-    }
-    return undefined;
-  }
-  private createRecordTemplateIndex(): Map<string, Array<Question>> {
-    const res = new Map<string, Array<Question>>();
-    this.getRecordTemplateQuestions().forEach((question: Question): void => {
-      const name = question.getValueName().toLowerCase();
-      const list = res.get(name);
-      if (!!list) {
-        list.push(question);
-      } else {
-        res.set(name, [question]);
-      }
-    });
-    return res;
+    const res = this.recordTemplateIndex.get(key, caseInsensitive)[0];
+    return res?.getValueName().toLowerCase() === key.toLowerCase() ? res : undefined;
   }
   // The copy a temporary object of the clean-up reads, and its build (RecordCleanupRunner).
   protected getRecordCleanupCopy(item: ISurveyData, isUnknownItem: boolean): any {
@@ -5268,12 +5250,15 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
     const unwrapped = getUnwrappedName(path[0].name);
     const template: Question = this.item.data["getRecordTemplateQuestion"](unwrapped ?? path[0].name, true);
     if (!template) return undefined;
-    const res = new VariableGetterContext(allValues).getValue(unwrapped === undefined ? params : Object.assign({}, params, { path: [{ name: unwrapped }] }));
+    const key = template.getValueName();
+    const own = !!allValues && Object.prototype.hasOwnProperty.call(allValues, key) ? allValues[key] : undefined;
+    const res = own !== undefined ? { isFound: true, value: own, context: new VariableGetterContext(allValues) } :
+      new VariableGetterContext(allValues).getValue(unwrapped === undefined ? params : Object.assign({}, params, { path: [{ name: unwrapped }] }));
     if (!res || !res.isFound) return undefined;
     return { isFound: true, value: template.getExpressionValue(res.value, params.isOriginalValue), context: res.context, requireStrictCompare: template.requireStrictCompare };
   }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    setDataQuestion(res, this.item.getQuestionsByValueName(getDataQuestionName(name), true)[0]);
+    setDataQuestion(res, name, this.item);
   }
   /* The neighbour comes from the view, not from the objects that exist: the first panel or row of a
      page has a previous record, it just has no object. The owner answers with the object's item or

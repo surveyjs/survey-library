@@ -14,7 +14,7 @@ import { CustomWidgetCollection } from "./questionCustomWidgets";
 import { settings } from "./settings";
 import { SurveyModel } from "./survey";
 import { PanelModel, PanelModelBase } from "./panel";
-import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { setDataQuestion } from "./data/data-questions";
 import { RendererFactory } from "./rendererFactory";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -175,7 +175,7 @@ export class QuestionArrayGetterContext extends ValueGetterContextCore {
   }
   protected isSearchNameRevert(): boolean { return true; }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    setDataQuestion(res, this.panel.getQuestionByValueName(getDataQuestionName(name), true));
+    setDataQuestion(res, name, this.panel);
   }
 }
 

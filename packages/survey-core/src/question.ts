@@ -700,21 +700,11 @@ export class Question extends SurveyElement<Question>
   }
   protected onValueNameChanged(oldValue: string): void {
     if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      this.name,
-      !!oldValue ? oldValue : this.name
-    );
+    this.notifySurveyOnRenamed();
     this.initDataFromSurvey();
   }
   protected onNameChanged(oldValue: string): void {
     this.locTitle.strChanged();
-    if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      oldValue,
-      this.valueName ? this.valueName : oldValue
-    );
   }
   protected getAllChildren(): Base[] {
     return [
@@ -903,6 +893,10 @@ export class Question extends SurveyElement<Question>
   public getPanels(): Array<IPanel> {
     return null;
   }
+  // The elements inside the choices, of the created choice panels only
+  public getChoiceElements(): Array<IElement> { return []; }
+  // The elements of the template the records are built from: a dynamic panel template, a detail panel
+  public getRecordTemplateElements(): Array<IElement> { return []; }
   protected getPageVisibleIndex(): number { return (<any>this.page)?.visibleIndex || -1; }
   public delete(doDispose: boolean = true): void {
     this.removeFromParent();
@@ -3165,6 +3159,21 @@ export class Question extends SurveyElement<Question>
         questions.push(this);
       }
     }
+  }
+  // The panels inside the nested elements, at any depth, for survey.getAllPanels(). The walk is the one of
+  // collectNestedQuestionsCore. The containers (a dynamic panel item, a detail panel, a choice panel) are not listed.
+  public addNestedPanels(list: Array<IPanel>, visibleOnly: boolean): void {
+    if (visibleOnly && !this.isVisible) return;
+    this.forEachNestedElement(info => {
+      if (info.location === "same" || info.role === "total") return;
+      let questions = getNestedElementQuestions(info);
+      if (info.element.isPanel) {
+        const panel = <PanelModel>info.element;
+        panel.addPanelsIntoList(list, visibleOnly);
+        if (visibleOnly) questions = panel.visibleQuestions;
+      }
+      questions.forEach(q => q.addNestedPanels(list, visibleOnly));
+    }, { build: "rows", visibleOnly: visibleOnly });
   }
   public getConditionJson(operator: string = null, path: string = null): any {
     const json = new JsonObject().toJsonObject(this);

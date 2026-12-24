@@ -77,6 +77,7 @@ export class DropdownMultiSelectListModel extends DropdownListModel {
       elementId: this.listElementId
     };
     const res = new MultiSelectListModel<ItemValue>(listOptions);
+    res.renderedActionsCallback = () => this.getRenderedQuestionChoices();
     this.setOnTextSearchCallbackForListModel(res);
     res.forceShowFilter = this.question.choicesLazyLoadEnabled || this.question.allowCustomChoices;
     return res;

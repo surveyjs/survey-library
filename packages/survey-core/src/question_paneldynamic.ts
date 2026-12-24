@@ -874,6 +874,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     return this.templateValue;
   }
   public getPanelInDesignMode() : PanelModel { return this.template; }
+  public getRecordTemplateElements(): Array<IElement> { return this.template.elements; }
   public getPanels(): Array<IPanel> {
     return [this.template];
   }

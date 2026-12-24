@@ -47,10 +47,9 @@
   outline: none;
 }
 
+// Same box as the drag handle it replaces (see .sv-ranking-item__icon)
 .sv-ranking-item:focus .sv-ranking-item__icon--focus {
   visibility: visible;
-  top: calc(var(--sjs2-base-unit-spacing) * 0.6);
-  height: var(--sjs2-size-x300);
 }
 
 .sv-ranking-item:focus .sv-ranking-item__index {

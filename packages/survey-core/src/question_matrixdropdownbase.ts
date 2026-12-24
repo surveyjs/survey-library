@@ -1462,6 +1462,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return !!pnl ? [pnl] : null;
   }
   public getPanelInDesignMode(): PanelModel { return this.detailPanelMode !== "none" ? this.detailPanel : null; }
+  // Not detailPanel: it creates the panel
+  public getRecordTemplateElements(): Array<IElement> { return !!this.detailPanelValue ? this.detailPanelValue.elements : []; }
   /**
    * An array of survey elements (questions and panels) to be displayed in detail sections.
    *

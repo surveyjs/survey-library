@@ -1,4 +1,4 @@
-import { ExpressionSiteKind, TriggerTargetRef } from "./symbols";
+import { ElementKind, ExpressionSiteKind, TriggerTargetRef } from "./symbols";
 
 // Linter semantics the serializer metadata does not carry. The lists of types and of
 // expression-bearing properties are NOT here, and neither are the container array keys
@@ -48,18 +48,24 @@ export const PROP_KIND_OVERRIDES = new Map<string, ExpressionSiteKind>([
 // looked up in. "arrayItem" is resolved against the columns / template questions of the
 // element the first argument names (what getArrayContextVarNames does in the core),
 // "container" walks up from the expression owner the way getQuestionValueByContext does, and
-// "survey" is a survey-level getQuestionByName / getPanelByName / getPageByName.
+// "survey" is a survey-level getQuestionByName / getPanelByName / getPageByName. kinds: the elements
+// the last two find - getQuestionByName answers no panel and no page.
 export type FunctionArgNameScope = "arrayItem" | "container" | "survey";
-export const FUNCTION_NAME_ARGS = new Map<string, { indexes: Array<number>, scope: FunctionArgNameScope }>([
+export interface FunctionNameArgs {
+  indexes: Array<number>;
+  scope: FunctionArgNameScope;
+  kinds?: Array<ElementKind>;
+}
+export const FUNCTION_NAME_ARGS = new Map<string, FunctionNameArgs>([
   ["suminarray", { indexes: [1, 2], scope: "arrayItem" }],
   ["mininarray", { indexes: [1, 2], scope: "arrayItem" }],
   ["maxinarray", { indexes: [1, 2], scope: "arrayItem" }],
   ["countinarray", { indexes: [1, 2], scope: "arrayItem" }],
   ["avginarray", { indexes: [1, 2], scope: "arrayItem" }],
-  ["displayvalue", { indexes: [0], scope: "container" }],
-  ["propertyvalue", { indexes: [0], scope: "container" }],
-  ["getcomment", { indexes: [0], scope: "survey" }],
-  ["iscontainerready", { indexes: [0], scope: "survey" }],
+  ["displayvalue", { indexes: [0], scope: "container", kinds: ["question", "column"] }],
+  ["propertyvalue", { indexes: [0], scope: "container", kinds: ["question", "column"] }],
+  ["getcomment", { indexes: [0], scope: "survey", kinds: ["question"] }],
+  ["iscontainerready", { indexes: [0], scope: "survey", kinds: ["question", "panel", "page"] }],
 ]);
 
 // Serializer property type -> the kind of reference a trigger target carries.

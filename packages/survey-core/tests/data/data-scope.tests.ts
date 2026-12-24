@@ -22,16 +22,6 @@ describe("DataScope over a record", () => {
     expect(scope.isValueChanged("a", undefined), "undefined removes the key").toBe(true);
     expect(scope.isValueChanged("missing", undefined), "nothing to remove").toBe(false);
   });
-  test("write() stores a copy, an empty value removes its key unless keepEmptyValues is on", () => {
-    const record: any = { b: "x" };
-    const value = [1];
-    expect(createScope(record).write("a", value), "#1").toBe(record.a);
-    expect(record.a, "#2").toStrictEqual([1]);
-    expect(record.a, "#3").not.toBe(value);
-    createScope(record).write("a", "");
-    createScope(record, true).write("b", "");
-    expect(record, "#4").toStrictEqual({ b: "" });
-  });
   test("set() stores the value as given, delete() removes the key", () => {
     const record: any = { b: 1 };
     const value = [1];
@@ -65,7 +55,6 @@ describe("DataScope over a record", () => {
     const record: any = {};
     const scope = createScope(record);
     scope.set("__proto__", { evil: 1 });
-    scope.write("__proto__", { evil: 1 });
     scope.merge("__proto__", { evil: 1 });
     expect(record.evil, "#1").toBeUndefined();
     expect(Object.getPrototypeOf(record), "#2").toBe(Object.prototype);

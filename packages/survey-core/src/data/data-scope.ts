@@ -9,7 +9,6 @@ export class DataScope {
   constructor(private survey: ISurvey, public store: IDataStore) { }
   public getKeys(): Array<string> { return this.store.getKeys(); }
   public get(key: string): any { return this.store.get(key); }
-  public getCopy(key: string): any { return Helpers.getUnbindValue(this.store.get(key)); }
   // "__proto__" is never stored (Bug#11858): the data getter copies values into a plain object,
   // where this key would replace the prototype of the returned data instead of adding a key
   public set(key: string, value: any): void {
@@ -28,16 +27,6 @@ export class DataScope {
   public merge(key: string, value: any): void {
     if (this.isEmptyValueRemoved(value)) return this.delete(key);
     this.set(key, value);
-  }
-  // Returns the value as stored: the copy, or the empty value that removed the key
-  public write(key: string, value: any): any {
-    if (this.isEmptyValueRemoved(value)) {
-      this.delete(key);
-      return value;
-    }
-    const res = Helpers.getUnbindValue(value);
-    this.set(key, res);
-    return res;
   }
   // An empty value ("", null, [], {}) removes its key, unless keepEmptyValues is on and no system clear runs
   // (ISurvey.runDeletingEmptyValues). undefined always removes it.

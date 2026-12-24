@@ -8440,7 +8440,7 @@ export class SurveyModel extends SurveyElementCore
    */
   public getValue(name: string): any {
     if (!name || name.length == 0) return null;
-    const res = !!this.editingObj ? this.dataScope.get(name) : this.dataScope.getCopy(name);
+    const res = this.getUnbindValue(this.dataScope.get(name));
     expressionSurveyCachedValue(name, res);
     return res;
   }
@@ -8479,8 +8479,9 @@ export class SurveyModel extends SurveyElementCore
     // The questions of the value may change it before it is stored: a records question runs its records' Changing.
     this.getQuestionsByValueName(name)?.forEach((question: Question): void => { newValue = question.onSurveyValueChanging(newValue); });
     var oldValue = this.getValue(name);
+    newValue = this.getUnbindValue(newValue);
     if (!this.editingObj) {
-      newValue = this.dataScope.write(name, newValue);
+      this.dataScope.merge(name, newValue);
     } else if (this.isEditingObjValueRemoved(name, newValue)) {
       this.dataScope.delete(name);
     } else {

@@ -70,7 +70,7 @@ export class HashDataStore implements IDataStore {
   }
 }
 
-// A record of a row or a panel, or a copy of one: an object with its values by key
+// A record of a row or a panel, a composite's value, or a copy of one: an object with its values by key
 export class RecordDataStore implements IDataStore {
   constructor(private record: any) { }
   public getKeys(): Array<string> { return Object.keys(this.record); }

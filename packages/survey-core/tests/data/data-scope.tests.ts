@@ -41,11 +41,32 @@ describe("DataScope over a record", () => {
     expect(scope.getKeys(), "#1").toStrictEqual(["a"]);
     expect(record.a, "#2").toBe(value);
   });
+  test("merge() stores the value as given, an empty value removes its key", () => {
+    const record: any = { b: "x", c: "y" };
+    const value = [1];
+    const scope = createScope(record);
+    scope.merge("a", value);
+    scope.merge("b", "");
+    scope.merge("c", undefined);
+    expect(record, "#1").toStrictEqual({ a: [1] });
+    expect(record.a, "#2").toBe(value);
+  });
+  test("merge(): keepEmptyValues keeps an empty value but not undefined, a system clear removes it too", () => {
+    const survey = new SurveyModel({}, { runtimeSettings: { keepEmptyValues: true } });
+    const record: any = { a: "x", b: "x" };
+    const scope = new DataScope(survey, new RecordDataStore(record));
+    scope.merge("a", "");
+    scope.merge("b", undefined);
+    expect(record, "#1").toStrictEqual({ a: "" });
+    survey.runDeletingEmptyValues(() => scope.merge("a", ""));
+    expect(record, "#2").toStrictEqual({});
+  });
   test("\"__proto__\" is never stored", () => {
     const record: any = {};
     const scope = createScope(record);
     scope.set("__proto__", { evil: 1 });
     scope.write("__proto__", { evil: 1 });
+    scope.merge("__proto__", { evil: 1 });
     expect(record.evil, "#1").toBeUndefined();
     expect(Object.getPrototypeOf(record), "#2").toBe(Object.prototype);
   });

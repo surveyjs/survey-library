@@ -1,6 +1,7 @@
 import { describe, expect, test, afterEach, vi } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { ComponentCollection, QuestionCompositeModel } from "../../src/question_custom";
+import { QuestionDropdownModel } from "../../src/question_dropdown";
 import { ContainerName, IContainer, containerNames, fixedNames, recordNames, titles, createContainer, clearContainers, plain, keepEmptyOn } from "./container-kit";
 
 // What each container keeps of a stored value through an inner write, and what its owner reads as its value.
@@ -288,6 +289,46 @@ describe("a composite's converters that keep a key no question owns", () => {
     expect(values).toStrictEqual([{ first: "John" }, { first: "John", last: "Doe" }]);
   });
 });
+describe("one key written into a composite's value", () => {
+  afterEach(() => { ComponentCollection.Instance.clear(); });
+  const create = (): { survey: SurveyModel, cq: QuestionCompositeModel, q: (name: string) => any } => {
+    ComponentCollection.Instance.add({
+      name: "onekey",
+      elementsJSON: [{ type: "text", name: "t" }, { type: "checkbox", name: "c", choices: [1, 2, 3] }]
+    });
+    const survey = new SurveyModel({ elements: [{ type: "onekey", name: "cq" }] });
+    const cq = <QuestionCompositeModel>survey.getQuestionByName("cq");
+    return { survey, cq, q: name => cq.contentPanel.getQuestionByName(name) };
+  };
+  test("the value holds the inner question's own array: edited in place, it is stored by the next write", () => {
+    const { survey, cq, q } = create();
+    q("c").value = [1];
+    expect(cq.value.c, "#1").toBe(q("c").value);
+    q("c").value.push(2);
+    q("t").value = "after";
+    expect(survey.data, "#2").toStrictEqual({ cq: { t: "after", c: [1, 2] } });
+  });
+  test("\"__proto__\" is not stored and doesn't change the value's prototype", () => {
+    const { survey, cq, q } = create();
+    q("t").value = "a";
+    cq.setValue("__proto__", { evil: 1 }, false);
+    expect(cq.value.evil, "#1").toBeUndefined();
+    expect(Object.keys(cq.value), "#2").toStrictEqual(["t"]);
+    expect(survey.data, "#3").toStrictEqual({ cq: { t: "a" } });
+  });
+  test("\"__proto__\" doesn't change the prototype of an edited object", () => {
+    ComponentCollection.Instance.add({ name: "editurl", elementsJSON: [{ type: "text", name: "url" }] });
+    const edited = new QuestionDropdownModel("q1");
+    const survey = new SurveyModel({ elements: [{ type: "editurl", name: "choicesByUrl" }] });
+    survey.editingObj = edited;
+    const cq = <QuestionCompositeModel>survey.getQuestionByName("choicesByUrl");
+    cq.setValue("__proto__", { evil: 1 }, false);
+    expect(edited.choicesByUrl.getType?.(), "#1").toBe("choicesByUrl");
+    cq.contentPanel.getQuestionByName("url").value = "abc";
+    expect(edited.choicesByUrl.url, "#2").toBe("abc");
+  });
+});
+
 describe("a matrix row's one-field write and what the build leaves", () => {
   afterEach(() => { clearContainers(); });
   const matrices: Array<ContainerName> = ["matrixCell", "matrixDetail", "fixedCell", "fixedDetail"];

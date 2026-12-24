@@ -9,7 +9,7 @@ import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
 import { findInsideRenderedElement, getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
 import { DataSourceRecordList } from "./data-source/data-source-record-list";
-import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved } from "./data/data-compare";
+import { isDataChangeSilent, isDataValueEqual } from "./data/data-compare";
 import { DataScope } from "./data/data-scope";
 import { createHash, RecordDataStore } from "./data/data-store";
 import { isPlainObject } from "./survey-settings";
@@ -4870,9 +4870,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   }
   // The write of one field into a copy of the record. val is stored as given: the item has copied it (prepareRecordWrite).
   protected mergeItemWrite(record: any, item: QuestionRecordItem, name: string, val: any, isDeleting: boolean): void {
-    const scope = new DataScope(this.survey, new RecordDataStore(record));
-    if (isDeleting || isEmptyDataValueRemoved(val, this.survey)) scope.delete(name);
-    else scope.set(name, val);
+    new DataScope(this.survey, new RecordDataStore(record)).merge(name, isDeleting ? undefined : val);
   }
   // The objects being added write their default values.
   protected get isAddingNewItems(): boolean {

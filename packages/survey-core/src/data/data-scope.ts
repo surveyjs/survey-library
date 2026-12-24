@@ -1,6 +1,6 @@
 import { Helpers } from "../helpers";
 import { isProtoKey } from "../utils/utils";
-import { isDataValueEqual, isEmptyDataValueRemoved } from "./data-compare";
+import { isDataValueEqual } from "./data-compare";
 import type { IDataStore } from "./data-store";
 import type { ISurvey } from "../interfaces/survey-interfaces";
 
@@ -22,17 +22,28 @@ export class DataScope {
   public isValueChanged(key: string, value: any): boolean {
     const storedValue = !!key ? this.store.get(key) : undefined;
     return !isDataValueEqual(value, storedValue) || storedValue !== undefined &&
-      !!this.survey?.runtimeSettings.keepEmptyValues && isEmptyDataValueRemoved(value, this.survey);
+      !!this.survey?.runtimeSettings.keepEmptyValues && this.isEmptyValueRemoved(value);
+  }
+  // The value is stored as given; an empty one removes its key
+  public merge(key: string, value: any): void {
+    if (this.isEmptyValueRemoved(value)) return this.delete(key);
+    this.set(key, value);
   }
   // Returns the value as stored: the copy, or the empty value that removed the key
   public write(key: string, value: any): any {
-    if (isEmptyDataValueRemoved(value, this.survey)) {
+    if (this.isEmptyValueRemoved(value)) {
       this.delete(key);
       return value;
     }
     const res = Helpers.getUnbindValue(value);
     this.set(key, res);
     return res;
+  }
+  // An empty value ("", null, [], {}) removes its key, unless keepEmptyValues is on and no system clear runs
+  // (ISurvey.runDeletingEmptyValues). undefined always removes it.
+  private isEmptyValueRemoved(value: any): boolean {
+    if (!Helpers.isValueEmpty(value)) return false;
+    return value === undefined || !this.survey?.runtimeSettings.keepEmptyValues || this.survey.isDeletingEmptyValues;
   }
   // Values given from outside are stored as they are: no copy, and an empty one keeps its key
   public load(data: any): void {

@@ -983,8 +983,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   /**
    * A Boolean expression that is evaluated against each panel. If the expression evaluates to `false`, the panel becomes hidden.
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * Use the `{panel}` placeholder to reference the current panel in the expression.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#conditional-visibility).
@@ -1790,7 +1788,7 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
    *
    * The calculation result is clamped to the [`minPanelCount`](#minPanelCount) and [`maxPanelCount`](#maxPanelCount) limits: a value below the minimum is set to `minPanelCount`, and a value above the maximum is capped at `maxPanelCount`. If panels are not split into pages, the global [`settings.panel.maxPanelCount`](/form-library/documentation/api-reference/settings#panel) setting also limits the maximum.
    *
-   * While this property is set, users cannot add or remove panels manually. The expression is reevaluated when its referenced values or panel limits change.
+   * While this property is set, users cannot add or remove panels manually.
    *
    * [Expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions (linkStyle))
    * @since 3.0.4

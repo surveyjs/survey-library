@@ -282,8 +282,7 @@ function createItem(question: Question, address: string): IInterviewItem {
   return res;
 }
 
-// The keys only the current item is described with. The summary is read off the model's current single
-// input, so it is complete only while the model stands on the container.
+// The keys only the current item is described with.
 export function updateCurrentItem(input: IInterviewInput): void {
   if (input.isSummary) {
     input.item.summary = getSummaryDescription(input.question);

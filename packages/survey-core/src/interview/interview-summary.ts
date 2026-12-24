@@ -11,29 +11,32 @@ import { getEntryObjects, removeEntry } from "./interview-dynamic";
 // Everything here is the model's: the entry titles, the add caption and the "no entries" line are the
 // localized strings the UI shows, and the interview decides nothing about the order or the content of
 // the list. If the step seems to need something the mode does not offer, the fix goes into the mode,
-// for the UI too. The model builds the summary only for the current single input (singleInputSummary
-// is undefined otherwise), so only the current item is described with one.
+// for the UI too.
 
+// Built by the model for this read. Not singleInputSummary and getSingleInputAddText(): both answer only
+// while the model stands on the container, and a respondent may have left it on another input.
 export function getSummaryDescription(container: Question): IInterviewSummary {
-  const summary: any = container.singleInputSummary;
-  const addText = container.getSingleInputAddText();
+  const behavior = container.singleInputBehavior;
+  const summary = behavior["createSingleInputSummary"]();
+  const addText = behavior.getSingleInputAddTextCore();
   // Built key by key rather than declared in one literal: the keys come out in the order
   // the summary reads in - the entries first, then whether another one may be added.
   const res: Partial<IInterviewSummary> = {};
-  const items: Array<any> = !!summary && Array.isArray(summary.items) ? summary.items : [];
-  if (items.length > 0) {
-    res.entries = items.map((item, index) => ({
+  if (!summary.isEmpty()) {
+    res.entries = summary.items.map((item, index) => ({
       index: index,
       title: getText(item.locText),
-      canRemove: item.showRemove === true,
+      canRemove: item.showRemove,
     }));
-  } else if (!!summary) {
+  } else {
     // The question's own "there is nothing here yet" line, localized. Written instead of an empty
     // entries list: a consumer that has to say something has the sentence the UI would show.
     res.noEntriesText = getText(summary.noEntry);
   }
   res.canAdd = !!addText;
   if (!!addText) res.addText = addText;
+  // Its buttons listen to the container's captions.
+  summary.dispose();
   return <IInterviewSummary>res;
 }
 

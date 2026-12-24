@@ -786,6 +786,85 @@ describe("interview nested inputs (issue #11818)", () => {
     expect(iv.current().entry, "the model stands on another question").toBe("<b>1</b>");
   });
 
+  const summaryCases: Array<any> = [
+    ["paneldynamic", { type: "paneldynamic", templateTitle: "#{panelIndex} {panel.a}", templateElements: inputs }],
+    ["matrixdynamic", { type: "matrixdynamic", rowCount: 0, singleInputTitleTemplate: "#{rowIndex} {row.a}", columns: cells }],
+  ];
+  test.each(summaryCases)("summary: complete while the model stands on the last input of an entry: %s", async (type, json: any) => {
+    const survey = new SurveyModel({ elements: [{ ...json, name: "list" }] });
+    survey.data = { list: [{ a: "x", b: "y" }, { a: "z" }] };
+    const iv = await createInterview(survey);
+    const list: any = survey.getQuestionByName("list");
+    const last = list.singleInputQuestion;
+    expect(last.name, "the model stands on the only empty input").toBe("b");
+    last.value = "w";
+    expect(list.singleInputQuestion, "and stays there").toBe(last);
+    const item = iv.current();
+    expect(item.name).toBe("list");
+    expect(item.summary).toEqual({
+      entries: [{ index: 0, title: "#1 x", canRemove: true }, { index: 1, title: "#2 z", canRemove: true }],
+      canAdd: true,
+      addText: type === "paneldynamic" ? "Add new" : "Add Row",
+    });
+    expect(list.singleInputQuestion, "a read does not move it").toBe(last);
+    const removed = await iv.answer({ action: "remove", index: 0 });
+    expect(removed.errors).toEqual([]);
+    expect(survey.data).toEqual({ list: [{ a: "z", b: "w" }] });
+    expect(removed.current.summary.entries).toEqual([{ index: 0, title: "#1 z", canRemove: true }]);
+  });
+
+  test.each(summaryCases)("summary: an empty container revealed past the interview: %s", async (type, json: any) => {
+    const survey = new SurveyModel({ elements: [
+      { type: "boolean", name: "hasPet" },
+      { ...json, name: "list", visibleIf: "{hasPet} = true" },
+    ] });
+    const iv = await createInterview(survey);
+    survey.setValue("hasPet", true);
+    const list: any = survey.getQuestionByName("list");
+    const summary = iv.current().summary;
+    expect(summary).toEqual({
+      noEntriesText: (type === "paneldynamic" ? list.locNoEntriesText : list.locNoRowsText).textOrHtml,
+      canAdd: true,
+      addText: type === "paneldynamic" ? "Add new" : "Add Row",
+    });
+    expect(survey.currentSingleQuestion.name, "a read does not move the model").toBe("hasPet");
+    survey.currentSingleQuestion = list;
+    expect(iv.current().summary, "the same as with the model on the step").toEqual(summary);
+  });
+
+  test("summary: what the model does not allow is not offered, wherever it stands", async () => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q" },
+      { type: "paneldynamic", name: "list", maxPanelCount: 1, allowRemovePanel: false, templateElements: inputs }] });
+    survey.data = { q: "answered", list: [{ a: "x", b: "y" }] };
+    const iv = await createInterview(survey);
+    survey.currentSingleQuestion = survey.getQuestionByName("q");
+    expect(iv.current().summary).toEqual({ entries: [{ index: 0, title: "Panel 1", canRemove: false }], canAdd: false });
+  });
+
+  test("summary: a container nested in an entry, while the model stands in it", async () => {
+    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "orders", templateElements: [
+      { type: "matrixdynamic", name: "items", rowCount: 0, columns: cells }] }] });
+    survey.data = { orders: [{ items: [{ a: "x" }] }] };
+    const iv = await createInterview(survey);
+    expect(iv.current().name).toBe("orders[0].items[0].b");
+    const items = (<any>survey.getQuestionByName("orders")).panels[0].getQuestionByName("items");
+    items.visibleRows[0].cells[1].question.value = "y";
+    expect(iv.current().name).toBe("orders[0].items");
+    expect(iv.current().summary).toEqual({
+      entries: [{ index: 0, title: "Row 1", canRemove: true }], canAdd: true, addText: "Add Row" });
+  });
+
+  test("summary: a read leaves nothing subscribed to the container's captions", async () => {
+    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "list", templateElements: inputs }] });
+    survey.data = { list: [{ a: "x", b: "y" }] };
+    const iv = await createInterview(survey);
+    const list: any = survey.getQuestionByName("list");
+    const count = () => [list.locEditPanelText.onStringChanged.length, list.locRemovePanelText.onStringChanged.length];
+    const before = count();
+    for (let i = 0; i < 3; i++) iv.current();
+    expect(count()).toEqual(before);
+  });
+
   test("The description of a nested input: address, entry, and the summary shape", async () => {
     const iv = await createInterview(medicationsJson({ panelCount: 1 }));
     await iv.answer("Aspirin");

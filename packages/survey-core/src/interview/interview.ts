@@ -358,7 +358,6 @@ class Interview implements IInterview {
   private getCurrentItem(inputs: Array<IInterviewInput>): IInterviewItem | null {
     const input = this.getCurrentInput(inputs);
     if (!input) return null;
-    // The breadcrumb and the summary are read off the model's current single input, so only here.
     updateCurrentItem(input);
     const errors = getInputErrors(input);
     // The first error text goes on the record, where a consumer reads it next to the value it has to

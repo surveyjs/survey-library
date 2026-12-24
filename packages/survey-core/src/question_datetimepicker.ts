@@ -272,22 +272,6 @@ export class QuestionDateTimePickerModel extends Question {
       this.createMaskAdapters();
     }
   }
-  // The masks read min and max on every input, and the adapters refresh themselves on a mask
-  // property change, so the limits do not recreate the adapters and do not break an entry in progress.
-  private updateMaskLimits(): void {
-    const min = this.toMaskLimit(this.renderedMin);
-    const max = this.toMaskLimit(this.renderedMax);
-    [<any>this.maskSettings, <any>this.endMaskValue].forEach(mask => {
-      if (!mask) return;
-      if (mask.min !== min) mask.min = min;
-      if (mask.max !== max) mask.max = max;
-    });
-  }
-  private toMaskLimit(val: string): string {
-    if (this.isTime) return parseTimeMinutes(val) !== undefined ? val : undefined;
-    const date = toISODate(val);
-    return !!date ? Helpers.convertDateToString(date) : undefined;
-  }
 
   public get calendar(): CalendarModel {
     return this.calendarValue;
@@ -851,11 +835,6 @@ export class QuestionDateTimePickerModel extends Question {
     this.value = value;
     this.doNotUpdateInputValue = false;
   }
-  // The committed value of a complete entry: an ISO date, or HH:MM[:ss] in time mode.
-  private isListedTime(value: string): boolean {
-    if (!value || !this.isTime) return true;
-    return this.timeItems.some(item => item.value === value);
-  }
   private slotsForField(field: PickerField): Array<{ value: string, text: string }> {
     const items = this.timeItems;
     if (field !== "end") return items;
@@ -863,18 +842,10 @@ export class QuestionDateTimePickerModel extends Question {
     if (!start) return items;
     return items.filter(item => item.value > start);
   }
-  private timeDraftHasMatch(text: string, field: PickerField): boolean {
-    if (!this.hasInputText(text)) return true;
-    const slots = this.slotsForField(field);
-    const listed = this.getInputISODate(text);
-    if (!!listed && slots.some(item => item.value === listed)) return true;
-    return filterTimeItems(slots, text).length > 0;
-  }
-  // Typed text only narrows the list. A character that leaves no slot is ignored.
-  private keepTimeDraft(field: PickerField, val: string): boolean {
+  // Typed text stays in the field even when it is not a slot. The list still filters by that text.
+  private writeTimeDraft(field: PickerField, val: string): boolean {
     if (!this.isTime) return false;
     if (field === "start" || field === "end")this.activeTimeField = field;
-    if (!this.timeDraftHasMatch(val, field)) return true;
     this.setDraft(field, val);
     this.updateTimeList();
     return true;
@@ -903,12 +874,11 @@ export class QuestionDateTimePickerModel extends Question {
     const field = this.fieldOf(target);
     if (field === "start" || field === "end")this.activeTimeField = field;
     const draft = this.fieldDraftText(field);
-    const slots = this.slotsForField(field);
     const listed = this.getInputISODate(draft);
-    if (!!listed && slots.some(item => item.value === listed)) {
+    if (!!listed) {
       this.commitTime(listed, field === "single" ? undefined : field);
     } else if (this.hasInputText(draft)) {
-      const matches = filterTimeItems(slots, draft);
+      const matches = filterTimeItems(this.slotsForField(field), draft);
       if (matches.length === 1)this.commitTime(matches[0].value, field === "single" ? undefined : field);
       else this.restoreCommittedTime(field);
     } else {
@@ -951,7 +921,7 @@ export class QuestionDateTimePickerModel extends Question {
     const value = this.maskSettings.getUnmaskedValue(text);
     if (!value) return undefined;
     if (this.isDateTime) return isDateTimeValue(value) ? value : undefined;
-    if (this.isTime) return parseTimeMinutes(value) !== undefined && this.isListedTime(value) ? value : undefined;
+    if (this.isTime) return parseTimeMinutes(value) !== undefined ? value : undefined;
     return !!parseISODate(value) ? value : undefined;
   }
   private isInputIncomplete(text: string): boolean {
@@ -966,9 +936,9 @@ export class QuestionDateTimePickerModel extends Question {
     return this._inputValue || this.emptyInputText;
   }
   public set inputValue(val: string) {
-    if (this.keepTimeDraft("single", val)) return;
+    if (this.writeTimeDraft("single", val)) return;
     let value: string = this.maskSettings.getUnmaskedValue(val);
-    const isIncomplete = this.isDateTime ? !isDateTimeValue(value) : (!value || !this.isListedTime(value));
+    const isIncomplete = this.isDateTime ? !isDateTimeValue(value) : !value;
     this._inputValue = isIncomplete ? val : this.maskSettings.getMaskedValue(value);
     if (isIncomplete) value = undefined;
     this.setValueFromInput(value, isIncomplete);
@@ -978,7 +948,7 @@ export class QuestionDateTimePickerModel extends Question {
     return this._startInputValue || this.emptyInputText;
   }
   public set startInputValue(val: string) {
-    if (this.keepTimeDraft("start", val)) return;
+    if (this.writeTimeDraft("start", val)) return;
     this._startInputValue = this.normalizeInputText(val);
     this.onRangeInputChanged(this.getInputISODate(val));
   }
@@ -986,7 +956,7 @@ export class QuestionDateTimePickerModel extends Question {
     return this._endInputValue || this.emptyInputText;
   }
   public set endInputValue(val: string) {
-    if (this.keepTimeDraft("end", val)) return;
+    if (this.writeTimeDraft("end", val)) return;
     this._endInputValue = this.normalizeInputText(val);
     this.onRangeInputChanged(this.getInputISODate(val));
   }
@@ -1233,7 +1203,6 @@ export class QuestionDateTimePickerModel extends Question {
     this.setRenderedLimit("min", properties);
     this.setRenderedLimit("max", properties);
     this.syncDateTimeRangeCalendarLimits();
-    this.updateMaskLimits();
   }
   // A date-time range keeps the question limits and tightens them with the other field.
   // The end calendar starts at the start day, and the start calendar ends at the end day.
@@ -1293,15 +1262,15 @@ export class QuestionDateTimePickerModel extends Question {
   private isOutsideLimit(limit: string, above: boolean): boolean {
     if (this.isTime) {
       const bound = parseTimeMinutes(limit);
-      return bound !== undefined && this.getCheckedTimes().some(time => above ? time > bound : time < bound);
+      return bound !== undefined && this.getCheckedClockMinutes().some(time => above ? time > bound : time < bound);
     }
     const bound = toISODate(limit);
     if (!bound) return false;
     const time = bound.getTime();
     return this.getCheckedDates().some(date => above ? date.getTime() > time : date.getTime() < time);
   }
-  private getCheckedTimes(): Array<number> {
-    return this.getCheckedValues().map(val => parseTimeMinutes(val)).filter(time => time !== undefined);
+  private getCheckedClockMinutes(): Array<number> {
+    return this.getCheckedClockTimes().map(time => parseTimeMinutes(time)).filter(time => time !== undefined);
   }
   private getMinMaxErrorText(errorText: string, value: string): string {
     if (Helpers.isValueEmpty(value)) return errorText;
@@ -1337,6 +1306,29 @@ export class QuestionDateTimePickerModel extends Question {
     if (this.isValueGreaterMax) {
       errors.push(this.createUpdatableError(() => this.getMinMaxErrorText(this.maxErrorText, this.renderedMax), "maxErrorText"));
     }
+    if (this.isValueOffStep) {
+      errors.push(this.createUpdatableError(() => this.getLocalizationString("stepError").replace("{0}", String(this.step))));
+    }
+  }
+  private get isValueOffStep(): boolean {
+    return this.getCheckedClockTimes().some(time => this.isTimeOffStep(time));
+  }
+  private getCheckedClockTimes(): Array<string> {
+    if (this.isTime) return this.getCheckedValues().filter(val => parseTimeMinutes(val) !== undefined);
+    if (!this.isDateTime) return [];
+    return this.getCheckedValues().map(val => timePart(val)).filter(time => !!time);
+  }
+  private isTimeOffStep(time: string): boolean {
+    const minutes = parseTimeMinutes(time);
+    if (minutes === undefined) return false;
+    const items = this.timeItems;
+    if (items.length === 0) return false;
+    // The first slot is min, or 00:00 when min is unset. The last slot can sit before max.
+    const first = parseTimeMinutes(items[0].value);
+    if (first !== undefined && minutes < first) return false;
+    const max = parseTimeMinutes(this.clockBound(this.renderedMax));
+    if (max !== undefined && minutes > max) return false;
+    return !items.some(item => parseTimeMinutes(item.value) === minutes);
   }
   protected verifyValueCore(val: any, context: IVerifyDataContext): boolean {
     if (!super.verifyValueCore(val, context)) return false;

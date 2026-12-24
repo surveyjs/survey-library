@@ -88,14 +88,13 @@ describe("QuestionDateTimePickerModel", () => {
     expect(input.value).toBe("18:15");
 
     q.inputValue = "18:3";
-    input.value = "18:32";
+    input.value = "18:3";
     q.onKeyUp({ target: input });
     expect(q.value).toBe("18:15");
     expect(q.inputValue).toBe("18:3");
     expect(input.value).toBe("18:3");
     expect(list.filterString).toBe("18:3");
     expect(list.visibleItems.map(item => item.id)).toEqual(["18:30"]);
-    input.value = "18:3";
     q.onBlur({ target: input });
     expect(q.value).toBe("18:30");
     expect(q.inputValue).toBe("18:30");
@@ -115,41 +114,61 @@ describe("QuestionDateTimePickerModel", () => {
     expect(scroll).toHaveBeenCalledTimes(2);
   });
 
-  test("A time list does not accept a typed value that is not a slot", () => {
+  test("A typed time that is not a slot stays in the field and reports the step", () => {
     const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     q.inputValue = "09:10";
-    expect(q.isEmpty()).toBe(true);
+    expect(q.inputValue).toBe("09:10");
     const input = document.createElement("input");
     input.value = "09:10";
     q["inputElements"] = [input];
     q.onBlur({ target: input });
-    expect(q.isEmpty()).toBe(true);
-    expect(q.inputValue).toBe("HH:MM");
-    expect(input.value).toBe("HH:MM");
+    expect(q.value).toBe("09:10");
+    expect(q.inputValue).toBe("09:10");
+    expect(input.value).toBe("09:10");
+    expect(q.validate()).toBe(false);
+    expect(q.errors.map(error => error.text)).toEqual(["Please enter a value that matches the step size of 30."]);
 
     q.inputValue = "09:30";
-    expect(q.isEmpty()).toBe(true);
-    expect(q.inputValue).toBe("09:30");
     input.value = "09:30";
     q.onBlur({ target: input });
     expect(q.value).toBe("09:30");
-
+    expect(q.validate()).toBe(true);
   });
 
-  test("A time range does not keep an end time that is not a slot", () => {
+  test("A typed time outside min and max stays in the field and reports the limit", () => {
+    const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
+    q.inputValue = "08:00";
+    const input = document.createElement("input");
+    input.value = "08:00";
+    q["inputElements"] = [input];
+    q.onBlur({ target: input });
+    expect(q.value).toBe("08:00");
+    expect(q.inputValue).toBe("08:00");
+    expect(q.validate()).toBe(false);
+    expect(q.errors.map(error => error.text)).toEqual(["The value should not be less than 09:00"]);
+
+    q.inputValue = "10:30";
+    input.value = "10:30";
+    q.onBlur({ target: input });
+    expect(q.value).toBe("10:30");
+    expect(q.validate()).toBe(false);
+    expect(q.errors.map(error => error.text)).toEqual(["The value should not be greater than 10:00"]);
+  });
+
+  test("A time range keeps a typed end time that is not a slot and reports the step", () => {
     const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "11:00", step: 60 });
     const end = document.createElement("input");
     q["inputElements"] = [document.createElement("input"), end];
     q.selectTime("09:00", "start");
     q.endInputValue = "09:30";
-    expect(q.endInputValue).toBe("HH:MM");
+    expect(q.endInputValue).toBe("09:30");
     end.value = "09:30";
-    expect(q.value).toBeUndefined();
-    expect(q.startInputValue).toBe("09:00");
     q.onBlur({ target: end });
-    expect(q.endInputValue).toBe("HH:MM");
+    expect(q.endInputValue).toBe("09:30");
     expect(q.startInputValue).toBe("09:00");
-    expect(q.value).toBeUndefined();
+    expect(q.value).toEqual(["09:00", "09:30"]);
+    expect(q.validate()).toBe(false);
+    expect(q.errors.map(error => error.text)).toEqual(["Please enter a value that matches the step size of 60."]);
   });
 
   test("A time field opens a list by default", () => {
@@ -800,32 +819,37 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.toJSON()).toEqual({ name: "q1", min: "2026-01-01" });
   });
 
-  test("min and max are passed to the mask", () => {
+  test("min and max stay on the calendar", () => {
     const q = createQuestion({ min: "2026-01-01", max: "2026-12-31" });
-    const mask = <InputMaskDateTime>q.maskSettings;
-    expect(mask.min).toBe("2026-01-01");
-    expect(mask.max).toBe("2026-12-31");
+    expect(q.calendar.min.getTime()).toBe(d(2026, 1, 1).getTime());
+    expect(q.calendar.max.getTime()).toBe(d(2026, 12, 31).getTime());
     q.min = "2026-02-01";
-    expect(mask.min).toBe("2026-02-01");
+    expect(q.calendar.min.getTime()).toBe(d(2026, 2, 1).getTime());
     q.max = undefined;
-    expect(mask.max).toBeUndefined();
+    expect(q.calendar.max).toBeUndefined();
   });
 
-  test("min and max expressions are passed to the mask", () => {
+  test("min and max expressions stay on the calendar", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 9, 15, 30));
     const q = createQuestion({ minValueExpression: "today(-1)", maxValueExpression: "today(30)" });
-    const mask = <InputMaskDateTime>q.maskSettings;
-    expect(mask.min).toBe("2026-11-08");
-    expect(mask.max).toBe("2026-12-09");
+    expect(q.calendar.min.getTime()).toBe(d(2026, 11, 8).getTime());
+    expect(q.calendar.max.getTime()).toBe(d(2026, 12, 9).getTime());
   });
 
-  test("The mask rejects a manually typed date out of min and max", () => {
+  test("A typed date outside min and max stays in the field and reports the limit", () => {
     const q = createQuestion({ min: "2026-01-01", max: "2026-12-31" });
-    const result = q.maskSettings.processInput({ insertedChars: "1", selectionStart: 6, selectionEnd: 6, prevValue: "04/05/yyyy", inputDirection: "forward" });
-    expect(result.value).toBe("04/05/yyyy");
-    const accepted = q.maskSettings.processInput({ insertedChars: "2", selectionStart: 6, selectionEnd: 6, prevValue: "04/05/yyyy", inputDirection: "forward" });
-    expect(accepted.value).toBe("04/05/2yyy");
+    const typed = q.maskSettings.processInput({ insertedChars: "1", selectionStart: 6, selectionEnd: 6, prevValue: "04/05/yyyy", inputDirection: "forward" });
+    expect(typed.value).toBe("04/05/1yyy");
+    q.inputValue = "12/15/2025";
+    expect(q.value).toBe("2025-12-15");
+    expect(q.inputValue).toBe("12/15/2025");
+    expect(q.validate()).toBe(false);
+    expect(q.errors.map(error => error.text)).toEqual(["The value should not be less than 01/01/2026"]);
+    q.inputValue = "01/05/2027";
+    expect(q.value).toBe("2027-01-05");
+    expect(q.validate()).toBe(false);
+    expect(q.errors.map(error => error.text)).toEqual(["The value should not be greater than 12/31/2026"]);
   });
 
   test("Changing min and max keeps the input adapters, changing the pattern recreates them", () => {
@@ -1492,21 +1516,6 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q2.endPlaceholder).toBe("To");
     expect(q2.rangeErrorText).toBe("Wrong range");
     expect(q2.toJSON()).toEqual(json);
-  });
-
-  test("Both field masks get min and max, before and after the end mask is created", () => {
-    const q = createQuestion({ range: true, min: "2026-01-01" });
-    const root = document.createElement("div");
-    root.appendChild(document.createElement("input"));
-    root.appendChild(document.createElement("input"));
-    q.afterRenderQuestionElement(root);
-    const endMask = <InputMaskDateTime>(<any>q).endMask;
-    expect(endMask).not.toBe(q.maskSettings);
-    expect(endMask.min).toBe("2026-01-01");
-    q.max = "2026-12-31";
-    expect(endMask.max).toBe("2026-12-31");
-    expect((<InputMaskDateTime>q.maskSettings).max).toBe("2026-12-31");
-    q.beforeDestroyQuestionElement(root);
   });
 
   test("The pattern changes the format of both fields", () => {
@@ -2250,6 +2259,18 @@ describe("QuestionDateTimePickerModel date and time", () => {
     actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
     expect(q.value).toBe("2026-11-21T10:30");
     expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("A typed date and time that is not a slot stays in the field and reports the step", () => {
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 30 });
+    q.inputValue = "11/21/2026 10:10";
+    expect(q.value).toBe("2026-11-21T10:10");
+    expect(q.inputValue).toBe("11/21/2026 10:10");
+    expect(q.validate()).toBe(false);
+    expect(q.errors.map(error => error.text)).toEqual(["Please enter a value that matches the step size of 30."]);
+    q.inputValue = "11/21/2026 10:30";
+    expect(q.value).toBe("2026-11-21T10:30");
+    expect(q.validate()).toBe(true);
   });
 
   test("Selecting a day fills midnight when no time is chosen", () => {

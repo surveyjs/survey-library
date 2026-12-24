@@ -458,7 +458,45 @@ export var latvianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "atvērt",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "lai aizvērtu"
+  keyboardHintCloseText: "lai aizvērtu",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "Treknrakstam",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "kursīvs",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "pasvītrošanai",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatējums",
+  // [Auto-translated] "Bold"
+  richTextBold: "Treknrakstā",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Slīpraksts",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Pasvītrojums",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Saite",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Punktu saraksts",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numurētais saraksts",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Skaidrs formatējums",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Saites nosaukums",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Noņemt saiti",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopēt saiti",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Rediģēt saiti",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// vai mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Ievadiet saiti, kas sākas ar http://, https:// vai mailto:"
 };
 
 setupLocale({ localeCode: "lv", strings: latvianSurveyStrings, nativeName: "latviešu", englishName: "Latvian" });

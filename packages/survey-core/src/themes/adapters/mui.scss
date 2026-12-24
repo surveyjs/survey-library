@@ -609,6 +609,10 @@
         opacity: 0;
       }
     }
+    // The title sits in the field as the placeholder. The mask hint would draw over it.
+    .sd-formbox__mask-hint {
+      visibility: hidden;
+    }
   }
   &.sd-question--error {
     .sd-question__header {
@@ -1092,7 +1096,7 @@
     &:last-child {
       flex: 1 1 0;
       width: auto;
-      min-width: var(--sjs2-size-x1200);
+      min-width: var(--sd-progress-buttons-step-min-width);
       align-items: center;
 
       .sd-progress-buttons__page-title,

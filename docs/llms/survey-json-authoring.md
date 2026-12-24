@@ -1,6 +1,6 @@
 # SurveyJS survey JSON: an authoring guide
 
-Generated from survey-core 3.3.2 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
+Generated from survey-core 3.4.1 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
 
 ## Output rules
 
@@ -15,7 +15,7 @@ When you are asked for a survey, reply with **one JSON object and nothing else**
 - Give every question a `name` that is unique in the document; it is the key in the result data.
 - An expression may only reference the `name` of a question that exists in the document.
 
-Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.3.2/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
+Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.4.1/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
 
 ## The shape of a survey
 
@@ -95,12 +95,12 @@ The `SurveyModel` object contains properties and methods that allow you to contr
 | `timerLocation` | `top, bottom` | `"top"` | Specifies the timer's position relative to the survey. |
 | `tocLocation` | `left, right` | `"left"` | Gets or sets the position of the table of contents. |
 | `widthMode` | `auto, static, responsive` | `"auto"` | Specifies how to calculate the survey width. |
-| `allowResizeComment` | `boolean` | `true` | Specifies whether to display a resize handle for Long Text questions and other text areas intended for multi-line text content. |
+| `allowResizeComment` | `boolean` | `true` | Specifies whether to display a resize handle for Long Text and Rich Text questions and other text areas intended for multi-line text content. |
 | `autoAdvanceAllowComplete` | `boolean` | `true` | Specifies whether to complete the survey automatically after a user answers all questions on the last page. |
 | `autoAdvanceEnabled` | `boolean` |  | Specifies whether the survey advances to the next page automatically after a respondent answers all questions on the current page and the answers pass validation. |
 | `autoFocusFirstError` | `boolean` | `true` | Specifies whether to focus the first question with a validation error on the current page. |
 | `autoFocusFirstQuestion` | `boolean` |  | Specifies whether to focus the first question on the page on survey startup or when users switch between pages. |
-| `autoGrowComment` | `boolean` | `false` | Specifies whether to increase the height of Long Text questions and other text areas to accommodate multi-line text content. |
+| `autoGrowComment` | `boolean` | `false` | Specifies whether to increase the height of Long Text and Rich Text questions and other text areas to accommodate multi-line text content. |
 | `choiceShortcutsEnabled` | `boolean` | `false` | Specifies whether to enable letter shortcuts for selecting choices in Radio Button Group, Checkboxes, and Image Picker questions. |
 | `commentAreaRows` | `number` |  | Specifies the visible height of comment areas, measured in lines. |
 | `completedBeforeHtml` *(loc)* | `string` |  | HTML content displayed to a user who has completed the survey before. |
@@ -117,7 +117,7 @@ The `SurveyModel` object contains properties and methods that allow you to contr
 | `logoHeight` | `string` | `"40px"` | A logo height in CSS-accepted values. |
 | `logoWidth` | `string` | `"auto"` | A logo width in CSS-accepted values. |
 | `maxCommentLength` | `number` | `0` | Specifies the maximum text length for question comments. |
-| `maxTextLength` | `number` | `0` | Specifies the maximum text length in textual questions (Single-Line Input, Long Text, Multiple Textboxes), measured in characters. |
+| `maxTextLength` | `number` | `0` | Specifies the maximum text length in textual questions (Single-Line Input, Long Text, Rich Text, Multiple Textboxes), measured in characters. |
 | `navigateToUrl` | `string` |  | A URL to which respondents should be navigated after survey completion. |
 | `pageNextText` *(loc)* | `string` |  | Gets or sets a caption for the Next button. |
 | `pagePrevText` *(loc)* | `string` |  | Gets or sets a caption for the Previous button. |
@@ -178,7 +178,7 @@ A base class for the `QuestionMatrixDropdownModel` and `QuestionMatrixDynamicMod
 | `columnsVisibleIf` | `expression` |  | A Boolean expression that is evaluated against each matrix column. |
 | `rowsVisibleIf` | `expression` |  | A Boolean expression that is evaluated against each matrix row. |
 | `cellErrorLocation` | `default, top, bottom` | `"default"` | Specifies the error message position relative to matrix cells. |
-| `cellType` | `dropdown, checkbox, radiogroup, tagbox, text, comment, boolean, expression, rating, slider` | `"dropdown"` | Specifies the type of matrix cells. |
+| `cellType` | `dropdown, checkbox, radiogroup, tagbox, text, comment, boolean, expression, rating, slider, richtext` | `"dropdown"` | Specifies the type of matrix cells. |
 | `columnColCount` | `0, 1, 2, 3, 4` | `0` | Specifies the number of columns in Radiogroup and Checkbox cells. |
 | `detailErrorLocation` | `default, top, bottom` | `"default"` | Specifies the error message position for questions within detail sections. |
 | `detailPanelMode` | `none, underRow, underRowSingle` | `"none"` | Specifies the location of detail sections. |
@@ -197,7 +197,7 @@ A base class for the `QuestionMatrixDropdownModel` and `QuestionMatrixDynamicMod
 
 ### `nonvalue`
 
-A base class for question types that cannot have a value (Html, Image). Inherits the properties of `question`.
+A base class for question types that cannot have a value (Html, Image, Filter). Inherits the properties of `question`.
 
 [API](https://surveyjs.io/form-library/documentation/api-reference/questionnonvalue.md)
 
@@ -300,13 +300,13 @@ A base class for multiple-choice question types (Checkboxes, Dropdown, Radio But
 
 ### `textbase`
 
-A base class for the Single-Line Input and Long Text question types. Inherits the properties of `question`.
+A base class for the Single-Line Input, Long Text, and Rich Text question types. Inherits the properties of `question`.
 
 [API](https://surveyjs.io/form-library/documentation/api-reference/questiontextbase.md)
 
 ## Question types
 
-These are the only `type` values that exist: `boolean`, `checkbox`, `comment`, `dropdown`, `expression`, `file`, `filter`, `html`, `image`, `imagepicker`, `matrix`, `matrixdropdown`, `matrixdynamic`, `multipletext`, `panel`, `paneldynamic`, `radiogroup`, `ranking`, `rating`, `signaturepad`, `slider`, `tagbox`, `text`. Each section lists only the properties that type adds on top of the shared ones above.
+These are the only `type` values that exist: `boolean`, `checkbox`, `comment`, `dropdown`, `expression`, `file`, `filter`, `html`, `image`, `imagepicker`, `matrix`, `matrixdropdown`, `matrixdynamic`, `multipletext`, `panel`, `paneldynamic`, `radiogroup`, `ranking`, `rating`, `richtext`, `signaturepad`, `slider`, `tagbox`, `text`. Each section lists only the properties that type adds on top of the shared ones above.
 
 ### `boolean`
 
@@ -889,6 +889,24 @@ A class that describes the Rating Scale question type. Inherits the properties o
 ```json
 {
   "type": "rating",
+  "name": "question1",
+  "title": "Question title"
+}
+```
+
+### `richtext`
+
+The Rich Text question lets respondents format their answers with bold, italics, links, and lists. Inherits the properties of `comment`.
+
+[API](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel.md)
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `toolbarVisibility` | `always, onFocus, onTextSelection, never` | `"always"` | Specifies when the formatting toolbar appears while respondents edit a Rich Text answer. |
+
+```json
+{
+  "type": "richtext",
   "name": "question1",
   "title": "Question title"
 }
@@ -1599,7 +1617,7 @@ An auxiliary class that describes a column in a Multi-Select Matrix or Dynamic M
 | `setValueIf` | `expression` |  | A Boolean expression. |
 | `totalExpression` | `expression` |  | An expression used to calculate total values. |
 | `visibleIf` | `expression` |  | A Boolean expression. |
-| `cellType` | `default, dropdown, checkbox, radiogroup, tagbox, text, comment, boolean, expression, rating, slider` | `"default"` | Specifies the type of column cells. |
+| `cellType` | `default, dropdown, checkbox, radiogroup, tagbox, text, comment, boolean, expression, rating, slider, richtext` | `"default"` | Specifies the type of column cells. |
 | `colCount` | `-1, 0, 1, 2, 3, 4` | `-1` | Gets or sets the number of columns used to arrange choice options. |
 | `totalAlignment` | `auto, left, center, right` | `"auto"` | An alignment for calculated total values. |
 | `totalCurrency` | `AED, AFN, ALL, AMD, ANG, AOA, ARS, AUD, AWG, AZN, BAM, BBD, BDT, BGN, BHD, BIF, BMD, BND, BOB, BOV, BRL, BSD, BTN, BWP, BYN, BZD, CAD, CDF, CHE, CHF, CHW, CLF, CLP, CNY, COP, COU, CRC, CUC, CUP, CVE, CZK, DJF, DKK, DOP, DZD, EGP, ERN, ETB, EUR, FJD, FKP, GBP, GEL, GHS, GIP, GMD, GNF, GTQ, GYD, HKD, HNL, HRK, HTG, HUF, IDR, ILS, INR, IQD, IRR, ISK, JMD, JOD, JPY, KES, KGS, KHR, KMF, KPW, KRW, KWD, KYD, KZT, LAK, LBP, LKR, LRD, LSL, LYD, MAD, MDL, MGA, MKD, MMK, MNT, MOP, MRO, MUR, MVR, MWK, MXN, MXV, MYR, MZN, NAD, NGN, NIO, NOK, NPR, NZD, OMR, PAB, PEN, PGK, PHP, PKR, PLN, PYG, QAR, RON, RSD, RUB, RWF, SAR, SBD, SCR, SDG, SEK, SGD, SHP, SLL, SOS, SRD, SSP, STD, SVC, SYP, SZL, THB, TJS, TMT, TND, TOP, TRY, TTD, TWD, TZS, UAH, UGX, USD, USN, UYI, UYU, UZS, VEF, VND, VUV, WST, XAF, XAG, XAU, XBA, XBB, XBC, XBD, XCD, XDR, XOF, XPD, XPF, XPT, XSU, XTS, XUA, XXX, YER, ZAR, ZMW, ZWL` | `"USD"` | Specifies a currency used to display calculated total values. |

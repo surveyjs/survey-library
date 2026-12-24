@@ -458,7 +458,45 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "mở",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "đóng cửa"
+  keyboardHintCloseText: "đóng cửa",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "in đậm",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "cho chữ nghiêng",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "gạch chân",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Định dạng",
+  // [Auto-translated] "Bold"
+  richTextBold: "In đậm",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Nghiêng",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Gạch chân",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Gạch ngang",
+  // [Auto-translated] "Link"
+  richTextLink: "Liên kết",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Danh sách gạch đầu dòng",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Danh sách đánh số",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Xóa định dạng",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Liên kết tiêu đề",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Xóa liên kết",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Sao chép liên kết",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Chỉnh sửa liên kết",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// hoặc mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Nhập liên kết bắt đầu bằng http://, https:// hoặc mailto:"
 };
 
 setupLocale({ localeCode: "vi", strings: vietnameseSurveyStrings, nativeName: "việt nam", englishName: "Vietnamese" });

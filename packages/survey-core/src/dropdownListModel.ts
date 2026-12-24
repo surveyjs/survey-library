@@ -32,6 +32,7 @@ export class DropdownListModel extends Base {
   private _markdownMode = false;
   private skipListFilterUpdateScope = new ValueScope<boolean>(false);
   private loadedPageScope = new Scope();
+  private showForFilterScope = new Scope();
   private _popupModel: PopupModel;
   private renderStateValue: DropdownRenderState;
   private ownEditorButtons: DropdownEditorButtons;
@@ -55,6 +56,7 @@ export class DropdownListModel extends Base {
   }
   private itemsSettings: { skip: number, take: number, totalCount: number, items: any[] } = { skip: 0, take: 0, totalCount: 0, items: [] };
   private choicesListVersion = 0;
+  private choicesListPendingRequests = 0;
   protected listModel: ListModel<ItemValue>;
   protected listModelFilterStringChanged = (newValue: string) => {
     if (this.filterString !== newValue) {
@@ -84,6 +86,9 @@ export class DropdownListModel extends Base {
   }
 
   private resetItemsSettings() {
+    // A reset starts a new list: pages requested for the previous one are ignored.
+    this.choicesListVersion++;
+    this.choicesListPendingRequests = 0;
     this.itemsSettings.skip = 0;
     this.itemsSettings.take = Math.max(this.minPageSize, this.question.choicesLazyLoadPageSize);
     this.itemsSettings.totalCount = 0;
@@ -102,6 +107,7 @@ export class DropdownListModel extends Base {
     this.listModel.isAllDataLoaded = false;
     this.setIsChoicesLoading(true);
     const choicesListVersion = this.choicesListVersion;
+    this.choicesListPendingRequests++;
     this.question.survey.loadQuestionChoices({
       question: this.question,
       filter: this.filterString,
@@ -109,10 +115,14 @@ export class DropdownListModel extends Base {
       take: this.itemsSettings.take,
       setItems: (items: Array<any>, totalCount: number) => {
         if (choicesListVersion !== this.choicesListVersion) {
-          // No newer request may follow, and the question isn't ready until loading ends.
-          this.setIsChoicesLoading(false);
+          // A pending request of the current list ends the loading when it is answered. Without one,
+          // no answer may follow, and the question isn't ready until loading ends.
+          if (!this.choicesListPendingRequests) {
+            this.setIsChoicesLoading(false);
+          }
           return;
         }
+        this.choicesListPendingRequests = Math.max(0, this.choicesListPendingRequests - 1);
         // A loaded page is measured once, here. A reset measurement from updateItems on every page can run
         // before the renderer applies the reset height, and then the popup grows to its CSS cap.
         this.loadedPageScope.run(() => this.setItems(items || [], totalCount || 0));
@@ -121,7 +131,7 @@ export class DropdownListModel extends Base {
           callbackAfterItemsLoaded();
         }
         this.loadedPageScope.run(() => this.processCustomValue(_filterString));
-        this.setIsChoicesLoading(false);
+        this.setIsChoicesLoading(this.choicesListPendingRequests > 0);
       }
     });
     this.itemsSettings.skip += this.itemsSettings.take;
@@ -240,8 +250,10 @@ export class DropdownListModel extends Base {
     if (isVisible && this.choicesLazyLoadEnabled) {
       this.listModel.actions = [];
       this.listModel.isAllDataLoaded = false;
-      this.resetItemsSettings();
-      this.updateQuestionChoices();
+      if (!this.showForFilterScope.isActive) {
+        this.resetItemsSettings();
+        this.updateQuestionChoices();
+      }
     }
 
     if (isVisible) {
@@ -291,7 +303,6 @@ export class DropdownListModel extends Base {
 
   protected onHidePopup(): void {
     if (this.choicesLazyLoadEnabled) {
-      this.choicesListVersion++;
       this.resetItemsSettings();
     }
     this.customValue = undefined;
@@ -447,10 +458,10 @@ export class DropdownListModel extends Base {
     const options = { question: this.question, choices: this.getAvailableItems(), filter: this.filterString, filteredChoices: undefined as Array<ItemValue> };
     (this.question.survey as SurveyModel).onChoicesSearch.fire(this.question.survey as SurveyModel, options);
     this.filteredItems = options.filteredChoices;
-    this.choicesListVersion++;
 
     if (!!this.filterString && !this.popupModel.isVisible) {
-      this.popupModel.show();
+      // The list for the new filter is requested below, once.
+      this.showForFilterScope.run(() => this.popupModel.show());
     }
     const updateAfterFilterStringChanged = () => {
       this.setFilterStringToListModel(this.filterString);

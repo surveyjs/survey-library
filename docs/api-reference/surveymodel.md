@@ -30,7 +30,7 @@ Returns [`startPage`](https://surveyjs.io/form-library/documentation/api-referen
 
 **Type**: `boolean`
 
-Specifies whether to display a resize handle for [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) questions and other text areas intended for multi-line text content.
+Specifies whether to display a resize handle for [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) and [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/) questions and other text areas intended for multi-line text content.
 
 Default value: `true`
 
@@ -62,7 +62,7 @@ Auto-advance behavior depends on the question type:
 
 - The survey does not auto-advance if the last answered question is a Signature, File Upload, Dynamic Matrix, or Dynamic Panel.
 - A Single-Select Matrix can trigger auto-advance only when all its rows are answered.
-- For Checkboxes, Multi-Select Dropdown (Tag Box), Image Picker with `multiSelect: true`, Ranking, Yes/No (Boolean) rendered as a checkbox, and Long Text, respondents must press Enter after answering to trigger auto-advance.
+- For Checkboxes, Multi-Select Dropdown (Tag Box), Image Picker with `multiSelect: true`, Ranking, Yes/No (Boolean) rendered as a checkbox, Long Text, and Rich Text, respondents must press Enter after answering to trigger auto-advance.
 - For Radio Button Group and single-select Image Picker, a mouse or touch selection triggers auto-advance. After a keyboard selection, respondents must press Enter to trigger auto-advance.
 
 If you set `autoAdvanceEnabled` to `true`, the survey also completes automatically after the last page. To require respondents to complete it manually, set the [`autoAdvanceAllowComplete`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceAllowComplete) property to `false`.
@@ -101,7 +101,7 @@ Available since: v2.0.0
 
 **Type**: `boolean`
 
-Specifies whether to increase the height of [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) questions and other text areas to accommodate multi-line text content.
+Specifies whether to increase the height of [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/) and [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/) questions and other text areas to accommodate multi-line text content.
 
 Default value: `false`
 
@@ -660,7 +660,7 @@ Available since: v2.0.0
 
 **Type**: `number`
 
-Specifies the maximum text length in textual questions ([Single-Line Input](https://surveyjs.io/form-library/examples/text-entry-question/), [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/), [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/)), measured in characters.
+Specifies the maximum text length in textual questions ([Single-Line Input](https://surveyjs.io/form-library/examples/text-entry-question/), [Long Text](https://surveyjs.io/form-library/examples/add-open-ended-question-to-a-form/), [Rich Text](https://surveyjs.io/form-library/examples/rich-text-question/), [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/)), measured in characters.
 
 Default value: 0 (unlimited)
 
@@ -1455,6 +1455,7 @@ This property changes validation behavior for the following question types:
 
 - [Single-Line Input](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model)
 - [Long Text](https://surveyjs.io/form-library/documentation/api-reference/comment-field-model)
+- [Rich Text](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel)
 - [Dropdown](https://surveyjs.io/form-library/documentation/api-reference/dropdown-menu-model)
 
 **Related APIs:** [`validationEnabled`](#validationEnabled), [`validationAllowSwitchPages`](#validationAllowSwitchPages), [`validationAllowComplete`](#validationAllowComplete), [`validate`](#validate)
@@ -1942,7 +1943,7 @@ Returns an object that provides information about survey progress.
 The returned object includes the following properties:
 
 - `questionCount`: `number`\
-The total number of questions with input fields. [Image](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/), [HTML](https://surveyjs.io/form-library/examples/questiontype-html/), and [Expression](https://surveyjs.io/form-library/examples/questiontype-expression/) questions are excluded.
+The total number of questions with input fields. [Image](https://surveyjs.io/form-library/documentation/api-reference/add-image-to-survey), [HTML](https://surveyjs.io/form-library/documentation/api-reference/questionhtmlmodel), [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel), and [Expression](https://surveyjs.io/form-library/documentation/api-reference/questionexpressionmodel) questions are excluded.
 
 - `answeredQuestionCount`: `number`\
 The number of questions that have been answered.
@@ -3248,7 +3249,7 @@ Parameters:
  - `sender`: `SurveyModel`  
 A survey instance that raised the event.
 - `options.questionCount`: `number`  
-The total number of questions with input fields. [Image](https://surveyjs.io/form-library/examples/add-image-and-video-to-survey/), [HTML](https://surveyjs.io/form-library/examples/questiontype-html/), and [Expression](https://surveyjs.io/form-library/examples/questiontype-expression/) questions are excluded.
+The total number of questions with input fields. [Image](https://surveyjs.io/form-library/documentation/api-reference/add-image-to-survey), [HTML](https://surveyjs.io/form-library/documentation/api-reference/questionhtmlmodel), [Filter](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel), and [Expression](https://surveyjs.io/form-library/documentation/api-reference/questionexpressionmodel) questions are excluded.
 - `options.answeredQuestionCount`: `number`  
 The number of questions that have been answered.
 - `options.requiredQuestionCount`: `number`  
@@ -4011,7 +4012,9 @@ A string with Markdown content. Convert this content to HTML and assign the resu
 - `options.html`: `string`  
 A property to which you should assign HTML content.
 
-[View Demo](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/ (linkStyle))
+[Demo: Convert Markdown to HTML with markdown-it](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/ (linkStyle))
+
+[Demo: Convert Markdown to HTML with Marked](https://surveyjs.io/form-library/examples/enable-markdown-in-surveys/ (linkStyle))
 
 ### `onTimerTick`
 

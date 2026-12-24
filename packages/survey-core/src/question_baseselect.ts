@@ -1312,10 +1312,11 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   }
   protected updateSelectedItemValues(): void {
     if (this.waitingGetChoiceDisplayValueResponse || !this.survey || this.isEmpty()) return;
+    if (!this.choicesLazyLoadEnabled && !this.hasChoicesUrl) return;
     const value = this.value;
     const valueArray: Array<any> = Array.isArray(value) ? value : [value];
     const hasItemWithoutValues = valueArray.some(val => !this.getItemByValue(val, this.choices));
-    if (hasItemWithoutValues && (this.choicesLazyLoadEnabled || this.hasChoicesUrl)) {
+    if (hasItemWithoutValues) {
       this.waitingGetChoiceDisplayValueResponse = true;
       this.updateIsReady();
       this.choiceCallbacks.getChoiceDisplayValue({

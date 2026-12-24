@@ -5289,7 +5289,9 @@ describe("Survey_QuestionPanelDynamic", () => {
     });
     expect(counter, "There is no questions").toBe(1);
     survey.setValue("q1", 2);
-    expect(counter, "4 questions has been created").toBe(1 + 4 * 2);
+    // Each bound panel announces its new value when its panels are built, Issue#12585: the announcement of
+    // panel1 runs the conditions of its 2 questions, the one of panel2 of all 4
+    expect(counter, "4 questions has been created").toBe(1 + 4 * 2 + 2 + 4);
     FunctionFactory.Instance.unregister("calcCount");
   });
   test("Bindings to panelCount performance issue", () => {
@@ -5658,6 +5660,28 @@ describe("Survey_QuestionPanelDynamic", () => {
     expect(rows[0].visibleElements.length, "panel2 first row elements count").toBe(1);
     expect(rows[0].visibleElements[0].name, "panel2 first row first element name").toBe("panel_q1");
     expect((<any>rows[0].visibleElements[0]).wasRendered, "panel2 first row first element wasRendered").toBe(true);
+  });
+  test("checkbox vs valuePropertyName: ticking a choice keeps the panel answers of the selected ones, Bug#12577", () => {
+    const survey = new SurveyModel({
+      pages: [
+        { elements: [{ type: "checkbox", name: "courses", valuePropertyName: "value", choices: ["c1", "c2", "c3"] }] },
+        { elements: [{ type: "paneldynamic", name: "loop", valueName: "courses", templateElements: [{ type: "text", name: "rating" }] }] }
+      ]
+    });
+    const cb = <QuestionCheckboxModel>survey.getQuestionByName("courses");
+    const loop = <QuestionPanelDynamicModel>survey.getQuestionByName("loop");
+    cb.clickItemHandler(cb.choices[0], true);
+    loop.panels[0].getQuestionByName("rating").value = "good";
+    expect(survey.data.courses, "#1").toEqual([{ value: "c1", rating: "good" }]);
+    cb.clickItemHandler(cb.choices[1], true);
+    expect(survey.data.courses, "#2 tick c2").toEqual([{ value: "c1", rating: "good" }, { value: "c2" }]);
+    loop.panels[1].getQuestionByName("rating").value = "bad";
+    cb.clickItemHandler(cb.choices[2], true);
+    expect(survey.data.courses, "#3 tick c3").toEqual([{ value: "c1", rating: "good" }, { value: "c2", rating: "bad" }, { value: "c3" }]);
+    cb.clickItemHandler(cb.choices[0], false);
+    expect(survey.data.courses, "#4 untick c1").toEqual([{ value: "c2", rating: "bad" }, { value: "c3" }]);
+    expect(loop.panels.length, "#4 panels").toBe(2);
+    expect(loop.panels[0].getQuestionByName("rating").value, "#4 panel answer").toBe("bad");
   });
   test("Incorrect default value in panel dynamic", () => {
     const survey = new SurveyModel({

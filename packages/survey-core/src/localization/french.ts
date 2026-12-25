@@ -302,7 +302,7 @@ export var frenchSurveyStrings = {
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Faites glisser les choix ici pour les classer",
   // [Auto-translated] "Rank for {0}"
-  rankDropdownAriaLabel: "Grade pour {0}",
+  rankDropdownAriaLabel: "Rang de {0}",
   // [Auto-translated] "OK"
   ok: "D’ACCORD",
   // [Auto-translated] "Cancel"

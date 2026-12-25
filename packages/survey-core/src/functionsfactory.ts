@@ -508,17 +508,21 @@ FunctionFactory.Instance.register({
   resultDependsOn: "parameters",
 });
 
+// Reads a parameter by its position: getParamsAsArray() skips empty values, so with the whole list
+// an empty first parameter would be replaced with the second one.
+function getParamByIndex(params: any[], index: number): any {
+  const arr: any[] = [];
+  getParamsAsArray(params[index], arr);
+  return arr[0];
+}
+
 function round(params: any[]): any {
-  var arr: any[] = [];
-  getParamsAsArray(params, arr);
-  if (arr.length > 0) {
-    const num = arr[0];
-    const precision = arr[1] || 0;
-    if (Helpers.isNumber(num) && Helpers.isNumber(precision)) {
-      const p = Math.pow(10, precision);
-      const n = (num * p) * (1 + Number.EPSILON);
-      return Math.round(n) / p;
-    }
+  const num = getParamByIndex(params, 0);
+  const precision = getParamByIndex(params, 1) || 0;
+  if (Helpers.isNumber(num) && Helpers.isNumber(precision)) {
+    const p = Math.pow(10, precision);
+    const n = (num * p) * (1 + Number.EPSILON);
+    return Math.round(n) / p;
   }
   return NaN;
 }
@@ -541,18 +545,14 @@ function numberToDecimalString(num: number): string {
   return match[1] + "0." + "0".repeat(Number(match[4]) - 1) + match[2] + (match[3] || "");
 }
 function trunc(params: any[]): any {
-  var arr: any[] = [];
-  getParamsAsArray(params, arr);
-  if (arr.length > 0) {
-    const num = arr[0];
-    const precision = arr[1] || -1;
-    if (Helpers.isNumber(num) && Helpers.isNumber(precision)) {
-      const value = Helpers.getNumber(num);
-      // a number written as 1e21 or larger has no fraction part
-      if (Math.abs(value) >= 1e21) return value;
-      const regexp = new RegExp("^-?\\d+(?:.\\d{0," + precision + "})?");
-      return Number(numberToDecimalString(value).match(regexp)[0]);
-    }
+  const num = getParamByIndex(params, 0);
+  const precision = getParamByIndex(params, 1) || -1;
+  if (Helpers.isNumber(num) && Helpers.isNumber(precision)) {
+    const value = Helpers.getNumber(num);
+    // a number written as 1e21 or larger has no fraction part
+    if (Math.abs(value) >= 1e21) return value;
+    const regexp = new RegExp("^-?\\d+(?:.\\d{0," + precision + "})?");
+    return Number(numberToDecimalString(value).match(regexp)[0]);
   }
   return NaN;
 }

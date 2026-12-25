@@ -322,6 +322,16 @@ describe("Expressions", () => {
     (<any>values).precision = "test";
     expect(runner.runValues(values), "The precision value passed to the round() function is not a number").toEqual(NaN);
   });
+  test("Run round() function with precision and an empty value", () => {
+    const runner = new ExpressionRunner("round({num}, 2)");
+    expect(runner.runValues({}), "The value is not set").toEqual(NaN);
+    expect(runner.runValues({ num: null }), "The value is null").toEqual(NaN);
+    expect(runner.runValues({ num: [] }), "The value is an empty array").toEqual(NaN);
+    expect(runner.runValues({ num: 0 }), "0 is not an empty value").toBe(0);
+    expect(runner.runValues({ num: 10.456 }), "The value is set").toBe(10.46);
+    expect(runner.runValues({ num: [10.456] }), "The value is an array with one number").toBe(10.46);
+    expect(new ExpressionRunner("round({num}, {precision})").runValues({ num: 10.456 }), "The precision is not set").toBe(10);
+  });
   test("Run trunc() function without precision", () => {
     const runner = new ExpressionRunner("trunc({num})");
     var values = { num: 1.5 };
@@ -351,6 +361,16 @@ describe("Expressions", () => {
     expect(runner.runValues(values), "-5.015 is truncated to -5.01 with precision of 2").toBe(-5.01);
     (<any>values).precision = "test";
     expect(runner.runValues(values), "The precision value passed to the truncated() function is not a number").toEqual(NaN);
+  });
+  test("Run trunc() function with precision and an empty value", () => {
+    const runner = new ExpressionRunner("trunc({num}, 2)");
+    expect(runner.runValues({}), "The value is not set").toEqual(NaN);
+    expect(runner.runValues({ num: null }), "The value is null").toEqual(NaN);
+    expect(runner.runValues({ num: [] }), "The value is an empty array").toEqual(NaN);
+    expect(runner.runValues({ num: 0 }), "0 is not an empty value").toBe(0);
+    expect(runner.runValues({ num: 10.456 }), "The value is set").toBe(10.45);
+    expect(runner.runValues({ num: [10.456] }), "The value is an array with one number").toBe(10.45);
+    expect(new ExpressionRunner("trunc({num}, {precision})").runValues({ num: 10.456 }), "The precision is not set").toBe(10);
   });
   test("Run trunc() function with a number written in exponent notation", () => {
     const runner = new ExpressionRunner("trunc({num}, {precision})");

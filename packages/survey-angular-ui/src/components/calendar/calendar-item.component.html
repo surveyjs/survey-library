@@ -1,0 +1,3 @@
+<ng-template #template>
+  <div [class]="item.css" (mousedown)="press($event)" (mouseup)="release()" (click)="select($event)" (dblclick)="doubleClick()" (mouseenter)="hover()">{{ item.text }}</div>
+</ng-template>

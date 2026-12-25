@@ -5,6 +5,7 @@ import { Serializer } from "../jsonobject";
 export const richContentProperties: { [className: string]: string[] } = {
   boolean: ["labelFalse", "labelTrue"],
   checkbox: ["selectAllText"],
+  datetimepicker: ["maxErrorText", "minErrorText", "rangeErrorText"],
   filter: ["title"],
   filterfield: ["title"],
   imagepicker: ["noneText", "otherErrorText", "otherText"],

@@ -513,8 +513,6 @@ export var italianSurveyStrings = {
   richTextCopyLink: "Copia il link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Modifica link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// o mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Inserisci un link che inizia con http://, https:// o mailto:"
 };

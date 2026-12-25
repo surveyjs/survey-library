@@ -495,8 +495,6 @@ export var urduSurveyStrings = {
   richTextCopyLink: "لنک کاپی کریں",
   // [Auto-translated] "Edit link"
   richTextEditLink: "لنک میں ترمیم کریں",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://، https://، یا میل ٹو:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "ایک لنک درج کریں جو http://، https://، یا mailto سے شروع ہوتا ہے:"
 };

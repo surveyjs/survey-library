@@ -495,8 +495,6 @@ export var basqueSurveyStrings = {
   richTextCopyLink: "Kopiatu esteka",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Esteka editatu",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// edo mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Sartu http://, https:// edo mailto hitzekin hasten den esteka bat:"
 };

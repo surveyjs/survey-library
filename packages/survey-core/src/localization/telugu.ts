@@ -495,8 +495,6 @@ export var teluguStrings = {
   richTextCopyLink: "కాపీ లింక్",
   // [Auto-translated] "Edit link"
   richTextEditLink: "లింక్ సవరించండి",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, లేదా మెయిల్ టు:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https://, లేదా mailtoతో ప్రారంభమయ్యే లింక్ ను నమోదు చేయండి:"
 };

@@ -495,8 +495,6 @@ export var macedonianSurveyStrings = {
   richTextCopyLink: "Копирај линк",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Уреди линк",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, или mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Внесете линк што започнува со http://, https:// или mailto:"
 };

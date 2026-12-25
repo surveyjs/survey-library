@@ -495,8 +495,6 @@ export var bulgarianStrings = {
   richTextCopyLink: "Копирай линка",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Редактиране на връзка",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// или mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Въведете връзка, която започва с http://, https:// или mailto:"
 };

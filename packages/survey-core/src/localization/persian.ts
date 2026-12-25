@@ -495,8 +495,6 @@ export var persianSurveyStrings = {
   richTextCopyLink: "کپی لینک",
   // [Auto-translated] "Edit link"
   richTextEditLink: "ویرایش لینک",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://، https:// یا پست:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "لینکی وارد کنید که با http://، https:// یا mailto شروع می شود:"
 };

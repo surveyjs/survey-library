@@ -513,8 +513,6 @@ export var danishSurveyStrings = {
   richTextCopyLink: "Kopier link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Rediger link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// eller mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Indtast et link, der starter med http://, https:// eller mailto:"
 };

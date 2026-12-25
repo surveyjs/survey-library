@@ -495,8 +495,6 @@ export var philippinesStrings = {
   richTextCopyLink: "Kopyahin ang link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "I-edit ang link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, o mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Ilagay ang link na nagsisimula sa http://, https://, o mailto:"
 };

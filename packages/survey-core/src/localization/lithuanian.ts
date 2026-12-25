@@ -495,8 +495,6 @@ export var lithuaniaSurveyStrings = {
   richTextCopyLink: "Kopijuoti nuorodą",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Redagavimo nuoroda",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// arba mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Įveskite nuorodą, prasidedančią http://, https:// arba mailto:"
 };

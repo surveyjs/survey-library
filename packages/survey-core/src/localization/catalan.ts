@@ -495,8 +495,6 @@ export var catalanSurveyStrings = {
   richTextCopyLink: "Copiar enllaç",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Edita l'enllaç",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// o mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Introduïu un enllaç que comenci per http://, https:// o mailto:"
 };

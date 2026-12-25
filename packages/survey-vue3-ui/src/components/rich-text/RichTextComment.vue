@@ -36,7 +36,7 @@
       :style="view.model.linkPreviewStyle"
       @mouseenter="view.model.holdLinkPreview()"
       @mouseleave="view.model.releaseLinkPreview()"
-      @mousedown.prevent
+      @mousedown="view.model.keepSelection($event)"
     >
       <SvComponent :is="'sv-action-bar'" :model="view.model.linkPreview"></SvComponent>
     </div>

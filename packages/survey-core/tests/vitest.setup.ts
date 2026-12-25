@@ -23,11 +23,14 @@ import { mediaQueries, restoreSettings, windowSize } from "./test-baseline";
 // variables. cssstyle re-serializes the whole cssText on each setProperty, so one
 // render costs about 850 ms. Browsers do not take this path, so the stub lives here
 // and not in src. tests/csp_tests.ts removes it to test that fallback.
-(CSSStyleSheet.prototype as any).replaceSync = function () { /* no-op */ };
-// The array is kept from the first read on, so a push() is not lost the way a fresh [] would lose it.
-const adopted = { configurable: true, get(this: any) { return this.__adopted || (this.__adopted = []); }, set(this: any, v: any) { this.__adopted = v; } };
-Object.defineProperty(Document.prototype, "adoptedStyleSheets", adopted);
-Object.defineProperty(ShadowRoot.prototype, "adoptedStyleSheets", adopted);
+// Files under `@vitest-environment node` (tests/interview) have no DOM to stub.
+if (typeof CSSStyleSheet !== "undefined") {
+  (CSSStyleSheet.prototype as any).replaceSync = function () { /* no-op */ };
+  // The array is kept from the first read on, so a push() is not lost the way a fresh [] would lose it.
+  const adopted = { configurable: true, get(this: any) { return this.__adopted || (this.__adopted = []); }, set(this: any, v: any) { this.__adopted = v; } };
+  Object.defineProperty(Document.prototype, "adoptedStyleSheets", adopted);
+  Object.defineProperty(ShadowRoot.prototype, "adoptedStyleSheets", adopted);
+}
 
 settings.animationEnabled = false;
 settings.dropdownSearchDelay = 0;
@@ -775,7 +778,8 @@ let __registriesAtStart: { [name: string]: Array<string> };
 let __resizeObserverAtStart: any;
 beforeAll(() => {
   __registriesAtStart = getRegistries();
-  __resizeObserverAtStart = window.ResizeObserver;
+  // Files under "@vitest-environment node" (tests/interview) have no window.
+  __resizeObserverAtStart = (globalThis as any).window?.ResizeObserver;
 });
 afterAll(() => {
   const registries = getRegistries();
@@ -787,7 +791,7 @@ afterAll(() => {
       errors.push(name + ": extra [" + extra.join(", ") + "], missing [" + missing.join(", ") + "]");
     }
   });
-  if (window.ResizeObserver !== __resizeObserverAtStart) errors.push("window.ResizeObserver: replaced");
+  if ((globalThis as any).window?.ResizeObserver !== __resizeObserverAtStart) errors.push("window.ResizeObserver: replaced");
   if (errors.length > 0) {
     throw new Error("The test file changed state that the next test files share. Restore it in the test:\n" + errors.join("\n"));
   }
@@ -826,7 +830,7 @@ afterEach(() => {
     (globalThis as any).__setMatchMedia(reducedMotionMediaQuery, false);
   }
   __sv_reanchorEnvironment();
-  Object.assign(window, windowSize);
+  if (windowSize) Object.assign(window, windowSize);
   // Re-install jsdom polyfills if a test replaced `window.getComputedStyle`
   // (common pattern: `window.getComputedStyle = () => ({...})` without a
   // try/finally restore), so such a leak does not fail unrelated tests.

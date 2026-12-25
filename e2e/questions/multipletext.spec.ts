@@ -48,8 +48,8 @@ frameworks.forEach((framework) => {
       };
       await initSurvey(page, framework, json);
       let surveyResult;
-      await page.locator("tr > td:nth-child(1) input").fill("All my money");
-      await page.locator("tr > td:nth-child(2) input").fill("Zero");
+      await page.locator(".sd-multipletext__cell:nth-child(1) input").fill("All my money");
+      await page.locator(".sd-multipletext__cell:nth-child(2) input").fill("Zero");
       await getButtonByText(page, "Complete").click();
 
       surveyResult = await getSurveyResult(page);

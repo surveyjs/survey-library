@@ -35,7 +35,7 @@ frameworks.forEach((framework) => {
       await initSurvey(page, framework, json);
       const titleLocator = page.locator("div[id$=ariaTitle][id^=sq]");
       await expect(titleLocator.nth(1)).toHaveText("# 2. q1");
-      await expect(page.locator("td").first()).toHaveText("item1 (*)");
+      await expect(page.locator(".sd-multipletext__cell").first()).toHaveText("item1 (*)");
 
       await page.locator("label").filter({ hasText: /^1$/ }).locator("span").first().click();
       await expect(titleLocator.nth(1)).toHaveText("# 2. q1 (*)");
@@ -44,19 +44,19 @@ frameworks.forEach((framework) => {
         window["survey"].questionTitlePattern = "numRequireTitle";
       });
       await expect(titleLocator.nth(1)).toHaveText("# 2. (*) q1");
-      await expect(page.locator("td").first()).toHaveText("(*) item1");
+      await expect(page.locator(".sd-multipletext__cell").first()).toHaveText("(*) item1");
 
       await page.evaluate(() => {
         window["survey"].questionTitlePattern = "requireNumTitle";
       });
       await expect(titleLocator.nth(1)).toHaveText("(*) # 2. q1");
-      await expect(page.locator("td").first()).toHaveText("(*) item1");
+      await expect(page.locator(".sd-multipletext__cell").first()).toHaveText("(*) item1");
 
       await page.evaluate(() => {
         window["survey"].questionTitlePattern = "numTitle";
       });
       await expect(titleLocator.nth(1)).toHaveText("# 2. q1");
-      await expect(page.locator("td").first()).toHaveText("item1");
+      await expect(page.locator(".sd-multipletext__cell").first()).toHaveText("item1");
     });
 
     test("check questionStartIndex", async ({ page }) => {

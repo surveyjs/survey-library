@@ -700,7 +700,7 @@ export class RichTextEditorModel {
   }
 
   // The link button is an action-bar dropdown. Its popup is the URL survey: the address,
-  // the link title, and Remove link. Closing the popup writes the link; an invalid address stays open.
+  // the link title, and Remove link. Enter or closing the popup writes the link; an invalid address stays open.
   private setupLinkPopup(): void {
     const action = this.linkAction();
     if (!action) return;
@@ -718,6 +718,7 @@ export class RichTextEditorModel {
         { type: "text", name: "text", title: this.getString("richTextLinkText"), titleLocation: "top", textUpdateMode: "onTyping" }
       ]
     });
+    this.setupLinkApplyOnEnter(survey);
     // A 320px sheet is under the mobile breakpoint. Width 0 means this survey never switches to mobile.
     survey.applyTheme({ cssVariables: { "--sd-mobile-width": "0px" } }, DefaultLightPanelless);
     // Creator restyles .sd-page, .sd-formbox and the other survey classes. These names stay outside those rules.
@@ -760,6 +761,25 @@ export class RichTextEditorModel {
     this.linkPopupOwner = undefined;
     this.bindLinkPopup(action);
     action.visible = true;
+  }
+
+  // Enter in the address or the title applies the link, as closing the popup does.
+  // Only a plain Enter: not with a modifier and not one an IME is composing with.
+  private setupLinkApplyOnEnter(survey: SurveyModel): void {
+    ["url", "text"].forEach((name) => {
+      const question = survey.getQuestionByName(name) as any;
+      if (!question) return;
+      question.onKeyDownPreprocess = (event: any): void => {
+        if (!isLinkApplyEnter(event)) return;
+        // The box writes its text on blur or on keyup: on keydown the value may not have it yet.
+        const typed = !!event.target ? event.target.value : undefined;
+        if (typeof typed === "string" && question.inputValue !== typed) {
+          question.inputValue = typed;
+        }
+        event.preventDefault();
+        if (this.linkPopup && !this.linkPopup.isDisposed)this.linkPopup.hide();
+      };
+    });
   }
 
   private linkAction(): any {
@@ -2618,6 +2638,12 @@ function soleEditorLink(text: string): string | undefined {
 
 function linkLabel(url: string, label: string | undefined): string {
   return (label || "").trim() || url;
+}
+
+function isLinkApplyEnter(event: any): boolean {
+  if (!event || (event.key !== "Enter" && event.keyCode !== 13)) return false;
+  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
+  return !event.isComposing && event.keyCode !== 229 && !event.defaultPrevented;
 }
 
 // Puts the selected text into a link, one for each paragraph or list item, and keeps its marks. The

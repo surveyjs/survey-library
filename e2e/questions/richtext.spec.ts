@@ -198,12 +198,12 @@ frameworks.forEach((framework) => {
       await expect(dialog.getByText("URL", { exact: true })).toBeVisible();
       await expect(dialog.getByText("Link title", { exact: true })).toBeVisible();
       await urlInput.fill("javascript:alert(1)");
-      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText("Enter a link that starts with http://, https://, or mailto:");
 
       await urlInput.fill("https://surveyjs.io");
-      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
       await expect(dialog).toBeHidden();
       await commit(page);
       expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">surveyjs</a>");
@@ -214,7 +214,7 @@ frameworks.forEach((framework) => {
       await expect(textInput).toHaveValue("surveyjs");
       await urlInput.fill("https://surveyjs.io/form-library");
       await textInput.fill("library");
-      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
       await commit(page);
       expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io/form-library\" target=\"_blank\" rel=\"noopener noreferrer\">library</a>");
 

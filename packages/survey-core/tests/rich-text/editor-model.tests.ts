@@ -862,6 +862,52 @@ describe("rich text editor model", () => {
     expect(question.value).toBe("read <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">this</a>");
   });
 
+  test("Enter in the link popup applies the url and the title", async () => {
+    const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
+    const question = survey.getQuestionByName("c") as QuestionRichTextModel;
+    question.value = "read this";
+    const { element, model } = mount(question);
+    selectText(element, model, "this", "this");
+    model.run("createLink");
+    const popup = linkPopup(model);
+    const linkSurvey = popup.contentComponentData.survey;
+    const url = linkSurvey.getQuestionByName("url");
+    const text = linkSurvey.getQuestionByName("text");
+    const enter = (value: string): any => ({
+      key: "Enter",
+      keyCode: 13,
+      preventDefault: (): void => undefined,
+      target: { value: value }
+    });
+    url.value = "javascript:alert(1)";
+    url.onKeyDown(enter("javascript:alert(1)"));
+    await Promise.resolve();
+    expect(popup.isVisible).toBe(true);
+    expect(url.errors.length).toBeGreaterThan(0);
+    url.value = "https://surveyjs.io";
+    url.onKeyDown(enter("https://surveyjs.io"));
+    expect(popup.isVisible).toBe(false);
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("read <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">this</a>");
+
+    const anchor = element.querySelector("a") as HTMLAnchorElement;
+    const range = document.createRange();
+    range.selectNodeContents(anchor);
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    model.syncSelection();
+    model.run("createLink");
+    expect(popup.isVisible).toBe(true);
+    expect(url.value).toBe("https://surveyjs.io");
+    expect(text.value).toBe("this");
+    text.value = "docs";
+    text.onKeyDown(enter("docs"));
+    expect(popup.isVisible).toBe(false);
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("read <a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a>");
+  });
+
   test("the link popup edits the link text and removes the link", () => {
     const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
     const question = survey.getQuestionByName("c") as QuestionRichTextModel;

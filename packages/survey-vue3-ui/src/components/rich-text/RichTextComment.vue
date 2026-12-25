@@ -31,14 +31,12 @@
       :style="view.model.areaStyle"
     ></div>
     <div
-      v-if="view.model && view.model.linkPreviewOpen"
-      :class="view.css.linkPreview"
-      :style="view.model.linkPreviewStyle"
+      :class="view.css.linkPreviewAnchor"
       @mouseenter="view.model.holdLinkPreview()"
       @mouseleave="view.model.releaseLinkPreview()"
       @mousedown="view.model.keepSelection($event)"
     >
-      <SvComponent :is="'sv-action-bar'" :model="view.model.linkPreview"></SvComponent>
+      <SvComponent :is="'sv-popup'" :model="view.model.linkPreviewPopup"></SvComponent>
     </div>
     <div
       v-if="view.staticToolbar"

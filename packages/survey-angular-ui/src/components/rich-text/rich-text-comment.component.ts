@@ -100,14 +100,8 @@ export class RichTextCommentComponent extends QuestionAngular<QuestionCommentMod
   public get toolbarPopup(): any {
     return this.editor ? this.editor.toolbarPopup : undefined;
   }
-  public get linkPreview(): any {
-    return this.editor ? this.editor.linkPreview : undefined;
-  }
-  public get linkPreviewOpen(): boolean {
-    return !!this.editor && !!this.editor.linkPreviewOpen;
-  }
-  public get linkPreviewStyle(): { top: string, left: string } | null {
-    return this.editor ? this.editor.linkPreviewStyle : null;
+  public get linkPreviewPopup(): any {
+    return this.editor ? this.editor.linkPreviewPopup : undefined;
   }
   public holdLinkPreview(): void {
     if (this.editor)this.editor.holdLinkPreview();

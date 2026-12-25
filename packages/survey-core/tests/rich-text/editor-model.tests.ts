@@ -19,6 +19,32 @@ function linkPopup(model: RichTextEditorModel): any {
   return model.toolbar.actions.filter(action => action.id === "rich-text-link")[0].popupModel;
 }
 
+// The box as the wrappers render it, at (100, 100), with two links on lines of 10px.
+function mountInBox(): { box: HTMLElement, wrapper: HTMLElement, element: HTMLElement, model: RichTextEditorModel, links: HTMLAnchorElement[] } {
+  const question = new QuestionRichTextModel("c");
+  question.value = "<p><a href=\"https://example.com/1\">one</a></p><p><a href=\"https://example.com/2\">two</a></p>";
+  const box = document.createElement("div");
+  box.className = "sd-rich-text";
+  box.innerHTML = "<div></div><div class=\"sd-rich-text__link-preview-anchor\"></div>";
+  document.body.appendChild(box);
+  const element = box.children[0] as HTMLElement;
+  const model = new RichTextEditorModel(question);
+  model.attach(element);
+  const links = Array.from(element.querySelectorAll("a"));
+  setRect(box, 100, 100, 600, 200);
+  setRect(links[0], 120, 130, 40, 10);
+  setRect(links[1], 120, 150, 40, 10);
+  return { box, wrapper: box.children[1] as HTMLElement, element, model, links };
+}
+
+function setRect(element: HTMLElement, left: number, top: number, width: number, height: number): void {
+  element.getBoundingClientRect = () => ({ left, top, width, height, x: left, y: top, right: left + width, bottom: top + height } as DOMRect);
+}
+
+function hover(link: Element): void {
+  link.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+}
+
 function selectText(element: HTMLElement, model: { syncSelection(): void }, start: string, end: string): void {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
@@ -990,6 +1016,111 @@ describe("rich text editor model", () => {
       const toolbarLink = model.toolbar.actions.filter(item => item.id === "rich-text-link")[0];
       expect(toolbarLink.popupModel).toBeTruthy();
       element.remove();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("the link preview is a popup under the hovered link", () => {
+    const { box, wrapper, model, links } = mountInBox();
+    const popup = model.linkPreviewPopup;
+    expect(popup.isVisible).toBe(false);
+    expect(popup.contentComponentName).toBe("sv-action-bar");
+    expect(popup.contentComponentData.model).toBe(model.linkPreview);
+    expect([popup.isFocusedContent, popup.isFocusedContainer], "the focus stays in the editor").toEqual([false, false]);
+
+    hover(links[0]);
+    expect(popup.isVisible).toBe(true);
+    expect(popup.getTargetCallback(document.createElement("div"))).toBe(wrapper);
+    expect([wrapper.style.top, wrapper.style.left, wrapper.style.height]).toEqual(["30px", "20px", "10px"]);
+
+    const recalculate = vi.spyOn(popup, "recalculatePosition");
+    hover(links[1]);
+    expect(popup.isVisible).toBe(true);
+    expect(wrapper.style.top, "it moves to another link").toBe("50px");
+    expect(recalculate).toHaveBeenCalledTimes(1);
+    model.dispose();
+    box.remove();
+  });
+
+  test("the closed link preview leaves no position on the page", () => {
+    vi.useFakeTimers();
+    try {
+      const { box, wrapper, model, links } = mountInBox();
+      hover(links[0]);
+      model.releaseLinkPreview();
+      vi.advanceTimersByTime(300);
+      expect(model.linkPreviewPopup.isVisible).toBe(false);
+      expect([wrapper.style.top, wrapper.style.left, wrapper.style.height]).toEqual(["", "", ""]);
+      model.dispose();
+      box.remove();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("the link preview opens again after its popup hides itself", () => {
+    const { box, model, links } = mountInBox();
+    hover(links[0]);
+    expect(linkPopup(model)).toBeFalsy();
+    model.linkPreviewPopup.hide();
+    expect(model.linkPreviewOpen).toBe(false);
+    expect(linkPopup(model), "the toolbar button owns the link popup again").toBeTruthy();
+    hover(links[0]);
+    expect(model.linkPreviewOpen).toBe(true);
+    expect(model.linkPreviewPopup.isVisible).toBe(true);
+    model.dispose();
+    box.remove();
+  });
+
+  test("the link preview stays while the link popup in it has an invalid address", async () => {
+    const { box, model, links } = mountInBox();
+    hover(links[0]);
+    const edit = model.linkPreview.actions[2];
+    edit.action();
+    const dialog = edit.popupModel;
+    dialog.contentComponentData.survey.getQuestionByName("url").value = "javascript:alert(1)";
+    dialog.hide();
+    model.linkPreviewPopup.hide();
+    await Promise.resolve();
+    expect(dialog.isVisible).toBe(true);
+    expect(model.linkPreviewPopup.isVisible).toBe(true);
+    model.dispose();
+    box.remove();
+  });
+
+  test("detach hides the link preview, and it works after attach", () => {
+    const { box, element, model } = mountInBox();
+    const popup = model.linkPreviewPopup;
+    hover(element.querySelector("a"));
+    model.detach();
+    expect(popup.isVisible).toBe(false);
+    model.attach(element);
+    expect(model.linkPreviewPopup).toBe(popup);
+    hover(element.querySelector("a"));
+    expect(popup.isVisible).toBe(true);
+    model.dispose();
+    expect(popup.isDisposed).toBe(true);
+    box.remove();
+  });
+
+  test("attach after dispose creates the link preview popup again and tells the renderer", () => {
+    vi.useFakeTimers();
+    try {
+      const { box, element, model } = mountInBox();
+      const popup = model.linkPreviewPopup;
+      model.dispose();
+      const onState = vi.fn();
+      model.onState = onState;
+      model.attach(element);
+      expect(model.linkPreviewPopup).not.toBe(popup);
+      expect(model.linkPreviewPopup.contentComponentData.model).toBe(model.linkPreview);
+      vi.advanceTimersByTime(1);
+      expect(onState).toHaveBeenCalled();
+      hover(element.querySelector("a"));
+      expect(model.linkPreviewPopup.isVisible).toBe(true);
+      model.dispose();
+      box.remove();
     } finally {
       vi.useRealTimers();
     }

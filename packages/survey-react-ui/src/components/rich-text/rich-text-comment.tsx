@@ -137,17 +137,15 @@ export class SurveyQuestionRichTextComment extends SurveyQuestionUncontrolledEle
       : null;
   }
 
-  private renderLinkPreview(): React.JSX.Element | null {
-    if (!this.model || !this.model.linkPreviewOpen) return null;
+  private renderLinkPreview(): React.JSX.Element {
     return (
       <div
-        className={this.question.cssClasses.linkPreview}
-        style={this.model.linkPreviewStyle}
+        className={this.question.cssClasses.linkPreviewAnchor}
         onMouseEnter={() => this.model.holdLinkPreview()}
         onMouseLeave={() => this.model.releaseLinkPreview()}
         onMouseDown={(event) => this.model.keepSelection(event)}
       >
-        {ReactElementFactory.Instance.createElement("sv-action-bar", { model: this.model.linkPreview })}
+        <Popup model={this.model.linkPreviewPopup}></Popup>
       </div>
     );
   }

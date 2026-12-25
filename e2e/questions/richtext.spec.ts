@@ -4,6 +4,7 @@ import { frameworks, url, initSurvey, getSurveyData, test, expect } from "../hel
 const title = "rich text";
 const area = ".sd-rich-text__area";
 const linkPopup = ".sv-popup.sd-rich-text__link-popup > .sv-popup__container";
+const linkPreview = ".sd-rich-text__link-preview";
 
 frameworks.forEach((framework) => {
   test.describe(`${framework} ${title}`, () => {
@@ -236,6 +237,82 @@ frameworks.forEach((framework) => {
       await preview.click({ position: { x: box.width / 2, y: 2 } });
       await expect(editor).toBeFocused();
       expect(await page.evaluate(() => document.getSelection()!.toString())).toBe("See");
+    });
+
+    test("a container that clips its content does not cut off the link preview", async ({ page }) => {
+      await openClippedEditor(page, framework);
+      await page.locator(area).locator("a").hover();
+      await expect.poll(() => reachablePreviewButtons(page)).toBe(4);
+    });
+
+    test("the link popup opened from the preview works in a container that clips its content", async ({ page }) => {
+      await openClippedEditor(page, framework);
+      await page.locator(area).locator("a").hover();
+      await expect.poll(() => reachablePreviewButtons(page)).toBe(4);
+      const edit = (await page.locator(linkPreview).getByRole("button", { name: "Edit link", exact: true }).boundingBox())!;
+      // click() scrolls a clipped button into view. The user can not do that.
+      await page.mouse.click(edit.x + edit.width / 2, edit.y + edit.height - 2);
+      const dialog = page.locator(linkPopup).filter({ visible: true });
+      const urlInput = dialog.locator("input").nth(0);
+      await expect(urlInput).toBeFocused();
+      const input = (await urlInput.boundingBox())!;
+      await page.mouse.click(input.x + 20, input.y + input.height / 2);
+      await expect.poll(() => urlInput.evaluate((el: HTMLInputElement) => el.selectionStart)).toBeLessThan(10);
+      await page.keyboard.press("End");
+      await page.keyboard.type("/new");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await commit(page);
+      expect(await questionValue(page)).toBe("See <a href=\"https://example.com/en/new\" target=\"_blank\" rel=\"noopener noreferrer\">policy</a>");
+    });
+
+    test("Escape closes the link preview and hovering the link opens it again", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      await setEditorHtml(page, "See <a href=\"https://example.com/en\">policy</a>");
+      const link = page.locator(area).locator("a");
+      const preview = page.locator(linkPreview);
+      await link.hover();
+      // The preview does not take the focus itself.
+      await preview.getByRole("button", { name: "Copy link", exact: true }).focus();
+      await page.keyboard.press("Escape");
+      await expect(preview).toBeHidden();
+      await page.mouse.move(0, 0);
+      await link.hover();
+      await expect(preview).toBeVisible();
+    });
+
+    test("the link preview stays in the window when the link is at its right edge", async ({ page }) => {
+      await page.setViewportSize({ width: 500, height: 700 });
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      await setEditorHtml(page, "A line that ends near the right edge <a href=\"https://example.com/en\">policy</a>");
+      await page.locator(area).locator("a").hover();
+      await expect.poll(() => reachablePreviewButtons(page)).toBe(4);
+      // The closed preview does not make the page wider when the window gets narrower.
+      await page.mouse.move(0, 0);
+      await expect(page.locator(linkPreview)).toBeHidden();
+      await page.setViewportSize({ width: 360, height: 700 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    });
+
+    test("the link preview follows the link when the text scrolls and does not cover it", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q", autoGrow: false }] });
+      await setEditorHtml(page, "<p>1</p><p>2</p><p>See <a href=\"https://example.com/en\">policy</a></p><p>4</p><p>5</p><p>6</p><p>7</p>");
+      const editor = page.locator(area);
+      await editor.locator("a").hover();
+      await expect.poll(() => previewGap(page)).toBe(4);
+      await editor.evaluate(el => { el.scrollTop = 5; });
+      await expect.poll(async () => await editor.evaluate(el => el.scrollTop) === 5 && await previewGap(page) === 4).toBeTruthy();
+    });
+
+    test("the link preview moves to another link", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      await setEditorHtml(page, "<p><a href=\"https://example.com/1\">one</a></p><p>2</p><p>3</p><p>4 <a href=\"https://example.com/2\">two</a></p>");
+      const links = page.locator(area).locator("a");
+      await links.nth(1).hover();
+      await expect.poll(() => previewGap(page, 1)).toBe(4);
+      await links.nth(0).hover();
+      await expect(page.locator(linkPreview)).toContainText("https://example.com/1");
+      await expect.poll(() => previewGap(page, 0)).toBe(4);
     });
 
     test("the link popup adds, edits and removes a link", async ({ page }) => {
@@ -617,6 +694,32 @@ async function openLinkPopupFromPreview(page: Page): Promise<{ dialog: Locator, 
   // The popup focuses its first input with a delay. An earlier click would lose the focus to it.
   await expect(urlInput).toBeFocused();
   return { dialog, urlInput, textInput: dialog.locator("input").nth(1) };
+}
+
+// A one-line editor in a container of the same height. The preview does not fit in it.
+async function openClippedEditor(page: Page, framework: string): Promise<void> {
+  await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q", rows: 1, toolbarVisibility: "never" }] });
+  await setEditorHtml(page, "See <a href=\"https://example.com/en\">policy</a>");
+  await page.locator(".sd-question__content").evaluate(el => { (el as HTMLElement).style.overflow = "hidden"; });
+}
+
+// Copy, the address, edit and delete: the ones the mouse reaches near their bottom edge.
+async function reachablePreviewButtons(page: Page): Promise<number> {
+  return page.locator(linkPreview).evaluateAll(previews => previews.length !== 1 ? 0 :
+    Array.from(previews[0].querySelectorAll("button")).filter((button) => {
+      const rect = button.getBoundingClientRect();
+      const root = button.getRootNode() as Document | ShadowRoot;
+      return button.contains(root.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 2));
+    }).length);
+}
+
+// The space between a link and the top edge of the preview's sheet.
+async function previewGap(page: Page, linkIndex = 0): Promise<number> {
+  const link = await page.locator(area).locator("a").nth(linkIndex).evaluate(el => el.getBoundingClientRect().bottom);
+  return page.locator(linkPreview).evaluate((preview, bottom) => {
+    const sheet = preview.closest(".sv-popup__container") || preview;
+    return Math.round(sheet.getBoundingClientRect().top - bottom);
+  }, link);
 }
 
 async function questionValue(page: Page): Promise<unknown> {

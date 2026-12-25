@@ -179,6 +179,31 @@ describe("DragDropHelper Tests", () => {
     dndRanking.parentElement = survey.getQuestionByName("q");
 
     expect(dndRanking.shortcutClass).toBe("sv-ranking");
+
+    dndRanking.parentElement.rankDropdownEnabled = true;
+    expect(dndRanking.shortcutClass).toBe("sv-ranking sv-ranking--rank-dropdown");
+  });
+
+  test("DragDropChoices: the dragged copy of a ranking choice keeps the rank dropdown look", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", choices: ["a", "b"] },
+        { type: "checkbox", name: "q2", choices: ["a", "b"] }
+      ]
+    });
+    const dd: any = new DragDropChoices(survey);
+    const ranking = <QuestionRankingModel>survey.getQuestionByName("q");
+    dd.parentElement = ranking;
+    expect(dd.shortcutRankingModeClass).toBe("");
+
+    ranking.rankDropdownEnabled = true;
+    expect(dd.shortcutRankingModeClass).toBe("sv-ranking--rank-dropdown");
+
+    survey.setDesignMode(true);
+    expect(dd.shortcutRankingModeClass).toBe("sv-ranking--design-mode sv-ranking--rank-dropdown");
+
+    dd.parentElement = survey.getQuestionByName("q2");
+    expect(dd.shortcutRankingModeClass).toBe("");
   });
 
   test("DragDropRankingChoices getIsDragOverRootNode", () => {

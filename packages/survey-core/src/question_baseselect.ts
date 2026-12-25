@@ -340,7 +340,10 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base, locChange?: ILocalizableStringChange): void {
     // Here and not in onPropertyValueChanged: the choices may change while the question loads
     if (name === "choices" && !!arrayChanges && !!this.survey && this.supportElementsInChoice()) {
-      this.lifecycleCallbacks.choiceElementsChanged(this, getItemsElements(arrayChanges.deletedItems));
+      const removed = getItemsElements(arrayChanges.deletedItems);
+      if (removed.length > 0 || getItemsElements(arrayChanges.itemsToAdd).length > 0) {
+        this.lifecycleCallbacks.choiceElementsChanged(this, removed);
+      }
     }
     super.propertyValueChanged(name, oldValue, newValue, arrayChanges, target, locChange);
   }

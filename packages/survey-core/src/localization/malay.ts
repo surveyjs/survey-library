@@ -90,7 +90,7 @@ export var malaySurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0}/{1} soalan telah dijawab",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Soalan {0} {1}",
+  questionPositionProgressText: "Soalan {0} daripada {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Tiada halaman atau soalan boleh dilihat dalam tinjauan.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var malaySurveyStrings = {
   selectToRankEmptyRankedAreaText: "Semua pilihan dipilih untuk kedudukan",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Seret pilihan di sini untuk meletakkan kedudukan mereka",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Pangkat untuk {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var malaySurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "membuka",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "menutup"
+  keyboardHintCloseText: "menutup",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "untuk tebal",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "untuk huruf condong",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "untuk garis bawah",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Pemformatan",
+  // [Auto-translated] "Bold"
+  richTextBold: "tebal",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Italik",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Garis bawah",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Pautan",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Senarai berpeluru",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Senarai bernombor",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Pemformatan kosong",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Tajuk pautan",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Buang pautan",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Salin pautan",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Sunting pautan",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, atau mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Masukkan pautan yang bermula dengan http://, https://, atau mailto:"
 };
 
 setupLocale({ localeCode: "ms", strings: malaySurveyStrings, nativeName: "melayu", englishName: "Malay" });

@@ -47,7 +47,7 @@ product: Form Library
 - [`QuestionCommentModel`](https://surveyjs.io/form-library/documentation/api-reference/questioncommentmodel.md) — A class that describes the Long Text question type.
 - [`QuestionFileModelBase`](https://surveyjs.io/form-library/documentation/api-reference/questionfilemodelbase.md) — A base class for question types that support file upload: `QuestionFileModel` and `QuestionSignaturePadModel`.
 - [`QuestionMatrixDropdownModel`](https://surveyjs.io/form-library/documentation/api-reference/questionmatrixdropdownmodel.md) — A class that describes the Multi-Select Matrix question type.
-- [`QuestionTextBase`](https://surveyjs.io/form-library/documentation/api-reference/questiontextbase.md) — A base class for the Single-Line Input and Long Text question types.
+- [`QuestionTextBase`](https://surveyjs.io/form-library/documentation/api-reference/questiontextbase.md) — A base class for the Single-Line Input, Long Text, and Rich Text question types.
 - [`SurveyElementCore`](https://surveyjs.io/form-library/documentation/api-reference/surveyelementcore.md) — A base class for the `SurveyElement` and `SurveyModel` classes.
 - [`TextValidator`](https://surveyjs.io/form-library/documentation/api-reference/textvalidator.md) — A class that implements a validator for text values.
 - [`AnswerCountValidator`](https://surveyjs.io/form-library/documentation/api-reference/answercountvalidator.md) — A class that implements answer count validation in the question types that can have multiple values (for instance, Checkboxes).
@@ -61,8 +61,9 @@ product: Form Library
 - [`InputMaskPattern`](https://surveyjs.io/form-library/documentation/api-reference/inputmaskpattern.md) — A class that describes an input mask of the `"pattern"` `maskType`.
 - [`QuestionHtmlModel`](https://surveyjs.io/form-library/documentation/api-reference/questionhtmlmodel.md) — A class that describes the HTML question type.
 - [`QuestionRadiogroupModel`](https://surveyjs.io/form-library/documentation/api-reference/questionradiogroupmodel.md) — A class that describes the Radio Button Group question type.
+- [`QuestionRichTextModel`](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel.md) — The Rich Text question lets respondents format their answers with bold, italics, links, and lists.
 - [`EmailValidator`](https://surveyjs.io/form-library/documentation/api-reference/emailvalidator.md) — A class that implements a validator for e-mail addresses.
-- [`QuestionNonValue`](https://surveyjs.io/form-library/documentation/api-reference/questionnonvalue.md) — A base class for question types that cannot have a value (Html, Image).
+- [`QuestionNonValue`](https://surveyjs.io/form-library/documentation/api-reference/questionnonvalue.md) — A base class for question types that cannot have a value (Html, Image, Filter).
 
 ## Interfaces
 

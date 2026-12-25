@@ -301,6 +301,8 @@ export var frenchSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Tous les choix sont sélectionnés pour le classement",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Faites glisser les choix ici pour les classer",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Grade pour {0}",
   // [Auto-translated] "OK"
   ok: "D’ACCORD",
   // [Auto-translated] "Cancel"
@@ -476,7 +478,45 @@ export var frenchSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "pour ouvrir",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "à la fin"
+  keyboardHintCloseText: "à la fin",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "pour le gras",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "pour l’italique",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "pour souligner",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Mise en forme",
+  // [Auto-translated] "Bold"
+  richTextBold: "Audacieux",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Italique",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Souligner",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Rayage",
+  // [Auto-translated] "Link"
+  richTextLink: "Lien",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Liste à puces",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Liste numérotée",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Formatage clair",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Titre du lien",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Supprimer le lien",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Copie du lien",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Modifier le lien",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// ou mailto :",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Saisissez un lien commençant par http://, https:// ou mailto :"
 };
 
 setupLocale({ localeCode: "fr", strings: frenchSurveyStrings, nativeName: "français", englishName: "French" });

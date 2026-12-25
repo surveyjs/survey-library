@@ -4,6 +4,7 @@ import { ItemValue } from "../itemvalue";
 import { QuestionSelectBase } from "../question_baseselect";
 import { DragDropCore } from "./core";
 import { DomDocumentHelper } from "../global_variables_utils";
+import { toCssClasses } from "../utils/cssClassBuilder";
 
 export class DragDropChoices extends DragDropCore<QuestionSelectBase> {
   private imagepickerControlsNode: HTMLElement;
@@ -24,7 +25,7 @@ export class DragDropChoices extends DragDropCore<QuestionSelectBase> {
     if (!draggedElementShortcut) return;
 
     // draggedElementShortcut.innerText = text;
-    draggedElementShortcut.className = "sv-drag-drop-choices-shortcut";
+    draggedElementShortcut.className = toCssClasses("sv-drag-drop-choices-shortcut", this.shortcutRankingModeClass);
 
     const isDeepClone = true;
     const clone = <HTMLElement>(
@@ -67,6 +68,17 @@ export class DragDropChoices extends DragDropCore<QuestionSelectBase> {
   }
 
   public onShortcutCreated: (node: HTMLElement) => void;
+
+  // The dragged copy of a ranking choice is placed outside the question, so it gets the classes of the ranking
+  // modes its look depends on (the rank button and the "+" of the rank dropdown mode, the design mode)
+  private get shortcutRankingModeClass(): string {
+    const question = <QuestionRankingModel>this.parentElement;
+    if (!question || question.getType() !== "ranking") return "";
+    return toCssClasses(
+      question.isDesignMode && question.cssClasses.rootDesignMode,
+      question.rankDropdownEnabled && question.cssClasses.rootRankDropdownMod
+    );
+  }
 
   private createImagePickerShortcut(item: ImageItemValue, text: string, draggedElementNode: HTMLElement, event: PointerEvent) {
     const draggedElementShortcut: any = DomDocumentHelper.createElement("div");

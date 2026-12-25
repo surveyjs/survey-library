@@ -21,6 +21,10 @@ export function getMatrixTableBodyCss(cssClasses: any, alternateRows: boolean, i
 export function getMatrixTableWrapperCss(cssClasses: any, titleLocation: string): string {
   return toCssClasses(cssClasses.tableWrapper, titleLocation == "left" && cssClasses.tableWrapperLeft);
 }
+export function setMatrixTableColCount(style: any, colCount: number): any {
+  style["--sd-table-col-count"] = colCount;
+  return style;
+}
 export function getMatrixCellAriaLabel(rowString: string, columnString: string, row: any, column: any, directRowTitle?: string): string {
   let rowTitle: string = row.locText && row.locText.renderedHtml ? row.locText.renderedHtml : "";
   if (directRowTitle) rowTitle = directRowTitle;

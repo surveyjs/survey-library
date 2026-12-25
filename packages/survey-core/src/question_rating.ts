@@ -289,15 +289,15 @@ export class QuestionRatingModel extends dropdownQuestionMixin(Question) impleme
    *
    * ```js
    * {
-   *   "value": any, // A value to be saved in survey results
-   *   "text": string, // A display text. This property supports Markdown. When `text` is undefined, `value` is used.
+   *   "value": any, // A value to be saved in survey results.
+   *   "text": string, // A display text. When undefined, `value` is used.
    *   "customProperty": any // Any property that you find useful.
    * }
    * ```
    *
-   * If you add custom properties, refer to the following help topic to learn how to serialize them into JSON: [Add Custom Properties to Property Grid](https://surveyjs.io/survey-creator/documentation/property-grid#add-custom-properties-to-the-property-grid).
+   * The `text` property can support rich text formatting. Refer to the following demo for information on how to enable this feature: [Rich Text Content](https://surveyjs.io/form-library/examples/rich-text-in-survey-content/).
    *
-   * To enable Markdown support for the `text` property, implement Markdown-to-HTML conversion in the [onTextMarkdown](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#onTextMarkdown) event handler. For an example, refer to the following demo: [Convert Markdown to HTML with markdown-it](https://surveyjs.io/form-library/examples/edit-survey-questions-markdown/).
+   * If you add custom properties, refer to the following help topic to learn how to serialize them into JSON: [Add Custom Properties to Property Grid](https://surveyjs.io/survey-creator/documentation/property-grid#add-custom-properties-to-the-property-grid).
    *
    * If you need to specify only the `value` property, you can set the `rateValues` property to an array of numbers, for example, `[ 3, 6, 10 ]`. These values are both saved in survey results and used as display text.
    *
@@ -1117,7 +1117,7 @@ export class QuestionRatingModel extends dropdownQuestionMixin(Question) impleme
       this.isPreviewStyle && this.cssClasses.controlPreview
     );
   }
-  @property({ localizable: { defaultStr: "ratingOptionsCaption" } }) placeholder: string;
+  @property({ localizable: { defaultStr: "ratingOptionsCaption", allowEmpty: true } }) placeholder: string;
   get searchEnabled(): boolean {
     return false;
   }

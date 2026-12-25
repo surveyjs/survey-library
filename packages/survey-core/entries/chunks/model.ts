@@ -227,6 +227,13 @@ export { QuestionCheckboxModel, CheckboxItem, getCheckboxItemFields } from "../.
 export { QuestionTagboxModel } from "../../src/question_tagbox";
 export { QuestionRankingModel } from "../../src/question_ranking";
 export { QuestionCommentModel } from "../../src/question_comment";
+export { QuestionRichTextModel } from "../../src/question_richtext";
+export type { RichTextToolbarVisibility } from "../../src/question_richtext";
+// Value exports on purpose: the module registers the richtext renderer.
+export { RichText, RichTextEditorModel, setupRichContent } from "../../src/rich-text/index";
+export type {
+  RichTextEditMode, IRichTextEditorHandle, IRichTextEditorOptions, UnsupportedRichText
+} from "../../src/rich-text/index";
 export { QuestionDropdownModel } from "../../src/question_dropdown";
 export { QuestionFactory, ElementFactory } from "../../src/questionfactory";
 export { QuestionFileModelBase, QuestionFileModel, QuestionFilePage } from "../../src/question_file";

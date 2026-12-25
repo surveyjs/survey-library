@@ -61,7 +61,8 @@ export abstract class SurveyElementCore extends Base implements ILocalizableOwne
     return this.createLocalizableString("title", this, true);
   }
   public getAllowLineBreaks(name: string): boolean {
-    return Serializer.findProperty(this.getType(), name)?.type === "text";
+    const type = Serializer.findProperty(this.getType(), name)?.type;
+    return type === "text" || type === "html";
   }
   /**
    * A title for the survey element. If `title` is undefined, the `name` property value is displayed instead.
@@ -831,6 +832,7 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
     this.setPropertyValue("name", this.getValidName(val));
     if (oldValue !== this.name) {
       this.markParentQuestionListDirty();
+      this.notifySurveyOnRenamed();
     }
     if (!this.isLoadingFromJson && !!oldValue) {
       this.onNameChanged(oldValue);
@@ -850,6 +852,9 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
     return name;
   }
   protected onNameChanged(oldValue: string) { }
+  protected notifySurveyOnRenamed(): void {
+    if (!!this.survey) { this.lifecycleCallbacks.elementRenamed(this); }
+  }
   // The parent panels index their questions by value name (PanelModelBase.getQuestionsByValueName),
   // also while loading and without a survey.
   protected markParentQuestionListDirty(): void {
@@ -1211,30 +1216,16 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
       this.rootStyle = style;
     }
   }
-  /**
-   * A total width, in percent, of the grid layout columns this element occupies, or 0 when the grid layout is disabled.
-   */
   private get gridColumnsWidth(): number {
     if (!this.parent) return 0;
     const columns = this.parent.getColumsForElement(this as any);
     return columns.reduce((sum, col) => col.effectiveWidth + sum, 0);
   }
-  /**
-   * Returns `true` if the element occupies a part of a grid layout row. Such elements are sized by their columns.
-   */
   public get isInGridColumn(): boolean {
     const width = this.gridColumnsWidth;
     return !!width && width !== 100;
   }
-  /**
-   * Returns `false` for elements that shrink to their content instead of getting the default element min-width.
-   */
   protected get hasMinWidth(): boolean { return true; }
-  /**
-   * The default element min-width, which makes an element wrap onto its own row when the row gets too narrow,
-   * applies only to elements sized by the flex basis. Grid columns and panels shrink to their content instead.
-   * An element with its own minWidth replaces the default with an inline style.
-   */
   private get hasDefaultMinWidth(): boolean {
     return this.hasMinWidth && !this.minWidth && !this.isInGridColumn && this.allowRootStyle && !!this.renderWidth;
   }
@@ -1242,9 +1233,6 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
     const css = this.survey?.getCss() || {};
     return toCssClasses(css.elementWrapper, this.hasDefaultMinWidth && css.elementWrapperMinWidth, this.cssClasses.questionWrapper);
   }
-  /**
-   * Returns the minWidth CSS value for an element that overrides the default min-width. It is scaled the same way as the theme's default.
-   */
   private calcMinWidth(): string {
     if (!this.minWidth) return "";
     let minWidth = "" + this.minWidth;

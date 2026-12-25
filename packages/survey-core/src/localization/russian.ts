@@ -90,7 +90,7 @@ export var russianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Отвечено на {0}/{1} вопросов",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Вопрос {0} {1}",
+  questionPositionProgressText: "Вопрос {0} из {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Нет ни одного вопроса.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var russianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Все варианты отбираются для ранжирования",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Перетащите варианты сюда для их ранжирования",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ранг для {0}",
   // "OK"
   ok: "Хорошо",
   // [Auto-translated] "Cancel"
@@ -476,7 +478,45 @@ export var russianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "открывать",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Закрыть"
+  keyboardHintCloseText: "Закрыть",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "для жирного шрифта",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "для курсива",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "для подчёркивания",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Форматирование",
+  // [Auto-translated] "Bold"
+  richTextBold: "Жирным шрифтом",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Курсивом",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Подчеркнуть",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Зачерчкивание",
+  // [Auto-translated] "Link"
+  richTextLink: "Ссылка",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Маркированный список",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Нумерованный список",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Четкое форматирование",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Заголовок ссылки",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Удалить ссылку",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Скопировать ссылку",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Редактировать ссылку",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// или mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Введите ссылку, которая начинается с http://, https:// или mailto:"
 };
 
 setupLocale({ localeCode: "ru", strings: russianSurveyStrings, nativeName: "русский", englishName: "Russian" });

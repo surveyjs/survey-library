@@ -90,7 +90,7 @@ export var ukrainianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Відповіли на {0}/{1} питань",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Питання {0} {1}",
+  questionPositionProgressText: "Питання {0} з {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Немає жодного питання.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var ukrainianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Всі варіанти вибираються для ранжування",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Перетягніть варіанти сюди, щоб ранжувати їх",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ранг для {0}",
   // [Auto-translated] "OK"
   ok: "ГАРАЗД",
   // [Auto-translated] "Cancel"
@@ -476,7 +478,45 @@ export var ukrainianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "відкривати",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Закрити"
+  keyboardHintCloseText: "Закрити",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "для жирного шрифту",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "для курсиву",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "для підкреслення",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Форматування",
+  // [Auto-translated] "Bold"
+  richTextBold: "Жирний шрифт",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Курсивом",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Підкреслити",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Закреслення",
+  // [Auto-translated] "Link"
+  richTextLink: "Посилання",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Маркований список",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Нумерований список",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Чітке форматування",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Заголовок посилання",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Видалити посилання",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Копіювати посилання",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Редагувати посилання",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// або mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Введіть посилання, яке починається з http://, https:// або mailto:"
 };
 
 setupLocale({ localeCode: "uk", strings: ukrainianSurveyStrings, nativeName: "українська", englishName: "Ukrainian" });

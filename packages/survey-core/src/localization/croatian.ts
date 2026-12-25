@@ -90,7 +90,7 @@ export var croatianStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Odgovorio na {0}/{1} pitanja",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Pitanje {0} {1}",
+  questionPositionProgressText: "Pitanje {0} od {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "U anketi nema vidljive stranice ili pitanja.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var croatianStrings = {
   selectToRankEmptyRankedAreaText: "Svi izbori su odabrani za rangiranje",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Povucite izbore ovdje da biste ih rangirali",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang za {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var croatianStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "otvoriti",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "za zatvaranje"
+  keyboardHintCloseText: "za zatvaranje",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "za podebljano",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "za kurziv",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "za podcrtati",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatiranje",
+  // [Auto-translated] "Bold"
+  richTextBold: "Podebljano",
+  // [Auto-translated] "Italic"
+  richTextItalic: "kurziv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Podcrtaj",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Precrtano",
+  // [Auto-translated] "Link"
+  richTextLink: "Poveznica",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Popis s nabrajanjima",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numerirani popis",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Jasno oblikovanje",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Naslov poveznice",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Ukloni poveznicu",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopiraj poveznicu",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Uredi poveznicu",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// ili mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Unesite poveznicu koja počinje s http://, https:// ili mailto:"
 };
 
 setupLocale({ localeCode: "hr", strings: croatianStrings, nativeName: "hrvatski", englishName: "Croatian" });

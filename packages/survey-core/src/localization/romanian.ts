@@ -90,7 +90,7 @@ export var romanianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Răspunsuri la {0} / {1} întrebări",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Întrebare {0} {1}",
+  questionPositionProgressText: "Întrebarea {0} din {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Nu sunt întrebări pentru acest chestionar",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var romanianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Toate opțiunile sunt selectate pentru clasare",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Trageți opțiunile aici pentru a le clasifica",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang pentru {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var romanianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "pentru deschidere",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Până la încheiere"
+  keyboardHintCloseText: "Până la încheiere",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "pentru îndrăzneț",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "pentru italice",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "pentru subliniere",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatare",
+  // [Auto-translated] "Bold"
+  richTextBold: "Îndrăzneț",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Italic",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Subliniază",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Listă cu puncte",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Listă numerotată",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Formatare clară",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Titlul linkului",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Elimină linkul",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Copiază linkul",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Editează linkul",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// sau mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Introduceți un link care începe cu http://, https:// sau mailto:"
 };
 
 setupLocale({ localeCode: "ro", strings: romanianSurveyStrings, nativeName: "română", englishName: "Romanian" });

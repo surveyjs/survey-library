@@ -1152,6 +1152,44 @@ describe("question slider", () => {
     expect([...q.value], "thumbs are swapped on a drag").toEqual([60, 70]);
   });
 
+  test("A slider with a fractional step stores exact values and reaches max", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", max: 0.6, step: 0.1 }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+
+    q.setValueByClick(0.31);
+    expect(q.value).toBe(0.3);
+    expect(survey.runExpression("{q1} = 0.3")).toBe(true);
+
+    q.step = 0.2;
+    q.setValueByClick(0.6);
+    expect(q.value).toBe(0.6);
+  });
+
+  test("Range slider thumbs with a fractional step can be exactly minRangeLength or maxRangeLength apart", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", sliderType: "range", max: 1, step: 0.1, defaultValue: [0.1, 0.3] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const change = (val: number): any => ({ target: { value: String(val) } });
+    q.afterRenderQuestionElement(<any>{ querySelector: () => ({ style: { setProperty: () => {} } }) });
+
+    q.handlePointerDown(<any>{});
+    q.handleOnChange(change(0.2), 0);
+    q.handlePointerUp(<any>{ stopPropagation: () => {} });
+    expect([...q.value]).toEqual([0.2, 0.3]);
+
+    q.maxRangeLength = 0.7;
+    q.value = [0.1, 0.3];
+    q.setValueByClick(0.8);
+    expect([...q.value]).toEqual([0.1, 0.8]);
+  });
+
+  test("Range slider with a fractional min can span the full range when maxRangeLength is not set", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", sliderType: "range", min: 0.1, max: 0.3, step: 0.1, defaultValue: [0.2, 0.3] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    q.afterRenderQuestionElement(<any>{ querySelector: () => ({ style: { setProperty: () => {} } }) });
+    q.setValueByClick(0.1);
+    expect([...q.value]).toEqual([0.1, 0.3]);
+  });
+
   test("Keyboard gesture keeps a copy of the value it started with", () => {
     const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", sliderType: "range", defaultValue: [20, 60] }] });
     const q = <QuestionSliderModel>survey.getQuestionByName("q1");
@@ -1162,5 +1200,52 @@ describe("question slider", () => {
     expect([...<number[]>q["oldValue"]], "oldValue is not changed by the gesture").toEqual([20, 60]);
     q.handleKeyUp(<any>{});
     expect([...q.value], "the keyboard change is committed").toEqual([21, 60]);
+  });
+
+  test("The first and last labels are aligned inward so they stay within the question, Bug#12575", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", min: 0, max: 100,
+      customLabels: [{ value: 0, text: "strongly disagree" }, { value: 50, text: "neutral" }, { value: 100, text: "strongly agree" }] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const [first, middle, last] = q.renderedLabels;
+
+    expect(q.getLabelCss(first.locText), "the first label").toBe("sd-slider__label sd-slider__label--long sd-slider__label--first");
+    expect(q.getLabelCss(middle.locText), "the middle label").toBe("sd-slider__label");
+    expect(q.getLabelCss(last.locText), "the last label").toBe("sd-slider__label sd-slider__label--long sd-slider__label--last");
+
+    expect(q.getLabelMaxWidth(first), "the first label takes up to the middle of the gap").toBe("25%");
+    expect(q.getLabelMaxWidth(middle), "the middle label is centered").toBe("50%");
+    expect(q.getLabelMaxWidth(last), "the last label takes up to the middle of the gap").toBe("25%");
+  });
+
+  test("The first and last labels are the lowest and highest values, not the first and last items, Bug#12575", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", min: 0, max: 100, customLabels: [100, 0] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const [high, low] = q.renderedLabels;
+
+    expect(q.getLabelCss(low.locText)).toBe("sd-slider__label sd-slider__label--first");
+    expect(q.getLabelCss(high.locText)).toBe("sd-slider__label sd-slider__label--last");
+    expect(q.getLabelMaxWidth(low)).toBe("50%");
+    expect(q.getLabelMaxWidth(high)).toBe("50%");
+  });
+
+  test("Labels away from the track ends stay centered on their ticks, Bug#12575", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", min: 0, max: 100,
+      customLabels: [{ value: 20, text: "Disagree" }, { value: 50, text: "Neutral" }, { value: 80, text: "Agree" }] }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const labels = q.renderedLabels;
+
+    expect(labels.map(l => q.getLabelCss(l.locText))).toEqual(["sd-slider__label", "sd-slider__label", "sd-slider__label"]);
+    expect(labels.map(l => q.getLabelMaxWidth(l))).toEqual(["30%", "30%", "30%"]);
+  });
+
+  test("Auto-generated end labels are aligned inward too, Bug#12575", () => {
+    const survey = new SurveyModel({ elements: [{ type: "slider", name: "q1", min: 0, max: 100, labelCount: 5 }] });
+    const q = <QuestionSliderModel>survey.getQuestionByName("q1");
+    const labels = q.renderedLabels;
+
+    expect(labels.map(l => q.getLabelCss(l.locText))).toEqual([
+      "sd-slider__label sd-slider__label--first", "sd-slider__label", "sd-slider__label", "sd-slider__label", "sd-slider__label sd-slider__label--last"
+    ]);
+    expect(labels.map(l => q.getLabelMaxWidth(l))).toEqual(["12.5%", "25%", "25%", "25%", "12.5%"]);
   });
 });

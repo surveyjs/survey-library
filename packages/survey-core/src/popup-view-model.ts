@@ -225,6 +225,8 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
     if (event.key === "Tab" || event.keyCode === 9) {
       this.trapFocus(event);
     } else if (event.key === "Escape" || event.keyCode === 27) {
+      // A popup drawn inside another one takes the Escape. The outer popup stays.
+      if (event.stopPropagation) event.stopPropagation();
       this.hidePopup();
     }
   }

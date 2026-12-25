@@ -90,7 +90,7 @@ export var teluguStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0}/{1} ప్రశ్నలకు జవాబు ఇవ్వడం అయినది",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "ప్రశ్న {0} {1}",
+  questionPositionProgressText: "ప్రశ్న {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "ఈ సర్వేలో పేజీలు గాని ప్రశ్నలు గాని కనబడుట లేదు",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var teluguStrings = {
   selectToRankEmptyRankedAreaText: "ర్యాంకింగ్ కొరకు అన్ని ఎంపికలు ఎంపిక చేయబడతాయి.",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "వాటిని ర్యాంక్ చేయడం కొరకు ఎంపికలను ఇక్కడ డ్రాగ్ చేయండి",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} ర్యాంక్",
   // [Auto-translated] "OK"
   ok: "సరే",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var teluguStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "తెరవడానికి",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "మూసివేయడానికి"
+  keyboardHintCloseText: "మూసివేయడానికి",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "ధైర్యంగా",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "ఇటాలిక్స్ కోసం",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "అండర్ లైన్ కోసం",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "ఫార్మాటింగ్",
+  // [Auto-translated] "Bold"
+  richTextBold: "ధైర్యంగా",
+  // [Auto-translated] "Italic"
+  richTextItalic: "ఇటాలిక్",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "అండర్ లైన్",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "స్ట్రైక్ త్రూ",
+  // [Auto-translated] "Link"
+  richTextLink: "లింక్",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "బులెట్ చేసిన జాబితా",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "సంఖ్యాబద్ధ జాబితా",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "స్పష్టమైన ఫార్మాటింగ్",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "లింక్ శీర్షిక",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "లింక్ తొలగించండి",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "కాపీ లింక్",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "లింక్ సవరించండి",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, లేదా మెయిల్ టు:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https://, లేదా mailtoతో ప్రారంభమయ్యే లింక్ ను నమోదు చేయండి:"
 };
 
 setupLocale({ localeCode: "tel", strings: teluguStrings, nativeName: "తెలుగు", englishName: "Telugu" });

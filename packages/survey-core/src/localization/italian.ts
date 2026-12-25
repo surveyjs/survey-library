@@ -301,6 +301,8 @@ export var italianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Tutte le scelte sono selezionate per la classificazione",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Trascina qui le scelte per classificarle",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rango per {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -476,7 +478,45 @@ export var italianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "per aprire",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "A chiudere"
+  keyboardHintCloseText: "A chiudere",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "per il grassetto",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "per corsivo",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "per sottolineare",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formattazione",
+  // [Auto-translated] "Bold"
+  richTextBold: "Audace",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Corsivo",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Sottolinea",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Elenco puntato",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Elenco numerato",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Formattazione chiara",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Titolo del link",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Rimuovi link",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Copia il link",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Modifica link",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// o mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Inserisci un link che inizia con http://, https:// o mailto:"
 };
 
 setupLocale({ localeCode: "it", strings: italianSurveyStrings, nativeName: "italiano", englishName: "Italian" });

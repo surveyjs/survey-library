@@ -179,6 +179,31 @@ describe("DragDropHelper Tests", () => {
     dndRanking.parentElement = survey.getQuestionByName("q");
 
     expect(dndRanking.shortcutClass).toBe("sv-ranking");
+
+    dndRanking.parentElement.rankDropdownEnabled = true;
+    expect(dndRanking.shortcutClass).toBe("sv-ranking sv-ranking--rank-dropdown");
+  });
+
+  test("DragDropChoices: the dragged copy of a ranking choice keeps the rank dropdown look", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", choices: ["a", "b"] },
+        { type: "checkbox", name: "q2", choices: ["a", "b"] }
+      ]
+    });
+    const dd: any = new DragDropChoices(survey);
+    const ranking = <QuestionRankingModel>survey.getQuestionByName("q");
+    dd.parentElement = ranking;
+    expect(dd.shortcutRankingModeClass).toBe("");
+
+    ranking.rankDropdownEnabled = true;
+    expect(dd.shortcutRankingModeClass).toBe("sv-ranking--rank-dropdown");
+
+    survey.setDesignMode(true);
+    expect(dd.shortcutRankingModeClass).toBe("sv-ranking--design-mode sv-ranking--rank-dropdown");
+
+    dd.parentElement = survey.getQuestionByName("q2");
+    expect(dd.shortcutRankingModeClass).toBe("");
   });
 
   test("DragDropRankingChoices getIsDragOverRootNode", () => {
@@ -798,6 +823,72 @@ describe("DragDropHelper Tests", () => {
     let dd: any = new DragDropChoices(survey);
     expect(dd.getRootElement(survey)).toBe(h1);
     expect(dd.getRootElement(survey, creator)).toBe(h2);
+  });
+
+  test("an open dropdown list keeps its own order outside design mode", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "dropdown", name: "q1", choices: ["a", "b", "c"] }]
+    });
+    const question = survey.getQuestionByName("q1");
+    const dropdown = question.dropdownListModel;
+    const before = dropdown.listModel.renderedActions.map(item => item.value);
+    const dragged = question.visibleChoices.filter(item => item.value === "a")[0];
+    const dropTarget = question.visibleChoices.filter(item => item.value === "c")[0];
+
+    const dd: any = new DragDropChoices(survey);
+    dd.parentElement = question;
+    dd.draggedElement = dragged;
+    dd.dropTarget = dropTarget;
+    dd["_isBottom"] = true;
+    dd.afterDragOver(document.createElement("div"));
+
+    const values = question.renderedChoices.map(item => item.value);
+    expect(values.indexOf("a")).toBeGreaterThan(values.indexOf("c"));
+    expect(dropdown.listModel.renderedActions.map(item => item.value)).toEqual(before);
+  });
+
+  test("an open dropdown list follows a dragged choice", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "dropdown", name: "q1", choices: ["a", "b", "c"] }]
+    });
+    survey.setDesignMode(true);
+    const question = survey.getQuestionByName("q1");
+    const dropdown = question.dropdownListModel;
+    const dragged = question.visibleChoices.filter(item => item.value === "a")[0];
+    const dropTarget = question.visibleChoices.filter(item => item.value === "c")[0];
+
+    const dd: any = new DragDropChoices(survey);
+    dd.parentElement = question;
+    dd.draggedElement = dragged;
+    dd.dropTarget = dropTarget;
+    dd["_isBottom"] = true;
+    dd.afterDragOver(document.createElement("div"));
+
+    const values = question.renderedChoices.map(item => item.value);
+    expect(values.indexOf("a")).toBeGreaterThan(values.indexOf("c"));
+    expect(dropdown.listModel.renderedActions.map(item => item.value)).toEqual(values);
+  });
+
+  test("an open tagbox list follows a dragged choice", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "tagbox", name: "q1", choices: ["a", "b", "c"] }]
+    });
+    survey.setDesignMode(true);
+    const question = survey.getQuestionByName("q1");
+    const dropdown = question.dropdownListModel;
+    const dragged = question.visibleChoices.filter(item => item.value === "a")[0];
+    const dropTarget = question.visibleChoices.filter(item => item.value === "c")[0];
+
+    const dd: any = new DragDropChoices(survey);
+    dd.parentElement = question;
+    dd.draggedElement = dragged;
+    dd.dropTarget = dropTarget;
+    dd["_isBottom"] = true;
+    dd.afterDragOver(document.createElement("div"));
+
+    const values = question.renderedChoices.map(item => item.value);
+    expect(values.indexOf("a")).toBeGreaterThan(values.indexOf("c"));
+    expect(dropdown.listModel.renderedActions.map(item => item.value)).toEqual(values);
   });
 
   test("getChoices", () => {

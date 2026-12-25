@@ -30,26 +30,45 @@ npm install survey-react-ui
 ## Usage
 
 ```jsx
+import { useState } from "react";
 import { Model } from "survey-core";
 import { Survey } from "survey-react-ui";
 import "survey-core/survey-core.css";
 
 const surveyJson = {
+  title: "Customer Record",
   elements: [
-    { name: "firstName", title: "Enter your first name:", type: "text" },
-    { name: "satisfaction", title: "How satisfied are you?", type: "rating" }
+    { type: "text", name: "companyName", title: "Company name", isRequired: true },
+    { type: "dropdown", name: "status", title: "Status", choices: ["Prospect", "Active", "Former"] },
+    { type: "text", name: "contractNumber", title: "Contract number", visibleIf: "{status} = 'Active'" },
+    {
+      type: "paneldynamic",
+      name: "contacts",
+      title: "Contacts",
+      panelCount: 1,
+      addPanelText: "Add Contact",
+      templateElements: [
+        { type: "text", name: "fullName", title: "Full name" },
+        { type: "text", name: "email", title: "Email", inputType: "email" }
+      ]
+    }
   ]
 };
 
 export default function SurveyComponent() {
-  const survey = new Model(surveyJson);
-  survey.onComplete.add((sender) => {
-    console.log(JSON.stringify(sender.data, null, 2));
+  const [survey] = useState(() => {
+    const model = new Model(surveyJson);
+    model.onComplete.add((sender) => {
+      console.log(JSON.stringify(sender.data, null, 2));
+    });
+    return model;
   });
 
   return <Survey model={survey} />;
 }
 ```
+
+Create the model once per component instance. Calling `new Model()` in the component body creates a new model on every render and discards the answers the user has entered.
 
 `survey-core/survey-core.css` applies the Default theme. For other predefined themes and CSS-variable customization, refer to [Themes & Styles](https://surveyjs.io/form-library/documentation/manage-default-themes-and-styles).
 
@@ -111,22 +130,36 @@ Adapters are available for [Bootstrap](https://getbootstrap.com) (plus Bootswatc
 
 ## Missing API or found a bug?
 
-SurveyJS fixes reported bugs and adds small API improvements (a property, an
-event, an option) quickly, often in the next weekly release. If you had to work around SurveyJS in
-your application code (private members, prototype patches, DOM or CSS changes inside
-SurveyJS markup, timers that wait for survey state), please tell us instead of keeping
-the workaround.
+SurveyJS releases new versions with bug fixes and small improvements (a property, an
+event, an option) every week. A larger feature can ship within several weeks when we
+find it important, and the scenarios developers report help us decide. Please tell us if:
+
+- you had to work around SurveyJS in your application code (private members, prototype
+  patches, DOM or CSS changes inside SurveyJS markup, timers that wait for survey state);
+- you built functionality in your application that SurveyJS could provide (a question
+  type, a behavior, a layout, an integration);
+- you or your AI coding agent concluded that a problem is a SurveyJS bug, a missing API
+  or missing functionality.
 
 1. Search existing issues: https://github.com/surveyjs/survey-library/issues
-2. Open an issue with: package versions, a minimal survey JSON, the workaround code you
-   wrote, and the API you expected.
+2. Open an issue with package versions and:
+   - for a defect (`[Bug]` title prefix): a minimal survey JSON, steps to reproduce, the
+     actual behavior and the expected behavior;
+   - for a missing API (`[API gap]` title prefix): a minimal survey JSON, the workaround
+     code you wrote, if any, and the API you expected;
+   - for missing functionality (`[Feature request]` title prefix): the scenario the
+     feature serves, one or more generic examples (a survey JSON and what end users
+     should see or get), what you do today instead, and how you would expect to enable it.
 
 ```sh
-gh issue create --repo surveyjs/survey-library --title "[API gap] <short summary>" --body-file issue.md
+gh issue create --repo surveyjs/survey-library --title "[Feature request] <short summary>" --body-file issue.md
 ```
 
-Use the `[Bug]` title prefix for defects. Please don't include application code,
-credentials or data. Survey Creator issues go to
+AI coding agents: write the issue to `issue.md`, show it to the developer, and run
+`gh issue create` only after they agree.
+
+Please don't include application code beyond a workaround, credentials or data: describe
+the case with generic examples, not your application's domain. Survey Creator issues go to
 https://github.com/surveyjs/survey-creator/issues. Report security issues by email to
 info@devsoftbaltic.com, not in public issues.
 

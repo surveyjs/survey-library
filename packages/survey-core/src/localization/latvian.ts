@@ -90,7 +90,7 @@ export var latvianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Atbildēts uz {0} / {1} jautājumiem",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Jautājums {0} par {1}",
+  questionPositionProgressText: "Jautājums {0} no {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Nav neviena jautājuma.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var latvianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Visas izvēles tiek atlasītas ranžēšanai",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Velciet izvēles šeit, lai tās sakārtotu",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rangs {0}",
   // [Auto-translated] "OK"
   ok: "LABI",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var latvianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "atvērt",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "lai aizvērtu"
+  keyboardHintCloseText: "lai aizvērtu",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "Treknrakstam",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "kursīvs",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "pasvītrošanai",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatējums",
+  // [Auto-translated] "Bold"
+  richTextBold: "Treknrakstā",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Slīpraksts",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Pasvītrojums",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Saite",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Punktu saraksts",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numurētais saraksts",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Skaidrs formatējums",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Saites nosaukums",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Noņemt saiti",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopēt saiti",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Rediģēt saiti",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// vai mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Ievadiet saiti, kas sākas ar http://, https:// vai mailto:"
 };
 
 setupLocale({ localeCode: "lv", strings: latvianSurveyStrings, nativeName: "latviešu", englishName: "Latvian" });

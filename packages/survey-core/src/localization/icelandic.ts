@@ -90,7 +90,7 @@ export var icelandicSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Svarað {0} / {1} spurningum",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Spurning {0} {1}",
+  questionPositionProgressText: "Spurning {0} af {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Það er enginn síða eða spurningar í þessari könnun.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var icelandicSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Allir valkostir eru valdir til röðunar",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Dragðu val hér til að raða þeim",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Staða fyrir {0}",
   // [Auto-translated] "OK"
   ok: "ÓKEI",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var icelandicSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "til að opna",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "til að loka"
+  keyboardHintCloseText: "til að loka",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "fyrir feitletrað",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "fyrir skáletrun",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "fyrir undirstrikun",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Uppsetning",
+  // [Auto-translated] "Bold"
+  richTextBold: "Feitletrað",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Skáletrað",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Undirstrikaðu",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strika í gegn",
+  // [Auto-translated] "Link"
+  richTextLink: "Tengill",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Punktalisti",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Númeraður listi",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Skýr uppsetning",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Titill tengils",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Fjarlægja tengil",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Afrita tengil",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Breyta hlekk",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// eða mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Sláðu inn tengil sem byrjar á http://, https:// eða mailto:"
 };
 
 setupLocale({ localeCode: "is", strings: icelandicSurveyStrings, nativeName: "íslenska", englishName: "Icelandic" });

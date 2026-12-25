@@ -22,7 +22,7 @@ export class CharacterCounter extends Base {
 }
 
 /**
- * A base class for the [Single-Line Input](https://surveyjs.io/form-library/documentation/questiontextmodel) and [Long Text](https://surveyjs.io/form-library/documentation/questioncommentmodel) question types.
+ * A base class for the [Single-Line Input](https://surveyjs.io/form-library/documentation/questiontextmodel), [Long Text](https://surveyjs.io/form-library/documentation/questioncommentmodel), and [Rich Text](https://surveyjs.io/form-library/documentation/questionrichtextmodel) question types.
  */
 export class QuestionTextBase extends Question {
   // The display value is the value (a mask depends on its settings, not on names)
@@ -87,7 +87,7 @@ export class QuestionTextBase extends Question {
    * - `"onTyping"` - Updates the value on every key press.
    * - `"default"` (default) - Inherits the value from the `SurveyModel`'s [`textUpdateMode`](https://surveyjs.io/form-library/documentation/surveymodel#textUpdateMode) property.
    *
-   * > Do not use the `"onTyping"` mode if your survey contains many expressions. Expressions are re-evaluated each time a question value is changed. In `"onTyping"` mode, the question value changes frequently. This may cause performance degradation.
+   * > The `"onTyping"` mode can reduce performance in surveys with many expressions.
    */
   @property() textUpdateMode: string;
   protected getIsInputTextUpdate(): boolean {

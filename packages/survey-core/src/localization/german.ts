@@ -90,7 +90,7 @@ export var germanSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0}/{1} Fragen beantwortet",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Frage {0} {1}",
+  questionPositionProgressText: "Frage {0} von {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Es sind keine Fragen vorhanden.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var germanSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle Auswahlmöglichkeiten sind in einer Rangfolge angeordnet",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Ziehen Sie die Auswahl hierher, um sie zu ordnen",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang für {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
@@ -476,7 +478,45 @@ export var germanSurveyStrings = {
   // "to open"
   keyboardHintOpenText: "zum Öffnen",
   // "to close"
-  keyboardHintCloseText: "zum Schließen"
+  keyboardHintCloseText: "zum Schließen",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "für fett",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "für kursiv",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "zum Unterstreichen",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatierung",
+  // [Auto-translated] "Bold"
+  richTextBold: "Kühn",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kursiv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Unterstreichen",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Durchstreich",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Aufzählungsliste",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Nummerierte Liste",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Klare Formatierung",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Linktitel",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Link entfernen",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Link kopieren",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Link bearbeiten",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// oder Mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Geben Sie einen Link ein, der mit http://, https:// oder mailto beginnt:"
 };
 
 setupLocale({ localeCode: "de", strings: germanSurveyStrings, nativeName: "deutsch", englishName: "German" });

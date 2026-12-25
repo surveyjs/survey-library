@@ -90,7 +90,7 @@ export var welshSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Wedi ateb {0}/{1} cwestiwn",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Cwestiwn {0} {1}",
+  questionPositionProgressText: "Cwestiwn {0} o {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Does dim modd gweld tudalen na chwestiwn yn yr arolwg.",
   // "Thank you for completing the survey"
@@ -200,7 +200,7 @@ export var welshSurveyStrings = {
   // [Auto-translated] "Row {rowIndex}"
   rowIndexTemplateTitle: "Rhes {rowIndex}",
   // [Auto-translated] "{rowTitle}"
-  rowNameTemplateTitle: "{rhesTeitl}",
+  rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
   addPanel: "Ychwanegu o’r newydd",
   // "Remove"
@@ -301,6 +301,8 @@ export var welshSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Dewisir pob dewis ar gyfer graddio",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Llusgwch ddewisiadau yma i'w graddio",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Reng ar gyfer {0}",
   // [Auto-translated] "OK"
   ok: "OCÊ",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var welshSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "agor",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "cau"
+  keyboardHintCloseText: "cau",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "am feiddgar",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "ar gyfer italig",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "ar gyfer tanlinellu",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Fformatio",
+  // [Auto-translated] "Bold"
+  richTextBold: "Trwm",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Italig",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Tanlinellu",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strike through",
+  // [Auto-translated] "Link"
+  richTextLink: "Dolen",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Rhestr fwledi",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Rhestr wedi'i rhifo",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Fformatio clir",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Teitl y ddolen",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Tynnu dolen",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Copïo'r ddolen",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Golygu dolen",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, neu mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Rhowch ddolen sy'n dechrau gyda http://, https://, neu mailto:"
 };
 
 setupLocale({ localeCode: "cy", strings: welshSurveyStrings, nativeName: "cymraeg", englishName: "Welsh" });

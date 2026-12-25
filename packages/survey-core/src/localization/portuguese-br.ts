@@ -303,6 +303,8 @@ export var portugueseBrSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Todas as opções foram selecionadas para classificação",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Arraste as opções aqui para classificá-las",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ranking para {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
@@ -460,7 +462,45 @@ export var portugueseBrSurveyStrings = {
   // "to open"
   keyboardHintOpenText: "para abrir",
   // "to close"
-  keyboardHintCloseText: "para fechar"
+  keyboardHintCloseText: "para fechar",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "para negrito",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "para itálicos",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "para sublinhar",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatação",
+  // [Auto-translated] "Bold"
+  richTextBold: "Ousado",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Itálico",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Sublinhar",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Lista com marcadores",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Lista numerada",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Formatação clara",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Título do link",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Remover link",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Copiar link",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Editar link",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// ou mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Digite um link que comece com http://, https:// ou mailto:"
 };
 
 setupLocale({ localeCode: "pt-br", strings: portugueseBrSurveyStrings, nativeName: "português brasileiro", englishName: "Brazilian Portuguese" });

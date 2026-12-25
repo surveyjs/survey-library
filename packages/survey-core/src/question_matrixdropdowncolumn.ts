@@ -271,6 +271,7 @@ export class MatrixDropdownColumn extends Base
    * - [`"tagbox"`](https://surveyjs.io/form-library/documentation/api-reference/dropdown-tag-box-model)
    * - [`"text"`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model)
    * - [`"comment"`](https://surveyjs.io/form-library/documentation/api-reference/comment-field-model)
+   * - [`"richtext"`](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel)
    * - [`"boolean"`](https://surveyjs.io/form-library/documentation/api-reference/boolean-question-model)
    * - [`"expression"`](https://surveyjs.io/form-library/documentation/api-reference/expression-model)
    * - [`"rating"`](https://surveyjs.io/form-library/documentation/api-reference/rating-scale-question-model)
@@ -539,7 +540,7 @@ export class MatrixDropdownColumn extends Base
   /**
    * An expression that calculates a value for all cells in this column.
    *
-   * The `setValueExpression` is re-evaluated whenever a referenced question's value changes. If you also specify the [`setValueIf`](#setValueIf) expression, re-evaluation occurs only when it returns `true`.
+   * To apply the result conditionally, specify [`setValueIf`](#setValueIf).
    *
    * [Expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions (linkStyle))
    * @see defaultValueExpression

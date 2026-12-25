@@ -86,11 +86,11 @@ export var simplifiedChineseSurveyStrings = {
   // [Auto-translated] "{0} of {1}"
   panelDynamicProgressText: "{0}{1}",
   // [Auto-translated] "Panel {panelIndex}"
-  panelDynamicTabTextFormat: "面板 {面板索引}",
+  panelDynamicTabTextFormat: "面板 {panelIndex}",
   // "Answered {0}/{1} questions"
   questionsProgressText: "第 {0}/{1} 题",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "问题{0}{1}",
+  questionPositionProgressText: "问题 {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "问卷中没有问题或页面",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var simplifiedChineseSurveyStrings = {
   selectToRankEmptyRankedAreaText: "所有选项均被选中进行排名",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "将选项拖到此处以对其进行排名",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0}排名",
   // [Auto-translated] "OK"
   ok: "还行",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var simplifiedChineseSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "开场",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "结束"
+  keyboardHintCloseText: "结束",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "加粗",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "针对斜体",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "用于下划线",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "格式化",
+  // [Auto-translated] "Bold"
+  richTextBold: "粗体",
+  // [Auto-translated] "Italic"
+  richTextItalic: "斜体",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "下划线",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "删除线",
+  // [Auto-translated] "Link"
+  richTextLink: "链接",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "项目符号列表",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "编号列表",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "清晰格式化",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "链接标题",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "移除链接",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "复制链接",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "编辑链接",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://、https:// 或 mailto：",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "请输入以 http://、https:// 或 mailto 开头的链接："
 };
 
 setupLocale({ localeCode: "zh-cn", strings: simplifiedChineseSurveyStrings, nativeName: "简体中文", englishName: "Simplified Chinese" });

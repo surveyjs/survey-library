@@ -176,14 +176,14 @@ describe("Local sources: the membership of each records question follows from it
     expect(createQuestions()[1].q["recordsSource"] instanceof RowsDataSource, "the Multi-Select Matrix: a rows source").toBe(true);
     expect(createQuestions()[3].q["recordsSource"] instanceof ArrayDataSource, "the Dynamic Panel: an array source").toBe(true);
   });
-  test("the Dynamic Matrix's own source is an array source that pads up to rowCount, and its rows are added, removed and moved", () => {
-    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 3, columns: [{ name: "a", cellType: "text" }] }] });
+  test("the Dynamic Matrix's own source is an array source that pads up to the minimum, and its rows are added, removed and moved", () => {
+    const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", minRowCount: 3, columns: [{ name: "a", cellType: "text" }] }] });
     const q = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
-    // A value assigned shorter than rowCount keeps rowCount (the rowCount setter stores the records): two records read padded.
+    // A value below the minimum counts the minimum: its padded records are created records, stored.
     q.value = [{ a: 1 }];
     const source = q["recordsSource"];
     expect(source instanceof ArrayDataSource, "#1: an array source").toBe(true);
-    expect(q.value, "#2: the stored value is not padded").toEqual([{ a: 1 }]);
+    expect(q.value, "#2: the padded records are stored").toEqual([{ a: 1 }, {}, {}]);
     expect(source.recordCount, "#3: counted padded").toBe(3);
     expect(q["dataList"].count, "#3: the list").toBe(3);
     expect(source.readAt(0), "#4").toEqual({ a: 1 });

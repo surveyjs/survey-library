@@ -186,6 +186,8 @@ describe("the row drag from a matrix whose value is shorter than rowCount", () =
     const from = <QuestionMatrixDynamicModel>survey.getQuestionByName("m1");
     const to = <QuestionMatrixDynamicModel>survey.getQuestionByName("m2");
     from.value = [{ a: 1 }];
+    // The value gives the count; rowCount pads it again, with records not stored while nothing is rendered.
+    from.rowCount = 3;
     to.value = [{ a: 9 }];
     const row = from.visibleRows[0];
     const dd: any = new DragDropMatrixRows(survey, null, true);

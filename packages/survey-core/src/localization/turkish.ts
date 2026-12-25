@@ -90,7 +90,7 @@ export var turkishSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "{0}/{1} soru yanıtlandı",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "{0} soru {1}",
+  questionPositionProgressText: "Soru {0} / {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Ankette görüntülenecek sayfa ya da soru mevcut değil.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var turkishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Tüm seçenekler sıralanmıştır",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Seçimleri sıralamak için buraya sürükleyip bırakın",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} için rütbe",
   // [Auto-translated] "OK"
   ok: "TAMAM",
   // [Auto-translated] "Cancel"
@@ -476,7 +478,45 @@ export var turkishSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "açmak",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "kapanmak"
+  keyboardHintCloseText: "kapanmak",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "kalın için",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "italik için",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "altını çizmek için",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Biçimlendirme",
+  // [Auto-translated] "Bold"
+  richTextBold: "Kalın",
+  // [Auto-translated] "Italic"
+  richTextItalic: "italik",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Altını çizmek",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Üstü çizilme",
+  // [Auto-translated] "Link"
+  richTextLink: "Bağlantı",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Madde işaretli liste",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numaralı liste",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Biçimlendirmeyi temizle",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Bağlantı başlığı",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Bağlantıyı kaldır",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Bağlantıyı kopyala",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Bağlantıyı düzenle",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// veya mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https:// veya mailto ile başlayan bir bağlantı girin:"
 };
 
 setupLocale({ localeCode: "tr", strings: turkishSurveyStrings, nativeName: "türkçe", englishName: "Turkish" });

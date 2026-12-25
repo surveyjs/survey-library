@@ -700,21 +700,11 @@ export class Question extends SurveyElement<Question>
   }
   protected onValueNameChanged(oldValue: string): void {
     if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      this.name,
-      !!oldValue ? oldValue : this.name
-    );
+    this.notifySurveyOnRenamed();
     this.initDataFromSurvey();
   }
   protected onNameChanged(oldValue: string): void {
     this.locTitle.strChanged();
-    if (!this.survey) return;
-    this.lifecycleCallbacks.questionRenamed(
-      this,
-      oldValue,
-      this.valueName ? this.valueName : oldValue
-    );
   }
   protected getAllChildren(): Base[] {
     return [
@@ -835,12 +825,13 @@ export class Question extends SurveyElement<Question>
    * | Radio Button Group | `"string"` \| `"number"` \| `"boolean"` |
    * | Ranking | `"array"` |
    * | Rating Scale | `"number"` \| `"string"` \| `"boolean"` |
+   * | Rich Text | `"string"` |
    * | Slider | `"number"` \| `"array"` |
    * | Signature | `"string"` |
    * | Single-Line Input | `"string"` \| `"number"` \| `"date"` |
    * | Single-Select Matrix | `"object"` |
    * | Yes/No (Boolean) | `"boolean"` \| `"string"` \| `"number"` |
-   * @hidefor QuestionImageModel, QuestionHtmlModel
+   * @hidefor QuestionImageModel, QuestionHtmlModel, QuestionFilterModel
    * @since 3.1.1
    */
   public getValueType(): QuestionValueType {
@@ -902,6 +893,10 @@ export class Question extends SurveyElement<Question>
   public getPanels(): Array<IPanel> {
     return null;
   }
+  // The elements inside the choices, of the created choice panels only
+  public getChoiceElements(): Array<IElement> { return []; }
+  // The elements of the template the records are built from: a dynamic panel template, a detail panel
+  public getRecordTemplateElements(): Array<IElement> { return []; }
   protected getPageVisibleIndex(): number { return (<any>this.page)?.visibleIndex || -1; }
   public delete(doDispose: boolean = true): void {
     this.removeFromParent();
@@ -1021,8 +1016,6 @@ export class Question extends SurveyElement<Question>
   /**
    * A Boolean expression. If it evaluates to `false`, this question becomes hidden.
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    *
    * [View Demo](https://surveyjs.io/form-library/examples/implement-conditional-logic-to-change-question-visibility/ (linkStyle))
@@ -1090,28 +1083,32 @@ export class Question extends SurveyElement<Question>
   }
   /**
    * Returns the question type.
+   *
    * Possible values:
-   * - [*"boolean"*](https://surveyjs.io/Documentation/Library?id=questionbooleanmodel)
-   * - [*"checkbox"*](https://surveyjs.io/Documentation/Library?id=questioncheckboxmodel)
-   * - [*"comment"*](https://surveyjs.io/Documentation/Library?id=questioncommentmodel)
-   * - [*"dropdown"*](https://surveyjs.io/Documentation/Library?id=questiondropdownmodel)
-   * - [*"tagbox"*](https://surveyjs.io/form-library/documentation/questiontagboxmodel)
-   * - [*"expression"*](https://surveyjs.io/Documentation/Library?id=questionexpressionmodel)
-   * - [*"file"*](https://surveyjs.io/Documentation/Library?id=questionfilemodel)
-   * - [*"html"*](https://surveyjs.io/Documentation/Library?id=questionhtmlmodel)
-   * - [*"image"*](https://surveyjs.io/Documentation/Library?id=questionimagemodel)
-   * - [*"imagepicker"*](https://surveyjs.io/Documentation/Library?id=questionimagepickermodel)
-   * - [*"matrix"*](https://surveyjs.io/Documentation/Library?id=questionmatrixmodel)
-   * - [*"matrixdropdown"*](https://surveyjs.io/Documentation/Library?id=questionmatrixdropdownmodel)
-   * - [*"matrixdynamic"*](https://surveyjs.io/Documentation/Library?id=questionmatrixdynamicmodel)
-   * - [*"multipletext"*](https://surveyjs.io/Documentation/Library?id=questionmultipletextmodel)
-   * - [*"panel"*](https://surveyjs.io/Documentation/Library?id=panelmodel)
-   * - [*"paneldynamic"*](https://surveyjs.io/Documentation/Library?id=questionpaneldynamicmodel)
-   * - [*"radiogroup"*](https://surveyjs.io/Documentation/Library?id=questionradiogroupmodel)
-   * - [*"rating"*](https://surveyjs.io/Documentation/Library?id=questionratingmodel)
-   * - [*"ranking"*](https://surveyjs.io/Documentation/Library?id=questionrankingmodel)
-   * - [*"signaturepad"*](https://surveyjs.io/Documentation/Library?id=questionsignaturepadmodel)
-   * - [*"text"*](https://surveyjs.io/Documentation/Library?id=questiontextmodel)
+   *
+   * - [`"boolean"`](https://surveyjs.io/Documentation/Library?id=questionbooleanmodel)
+   * - [`"checkbox"`](https://surveyjs.io/Documentation/Library?id=questioncheckboxmodel)
+   * - [`"comment"`](https://surveyjs.io/Documentation/Library?id=questioncommentmodel)
+   * - [`"dropdown"`](https://surveyjs.io/Documentation/Library?id=questiondropdownmodel)
+   * - [`"tagbox"`](https://surveyjs.io/form-library/documentation/questiontagboxmodel)
+   * - [`"expression"`](https://surveyjs.io/Documentation/Library?id=questionexpressionmodel)
+   * - [`"file"`](https://surveyjs.io/Documentation/Library?id=questionfilemodel)
+   * - [`"filter"`](https://surveyjs.io/form-library/documentation/api-reference/questionfiltermodel)
+   * - [`"html"`](https://surveyjs.io/Documentation/Library?id=questionhtmlmodel)
+   * - [`"image"`](https://surveyjs.io/Documentation/Library?id=questionimagemodel)
+   * - [`"imagepicker"`](https://surveyjs.io/Documentation/Library?id=questionimagepickermodel)
+   * - [`"matrix"`](https://surveyjs.io/Documentation/Library?id=questionmatrixmodel)
+   * - [`"matrixdropdown"`](https://surveyjs.io/Documentation/Library?id=questionmatrixdropdownmodel)
+   * - [`"matrixdynamic"`](https://surveyjs.io/Documentation/Library?id=questionmatrixdynamicmodel)
+   * - [`"multipletext"`](https://surveyjs.io/Documentation/Library?id=questionmultipletextmodel)
+   * - [`"panel"`](https://surveyjs.io/Documentation/Library?id=panelmodel)
+   * - [`"paneldynamic"`](https://surveyjs.io/Documentation/Library?id=questionpaneldynamicmodel)
+   * - [`"radiogroup"`](https://surveyjs.io/Documentation/Library?id=questionradiogroupmodel)
+   * - [`"rating"`](https://surveyjs.io/Documentation/Library?id=questionratingmodel)
+   * - [`"ranking"`](https://surveyjs.io/Documentation/Library?id=questionrankingmodel)
+   * - [`"richtext"`](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel)
+   * - [`"signaturepad"`](https://surveyjs.io/Documentation/Library?id=questionsignaturepadmodel)
+   * - [`"text"`](https://surveyjs.io/Documentation/Library?id=questiontextmodel)
    */
   public getType(): string {
     return "question";
@@ -1474,6 +1471,8 @@ export class Question extends SurveyElement<Question>
      rebuild: their questions write no static default into a record, and a question their first
      conditions hide keeps its answer, as for the objects built while the survey loads its data. */
   protected isBuildingChildrenForStoredRecords(): boolean { return false; }
+  // The question is built inside an object a records question builds for a record it holds (isBuildingChildrenForStoredRecords).
+  protected get isBuiltForStoredRecord(): boolean { return !!this.parentQuestion?.isBuildingChildrenForStoredRecords(); }
   // A records question while its value is being assigned (QuestionRecordsModel): its objects follow the assignment.
   protected isAssigningRecordsOfChildren(): boolean { return false; }
   /* The question is in an object a records question - at any depth - builds or updates while its value is
@@ -2159,8 +2158,6 @@ export class Question extends SurveyElement<Question>
   /**
    * A Boolean expression. If it evaluates to `true`, this question becomes required.
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    * @see isRequired
    */
@@ -2196,9 +2193,7 @@ export class Question extends SurveyElement<Question>
   public get commentId(): string {
     return this.renderedId + "_comment";
   }
-  /**
-   * A unique value for the `name` HTML attribute of grouped inputs (e.g. radio buttons), so that questions sharing the same `name` (such as copies inside a Dynamic Panel) do not collapse into one input group.
-   */
+  // A unique value for the `name` HTML attribute of grouped inputs (e.g. radio buttons), so that questions sharing the same `name` (such as copies inside a Dynamic Panel) do not collapse into one input group.
   public get questionName(): string {
     return this.name + "_" + this.id;
   }
@@ -2275,8 +2270,6 @@ export class Question extends SurveyElement<Question>
   }
   /**
    * A Boolean expression. If it evaluates to `false`, this question becomes read-only.
-   *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    *
@@ -2464,13 +2457,14 @@ export class Question extends SurveyElement<Question>
    * | Radio Button Group | `string` \| `number` \| `boolean` |
    * | Ranking | <code>Array&lt;string &#124; number &#124; boolean&gt;</code> |
    * | Rating Scale | `number` \| `string` \| `boolean` |
+   * | Rich Text | `string` |
    * | Slider | `number` \| `Array<number>` |
    * | Signature | `string` |
    * | Single-Line Input | `string` \| `number` \| `Date` |
    * | Single-Select Matrix | `object` |
    * | Yes/No (Boolean) | `boolean` \| `string` \| `number` |
    * @see getValueType
-   * @hidefor QuestionImageModel, QuestionHtmlModel
+   * @hidefor QuestionImageModel, QuestionHtmlModel, QuestionFilterModel
    */
   public get value(): any {
     return this.getValueCore();
@@ -2556,10 +2550,11 @@ export class Question extends SurveyElement<Question>
   /**
    * Specifies whether to display a button that clears the question value.
    *
-   * The button appears in the question title and stays hidden when the [title is hidden](#titleLocation). A question renders the button only when it supports a title action. Dropdown, Multi-Select Dropdown, and Signature Pad use this property for their own clear button. File Upload, HTML, Image, Expression, Dynamic Matrix, and Dynamic Panel do not show it.
+   * The button appears in the question title and stays hidden when the [title is hidden](#titleLocation). A question renders the button only when it supports a title action. Dropdown, Multi-Select Dropdown, and Signature Pad use this property for their own clear button.
    *
    * Default value: `false`
    * @since 3.2.3
+   * @hidefor QuestionFileModel, QuestionHtmlModel, QuestionImageModel, QuestionFilterModel, QuestionExpressionModel, QuestionMatrixDynamicModel, QuestionPanelDynamicModel
    */
   @property() allowClear: boolean;
   public get canShowClearButton(): boolean {
@@ -2736,7 +2731,7 @@ export class Question extends SurveyElement<Question>
    * - `{panel.other_question_name}` (to access questions inside the same dynamic panel)
    * - `{row.other_question_name}` (to access questions inside the same dynamic matrix or multi-column dropdown)
    *
-   * An expression can also include built-in and custom functions for advanced calculations. For example, if the `defaultValue` should be today's date, set the `defaultValueExpression` to `"today()"`, and the corresponding built-in function will be executed each time the survey is loaded. Refer to the following help topic for more information: [Built-In Functions](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#built-in-functions).
+   * An expression can also include built-in and custom functions for advanced calculations. For example, if the `defaultValue` should be today's date, set the `defaultValueExpression` to `"today()"`. Refer to the following help topic for more information: [Built-In Functions](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#built-in-functions).
    *
    * [View Demo](https://surveyjs.io/form-library/examples/specify-default-question-value-dynamically (linkStyle))
    * @see defaultValue
@@ -2753,32 +2748,28 @@ export class Question extends SurveyElement<Question>
   /**
    * A Boolean [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions). If it evaluates to `true`, the question value is reset to [default](#defaultValue).
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
    * @see setValueIf
    */
   @property() resetValueIf: string;
   /**
-   * A Boolean [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions). If it evaluates to `true`, the question value is set to a value calculated using the [`setValueExpression`](#setValueExpression).
+   * A Boolean [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that controls when SurveyJS updates the question value. When the condition evaluates to `true`, SurveyJS sets the question value to the result of [`setValueExpression`](https://surveyjs.io/form-library/documentation/api-reference/question#setValueExpression).
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
-   * [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
+   * [Demo: Dynamically Set and Reset Question Values](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
    * @see resetValueIf
    */
   @property() setValueIf: string;
   /**
    * An [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that calculates the question value.
    *
-   * The `setValueExpression` is re-evaluated whenever a referenced question's value changes. If you also specify the [`setValueIf`](#setValueIf) expression, re-evaluation occurs only when it returns `true`.
+   * To apply the result conditionally, specify [`setValueIf`](#setValueIf).
    *
    * [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
    * @see defaultValueExpression
    * @see resetValueIf
    */
   @property() setValueExpression: string;
-  public get resizeStyle() {
+  public get resizeStyle(): "none" | "horizontal" | "vertical" | "both" {
     return this.allowResizeComment ? "both" : "none";
   }
   /**
@@ -2863,11 +2854,6 @@ export class Question extends SurveyElement<Question>
   }
   // MERGE(V3): this doc block conflicts every merge - master (V2) adds `@since 2.5.30`, V3 omits
   // it (3.0.0 API in V3). Keep the V3 (no `@since`) doc on merge.
-  /**
-   * Returns the [`correctAnswer`](#correctAnswer) value used in quiz calculations. Descendant
-   * classes can override this method to exclude values that cannot be selected (for example,
-   * non-existent or invisible choices in select-based questions).
-   */
   protected getCorrectAnswerValue(): any {
     return this.correctAnswer;
   }
@@ -2897,6 +2883,10 @@ export class Question extends SurveyElement<Question>
   */
   public isAnswerCorrect(): boolean {
     return this.correctAnswerCount == this.quizQuestionCount;
+  }
+  // survey.clear(): the defaults apply again.
+  public updateValueOnSurveyClear(): void {
+    this.updateValueWithDefaults();
   }
   public updateValueWithDefaults(): void {
     if (this.isLoadingFromJson || (!this.isDesignMode && this.isDefaultValueEmpty())) return;
@@ -3159,6 +3149,21 @@ export class Question extends SurveyElement<Question>
         questions.push(this);
       }
     }
+  }
+  // The panels inside the nested elements, at any depth, for survey.getAllPanels(). The walk is the one of
+  // collectNestedQuestionsCore. The containers (a dynamic panel item, a detail panel, a choice panel) are not listed.
+  public addNestedPanels(list: Array<IPanel>, visibleOnly: boolean): void {
+    if (visibleOnly && !this.isVisible) return;
+    this.forEachNestedElement(info => {
+      if (info.location === "same" || info.role === "total") return;
+      let questions = getNestedElementQuestions(info);
+      if (info.element.isPanel) {
+        const panel = <PanelModel>info.element;
+        panel.addPanelsIntoList(list, visibleOnly);
+        if (visibleOnly) questions = panel.visibleQuestions;
+      }
+      questions.forEach(q => q.addNestedPanels(list, visibleOnly));
+    }, { build: "rows", visibleOnly: visibleOnly });
   }
   public getConditionJson(operator: string = null, path: string = null): any {
     const json = new JsonObject().toJsonObject(this);
@@ -3655,6 +3660,10 @@ export class Question extends SurveyElement<Question>
   // survey.setValue: the value it is about to store for the question's value name; the question may change it.
   public onSurveyValueChanging(newValue: any): any {
     return newValue;
+  }
+  // survey.setValue: the value equals the stored one, yet assigning it changes the question.
+  public isEqualSurveyValueChange(newValue: any): boolean {
+    return false;
   }
   updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
     newValue = this.getUnbindValue(newValue);

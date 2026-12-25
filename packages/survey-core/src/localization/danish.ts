@@ -90,7 +90,7 @@ export var danishSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Besvarede {0} / {1} spørgsmål",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Spørgsmål {0} {1}",
+  questionPositionProgressText: "Spørgsmål {0} af {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Der er ingen synlige spørgsmål.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var danishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle valg er udvalgt til rangering",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Træk valgmuligheder her for at rangere dem",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang for {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -476,7 +478,45 @@ export var danishSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "at åbne",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "Lukker"
+  keyboardHintCloseText: "Lukker",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "for fed",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "for kursiv",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "for understrik",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatering",
+  // [Auto-translated] "Bold"
+  richTextBold: "Fed",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kursiv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Understrik",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Opdelte punktopstillinger",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Nummereret liste",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Klar formatering",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Linktitel",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Fjern link",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopier link",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Rediger link",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// eller mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Indtast et link, der starter med http://, https:// eller mailto:"
 };
 
 setupLocale({ localeCode: "da", strings: danishSurveyStrings, nativeName: "dansk", englishName: "Danish" });

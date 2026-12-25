@@ -55,11 +55,10 @@ export interface ISurveyElementLifecycle {
   ): any;
   questionRemoved(question: IQuestion): any;
   panelRemoved(panel: IElement): any;
-  questionRenamed(
-    question: IQuestion,
-    oldName: string,
-    oldValueName: string
-  ): any;
+  // The name or the value name of a question, a panel or a page changed
+  elementRenamed(element: ISurveyElement): void;
+  // The choices of a question changed. removedElements: the elements inside the choices that are gone
+  choiceElementsChanged(question: IQuestion, removedElements: Array<IElement>): void;
   // A trigger property of a question changed, or the question order changed without an add or a remove
   questionTriggersChanged(): void;
   pageVisibilityChanged(page: IPage, newValue: boolean): any;

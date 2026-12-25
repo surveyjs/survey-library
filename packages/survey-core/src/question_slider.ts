@@ -356,7 +356,10 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
   }
 
   public getLabelCss = (locText: LocalizableString): string => {
-    return toCssClasses(this.cssClasses.label, locText.renderedHtml.length > 10 && this.cssClasses.labelLongMod);
+    const item = this.renderedLabels.find(label => label.locText === locText);
+    const edge = !!item && this.getLabelEdge(item);
+    return toCssClasses(this.cssClasses.label, locText.renderedHtml.length > 10 && this.cssClasses.labelLongMod,
+      edge === "first" && this.cssClasses.labelFirstMod, edge === "last" && this.cssClasses.labelLastMod);
   };
 
   public getLabelMaxWidth = (item: ItemValue): string => {
@@ -370,8 +373,21 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
       if (distance < nearest) nearest = distance;
     }
     if (!isFinite(nearest) || nearest <= 0) return "none";
+    // A centered label spreads half of its width to each side of its tick, the lowest and highest labels
+    // grow inward only (see getLabelEdge), so they get up to the middle of the gap to their neighbour.
+    if (this.getLabelEdge(item)) nearest /= 2;
     return (nearest / range) * 100 + "%";
   };
+
+  // The labels at the track ends are aligned to the start / end of their ticks instead of being centered,
+  // otherwise their text hangs out of the track, the question and, on narrow screens, the viewport.
+  // A label away from the ends has room on both sides and stays centered.
+  private getLabelEdge(item: ItemValue): "first" | "last" | undefined {
+    if (this.renderedLabels.length <= 1) return undefined;
+    if (item.value <= this.renderedMin) return "first";
+    if (item.value >= this.renderedMax) return "last";
+    return undefined;
+  }
 
   public get renderedLabelCount(): number {
     return this.labelCount < 0 ? 6 : this.labelCount;
@@ -386,7 +402,8 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
   }
 
   public get renderedMaxRangeLength(): number {
-    return this.maxRangeLength ?? this.renderedMax - this.renderedMin;
+    const { renderedMax: max, renderedMin: min } = this;
+    return this.maxRangeLength ?? Helpers.correctAfterPlusMinis(max, min, max - min);
   }
 
   public get renderedMinRangeLength(): number {
@@ -454,7 +471,7 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
     value[inputNumber] = newValue;
 
     for (let i = 0; i < value.length - 1; i++) {
-      if (Math.abs(value[i] - value[i + 1]) > renderedMaxRangeLength) {
+      if (this.getDistance(value[i], value[i + 1]) > renderedMaxRangeLength) {
         isOutOfRange = true;
         break;
       }
@@ -473,7 +490,7 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
     value[inputNumber] = newValue;
 
     for (let i = 0; i < value.length - 1; i++) {
-      if (Math.abs(value[i] - value[i + 1]) < renderedMinRangeLength) {
+      if (this.getDistance(value[i], value[i + 1]) < renderedMinRangeLength) {
         isOutOfRange = true;
         break;
       }
@@ -493,10 +510,9 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
   public getClosestToStepValue = (value: number): number => {
     const { step, renderedMin: min, renderedMax: max } = this;
 
-    const maxByStep = min + Math.trunc((max - min) / step) * step;
-    let result = min + Math.round((value - min) / step) * step;
-    result = Math.min(maxByStep, result);
-    return result;
+    const maxStepCount = Math.trunc(parseFloat(((max - min) / step).toFixed(8)));
+    const stepCount = Math.min(maxStepCount, Math.round((value - min) / step));
+    return Helpers.correctAfterPlusMinis(min, step, min + stepCount * step);
   };
 
   public handleRangeOnChange = (event: InputEvent): void => {
@@ -747,7 +763,7 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
 
     if (allowSwap) {
       for (let i = 0; i < renderedValue.length - 1; i++) {
-        if (Math.abs(renderedValue[i] - renderedValue[i + 1]) < renderedMinRangeLength && Array.isArray(this.oldValue)) {
+        if (this.getDistance(renderedValue[i], renderedValue[i + 1]) < renderedMinRangeLength && Array.isArray(this.oldValue)) {
           renderedValue = this.oldValue;
           break;
         }
@@ -924,6 +940,10 @@ export class QuestionSliderModel extends Question implements ISliderLabelItemOwn
       labels.push(this.createLabelItem(this.getLabelPosition(i)));
     }
     return labels;
+  }
+
+  private getDistance(a: number, b: number): number {
+    return Helpers.correctAfterPlusMinis(a, b, Math.abs(a - b));
   }
 
   private formatNumber(number:number) {

@@ -90,7 +90,7 @@ export var norwegianSurveyStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Besvarte {0} / {1} spørsmål",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Spørsmål {0} {1}",
+  questionPositionProgressText: "Spørsmål {0} av {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Det er ingen synlig side eller spørsmål i undersøkelsen.",
   // "Thank you for completing the survey"
@@ -301,6 +301,8 @@ export var norwegianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle valg er valgt for rangering",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Dra valg hit for å rangere dem",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang for {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
@@ -476,7 +478,45 @@ export var norwegianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "å åpne",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "for å avslutte"
+  keyboardHintCloseText: "for å avslutte",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "for fet skrift",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "for kursiv",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "for understrekning",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatering",
+  // [Auto-translated] "Bold"
+  richTextBold: "Fet skrift",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kursiv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Understrek",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Gjennomslag",
+  // [Auto-translated] "Link"
+  richTextLink: "Lenke",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Punktliste",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Nummerert liste",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Klar formatering",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Lenketittel",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Fjern lenke",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopier lenke",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Rediger lenke",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// eller mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Skriv inn en lenke som starter med http://, https:// eller mailto:"
 };
 
 setupLocale({ localeCode: "no", strings: norwegianSurveyStrings, nativeName: "norsk", englishName: "Norwegian" });

@@ -18,7 +18,7 @@
           :class="css.rootBackgroundImage"
           :style="vueSurvey.backgroundImageStyle"
         ></div>
-        <form @submit.prevent>
+        <component :is="nestedForm ? 'div' : 'form'" @submit.prevent>
           <SvComponent
             :is="'sv-scroll'"
             :disabled="vueSurvey.formScrollDisabled"
@@ -124,7 +124,7 @@
               ></SvComponent>
             </div>
           </SvComponent>
-        </form>
+        </component>
         <SvComponent
           :is="'sv-notifier'"
           :model="vueSurvey.notifier"
@@ -148,7 +148,9 @@ import {
   toRaw,
   ref,
   computed,
+  inject,
   onMounted,
+  provide,
   triggerRef
 } from "vue";
 import { useBase, useLocString } from "./base";
@@ -163,6 +165,9 @@ const props = defineProps<
       survey: SurveyModel;
     }
 >();
+// A survey drawn inside another survey is a div. A form inside a form is invalid HTML.
+const nestedForm = inject("surveyForm", false);
+provide("surveyForm", true);
 const root = ref<HTMLElement>();
 const updater = ref(1);
 const vueSurvey = computed((): SurveyModel => {

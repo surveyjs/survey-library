@@ -90,7 +90,7 @@ export var serbianStrings = {
   // "Answered {0}/{1} questions"
   questionsProgressText: "Odgovoreno na {0}/{1} pitanja",
   // [Auto-translated] "Question {0} of {1}"
-  questionPositionProgressText: "Pitanje {0} {1}",
+  questionPositionProgressText: "Pitanje {0} od {1}",
   // "The survey doesn't contain any visible elements."
   emptySurvey: "Nema vidljivih stranica ili pitanja u anketi.",
   // "Thank you for completing the survey"
@@ -198,7 +198,7 @@ export var serbianStrings = {
   // "There are no rows."
   noRowsText: "Nema redova.",
   // [Auto-translated] "Row {rowIndex}"
-  rowIndexTemplateTitle: "Red {rovIndex}",
+  rowIndexTemplateTitle: "Red {rowIndex}",
   // [Auto-translated] "{rowTitle}"
   rowNameTemplateTitle: "{rowTitle}",
   // "Add new"
@@ -301,6 +301,8 @@ export var serbianStrings = {
   selectToRankEmptyRankedAreaText: "Svi izbori su izabrani za rangiranje",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Prevucite izbore ovde da biste ih rangirali",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang za {0}",
   // [Auto-translated] "OK"
   ok: "U redu",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var serbianStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "otvoriti",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "zatvoriti"
+  keyboardHintCloseText: "zatvoriti",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "za podebljano",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "za kurziv",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "za podvlačenje",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatiranje",
+  // [Auto-translated] "Bold"
+  richTextBold: "Podebljano",
+  // [Auto-translated] "Italic"
+  richTextItalic: "kurziv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Podvuci",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Precrtavanje",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Nabrajana lista",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numerisana lista",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Jasno formatiranje",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Naslov linka",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Ukloni link",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopiraj link",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Link za uređivanje",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// ili mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Unesite link koji počinje sa http://, https:// ili mailto:"
 };
 
 setupLocale({ localeCode: "sr", strings: serbianStrings, nativeName: "srpski", englishName: "Serbian" });

@@ -301,6 +301,8 @@ export var koreanStrings = {
   selectToRankEmptyRankedAreaText: "모든 선택 항목이 순위를 위해 선택됩니다.",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "선택 항목을 여기로 드래그하여 순위를 매깁니다",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} 등급",
   // "OK"
   ok: "확인",
   // [Auto-translated] "Cancel"
@@ -458,7 +460,45 @@ export var koreanStrings = {
   // "to open"
   keyboardHintOpenText: "열기",
   // "to close"
-  keyboardHintCloseText: "닫기"
+  keyboardHintCloseText: "닫기",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "굵기",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "이탤릭체에 대하여",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "밑줄 밑줄",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "서식",
+  // [Auto-translated] "Bold"
+  richTextBold: "굵게",
+  // [Auto-translated] "Italic"
+  richTextItalic: "이탤릭",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "밑줄 긋기",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "취소",
+  // [Auto-translated] "Link"
+  richTextLink: "링크",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "글머리표 목록",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "번호가 매겨진 목록",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "명확한 서식",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "링크 제목",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "링크 제거",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "링크 복사",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "편집 링크",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, 또는 메일토:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https:// 또는 mailto로 시작하는 링크를 입력하세요:"
 };
 
 setupLocale({ localeCode: "ko", strings: koreanStrings, nativeName: "한국어", englishName: "Korean" });

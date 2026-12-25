@@ -67,7 +67,7 @@
   --sjs2-color-component-action-brand-tertiary-surface-default-icon: var(--mui-palette-primary-main);
   --sjs2-color-component-action-brand-tertiary-surface-default-bg: transparent;
   --sjs2-border-effect-component-action-brand-tertiary-surface-default: inset 0 0 0 1px
-    rgba(from var(--mui-palette-primary-main) r g b / 0.5);
+    rgb(from var(--mui-palette-primary-main) r g b / 0.5);
 
   --sjs2-color-component-action-brand-tertiary-surface-hovered-label: var(--mui-palette-primary-main);
   --sjs2-color-component-action-brand-tertiary-surface-hovered-icon: var(--mui-palette-primary-main);
@@ -80,7 +80,7 @@
   --sjs2-color-component-action-brand-tertiary-surface-disabled-icon: var(--mui-palette-action-disabled);
   --sjs2-color-component-action-brand-tertiary-surface-disabled-bg: transparent;
   --sjs2-border-effect-component-action-brand-tertiary-surface-disabled: inset 0 0 0 1px
-    rgba(from var(--mui-palette-primary-main) r g b / 0.5);
+    rgb(from var(--mui-palette-primary-main) r g b / 0.5);
 
   /* text buttons */
   --sjs2-color-component-action-brand-secondary-default-label: var(--mui-palette-primary-main);
@@ -264,7 +264,7 @@
   --sjs2-color-component-slider-default-thumb: var(--mui-palette-primary-main);
   --sjs2-color-component-slider-default-dot: var(--mui-palette-primary-main);
   --sjs2-color-component-slider-default-fg: var(--mui-palette-primary-main);
-  --sjs2-color-component-slider-default-bg: rgba(from var(--mui-palette-primary-main) r g b / 0.38);
+  --sjs2-color-component-slider-default-bg: rgb(from var(--mui-palette-primary-main) r g b / 0.38);
   --sjs2-color-utility-shadow-surface-default: var(--mui-palette-divider);
   --sjs2-color-utility-shadow-trigger-default: transparent;
 
@@ -1092,7 +1092,7 @@
     &:last-child {
       flex: 1 1 0;
       width: auto;
-      min-width: var(--sjs2-size-x1200);
+      min-width: var(--sd-progress-buttons-step-min-width);
       align-items: center;
 
       .sd-progress-buttons__page-title,

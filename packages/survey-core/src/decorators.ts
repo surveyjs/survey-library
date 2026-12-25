@@ -6,7 +6,7 @@ export interface IPropertyDecoratorOptions<T = any> {
   calcFunc?: (objectInstance?: any) => T;
   returnValue?: T;
   localizable?:
-  | { name?: string, onCreate?: (obj: Base, locStr: any) => void, defaultStr?: string | boolean, markdown?: boolean }
+  | { name?: string, onCreate?: (obj: Base, locStr: any) => void, defaultStr?: string | boolean, markdown?: boolean, allowEmpty?: boolean }
   | boolean;
   onSet?: (val: T, objectInstance: any, prevVal?: T) => void;
   onSetting?: (val: T, objectInstance: any, prevVal?: T) => T;
@@ -101,6 +101,10 @@ export function property(options: IPropertyDecoratorOptions = {}) {
         {
           get: function () {
             return this.getOrCreateLocStr(key, supportsMarkdown, defaultStr, (locStr) => {
+              // For a string without a serializable property; otherwise the property has the allowEmpty attribute
+              if (localizable && localizable.allowEmpty) {
+                locStr.allowEmpty = true;
+              }
               if (localizable && typeof localizable.onCreate === "function") {
                 localizable.onCreate(this, locStr);
               }

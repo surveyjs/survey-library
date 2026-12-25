@@ -407,23 +407,44 @@
 
 // Hovering a link (Figma 7036:13050). The same sheet as the floating toolbar: copy, the address, edit, delete.
 // 290px is 36.25 of the 8px unit. The address takes the room between the icon buttons and truncates.
-.sd-rich-text__link-preview {
+// The bar is a popup, so a container that clips its content does not cut it off. The anchor covers the
+// link's line and gives the popup its place and width. The model writes its top, left and height.
+.sd-rich-text__link-preview-anchor {
   position: absolute;
-  z-index: 21;
-  box-sizing: border-box;
-  display: flex;
   width: min(calc(36.25 * var(--sjs2-base-unit-size)), 100%);
-  padding: var(--sjs2-spacing-x050);
-  border-radius: calc(var(--sjs2-radius-component-action) + var(--sjs2-spacing-x050));
-  border: var(--sjs2-border-width-x100) solid var(--sjs2-color-border-basic-secondary);
-  background: var(--sjs2-color-utility-sheet);
-  box-shadow: var(--sjs2-border-effect-floating-default);
+  pointer-events: none;
 }
 
-.sd-rich-text__link-preview .sd-action-bar {
-  flex: 1 1 auto;
+.sd-rich-text__link-preview-popup.sv-popup--menu-popup {
+  height: 0;
+  pointer-events: auto;
+}
+
+.sd-rich-text__link-preview-popup.sv-popup--menu-popup > .sv-popup__container {
+  border-radius: calc(var(--sjs2-radius-component-action) + var(--sjs2-spacing-x050));
+  overflow: visible;
+}
+
+.sd-rich-text__link-preview-popup.sv-popup--menu-popup.sv-popup--bottom > .sv-popup__container {
+  margin-top: var(--sjs2-spacing-x050);
+}
+
+.sd-rich-text__link-preview-popup.sv-popup--menu-popup.sv-popup--top > .sv-popup__container {
+  margin-top: calc(-1 * var(--sjs2-spacing-x050));
+}
+
+// The link dialog is rendered inside this popup. Keep these rules on the bar's sheet only.
+.sd-rich-text__link-preview-popup > .sv-popup__container > .sv-popup__body-content,
+.sd-rich-text__link-preview-popup > .sv-popup__container > .sv-popup__body-content > .sv-popup__scrolling-content {
+  height: auto;
+  overflow: visible;
+}
+
+.sd-rich-text__link-preview.sd-action-bar {
+  box-sizing: border-box;
   flex-wrap: nowrap;
   width: 100%;
+  padding: var(--sjs2-spacing-x050);
   min-width: 0;
   --sd-action-bar-gap: 0px;
 }

@@ -28,6 +28,7 @@ export interface IHiddenAnswerTrackerOwner {
     onItem?: (index: number, record: any, item: QuestionRecordItem) => void): Array<{ index: number, record: any }>;
   isRecordInputContainerVisible(visibility: IRecordElementVisibility, q: Question): boolean;
   getQuestionsByValueName(name: string): Array<Question>;
+  isRecordAnswerShared(index: number, q: Question, isShown: (other: Question) => boolean): boolean;
   removeRecordAnswer(record: any, cleared: any, name: string): any;
   writeRecordChanges(changes: Array<{ index: number, record: any }>): void;
   // The built objects with the key their record's hidden-answer state is kept under.
@@ -148,8 +149,8 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
       inputs.forEach((inputKey: string, q: Question): void => {
         const flags = this.getRecordInputFlags(visibility, q);
         state[inputKey] = flags;
-        const isShared = (): boolean => owner.getQuestionsByValueName(q.getValueName()).some((other: Question): boolean =>
-          other !== q && (state[inputs.get(other)] ?? this.getRecordInputFlags(visibility, other)) === getHiddenAnswerFlags(true, true));
+        const isShared = (): boolean => owner.isRecordAnswerShared(index, q, (other: Question): boolean =>
+          (state[inputs.get(other)] ?? this.getRecordInputFlags(visibility, other)) === getHiddenAnswerFlags(true, true));
         if (!prevState || !this.isHiddenAnswerCleared(q, prevState[inputKey], flags, isShared)) return;
         cleared = owner.removeRecordAnswer(record, cleared, q.getValueName());
       });
@@ -159,10 +160,11 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
       states.set(source["getRecordStateKey"](index, record), this.getItemHiddenAnswerState(item, inputs));
     }));
   }
-  // The inputs that clear on hiding with the key of their flags: the value name, and the place among the questions that share it.
+  // The inputs that clear on hiding with the key of their flags: the place among the questions that share the value name, and the name.
+  // The place goes first: a value name may hold any character.
   private getInputs(): Map<Question, string> {
     const inputs = this.owner.getRecordConditionalInputs().filter((q: Question): boolean => this.owner.canRecordQuestionBeCleared(q, "onHidden"));
-    return new Map(inputs.map((q: Question): [Question, string] => [q, q.getValueName() + (this.getInputIndex(q) > 0 ? "/" + this.getInputIndex(q) : "")]));
+    return new Map(inputs.map((q: Question): [Question, string] => [q, this.getInputIndex(q) + "/" + q.getValueName()]));
   }
   // The questions of a built object have the same places.
   private getInputIndex(q: Question): number {

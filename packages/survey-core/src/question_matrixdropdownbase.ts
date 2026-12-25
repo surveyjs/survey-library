@@ -37,7 +37,7 @@ import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IData
 import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
 import { isEmptyDataValueRemoved } from "./data/data-compare";
-import { findQuestionsByValueName } from "./data/value-name-index";
+import { findQuestionsByValueName, ValueNameIndex } from "./data/value-name-index";
 import type { QuestionExpressionModel } from "./question_expression";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
@@ -657,10 +657,19 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
     return res;
   }
+  // The cells by value name; the detail panel has an index of its own. Cells are only added: another number of them or a renamed one drops the index.
+  private cellIndex: ValueNameIndex;
+  markQuestionListDirty(): void { this.cellIndex = undefined; }
   public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
-    const questions = this.cells.map(cell => cell.question).concat(this.detailPanel?.getQuestionsByValueName(name, caseInsensitive) || []);
-    return findQuestionsByValueName(questions, name, caseInsensitive);
+    if (this.cellIndex?.questions.length !== this.cells.length) {
+      this.cellIndex = new ValueNameIndex(this.cells.map(cell => cell.question));
+    }
+    const res = this.cellIndex.get(name, caseInsensitive);
+    if (!this.detailPanel) return res;
+    return findQuestionsByValueName(res.concat(this.detailPanel.getQuestionsByValueName(name, caseInsensitive)), name, caseInsensitive);
   }
+  // rowsVisibleIf hides the row, not its questions.
+  areQuestionsShown(): boolean { return this.isVisible; }
   // The questions of the record's keys clear their own answers; the owner removes the unknown keys (clearRecordUnknownKeys).
   public clearIncorrectValues(val: any): void {
     // A detail question's own clean-up needs the detail panel.

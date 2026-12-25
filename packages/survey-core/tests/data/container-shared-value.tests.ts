@@ -448,6 +448,60 @@ describe("records that were never opened", () => {
       expect(survey.data.O, "pageSize " + pageSize).toEqual([{}, {}, {}]);
     });
   });
+  // The records of a survey whose owner is not paged and paged: the same result is expected.
+  const checkOwner = (owner: any, records: Array<any>, act: (survey: SurveyModel) => void, expected: Array<any>): void => {
+    [0, 1].forEach(pageSize => {
+      const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [Object.assign({ name: "O", pageSize }, owner), text("x"), text("y")] });
+      survey.data = { O: plain(records) };
+      const question: any = survey.getQuestionByName("O");
+      expect((question.panels || question.visibleRows).length, "the objects are built, pageSize " + pageSize).toBe(pageSize || records.length);
+      act(survey);
+      expect(survey.getValue("O"), "pageSize " + pageSize).toEqual(expected);
+    });
+  };
+  const hidingSharers = [shared("text", "h1", { visibleIf: "{y} != 1" }), shared("text", "h2")];
+  const numbered = [1, 2, 3].map(k => ({ v: "z", k }));
+  test("onHidden: a sharer in a hidden owner doesn't keep the answer", () => {
+    checkOwner({ type: "paneldynamic", clearIfInvisible: "none", visibleIf: "{x} != 1", templateElements: hidingSharers.concat(text("k")) },
+      numbered, set(["x", 1], ["y", 1], ["x", 0]), [{ k: 1 }, { k: 2 }, { k: 3 }]);
+  });
+  test("onHidden: a sharer in a panel templateVisibleIf hides doesn't keep the answer", () => {
+    checkOwner({ type: "paneldynamic", clearIfInvisible: "none", templateVisibleIf: "{x} != 1 or {panel.k} = 1", templateElements: hidingSharers.concat(text("k")) },
+      numbered, set(["x", 1], ["y", 1], ["x", 0]), [{ v: "z", k: 1 }, { k: 2 }, { k: 3 }]);
+  });
+  const hiddenRows = { clearIfInvisible: "none", rowsVisibleIf: "{x} != 1 or {row.k} = 1", columns: hidingSharers.concat(text("k")).map(toColumn) };
+  test("onHidden: a sharer in a row rowsVisibleIf hides doesn't keep the answer", () => {
+    const owner = Object.assign({ type: "matrixdynamic", rowCount: 0 }, hiddenRows);
+    checkOwner(owner, numbered, set(["x", 1], ["y", 1], ["x", 0]), [{ v: "z", k: 1 }, { k: 2 }, { k: 3 }]);
+    const act = (survey: SurveyModel): void => { set(["x", 1], ["y", 1])(survey); survey.doComplete(); };
+    checkOwner(owner, numbered, act, [{ v: "z", k: 1 }, { k: 2 }, { k: 3 }]);
+  });
+  test("onHidden: a sharer in a hidden row of a matrix with fixed rows doesn't keep the answer", () => {
+    const survey = new SurveyModel({ clearInvisibleValues: "onHidden", elements: [Object.assign({ type: "matrixdropdown", name: "O", rows: ["r1", "r2"] }, hiddenRows)] });
+    survey.data = { O: { r1: { v: "z", k: 1 }, r2: { v: "z", k: 2 } } };
+    expect((<any>survey.getQuestionByName("O")).visibleRows).toHaveLength(2);
+    set(["x", 1], ["y", 1])(survey);
+    expect(survey.getValue("O")).toEqual({ r1: { v: "z", k: 1 }, r2: { k: 2 } });
+  });
+  test("onHidden: a value name that looks like the place of a sharer of another one doesn't mix their states", () => {
+    checkOwner({ type: "paneldynamic", templateElements: [shared("text", "h1", { visibleIf: "{x} = 9" }), shared("text", "h2", { visibleIf: "{x} = 8" }),
+      text("v/1", { visibleIf: "{y} != 1" }), text("1/v", { visibleIf: "{y} != 1" })] },
+    [{ v: "z", "v/1": 1, "1/v": 1 }, { v: "z", "v/1": 1, "1/v": 1 }], set(["x", 1], ["x", 2]), [{ v: "z", "v/1": 1, "1/v": 1 }, { v: "z", "v/1": 1, "1/v": 1 }]);
+  });
+  test("a quiet validation judges a question on another page that shares its value with one whose choices are loaded lazily", () => {
+    const lazy = shared("dropdown", "q2", { choicesLazyLoadEnabled: true });
+    const short = shared("text", "q1", { validators: [{ type: "text", minLength: 3 }] });
+    const survey = new SurveyModel({ elements: [{ type: "paneldynamic", name: "O", pageSize: 1, templateElements: [short, lazy] }] });
+    survey.data = { O: [{ v: "abc" }, { v: "abcd" }, { v: "abc" }] };
+    const owner = <any>survey.getQuestionByName("O");
+    owner.pageIndex = 1;
+    owner.panels[0].getQuestionByName("q1").value = "a";
+    owner.pageIndex = 0;
+    expect(survey.getValue("O")[1], "#1: the edit is stored").toEqual({ v: "a" });
+    expect(survey.validate(false), "#2: quiet").toBe(false);
+    survey.setValue("O", [{ v: "abc" }, { v: "abcd" }, { v: "abc" }]);
+    expect(survey.validate(false), "#3: corrected").toBe(true);
+  });
   test("a panel around the question hides under onHiddenContainer: the answer goes, whoever shares it", () => {
     ["panel", "detail"].forEach((place: Place) => {
       const kept = place === "detail" ? "z" : undefined;

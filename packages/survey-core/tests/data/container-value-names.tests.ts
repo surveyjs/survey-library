@@ -136,3 +136,54 @@ describe("a template or a row follows its questions", () => {
     expect([inRow("d"), inRow("v")], "#2: the columns first").toEqual([["d"], ["b", "e"]]);
   });
 });
+
+describe("a matrix row finds its questions by value name with an index", () => {
+  const createRow = (columns: Array<any>, json?: any): any => {
+    const survey = new SurveyModel({ elements: [Object.assign({ type: "matrixdynamic", name: "m", rowCount: 1, columns }, json)] });
+    return (<any>survey.getQuestionByName("m")).visibleRows[0];
+  };
+  const names = (row: any, valueName: string, caseInsensitive?: boolean): Array<string> => row.getQuestionsByValueName(valueName, caseInsensitive).map((q: any) => q.name);
+  test("the clean-up of incorrect answers asks each cell for its value name a number of times that doesn't grow with the columns", () => {
+    const countPerColumn = (count: number): number => {
+      const columns = Array.from({ length: count }, (_, i) => ({ name: "c" + i, cellType: "dropdown", choices: [1, 2] }));
+      const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 0, columns }] });
+      const record: any = {};
+      columns.forEach(column => { record[column.name] = 1; });
+      survey.data = { m: [record] };
+      expect((<any>survey.getQuestionByName("m")).visibleRows).toHaveLength(1);
+      const getValueName = Question.prototype.getValueName;
+      let calls = 0;
+      Question.prototype.getValueName = function (): string { calls++; return getValueName.call(this); };
+      try {
+        survey.clearIncorrectValues();
+      } finally {
+        Question.prototype.getValueName = getValueName;
+      }
+      expect(survey.data).toEqual({ m: [record] });
+      return calls / count;
+    };
+    expect(countPerColumn(40)).toBeLessThan(countPerColumn(10) * 1.5);
+  });
+  test("a renamed cell question is found under its new value name only", () => {
+    const row = createRow([{ name: "a", cellType: "text" }, { name: "b", cellType: "text" }]);
+    expect(names(row, "a"), "#1").toEqual(["a"]);
+    row.cells[0].question.valueName = "b";
+    expect(names(row, "a"), "#2").toEqual([]);
+    expect(names(row, "b"), "#3").toEqual(["a", "b"]);
+    row.cells[0].question.valueName = "";
+    expect(names(row, "a"), "#4").toEqual(["a"]);
+    row.cells[1].question.name = "c";
+    expect(names(row, "b"), "#5").toEqual([]);
+    expect(names(row, "c"), "#6").toEqual(["c"]);
+  });
+  test("the questions of a detail panel are found once it is created, after the cells", () => {
+    const row = createRow([{ name: "a", cellType: "text" }], { detailPanelMode: "underRow", detailElements: [{ type: "text", name: "d", valueName: "a" }, { type: "text", name: "A" }] });
+    expect(names(row, "a"), "#1").toEqual(["a"]);
+    row.showDetailPanel();
+    expect(names(row, "a"), "#2").toEqual(["a", "d"]);
+    expect(names(row, "A", true), "#3: the exact name wins, wherever the question is").toEqual(["A"]);
+    row.hideDetailPanel(true);
+    expect(names(row, "a"), "#4").toEqual(["a"]);
+    expect(names(row, "A", true), "#5").toEqual(["a"]);
+  });
+});

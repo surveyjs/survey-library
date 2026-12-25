@@ -147,10 +147,16 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
   }
   private getQuestionsBySameValueNames(): Array<Question> {
     const q = this.getQuestionData();
-    return !!q && q.isQuestion ? q["getQuestionsSharingValue"]().filter(question => question !== q) : [];
+    return !!q && q.isQuestion ? getQuestionsSharingValue(q).filter(question => question !== q) : [];
   }
   getRootObj(): any { return this.getQuestionData(); }
 }
+// The questions that store their values under the same value name in the same container (the survey, a record, a
+// composite), the question included. The survey doesn't know the questions of a record or a composite.
+function getQuestionsSharingValue(question: Question): Array<Question> {
+  return <Array<Question>>question.data?.getQuestionsByValueName?.(question.getValueName()) || [];
+}
+
 // The questions of a panel, by value name, as the survey finds a name.
 export class QuestionArrayGetterContext extends ValueGetterContextCore {
   constructor(private panel: PanelModelBase) {
@@ -681,6 +687,11 @@ export class Question extends SurveyElement<Question>
     }
     this.onValueNameChanged(oldValueName);
   }
+  protected markParentQuestionListDirty(): void {
+    super.markParentQuestionListDirty();
+    // A matrix cell has no parent: its row indexes it.
+    this.data?.markQuestionListDirty?.();
+  }
   protected onValueNameChanged(oldValue: string): void {
     if (!this.survey) return;
     this.notifySurveyOnRenamed();
@@ -771,10 +782,11 @@ export class Question extends SurveyElement<Question>
   protected getDependedQuestionsByValueName(isDependOn: boolean): Array<IQuestion> {
     return this.getQuestionsSharingValue();
   }
-  // The questions that store their values under the same value name in the same container (the survey, a record, a
-  // composite), this one included. The survey doesn't know the questions of a record or a composite.
   protected getQuestionsSharingValue(): Array<Question> {
-    return <Array<Question>>this.data?.getQuestionsByValueName?.(this.getValueName()) || [];
+    return getQuestionsSharingValue(this);
+  }
+  protected getOtherQuestionsSharingValue(): Array<Question> {
+    return this.getQuestionsSharingValue().filter(q => q !== this);
   }
   private getIsReadyDependendCore(isDependOn: boolean): Array<Question> {
     if (!this.survey) return [];
@@ -2589,7 +2601,8 @@ export class Question extends SurveyElement<Question>
     if (this.isVisibleInSurvey) return false;
     if (!!this.page && this.page.isStartPage) return false;
     if (!this.survey) return true;
-    return !this.getQuestionsSharingValue().some(q => q !== this && q.isVisible && q.isParentVisible && q.parentQuestion === this.parentQuestion);
+    if (this.data?.areQuestionsShown?.() === false) return true;
+    return !this.getOtherQuestionsSharingValue().some(q => q.isVisible && q.isParentVisible && q.parentQuestion === this.parentQuestion);
   }
   /**
    * Returns `true` if a parent element (page or panel) is visible.
@@ -3532,7 +3545,7 @@ export class Question extends SurveyElement<Question>
   // A key that belongs to any of them is a known key for all of them.
   protected isValueKeyKnown(key: string): boolean {
     if (this.hasValueKey(key)) return true;
-    return this.getQuestionsSharingValue().some(q => q !== this && q.hasValueKey(key));
+    return this.getOtherQuestionsSharingValue().some(q => q.hasValueKey(key));
   }
   // Tells whether a value has the JSON shape getValueType() reports.
   protected isValueOfValueType(val: any): boolean {

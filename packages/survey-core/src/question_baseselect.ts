@@ -1402,7 +1402,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   }
   private getQuestionsWithSameValueName(): Array<QuestionSelectBase> {
     if (!this.valueName) return [];
-    return <Array<QuestionSelectBase>>this.getQuestionsSharingValue().filter(q => q !== this && q.isDescendantOf("selectbase"));
+    return <Array<QuestionSelectBase>>this.getOtherQuestionsSharingValue().filter(q => q.isDescendantOf("selectbase"));
   }
   protected isValueDisabled(val: any): boolean {
     var itemValue = this.getItemByValue(val, this.getFilteredChoices());
@@ -2601,7 +2601,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   private canClearIncorrectValues(): boolean {
     if (this.canAddCustomChoices()) return false;
     if (this.carryForwardQuestion && !this.carryForwardQuestion.isReady) return false;
-    if (this.getQuestionsSharingValue().length > 1) return false;
+    if (this.getOtherQuestionsSharingValue().length > 0) return false;
     // Only validate against successfully loaded choices. An empty list is valid,
     // but missing URL parameters, pending requests, and errors are not results.
     if (this.hasChoicesUrl && (!this.choicesFromUrl || this.isRunningChoicesValue ||

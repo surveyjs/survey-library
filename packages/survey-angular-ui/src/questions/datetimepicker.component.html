@@ -1,0 +1,31 @@
+<div #contentElement [class]="model.getRootClass()">
+  <ng-template #field let-id="id" let-placeholder="placeholder" let-index="index">
+    <div [class]="model.getFieldClass()">
+      <div *ngIf="model.getMaskHintModel(index).hasHint; else pickerInput" [class]="model.cssClasses.maskWrapper">
+        <ng-container [ngTemplateOutlet]="pickerInput" [ngTemplateOutletContext]="{ id: id, placeholder: placeholder, index: index }"></ng-container>
+        <div *ngIf="model.getMaskHintModel(index).tail" [class]="model.cssClasses.maskHint" aria-hidden="true">
+          <span [class]="model.cssClasses.maskHintOffset">{{ model.getMaskHintModel(index).text }}</span>
+          <span>{{ model.getMaskHintModel(index).tail }}</span>
+        </div>
+      </div>
+      <sv-ng-action-bar [model]="model.getEditorButtons(index)"></sv-ng-action-bar>
+    </div>
+  </ng-template>
+  <ng-template #pickerInput let-id="id" let-placeholder="placeholder">
+    <input #input type="text" autocomplete="off" spellcheck="false" [class]="model.getControlClass()" [id]="id"
+      [placeholder]="placeholder" [disabled]="model.isDisabledAttr" [readOnly]="model.isReadOnlyAttr"
+      (blur)="model.onBlur($event)" (focus)="model.onFocus($event)" (keydown)="model.onKeyDown($event)" (keyup)="model.onKeyUp($event)"
+      [attr.aria-required]="model.a11y_input_ariaRequired" [attr.aria-label]="model.a11y_input_ariaLabel"
+      [attr.aria-labelledby]="model.a11y_input_ariaLabelledBy" [attr.aria-describedby]="model.a11y_input_ariaDescribedBy"
+      [attr.aria-invalid]="model.a11y_input_ariaInvalid" [attr.aria-errormessage]="model.a11y_input_ariaErrormessage" />
+  </ng-template>
+  <ng-container *ngIf="!model.range">
+    <ng-container *ngTemplateOutlet="field; context: { id: model.inputId, placeholder: model.renderedPlaceholder, index: 0 }"></ng-container>
+  </ng-container>
+  <div *ngIf="model.range" [class]="model.cssClasses.fields">
+    <ng-container *ngTemplateOutlet="field; context: { id: model.startInputId, placeholder: model.renderedStartPlaceholder, index: 0 }"></ng-container>
+    <span [class]="model.cssClasses.rangeSeparator">{{ model.rangeSeparatorText }}</span>
+    <ng-container *ngTemplateOutlet="field; context: { id: model.endInputId, placeholder: model.renderedEndPlaceholder, index: 1 }"></ng-container>
+  </div>
+  <sv-ng-popup *ngIf="!model.isInputReadOnly" [popupModel]="model.popupModel"></sv-ng-popup>
+</div>

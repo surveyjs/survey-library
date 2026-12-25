@@ -101,11 +101,15 @@ export class PopupModel<T = any> extends Base implements IPopupOptionsBase {
   // dropdown's list hides when its input loses the focus: for a popup whose layer lets the clicks
   // outside it reach the page, so one click both closes it and works.
   @property({ defaultValue: false }) hideOnFocusOut: boolean;
+  // A dropdown popup has no footer unless it asks for one. An overlay shows its footer either way.
+  @property({ defaultValue: false }) showFooter: boolean;
   // A scroll of the page or a parent moves the popup instead of closing it. Dropdown questions
   // set this from the survey's updateDropdownPopupPositionOnScroll.
   public shouldUpdatePositionOnScroll: () => boolean = () => false;
   @property({ defaultValue: "" }) cssClass: string;
   @property({ defaultValue: "" }) title: string;
+  @property({ defaultValue: "" }) description: string;
+  public onFooterActionsUpdated: EventBase<Base> = this.addEvent<Base>();
   @property({ defaultValue: "auto" }) overlayDisplayMode: "auto" | "tablet-dropdown-overlay" | "dropdown-overlay" | "plain";
   @property({ defaultValue: "popup" }) displayMode: "popup" | "overlay";
   @property({ defaultValue: "flex" }) positionMode: PositionMode;

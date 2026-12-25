@@ -471,7 +471,10 @@ export var defaultCss = {
     characterCounter: "sd-formbox__character-counter",
     onError: "sd-formbox--error",
     isValueChanged: "sd-formbox__input--value-changed",
-    hasMask: "sd-formbox__input--mask"
+    hasMask: "sd-formbox__input--mask",
+    maskWrapper: "sd-formbox__mask",
+    maskHint: "sd-formbox__mask-hint",
+    maskHintOffset: "sd-formbox__mask-hint-offset"
   },
   multipletext: {
     root: "sd-multipletext",
@@ -864,6 +867,30 @@ export var defaultCss = {
     labelText: "sd-slider__label-text",
     labelTextSecondaryMode: "sd-slider__label-text sd-slider__label-text--secondary",
     clearButton: "",
+  },
+  datetimepicker: {
+    root: "sd-datetimepicker",
+    rootRange: "sd-datetimepicker--range",
+    fields: "sd-datetimepicker__fields",
+    field: "sd-formbox sd-datetimepicker__field",
+    rootDisabled: "sd-formbox--disabled",
+    rootReadOnly: "sd-formbox--readonly",
+    rootPreview: "sd-formbox--preview",
+    onError: "sd-formbox--error",
+    content: "sd-question__content sd-question__content--datetimepicker",
+    control: "sd-formbox__input sd-datetimepicker__input",
+    maskWrapper: "sd-formbox__mask",
+    maskHint: "sd-formbox__mask-hint",
+    maskHintOffset: "sd-formbox__mask-hint-offset",
+    rangeSeparator: "sd-datetimepicker__separator",
+    group: "sd-formbox__group",
+    popup: "sv-datetimepicker-popup",
+    cleanButtonIconId: "icon-cancel-24x24",
+    calendarButtonIconId: "icon-calendar-24x24",
+    list: {
+      ...defaultSelectListCss,
+      root: defaultSelectListCss.root + " sv-datetime__time-list"
+    },
   },
   comment: {
     root: "sd-formbox sd-comment",

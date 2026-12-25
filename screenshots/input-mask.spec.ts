@@ -1,10 +1,10 @@
 import { expect, Locator } from "@playwright/test";
-import { frameworks, url, initSurvey, resetFocusToBody, compareScreenshot, baseTest as test, loadSurveyLocales } from "../e2e/helper";
+import { frameworks, url, initSurvey, resetFocusToBody, compareScreenshot, getButtonByText, baseTest as test, loadSurveyLocales } from "../e2e/helper";
 
 const title = "Input mask Screenshot";
 
-// A masked value is rendered as a left-to-right run whatever the survey direction (tier 01 of the
-// mask RTL series). The empty and the half-typed states are where the bidi reordering used to show.
+// A masked value stays a left-to-right run in a right-to-left survey and is packed to the right edge
+// together with the hint. The empty and half-typed states are where this shows.
 const maskedQuestions = [
   { type: "text", name: "date", title: "Date", maskType: "datetime" },
   { type: "text", name: "phone", title: "Phone", maskType: "pattern", maskSettings: { pattern: "+1 (999) 999-9999" } },
@@ -47,15 +47,15 @@ frameworks.forEach(framework => {
       const body = page.locator(".sd-body");
       const date = page.locator("[data-name='date'] input");
       const phone = page.locator("[data-name='phone'] input");
-      await expect(date).toHaveValue("dd/mm/yyyy");
-      await expect(phone).toHaveValue("+1 (___) ___-____");
+      await expect(date).toHaveValue("");
+      await expect(phone).toHaveValue("");
       await resetFocusToBody(page);
       await compareScreenshot(page, body, "input-mask-rtl-empty.png");
 
       await typeAt(date, 0, "12");
       await typeAt(phone, 0, "555");
-      await expect(date).toHaveValue("12/mm/yyyy");
-      await expect(phone).toHaveValue("+1 (555) ___-____");
+      await expect(date).toHaveValue("12/");
+      await expect(phone).toHaveValue("+1 (555) ");
       await resetFocusToBody(page);
       await compareScreenshot(page, body, "input-mask-rtl-half-typed.png");
 
@@ -80,7 +80,7 @@ frameworks.forEach(framework => {
       const body = page.locator(".sd-body");
       const date = page.locator("[data-name='date'] input");
       await typeAt(date, 0, "12");
-      await expect(date).toHaveValue("12/dd/yyyy");
+      await expect(date).toHaveValue("12/");
       await resetFocusToBody(page);
       await compareScreenshot(page, body, "input-mask-rtl-container.png");
 
@@ -99,9 +99,45 @@ frameworks.forEach(framework => {
       const body = page.locator(".sd-body");
       const date = page.locator("[data-name='date'] input");
       await typeAt(date, 0, "12");
-      await expect(date).toHaveValue("12/dd/yyyy");
+      await expect(date).toHaveValue("12/");
       await resetFocusToBody(page);
       await compareScreenshot(page, body, "input-mask-ltr.png");
+    });
+
+    test("Check a card number pattern with a placeholder", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, {
+        showQuestionNumbers: false,
+        width: "600px",
+        elements: [{
+          type: "text",
+          name: "cardNumber",
+          title: "Card number",
+          isRequired: true,
+          maskType: "pattern",
+          maskSettings: { pattern: "9999 9999 9999 9999" },
+          placeholder: "1234 5678 9012 3456",
+        }]
+      });
+      const question = page.locator("[data-name='cardNumber']");
+      const card = question.locator("input");
+      await expect(card).toHaveAttribute("placeholder", "1234 5678 9012 3456");
+      await expect(card).toHaveValue("");
+      await resetFocusToBody(page);
+      await compareScreenshot(page, question, "input-mask-card-placeholder.png");
+
+      await getButtonByText(page, "Complete").click();
+      await expect(question).toHaveClass(/sd-question--error/);
+      await compareScreenshot(page, question, "input-mask-card-empty-error.png");
+
+      await typeAt(card, 0, "1234");
+      await expect(card).toHaveValue("1234 ");
+      await resetFocusToBody(page);
+      await compareScreenshot(page, question, "input-mask-card-partial.png");
+
+      await getButtonByText(page, "Complete").click();
+      await expect(question).toHaveClass(/sd-question--error/);
+      await compareScreenshot(page, question, "input-mask-card-partial-error.png");
     });
   });
 });

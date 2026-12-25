@@ -27,6 +27,8 @@ export interface IHiddenAnswerTrackerOwner {
   collectRecordChangesWithoutObjects(properties: HashTable<any>, clean: (index: number, record: any, visibility: IRecordElementVisibility) => any,
     onItem?: (index: number, record: any, item: QuestionRecordItem) => void): Array<{ index: number, record: any }>;
   isRecordInputContainerVisible(visibility: IRecordElementVisibility, q: Question): boolean;
+  getQuestionsByValueName(name: string): Array<Question>;
+  isRecordAnswerShared(index: number, q: Question, isShown: (other: Question) => boolean): boolean;
   removeRecordAnswer(record: any, cleared: any, name: string): any;
   writeRecordChanges(changes: Array<{ index: number, record: any }>): void;
   // The built objects with the key their record's hidden-answer state is kept under.
@@ -38,7 +40,7 @@ const HIDDEN_ANSWER_SELF = 1;
 const HIDDEN_ANSWER_CONTAINER = 2;
 // The flags taken before an assignment builds objects anew, and the objects that existed then (takeHiddenAnswerFlags).
 export interface IHiddenAnswerFlags {
-  inputs: Array<Question>;
+  inputs: Map<Question, string>;
   items: Set<QuestionRecordItem>;
   flags: Map<any, HashTable<number>>;
 }
@@ -133,22 +135,24 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
   public clearHiddenAnswersWithoutObjects(properties: HashTable<any>): void {
     const owner = this.owner;
     if (!owner.canCleanRecordsWithoutObjects()) return;
-    const inputs = owner.getRecordConditionalInputs().filter((q: Question): boolean => owner.canRecordQuestionBeCleared(q, "onHidden"));
-    if (inputs.length === 0) return;
+    const inputs = this.getInputs();
+    if (inputs.size === 0) return;
     if (!this.states)this.states = new Map<any, HashTable<number>>();
     const states = this.states;
     const source = owner.recordsSource;
     owner.writeRecordChanges(owner.collectRecordChangesWithoutObjects(properties, (index: number, record: any, visibility: IRecordElementVisibility): any => {
       const key = source["getRecordStateKey"](index, record);
       const prevState = states.get(key);
-      const state: HashTable<number> = {};
+      // The inputs run in turn, as a built object's questions do: one that comes later still has its previous flags.
+      const state: HashTable<number> = Object.assign({}, prevState);
       let cleared: any = undefined;
-      inputs.forEach((q: Question): void => {
-        const name = q.getValueName();
+      inputs.forEach((inputKey: string, q: Question): void => {
         const flags = this.getRecordInputFlags(visibility, q);
-        state[name] = flags;
-        if (!prevState || !this.isHiddenAnswerCleared(q, prevState[name], flags)) return;
-        cleared = owner.removeRecordAnswer(record, cleared, name);
+        state[inputKey] = flags;
+        const isShared = (): boolean => owner.isRecordAnswerShared(index, q, (other: Question): boolean =>
+          (state[inputs.get(other)] ?? this.getRecordInputFlags(visibility, other)) === getHiddenAnswerFlags(true, true));
+        if (!prevState || !this.isHiddenAnswerCleared(q, prevState[inputKey], flags, isShared)) return;
+        cleared = owner.removeRecordAnswer(record, cleared, q.getValueName());
       });
       states.set(key, state);
       return cleared;
@@ -156,25 +160,34 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
       states.set(source["getRecordStateKey"](index, record), this.getItemHiddenAnswerState(item, inputs));
     }));
   }
+  // The inputs that clear on hiding with the key of their flags: the place among the questions that share the value name, and the name.
+  // The place goes first: a value name may hold any character.
+  private getInputs(): Map<Question, string> {
+    const inputs = this.owner.getRecordConditionalInputs().filter((q: Question): boolean => this.owner.canRecordQuestionBeCleared(q, "onHidden"));
+    return new Map(inputs.map((q: Question): [Question, string] => [q, this.getInputIndex(q) + "/" + q.getValueName()]));
+  }
+  // The questions of a built object have the same places.
+  private getInputIndex(q: Question): number {
+    return this.owner.getQuestionsByValueName(q.getValueName()).indexOf(q);
+  }
   // The visibility flags of an input in a record without an object: its own and that of the panels around it.
   private getRecordInputFlags(visibility: IRecordElementVisibility, q: Question): number {
     return getHiddenAnswerFlags(visibility.isVisible(q), this.owner.isRecordInputContainerVisible(visibility, q));
   }
   // The flags a built object's questions give the inputs (see clearHiddenAnswersWithoutObjects).
-  private getItemHiddenAnswerState(item: QuestionRecordItem, inputs: Array<Question>): HashTable<number> {
+  private getItemHiddenAnswerState(item: QuestionRecordItem, inputs: Map<Question, string>): HashTable<number> {
     const state: HashTable<number> = {};
-    inputs.forEach((input: Question): void => {
-      const name = input.getValueName();
-      const q = item.getQuestionsByValueName(name)[0];
+    inputs.forEach((inputKey: string, input: Question): void => {
+      const q = item.getQuestionsByValueName(input.getValueName())[this.getInputIndex(input)];
       if (!q) return;
-      state[name] = getHiddenAnswerFlags(q.visible, isHiddenAnswerContainerVisible((el: PanelModelBase): boolean => el.visible, q, null));
+      state[inputKey] = getHiddenAnswerFlags(q.visible, isHiddenAnswerContainerVisible((el: PanelModelBase): boolean => el.visible, q, null));
     });
     return state;
   }
-  // A transition that clears: the question hid itself, or - under "onHiddenContainer" - a panel around it hid.
-  private isHiddenAnswerCleared(q: Question, prev: number, flags: number): boolean {
+  // A transition that clears: the question hid itself and no visible one shares the answer, or - under "onHiddenContainer" - a panel around it hid.
+  private isHiddenAnswerCleared(q: Question, prev: number, flags: number, isShared?: () => boolean): boolean {
     if (prev === undefined) return false;
-    if ((prev & HIDDEN_ANSWER_SELF) && !(flags & HIDDEN_ANSWER_SELF)) return true;
+    if ((prev & HIDDEN_ANSWER_SELF) && !(flags & HIDDEN_ANSWER_SELF) && !isShared?.()) return true;
     return (prev & HIDDEN_ANSWER_CONTAINER) && !(flags & HIDDEN_ANSWER_CONTAINER) && this.owner.canRecordQuestionBeCleared(q, "onHiddenContainer");
   }
   /* The question's own insert, remove and move renumber the flags kept by record index; the end of an
@@ -215,8 +228,8 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
   public takeHiddenAnswerFlags(oldRecords: any): IHiddenAnswerFlags {
     const owner = this.owner;
     if (!owner.getSurvey() || owner.areInvisibleElementsShowing || owner.isRemoteData) return undefined;
-    const inputs = owner.getRecordConditionalInputs().filter((q: Question): boolean => owner.canRecordQuestionBeCleared(q, "onHidden"));
-    if (inputs.length === 0) return undefined;
+    const inputs = this.getInputs();
+    if (inputs.size === 0) return undefined;
     const flags = new Map<any, HashTable<number>>();
     if (!!this.states) {
       this.states.forEach((state: HashTable<number>, key: any): void => { flags.set(key, state); });
@@ -233,11 +246,10 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
       const prevState = taken.flags.get(key);
       if (taken.items.has(item) || !prevState) return;
       const state = this.getItemHiddenAnswerState(item, taken.inputs);
-      taken.inputs.forEach((input: Question): void => {
-        const name = input.getValueName();
-        if (!this.isHiddenAnswerCleared(input, prevState[name], state[name])) return;
-        const q = item.getQuestionsByValueName(name)[0];
-        const isSelfHidden = (prevState[name] & HIDDEN_ANSWER_SELF) && !(state[name] & HIDDEN_ANSWER_SELF);
+      taken.inputs.forEach((inputKey: string, input: Question): void => {
+        if (!this.isHiddenAnswerCleared(input, prevState[inputKey], state[inputKey])) return;
+        const q = item.getQuestionsByValueName(input.getValueName())[this.getInputIndex(input)];
+        const isSelfHidden = (prevState[inputKey] & HIDDEN_ANSWER_SELF) && !(state[inputKey] & HIDDEN_ANSWER_SELF);
         if (!!q) q.clearValueIfInvisible(isSelfHidden ? "onHidden" : "onHiddenContainer");
       });
     });

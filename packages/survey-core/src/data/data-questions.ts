@@ -3,12 +3,9 @@ import { getUnwrappedName, IValueGetterInfo } from "../conditions/conditionProce
 import type { Question } from "../question";
 
 // A one-part name inside a container is looked up as the survey looks it up: the unwrap postfix stripped, then a
-// question by its value name, case-insensitive (setDataQuestion takes what the caller found). The caller reads the
-// stored key when no question owns the name. No callback: a record's lookup runs for every name of every expression.
-export function getDataQuestionName(name: string): string {
-  return getUnwrappedName(name) ?? name;
-}
-export function setDataQuestion(res: IValueGetterInfo, question: Question): void {
+// question by its value name, case-insensitive. The caller reads the stored key when no question owns the name.
+export function setDataQuestion(res: IValueGetterInfo, name: string, container: { getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> }): void {
+  const question = container.getQuestionsByValueName(getUnwrappedName(name) ?? name, true)?.[0];
   if (!question) return;
   res.isFound = true;
   res.obj = question;

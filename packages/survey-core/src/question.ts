@@ -14,7 +14,7 @@ import { CustomWidgetCollection } from "./questionCustomWidgets";
 import { settings } from "./settings";
 import { SurveyModel } from "./survey";
 import { PanelModel, PanelModelBase } from "./panel";
-import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { setDataQuestion } from "./data/data-questions";
 import { RendererFactory } from "./rendererFactory";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -146,28 +146,17 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
     return false;
   }
   private getQuestionsBySameValueNames(): Array<Question> {
-    const res = new Array<Question>();
     const q = this.getQuestionData();
-    if (!q || !q.isQuestion) return res;
-    if (q.parent && q.parent.isPanel) {
-      this.fillQuestions((<PanelModel>q.parent).getQuestionsByValueName(q.getValueName()), q, res);
-    }
-    if (res.length === 0 && !!q.survey) {
-      this.fillQuestions((<any>q.survey).getQuestionsByValueName(q.getValueName()), q, res);
-    }
-    return res;
-  }
-  private fillQuestions(qs: Array<Question>, q: Question, res: Array<Question>): void {
-    if (Array.isArray(qs)) {
-      qs.forEach((question) => {
-        if (question !== q) {
-          res.push(question);
-        }
-      });
-    }
+    return !!q && q.isQuestion ? getQuestionsSharingValue(q).filter(question => question !== q) : [];
   }
   getRootObj(): any { return this.getQuestionData(); }
 }
+// The questions that store their values under the same value name in the same container (the survey, a record, a
+// composite), the question included. The survey doesn't know the questions of a record or a composite.
+function getQuestionsSharingValue(question: Question): Array<Question> {
+  return <Array<Question>>question.data?.getQuestionsByValueName?.(question.getValueName()) || [];
+}
+
 // The questions of a panel, by value name, as the survey finds a name.
 export class QuestionArrayGetterContext extends ValueGetterContextCore {
   constructor(private panel: PanelModelBase) {
@@ -175,7 +164,7 @@ export class QuestionArrayGetterContext extends ValueGetterContextCore {
   }
   protected isSearchNameRevert(): boolean { return true; }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    setDataQuestion(res, this.panel.getQuestionByValueName(getDataQuestionName(name), true));
+    setDataQuestion(res, name, this.panel);
   }
 }
 
@@ -698,6 +687,11 @@ export class Question extends SurveyElement<Question>
     }
     this.onValueNameChanged(oldValueName);
   }
+  protected markParentQuestionListDirty(): void {
+    super.markParentQuestionListDirty();
+    // A matrix cell has no parent: its row indexes it.
+    this.data?.markQuestionListDirty?.();
+  }
   protected onValueNameChanged(oldValue: string): void {
     if (!this.survey) return;
     this.notifySurveyOnRenamed();
@@ -786,7 +780,13 @@ export class Question extends SurveyElement<Question>
     return this.getIsReadyDependendCore(false);
   }
   protected getDependedQuestionsByValueName(isDependOn: boolean): Array<IQuestion> {
-    return this.survey.questionsByValueName(this.getValueName());
+    return this.getQuestionsSharingValue();
+  }
+  protected getQuestionsSharingValue(): Array<Question> {
+    return getQuestionsSharingValue(this);
+  }
+  protected getOtherQuestionsSharingValue(): Array<Question> {
+    return this.getQuestionsSharingValue().filter(q => q !== this);
   }
   private getIsReadyDependendCore(isDependOn: boolean): Array<Question> {
     if (!this.survey) return [];
@@ -2601,7 +2601,8 @@ export class Question extends SurveyElement<Question>
     if (this.isVisibleInSurvey) return false;
     if (!!this.page && this.page.isStartPage) return false;
     if (!this.survey) return true;
-    return !this.survey.hasVisibleQuestionByValueName(this);
+    if (this.data?.areQuestionsShown?.() === false) return true;
+    return !this.getOtherQuestionsSharingValue().some(q => q.isVisible && q.isParentVisible && q.parentQuestion === this.parentQuestion);
   }
   /**
    * Returns `true` if a parent element (page or panel) is visible.
@@ -3544,10 +3545,7 @@ export class Question extends SurveyElement<Question>
   // A key that belongs to any of them is a known key for all of them.
   protected isValueKeyKnown(key: string): boolean {
     if (this.hasValueKey(key)) return true;
-    if (!this.survey) return false;
-    const questions = this.survey.questionsByValueName(this.getValueName());
-    if (!Array.isArray(questions)) return false;
-    return questions.some((q: any) => q !== this && q instanceof Question && q.hasValueKey(key));
+    return this.getOtherQuestionsSharingValue().some(q => q.hasValueKey(key));
   }
   // Tells whether a value has the JSON shape getValueType() reports.
   protected isValueOfValueType(val: any): boolean {

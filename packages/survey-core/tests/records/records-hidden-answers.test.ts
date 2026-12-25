@@ -57,6 +57,10 @@ class FakeOwner implements IHiddenAnswerTrackerOwner {
     });
     return changes;
   }
+  public getQuestionsByValueName(name: string): Array<any> { return this.inputs.filter(q => q.getValueName() === name); }
+  public isRecordAnswerShared(index: number, q: any, isShown: (other: any) => boolean): boolean {
+    return this.getQuestionsByValueName(q.getValueName()).some(other => other !== q && isShown(other));
+  }
   public isRecordInputContainerVisible(visibility: any, q: any): boolean { return !this.containerHidden.has(visibility.index); }
   public removeRecordAnswer(record: any, cleared: any, name: string): any {
     const res = Object.assign({}, cleared || record);
@@ -111,7 +115,7 @@ describe("HiddenAnswerTracker: clearIfInvisible over the records without an obje
     const { owner, tracker } = create([{ a: 1 }]);
     owner.items[0] = new FakeItem({ a: new FakeItemQuestion(true, true) });
     tracker.clearHiddenAnswersWithoutObjects({});
-    expect(tracker["states"].get(0), "#1: shown, inside a shown panel").toEqual({ a: 3 });
+    expect(tracker["states"].get(0), "#1: shown, inside a shown panel").toEqual({ "0/a": 3 });
     owner.items[0] = undefined;
     owner.selfHidden.add("0:a");
     tracker.clearHiddenAnswersWithoutObjects({});
@@ -148,8 +152,8 @@ describe("HiddenAnswerTracker: the states follow the record indexes", () => {
     owner.selfHidden.add("1:a");
     tracker.clearHiddenAnswersWithoutObjects({});
     tracker.follow({ kind: "move", remap: (index: number): number => 1 - index });
-    expect(tracker["states"].get(0), "#1: the hidden one is first now").toEqual({ a: 2 });
-    expect(tracker["states"].get(1), "#2").toEqual({ a: 3 });
+    expect(tracker["states"].get(0), "#1: the hidden one is first now").toEqual({ "0/a": 2 });
+    expect(tracker["states"].get(1), "#2").toEqual({ "0/a": 3 });
   });
   test("the end of an assignment from outside keeps the states of the records that stay", () => {
     const kept = createWithStates();

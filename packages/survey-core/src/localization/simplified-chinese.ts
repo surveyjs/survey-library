@@ -301,6 +301,8 @@ export var simplifiedChineseSurveyStrings = {
   selectToRankEmptyRankedAreaText: "所有选项均被选中进行排名",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "将选项拖到此处以对其进行排名",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0}排名",
   // [Auto-translated] "OK"
   ok: "还行",
   // [Auto-translated] "Cancel"

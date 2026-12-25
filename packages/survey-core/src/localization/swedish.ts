@@ -301,6 +301,8 @@ export var swedishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alla alternativ är valda för rangordning",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Dra alternativ hit för att rangordna dem",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang för {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"

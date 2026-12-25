@@ -301,6 +301,8 @@ export var russianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Все варианты отбираются для ранжирования",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Перетащите варианты сюда для их ранжирования",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ранг для {0}",
   // "OK"
   ok: "Хорошо",
   // [Auto-translated] "Cancel"

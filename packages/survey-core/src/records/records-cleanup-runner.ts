@@ -18,6 +18,7 @@ export interface IRecordCleanupRunnerOwner {
   writeRecordChanges(changes: Array<{ index: number, record: any }>): void;
   getRecordUnknownKeys(recordIndex: number, record: any): Array<string>;
   getRecordTemplateQuestion(key: string): Question;
+  getQuestionsByValueName(name: string): Array<Question>;
   createRecordCleanupObject(index: number, record: any): IRecordCleanupObject;
   getDataFilteredProperties(): HashTable<any>;
   // A template question the clean-up does not judge.
@@ -80,7 +81,7 @@ export class RecordCleanupRunner {
   /* The record a temporary object of the clean-up judges: the object reads and writes a copy of it,
      never the list. item is the object once it is built; while it is built (isBuilding) the object the
      type does not know is it, and its writes are dropped - a build loads the record without writing. */
-  private recordCleanupScope = new ValueScope<{ index: number, copy: any, item: ISurveyData, isBuilding: boolean }>();
+  private recordCleanupScope = new ValueScope<{ index: number, copy: any, item: ISurveyData, isBuilding: boolean, isValidation: boolean }>();
   /* The JSON the temporary objects are built from (build), made once per walk and parsed for each
      object: an object shares no value or error with the next one. Outside a walk it is made each time. */
   private recordCleanupWalkScope = new ValueScope<{ json: string }>();
@@ -124,7 +125,7 @@ export class RecordCleanupRunner {
           const key = q.getValueName();
           const cleanup = q["getAnswerCleanupAtComplete"](record[key]);
           if (cleanup === undefined) objectQuestions.push(q);
-          if (cleanup === "clear") delete res[key];
+          if (cleanup === "clear" && owner.getQuestionsByValueName(key).length < 2) delete res[key];
         });
         if (objectQuestions.length === 0) return res;
         const cleaned = this.cleanRecordWithObject(index, record, clean);
@@ -178,17 +179,21 @@ export class RecordCleanupRunner {
     const cleanup = this.recordCleanupScope.value;
     return !!cleanup && cleanup.isBuilding;
   }
+  // The temporary object is made to validate its record, not to clean it.
+  public get isRecordValidation(): boolean {
+    return !!this.recordCleanupScope.value?.isValidation;
+  }
   // The record index of a temporary object, -1 for any other object.
   public getRecordCleanupIndex(item: ISurveyData, isUnknownItem: boolean): number {
     return this.getRecordCleanupCopy(item, isUnknownItem) !== undefined ? this.recordCleanupScope.value.index : -1;
   }
   /* A copy of the record, cleaned by a temporary object of the type (clearIncorrectValuesWithoutObjects):
-     clean runs the object's own released clean-up. */
-  public cleanRecordWithObject(index: number, record: any, clean: (cleanupObject: IRecordCleanupObject) => void): any {
+     clean runs the object's own released clean-up, or its validation (isValidation). */
+  public cleanRecordWithObject(index: number, record: any, clean: (cleanupObject: IRecordCleanupObject) => void, isValidation: boolean = false): any {
     const owner = this.owner;
     const copy = Object.assign({}, record);
     owner.getRecordUnknownKeys(index, record).forEach((key: string): void => { delete copy[key]; });
-    const cleanup = { index: index, copy: copy, item: <ISurveyData>undefined, isBuilding: true };
+    const cleanup = { index: index, copy: copy, item: <ISurveyData>undefined, isBuilding: true, isValidation: isValidation };
     let cleanupObject: IRecordCleanupObject = undefined;
     try {
       this.recordCleanupScope.run(cleanup, (): void => {

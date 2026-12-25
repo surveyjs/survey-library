@@ -301,6 +301,8 @@ export var greekSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Όλες οι επιλογές επιλέγονται για κατάταξη",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Σύρετε τις επιλογές εδώ για να τις κατατάξετε",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Κατάταξη για {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

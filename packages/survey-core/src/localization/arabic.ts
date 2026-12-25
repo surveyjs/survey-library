@@ -301,6 +301,8 @@ export var arabicSurveyStrings = {
   selectToRankEmptyRankedAreaText: "تم اختيار جميع الخيارات للترتيب",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "اسحب الخيارات هنا لترتيبها",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "الرتبة {0}",
   // "OK"
   ok: "موافق",
   // "Cancel"

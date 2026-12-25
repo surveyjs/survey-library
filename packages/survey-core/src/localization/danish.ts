@@ -301,6 +301,8 @@ export var danishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle valg er udvalgt til rangering",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Træk valgmuligheder her for at rangere dem",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang for {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

@@ -301,6 +301,8 @@ export var persianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "همه گزینه ها برای رتبه بندی انتخاب می شوند",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "گزینه ها را در اینجا بکشید تا آنها را رتبه بندی کنید",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "رتبه برای {0}",
   // [Auto-translated] "OK"
   ok: "باشه",
   // [Auto-translated] "Cancel"

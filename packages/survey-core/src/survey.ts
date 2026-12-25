@@ -122,7 +122,7 @@ import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
 import { isDataChangeSilent } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
-import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { setDataQuestion } from "./data/data-questions";
 import { DataScope } from "./data/data-scope";
 import { createHash, HashDataStore, ObjectDataStore } from "./data/data-store";
 import { ElementIndex } from "./element-index";
@@ -213,7 +213,7 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
     return undefined;
   }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    setDataQuestion(res, this.survey.getQuestionByValueName(getDataQuestionName(name), true));
+    setDataQuestion(res, name, this.survey);
   }
   protected isSearchNameRevert(): boolean { return true; }
 }

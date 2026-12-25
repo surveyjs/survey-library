@@ -36,6 +36,7 @@ import { IDataSourceField } from "./data-source/data-source-interfaces";
 import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
 import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
+import { findQuestionsByValueName, ValueNameIndex } from "./data/value-name-index";
 import type { QuestionExpressionModel } from "./question_expression";
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
@@ -647,28 +648,19 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     }
     return res;
   }
+  // The cells by value name; the detail panel has an index of its own. Cells are only added: another number of them or a renamed one drops the index.
+  private cellIndex: ValueNameIndex;
+  markQuestionListDirty(): void { this.cellIndex = undefined; }
   public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
-    if (caseInsensitive) {
-      name = name.toLocaleLowerCase();
+    if (this.cellIndex?.questions.length !== this.cells.length) {
+      this.cellIndex = new ValueNameIndex(this.cells.map(cell => cell.question));
     }
-    let res = [];
-    for (var i = 0; i < this.cells.length; i++) {
-      const cell = this.cells[i];
-      const q = cell.question;
-      if (!q) continue;
-      let valueName = q.getValueName();
-      if (caseInsensitive) {
-        valueName = valueName.toLocaleLowerCase();
-      }
-      if (valueName === name) {
-        res.push(cell.question);
-      }
-    }
-    if (!!this.detailPanel) {
-      res = res.concat(this.detailPanel.getQuestionsByValueName(name, caseInsensitive));
-    }
-    return res;
+    const res = this.cellIndex.get(name, caseInsensitive);
+    if (!this.detailPanel) return res;
+    return findQuestionsByValueName(res.concat(this.detailPanel.getQuestionsByValueName(name, caseInsensitive)), name, caseInsensitive);
   }
+  // rowsVisibleIf hides the row, not its questions.
+  areQuestionsShown(): boolean { return this.isVisible; }
   // The questions of the record's keys clear their own answers; the owner removes the unknown keys (clearRecordUnknownKeys).
   public clearIncorrectValues(val: any): void {
     // A detail question's own clean-up needs the detail panel.
@@ -796,12 +788,18 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   }
   protected buildCells(value: any) {
     this.runSettingValue((): void => {
-      var columns = this.data.columns;
-      for (var i = 0; i < columns.length; i++) {
-        var cell = this.createCell(columns[i]);
+      const columns = this.data.columns;
+      let waiting: Array<Question> = [];
+      columns.forEach((column: MatrixDropdownColumn, index: number): void => {
+        const cell = this.createCell(column);
         this.cells.push(cell);
-        this.fillQuestionFromStoredFields(cell.question, value);
-      }
+        // "Other" asks the questions that share the value about a choice its question lacks: that question is filled once they all exist.
+        waiting = waiting.concat(cell.question).filter(q => {
+          const isWaiting = q["showOtherItem"] && !!q.valueName && columns.some((c, i) => i > index && (c.valueName || c.name) === q.valueName);
+          if (!isWaiting)this.fillQuestionFromStoredFields(q, value);
+          return isWaiting;
+        });
+      });
     });
   }
   // A new question keeps what it computed for a field the record lacks; a row with nothing stored, its defaults.

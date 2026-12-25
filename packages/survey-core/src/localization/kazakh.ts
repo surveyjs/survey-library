@@ -301,6 +301,8 @@ export var kazakhStrings = {
   selectToRankEmptyRankedAreaText: "Барлық таңдаулар рейтингке таңдалады",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Таңдаулар санын осында апарыңыз",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Рейтинг {0}",
   // [Auto-translated] "OK"
   ok: "ЖАҚСЫ",
   // [Auto-translated] "Cancel"

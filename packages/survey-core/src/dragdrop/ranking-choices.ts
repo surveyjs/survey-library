@@ -32,6 +32,11 @@ export class DragDropRankingChoices extends DragDropChoices {
       draggedElementShortcut.style.left = rect.x;
     }
     draggedElementShortcut.style.top = rect.y;
+    // The shortcut is as wide as the dragged item, so it matches the container width
+    if (this.parentElement) {
+      draggedElementShortcut.style.width = draggedElementNode.offsetWidth + "px";
+      draggedElementShortcut.style.maxWidth = "none";
+    }
     this.domAdapter.rootElement.append(draggedElementShortcut);
     const shortcutHeight = draggedElementShortcut.offsetHeight;
     let clientY = event.clientY;
@@ -52,7 +57,13 @@ export class DragDropRankingChoices extends DragDropChoices {
   }
 
   private get shortcutClass(): string {
-    return toCssClasses(this.parentElement.cssClasses.root, IsMobile && this.parentElement.cssClasses.rootMobileMod);
+    const question = <QuestionRankingModel>this.parentElement;
+    // The rank dropdown mode class keeps the dragged copy styled as the item it copies (rank button, "+")
+    return toCssClasses(
+      question.cssClasses.root,
+      IsMobile && question.cssClasses.rootMobileMod,
+      !!question.rankDropdownEnabled && question.cssClasses.rootRankDropdownMod
+    );
   }
 
   protected getDropTargetByDataAttributeValue(dataAttributeValue: string): ItemValue {

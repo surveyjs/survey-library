@@ -64,6 +64,7 @@
   line-height: var(--sd-action-title-line-height);
   color: var(--sd-action-title-color);
   padding: var(--sd-action-title-padding);
+  box-sizing: content-box;
   transition: color $transition-duration;
 }
 

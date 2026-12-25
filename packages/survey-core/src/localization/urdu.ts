@@ -301,6 +301,8 @@ export var urduSurveyStrings = {
   selectToRankEmptyRankedAreaText: "درجہ بندی کے لئے تمام اختیارات منتخب کیے جاتے ہیں",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "انہیں درجہ دینے کے لئے انتخاب کو یہاں گھسیٹیں",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} کے لیے رینک",
   // [Auto-translated] "OK"
   ok: "ٹھيک ہے",
   // [Auto-translated] "Cancel"

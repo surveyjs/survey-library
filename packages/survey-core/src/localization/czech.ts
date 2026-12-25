@@ -301,6 +301,8 @@ export var czechSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Všechny možnosti jsou vybrány pro pořadí",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Přetažením voleb sem je seřadíte",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Hodnost pro {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

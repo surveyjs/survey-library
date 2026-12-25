@@ -303,6 +303,8 @@ export var haitianCreoleStrings = {
   selectToRankEmptyRankedAreaText: "Tout chwa yo chwazi pou klasman",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Trennen chwa isit la pou klase yo",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Grad pou {0}",
   // "OK"
   ok: "OKE",
   // "Cancel"

@@ -38,6 +38,7 @@ class FakeOwner implements IRecordCleanupRunnerOwner {
     return Object.keys(record).filter((key: string): boolean => key.indexOf("unknown") === 0);
   }
   public getRecordTemplateQuestion(key: string): any { return this.templates.filter((t: FakeTemplate) => t.name === key)[0]; }
+  public getQuestionsByValueName(name: string): Array<any> { return this.templates.filter((t: FakeTemplate) => t.name === name); }
   public createRecordCleanupObject(index: number, record: any): IRecordCleanupObject {
     this.built.push(index);
     return !!this.createObject ? this.createObject(index, record) : createObject({});

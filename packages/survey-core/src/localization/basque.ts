@@ -301,6 +301,8 @@ export var basqueSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Aukera guztiak sailkapenerako aukeratzen dira",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Aukerak hemen dituzu sailkatzeko",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Maila {0}",
   // [Auto-translated] "OK"
   ok: "Ados",
   // [Auto-translated] "Cancel"

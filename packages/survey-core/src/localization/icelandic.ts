@@ -301,6 +301,8 @@ export var icelandicSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Allir valkostir eru valdir til röðunar",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Dragðu val hér til að raða þeim",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Staða fyrir {0}",
   // [Auto-translated] "OK"
   ok: "ÓKEI",
   // [Auto-translated] "Cancel"

@@ -301,6 +301,8 @@ export var spanishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Todas las opciones están seleccionadas para la clasificación",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Arrastre las opciones aquí para clasificarlas",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rango para {0}",
   // "OK"
   ok: "Aceptar",
   // "Cancel"

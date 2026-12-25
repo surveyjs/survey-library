@@ -301,6 +301,8 @@ export var bulgarianStrings = {
   selectToRankEmptyRankedAreaText: "Всички избори се избират за класиране",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Плъзнете изборите тук, за да ги класирате",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ранг за {0}",
   // [Auto-translated] "OK"
   ok: "Добре",
   // [Auto-translated] "Cancel"

@@ -301,6 +301,8 @@ export var portugueseSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Todas as opções são selecionadas para classificação",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Arraste as opções aqui para classificá-las",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ranking para {0}",
   // [Auto-translated] "OK"
   ok: "OKEY",
   // [Auto-translated] "Cancel"

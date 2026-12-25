@@ -301,6 +301,8 @@ export var germanSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle Auswahlmöglichkeiten sind in einer Rangfolge angeordnet",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Ziehen Sie die Auswahl hierher, um sie zu ordnen",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang für {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"

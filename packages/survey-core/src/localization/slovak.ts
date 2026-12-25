@@ -301,6 +301,8 @@ export var slovakSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Všetky možnosti sú vybrané na poradie",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Presunutím možností sem ich zoradíte",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Hodnosť pre {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

@@ -301,6 +301,8 @@ export var macedonianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Сите избори се избрани за рангирање",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Повлечете избори тука за да ги рангирате",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ранг за {0}",
   // [Auto-translated] "OK"
   ok: "ДОБРО",
   // [Auto-translated] "Cancel"

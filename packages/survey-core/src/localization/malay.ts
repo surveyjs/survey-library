@@ -301,6 +301,8 @@ export var malaySurveyStrings = {
   selectToRankEmptyRankedAreaText: "Semua pilihan dipilih untuk kedudukan",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Seret pilihan di sini untuk meletakkan kedudukan mereka",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Pangkat untuk {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

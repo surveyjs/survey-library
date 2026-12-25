@@ -301,6 +301,8 @@ export var indonesianStrings = {
   selectToRankEmptyRankedAreaText: "Semua pilihan dipilih untuk peringkat",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Seret pilihan di sini untuk memberi peringkat",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Pangkat untuk {0}",
   // [Auto-translated] "OK"
   ok: "OKE",
   // [Auto-translated] "Cancel"

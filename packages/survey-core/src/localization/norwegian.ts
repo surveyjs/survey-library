@@ -301,6 +301,8 @@ export var norwegianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle valg er valgt for rangering",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Dra valg hit for å rangere dem",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang for {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"

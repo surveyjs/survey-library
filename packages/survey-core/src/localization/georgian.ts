@@ -301,6 +301,8 @@ export var georgianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "ყველა არჩევანი შეირჩევა რეიტინგისთვის",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "გადაიტანეთ არჩევანი აქ, რომ დაასახელოთ ისინი",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "რეიტინგი {0}",
   // [Auto-translated] "OK"
   ok: "კარგი",
   // [Auto-translated] "Cancel"

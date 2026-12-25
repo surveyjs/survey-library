@@ -301,6 +301,8 @@ export var welshSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Dewisir pob dewis ar gyfer graddio",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Llusgwch ddewisiadau yma i'w graddio",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Reng ar gyfer {0}",
   // [Auto-translated] "OK"
   ok: "OCÊ",
   // [Auto-translated] "Cancel"

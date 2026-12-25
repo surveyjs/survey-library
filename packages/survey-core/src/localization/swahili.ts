@@ -301,6 +301,8 @@ export var swahiliStrings = {
   selectToRankEmptyRankedAreaText: "Chaguo zote huchaguliwa kwa cheo",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Buruta chaguzi hapa ili kuziorodhesha",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Cheo kwa {0}",
   // [Auto-translated] "OK"
   ok: "Sawa kabisa",
   // [Auto-translated] "Cancel"

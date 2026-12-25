@@ -74,8 +74,8 @@ function reportCalculatedValue(ctx: LintContext, variable: string, definitionQue
 }
 
 // A host variable and a survey data key of the same name are not two things that happen to be
-// spelled alike: the survey stores answers in valuesHash, setVariable() deletes valuesHash[name]
-// before storing the variable (src/survey.ts, "delete this.valuesHash[name]"), and the value
+// spelled alike: the survey stores answers in a hash, setVariable() deletes the name from it
+// before storing the variable (src/survey.ts, setVariableCore), and the value
 // getter consults the variables hash before the data. So the respondent's answer is gone the
 // moment the host injects the variable, and every {name} reads the host value from then on.
 //

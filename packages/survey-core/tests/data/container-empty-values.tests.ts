@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { SurveyModel } from "../../src/survey";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
+import { FunctionFactory } from "../../src/functionsfactory";
 import { IContainer, ContainerName, containerNames, recordNames, fixedNames, titles, prefixes, createContainer, clearContainers, blurText, plain,
   keepEmptyOn } from "./container-kit";
 
@@ -419,5 +420,60 @@ describe("container empty values: a matrix row that edits a survey element (Surv
       matrix.visibleRows[0].getQuestionByColumnName("text").value = "";
       expect(element.toJSON().choices, JSON.stringify(options)).toEqual(["a", "b"]);
     });
+  });
+});
+
+describe("container empty values: what a handler writes while the records are cleaned at complete", () => {
+  let factor = 0;
+  beforeEach(() => { FunctionFactory.Instance.register("cleanupFactor", () => factor); });
+  afterEach(() => { FunctionFactory.Instance.unregister("cleanupFactor"); });
+  // The handler writes when the expression e changes: for a record off the page, that is in the object built to clean it.
+  const inner = [{ type: "expression", name: "e", expression: "cleanupFactor()" }, { type: "checkbox", name: "b", choices: [{ value: 1, visibleIf: "1 = 1" }, 2], showCommentArea: true },
+    { type: "dropdown", name: "d", choices: ["a"], choicesVisibleIf: "1 = 1" }];
+  const complete = (name: ContainerName, pageSize: number, isKeepEmptyOn: boolean, write: (item: any, owner: any) => void): Array<any> => {
+    factor = 1;
+    const container = createContainer(name, inner, { owner: { pageSize: pageSize }, surveyOptions: isKeepEmptyOn ? keepEmptyOn : undefined });
+    const survey = container.survey;
+    const onChanging = (_: any, options: any): void => {
+      if ((options.columnName || options.name) === "e") write(options.row || options.panel, container.owner);
+    };
+    survey.onMatrixCellValueChanging.add(onChanging);
+    survey.onDynamicPanelValueChanging.add(onChanging);
+    const key = name === "dynamicPanel" ? "pd" : "m";
+    survey.data = { [key]: [1, 2, 3].map(() => ({ e: 100, b: [9], d: "a", "b-Comment": "note" })) };
+    const owner = <any>container.owner;
+    if (name === "dynamicPanel") owner.panels; else owner.visibleRows.forEach((row: any) => { if (row.hasPanel) row.showDetailPanel(); });
+    factor = 2;
+    survey.doComplete();
+    return survey.data[key];
+  };
+  const completeEmptied = (name: ContainerName, pageSize: number, isKeepEmptyOn: boolean): Array<any> =>
+    complete(name, pageSize, isKeepEmptyOn, item => { item.getQuestionByName("d").value = ""; })
+      .map(record => ({ d: record.d, hasKey: "d" in record }));
+  recordNames.forEach(name => {
+    test(titles[name] + ": keepEmptyValues on, a record off the page keeps \"\" as a record on the page does", () => {
+      const kept = [1, 2, 3].map(() => ({ d: "", hasKey: true }));
+      expect(completeEmptied(name, 0, true), "#1: not paged").toStrictEqual(kept);
+      expect(completeEmptied(name, 1, true), "#2: paged").toStrictEqual(kept);
+    });
+    test(titles[name] + ": keepEmptyValues off, the key is removed on the page and off it", () => {
+      const removed = [1, 2, 3].map(() => ({ d: undefined, hasKey: false }));
+      expect(completeEmptied(name, 0, false), "#1: not paged").toStrictEqual(removed);
+      expect(completeEmptied(name, 1, false), "#2: paged").toStrictEqual(removed);
+    });
+    test(titles[name] + ": keepEmptyValues on, a comment cleared for a record off the page is removed", () => {
+      const records = complete(name, 1, true, item => { item.getQuestionByName("b").comment = ""; });
+      expect(records.map(record => "b-Comment" in record)).toStrictEqual([false, false, false]);
+    });
+  });
+  test("a matrix row: a whole row written for a record off the page is merged into its record", () => {
+    const written: Array<any> = [];
+    complete("matrixCell", 1, false, (row, matrix) => {
+      if (matrix.visibleRows.indexOf(row) > -1) return;
+      matrix.updateItemValue(row, "", { b: [2] }, false);
+      written.push(plain(matrix.getItemData(row)));
+    });
+    expect(written.length, "#1: the rows off the page").toBeGreaterThan(0);
+    written.forEach(record => { expect(record, "#2").toStrictEqual({ b: [2], "b-Comment": "note" }); });
   });
 });

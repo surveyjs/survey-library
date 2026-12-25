@@ -9,7 +9,9 @@ import { ActionContainer } from "./actions/container";
 import { settings } from "./settings";
 import { findInsideRenderedElement, getFocusOptions, getFocusedElementInside, isFocusIdle, isFocusInsideOrIdle, isInsideRenderedElement } from "./utils/focus-utils";
 import { DataSourceRecordList } from "./data-source/data-source-record-list";
-import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
+import { isDataChangeSilent, isDataValueEqual } from "./data/data-compare";
+import { DataScope } from "./data/data-scope";
+import { createHash, RecordDataStore } from "./data/data-store";
 import { isPlainObject } from "./survey-settings";
 import { getUnknownDataKeys } from "./data/data-keys";
 import { formatDataDisplayValue, setDataQuestion } from "./data/data-questions";
@@ -110,14 +112,6 @@ interface IDataSourceValueAssignment {
   reset?: RecordsValueReset;
   // The records of the last of them: the objects built meanwhile may have written past them.
   count?: number;
-}
-// A write of one record field through an item, as the item prepared it (QuestionRecordItem.prepareRecordWrite).
-export interface IRecordItemWrite {
-  // The field as it is going to be stored: the write stops when it equals the stored one.
-  fieldValue: any;
-  // What the owner's updateItemValue receives.
-  ownerValue: any;
-  isDeleting: boolean;
 }
 /* One question of the expression-field pass (QuestionRecordsModel.updateRecordsExpressionFields): its
    expression questions, the records it built objects for, and its record scope, created on first use. */
@@ -4772,7 +4766,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   public updateItemValue(item: ISurveyData, name: string, val: any, isDeletingValue: boolean): void {
     const recordItem = <QuestionRecordItem>item;
     const position = this.getItemPosition(recordItem);
-    if (this.recordCleanup.writeRecordCleanupCopy(item, position < 0, name, isDeletingValue ? undefined : val)) return;
+    if (this.recordCleanup.writeRecordCleanupCopy(item, position < 0, (copy: any): void => this.mergeItemWrite(copy, recordItem, name, val, isDeletingValue))) return;
     this.writeItemRecordValue(recordItem, position, name, val, isDeletingValue);
   }
   /* A nested write of a key a write announces (the key, or any key of a whole row; a clear its conditions run, a
@@ -4864,13 +4858,9 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     // A nested write (a clear the write's conditions run) may have stored over it: the record as stored now.
     return record !== undefined ? { record: this.getListRecordAt(recordIndex) || record, oldValue: oldValue } : undefined;
   }
-  // The write of one field into a copy of the record.
+  // The write of one field into a copy of the record. val is stored as given: the item has copied it (prepareRecordWrite).
   protected mergeItemWrite(record: any, item: QuestionRecordItem, name: string, val: any, isDeleting: boolean): void {
-    if (isDeleting || isEmptyDataValueRemoved(val, this.survey)) {
-      delete record[name];
-    } else {
-      record[name] = val;
-    }
+    new DataScope(this.survey, new RecordDataStore(record)).merge(name, isDeleting ? undefined : val);
   }
   // The objects being added write their default values.
   protected get isAddingNewItems(): boolean {
@@ -5398,10 +5388,10 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     if (!isComment) {
       this.updateSharedQuestionsValue(name, newValue);
     }
-    const write = this.prepareRecordWrite(name, newValue, isComment);
     const fieldName = isComment ? Helpers.getCommentKey(name) : name;
-    if (!write || !this.isValueChanged(fieldName, write.fieldValue)) return;
-    if (!this.data["writeItemValue"](this, fieldName, write.ownerValue, write.isDeleting)) return;
+    const write = this.prepareRecordWrite(name, fieldName, newValue, isComment);
+    if (!write || !this.isValueChanged(fieldName, write.value)) return;
+    if (!this.data["writeItemValue"](this, fieldName, write.copy, isComment && !write.value)) return;
     this.runTriggersOnSetValue(fieldName, newValue);
     this.notifyRecordWritten();
     this.onRecordWritten(name, isComment);
@@ -5409,16 +5399,15 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
   /* Returns undefined to refuse the write; a matrix row validates the cell, an unchanged value included. The record's
      Changing runs first, for a changed field only: a value its handler changes goes back into the question. The owner
-     gets the field value, unbound: it stores it, and the question keeps its own. */
-  protected prepareRecordWrite(name: string, newValue: any, isComment: boolean): IRecordItemWrite {
-    const fieldName = isComment ? Helpers.getCommentKey(name) : name;
+     stores the copy, and the question keeps its own. */
+  protected prepareRecordWrite(name: string, fieldName: string, newValue: any, isComment: boolean): { value: any, copy: any } {
     const val = !this.isValueChanged(fieldName, newValue) ? newValue :
       this.data["fireRecordEvent"](true, this, fieldName, newValue, this.getValue(fieldName));
     const question = <Question>this.getQuestionByName(name);
     if (!!question && !isDataValueEqual(val, newValue)) {
       this.runSettingValue((): void => { if (isComment) question.comment = val; else question.value = val; });
     }
-    return { fieldValue: val, ownerValue: Helpers.getUnbindValue(val), isDeleting: isComment && !val };
+    return { value: val, copy: Helpers.getUnbindValue(val) };
   }
   // After a write that reached the owner.
   protected onRecordWritten(name: string, isComment: boolean): void { }
@@ -5598,9 +5587,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
 
   protected isValueChanged(name: string, newValue: any): boolean {
-    const oldItemData = this.data.getItemData(this);
-    const oldValue = !!oldItemData ? oldItemData[name] : undefined;
-    return !isDataValueEqual(newValue, oldValue) || isKeptEmptyValueRemoved(oldValue, newValue, this.getSurvey());
+    return new DataScope(this.getSurvey(), new RecordDataStore(this.data.getItemData(this) || createHash())).isValueChanged(name, newValue);
   }
 
   // The 0-based number the respondent sees for this object's record (getRecordNumberOf).

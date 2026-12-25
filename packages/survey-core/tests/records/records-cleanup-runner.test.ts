@@ -62,15 +62,15 @@ function create(records: Array<any>): { owner: FakeOwner, runner: RecordCleanupR
 }
 
 describe("RecordCleanupRunner: a temporary object writes a copy of its record", () => {
-  test("the writes of the object go into the copy, an empty value removes the key, and the record is not touched", () => {
+  test("the writes of the object go into the copy, and the record is not touched", () => {
     const { owner, runner } = create([]);
     const item: any = {};
     const other: any = {};
     const results: Array<any> = [];
     owner.createObject = (): IRecordCleanupObject => createObject(item, {
       clean: (): void => {
-        results.push(runner.writeRecordCleanupCopy(item, false, "a", 5), runner.writeRecordCleanupCopy(item, false, "b", undefined),
-          runner.writeRecordCleanupCopy(other, false, "a", 6), runner.getRecordCleanupIndex(item, false), runner.getRecordCleanupIndex(other, false));
+        results.push(runner.writeRecordCleanupCopy(item, false, (copy: any): void => { copy.a = 5; }), runner.writeRecordCleanupCopy(item, false, (copy: any): void => { delete copy.b; }),
+          runner.writeRecordCleanupCopy(other, false, (copy: any): void => { copy.a = 6; }), runner.getRecordCleanupIndex(item, false), runner.getRecordCleanupIndex(other, false));
       }
     });
     const record = { a: 1, b: 2, c: 3, unknownKey: 4 };
@@ -79,13 +79,13 @@ describe("RecordCleanupRunner: a temporary object writes a copy of its record", 
     expect(record, "#2").toEqual({ a: 1, b: 2, c: 3, unknownKey: 4 });
     expect(results, "#3: another object writes elsewhere and has no record index here").toEqual([true, true, false, 7, -1]);
     expect(runner.getRecordCleanupCopy(item, false), "#4: no copy once the object is gone").toBeUndefined();
-    expect(runner.writeRecordCleanupCopy(item, false, "a", 1), "#5").toBe(false);
+    expect(runner.writeRecordCleanupCopy(item, false, (copy: any): void => { copy.a = 1; }), "#5").toBe(false);
   });
   test("the writes made while the object is built are dropped; until it is built an unknown item is the object", () => {
     const { owner, runner } = create([]);
     const states: Array<any> = [];
     owner.createObject = (): IRecordCleanupObject => {
-      states.push(runner.isRecordCleanupBuilding, runner.writeRecordCleanupCopy(<any>{}, true, "a", 9), runner.writeRecordCleanupCopy(<any>{}, false, "a", 9),
+      states.push(runner.isRecordCleanupBuilding, runner.writeRecordCleanupCopy(<any>{}, true, (copy: any): void => { copy.a = 9; }), runner.writeRecordCleanupCopy(<any>{}, false, (copy: any): void => { copy.a = 9; }),
         runner.getRecordCleanupCopy(<any>{}, true));
       return createObject({}, { runCondition: (): void => { states.push(runner.isRecordCleanupBuilding); } });
     };
@@ -108,7 +108,7 @@ describe("RecordCleanupRunner: a temporary object writes a copy of its record", 
     const item: any = {};
     owner.templates = [new FakeTemplate("file")];
     owner.skipped = ["file"];
-    owner.createObject = (): IRecordCleanupObject => createObject(item, { clean: (): void => { runner.writeRecordCleanupCopy(item, false, "file", undefined); } });
+    owner.createObject = (): IRecordCleanupObject => createObject(item, { clean: (): void => { runner.writeRecordCleanupCopy(item, false, (copy: any): void => { delete copy.file; }); } });
     expect(runner.cleanRecordWithObject(0, { file: "f", a: 1 }, (o: IRecordCleanupObject): void => o.clearIncorrectValues()), "#5")
       .toEqual({ file: "f", a: 1 });
   });
@@ -124,7 +124,7 @@ describe("RecordCleanupRunner: the walk over the records without an object", () 
       const json = runner.getRecordCleanupJson((): any => { builds++; return { elements: [] }; });
       jsons.push(json);
       const item: any = {};
-      return createObject(item, { clean: (): void => { runner.writeRecordCleanupCopy(item, false, "a", index * 10); } });
+      return createObject(item, { clean: (): void => { runner.writeRecordCleanupCopy(item, false, (copy: any): void => { copy.a = index * 10; }); } });
     };
     runner.clearIncorrectValuesWithoutObjects();
     expect(owner.built, "#1: the record with an object is not built").toEqual([0, 2]);
@@ -141,7 +141,7 @@ describe("RecordCleanupRunner: the walk over the records without an object", () 
     owner.createObject = (index: number): IRecordCleanupObject => {
       if (index === 1) owner.records[0] = { a: "replaced" };
       const item: any = {};
-      return createObject(item, { clean: (): void => { runner.writeRecordCleanupCopy(item, false, "a", "cleaned"); } });
+      return createObject(item, { clean: (): void => { runner.writeRecordCleanupCopy(item, false, (copy: any): void => { copy.a = "cleaned"; }); } });
     };
     runner.clearIncorrectValuesWithoutObjects();
     expect(owner.records, "#1").toEqual([{ a: "replaced" }, { a: "cleaned" }]);
@@ -164,8 +164,8 @@ describe("RecordCleanupRunner: the walk over the records without an object", () 
     owner.createObject = (index: number): IRecordCleanupObject => {
       const item: any = {};
       return createObject(item, { clean: (): void => {
-        runner.writeRecordCleanupCopy(item, false, "q2", undefined);
-        runner.writeRecordCleanupCopy(item, false, "q1", "from the object");
+        runner.writeRecordCleanupCopy(item, false, (copy: any): void => { delete copy.q2; });
+        runner.writeRecordCleanupCopy(item, false, (copy: any): void => { copy.q1 = "from the object"; });
       } });
     };
     // The object's own clean-up (the stand-in for clearing its invisible questions).

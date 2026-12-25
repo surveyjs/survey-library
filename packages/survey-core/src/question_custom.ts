@@ -30,7 +30,9 @@ import { IVerifyDataContext, ValidationContext } from "./question";
 import { getUnknownDataKeys } from "./data/data-keys";
 import { formatDataDisplayValue } from "./data/data-questions";
 import { Scope, ValueScope } from "./utils/scope";
-import { isDataValueEqual, isEmptyDataValueRemoved } from "./data/data-compare";
+import { isDataValueEqual } from "./data/data-compare";
+import { DataScope } from "./data/data-scope";
+import { RecordDataStore } from "./data/data-store";
 
 /**
  * An interface used to create custom question types.
@@ -1536,11 +1538,9 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     }
     // A converter's stored value may not hold what the panel shows (an opacity without a color): the panel's answers go over it.
     if (!!this.customQuestion.json.valueFromQuestion && !!this.contentPanel) Object.assign(val, this.contentPanel.getValue());
-    if (isEmptyDataValueRemoved(newValue, this.survey) && !this.isEditingSurveyElement) {
-      delete val[name];
-    } else {
-      val[name] = newValue;
-    }
+    const scope = new DataScope(this.survey, new RecordDataStore(val));
+    if (this.isEditingSurveyElement) scope.set(name, newValue);
+    else scope.merge(name, newValue);
     val = this.getContentPanelValue(val);
     this.setQuestionValue(val);
     return val;

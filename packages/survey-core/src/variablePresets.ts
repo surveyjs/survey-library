@@ -110,7 +110,7 @@ export class SurveyVariablePresets {
         if (!question) {
           res.unknownVariables.push(key);
         } else {
-          // The value hash is case-sensitive - getDataFromValueHash is a plain valuesHash[key] - so a
+          // The value hash is case-sensitive - HashDataStore.get is a plain hash[key] - so a
           // known key is stored under the definition's spelling: { Tier: "gold" } assigned as written
           // would leave the definition question "tier" empty and a required one failing. Two input
           // keys differing only by case are one variable, and the last one in input order wins: that

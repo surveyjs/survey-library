@@ -23748,7 +23748,8 @@ describe("Survey: expressions read values and variables by name, ignoring letter
   // object, so the first read after it is installed indexes the keys again; that one is not counted.
   function watchKeyEnumerations(survey: SurveyModel, hashName: "valuesHash" | "variablesHash"): { count: number } {
     const res = { count: 0 };
-    (<any>survey)[hashName] = new Proxy((<any>survey)[hashName], {
+    const [owner, key] = hashName === "valuesHash" ? [(<any>survey).valuesStore, "hash"] : [<any>survey, hashName];
+    owner[key] = new Proxy(owner[key], {
       ownKeys(target: any) {
         res.count++;
         return Reflect.ownKeys(target);

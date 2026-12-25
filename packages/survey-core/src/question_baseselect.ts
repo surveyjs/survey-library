@@ -839,8 +839,6 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   /**
    * A Boolean expression that is evaluated against each choice item. If the expression evaluates to `false`, the choice item becomes hidden.
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * Use the `{item}` placeholder to reference the current choice item in the expression.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
@@ -850,8 +848,6 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   @property() choicesVisibleIf: string;
   /**
    * A Boolean expression that is evaluated against each choice item. If the expression evaluates to `false`, the choice item becomes read-only.
-   *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
    *
    * Use the `{item}` placeholder to reference the current choice item in the expression.
    *
@@ -1405,16 +1401,8 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     return false;
   }
   private getQuestionsWithSameValueName(): Array<QuestionSelectBase> {
-    const res: Array<QuestionSelectBase> = [];
-    if (!this.valueName || !this.survey) return res;
-    const questions = this.survey.questionsByValueName(this.getValueName());
-    if (!Array.isArray(questions) || questions.length < 2) return res;
-    questions.forEach((q: any) => {
-      if (q !== this && q.isDescendantOf && q.isDescendantOf("selectbase")) {
-        res.push(<QuestionSelectBase>q);
-      }
-    });
-    return res;
+    if (!this.valueName) return [];
+    return <Array<QuestionSelectBase>>this.getOtherQuestionsSharingValue().filter(q => q.isDescendantOf("selectbase"));
   }
   protected isValueDisabled(val: any): boolean {
     var itemValue = this.getItemByValue(val, this.getFilteredChoices());
@@ -2613,7 +2601,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   private canClearIncorrectValues(): boolean {
     if (this.canAddCustomChoices()) return false;
     if (this.carryForwardQuestion && !this.carryForwardQuestion.isReady) return false;
-    if (!!this.survey && this.survey.questionsByValueName(this.getValueName()).length > 1) return false;
+    if (this.getOtherQuestionsSharingValue().length > 0) return false;
     // Only validate against successfully loaded choices. An empty list is valid,
     // but missing URL parameters, pending requests, and errors are not results.
     if (this.hasChoicesUrl && (!this.choicesFromUrl || this.isRunningChoicesValue ||

@@ -301,6 +301,8 @@ export var slovenianStrings = {
   selectToRankEmptyRankedAreaText: "Vse možnosti so izbrane za razvrščanje",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Povlecite izbire sem, da jih razvrstite",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang za {0}",
   // "OK"
   ok: "V redu",
   // "Cancel"

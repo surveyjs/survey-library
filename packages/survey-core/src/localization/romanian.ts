@@ -301,6 +301,8 @@ export var romanianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Toate opțiunile sunt selectate pentru clasare",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Trageți opțiunile aici pentru a le clasifica",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang pentru {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

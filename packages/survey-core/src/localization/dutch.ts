@@ -301,6 +301,8 @@ export var dutchSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle keuzes zijn geselecteerd voor rangschikking",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Sleep keuzes hierheen om ze te rangschikken",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang voor {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

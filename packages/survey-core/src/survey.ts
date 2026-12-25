@@ -122,7 +122,7 @@ import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
 import { isDataChangeSilent, isDataValueEqual, isEmptyDataValueRemoved, isKeptEmptyValueRemoved } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
-import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { setDataQuestion } from "./data/data-questions";
 import { ElementIndex } from "./element-index";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
 import type { FilterAIRequestEvent } from "./interfaces/ai-interfaces";
@@ -218,7 +218,7 @@ class SurveyValueGetterContext extends ValueGetterContextCore {
     return undefined;
   }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    setDataQuestion(res, this.survey.getQuestionByValueName(getDataQuestionName(name), true));
+    setDataQuestion(res, name, this.survey);
   }
   protected isSearchNameRevert(): boolean { return true; }
 }
@@ -2257,7 +2257,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
    *
-   * > Do not use the `"onTyping"` mode if your survey contains many expressions. Expressions are re-evaluated each time a question value is changed. In `"onTyping"` mode, the question value changes frequently. This may cause performance degradation.
+   * > The `"onTyping"` mode can reduce performance in surveys with many expressions.
    *
    * You can override this setting for individual questions: [`textUpdateMode`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#textUpdateMode).
    */
@@ -3648,7 +3648,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * When you set the `data` property in code, the new object overrides the old object that may contain default question values and entered data. If you want to *merge* the new and old objects, call the [`mergeData(newDataObj)`](https://surveyjs.io/form-library/documentation/surveymodel#mergeData) method.
    *
-   * If you assign a new object while a respondent takes the survey, set the [`currentPageNo`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#currentPageNo) property to 0 to start the survey from the beginning. This will also cause the survey to re-evaluate the [`visibleIf`](https://surveyjs.io/form-library/documentation/api-reference/question#visibleIf), [`enableIf`](https://surveyjs.io/form-library/documentation/api-reference/question#enableIf), and other [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions).
+   * If you assign a new object while a respondent takes the survey, set the [`currentPageNo`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#currentPageNo) property to 0 to start the survey from the beginning.
    * @see setValue
    * @see getValue
    */
@@ -7774,7 +7774,7 @@ export class SurveyModel extends SurveyElementCore
   private conditionUpdateVisibleIndexes: boolean = false;
   private conditionNotifyElementsOnAnyValueOrVariableChanged: boolean = false;
   /**
-   * Recalculates all [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) in the survey.
+   * Reevaluates conditions (such as [`visibleIf`](https://surveyjs.io/form-library/documentation/api-reference/question#visibleIf)) and updates [`calculatedValues`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#calculatedValues).
    */
   public runExpressions(): void {
     this.runConditions();
@@ -8470,9 +8470,7 @@ export class SurveyModel extends SurveyElementCore
     return name;
   }
   /**
-   * Sets multiple variables at once.
-   *
-   * Unlike multiple [`setVariable(name, value)`](#setVariable) calls, this method updates all variables before recalculating expressions and running triggers. Pass `true` as the `clearPrevious` parameter to remove variables that are not included in the `variables` object.
+   * Sets multiple variables in a single update so survey logic uses the new values together.
    *
    * [Variables](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#variables (linkStyle))
    * @param variables An object containing the variable names and their new values.
@@ -8564,7 +8562,7 @@ export class SurveyModel extends SurveyElementCore
    *
    * [View Demo](https://surveyjs.io/form-library/examples/create-a-scored-quiz/ (linkStyle))
    *
-   * > This method executes all triggers and reevaluates conditions (`visibleIf`, `requiredIf`, and others). It also switches the survey to the next page if the [`autoAdvanceEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceEnabled) property is enabled and all questions on the current page have correct answers.
+   * > If [`autoAdvanceEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceEnabled) is set to `true` and all questions on the current page have correct answers, this method also advances the survey to the next page.
    * @param name A question name.
    * @param newValue A new question value.
    * @param locNotification For internal use.

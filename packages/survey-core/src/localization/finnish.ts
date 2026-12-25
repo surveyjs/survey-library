@@ -301,6 +301,8 @@ export var finnishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Kaikki valinnat valitaan paremmuusjärjestykseen",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Vedä valinnat tähän asettaaksesi ne paremmuusjärjestykseen",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Sijoitus {0}",
   // [Auto-translated] "OK"
   ok: "Ok",
   // [Auto-translated] "Cancel"

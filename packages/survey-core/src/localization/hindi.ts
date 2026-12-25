@@ -301,6 +301,8 @@ export var hindiStrings = {
   selectToRankEmptyRankedAreaText: "रैंकिंग के लिए सभी विकल्पों का चयन किया जाता है",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "विकल्पों को रैंक करने के लिए यहां खींचें",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} के लिए रैंक",
   // [Auto-translated] "OK"
   ok: "ठीक है",
   // [Auto-translated] "Cancel"

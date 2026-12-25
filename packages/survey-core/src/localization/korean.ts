@@ -301,6 +301,8 @@ export var koreanStrings = {
   selectToRankEmptyRankedAreaText: "모든 선택 항목이 순위를 위해 선택됩니다.",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "선택 항목을 여기로 드래그하여 순위를 매깁니다",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} 등급",
   // "OK"
   ok: "확인",
   // [Auto-translated] "Cancel"

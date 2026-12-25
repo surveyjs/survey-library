@@ -42,8 +42,21 @@
           </svg>
         </div>
 
+        <!-- Events from the button must not reach the item: no drag start, no (un)ranking on click, no reordering by arrow keys -->
         <div
-          v-if="!unrankedItem && indexText"
+          v-if="question.isRankDropdownVisible(item)"
+          :class="question.cssClasses.itemRankDropdown"
+          v-on:pointerdown.stop
+          v-on:pointerup.stop
+          v-on:keydown.stop
+        >
+          <SvComponent
+            :is="'sv-action-bar-item-dropdown'"
+            :item="question.getRankDropdownAction(item)"
+          ></SvComponent>
+        </div>
+        <div
+          v-else-if="!unrankedItem && indexText"
           :class="question.getItemIndexClasses(item)"
         >
           {{ indexText }}

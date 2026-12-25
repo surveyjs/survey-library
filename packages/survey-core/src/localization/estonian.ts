@@ -301,6 +301,8 @@ export var estonianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Kõik valikud valitakse järjestamiseks",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Lohistage valikud siia, et neid järjestada",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Tase {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

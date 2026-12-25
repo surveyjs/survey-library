@@ -301,6 +301,8 @@ export var lithuaniaSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Visi pasirinkimai atrenkami reitingui",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Vilkite pasirinkimus čia, kad juos reitinguotumėte",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rangas {0}",
   // [Auto-translated] "OK"
   ok: "GERAI",
   // [Auto-translated] "Cancel"

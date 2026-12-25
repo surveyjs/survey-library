@@ -301,6 +301,8 @@ export var hebrewSurveyStrings = {
   selectToRankEmptyRankedAreaText: "כל האפשרויות נבחרות לדירוג",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "גרור אפשרויות לכאן כדי לדרג אותן",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "דרגה עבור {0}",
   // [Auto-translated] "OK"
   ok: "אוקיי",
   // [Auto-translated] "Cancel"

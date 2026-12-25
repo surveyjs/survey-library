@@ -301,6 +301,8 @@ export var polishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Wszystkie opcje są wybierane do rankingu",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Przeciągnij opcje tutaj, aby je uszeregować",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ranga dla {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

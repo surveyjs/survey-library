@@ -301,6 +301,8 @@ export var latvianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Visas izvēles tiek atlasītas ranžēšanai",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Velciet izvēles šeit, lai tās sakārtotu",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rangs {0}",
   // [Auto-translated] "OK"
   ok: "LABI",
   // [Auto-translated] "Cancel"

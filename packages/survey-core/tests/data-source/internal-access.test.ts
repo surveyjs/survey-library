@@ -61,9 +61,9 @@ const reachedMembers: Array<{ owner: string, members: Array<string>, classes: Ar
     classes: [PanelModel]
   },
   {
-    // The records question calls it on its template questions: every question type.
+    // The records question calls the first on its template questions, a composite the second on its content questions: every question type.
     owner: "Question",
-    members: ["getAnswerCleanupAtComplete"],
+    members: ["getAnswerCleanupAtComplete", "getUnbindValue"],
     classes: Serializer.getChildrenClasses("question", true).map(cls => {
       const obj = Serializer.createClass(cls.name);
       return { name: cls.name, prototype: obj instanceof Question ? Object.getPrototypeOf(obj) : undefined };

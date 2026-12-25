@@ -301,6 +301,8 @@ export var turkishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Tüm seçenekler sıralanmıştır",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Seçimleri sıralamak için buraya sürükleyip bırakın",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} için rütbe",
   // [Auto-translated] "OK"
   ok: "TAMAM",
   // [Auto-translated] "Cancel"

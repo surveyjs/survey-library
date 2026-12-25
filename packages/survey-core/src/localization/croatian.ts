@@ -301,6 +301,8 @@ export var croatianStrings = {
   selectToRankEmptyRankedAreaText: "Svi izbori su odabrani za rangiranje",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Povucite izbore ovdje da biste ih rangirali",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang za {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

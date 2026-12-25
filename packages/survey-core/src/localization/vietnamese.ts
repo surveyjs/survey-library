@@ -301,6 +301,8 @@ export var vietnameseSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Tất cả các lựa chọn được chọn để xếp hạng",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Kéo các lựa chọn vào đây để xếp hạng chúng",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Cấp bậc cho {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"

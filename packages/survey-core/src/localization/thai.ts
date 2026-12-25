@@ -301,6 +301,8 @@ export var thaiStrings = {
   selectToRankEmptyRankedAreaText: "ตัวเลือกทั้งหมดถูกเลือกสําหรับการจัดอันดับ",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "ลากตัวเลือกที่นี่เพื่อจัดอันดับ",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "อันดับสําหรับ {0}",
   // [Auto-translated] "OK"
   ok: "ตกลง, ได้",
   // [Auto-translated] "Cancel"

@@ -60,12 +60,12 @@ describe("Multiple text: Input mask", () => {
     itemEditor.input = testInput;
     expect(item.maskType).toBe("none");
     expect(item.maskSettings.getType()).toBe("masksettings");
-    expect(!!itemEditor["maskInputAdapter"]).toBe(false);
+    expect(!!itemEditor.maskHintModel["adapter"]).toBe(false);
 
     item.maskType = "pattern";
     expect(item.maskType).toBe("pattern");
     expect(item.maskSettings.getType()).toBe("patternmask");
-    expect(!!itemEditor["maskInputAdapter"]).toBe(true);
+    expect(!!itemEditor.maskHintModel["adapter"]).toBe(true);
 
     testInput.remove();
   });

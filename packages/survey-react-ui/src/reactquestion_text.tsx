@@ -19,7 +19,7 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
     if (this.question.isReadOnlyRenderDiv()) {
       return <div>{this.question.inputValue}</div>;
     }
-    return (
+    const input = (
       <input
         id={this.question.inputId}
         // disabled={this.isDisplayMode}
@@ -38,6 +38,7 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
         placeholder={placeholder}
         list={this.question.dataListId}
         autoComplete={this.question.autocomplete}
+        spellCheck={this.question.spellcheck}
         onBlur={(event) => { this.question.onBlur(event); }}
         onFocus={(event) => { this.question.onFocus(event); }}
         onChange={this.question.onChange}
@@ -53,6 +54,23 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
         aria-invalid={this.question.a11y_input_ariaInvalid}
         aria-errormessage={this.question.a11y_input_ariaErrormessage}
       />
+    );
+    if (!this.question.maskHintModel.hasHint) return input;
+    return (
+      <div className={this.question.cssClasses.maskWrapper}>
+        {input}
+        {this.renderMaskHint()}
+      </div>
+    );
+  }
+  protected renderMaskHint(): React.JSX.Element | null {
+    const hint = this.question.maskHintModel;
+    if (!hint.tail) return null;
+    return (
+      <div className={this.question.cssClasses.maskHint} aria-hidden="true">
+        <span className={this.question.cssClasses.maskHintOffset}>{hint.text}</span>
+        <span>{hint.tail}</span>
+      </div>
     );
   }
   protected renderGroup(): React.JSX.Element {
@@ -71,7 +89,7 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
     this.question.inputValue = newValue;
   }
   protected getValueCore(): any {
-    return this.question.inputValue;
+    return this.question.maskHintModel.text;
   }
   private renderDataList(): React.JSX.Element | null {
     if (!this.question.dataListId) return null;

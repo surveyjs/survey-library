@@ -38,6 +38,7 @@ const MARKS: { [command: string]: string[] } = {
 const INLINE_MARKS = ["strong", "b", "em", "i", "u", "s", "strike", "del", "a"];
 // Long enough for the pointer to cross the gap between the link and the bar under it.
 const LINK_PREVIEW_HIDE_MS = 200;
+const LINK_POPUP_CLASS = "sd-rich-text__link-popup";
 
 export class RichTextEditorModel {
   public toolbar: ActionContainer;
@@ -304,8 +305,9 @@ export class RichTextEditorModel {
     this.rememberSelection();
   }
 
+  // The preview bar contains the link popup when its edit button opens it. The popup's inputs need the mouse press.
   public keepSelection = (event: any): void => {
-    if (event && event.preventDefault) event.preventDefault();
+    if (event && event.preventDefault && !this.isNodeInside(event.target, LINK_POPUP_CLASS)) event.preventDefault();
   };
 
   private get inline(): boolean {
@@ -747,7 +749,7 @@ export class RichTextEditorModel {
       verticalPosition: "bottom",
       horizontalPosition: "center",
       canShrink: false,
-      cssClass: "sd-rich-text__link-popup",
+      cssClass: LINK_POPUP_CLASS,
       getTargetCallback: (container: HTMLElement) => this.resolveLinkPopupTarget(container)
     });
     // "flex" lets the sheet move left when the button sits near the window edge.
@@ -970,9 +972,12 @@ export class RichTextEditorModel {
   }
 
   private nodeInPreview(node: Node | null): boolean {
+    return this.isNodeInside(node, richTextCss.linkPreview) || this.isNodeInside(node, LINK_POPUP_CLASS);
+  }
+
+  private isNodeInside(node: Node | null, className: string): boolean {
     const element = !node ? undefined : node.nodeType === 1 ? node as HTMLElement : node.parentElement;
-    if (!element || !element.closest) return false;
-    return !!element.closest("." + richTextCss.linkPreview) || !!element.closest(".sd-rich-text__link-popup");
+    return !!element && !!element.closest && !!element.closest("." + className);
   }
 
   private onLinkPopupVisibility = (_sender: PopupModel, options: { isVisible: boolean }): void => {

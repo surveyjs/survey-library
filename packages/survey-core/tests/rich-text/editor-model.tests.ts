@@ -953,6 +953,23 @@ describe("rich text editor model", () => {
     element.remove();
   });
 
+  test("a mouse press is cancelled on the link preview and is not cancelled in the link popup inside it", () => {
+    const { element, model } = mount(new QuestionRichTextModel("c"));
+    const preview = document.createElement("div");
+    preview.className = "sd-rich-text__link-preview";
+    preview.innerHTML = "<button>Edit link</button><div class=\"sv-popup sd-rich-text__link-popup\"><input></div>";
+    preview.addEventListener("mousedown", model.keepSelection);
+    document.body.appendChild(preview);
+    const isCancelled = (target: Element): boolean =>
+      !target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    expect(isCancelled(preview), "the padding of the preview").toBe(true);
+    expect(isCancelled(preview.querySelector("button") as Element), "a button of the preview").toBe(true);
+    expect(isCancelled(preview.querySelector("input") as Element), "an input of the popup").toBe(false);
+    expect(isCancelled(preview.querySelector(".sd-rich-text__link-popup") as Element), "the popup").toBe(false);
+    preview.remove();
+    element.remove();
+  });
+
   test("the link preview stays under the pointer and closes after it leaves", () => {
     vi.useFakeTimers();
     try {

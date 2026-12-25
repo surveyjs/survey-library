@@ -183,6 +183,61 @@ frameworks.forEach((framework) => {
       expect(await questionValue(page)).toBe("see site today");
     });
 
+    test("the mouse works in the link popup opened from the hover preview", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      await setEditorHtml(page, "See <a href=\"https://example.com/en\">policy</a>");
+      const { dialog, urlInput, textInput } = await openLinkPopupFromPreview(page);
+
+      await expect(urlInput).toHaveJSProperty("selectionStart", 22);
+      await urlInput.click({ position: { x: 20, y: 10 } });
+      await expect.poll(() => urlInput.evaluate((el: HTMLInputElement) => el.selectionStart)).toBeLessThan(10);
+      await urlInput.dblclick({ position: { x: 20, y: 10 } });
+      await expect.poll(() => urlInput.evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBeGreaterThan(0);
+
+      await textInput.click();
+      await expect(textInput).toBeFocused();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" page");
+      await dialog.getByText("URL", { exact: true }).click();
+      await expect(dialog).toBeVisible();
+      await urlInput.click();
+      await expect(urlInput).toBeFocused();
+      await page.keyboard.press("End");
+      await page.keyboard.type("/new");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await commit(page);
+      expect(await questionValue(page)).toBe("See <a href=\"https://example.com/en/new\" target=\"_blank\" rel=\"noopener noreferrer\">policy page</a>");
+    });
+
+    test("a click on the padding of the link popup keeps it open and Remove link removes the link", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      await setEditorHtml(page, "See <a href=\"https://example.com/en\">policy</a>");
+      const { dialog } = await openLinkPopupFromPreview(page);
+
+      await dialog.click({ position: { x: 4, y: 40 } });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "Remove link" }).click();
+      await expect(dialog).toBeHidden();
+      await commit(page);
+      expect(await questionValue(page)).toBe("See policy");
+    });
+
+    test("a press on the link preview keeps the focus and the selection of the editor", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      await setEditorHtml(page, "See <a href=\"https://example.com/en\">policy</a>");
+      const editor = page.locator(area);
+      await selectText(editor, "See", "See");
+      await editor.locator("a").hover();
+      const preview = page.locator(".sd-rich-text__link-preview");
+      await expect(preview).toBeVisible();
+      const box = (await preview.boundingBox())!;
+      // The buttons cancel the press themselves. The padding above them does not.
+      await preview.click({ position: { x: box.width / 2, y: 2 } });
+      await expect(editor).toBeFocused();
+      expect(await page.evaluate(() => document.getSelection()!.toString())).toBe("See");
+    });
+
     test("the link popup adds, edits and removes a link", async ({ page }) => {
       await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
       const editor = page.locator(area);
@@ -552,6 +607,16 @@ frameworks.forEach((framework) => {
 
 function tool(page: Page, name: string): Locator {
   return page.locator(".sd-question").first().getByRole("button", { name: name, exact: true });
+}
+
+async function openLinkPopupFromPreview(page: Page): Promise<{ dialog: Locator, urlInput: Locator, textInput: Locator }> {
+  await page.locator(area).locator("a").hover();
+  await page.locator(".sd-rich-text__link-preview").getByRole("button", { name: "Edit link", exact: true }).click();
+  const dialog = page.locator(linkPopup).filter({ visible: true });
+  const urlInput = dialog.locator("input").nth(0);
+  // The popup focuses its first input with a delay. An earlier click would lose the focus to it.
+  await expect(urlInput).toBeFocused();
+  return { dialog, urlInput, textInput: dialog.locator("input").nth(1) };
 }
 
 async function questionValue(page: Page): Promise<unknown> {

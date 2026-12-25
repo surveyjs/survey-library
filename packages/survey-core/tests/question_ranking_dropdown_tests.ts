@@ -111,6 +111,49 @@ describe("question ranking: rank dropdown", () => {
     expect(enabledAction.getActionBarItemCss()).toContain(readOnlyClass);
   });
 
+  test("the rank button title follows rank changes of a question that was unanswered when the button was created", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "ranking", name: "q", rankDropdownEnabled: true, choices: [{ value: "a", visibleIf: "{x} empty" }, "b", "c"] }
+      ]
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q");
+    const b = q.visibleChoices[1];
+    const action = q.getRankDropdownAction(b);
+    expect(action.title).toBe("\u2013");
+    q.setItemRank(b, 2);
+    expect(action.title).toBe("2");
+
+    survey.setValue("x", "1");
+    expect(q.rankingChoices.indexOf(b)).toBe(0);
+    expect(action.title).toBe("1");
+  });
+
+  test("the rank button enabled state follows the item of a question that was read-only when the button was created", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "x" },
+        { type: "ranking", name: "q", readOnly: true, rankDropdownEnabled: true, choices: ["a", { value: "b", enableIf: "{x} = 1" }] }
+      ]
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q");
+    const b = q.visibleChoices[1];
+    const action = q.getRankDropdownAction(b);
+    expect(action.enabled).toBe(false);
+
+    q.readOnly = false;
+    expect(action.enabled).toBe(false);
+    expect(action.getActionBarItemCss()).not.toContain("sv-ranking-item__rank-dropdown-control--readonly");
+
+    survey.setValue("x", 1);
+    expect(b.isEnabled).toBe(true);
+    expect(action.enabled).toBe(true);
+
+    survey.setValue("x", 2);
+    expect(action.enabled).toBe(false);
+  });
+
   test("keyboard hints in rank dropdown mode", () => {
     const { survey, q } = createSurvey();
     survey.showKeyboardHints = true;

@@ -666,12 +666,21 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   public isRankDropdownVisible(item: ItemValue): boolean {
     return !!this.rankDropdownEnabled && this.rankingChoices.indexOf(item) > -1;
   }
+  // The rank dropdown action's ComputedUpdaters collect their dependencies only on the first run,
+  // so these methods read every property they depend on, without short-circuiting
   public isRankDropdownDisabled(item: ItemValue): boolean {
-    return this.isReadOnly || !!this.isDesignMode || !item.enabled;
+    const isReadOnly = this.isReadOnlyOrDesignMode();
+    const isEnabled = item.enabled;
+    return isReadOnly || !isEnabled;
+  }
+  private isReadOnlyOrDesignMode(): boolean {
+    const isReadOnly = this.isReadOnly;
+    const isDesignMode = !!this.isDesignMode;
+    return isReadOnly || isDesignMode;
   }
   private getRankDropdownValue(item: ItemValue): string {
-    if (this.isEmpty()) return "";
     const index = this.rankingChoices.indexOf(item);
+    if (this.isEmpty()) return "";
     return index > -1 ? index + 1 + "" : "";
   }
   private getRankDropdownAriaLabel(item: ItemValue): string {
@@ -711,7 +720,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       // Read-only (and design mode) is its own look; a disabled item keeps the action's disabled state
       innerCss: <any>new ComputedUpdater(() => toCssClasses(
         this.cssClasses.itemRankDropdownControl,
-        (this.isReadOnly || !!this.isDesignMode) && this.cssClasses.itemRankDropdownControlReadOnly
+        this.isReadOnlyOrDesignMode() && this.cssClasses.itemRankDropdownControlReadOnly
       )),
       enabled: <any>new ComputedUpdater(() => !this.isRankDropdownDisabled(item)),
       ariaLabel: <any>new ComputedUpdater(() => this.getRankDropdownAriaLabel(item)),

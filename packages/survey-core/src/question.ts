@@ -928,6 +928,12 @@ export class Question extends SurveyElement<Question>
     }
   }
   protected updateDependedQuestion(): void { }
+  // Set while the container pushes its new data (pushDataToQuestions)
+  public isValueStale: boolean;
+  // The question, or a question it is in, hasn't taken its new value yet
+  protected get isHoldingStaleValue(): boolean {
+    return !!this.isValueStale || !!(this.parentQuestion || this.getCustomQuestionWrapper())?.isHoldingStaleValue;
+  }
   protected resetDependedQuestion(): void { }
   private valueRevision: number = 0;
   // Created on the first read: only a question that a choicesFromQuestion points at needs it.

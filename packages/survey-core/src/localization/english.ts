@@ -258,7 +258,7 @@ export var englishStrings = {
   richTextRemoveLink: "Remove link",
   richTextCopyLink: "Copy link",
   richTextEditLink: "Edit link",
-  richTextLinkPlaceholder: "http://, https://, or mailto:",
+  richTextLinkPlaceholder: "https://example.com", // [Do not translate]
   richTextLinkInvalid: "Enter a link that starts with http://, https://, or mailto:",
   expressionFunctions: {
     age: {

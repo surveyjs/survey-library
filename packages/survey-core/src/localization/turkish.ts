@@ -513,8 +513,6 @@ export var turkishSurveyStrings = {
   richTextCopyLink: "Bağlantıyı kopyala",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Bağlantıyı düzenle",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// veya mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https:// veya mailto ile başlayan bir bağlantı girin:"
 };

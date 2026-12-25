@@ -495,8 +495,6 @@ export var serbianStrings = {
   richTextCopyLink: "Kopiraj link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Link za uređivanje",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ili mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Unesite link koji počinje sa http://, https:// ili mailto:"
 };

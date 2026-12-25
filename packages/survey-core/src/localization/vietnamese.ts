@@ -495,8 +495,6 @@ export var vietnameseSurveyStrings = {
   richTextCopyLink: "Sao chép liên kết",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Chỉnh sửa liên kết",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// hoặc mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Nhập liên kết bắt đầu bằng http://, https:// hoặc mailto:"
 };

@@ -358,6 +358,24 @@ frameworks.forEach((framework) => {
       expect(await questionValue(page)).toBe("library");
     });
 
+    test("the link popup shows a URL placeholder and adds a missing https://", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q", defaultValue: "docs" }] });
+      const editor = page.locator(area);
+      await editor.click();
+      await page.keyboard.press("Control+A");
+      await tool(page, "Link").click();
+      const dialog = page.locator(linkPopup).filter({ visible: true });
+      const urlInput = dialog.locator("input").nth(0);
+      await expect(urlInput).toHaveAttribute("placeholder", "https://example.com");
+      await expect(urlInput).toHaveValue("");
+      await urlInput.click();
+      await page.keyboard.type("surveyjs.io");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await commit(page);
+      expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a>");
+    });
+
     test("a link keeps paragraphs, marks and the space at the edge, and undo reverts it", async ({ page }) => {
       await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
       await setEditorHtml(page, "<p>one <strong>two</strong></p><p>three four</p>");

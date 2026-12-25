@@ -513,8 +513,6 @@ export var czechSurveyStrings = {
   richTextCopyLink: "Kopírovat odkaz",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Odkaz na úpravu",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// nebo mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Zadejte odkaz, který začíná na http://, https:// nebo mailto:"
 };

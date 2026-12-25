@@ -513,8 +513,6 @@ export var frenchSurveyStrings = {
   richTextCopyLink: "Copie du lien",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Modifier le lien",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ou mailto :",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Saisissez un lien commençant par http://, https:// ou mailto :"
 };

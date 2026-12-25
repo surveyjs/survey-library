@@ -513,8 +513,6 @@ export var portugueseSurveyStrings = {
   richTextCopyLink: "Copiar link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Editar link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ou mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Digite um link que comece com http://, https:// ou mailto:"
 };

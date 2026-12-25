@@ -495,8 +495,6 @@ export var swahiliStrings = {
   richTextCopyLink: "Nakili kiungo",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Hariri kiungo",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, au barua pepe:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Ingiza kiungo kinachoanza na http://, https://, au mailto:"
 };

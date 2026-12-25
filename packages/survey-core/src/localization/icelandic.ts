@@ -495,8 +495,6 @@ export var icelandicSurveyStrings = {
   richTextCopyLink: "Afrita tengil",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Breyta hlekk",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// eða mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Sláðu inn tengil sem byrjar á http://, https:// eða mailto:"
 };

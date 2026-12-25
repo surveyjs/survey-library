@@ -513,8 +513,6 @@ export var ukrainianSurveyStrings = {
   richTextCopyLink: "Копіювати посилання",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Редагувати посилання",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// або mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Введіть посилання, яке починається з http://, https:// або mailto:"
 };

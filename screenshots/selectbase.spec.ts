@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import { frameworks, url, initSurvey, compareScreenshot, resetFocusToBody, test, applyTheme } from "../e2e/helper";
 
 const title = "Selectbase Screenshot";
@@ -306,6 +307,36 @@ frameworks.forEach(framework => {
       await questionRoot.waitFor();
       await resetFocusToBody(page);
       await compareScreenshot(page, questionRoot, "question-selectbase-item-comment.png");
+    });
+
+    test("Check checkbox italic rich text is not clipped", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await page.evaluate(() => {
+        (window as any).Survey.setupRichContent("itemvalue");
+      });
+      await initSurvey(page, framework, {
+        showQuestionNumbers: false,
+        widthMode: "static",
+        width: "480px",
+        elements: [
+          {
+            type: "checkbox",
+            name: "checkbox_question",
+            title: "Italic labels",
+            choices: [
+              { value: 1, text: "<em>Would you recommend this?</em>" },
+              { value: 2, text: "<em>Select all that apply)</em>" },
+              { value: 3, text: "<em>Other / none of these /</em>" }
+            ]
+          }
+        ]
+      });
+
+      const question = page.locator(".sd-question");
+      await question.waitFor();
+      await expect(question.locator("em", { hasText: "Would you recommend this?" })).toBeVisible();
+      await resetFocusToBody(page);
+      await compareScreenshot(page, question, "checkbox-italic-rich-text.png");
     });
   });
 });

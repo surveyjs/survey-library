@@ -76,7 +76,8 @@ useQuestion(props, root);
 const fields = computed(() => {
   const question = props.question;
   if (!question.range) {
-    return [{ id: question.inputId, placeholder: question.renderedPlaceholder }];
+    // The same shape as a range field, so the template reads the caption of either
+    return [{ id: question.inputId, placeholder: question.renderedPlaceholder, labelId: undefined as string | undefined, locLabel: undefined as any }];
   }
   return [
     { id: question.startInputId, placeholder: question.renderedStartPlaceholder, labelId: question.startLabelId, locLabel: question.locStartLabel },

@@ -2139,7 +2139,12 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   public set hasOther(val: boolean) {
     this.showOtherItem = val;
   }
-  public get requireUpdateCommentValue(): boolean { return this.showCommentArea || this.showOtherItem; }
+  // An "other" choice with a text field stores its text as the comment. activeChoices links the question to its source: read only if needed
+  public get requireUpdateCommentValue(): boolean {
+    if (this.showCommentArea || this.showOtherItem) return true;
+    const choices = this.isOtherValue(this.value) ? this.activeChoices : this.choices;
+    return choices.some(item => item.showCommentArea && this.isOtherItemByValue(item));
+  }
   public supportOther(): boolean {
     return this.isSupportProperty("showOtherItem");
   }
@@ -2280,18 +2285,25 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
       this.clearIncorrectOwnValue();
     }
   }
+  private get canTakeOtherText(): boolean {
+    return this.showOtherItem && this.activeChoices.length > 0 && !this.isRunningChoices && this.getStoreOthersAsComment();
+  }
+  // A value that is not a choice is the text of "Other"; undefined for any other value
+  private getOtherText(value: any): any {
+    return this.canTakeOtherText && this.hasUnknownValue(value, false, false) && !this.isOtherValue(value) ? this.getCommentFromValue(value) : undefined;
+  }
+  // Such a value goes in after the stored comment, which would replace its text
+  updateFromData(value: any, comment: string, clearData: boolean = false): void {
+    if (!this.getOtherText(value)) return super.updateFromData(value, comment, clearData);
+    this.updateCommentFromSurvey(comment || "");
+    this.updateValueFromSurvey(value, clearData);
+  }
   public updateValueFromSurvey(newValue: any, clearData: boolean): void {
-    var newComment = "";
-    if (this.showOtherItem && this.activeChoices.length > 0 &&
-      !this.isRunningChoices && this.getStoreOthersAsComment()) {
-      if (this.hasUnknownValue(newValue, false, false) && !this.isOtherValue(newValue)) {
-        newComment = this.getCommentFromValue(newValue);
-        newValue = this.setOtherValueIntoValue(newValue);
-      } else {
-        if (this.data) {
-          newComment = this.data.getComment(this.getValueName());
-        }
-      }
+    let newComment = this.getOtherText(newValue);
+    if (newComment !== undefined) {
+      newValue = this.setOtherValueIntoValue(newValue);
+    } else if (this.canTakeOtherText && this.data) {
+      newComment = this.data.getComment(this.getValueName());
     }
     super.updateValueFromSurvey(newValue, clearData);
     if (this.isRunningChoices && !this.isEmpty()) {
@@ -2305,15 +2317,9 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
         this.isUpdatingValueFromSurvey = false;
       }
     }
-    // Every created panel, showing or not: the questions of a hidden panel hold their values too.
-    if (this.data) {
+    // Every created panel, showing or not: the questions of a hidden panel hold their values too. In a composite they keep them in the survey.
+    if (this.data && !(<any>this.data instanceof Question)) {
       pushDataToQuestions([].concat(...(this.getPanels() || []).map(p => (<PanelModel>p).questions)), q => q.updateFromSurvey(this.data, clearData));
-    }
-  }
-  updateCommentFromSurvey(newValue: any): any {
-    super.updateCommentFromSurvey(newValue);
-    if (this.data) {
-      this.forEachNestedElement(info => (<PanelModel>info.element).questions.forEach(q => q.updateCommentFromSurvey(this.data.getComment(q.getValueName()))), allChoicePanels);
     }
   }
   protected getCommentFromValue(newValue: any): string {

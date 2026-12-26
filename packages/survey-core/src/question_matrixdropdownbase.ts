@@ -806,7 +806,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   private fillQuestionFromStoredFields(question: Question, record: any): void {
     const name = question.getValueName();
     if (this.getRecordFieldValue(record, name) !== undefined || !!record && record[Helpers.getCommentKey(name)] !== undefined) {
-      this.updateQuestionFromRecord(question, record);
+      this.updateQuestionsFromRecord([question], record);
     }
   }
   // A row that edits a survey element reads the element's property, not the record.

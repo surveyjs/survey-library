@@ -3687,7 +3687,8 @@ export class Question extends SurveyElement<Question>
           }
         });
       } else {
-        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey());
+        // What the survey or a composite gives is an answer; a record leaves the default value expression running
+        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey() && !(<any>this.data instanceof Question));
         if (clearData && isEmpty) {
           this.isValueChangedDirectly = false;
         }
@@ -3738,9 +3739,13 @@ export class Question extends SurveyElement<Question>
   // the caller runs onSurveyValueChanged after conditions and triggers, if it needs it.
   updateFromSurvey(data: ISurveyData, clearData: boolean = false): void {
     const valName = this.getValueName();
-    this.updateValueFromSurvey(data.getValue(valName), clearData);
+    this.updateFromData(data.getValue(valName), data.getComment(valName), clearData);
+  }
+  // The push of every container
+  updateFromData(value: any, comment: string, clearData: boolean = false): void {
+    this.updateValueFromSurvey(value, clearData);
     if (this.requireUpdateCommentValue) {
-      this.updateCommentFromSurvey(data.getComment(valName));
+      this.updateCommentFromSurvey(comment || "");
     }
   }
   protected onChangeQuestionValue(newValue: any): void { }

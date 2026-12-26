@@ -3692,17 +3692,10 @@ export class SurveyModel extends SurveyElementCore
     if (changedKeys.size === 0) return;
     const locStrKeys = createHash();
     changedKeys.forEach((key: string): void => { locStrKeys[key] = this.dataScope.get(key); });
-    const questions = this.getAllQuestions();
-    for (let i = 0; i < questions.length; i++) {
-      const q = <Question>questions[i];
+    this.getAllQuestions().forEach(q => {
       const valName = q.getValueName();
-      if (changedKeys.has(valName)) {
-        q.updateValueFromSurvey(this.getValue(valName));
-      }
-      if (q.requireUpdateCommentValue && changedKeys.has(Helpers.getCommentKey(valName))) {
-        q.updateCommentFromSurvey(this.getComment(valName));
-      }
-    }
+      if (changedKeys.has(valName) || changedKeys.has(Helpers.getCommentKey(valName))) q.updateFromSurvey(this);
+    });
     this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(locStrKeys));
     // Called from code that runs inside a conditions pass (a custom function): ask for one more pass,
     // over the names whose stored value changed

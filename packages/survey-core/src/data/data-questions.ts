@@ -1,5 +1,6 @@
 import { Helpers } from "../helpers";
 import { getUnwrappedName, IValueGetterInfo } from "../conditions/conditionProcessValue";
+import { isDataValueEqual } from "./data-compare";
 import type { Question } from "../question";
 
 // A one-part name inside a container is looked up as the survey looks it up: the unwrap postfix stripped, then a
@@ -10,6 +11,10 @@ export function setDataQuestion(res: IValueGetterInfo, name: string, container: 
   res.isFound = true;
   res.obj = question;
   res.context = question.getValueGetterContext();
+}
+// A write by one of the questions on a value name: the others take a copy, since a checkbox puts "other" into the array it takes.
+export function updateSharedQuestions(questions: Array<Question>, value: any): void {
+  questions.forEach(q => { if (!isDataValueEqual(q.value, value)) q.updateValueFromSurvey(q["getUnbindValue"](value)); });
 }
 // A container's new data goes into its questions one by one. A question that hasn't taken its value yet still holds the
 // previous one and doesn't clean it when a question before it changes: that write would replace its new value.

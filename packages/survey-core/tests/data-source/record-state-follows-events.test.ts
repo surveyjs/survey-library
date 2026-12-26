@@ -666,12 +666,12 @@ describe("the hidden-answer states", () => {
       q = createWithStates(kind);
       freeze(q);
       q.survey.setValue("q", hiddenRecords(2));
-      // The matrix rebuilds its rows for any other count than the same or one more (keepsHiddenAnswerStates).
-      expect(hiddenStates(q), "#2: two records fewer").toEqual(kind === panelKind ? ["0:shown", "1:hidden"] : []);
+      // Both types keep the objects at the positions that stay, and their states.
+      expect(hiddenStates(q), "#2: two records fewer").toEqual(["0:shown", "1:hidden"]);
       q = createWithStates(kind);
       freeze(q);
       q.survey.setValue("q", hiddenRecords(6));
-      expect(hiddenStates(q), "#3: two records more").toEqual(kind === panelKind ? kept : []);
+      expect(hiddenStates(q), "#3: two records more").toEqual(kept);
     });
     test(kind.name + ": a source swap", () => {
       const q = createWithStates(kind);

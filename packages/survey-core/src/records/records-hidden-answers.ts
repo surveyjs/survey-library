@@ -29,7 +29,6 @@ export interface IHiddenAnswerTrackerOwner {
   isRecordInputContainerVisible(visibility: IRecordElementVisibility, q: Question): boolean;
   removeRecordAnswer(record: any, cleared: any, name: string): any;
   writeRecordChanges(changes: Array<{ index: number, record: any }>): void;
-  keepsHiddenAnswerStates(oldCount: number, newCount: number): boolean;
   // The built objects with the key their record's hidden-answer state is kept under.
   forEachBuiltRecordItem(func: (key: any, item: QuestionRecordItem) => void): void;
 }
@@ -197,15 +196,12 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
     });
     this.states = res;
   }
-  /* An assignment from outside: the flags a built object would keep are kept. By default (the panel)
-     the panels at the positions that stay keep theirs; a type that rebuilds its objects drops them
-     (keepsHiddenAnswerStates). */
+  // An assignment from outside: the objects at the positions that stay keep their flags.
   private followAssignment(oldCount: number, newCount: number): void {
     const states = this.states;
     if (!states || states.size === 0) return;
-    const keep = this.owner.keepsHiddenAnswerStates(oldCount, newCount);
     Array.from(states.keys()).forEach((key: any): void => {
-      if (typeof key === "number" && (!keep || key >= newCount)) states.delete(key);
+      if (typeof key === "number" && key >= newCount) states.delete(key);
     });
   }
   /* An assignment from outside that builds objects anew (decideViewAgain) - a sort that moves a
@@ -215,13 +211,10 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
      record had before - its object's, else the walk's (clearHiddenAnswersWithoutObjects) - are taken
      first, and an object that is new afterwards compares them with its own questions: a transition
      clears the answer as the question clears it on hiding. The objects that stay have not run the
-     assignment's conditions yet, so they find no transition here and clear when they run them. Not
-     taken where the type does not keep the visibility its objects remember (keepsHiddenAnswerStates):
-     the dynamic matrix rebuilds its rows, as released, for any other record count. */
+     assignment's conditions yet, so they find no transition here and clear when they run them. */
   public takeHiddenAnswerFlags(oldRecords: any): IHiddenAnswerFlags {
     const owner = this.owner;
     if (!owner.getSurvey() || owner.areInvisibleElementsShowing || owner.isRemoteData) return undefined;
-    if (!owner.keepsHiddenAnswerStates(owner.asRecords(oldRecords).length, owner.asRecords(owner.getStoredRecords()).length)) return undefined;
     const inputs = owner.getRecordConditionalInputs().filter((q: Question): boolean => owner.canRecordQuestionBeCleared(q, "onHidden"));
     if (inputs.length === 0) return undefined;
     const flags = new Map<any, HashTable<number>>();

@@ -202,9 +202,10 @@ describe("Paging: answers that objects built inside a value assignment hold", ()
             return survey.getValue("q");
           });
           const name = [isPanel ? "panel" : "matrix", how, shape].join(" ");
-          // The unpaged matrix keeps the answer: its rows run their conditions before they hold a value.
-          if (isPanel) expect(res[0][0], name).toEqual({ k: "y" });
-          expect(res[1], name).toEqual(res[0]);
+          expect(res[0][0], name).toEqual({ k: "y" });
+          // The paged matrix rebuilds its page for an assignment that removes a record: its new row runs its conditions before it holds a value.
+          if (!isPanel && shape === "remove") expect(res[1][0], name).toEqual({ k: "y", d: "b" });
+          else expect(res[1], name).toEqual(res[0]);
         }
       }
     }
@@ -387,11 +388,10 @@ describe("Paging: a visibility change keeps the objects of the records that stay
   });
 });
 
-/* Differences that stay, recorded so a change of them is seen. */
-describe("Paging: answers that end differently than unpaged, by design", () => {
-  /* A ranking with one visible choice writes its value from the visible choices
-     (onVisibleChoicesChanged), not through the clear of an invalid answer. */
-  test("ranking with one visible choice in a panel built for an assigned value", () => {
+/* A ranking with one visible choice writes its value from the visible choices (onVisibleChoicesChanged), not through
+   the clear of an invalid answer. A panel built for its record stores that value, paged as unpaged. */
+describe("Paging: a ranking with one visible choice", () => {
+  test("ranking with one visible choice in a panel built for an assigned value ends as unpaged", () => {
     for (const flagFirst of [false, true]) {
       const res = inBothModes((pageSize: number) => {
         const survey = new SurveyModel({ calculatedValues: [active], elements: [{ type: "boolean", name: "flag" },
@@ -406,15 +406,15 @@ describe("Paging: answers that end differently than unpaged, by design", () => {
         return survey.getValue("q");
       });
       expect(res[0], "unpaged").toEqual([{ d: flagFirst ? ["a"] : ["a", "b"] }]);
-      expect(res[1], "paged").toEqual([{}]);
+      expect(res[1], "paged").toEqual(res[0]);
     }
   });
 });
 
-/* A cleared value builds the panels as the question built from its JSON: a template default is not an
-   answer the assignment brings, and a choice hidden at that time clears it, as on the first build. */
+/* A cleared value builds the panels as the question built from its JSON: the created records hold the
+   template defaults and are stored, a default whose choice is hidden too, as a matrix row's. */
 describe("Paging: a cleared value builds the panels as the first time", () => {
-  test("clearValue and survey.clear clear a template default its hidden choice makes invalid", () => {
+  test("clearValue and survey.clear store a template default its hidden choice hides, as the first build", () => {
     for (const how of ["clearValue", "survey.clear"]) {
       for (const pageSize of pageSizes) {
         const survey = new SurveyModel({ elements: [{ type: "boolean", name: "flag" },
@@ -422,10 +422,11 @@ describe("Paging: a cleared value builds the panels as the first time", () => {
             { panelCount: 1 })] });
         const q = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
         const name = how + " pageSize " + pageSize;
-        expect(q.panels[0].getQuestionByName("d").value, name + " first build").toBeUndefined();
+        expect(q.panels[0].getQuestionByName("d").value, name + " first build").toBe("b");
+        expect(survey.getValue("q"), name + " first build, stored").toEqual([{ d: "b" }]);
         if (how === "clearValue") q.clearValue(); else survey.clear();
-        expect(q.panels[0]?.getQuestionByName("d").value, name).toBeUndefined();
-        expect(survey.getValue("q")?.[0]?.d, name).toBeUndefined();
+        expect(q.panels[0]?.getQuestionByName("d").value, name).toBe("b");
+        expect(survey.getValue("q"), name + ", stored").toEqual([{ d: "b" }]);
       }
     }
   });

@@ -2102,16 +2102,15 @@ describe("Remote data source: the record count is read-only", () => {
       expect(c.objects(), "#6").toBe(3);
       expect(c.sent(), "#7: nothing is sent").toBe(0);
     });
-    /* The minimum changed while the source owned the count: the authored count is shown as it was
-       authored, below the new minimum. */
-    test(kind + ": a detach after the minimum was raised above the authored count shows the authored count", async () => {
+    // The minimum changed while the source owned the count: the authored count is shown at least at the new minimum.
+    test(kind + ": a detach after the minimum was raised above the authored count shows the minimum", async () => {
       const c = createCountCase(kind, "array");
       await c.attach();
       c.question[kind === "matrix" ? "minRowCount" : "minPanelCount"] = 9;
       c.question.dataSource = undefined;
       await flush();
-      expect(c.count(), "#1").toBe(7);
-      expect(c.objects(), "#2").toBe(7);
+      expect(c.count(), "#1").toBe(9);
+      expect(c.objects(), "#2").toBe(9);
     });
   });
   test("matrix: the rendered table follows the source's count after a read that changes it", async () => {

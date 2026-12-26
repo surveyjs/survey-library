@@ -458,7 +458,45 @@ export var catalanSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "per obrir",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "per tancar"
+  keyboardHintCloseText: "per tancar",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "per a la negrita",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "per a cursiva",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "per subratllar",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Format",
+  // [Auto-translated] "Bold"
+  richTextBold: "Valent",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Cursiva",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Subratllar",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Enllaç",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Llista amb viñetes",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Llista numerada",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Format clar",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Títol de l'enllaç",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Elimina l'enllaç",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Copiar enllaç",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Edita l'enllaç",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// o mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Introduïu un enllaç que comenci per http://, https:// o mailto:"
 };
 
 setupLocale({ localeCode: "ca", strings: catalanSurveyStrings, nativeName: "català", englishName: "Catalan" });

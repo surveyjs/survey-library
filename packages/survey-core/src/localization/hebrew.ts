@@ -458,7 +458,45 @@ export var hebrewSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "לפתוח",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "לסיים"
+  keyboardHintCloseText: "לסיים",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "לנועז",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "לכתב נטוי",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "עבור קו תחתון",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "עיצוב",
+  // [Auto-translated] "Bold"
+  richTextBold: "מודגש",
+  // [Auto-translated] "Italic"
+  richTextItalic: "נטוי",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "קו תחתון",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "חיקו דרך",
+  // [Auto-translated] "Link"
+  richTextLink: "קישור",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "רשימת תבליטים",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "רשימה ממוספרת",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "עיצוב ברור",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "כתובת URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "כותרת הקישור",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "הסר קישור",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "העתק קישור",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "עריכת קישור",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, או mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "הזן קישור שמתחיל ב-http://, https:// או mailto:"
 };
 
 setupLocale({ localeCode: "he", strings: hebrewSurveyStrings, nativeName: "עברית", englishName: "Hebrew", rtl: true });

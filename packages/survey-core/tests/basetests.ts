@@ -1386,7 +1386,11 @@ describe("Base", () => {
     expect(survey.completeText, "default value, #2").toBe("Complete");
     const prop = Serializer.findProperty("survey", "completeText");
     prop.setValue(survey, "", null);
-    expect(survey.completeText, "Empty string after prop.setValue func").toBe("");
+    expect(survey.completeText, "Empty string means the default value, Bug#12625").toBe("Complete");
+    const placeholderProp = Serializer.findProperty("dropdown", "placeholder");
+    const question = new QuestionDropdownModel("q1");
+    placeholderProp.setValue(question, "", null);
+    expect(question.placeholder, "Empty string after prop.setValue func").toBe("");
   });
   test("base.resetPropertyValue() for localization string, #2, bug#7388", () => {
     const survey = new SurveyModel();

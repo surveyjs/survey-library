@@ -69,7 +69,7 @@ function expectSameReads(q: RecordsQuestion, label: string): IReadState {
 function createDynamicMatrix(): { survey: SurveyModel, q: QuestionMatrixDynamicModel } {
   const survey = new SurveyModel({ elements: [{ type: "matrixdynamic", name: "m", rowCount: 4, columns: [{ name: "a", cellType: "text" }] }] });
   const q = <QuestionMatrixDynamicModel>survey.getQuestionByName("m");
-  // A value assigned shorter than rowCount: the two other rows read padded, the stored value keeps its two records until a write.
+  // The value gives the count: rowCount 4 is the authored count only.
   q.value = [{ a: 1 }, { a: 2 }];
   return { survey: survey, q: q };
 }
@@ -92,13 +92,13 @@ const creators: Array<{ name: string, create: () => { survey: SurveyModel, q: Re
 ];
 
 describe("a question reads its own records and counts through its source, as its list does", () => {
-  test("the Dynamic Matrix pads up to rowCount, the list reads its question's source", () => {
+  test("the Dynamic Matrix counts its value's records, the list reads its question's source", () => {
     const { q } = createDynamicMatrix();
     const list = q["dataList"];
     expect(q.value.length, "#1: two stored records").toBe(2);
-    expect(q.rowCount, "#2: four rows").toBe(4);
+    expect(q.rowCount, "#2: two rows").toBe(2);
     expect(list.source === q["recordsSource"], "#3: one source").toBe(true);
-    expect(q["recordsSource"].recordCount, "#4").toBe(4);
+    expect(q["recordsSource"].recordCount, "#4").toBe(2);
   });
   creators.forEach(({ name, create, canInsert }) => {
     test(name + ": outside a write", () => {
@@ -171,8 +171,8 @@ describe("a question reads its own records and counts through its source, as its
       state = captureReads(q);
       rowCount = q.rowCount;
     });
-    expect(rowCount, "#1: rowCount inside the batch").toBe(4);
-    expect(state.sourceCount, "#2: the batch array is one record shorter").toBe(3);
+    expect(rowCount, "#1: rowCount inside the batch").toBe(2);
+    expect(state.sourceCount, "#2: the batch array is one record shorter").toBe(1);
     checkReads(state, "removed");
     expectSameReads(q, "after the removal");
   });

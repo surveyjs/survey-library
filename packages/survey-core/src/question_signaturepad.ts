@@ -148,6 +148,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
       img.crossOrigin = "anonymous";
       img.src = url;
       img.onload = () => {
+        if (this.value !== url) return;
         if (!!this.canvas) {
           const canvas = DomDocumentHelper.createElement("canvas") as HTMLCanvasElement;
           canvas.width = this.containerWidth;
@@ -160,6 +161,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
         this.isFileLoading = false;
       };
       img.onerror = () => {
+        if (this.value !== url) return;
         this.isFileLoading = false;
       };
     }
@@ -189,6 +191,7 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   }
   protected loadPreview(newValue: any): void {
     if (!newValue) {
+      this.cancelPreviewLoading();
       if (this.signaturePad && this.canvas) {
         this.canvas.getContext("2d").clearRect(0, 0, this.canvas.width * this.scale, this.canvas.height * this.scale);
         this.signaturePad.clear();
@@ -209,14 +212,14 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
         }
         this.isFileLoading = true;
         this._previewLoader = new FileLoader(this, (status, loaded) => {
+          this._previewLoader.dispose();
+          this._previewLoader = undefined;
           if (status === "success" && loaded && loaded.length > 0 && loaded[0].content) {
             this.fromDataUrl(loaded[0].content);
             this.isFileLoading = false;
           } else if (status === "skipped") {
             this.fromUrl(newValue);
           }
-          this._previewLoader.dispose();
-          this._previewLoader = undefined;
         });
         this._previewLoader.load(newValues);
       }
@@ -515,12 +518,14 @@ Serializer.addClass(
     {
       name: "placeholder:text",
       serializationProperty: "locPlaceholder",
+      allowEmpty: true,
       dependsOn: "showPlaceholder",
       visibleIf: (obj: QuestionSignaturePadModel) => obj.showPlaceholder
     },
     {
       name: "placeholderReadOnly:text",
       serializationProperty: "locPlaceholderReadOnly",
+      allowEmpty: true,
       dependsOn: "showPlaceholder",
       visibleIf: (obj: QuestionSignaturePadModel) => obj.showPlaceholder
     },

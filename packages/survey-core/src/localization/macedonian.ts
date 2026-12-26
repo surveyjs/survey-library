@@ -458,7 +458,45 @@ export var macedonianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "да се отвори",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "да затворам"
+  keyboardHintCloseText: "да затворам",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "за болд",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "за курсив",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "за подвлекување",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Форматирање",
+  // [Auto-translated] "Bold"
+  richTextBold: "Задебелено",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Италиски",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Подвлечи",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Прецртување",
+  // [Auto-translated] "Link"
+  richTextLink: "Линк",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Листа со точки",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Нумерирана листа",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Јасно форматирање",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Наслов на линкот",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Отстрани линк",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Копирај линк",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Уреди линк",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, или mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Внесете линк што започнува со http://, https:// или mailto:"
 };
 
 setupLocale({ localeCode: "mk", strings: macedonianSurveyStrings, nativeName: "македонски", englishName: "Macedonian" });

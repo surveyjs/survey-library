@@ -4,7 +4,6 @@ import { SurveyModel } from "../../src/survey";
 import { RichTextEditorModel } from "../../src/rich-text/editor-model";
 import { RichText } from "../../src/rich-text/api";
 import { QuestionRichTextModel } from "../../src/question_richtext";
-import { englishStrings } from "../../src/localization/english";
 import { surveyLocalization } from "../../src/surveyStrings";
 import "../../src/rich-text/index";
 
@@ -121,19 +120,21 @@ describe("rich text editor model", () => {
     const question = <QuestionRichTextModel>survey.getQuestionByName("q");
     const german = surveyLocalization.getLocaleStrings("de");
     const previousBold = german.richTextBold;
-    const previousToolbar = englishStrings.richTextToolbar;
+    const previousToolbar = german.richTextToolbar;
     german.richTextBold = "Bold localized";
+    german.richTextToolbar = "Formatting localized";
     try {
       const { model } = mount(question);
       const bold = model.toolbar.actions.filter(action => action.id === "rich-text-bold")[0];
       expect(bold.title).toBe("Bold localized");
-      expect(model.toolbarLabel).toBe("Formatting");
-      englishStrings.richTextToolbar = "Format";
+      expect(model.toolbarLabel).toBe("Formatting localized");
+      german.richTextToolbar = "Format";
       expect(model.toolbarLabel).toBe("Format");
     } finally {
       if (previousBold === undefined) delete german.richTextBold;
       else german.richTextBold = previousBold;
-      englishStrings.richTextToolbar = previousToolbar;
+      if (previousToolbar === undefined) delete german.richTextToolbar;
+      else german.richTextToolbar = previousToolbar;
     }
   });
 
@@ -1761,12 +1762,18 @@ describe("rich text editor follows the question", () => {
   });
 
   test("keyboard hints promise Enter only when Enter advances", () => {
-    const hints = (acceptCarriageReturn: boolean): string[] => {
-      const { question } = create({ acceptCarriageReturn: acceptCarriageReturn }, { autoAdvanceEnabled: true, showKeyboardHints: true });
-      return (question as any).getKeyboardHintsCore().map((hint: any) => hint.keyLabels.join("+"));
+    const hints = (acceptCarriageReturn: boolean, autoAdvanceEnabled = true): Array<{ text: string, keys: string }> => {
+      const { question } = create({ acceptCarriageReturn: acceptCarriageReturn }, { autoAdvanceEnabled: autoAdvanceEnabled, showKeyboardHints: true });
+      return (question as any).getKeyboardHintsCore().map((hint: any) => ({ text: hint.text, keys: hint.keyLabels.join("+") }));
     };
-    expect(hints(true)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Shift+Enter", "Enter"]);
-    expect(hints(false)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Enter"]);
+    expect(hints(true, false)).toEqual([
+      { text: "for bold", keys: "Ctrl+B" },
+      { text: "for italics", keys: "Ctrl+I" },
+      { text: "for underline", keys: "Ctrl+U" },
+      { text: "for a new line", keys: "Enter" }
+    ]);
+    expect(hints(true).map(hint => hint.keys)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Shift+Enter", "Enter"]);
+    expect(hints(false).map(hint => hint.keys)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl+U", "Enter"]);
   });
 });
 

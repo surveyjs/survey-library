@@ -241,6 +241,23 @@ frameworks.forEach(framework => {
       await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-bottom-buttons-mobile.png");
     });
 
+    test("Check survey with progress top buttons on a 320px mobile screen", async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await initSurvey(page, framework, {
+        showProgressBar: true,
+        pages: [
+          { name: "page1", title: "Your situation", elements: [{ type: "text", name: "q1" }] },
+          { name: "page2", title: "Ratings", elements: [{ type: "text", name: "q2" }] },
+          { name: "page3", title: "Details", elements: [{ type: "text", name: "q3" }] },
+          { name: "page4", title: "Final", elements: [{ type: "text", name: "q4" }] }
+        ]
+      });
+      await applyHeaderAccentBackgroundColor(page);
+
+      await resizeToMobile(page, 320, 900);
+      await compareMaskedScreenshot(page, ".sd-container-modern", "survey-progress-bar-top-buttons-mobile-320.png");
+    });
+
     test("Check survey with progress top and TOC", async ({ page }) => {
       await page.setViewportSize({ width: 1920, height: 1080 });
       const newJSON = { ...json };

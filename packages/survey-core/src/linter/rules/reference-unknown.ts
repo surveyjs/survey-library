@@ -76,7 +76,8 @@ function reportFunctionArg(ctx: LintContext, site: ExpressionSite, argRef: Funct
     message += " in " + container.type + " \"" + container.name + "\" - " + call +
       " reads that name from every entry.";
   } else {
-    message += " - the " + call + " argument names no question, panel or page.";
+    const isPanelFindable = !!argRef.kinds && argRef.kinds.indexOf("panel") > -1;
+    message += " - the " + call + " argument names no question" + (isPanelFindable ? ", panel or page." : ".");
   }
   message += didYouMean(ref.suggestion) + " (in \"" + site.text + "\")";
   ctx.report({

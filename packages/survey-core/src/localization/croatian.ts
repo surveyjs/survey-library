@@ -458,7 +458,45 @@ export var croatianStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "otvoriti",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "za zatvaranje"
+  keyboardHintCloseText: "za zatvaranje",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "za podebljano",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "za kurziv",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "za podcrtati",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatiranje",
+  // [Auto-translated] "Bold"
+  richTextBold: "Podebljano",
+  // [Auto-translated] "Italic"
+  richTextItalic: "kurziv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Podcrtaj",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Precrtano",
+  // [Auto-translated] "Link"
+  richTextLink: "Poveznica",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Popis s nabrajanjima",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numerirani popis",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Jasno oblikovanje",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Naslov poveznice",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Ukloni poveznicu",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopiraj poveznicu",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Uredi poveznicu",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// ili mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Unesite poveznicu koja počinje s http://, https:// ili mailto:"
 };
 
 setupLocale({ localeCode: "hr", strings: croatianStrings, nativeName: "hrvatski", englishName: "Croatian" });

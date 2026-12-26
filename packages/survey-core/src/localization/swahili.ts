@@ -458,7 +458,45 @@ export var swahiliStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "kufungua",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "kufunga"
+  keyboardHintCloseText: "kufunga",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "kwa herufi nzito",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "kwa herufi za mduara",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "kwa mstari wa chini",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Uundaji",
+  // [Auto-translated] "Bold"
+  richTextBold: "Jasiri",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Italiki",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Mstari chini",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Kiungo",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Orodha yenye vidokezo",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Orodha yenye nambari",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Muundo wazi",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Kichwa cha kiungo",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Ondoa kiungo",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Nakili kiungo",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Hariri kiungo",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, au barua pepe:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Ingiza kiungo kinachoanza na http://, https://, au mailto:"
 };
 
 setupLocale({ localeCode: "sw", strings: swahiliStrings, nativeName: "swahili", englishName: "Swahili" });

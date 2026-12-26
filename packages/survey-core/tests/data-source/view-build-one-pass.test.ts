@@ -283,8 +283,8 @@ describe("view build runs one pass", () => {
     expect(survey.data.items.map((r: any) => r.y)).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
-  test("survey.setValue from a handler during a view build is lost, as during the build without a view", () => {
-    // Pinned: the build's buffer catches question.value (isNewPanelsValueAssignedFromOutside), not a survey write.
+  test("survey.setValue from a handler during a view build is stored and shown, as during the build without a view", () => {
+    // The assignment is followed when the build ends: the panels show it.
     [false, true].forEach((filtered: boolean) => {
       const survey = createSurvey({ view: filtered ? "filter" : "none", count: 6, on: 4 });
       const q = getItems(survey);
@@ -299,7 +299,8 @@ describe("view build runs one pass", () => {
       });
       enterPage(survey);
       expect(fired).toBe(true);
-      expect(survey.data.items[2].k, filtered ? "filtered" : "unfiltered").toBe("r2");
+      expect(survey.data.items[2].k, filtered ? "filtered" : "unfiltered").toBe("changed");
+      expect(q.panels.map(p => p.getQuestionByName("k").value).indexOf("changed") > -1, "shown").toBe(true);
     });
   });
 });

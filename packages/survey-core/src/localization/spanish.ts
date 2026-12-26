@@ -476,7 +476,45 @@ export var spanishSurveyStrings = {
   // "to open"
   keyboardHintOpenText: "para abrir",
   // "to close"
-  keyboardHintCloseText: "para cerrar"
+  keyboardHintCloseText: "para cerrar",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "para negrita",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "para cursivas",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "para subrayar",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formato",
+  // [Auto-translated] "Bold"
+  richTextBold: "Audaz",
+  // [Auto-translated] "Italic"
+  richTextItalic: "cursiva",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Subrayar",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Tachado",
+  // [Auto-translated] "Link"
+  richTextLink: "Enlace",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Lista con viñetas",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Lista numerada",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Formato claro",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Título del enlace",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Eliminar enlace",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Copiar enlace",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Editar enlace",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// o mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Introduzca un enlace que empiece con http://, https:// o mailto:"
 };
 
 setupLocale({ localeCode: "es", strings: spanishSurveyStrings, nativeName: "español", englishName: "Spanish" });

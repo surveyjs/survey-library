@@ -78,6 +78,8 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
   public scrollHandler: (e?: any) => void;
   public loadingIndicatorVisibilityObserver: (isVisible: boolean) => void;
   public areSameItemsCallback: (item1: IAction, item2: IAction) => boolean;
+  // In design mode, drawn instead of this list's own actions. A filter or a disabled search keeps the list's own items.
+  public renderedActionsCallback: () => Array<T>;
 
   private hasText(item: T, filterStringInLow: string): boolean {
     if (!filterStringInLow) return true;
@@ -94,6 +96,11 @@ export class ListModel<T extends BaseAction = Action> extends ActionContainer<T>
   }
 
   protected getRenderedActions(): Array<T> {
+    const inDesignMode = !!(<any>this.locOwner)?.isDesignMode;
+    if (inDesignMode && this.renderedActionsCallback && !this.filterString && !this.disableSearch) {
+      const actions = this.renderedActionsCallback();
+      if (actions) return actions.filter(item => item.visible !== false);
+    }
     let actions = super.getRenderedActions();
 
     if (this.filterString) {

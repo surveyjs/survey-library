@@ -1636,7 +1636,6 @@ describe("Tagbox question", () => {
     doneCallback(opts[0]);
     expect([...(question.value)], "question value #3").toEqual([]);
     expect(question.selectedChoices.length).toBe(0);
-    doneCallback(opts[1]);
     list.onItemClick(list.actions[0]);
     expect([...(question.value)], "question value #4").toEqual([999]);
     expect(question.selectedChoices.length).toBe(1);
@@ -1672,19 +1671,19 @@ describe("Tagbox question", () => {
     list.onItemClick(list.actions[0]);
     expect([...(question.value)], "question value #1").toEqual([222]);
     expect(question.selectedChoices.length).toBe(1);
-    doneCallback(opts[1]);
     dropdownListModel.onClear(null);
     expect([...(question.value)], "question value #2").toEqual([]);
     expect(question.selectedChoices.length).toBe(0);
     dropdownListModel.inputStringRendered = "999";
     expect([...(question.value)], "question value #3").toEqual([]);
     expect(question.selectedChoices.length).toBe(0);
-    doneCallback(opts[2]);
+    doneCallback(opts[1]);
     list.onItemClick(list.actions[0]);
     expect([...(question.value)], "question value #4").toEqual([999]);
     expect(question.selectedChoices.length).toBe(1);
     expect(question.selectedChoices[0].value, "question.selectedChoices[0] value #1").toBe(999);
-    doneCallback(opts[3]);
+    // A late page of the closed list is ignored.
+    doneCallback(opts[0]);
     expect([...(question.value)], "question value #5").toEqual([999]);
     expect(question.selectedChoices.length).toBe(1);
     expect(question.selectedChoices[0].value, "question.selectedChoices[0] value #2").toBe(999);
@@ -2581,6 +2580,22 @@ describe("Tagbox question", () => {
     expect(listModel.actions[0].id, "#1 new custom item").toBe(customValue);
     expect(listModel.actions[0].visible, "#1 new custom item visible").toBe(true);
     expect(survey.data, "#1 survey.data").toEqual(data);
+  });
+
+  test("allowCustomChoices & valuePropertyName: survey.data adds only the unknown values as custom choices, Bug#12577", () => {
+    ["value", "car"].forEach(name => {
+      const survey = new SurveyModel({
+        elements: [{ type: "tagbox", name: "q1", allowCustomChoices: true, valuePropertyName: name,
+          choices: ["Long battery life", "Powerful CPU", "Low price"] }]
+      });
+      const question = <QuestionTagboxModel>survey.getAllQuestions()[0];
+      const data = { q1: [{ [name]: "Powerful CPU" }, { [name]: "Low price" }, { [name]: "test" }] };
+      survey.data = data;
+      expect(question.customChoices.map(item => item.value), name + ", custom choices").toEqual(["test"]);
+      expect(question.visibleChoices.map(item => item.value), name + ", visible choices")
+        .toEqual(["test", "Long battery life", "Powerful CPU", "Low price"]);
+      expect(survey.data, name + ", survey.data").toEqual(data);
+    });
   });
 
   test("allowCustomChoices: custom choices with displayName from survey.data", () => {

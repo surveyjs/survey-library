@@ -390,7 +390,7 @@ export class QuestionDropdownModel extends questionDropdownMixin(QuestionSelectB
 Serializer.addClass(
   "dropdown",
   [
-    { name: "placeholder", alternativeName: "optionsCaption", serializationProperty: "locPlaceholder" },
+    { name: "placeholder", alternativeName: "optionsCaption", serializationProperty: "locPlaceholder", allowEmpty: true },
     { name: "allowClear:boolean", alternativeName: "showOptionsCaption", default: true },
     { name: "choicesMin:number", default: 0 },
     { name: "choicesMax:number", default: 0 },

@@ -458,7 +458,45 @@ export var teluguStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "తెరవడానికి",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "మూసివేయడానికి"
+  keyboardHintCloseText: "మూసివేయడానికి",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "ధైర్యంగా",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "ఇటాలిక్స్ కోసం",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "అండర్ లైన్ కోసం",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "ఫార్మాటింగ్",
+  // [Auto-translated] "Bold"
+  richTextBold: "ధైర్యంగా",
+  // [Auto-translated] "Italic"
+  richTextItalic: "ఇటాలిక్",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "అండర్ లైన్",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "స్ట్రైక్ త్రూ",
+  // [Auto-translated] "Link"
+  richTextLink: "లింక్",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "బులెట్ చేసిన జాబితా",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "సంఖ్యాబద్ధ జాబితా",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "స్పష్టమైన ఫార్మాటింగ్",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "లింక్ శీర్షిక",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "లింక్ తొలగించండి",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "కాపీ లింక్",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "లింక్ సవరించండి",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, లేదా మెయిల్ టు:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https://, లేదా mailtoతో ప్రారంభమయ్యే లింక్ ను నమోదు చేయండి:"
 };
 
 setupLocale({ localeCode: "tel", strings: teluguStrings, nativeName: "తెలుగు", englishName: "Telugu" });

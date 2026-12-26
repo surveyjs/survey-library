@@ -591,13 +591,30 @@ describe("a sorted or filtered view keeps the records of a count change and a re
     const value = survey.getValue("p").map((record: any) => ({ no: record.no, len: record.len }));
     return { value: value, count: panel.panelCount, records: value.length };
   }
-  test("a dynamic panel under a view: a handler that sets panelCount while a count change runs leaves the running change's count, as without a view", () => {
+  function setRowCountFromHandler(json: any): any {
+    const survey = new SurveyModel({ elements: [Object.assign({ type: "matrixdynamic", name: "p", rowCount: 0,
+      columns: [{ name: "name", cellType: "text" }, { name: "len", cellType: "expression", expression: "{p.length}" },
+        { name: "d", cellType: "text", defaultValueExpression: "{p.length} * 10" }] }, json)] });
+    const matrix = <QuestionMatrixDynamicModel>survey.getQuestionByName("p");
+    let changes = 0;
+    survey.onMatrixCellValueChanged.add(() => {
+      changes++;
+      if (changes > 1000) throw new Error("the records keep growing");
+      if (changes === 1) matrix.rowCount = 2;
+    });
+    matrix.visibleRows;
+    matrix.rowCount = 5;
+    return { count: matrix.rowCount, records: survey.getValue("p").length };
+  }
+  test("a dynamic panel: a handler that sets panelCount on the record event after a count change wins without a view, as in a matrix; a count change under a view fires no record event", () => {
     const unsorted = setPanelCountFromHandler({});
-    expect({ count: unsorted.count, records: unsorted.records }, "#1").toEqual({ count: 5, records: 5 });
-    const paged = setPanelCountFromHandler({ pageSize: 2 });
-    expect({ count: paged.count, records: paged.records }, "#2 paged: the records stop growing").toEqual({ count: 5, records: 5 });
-    expect(setPanelCountFromHandler({ sortCriteria: [{ field: "name" }] }), "#3 sorted").toEqual(unsorted);
-    expect(setPanelCountFromHandler({ filterExpression: "{name} <> 'x'" }), "#4 filtered").toEqual(unsorted);
+    expect({ count: unsorted.count, records: unsorted.records }, "#1").toEqual({ count: 2, records: 2 });
+    expect(unsorted.value, "#2: the expressions follow the handler's count").toEqual([{ no: 1, len: 2 }, { no: 2, len: 2 }]);
+    expect(setRowCountFromHandler({}), "#3: as in a matrix").toEqual({ count: 2, records: 2 });
+    [{ pageSize: 2 }, { sortCriteria: [{ field: "name" }] }, { filterExpression: "{name} <> 'x'" }].forEach(view => {
+      const res = setPanelCountFromHandler(view);
+      expect({ count: res.count, records: res.records }, "#4 " + Object.keys(view)[0]).toEqual({ count: 5, records: 5 });
+    });
   });
   function removeWithHandlerAssignment(json: any, action: string): any {
     const survey = new SurveyModel({ elements: [Object.assign({ type: "matrixdynamic", name: "m", rowCount: 0,

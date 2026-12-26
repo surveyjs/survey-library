@@ -458,7 +458,45 @@ export var arabicSurveyStrings = {
   // "to open"
   keyboardHintOpenText: "للفتح",
   // "to close"
-  keyboardHintCloseText: "للإغلاق"
+  keyboardHintCloseText: "للإغلاق",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "للجريء",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "للخط المائل",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "للخط السفلي",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "التنسيق",
+  // [Auto-translated] "Bold"
+  richTextBold: "عريض",
+  // [Auto-translated] "Italic"
+  richTextItalic: "مائل",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "خط",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "خط الضرب",
+  // [Auto-translated] "Link"
+  richTextLink: "رابط",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "قائمة نقطية",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "القائمة المرقمة",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "تنسيق واضح",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "رابط",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "عنوان الرابط",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "إزالة الرابط",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "نسخ الرابط",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "تعديل الرابط",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://، https://، أو البريد الإلكتروني:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "أدخل رابطا يبدأ ب http:// أو https:// أو mailto:"
 };
 
 setupLocale({ localeCode: "ar", strings: arabicSurveyStrings, nativeName: "العربية", englishName: "Arabic", rtl: true });

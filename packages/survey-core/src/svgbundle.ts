@@ -67,7 +67,9 @@ export class SvgIconRegistry {
     addIconsToThemeSet(iconSetVersion, { [id]: svg });
   }
   public iconsRenderedHtml(): string {
-    return Object.keys(this.icons).map(icon => this.icons[icon]).join("");
+    // The renderers assign this markup to innerHTML of the icon holder <svg>. Sanitizers such as DOMPurify
+    // (Salesforce Lightning Web Security) parse it as HTML and drop a <symbol> that has no parent <svg>.
+    return "<svg>" + Object.keys(this.icons).map(icon => this.icons[icon]).join("") + "</svg>";
   }
   public updateMarkup(): void {
     this.onIconsChanged.fire(this, {});

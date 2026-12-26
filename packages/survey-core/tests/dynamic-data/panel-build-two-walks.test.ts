@@ -138,10 +138,10 @@ describe("a dynamic panel build walks the built panels' conditions twice", () =>
       "a=1 b=false e=3 x=2 d=1,3 pi=true"
     ]);
   });
-  test("addPanel with defaultPanelValue walks the new panel once fewer", () => {
+  test("addPanel with defaultPanelValue walks the new panel twice: the panel is built for its default record", () => {
     const survey = create({ panelCount: 0, defaultPanelValue: { a: 2 } });
     const count = countRuns(() => { getPd(survey).addPanel(); });
-    expect(count, "the record value is stored in a pass of its own as well: 5 runs before").toBe(4);
+    expect(count, "the light walk and the add's one write: 4 runs before, the record value was stored in a pass of its own").toBe(2);
     expect(describePanels(survey)).toEqual(["a=2 b=true e=5 x=3 d=1,2,3 pi=false"]);
     expect(survey.data.pd).toEqual([{ a: 2, e: 5, x: 3 }]);
   });
@@ -201,7 +201,8 @@ describe("a dynamic panel build without a walking store pass runs its conditions
   test("a value assigned to the question", () => {
     const survey = create({ panelCount: 1 });
     const count = countRuns(() => { survey.setValue("pd", [{ a: 2 }, { a: 3 }, {}]); });
-    expect(count).toBe(11);
+    // The kept panel and the two new ones write what they compute in three survey writes (master: six writes, 11 runs).
+    expect(count).toBe(14);
     expect(describePanels(survey).map(s => s.split(" ").slice(0, 2).join(" "))).toEqual(["a=2 b=true", "a=3 b=true", "a=undefined b=false"]);
   });
   test("survey.data", () => {

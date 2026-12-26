@@ -476,7 +476,45 @@ export var norwegianSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "å åpne",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "for å avslutte"
+  keyboardHintCloseText: "for å avslutte",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "for fet skrift",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "for kursiv",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "for understrekning",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatering",
+  // [Auto-translated] "Bold"
+  richTextBold: "Fet skrift",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kursiv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Understrek",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Gjennomslag",
+  // [Auto-translated] "Link"
+  richTextLink: "Lenke",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Punktliste",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Nummerert liste",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Klar formatering",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Lenketittel",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Fjern lenke",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopier lenke",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Rediger lenke",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// eller mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Skriv inn en lenke som starter med http://, https:// eller mailto:"
 };
 
 setupLocale({ localeCode: "no", strings: norwegianSurveyStrings, nativeName: "norsk", englishName: "Norwegian" });

@@ -458,7 +458,45 @@ export var urduSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "کھولنے کے لیے",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "اختتام کے لیے"
+  keyboardHintCloseText: "اختتام کے لیے",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "بولڈ کے لیے",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "ترچھے حروف کے لیے",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "انڈر لائن کے لیے",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "فارمیٹنگ",
+  // [Auto-translated] "Bold"
+  richTextBold: "بولڈ",
+  // [Auto-translated] "Italic"
+  richTextItalic: "ترچھی",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "انڈر لائن",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "اسٹرائیک تھرو",
+  // [Auto-translated] "Link"
+  richTextLink: "لنک",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "بلٹڈ فہرست",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "نمبر شدہ فہرست",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "واضح فارمیٹنگ",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "یو آر ایل",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "لنک کا عنوان",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "لنک ہٹائیں",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "لنک کاپی کریں",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "لنک میں ترمیم کریں",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://، https://، یا میل ٹو:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "ایک لنک درج کریں جو http://، https://، یا mailto سے شروع ہوتا ہے:"
 };
 
 setupLocale({ localeCode: "ur", strings: urduSurveyStrings, nativeName: "urdu", englishName: "Urdu" });

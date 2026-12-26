@@ -86,3 +86,13 @@ test("survey.data and mergeData set the comment of a question in a choice panel"
   check("checkbox", ["a"]);
   check("radiogroup", "a");
 });
+
+test("a choice with elements lists its panel's elements as children: the expression walk does not throw", () => {
+  const survey = new SurveyModel({ elements: [
+    { type: "checkbox", name: "q", choices: [{ value: "a", elements: [{ type: "text", name: "inner", visibleIf: "{q} contains 'a'" }] }, "b"] }
+  ] });
+  const q = <any>survey.getQuestionByName("q");
+  q.choices[0].panel;
+  expect(() => survey.validateExpressions(), "#1: the survey's expression validation").not.toThrow();
+  expect(q.hasExpressionCallingElementReader(), "#2: no element reader is called").toBe(false);
+});

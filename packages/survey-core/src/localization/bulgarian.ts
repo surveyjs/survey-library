@@ -458,7 +458,45 @@ export var bulgarianStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "да отворя",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "да закрия"
+  keyboardHintCloseText: "да закрия",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "за удебелен шрифт",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "за курсив",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "за подчертаване",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Форматиране",
+  // [Auto-translated] "Bold"
+  richTextBold: "Удебелен шрифт",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Италийски",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Подчертаване",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Зачеркване",
+  // [Auto-translated] "Link"
+  richTextLink: "Връзка",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Списък с точки",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Номериран списък",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Ясно форматиране",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL адрес",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Заглавие на връзката",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Премахнете връзката",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Копирай линка",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Редактиране на връзка",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// или mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Въведете връзка, която започва с http://, https:// или mailto:"
 };
 
 setupLocale({ localeCode: "bg", strings: bulgarianStrings, nativeName: "български", englishName: "Bulgarian" });

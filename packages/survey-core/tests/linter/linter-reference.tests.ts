@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { Model } from "survey-core";
+import { ComponentCollection, Model } from "survey-core";
 import { lintSurvey, ILintFinding } from "../../src/linter/index";
 import { withSettings } from "./lint-test-helpers";
 
@@ -966,6 +966,267 @@ describe("reference/unknown - names in function arguments", () => {
         ],
       }],
     })).toHaveLength(0);
+  });
+});
+
+// getQuestionByName, getPanelByName and getPageByName compare the whole string with the element names, so
+// an argument is no reference: every test pins that on a live survey before it reads the findings.
+describe("reference/unknown - a function argument is an exact element name (#12636)", () => {
+  function getJson(expression: string): any {
+    return {
+      calculatedValues: [{ name: "calc1", expression: "1 + 1" }],
+      pages: [{ name: "page1", elements: [
+        { type: "panel", name: "panel1", elements: [
+          { type: "text", name: "q1", defaultValue: "a" },
+          { type: "panel", name: "panel2", elements: [{ type: "text", name: "q2", defaultValue: "b" }] },
+        ] },
+        { type: "text", name: "address.city", defaultValue: "c" },
+        { type: "text", name: "q[1]", defaultValue: "d" },
+        { type: "text", name: "q3", valueName: "shared", defaultValue: "e" },
+        { type: "checkbox", name: "colors", choices: ["red"], defaultValue: ["red"], showCommentArea: true },
+        {
+          type: "matrixdynamic", name: "orders", defaultValue: [{ amount: 1 }],
+          columns: [{ name: "amount", cellType: "text", totalType: "sum" }],
+        },
+        {
+          type: "paneldynamic", name: "dynamicPanel", panelCount: 1,
+          templateElements: [{ type: "text", name: "inner", defaultValue: "f" }],
+        },
+        { type: "expression", name: "result", expression: expression },
+      ] }],
+    };
+  }
+  function calculate(expression: string): any {
+    const survey = new Model(getJson(expression));
+    survey.setComment("colors", "comment");
+    return survey.getValue("result");
+  }
+  function checkUnknown(expression: string, name: string, suggestion?: string): void {
+    const findings = unknownRefs(getJson(expression));
+    expect(findings, expression).toHaveLength(1);
+    expect(findings[0].reason, expression).toBe("functionArgNotFound");
+    expect(findings[0].messageData.name, expression).toBe(name);
+    expect(findings[0].suggestion, expression).toBe(suggestion);
+  }
+  function checkClean(expression: string): void {
+    expect(unknownRefs(getJson(expression)), expression).toHaveLength(0);
+  }
+  function checkDisplayValueIsUnknown(name: string, suggestion?: string): void {
+    const expression = "displayValue('" + name + "')";
+    expect(calculate(expression), expression).toBeUndefined();
+    checkUnknown(expression, name, suggestion);
+    if (!!suggestion) {
+      const fixed = "displayValue('" + suggestion + "')";
+      expect(calculate(fixed), fixed).toBeTruthy();
+      checkClean(fixed);
+    }
+  }
+  test("a path to a question of a panel", () => {
+    checkDisplayValueIsUnknown("panel1.q1", "q1");
+    checkDisplayValueIsUnknown("panel1.panel2.q2", "q2");
+    checkDisplayValueIsUnknown("page1.q1", "q1");
+    checkDisplayValueIsUnknown("panel1.address.city", "address.city");
+  });
+  test("a path that ends with an unknown name", () => {
+    checkDisplayValueIsUnknown("panel1.no_such_question");
+    checkDisplayValueIsUnknown("panel1.adress.city", "address.city");
+  });
+  test("a path to a template question: its name is not suggested where the function does not find it", () => {
+    expect(calculate("displayValue('inner')")).toBeUndefined();
+    checkDisplayValueIsUnknown("dynamicPanel[0].inner");
+  });
+  test("a name of another element is no typo: a similar name is not suggested", () => {
+    const getSimilarJson = (name: string): any => ({
+      elements: [
+        { type: "panel", name: "block1", elements: [{ type: "text", name: "block2", defaultValue: "a" }] },
+        { type: "paneldynamic", name: "dynamicPanel", panelCount: 1, templateElements: [{ type: "text", name: "block3", defaultValue: "b" }] },
+        { type: "expression", name: "result", expression: "displayValue('" + name + "')" },
+      ],
+    });
+    const check = (name: string, suggestion?: string): void => {
+      expect(new Model(getSimilarJson(name)).getValue("result"), name).toBeUndefined();
+      const findings = unknownRefs(getSimilarJson(name));
+      expect(findings, name).toHaveLength(1);
+      expect(findings[0].suggestion, name).toBe(suggestion);
+    };
+    check("dynamicPanel[0].block3");
+    check("block3");
+    check("block1");
+    check("block4", "block2");
+  });
+  test("a name with an index", () => {
+    checkDisplayValueIsUnknown("q1[0]", "q1");
+  });
+  test("a name with a dot or brackets in it is no path", () => {
+    expect(calculate("displayValue('address.city')")).toBe("c");
+    checkClean("displayValue('address.city')");
+    expect(calculate("displayValue('q[1]')")).toBe("d");
+    checkClean("displayValue('q[1]')");
+  });
+  test("a valueName names no question: the name of its question is suggested", () => {
+    checkDisplayValueIsUnknown("shared", "q3");
+    checkDisplayValueIsUnknown("panel1.shared", "q3");
+  });
+  test("a page, a panel, a calculated value and a built-in variable are no questions", () => {
+    checkDisplayValueIsUnknown("page1");
+    checkDisplayValueIsUnknown("panel1");
+    checkDisplayValueIsUnknown("calc1");
+    checkDisplayValueIsUnknown("pageno");
+  });
+  test("a comment key and a totals key are no questions", () => {
+    checkDisplayValueIsUnknown("colors-Comment");
+    checkDisplayValueIsUnknown("orders-total");
+  });
+  test("a name is case-sensitive", () => {
+    checkDisplayValueIsUnknown("Q1", "q1");
+    checkDisplayValueIsUnknown("panel1.Q1", "q1");
+  });
+  test("propertyValue reads a question by its exact name", () => {
+    expect(calculate("propertyValue('q1', 'name')")).toBe("q1");
+    checkClean("propertyValue('q1', 'name')");
+    expect(calculate("propertyValue('panel1.q1', 'name')")).toBeUndefined();
+    checkUnknown("propertyValue('panel1.q1', 'name')", "panel1.q1", "q1");
+    expect(calculate("propertyValue('panel1', 'name')")).toBeUndefined();
+    checkUnknown("propertyValue('panel1', 'name')", "panel1");
+  });
+  test("getComment reads a question by its exact name", () => {
+    expect(calculate("getComment('colors')")).toBe("comment");
+    checkClean("getComment('colors')");
+    expect(calculate("getComment('page1.colors')")).toBeFalsy();
+    checkUnknown("getComment('page1.colors')", "page1.colors", "colors");
+  });
+  test("isContainerReady reads a page, a panel or a dynamic panel by its exact name", () => {
+    ["page1", "panel1", "panel2", "dynamicPanel"].forEach(name => {
+      const expression = "isContainerReady('" + name + "')";
+      expect(calculate(expression), expression).toBe(true);
+      checkClean(expression);
+    });
+    expect(calculate("isContainerReady('panel1.panel2')")).toBe(false);
+    checkUnknown("isContainerReady('panel1.panel2')", "panel1.panel2", "panel2");
+    expect(calculate("isContainerReady('Panel1')")).toBe(false);
+    checkUnknown("isContainerReady('Panel1')", "Panel1", "panel1");
+  });
+  test("the message says what the function looks for", () => {
+    const getMessage = (expression: string): string => unknownRefs(getJson(expression))[0]?.message;
+    expect(calculate("displayValue('panel1')")).toBeUndefined();
+    expect(getMessage("displayValue('panel1')")).toContain("the displayValue() argument names no question. (in ");
+    expect(calculate("isContainerReady('nosuch')")).toBe(false);
+    expect(getMessage("isContainerReady('nosuch')")).toContain("the isContainerReady() argument names no question, panel or page. (in ");
+  });
+  test("inside a dynamic panel a template question is found by its bare name", () => {
+    const getPanelJson = (expression: string): any => ({
+      elements: [{
+        type: "paneldynamic", name: "dynamicPanel", panelCount: 1,
+        templateElements: [
+          { type: "text", name: "inner", defaultValue: "a" },
+          { type: "expression", name: "result", expression: expression },
+        ],
+      }],
+    });
+    const calculateInPanel = (expression: string): any => {
+      const survey = new Model(getPanelJson(expression));
+      return (<any>survey.getQuestionByName("dynamicPanel")).panels[0].getQuestionByName("result").value;
+    };
+    expect(calculateInPanel("displayValue('inner')")).toBe("a");
+    expect(unknownRefs(getPanelJson("displayValue('inner')"))).toHaveLength(0);
+    ["panel.inner", "dynamicPanel[0].inner", "Inner"].forEach(name => {
+      const expression = "displayValue('" + name + "')";
+      expect(calculateInPanel(expression), expression).toBeUndefined();
+      const findings = unknownRefs(getPanelJson(expression));
+      expect(findings, expression).toHaveLength(1);
+      expect(findings[0].suggestion, expression).toBe("inner");
+    });
+  });
+  test("inside a matrix a column is found by its bare name", () => {
+    const getMatrixJson = (expression: string): any => ({
+      elements: [{
+        type: "matrixdynamic", name: "matrix", rowCount: 1,
+        columns: [
+          { name: "col1", cellType: "text", defaultValue: "a" },
+          { name: "col2", cellType: "expression", expression: expression },
+        ],
+      }],
+    });
+    const calculateInRow = (expression: string): any => {
+      const survey = new Model(getMatrixJson(expression));
+      return (<any>survey.getQuestionByName("matrix")).visibleRows[0].getQuestionByName("col2").value;
+    };
+    expect(calculateInRow("displayValue('col1')")).toBe("a");
+    expect(unknownRefs(getMatrixJson("displayValue('col1')"))).toHaveLength(0);
+    expect(calculateInRow("displayValue('row.col1')")).toBeUndefined();
+    const findings = unknownRefs(getMatrixJson("displayValue('row.col1')"));
+    expect(findings).toHaveLength(1);
+    expect(findings[0].suggestion).toBe("col1");
+  });
+  // the function walks up through every panel around the question, not only the nearest one
+  test("inside a nested dynamic panel a question of the outer one is found by its bare name", () => {
+    const getNestedJson = (expression: string): any => ({
+      elements: [{
+        type: "paneldynamic", name: "outer", panelCount: 1,
+        templateElements: [
+          { type: "text", name: "outerText", defaultValue: "a" },
+          {
+            type: "paneldynamic", name: "nested", panelCount: 1,
+            templateElements: [
+              { type: "text", name: "innerText", defaultValue: "b" },
+              { type: "expression", name: "result", expression: expression },
+            ],
+          },
+        ],
+      }],
+    });
+    const calculateInNested = (expression: string): any => {
+      const survey = new Model(getNestedJson(expression));
+      const nested = (<any>survey.getQuestionByName("outer")).panels[0].getQuestionByName("nested");
+      return nested.panels[0].getQuestionByName("result").value;
+    };
+    ["displayValue('outerText')", "propertyValue('outerText', 'value')"].forEach(expression => {
+      expect(calculateInNested(expression), expression).toBe("a");
+      expect(unknownRefs(getNestedJson(expression)), expression).toHaveLength(0);
+    });
+    expect(calculateInNested("displayValue('outerTxt')")).toBeUndefined();
+    const findings = unknownRefs(getNestedJson("displayValue('outerTxt')"));
+    expect(findings).toHaveLength(1);
+    expect(findings[0].suggestion).toBe("outerText");
+  });
+  test("inside a composite component a field is found by its bare name", () => {
+    const calculateAndLint = (expression: string): { value: any, findings: Array<ILintFinding> } => {
+      const elementsJSON = [
+        { type: "text", name: "firstName", defaultValue: "a" },
+        { type: "expression", name: "result", expression: expression },
+      ];
+      const json = { elements: [{ type: "fullname", name: "q1" }] };
+      ComponentCollection.Instance.add({ name: "fullname", elementsJSON: elementsJSON });
+      try {
+        const survey = new Model(json);
+        return {
+          value: (<any>survey.getQuestionByName("q1")).contentPanel.getQuestionByName("result").value,
+          findings: unknownRefs(json, { components: { fullname: { elementsJSON: elementsJSON } } }),
+        };
+      } finally {
+        ComponentCollection.Instance.clear();
+      }
+    };
+    ["displayValue('firstName')", "propertyValue('firstName', 'value')"].forEach(expression => {
+      const res = calculateAndLint(expression);
+      expect(res.value, expression).toBe("a");
+      expect(res.findings, expression).toHaveLength(0);
+    });
+    ["composite.firstName", "FirstName"].forEach(name => {
+      const res = calculateAndLint("displayValue('" + name + "')");
+      expect(res.value, name).toBeUndefined();
+      expect(res.findings, name).toHaveLength(1);
+      expect(res.findings[0].suggestion, name).toBe("firstName");
+    });
+  });
+  // the host says it adds the name in code: such a question is found, and the JSON does not hold it
+  test("a name listed in knownVariables is clean", () => {
+    const survey = new Model(getJson("displayValue('userRole')"));
+    survey.pages[0].addNewQuestion("text", "userRole");
+    survey.setValue("userRole", "admin");
+    expect(survey.getValue("result")).toBe("admin");
+    expect(unknownRefs(getJson("displayValue('userRole')"))).toHaveLength(1);
+    expect(unknownRefs(getJson("displayValue('userRole')"), { knownVariables: ["userRole"] })).toHaveLength(0);
   });
 });
 

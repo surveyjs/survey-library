@@ -460,7 +460,45 @@ export var haitianCreoleStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "pou louvri",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "femen"
+  keyboardHintCloseText: "femen",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "pou bold",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "pou italik",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "pou souliye",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Fòma",
+  // [Auto-translated] "Bold"
+  richTextBold: "Kouraj",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Italik",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Souliye",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Lyen",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Lis ak bal",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Lis nimewote",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Fòma klè",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "lyen an",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Retire lyen an",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopi lyen an",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Lyens modifye",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https://, oswa mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Antre yon lyen ki kòmanse ak http://, https://, oswa mailto:"
 };
 
 setupLocale({ localeCode: "ht", strings: haitianCreoleStrings, nativeName: "Kreyòl ayisyen", englishName: "Haitian Creole" });

@@ -442,6 +442,18 @@ The `isLocalizable` setting applies only if you add a custom property to an *exi
 
 [Define a Custom Localizable Property](#define-a-custom-localizable-property (linkStyle))
 
+### `allowEmpty`
+
+A Boolean value that specifies whether a localizable property accepts an empty string as a value. If this setting is disabled, an empty string means that the property is not set, and the property returns its default value. Applies only to properties with the [`isLocalizable`](#islocalizable) setting enabled. Defaults to `false`.
+
+```js
+import { Serializer } from "survey-core";
+
+Serializer.addProperty("question", 
+  { name: "myTextProperty", type: "text", isLocalizable: true, default: "Default text", allowEmpty: true }
+);
+```
+
 ### `visible`
 
 A Boolean value that specifies whether the property is visible in Survey Creator's Property Grid. Defaults to `true`.

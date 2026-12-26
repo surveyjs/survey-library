@@ -217,6 +217,20 @@
   padding-top: var(--sjs2-layout-component-labeled-group-box-padding-vertical);
 }
 
+/* TagBox tags. survey-core stretches a tag to the full height of the formbox content and draws the
+   tag border 1px outside of it. With the 2px formbox inset above, the border covers the 2px inset
+   focus ring. Tags are 28px high (20px line + 2 x 4px) with a 2px inset around them:
+   28px + 2 x 2px + 2 x 2px of the formbox -> the same 36px as the other controls. */
+.sjs-theme-overrides .sd-tagbox:where(:not(.sd-tagbox--empty, .sd-tagbox--readonly)) .sd-tagbox__input {
+  padding: calc(var(--sjstw-space) * 0.5);
+}
+.sjs-theme-overrides .sd-tagbox-item {
+  padding: var(--sjstw-space);
+}
+.sjs-theme-overrides .sd-tagbox-item__clean {
+  padding: calc(var(--sjstw-space) * 0.5);
+}
+
 /* Transparent survey root. .sd-root-modern paints --sjs2-color-utility-body (white) under the
    surface layer, which shows as a white box on any non-white host surface. The background is
    cleared with a selector rather than by making --sjs2-color-utility-body transparent, because

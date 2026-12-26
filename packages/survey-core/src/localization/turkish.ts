@@ -476,7 +476,45 @@ export var turkishSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "açmak",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "kapanmak"
+  keyboardHintCloseText: "kapanmak",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "kalın için",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "italik için",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "altını çizmek için",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Biçimlendirme",
+  // [Auto-translated] "Bold"
+  richTextBold: "Kalın",
+  // [Auto-translated] "Italic"
+  richTextItalic: "italik",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Altını çizmek",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Üstü çizilme",
+  // [Auto-translated] "Link"
+  richTextLink: "Bağlantı",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Madde işaretli liste",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numaralı liste",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Biçimlendirmeyi temizle",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Bağlantı başlığı",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Bağlantıyı kaldır",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Bağlantıyı kopyala",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Bağlantıyı düzenle",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// veya mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https:// veya mailto ile başlayan bir bağlantı girin:"
 };
 
 setupLocale({ localeCode: "tr", strings: turkishSurveyStrings, nativeName: "türkçe", englishName: "Turkish" });

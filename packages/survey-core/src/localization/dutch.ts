@@ -476,7 +476,45 @@ export var dutchSurveyStrings = {
   // [Auto-translated] "to open"
   keyboardHintOpenText: "om te openen",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "om te sluiten"
+  keyboardHintCloseText: "om te sluiten",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "voor vetgedrukt",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "voor cursief",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "voor onderstreping",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Opmaak",
+  // [Auto-translated] "Bold"
+  richTextBold: "Vetgedrukt",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Cursief",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Onderstreep",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Strikethrough",
+  // [Auto-translated] "Link"
+  richTextLink: "Link",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Opsommingstekenlijst",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Genummerde lijst",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Duidelijke opmaak",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Linktitel",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Link verwijderen",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Link kopiëren",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Link bewerken",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// of mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Voer een link in die begint met http://, https:// of mailto:"
 };
 
 setupLocale({ localeCode: "nl", strings: dutchSurveyStrings, nativeName: "nederlands", englishName: "Dutch" });

@@ -2,7 +2,7 @@
 // type-checks the tests, so `npm run test:types` compiles this file on its own.
 // It guards the public surface of the records questions: QuestionRecordsModel is the common ancestor
 // of the dropdown matrices and the dynamic panel, an application subclass that overrides the
-// released setQuestionValue / dispose / updateValueFromSurvey keeps compiling, and the members the
+// protected setQuestionValue, dispose and updateValueFromSurvey keeps compiling, and the members the
 // record list coordination needs (the hooks, the paging owner) are not public on any question. Every
 // records question shares the paging, sorting and filtering API; the fixed matrix exposes no data source.
 import { Question } from "../../src/question";
@@ -37,7 +37,7 @@ export class PanelWithItemWrite extends QuestionPanelDynamicModel {
   }
 }
 export class PanelWithOverrides extends QuestionPanelDynamicModel {
-  public setQuestionValue(newValue: any): void {
+  protected setQuestionValue(newValue: any): void {
     super.setQuestionValue(newValue);
   }
   public updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
@@ -63,7 +63,8 @@ export function checkRecordsQuestionSurface(question: Question): Array<any> {
   const asRecords: Array<QuestionRecordsModel> = [dd, md, pd, new MatrixWithOverrides("m")];
   res.push(asRecords);
 
-  // PD's public setQuestionValue is released and stays public.
+  // setQuestionValue is protected on the dynamic panel, as on every question.
+  // @ts-expect-error protected
   const pdSetQuestionValue: DeclaredKeys<QuestionPanelDynamicModel> = "setQuestionValue";
   res.push(pdSetQuestionValue);
 

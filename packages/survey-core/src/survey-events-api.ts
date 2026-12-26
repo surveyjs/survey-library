@@ -1255,7 +1255,7 @@ export interface GetLoopQuestionsEvent extends QuestionEventMixin {
 
 export interface MultipleTextItemAddedEvent extends QuestionEventMixin {
   /**
-   * A new added item.
+   * An added item.
    */
   item: any;
 }

@@ -224,7 +224,8 @@ describe("a tab's first render writes its nested values in one write", () => {
     const q = getList(survey);
     q.renderedPanels;
     const nested = { inner: [{ b: 2 }], inner2: [{ c: 3 }] };
-    expect(countPasses(survey, () => select(q, 1)), "the outer tab: its nested tabs wrote while the data loaded").toBe(0);
+    expect(survey.data.list[1].tabs, "the nested tabs of a record not shown are not built at the load").toBeUndefined();
+    expect(countPasses(survey, () => select(q, 1)), "the outer tab: its nested tabs write on their first render, in one write").toBe(1);
     expect(survey.data.list[1].tabs).toEqual([nested, {}]);
     const tabs = <QuestionPanelDynamicModel>q.currentPanel.getQuestionByName("tabs");
     tabs.renderedPanels;

@@ -125,5 +125,38 @@ frameworks.filter(framework => framework === "react").forEach(framework => {
         expect(Math.abs(offset), name).toBeLessThanOrEqual(1);
       }
     });
+
+    // https://github.com/surveyjs/survey-library/issues/12607
+    test("TagBox: tags don't overlap the focus ring", async ({ page }) => {
+      await loadAdapter(page);
+      await initSurvey(page, framework, {
+        elements: [
+          { type: "text", name: "fullName" },
+          { type: "tagbox", name: "products", choices: ["Laptop", "Monitor", "Mouse"], defaultValue: ["Laptop", "Monitor"] },
+          // Narrow enough to wrap the tags onto several lines
+          { type: "tagbox", name: "wrapped", maxWidth: "260px", choices: ["Docking station", "Office chair", "USB-C cable"],
+            defaultValue: ["Docking station", "Office chair", "USB-C cable"] }
+        ]
+      });
+
+      // The focus ring is drawn 2px inside the formbox, the tag border 1px outside the tag.
+      const minInset = 2 + 1;
+      for (const name of ["products", "wrapped"]) {
+        const insets = await page.locator(`[data-name='${name}'] .sd-tagbox`).evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return Array.from(el.querySelectorAll(".sd-tagbox-item")).map(item => {
+            const rect = item.getBoundingClientRect();
+            return Math.min(rect.top - box.top, box.bottom - rect.bottom, rect.left - box.left, box.right - rect.right);
+          });
+        });
+        expect(insets.length, name).toBeGreaterThan(1);
+        expect(Math.min(...insets), name).toBeGreaterThanOrEqual(minInset);
+      }
+
+      // A single line of tags keeps the height of the other editors.
+      const getHeight = async (name: string) => (await page.locator(`[data-name='${name}'] .sd-formbox`).boundingBox())!.height;
+      expect(await getHeight("products")).toBeCloseTo(await getHeight("fullName"), 1);
+      expect(await getHeight("wrapped")).toBeGreaterThan(await getHeight("fullName"));
+    });
   });
 });

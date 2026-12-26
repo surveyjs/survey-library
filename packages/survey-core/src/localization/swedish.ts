@@ -476,7 +476,45 @@ export var swedishSurveyStrings = {
   // "to open"
   keyboardHintOpenText: "för att öppna",
   // "to close"
-  keyboardHintCloseText: "för att stänga"
+  keyboardHintCloseText: "för att stänga",
+  // [Auto-translated] "for bold"
+  keyboardHintBoldText: "för fetstil",
+  // [Auto-translated] "for italics"
+  keyboardHintItalicText: "för kursiv stil",
+  // [Auto-translated] "for underline"
+  keyboardHintUnderlineText: "för understrykning",
+  // [Auto-translated] "Formatting"
+  richTextToolbar: "Formatering",
+  // [Auto-translated] "Bold"
+  richTextBold: "Fetstil",
+  // [Auto-translated] "Italic"
+  richTextItalic: "Kursiv",
+  // [Auto-translated] "Underline"
+  richTextUnderline: "Understryk",
+  // [Auto-translated] "Strikethrough"
+  richTextStrikethrough: "Genomslagning",
+  // [Auto-translated] "Link"
+  richTextLink: "Länk",
+  // [Auto-translated] "Bulleted list"
+  richTextBulletedList: "Punktlista",
+  // [Auto-translated] "Numbered list"
+  richTextNumberedList: "Numrerad lista",
+  // [Auto-translated] "Clear formatting"
+  richTextClearFormatting: "Tydlig formatering",
+  // [Auto-translated] "URL"
+  richTextLinkUrl: "URL",
+  // [Auto-translated] "Link title"
+  richTextLinkText: "Länkens titel",
+  // [Auto-translated] "Remove link"
+  richTextRemoveLink: "Ta bort länk",
+  // [Auto-translated] "Copy link"
+  richTextCopyLink: "Kopiera länk",
+  // [Auto-translated] "Edit link"
+  richTextEditLink: "Redigera länk",
+  // [Auto-translated] "http://, https://, or mailto:"
+  richTextLinkPlaceholder: "http://, https:// eller mailto:",
+  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "Ange en länk som börjar med http://, https:// eller mailto:"
 };
 
 setupLocale({ localeCode: "sv", strings: swedishSurveyStrings, nativeName: "svenska", englishName: "Swedish" });

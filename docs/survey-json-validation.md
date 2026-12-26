@@ -220,24 +220,42 @@ while (true) {
 
 ### Linter Rules
 
-All rules are enabled by default.
-
 | Rule ID | Default severity | Detects |
 | --- | --- | --- |
-| `choices/dead-source` | Error | `choicesFromQuestion` or related properties that cannot supply choices. |
-| `cycle/calculated-value` | Error | Calculated values that depend on one another in a cycle. |
+| `choices/dead-source` | Error | [`choicesFromQuestion`](/form-library/documentation/api-reference/checkbox-question-model#choicesFromQuestion) or related properties that cannot supply choices. |
+| `choices/duplicate` | Warning | Duplicate values in choice lists, rating values, or Single-Select Matrix rows or columns. This includes listed choices that duplicate built-in items such as "Other". |
+| `cycle/calculated-value` | Error | Calculated values that depend on one another in a cycle or repeatedly compute a new result from their own value. |
 | `cycle/trigger` | Warning | Triggers that react to values set by other triggers in a loop. |
-| `element/unknown-type` | Info | An unregistered question or element type. |
+| `cycle/value-write` | Warning | Cycles across different kinds of value updates, such as a trigger and a calculated value that depend on each other's results. Also detects value expressions that copy the value they set or use it to compute a new result. |
+| `element/count-contradiction` | Warning | Conflicting count or range settings, such as [`minRowCount`](/form-library/documentation/api-reference/dynamic-matrix-table-question-model#minRowCount) above [`maxRowCount`](/form-library/documentation/api-reference/dynamic-matrix-table-question-model#maxRowCount). |
+| `element/never-visible` | Warning | A [`visibleIf`](/form-library/documentation/api-reference/question#visibleIf) condition that requires a value from a question that can never appear and has no source for that value. |
+| `element/unknown-type` | Info | A missing or unrecognized question or element type. |
+| `expression/contradiction` | Warning | Conditions that can never be true. |
+| `expression/meaningless-condition` | Warning | Always-true conditions, arithmetic where a Boolean is expected, or redundant parts of a condition such as a comparison of a value with itself. |
+| `expression/no-reference` | Off | Conditions that reference no question, calculated value, or variable. |
 | `expression/syntax` | Error | Expressions that cannot be parsed. |
 | `expression/type-mismatch` | Warning | Operators applied to incompatible value shapes. |
-| `expression/unknown-choice` | Warning | Conditions compared with a value that is not among a question's choices. |
+| `expression/unknown-choice` | Warning | Conditions that compare an answer with a value that matches none of the question's allowed answers. |
 | `expression/unknown-function` | Warning | Calls to functions that are not registered or declared as known. |
-| `name/duplicate` | Error | Duplicate element names or a name shared by an element and a calculated value. |
+| `mask/mismatch` | Warning | Unknown or incompatible input mask types and settings. |
+| `name/duplicate` | Error | Duplicate element names, duplicate calculated value names, or a name shared by an element and a calculated value. |
+| `name/reserved` | Error | Reserved names such as `constructor` or `toString` used as data keys. |
+| `name/shadowing` | Warning | Names or data keys that mask built-in variables or conflict with other values stored under the same key. |
 | `page/empty` | Warning | Pages or panels with nothing that can ever render. |
-| `reference/self` | Error | A `visibleIf`, `enableIf`, or `requiredIf` that references its own element. |
+| `property/dead` | Info | Properties ignored at runtime, overwritten through an alternate property name, or omitted when the survey is saved. |
+| `property/invalid-value` | Warning | Unsupported property values, such as an unrecognized [`titleLocation`](/form-library/documentation/api-reference/question#titleLocation) or a number outside its allowed range. |
+| `property/not-an-array` | Warning | A single value supplied for a property that expects an array. |
+| `property/required` | Error | Missing or empty required properties, or names supplied as numbers or Boolean values. |
+| `property/unknown` | Warning | Properties the deserializer does not recognize for the declared object type. |
+| `reference/self` | Error | A [`visibleIf`](/form-library/documentation/api-reference/question#visibleIf), [`enableIf`](/form-library/documentation/api-reference/question#enableIf), or [`requiredIf`](/form-library/documentation/api-reference/question#requiredIf) that references its own element. |
 | `reference/unknown` | Error | References to missing questions, panels, pages, calculated values, or variables. |
 | `trigger/unknown-target` | Error | Triggers that target a missing question, page, or variable. |
 | `trigger/unknown-type` | Warning | Unknown or missing trigger types. |
+| `validator/dead` | Warning | Validators that cannot check answers as intended, such as a length check on a numeric answer or a validator with contradictory bounds. |
+| `validator/unknown-type` | Warning | Unknown or missing validator types. |
+| `value/not-a-choice` | Warning | Default values, correct answers, or trigger assignments that use values the target question cannot accept. |
+| `variable/collision` | Error | Variables declared in a preset definition that share a data key with a top-level question or calculated value. |
+| `variable/preset` | Warning | Invalid variable preset structures, duplicate preset names, undeclared variables, or values the variable definition rejects. |
 
 #### Configure Rule Severity
 

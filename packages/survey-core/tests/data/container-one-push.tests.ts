@@ -7,7 +7,7 @@ import { QuestionTextModel } from "../../src/question_text";
 import { Question } from "../../src/question";
 import { ComponentCollection } from "../../src/question_custom";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
-import { ContainerName, IContainer, containerNames, recordNames, fixedNames, titles, prefixes, createContainer, clearContainers, logEvents, plain } from "./container-kit";
+import { ContainerName, IContainer, containerNames, recordNames, fixedNames, titles, prefixes, createContainer, clearContainers, logEvents, plain, toColumn } from "./container-kit";
 
 // The survey, a record and a composite push a stored value and its comment into a question by one function. The reference
 // is the survey: the same questions given the same data hold the same values and comments in every container.
@@ -229,6 +229,25 @@ describe("A choice of the question's own with the value other and a comment area
       expect(survey.data).toStrictEqual({ pd: [{ t: 2 }] });
     });
   });
+});
+
+describe("The comment of a hidden question goes with its answer, the choice other comes from another question", () => {
+  const src = { type: "checkbox", name: "src", choices: ["a", { value: "other", showCommentArea: true }] };
+  const inner = (prefix: string): Array<any> => [text("t"), { type: "dropdown", name: "q", choicesFromQuestion: "src", visibleIf: "{" + prefix + ".t} = 1" }];
+  const owners = [
+    { title: "a Dynamic Panel", json: { type: "paneldynamic", templateElements: inner("panel") } },
+    { title: "a dynamic matrix", json: { type: "matrixdynamic", rowCount: 0, columns: inner("row").map(toColumn) } }
+  ];
+  const records = (t: number): any => ({ o: [1, 2, 3].map(() => ({ t, q: "other", "q-Comment": "x" })) });
+  owners.forEach(owner => ["onHidden", "onComplete"].forEach(clearInvisibleValues => [{}, { pageSize: 1 }].forEach(paging => {
+    test(`${owner.title}, ${clearInvisibleValues}, ${"pageSize" in paging ? "paged" : "not paged"}`, () => {
+      const survey = new SurveyModel(plain({ clearInvisibleValues, elements: [src, Object.assign({ name: "o" }, owner.json, paging)] }));
+      survey.data = records(1);
+      survey.data = records(2);
+      survey.completeLastPage();
+      expect(survey.data).toStrictEqual({ o: [{ t: 2 }, { t: 2 }, { t: 2 }] });
+    });
+  })));
 });
 
 describe("What a survey handler writes while a comment of a composite's question is stored", () => {

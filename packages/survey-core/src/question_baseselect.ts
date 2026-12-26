@@ -2140,10 +2140,10 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     this.showOtherItem = val;
   }
   // An "other" choice with a text field stores its text as the comment. activeChoices links the question to its source: read only if needed
-  public get requireUpdateCommentValue(): boolean {
+  public hasCommentForValue(value: any): boolean {
     if (this.showCommentArea || this.showOtherItem) return true;
-    const choices = this.isOtherValue(this.value) ? this.activeChoices : this.choices;
-    return choices.some(item => item.showCommentArea && this.isOtherItemByValue(item));
+    const choices = this.isOtherValue(value) ? this.activeChoices : this.choices;
+    return choices.some(item => this.isOtherItemByValue(item) && item.showCommentArea);
   }
   public supportOther(): boolean {
     return this.isSupportProperty("showOtherItem");
@@ -2282,7 +2282,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     // The same write reached updateDependedQuestion already, which recorded the projection it used.
     if (!!name && chQuestion && (name === chQuestion || questionName === chQuestion) && !this.isArrayChoicesSourceUnchanged()) {
       this.onVisibleChoicesChanged();
-      this.clearIncorrectOwnValue();
+      if (!this.isHoldingStaleValue)this.clearIncorrectOwnValue();
     }
   }
   private get canTakeOtherText(): boolean {
@@ -2290,7 +2290,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   }
   // A value that is not a choice is the text of "Other"; undefined for any other value
   private getOtherText(value: any): any {
-    return this.canTakeOtherText && this.hasUnknownValue(value, false, false) && !this.isOtherValue(value) ? this.getCommentFromValue(value) : undefined;
+    return this.showOtherItem && this.hasUnknownValue(value, false, false) && !this.isOtherValue(value) && this.canTakeOtherText ? this.getCommentFromValue(value) : undefined;
   }
   // Such a value goes in after the stored comment, which would replace its text
   updateFromData(value: any, comment: string, clearData: boolean = false): void {

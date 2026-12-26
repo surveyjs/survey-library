@@ -5647,7 +5647,7 @@ function isRecordItem(item: QuestionRecordItem): boolean {
 // The keys a record holds of a question's answer, the keys clearValue() removes: its value name, and its comment key if it shows a comment.
 function getRecordAnswerKeys(question: Question, record: any): Array<string> {
   const name = question.getValueName();
-  return [name, Helpers.getCommentKey(name)].filter(key => record[key] !== undefined && (key === name || question.requireUpdateCommentValue));
+  return [name, Helpers.getCommentKey(name)].filter(key => record[key] !== undefined && (key === name || question.hasCommentForValue(record[name])));
 }
 /* The choices of such a question come from a request: they are not known here, and a temporary
    object would send it. A file question would download its files. A question that holds records of

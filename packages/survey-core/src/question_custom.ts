@@ -927,7 +927,7 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
       q.updateCommentFromSurvey(newValue);
     }
   }
-  public get requireUpdateCommentValue(): boolean { return this.contentQuestion?.requireUpdateCommentValue; }
+  public hasCommentForValue(value: any): boolean { return this.contentQuestion?.hasCommentForValue(value); }
   protected onSetData(): void {
     super.onSetData();
     if (!!this.survey && !this.isEmpty()) {

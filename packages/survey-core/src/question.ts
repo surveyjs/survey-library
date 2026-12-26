@@ -2203,7 +2203,8 @@ export class Question extends SurveyElement<Question>
   public get questionName(): string {
     return this.name + "_" + this.id;
   }
-  public get requireUpdateCommentValue(): boolean { return this.showCommentArea; }
+  public get requireUpdateCommentValue(): boolean { return this.hasCommentForValue(this.value); }
+  public hasCommentForValue(value: any): boolean { return this.showCommentArea; }
   public readOnlyCallback: () => boolean;
   public get isReadOnly(): boolean {
     const isParentReadOnly = !!this.parent && this.parent.isReadOnly;

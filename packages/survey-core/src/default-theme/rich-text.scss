@@ -298,6 +298,17 @@
   color: var(--sjs2-color-bg-brand-primary);
 }
 
+// UA bold is font-weight: bolder. On a 600 title that computes to 900 and looks larger.
+// Theme bold is 700, and the size stays the inherited title size. Cover runtime titles
+// (.sd-root-modern .sv-string-viewer) and the string editor (.sd-rich-text).
+.sd-root-modern strong,
+.sd-root-modern b,
+.sd-rich-text strong,
+.sd-rich-text b {
+  font-weight: var(--sjs2-font-weight-bold, 700);
+  font-size: inherit;
+}
+
 .sd-rich-text__toolbar {
   display: none;
   position: absolute;

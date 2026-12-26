@@ -492,8 +492,7 @@ export class QuestionDateTimePickerModel extends Question {
     popup.showCloseButton = isMobile;
     // The phone time list sheet has a search box over the slots
     if (!!this.timeListValue)this.timeListValue.setSearchEnabled(this.hasTimeListSearch);
-    popup.title = isMobile ? this.locTitle.renderedHtml : "";
-    popup.description = isMobile ? this.locDescription.renderedHtml : "";
+    this.updatePopupHeader();
     const fieldDropdown = !isMobile && (this.isTime || (this.isDateTime && this.range));
     // Desktop date and time share the dropdown layer: a click outside reaches the page and
     // closes the popup when the focus leaves the question and the popup.
@@ -509,6 +508,23 @@ export class QuestionDateTimePickerModel extends Question {
     // On a phone the list keeps Apply, as do the calendar and the time columns.
     popup.showFooter = !this.isTimeListDropdown;
     popup.onFooterActionsUpdated.fire(popup, { actions: this.getPopupFooterActions() });
+  }
+  // The phone sheet header. A range field with its own sheet (time, date and time) is titled by its caption,
+  // Start / End by default. Without captions, and in the one sheet of a date range, it is the question title.
+  private updatePopupHeader(): void {
+    const popup = this.popupModelValue;
+    if (!popup) return;
+    const isMobile = this.isMobile;
+    popup.title = isMobile ? this.getPopupTitle() : "";
+    popup.description = isMobile ? this.locDescription.renderedHtml : "";
+  }
+  private getPopupTitle(): string {
+    const field = this.openedPopupTarget;
+    if (this.hasSeparateFieldPopup && this.showRangeLabels && (field === "start" || field === "end")) {
+      const caption = field === "end" ? this.locEndLabel : this.locStartLabel;
+      if (!!caption.renderedHtml) return caption.renderedHtml;
+    }
+    return this.locTitle.renderedHtml;
   }
   // A phone time list (not columns, not a date and time) is searched with its own search box,
   // not by the text in the field
@@ -727,6 +743,7 @@ export class QuestionDateTimePickerModel extends Question {
       this.openPopup();
     } else if (this.range && this.openedPopupTarget !== nextField) {
       this.openedPopupTarget = nextField;
+      this.updatePopupHeader();
       if (this.isDateTime)this.updateCalendarValue();
       this.updateTimeList();
       this.updatePopupAnchor();

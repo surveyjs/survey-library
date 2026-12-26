@@ -674,6 +674,37 @@ describe("QuestionDateTimePickerModel", () => {
     columns.popupModel.hide();
   });
 
+  test("A phone sheet of a range field is titled by the field caption", () => {
+    const q = createQuestion({ pickerType: "time", range: true, title: "Opening hours", startLabel: "Opens" });
+    q.isMobile = true;
+    q.togglePopup("start");
+    expect(q.popupModel.title).toBe("Opens");
+    q.popupModel.hide();
+    q.togglePopup("end");
+    expect(q.popupModel.title, "the default caption").toBe("End");
+    q.popupModel.hide();
+    q.showRangeLabels = false;
+    q.togglePopup("end");
+    expect(q.popupModel.title, "no captions: the question title").toBe("Opening hours");
+    q.popupModel.hide();
+    q.isMobile = false;
+    q.togglePopup("start");
+    expect(q.popupModel.title, "a desktop popup has no header").toBe("");
+    q.popupModel.hide();
+
+    const dates = createQuestion({ range: true, title: "Your stay", startLabel: "Check-in" });
+    dates.isMobile = true;
+    dates.togglePopup("end");
+    expect(dates.popupModel.title, "one sheet for both dates: the question title").toBe("Your stay");
+    dates.popupModel.hide();
+
+    const dateTime = createQuestion({ pickerType: "dateTime", range: true, title: "Trip" });
+    dateTime.isMobile = true;
+    dateTime.togglePopup("end");
+    expect(dateTime.popupModel.title).toBe("End");
+    dateTime.popupModel.hide();
+  });
+
   test("Left, Right, Home and End move between the Date and Time tabs", () => {
     const q = createQuestion({ pickerType: "dateTime" });
     q.isMobile = true;

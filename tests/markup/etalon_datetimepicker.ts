@@ -50,6 +50,19 @@ registerMarkupTests(
       snapshot: "datetimepicker-readonly",
     },
     {
+      name: "Date-time picker: Phone date and time tabs",
+      json: {
+        elements: [{ name: "name", type: "datetimepicker", pickerType: "dateTime", timePattern: "HH:MM", step: 30, titleLocation: "hidden" }]
+      },
+      initSurvey: (survey) => {
+        survey.setIsMobile(true);
+        openCalendar(survey);
+      },
+      getElement: () => document.querySelector(".sv-popup.sv-datetimepicker-popup .sv-datetime__tabs") as HTMLElement,
+      snapshot: "datetimepicker-phone-date-time-tabs",
+      removeIds: true
+    },
+    {
       name: "Date-time picker: Calendar, day zoom",
       json: {
         elements: [{ name: "name", type: "datetimepicker", defaultValue: "1990-03-15", min: "1990-03-05", titleLocation: "hidden" }]

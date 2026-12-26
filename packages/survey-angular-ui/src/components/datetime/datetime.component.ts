@@ -10,6 +10,7 @@ import { AngularComponentFactory } from "../../component-factory";
 })
 export class DateTimeComponent extends BaseAngular<QuestionDateTimePickerModel> {
   @Input() model!: QuestionDateTimePickerModel;
+  public readonly tabs: Array<string> = ["date", "time"];
 
   protected getModel(): QuestionDateTimePickerModel {
     return this.model;

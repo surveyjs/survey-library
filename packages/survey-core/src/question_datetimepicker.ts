@@ -6,6 +6,7 @@ import { Question, QuestionValueType, IVerifyDataContext } from "./question";
 import { QuestionFactory } from "./questionfactory";
 import { SurveyError } from "./survey-error";
 import { CustomError, PatternIncompleteError } from "./error";
+import { Base } from "./base";
 import { InputMaskBase } from "./mask/mask_base";
 import { InputElementAdapter } from "./mask/input_element_adapter";
 import { PopupModel } from "./popup";
@@ -114,6 +115,63 @@ export class QuestionDateTimePickerModel extends Question {
   @property({ localizable: { defaultStr: "rangeEndLabel" } }) endLabel: string;
   // false hides the captions from the screen only: the fields still use them as their accessible names
   @property({ defaultValue: true }) showRangeLabels: boolean;
+  // A phone date and time sheet shows the calendar or the time, switched by the Date | Time tabs at the top.
+  // The sheet opens on the Date tab.
+  @property({ defaultValue: "date" }) dateTimeTab: string;
+  public get hasDateTimeTabs(): boolean {
+    return this.isMobile && this.isDateTime;
+  }
+  public selectDateTimeTab(tab: string): void {
+    if (this.dateTimeTab === tab) return;
+    this.dateTimeTab = tab;
+    if (tab === "time" && !!this.timeListValue) setTimeout(() => this.timeListValue?.scrollToSelected(), 0);
+  }
+  // Left / Right, Home / End move between the tabs, select the tab and focus it.
+  public onDateTimeTabKeyDown(event: any): void {
+    const key = event?.key;
+    const tabs = ["date", "time"];
+    let index = tabs.indexOf(this.dateTimeTab);
+    const rtl = !!event?.target && typeof event.target.closest === "function" && !!event.target.closest("[dir='rtl']");
+    if (key === "ArrowRight" || key === "ArrowLeft") index = (index + ((key === "ArrowRight") !== rtl ? 1 : -1) + tabs.length) % tabs.length;
+    else if (key === "Home") index = 0;
+    else if (key === "End") index = tabs.length - 1;
+    else return;
+    this.selectDateTimeTab(tabs[index]);
+    const element = event.target?.parentElement?.children?.[index];
+    if (!!element && typeof element.focus === "function") element.focus();
+    this.consumeKey(event);
+  }
+  public getDateTimeTabId(tab: string): string {
+    return this.inputId + "_tab_" + tab;
+  }
+  public getDateTimeTabPanelId(tab: string): string {
+    return this.inputId + "_tabpanel_" + tab;
+  }
+  // The tabs show the day and the time picked in the sheet, and Date and Time before that
+  public get dateTimeDateTabText(): string {
+    const date = this.selectedDate();
+    if (!date) return this.getLocalizationString("dateTimeDateTab");
+    return date.toLocaleDateString(this.getLocale() || undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+  public get dateTimeTimeTabText(): string {
+    const text = this.timeView === "multiSection" ? this.getSectionsTimeText() : this.timeListValue?.list.selectedItem?.title;
+    return text || this.getLocalizationString("dateTimeTimeTab");
+  }
+  private getSectionsTimeText(): string {
+    const sections = this.timeSectionsValue?.sections;
+    if (!sections || !sections.length || sections.some(list => !list.selectedItem)) return "";
+    const texts = sections.map(list => list.selectedItem.title);
+    const clock = texts.filter((_, index) => sections[index] !== this.timeSectionsValue.meridiem);
+    const meridiem = sections.indexOf(this.timeSectionsValue.meridiem) > -1 ? this.timeSectionsValue.meridiem.selectedItem.title : "";
+    return clock.join(":") + (!!meridiem ? " " + meridiem : "");
+  }
+  // The lists the tab captions are read from, so a renderer updates the captions when a day or a time is picked
+  public get dateTimeTabSources(): Array<Base> {
+    const sources: Array<Base> = [this.calendar];
+    if (this.timeView === "multiSection") sources.push(...(this.timeSectionsValue?.sections || []));
+    else sources.push(this.timeListValue?.list);
+    return sources.filter(item => !!item);
+  }
   @property() datePattern: string;
   @property({ defaultValue: "list" }) timeView: string;
   @property({ defaultValue: 15 }) step: number;
@@ -401,6 +459,7 @@ export class QuestionDateTimePickerModel extends Question {
             end: this._endInputValue
           };
           this.openedQuestionValue = Array.isArray(this.value) ? this.value.slice() : this.value;
+          this.dateTimeTab = "date";
           this.updateMobileMode();
           if (!this.isTime) {
             this.updateCalendarValue();

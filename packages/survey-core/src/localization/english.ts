@@ -132,6 +132,8 @@ export var englishStrings = {
   dateRangeIncompleteError: "The range is incomplete. Please select the start or end date.",
   timeRangeIncompleteError: "The range is incomplete. Please select the start or end time.",
   rangeStartLabel: "Start",
+  dateTimeDateTab: "Date",
+  dateTimeTimeTab: "Time",
   rangeEndLabel: "End",
   calendarJanuary: "January",
   calendarFebruary: "February",

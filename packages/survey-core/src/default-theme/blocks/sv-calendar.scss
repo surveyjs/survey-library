@@ -791,3 +791,105 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
     text-align: start;
   }
 }
+
+// A phone date and time sheet shows the calendar or the time, switched by the Date | Time tabs.
+// The panels share one cell and the calendar sizes it, so both tabs are the same height.
+.sv-popup--sheet .sv-datetime--tabs {
+  display: flex;
+  flex-direction: column;
+
+  .sv-datetime__panels {
+    position: relative;
+    display: grid;
+  }
+
+  .sv-datetime__date {
+    grid-area: 1 / 1;
+  }
+
+  .sv-datetime__time {
+    position: absolute;
+    inset: 0;
+    max-height: none;
+    padding-top: var(--sjs2-spacing-x100);
+    border-top: none;
+  }
+
+  .sv-datetime__time > .sv-list__container,
+  .sv-datetime__time > .sv-datetime__time-list,
+  .sv-datetime__time .sv-time-sections {
+    height: 100%;
+  }
+
+  .sv-datetime__time .sd-selectlist,
+  .sv-datetime__time .sv-list {
+    max-height: none;
+  }
+
+  .sv-datetime__panel--hidden {
+    visibility: hidden;
+  }
+}
+
+// The Date | Time tabs take the look of the button group question
+.sv-datetime__tabs {
+  display: flex;
+  box-sizing: border-box;
+  margin: var(--sjs2-spacing-x200) var(--sjs2-spacing-x200) 0;
+  padding: var(--sjs2-layout-component-formbox-medium-padding-vertical)
+    var(--sjs2-layout-component-formbox-medium-padding-horizontal);
+  gap: var(--sjs2-layout-component-formbox-medium-gap);
+  border-radius: var(--sjs2-radius-component-formbox);
+  background: var(--sjs2-color-component-formbox-default-bg);
+  box-shadow: var(--sjs2-border-effect-component-formbox-default);
+}
+
+.sv-datetime__tab {
+  appearance: none;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--sjs2-layout-component-action-small-box-padding-vertical) var(--sjs2-layout-component-action-small-box-padding-horizontal);
+  border: none;
+  border-radius: var(--sjs2-radius-component-buttongroup-item);
+  background: var(--sjs2-color-component-buttongroup-item-false-default-bg);
+  box-shadow: var(--sjs2-border-effect-component-buttongroup-item-false-default);
+  cursor: pointer;
+  outline: none;
+  font-family: inherit;
+
+  &:hover {
+    background: var(--sjs2-color-component-buttongroup-item-false-hovered-bg);
+    box-shadow: var(--sjs2-border-effect-component-buttongroup-item-false-hovered);
+  }
+
+  &:focus-visible {
+    box-shadow: var(--sjs2-border-effect-component-buttongroup-item-a11y);
+  }
+}
+
+.sv-datetime__tab-text {
+  @include sjs2--typography--default;
+  overflow: hidden;
+  padding: 0 var(--sjs2-spacing-x100);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--sjs2-color-component-buttongroup-item-false-default-value);
+}
+
+.sv-datetime__tab--selected {
+  &,
+  &:hover {
+    background: var(--sjs2-color-component-buttongroup-item-true-default-bg);
+    box-shadow: var(--sjs2-border-effect-component-buttongroup-item-true-default);
+  }
+
+  .sv-datetime__tab-text {
+    @include sjs2--typography--default-strong;
+    color: var(--sjs2-color-component-buttongroup-item-true-default-value);
+  }
+}

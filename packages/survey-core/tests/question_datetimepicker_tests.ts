@@ -630,6 +630,78 @@ describe("QuestionDateTimePickerModel", () => {
     root.remove();
   });
 
+  test("A phone date and time sheet has Date and Time tabs and opens on the Date tab", () => {
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 30 });
+    expect(q.hasDateTimeTabs, "a desktop shows the calendar and the time together").toBe(false);
+    q.isMobile = true;
+    expect(q.hasDateTimeTabs).toBe(true);
+    expect(createQuestion({ pickerType: "date" }).hasDateTimeTabs, "a date has no tabs").toBe(false);
+    q.popupModel.show();
+    expect(q.dateTimeTab).toBe("date");
+    q.selectDateTimeTab("time");
+    expect(q.dateTimeTab).toBe("time");
+    q.popupModel.hide();
+    q.popupModel.show();
+    expect(q.dateTimeTab, "the sheet opens on the Date tab again").toBe("date");
+    expect(q.getDateTimeTabId("time")).toBe(q.inputId + "_tab_time");
+    expect(q.getDateTimeTabPanelId("time")).toBe(q.inputId + "_tabpanel_time");
+    q.popupModel.hide();
+  });
+
+  test("The Date and Time tabs show the picked day and time", () => {
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 30 });
+    q.isMobile = true;
+    q.popupModel.show();
+    expect(q.dateTimeDateTabText).toBe("Date");
+    expect(q.dateTimeTimeTabText).toBe("Time");
+    q.calendar.value = new Date(1990, 2, 15);
+    expect(q.dateTimeDateTabText).toBe(new Date(1990, 2, 15).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }));
+    const list = q.timeListModel;
+    list.selectedItem = list.actions.filter(item => item.id === "10:30")[0];
+    expect(q.dateTimeTimeTabText).toBe("10:30");
+    expect(q.dateTimeTabSources).toEqual([q.calendar, list]);
+    q.popupModel.hide();
+
+    const columns = createQuestion({ pickerType: "dateTime", timeView: "multiSection", timePattern: "HH:MM", step: 30 });
+    columns.isMobile = true;
+    columns.popupModel.show();
+    const sections = columns.timeSectionsModel;
+    expect(columns.dateTimeTimeTabText, "an incomplete time").toBe("Time");
+    sections.hours.selectedItem = sections.hours.actions.filter(item => item.id === "9")[0];
+    expect(columns.dateTimeTimeTabText, "an incomplete time").toBe("Time");
+    sections.minutes.selectedItem = sections.minutes.actions.filter(item => item.id === "30")[0];
+    expect(columns.dateTimeTimeTabText).toBe("09:30");
+    columns.popupModel.hide();
+  });
+
+  test("Left, Right, Home and End move between the Date and Time tabs", () => {
+    const q = createQuestion({ pickerType: "dateTime" });
+    q.isMobile = true;
+    const tabs = document.createElement("div");
+    const date = document.createElement("button");
+    const time = document.createElement("button");
+    tabs.appendChild(date);
+    tabs.appendChild(time);
+    document.body.appendChild(tabs);
+    let prevented = false;
+    const key = (name: string, target: any) => ({ key: name, target: target, preventDefault: () => { prevented = true; }, stopPropagation: () => {} });
+    q.onDateTimeTabKeyDown(key("ArrowRight", date));
+    expect(q.dateTimeTab).toBe("time");
+    expect(document.activeElement).toBe(time);
+    expect(prevented).toBe(true);
+    q.onDateTimeTabKeyDown(key("ArrowRight", time));
+    expect(q.dateTimeTab, "the last tab wraps to the first").toBe("date");
+    q.onDateTimeTabKeyDown(key("End", date));
+    expect(q.dateTimeTab).toBe("time");
+    q.onDateTimeTabKeyDown(key("Home", time));
+    expect(q.dateTimeTab).toBe("date");
+    prevented = false;
+    q.onDateTimeTabKeyDown(key("Enter", date));
+    expect(q.dateTimeTab).toBe("date");
+    expect(prevented, "other keys are left to the button").toBe(false);
+    tabs.remove();
+  });
+
   test("A range has Start and End captions that can be changed and serialized", () => {
     const q = createQuestion({ range: true });
     expect(q.locStartLabel.renderedHtml).toBe("Start");

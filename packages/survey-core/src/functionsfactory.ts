@@ -406,8 +406,9 @@ export function registerFunction(info: IFunctionRegistration): void {
   FunctionFactory.Instance.register(info);
 }
 
+// Skips empty values. NaN is empty too: round() and trunc() return it for an empty question.
 function getParamsAsArray(value: any, arr: any[]) {
-  if (value === undefined || value === null) return;
+  if (value === undefined || value === null || Number.isNaN(value)) return;
   if (Array.isArray(value)) {
     for (var i = 0; i < value.length; i++) {
       getParamsAsArray(value[i], arr);

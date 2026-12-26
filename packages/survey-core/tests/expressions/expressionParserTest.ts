@@ -372,6 +372,19 @@ describe("Expressions", () => {
     expect(runner.runValues({ num: [10.456] }), "The value is an array with one number").toBe(10.45);
     expect(new ExpressionRunner("trunc({num}, {precision})").runValues({ num: 10.456 }), "The precision is not set").toBe(10);
   });
+  test("Aggregate functions skip an empty value rounded by round() or trunc()", () => {
+    const run = (expression: string, values: any = { b: 10.456 }): any => new ExpressionRunner(expression).runValues(values);
+    expect(run("sum(round({a}, 0), round({b}, 0))"), "sum, round, precision is 0").toBe(10);
+    expect(run("sum(round({a}, 2), round({b}, 2))"), "sum, round, precision is 2").toBe(10.46);
+    expect(run("sum(round({a}), round({b}))"), "sum, round, no precision").toBe(10);
+    expect(run("sum(trunc({a}, 2), trunc({b}, 2))"), "sum, trunc, precision is 2").toBe(10.45);
+    expect(run("avg(round({a}, 2), round({b}, 2))"), "avg").toBe(10.46);
+    expect(run("min(round({a}, 2), round({b}, 2))"), "min").toBe(10.46);
+    expect(run("max(round({a}, 2), round({b}, 2))"), "max, the empty value is the first").toBe(10.46);
+    expect(run("max(round({b}, 2), round({a}, 2))"), "max, the empty value is the last").toBe(10.46);
+    expect(run("count(round({a}, 2), round({b}, 2))"), "count").toBe(1);
+    expect(run("sum(round({a}, 2), round({b}, 2))", {}), "sum, all values are empty").toBe(0);
+  });
   test("Run trunc() function with a number written in exponent notation", () => {
     const runner = new ExpressionRunner("trunc({num}, {precision})");
     expect(runner.runValues({ num: 0.0000001 }), "1e-7 is truncated to 0").toBe(0);

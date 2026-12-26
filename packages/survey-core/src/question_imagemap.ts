@@ -133,6 +133,11 @@ export class QuestionImageMapModel extends Question {
     this.renderSVG();
   }
 
+  updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
+    super.updateValueFromSurvey(newValue, clearData);
+    this.renderSVG();
+  }
+
   public localeChanged() {
     super.localeChanged();
     this.renderSVG();

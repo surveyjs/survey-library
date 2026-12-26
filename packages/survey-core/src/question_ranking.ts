@@ -185,12 +185,17 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     super.onVisibleChoicesChanged();
     this.disposeUnusedRankDropdownActions();
 
-    if (this.carryForwardStartUnranked && !this.isValueSetByUser && !this.selectToRankEnabled && !this.defaultValue) {
+    if (this.selectToRankEnabled || this.isHoldingStaleValue) {
+      this.updateRankingChoices();
+      return;
+    }
+
+    if (this.carryForwardStartUnranked && !this.isValueSetByUser && !this.defaultValue) {
       this.runDeletingEmptyValues((): void => { this.value = []; });
     }
 
     // ranking question with only one choice doesn't make sense
-    if (this.visibleChoices.length === 1 && !this.selectToRankEnabled) {
+    if (this.visibleChoices.length === 1) {
       this.value = [];
       this.value.push(this.visibleChoices[0].value);
       this.updateRankingChoices();
@@ -198,11 +203,6 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     }
 
     if (this.isEmpty()) {
-      this.updateRankingChoices();
-      return;
-    }
-
-    if (this.selectToRankEnabled) {
       this.updateRankingChoices();
       return;
     }

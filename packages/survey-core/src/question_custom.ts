@@ -28,7 +28,7 @@ import { settings } from "./settings";
 import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { IVerifyDataContext, ValidationContext } from "./question";
 import { getUnknownDataKeys } from "./data/data-keys";
-import { formatDataDisplayValue } from "./data/data-questions";
+import { formatDataDisplayValue, updateSharedQuestions } from "./data/data-questions";
 import { Scope, ValueScope } from "./utils/scope";
 import { isDataValueEqual } from "./data/data-compare";
 import { DataScope } from "./data/data-scope";
@@ -927,7 +927,7 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
       q.updateCommentFromSurvey(newValue);
     }
   }
-  public get requireUpdateCommentValue(): boolean { return this.contentQuestion?.requireUpdateCommentValue; }
+  public hasCommentForValue(value: any): boolean { return this.contentQuestion?.hasCommentForValue(value); }
   protected onSetData(): void {
     super.onSetData();
     if (!!this.survey && !this.isEmpty()) {
@@ -1446,33 +1446,36 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     }
   }
   getValue(name: string): any {
-    return this.value?.[name];
+    return (this.newValueSettingScope.value?.data || this.value)?.[name];
   }
+  // What a question clears during the push of the whole value would be ignored: none cleans its answer meanwhile
+  protected get isHoldingStaleValue(): boolean { return !!this.newValueSettingScope.value?.data || super.isHoldingStaleValue; }
   getQuestionsByValueName(name: string): Array<Question> {
     return this.contentPanel?.getQuestionsByValueName(name) || [];
   }
   protected getQuestionByName(name: string): IQuestion {
     return !!this.contentPanel ? this.contentPanel.getQuestionByName(name) : undefined;
   }
-  /* "push" while the value goes into the questions: their writes back are ignored. "write" while the composite writes:
+  /* isPush while a value goes into the questions: their writes back are ignored. data is the whole value pushed: the
+     composite stores it after the push, and a question reads it from here. Without isPush the composite writes:
      the value is not pushed back, and an inner write (a clear a condition runs) is stored. Created on first use: the
      base constructor calls onCreated, which can get here before this class's field initializers run. */
-  private newValueSettingScopeValue: ValueScope<string>;
-  private get newValueSettingScope(): ValueScope<string> {
+  private newValueSettingScopeValue: ValueScope<{ isPush: boolean, data?: any }>;
+  private get newValueSettingScope(): ValueScope<{ isPush: boolean, data?: any }> {
     if (!this.newValueSettingScopeValue) {
-      this.newValueSettingScopeValue = new ValueScope<string>();
+      this.newValueSettingScopeValue = new ValueScope<{ isPush: boolean, data?: any }>();
     }
     return this.newValueSettingScopeValue;
   }
   setValue(name: string, newValue: any, locNotification: any, allowNotifyValueChanged?: boolean): any {
-    if (this.newValueSettingScope.value === "push") {
+    if (this.newValueSettingScope.value?.isPush) {
       this.setNewValueIntoQuestion(name, newValue);
       return;
     }
     if (this.isValueChanging(name, newValue)) return;
-    this.newValueSettingScope.run("push", () => this.setNewValueIntoQuestion(name, newValue));
+    this.newValueSettingScope.run({ isPush: true }, () => this.setNewValueIntoQuestion(name, newValue));
     // The composite holds the new value before the callbacks run; without data (a value onCreated sets) it only holds it.
-    this.newValueSettingScope.run("write", () => {
+    this.newValueSettingScope.run({ isPush: false }, () => {
       this.convertDataValue(name, newValue);
       if (!!this.data) super.setValue(name, newValue, locNotification, allowNotifyValueChanged);
     });
@@ -1481,13 +1484,16 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
       this.runCondition(this.getFilteredProperties());
     }
   }
-  // One key of the stored value, through the converters; the push of the value gives the comment to every question on the name.
+  // One key of the stored value, through the converters. Only the comment goes into the questions on the name: a push of
+  // the values would replace a typed "Other" text by the value it came from.
   setComment(name: string, newValue: string): any {
-    if (this.newValueSettingScope.value === "push" || this.getComment(name) === (newValue || "")) return;
-    this.value = this.convertDataValue(Helpers.getCommentKey(name), newValue || undefined);
+    if (this.newValueSettingScope.value?.isPush || this.getComment(name) === (newValue || "")) return;
+    this.getQuestionsByValueName(name).forEach(q => q.updateCommentFromSurvey(newValue || ""));
+    this.newValueSettingScope.run({ isPush: false }, () => this.convertDataValue(Helpers.getCommentKey(name), newValue || undefined));
+    if (!!this.data)this.setValueToData(this.valueForSurvey);
   }
   getComment(name: string): string {
-    return this.getValueForContentPanel(this.value)?.[Helpers.getCommentKey(name)] || "";
+    return (this.newValueSettingScope.value?.data || this.getValueForContentPanel(this.value))?.[Helpers.getCommentKey(name)] || "";
   }
   private runPanelTriggers(name: string, value: any): void {
     if (!!this.contentPanel) {
@@ -1504,9 +1510,9 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   }
   // Every question on the value name takes the value, a case-only change included, as in records.
   private setNewValueIntoQuestion(name: string, newValue: any): void {
-    this.contentPanel?.questions.forEach(q => {
-      if (q.getValueName() === name && !isDataValueEqual(newValue, q.value)) q.value = this.isEditingSurveyElement ? newValue : q["getUnbindValue"](newValue);
-    });
+    const questions = this.getQuestionsByValueName(name);
+    if (!this.isEditingSurveyElement) return updateSharedQuestions(questions, newValue);
+    questions.forEach(q => { if (!isDataValueEqual(newValue, q.value)) q.value = newValue; });
   }
   public addConditionObjectsByContext(
     objects: Array<IConditionObject>,
@@ -1551,22 +1557,15 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
   }
   private setValuesIntoQuestions(newValue: any): void {
     if (!this.contentPanel || !!this.newValueSettingScope.value) return;
-    newValue = this.getValueForContentPanel(newValue);
-    this.newValueSettingScope.run("push", () => {
-      const questions = this.contentPanel.questions;
-      for (var i = 0; i < questions.length; i++) {
-        const q = questions[i];
-        const key = q.getValueName();
-        const commentKey = Helpers.getCommentKey(key);
-        const val = !!newValue ? newValue[key] : undefined;
-        const commentVal = !!newValue && newValue[commentKey] || "";
-        if (!this.isTwoValueEquals(q.value, val) && (val !== undefined || !q.isEmpty())) {
-          q.value = val;
-        }
-        if (q.comment !== commentVal) {
-          q.comment = commentVal;
-        }
-      }
+    const data = this.getValueForContentPanel(newValue) || {};
+    this.newValueSettingScope.run({ isPush: true, data: data }, () => {
+      this.contentPanel.questions.forEach(q => {
+        const name = q.getValueName();
+        const val = data[name];
+        // The Creator's edited object is given as it is: a copy would lose the edits
+        if (!this.isEditingSurveyElement) q.updateFromData(q["getUnbindValue"](val), data[Helpers.getCommentKey(name)]);
+        else if (!this.isTwoValueEquals(q.value, val) && (val !== undefined || !q.isEmpty())) q.value = val;
+      });
     });
   }
   public getValueGetterContext(): IValueGetterContext {

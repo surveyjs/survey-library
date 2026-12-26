@@ -928,6 +928,12 @@ export class Question extends SurveyElement<Question>
     }
   }
   protected updateDependedQuestion(): void { }
+  // Set while the container pushes its new data (pushDataToQuestions)
+  public isValueStale: boolean;
+  // The question, or a question it is in, hasn't taken its new value yet
+  protected get isHoldingStaleValue(): boolean {
+    return !!this.isValueStale || !!(this.parentQuestion || this.getCustomQuestionWrapper())?.isHoldingStaleValue;
+  }
   protected resetDependedQuestion(): void { }
   private valueRevision: number = 0;
   // Created on the first read: only a question that a choicesFromQuestion points at needs it.
@@ -2197,7 +2203,8 @@ export class Question extends SurveyElement<Question>
   public get questionName(): string {
     return this.name + "_" + this.id;
   }
-  public get requireUpdateCommentValue(): boolean { return this.showCommentArea; }
+  public get requireUpdateCommentValue(): boolean { return this.hasCommentForValue(this.value); }
+  public hasCommentForValue(value: any): boolean { return this.showCommentArea; }
   public readOnlyCallback: () => boolean;
   public get isReadOnly(): boolean {
     const isParentReadOnly = !!this.parent && this.parent.isReadOnly;
@@ -3681,7 +3688,8 @@ export class Question extends SurveyElement<Question>
           }
         });
       } else {
-        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey());
+        // What the survey or a composite gives is an answer; a record leaves the default value expression running
+        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey() && !(<any>this.data instanceof Question));
         if (clearData && isEmpty) {
           this.isValueChangedDirectly = false;
         }
@@ -3732,9 +3740,13 @@ export class Question extends SurveyElement<Question>
   // the caller runs onSurveyValueChanged after conditions and triggers, if it needs it.
   updateFromSurvey(data: ISurveyData, clearData: boolean = false): void {
     const valName = this.getValueName();
-    this.updateValueFromSurvey(data.getValue(valName), clearData);
+    this.updateFromData(data.getValue(valName), data.getComment(valName), clearData);
+  }
+  // The push of every container
+  updateFromData(value: any, comment: string, clearData: boolean = false): void {
+    this.updateValueFromSurvey(value, clearData);
     if (this.requireUpdateCommentValue) {
-      this.updateCommentFromSurvey(data.getComment(valName));
+      this.updateCommentFromSurvey(comment || "");
     }
   }
   protected onChangeQuestionValue(newValue: any): void { }

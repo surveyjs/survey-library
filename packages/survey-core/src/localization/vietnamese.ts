@@ -10,7 +10,7 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Last"
   pageLastText: "Cuối cùng",
   // [Auto-translated] "of {0}"
-  pagerTotalText: "của {0}",
+  pagerTotalText: "/ {0}",
   // [Auto-translated] "Select Page"
   pagerSelectPageTitle: "Chọn trang",
   // [Auto-translated] "Sort by {0}"
@@ -24,9 +24,9 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Alphabet, Z - A"
   sortZAText: "Bảng chữ cái, Z - A",
   // [Auto-translated] "Newest first"
-  sortNewestFirstText: "Mới nhất là đầu tiên",
+  sortNewestFirstText: "Mới nhất trước",
   // [Auto-translated] "Oldest first"
-  sortOldestFirstText: "Người đầu tiên lâu đời nhất",
+  sortOldestFirstText: "Cũ nhất trước",
   // [Auto-translated] "Sorted by {0}"
   sortOrderText: "Sắp xếp theo {0}",
   // [Auto-translated] "{0} ({1})"
@@ -44,13 +44,13 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Add sort level"
   sortAddLevelText: "Thêm mức sắp xếp",
   // [Auto-translated] "Remove sort level {0}"
-  sortRemoveLevelText: "Loại bỏ {0} cấp sắp xếp",
+  sortRemoveLevelText: "Xóa mức sắp xếp {0}",
   // [Auto-translated] "Sort field {0}"
   sortLevelFieldAriaLabel: "Trường sắp xếp {0}",
   // [Auto-translated] "Sort order {0}"
   sortLevelDirectionAriaLabel: "Thứ tự sắp xếp {0}",
   // [Auto-translated] "Show all sort levels"
-  sortMoreAriaLabel: "Hiển thị tất cả các cấp độ sắp xếp",
+  sortMoreAriaLabel: "Hiển thị tất cả mức sắp xếp",
   // [Auto-translated] "Add New"
   sortAddNewText: "Thêm mới",
   // [Auto-translated] "Move sort level {0}"
@@ -82,11 +82,11 @@ export var vietnameseSurveyStrings = {
   // "Page {0} of {1}"
   progressText: "Trang {0} / {1}",
   // [Auto-translated] "{0} of {1}"
-  indexText: "{0} của {1}",
+  indexText: "{0} / {1}",
   // "{0} of {1}"
   panelDynamicProgressText: "Dòng {0} / {1}",
   // [Auto-translated] "Panel {panelIndex}"
-  panelDynamicTabTextFormat: "Bảng điều khiển {panelIndex}",
+  panelDynamicTabTextFormat: "Mục {panelIndex}",
   // "Answered {0}/{1} questions"
   questionsProgressText: "Đã trả lời {0}/{1} câu hỏi",
   // [Auto-translated] "Question {0} of {1}"
@@ -102,9 +102,9 @@ export var vietnameseSurveyStrings = {
   // "Select..."
   placeholder: "Chọn...",
   // [Auto-translated] "Select..."
-  ratingOptionsCaption: "Lựa...",
+  ratingOptionsCaption: "Chọn...",
   // [Auto-translated] "Select..."
-  buttongroupOptionsCaption: "Lựa...",
+  buttongroupOptionsCaption: "Chọn...",
   // "value"
   value: "Giá trị",
   // "Response required."
@@ -126,7 +126,7 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "The value should not be less than {0}"
   minError: "Giá trị không được nhỏ hơn {0}",
   // [Auto-translated] "Please enter a value that matches the step size of {0}."
-  stepError: "Vui lòng nhập giá trị khớp với kích thước bước của {0}.",
+  stepError: "Vui lòng nhập giá trị phù hợp với bước nhảy {0}.",
   // [Auto-translated] "The value should not be greater than {0}"
   maxError: "Giá trị không được lớn hơn {0}",
   // [Auto-translated] "Invalid input"
@@ -138,9 +138,9 @@ export var vietnameseSurveyStrings = {
   // "Please enter at least {0} character(s)."
   textMinLength: "Vui lòng nhập ít nhất {0} kí tự.",
   // "Please enter no more than {0} character(s)."
-  textMaxLength: "Vui lòng nhập ít hơn {0} kí tự.",
+  textMaxLength: "Vui lòng nhập không quá {0} kí tự.",
   // "Please enter at least {0} and no more than {1} characters."
-  textMinMaxLength: "Vui lòng nhập nhiều hơn {0} hoặc ít hơn {1} kí tự.",
+  textMinMaxLength: "Vui lòng nhập ít nhất {0} và không quá {1} kí tự.",
   // "Please fill in at least {0} row(s)."
   minRowCountError: "Vui lòng nhập ít nhất {0} dòng.",
   // "Please select at least {0} option(s)."
@@ -212,13 +212,13 @@ export var vietnameseSurveyStrings = {
   // "item"
   choices_Item: "mục",
   // [Auto-translated] "Choice option"
-  choices_Choice: "Tùy chọn lựa chọn",
+  choices_Choice: "Lựa chọn",
   // "Column"
   matrix_column: "Cột",
   // "Row"
   matrix_row: "Dòng",
   // [Auto-translated] "text"
-  multipletext_itemname: "Nhắn tin",
+  multipletext_itemname: "văn bản",
   // "The results are being saved on the server..."
   savingData: "Kết quả đang lưu lại trên hệ thống...",
   // "An error occurred and we could not save the results."
@@ -246,7 +246,7 @@ export var vietnameseSurveyStrings = {
   // "Clear"
   clearCaption: "Xóa",
   // [Auto-translated] "Select"
-  selectCaption: "Lựa",
+  selectCaption: "Chọn",
   // [Auto-translated] "Sign here"
   signaturePlaceHolder: "Ký tên tại đây",
   // [Auto-translated] "No signature"
@@ -284,17 +284,17 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "No data to display"
   emptyMessage: "Không có dữ liệu để hiển thị",
   // [Auto-translated] "Loading..."
-  loadingPage: "Tải...",
+  loadingPage: "Đang tải...",
   // [Auto-translated] "Loading..."
-  loadingData: "Tải...",
+  loadingData: "Đang tải...",
   // [Auto-translated] "No entries yet.\nClick the button below to add a new entry."
   noEntriesText: "Chưa có mục nhập.\nNhấp vào nút bên dưới để thêm mục mới.",
   // [Auto-translated] "No entries"
   noEntriesReadonlyText: "Không có mục nhập",
   // [Auto-translated] "New Panel"
-  tabTitlePlaceholder: "Bảng điều khiển mới",
+  tabTitlePlaceholder: "Mục mới",
   // [Auto-translated] "More"
-  more: "Nhiều hơn",
+  more: "Xem thêm",
   // [Auto-translated] "OK"
   tagboxDoneButtonCaption: "OK",
   // [Auto-translated] "All choices are selected for ranking"
@@ -302,13 +302,13 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Kéo các lựa chọn vào đây để xếp hạng chúng",
   // [Auto-translated] "Rank for {0}"
-  rankDropdownAriaLabel: "Cấp bậc cho {0}",
+  rankDropdownAriaLabel: "Thứ hạng của {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
   cancel: "Hủy",
   // "Create \"{0}\" item..."
-  createCustomItem: "Tạo vật phẩm \"{0}\"...",
+  createCustomItem: "Tạo mục \"{0}\"...",
   // [Auto-translated] "Table of contents"
   toc: "Mục lục",
   // [Auto-translated] "Progress bar"
@@ -316,11 +316,11 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Page {0}"
   progressbarPage: "Trang {0}",
   // [Auto-translated] "Empty"
-  conditionOperatorEmpty: "Trống rỗng",
+  conditionOperatorEmpty: "Trống",
   // [Auto-translated] "Not empty"
-  conditionOperatorNotempty: "Không rỗng",
+  conditionOperatorNotempty: "Không trống",
   // [Auto-translated] "Equals"
-  conditionOperatorEqual: "Equals",
+  conditionOperatorEqual: "Bằng",
   // [Auto-translated] "Does not equal"
   conditionOperatorNotequal: "Không bằng",
   // [Auto-translated] "Contains"
@@ -328,15 +328,15 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Does not contain"
   conditionOperatorNotcontains: "Không chứa",
   // [Auto-translated] "Any of"
-  conditionOperatorAnyof: "Bất kỳ trong số",
+  conditionOperatorAnyof: "Bất kỳ giá trị nào trong số",
   // [Auto-translated] "None of"
-  conditionOperatorNoneof: "Không có gì trong số",
+  conditionOperatorNoneof: "Không có giá trị nào trong số",
   // [Auto-translated] "All of"
   conditionOperatorAllof: "Tất cả",
   // [Auto-translated] "Greater than"
-  conditionOperatorGreater: "lớn hơn",
+  conditionOperatorGreater: "Lớn hơn",
   // [Auto-translated] "Less than"
-  conditionOperatorLess: "Ít hơn",
+  conditionOperatorLess: "Nhỏ hơn",
   // [Auto-translated] "Greater than or equal to"
   conditionOperatorGreaterorequal: "Lớn hơn hoặc bằng",
   // [Auto-translated] "Less than or equal to"
@@ -352,7 +352,7 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Tìm kiếm theo {0}",
   // [Auto-translated] "{0} or {1}"
-  filterSearchFieldsOr: "{0} hay {1}",
+  filterSearchFieldsOr: "{0} hoặc {1}",
   // [Auto-translated] "{0}, or {1}"
   filterSearchFieldsOrLast: "{0}, hoặc {1}",
   // [Auto-translated] "Show More"
@@ -362,9 +362,9 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Clear All"
   filterClearAll: "Xóa tất cả",
   // [Auto-translated] "Clear {0}"
-  filterClearChip: "Dọn {0}",
+  filterClearChip: "Xóa {0}",
   // [Auto-translated] "Filter Presets"
-  filterPreset: "Bộ lọc cài đặt sẵn",
+  filterPreset: "Bộ lọc đặt sẵn",
   // [Auto-translated] "Save as..."
   filterSaveAs: "Lưu thành...",
   // [Auto-translated] "Save"
@@ -372,25 +372,25 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "Thêm \"{0}\"...",
   // [Auto-translated] "Filter Presets"
-  filterPresetsTitle: "Bộ lọc cài đặt sẵn",
+  filterPresetsTitle: "Bộ lọc đặt sẵn",
   // [Auto-translated] "Show {0} items"
-  filterShowResultsCount: "Hiển thị {0} mặt hàng",
+  filterShowResultsCount: "Hiển thị {0} mục",
   // [Auto-translated] "Show 1 item"
-  filterShowOneResult: "Hiển thị 1 mặt hàng",
+  filterShowOneResult: "Hiển thị 1 mục",
   // [Auto-translated] "Show results"
   filterShowResults: "Xem kết quả",
   // [Auto-translated] "New Filter Preset"
-  filterAddPresetTitle: "Cài đặt bộ lọc mới",
+  filterAddPresetTitle: "Bộ lọc đặt sẵn mới",
   // [Auto-translated] "Preset name"
-  filterPresetName: "Tên cài đặt sẵn",
+  filterPresetName: "Tên bộ lọc đặt sẵn",
   // [Auto-translated] "Fields to filter by"
   filterPresetFieldsLabel: "Các trường để lọc",
   // [Auto-translated] "Filter expression"
   filterPresetExpressionLabel: "Biểu thức lọc",
   // [Auto-translated] "Enter a preset name."
-  filterPresetNameRequired: "Nhập tên đặt sẵn.",
+  filterPresetNameRequired: "Nhập tên bộ lọc đặt sẵn.",
   // [Auto-translated] "A preset with this name already exists."
-  filterPresetTitleExists: "Một thiết lập sẵn với tên này đã tồn tại.",
+  filterPresetTitleExists: "Đã có bộ lọc đặt sẵn với tên này.",
   // [Auto-translated] "Select at least one field to filter by."
   filterPresetNoConditions: "Chọn ít nhất một trường để lọc.",
   // [Auto-translated] "Select at least one value for each selected field."
@@ -406,25 +406,25 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Type an expression here..."
   filterExpressionPlaceholder: "Gõ một biểu thức tại đây...",
   // [Auto-translated] "Edit Filter Preset"
-  filterEditPreset: "Chỉnh sửa cài đặt bộ lọc",
+  filterEditPreset: "Chỉnh sửa bộ lọc đặt sẵn",
   // [Auto-translated] "Delete"
   filterDeletePreset: "Xóa",
   // [Auto-translated] "Add New..."
   filterAddPreset: "Thêm mới...",
   // [Auto-translated] "Edit Selected..."
-  filterEditSelected: "Chỉnh sửa đã chọn...",
+  filterEditSelected: "Chỉnh sửa mục đã chọn...",
   // [Auto-translated] "{0} Expression"
-  filterPresetExpression: "{0} Biểu đạt",
+  filterPresetExpression: "Biểu thức {0}",
   // [Auto-translated] "Edit..."
   filterEditExpression: "Chỉnh sửa...",
   // [Auto-translated] "Search in filters and presets"
-  filterSearchInFilters: "Tìm kiếm trong bộ lọc và cài đặt sẵn",
+  filterSearchInFilters: "Tìm kiếm trong bộ lọc và bộ lọc đặt sẵn",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Không tìm thấy gì, hãy thử các từ khóa khác nhau",
   // [Auto-translated] "Generate a filter with AI"
   filterAiPromptNew: "Tạo bộ lọc bằng AI",
   // [Auto-translated] "Edit preset with AI"
-  filterAiPromptEdit: "Chỉnh sửa cài đặt sẵn bằng AI",
+  filterAiPromptEdit: "Chỉnh sửa bộ lọc đặt sẵn bằng AI",
   // [Auto-translated] "Describe the filter you want..."
   filterAiPromptPlaceholder: "Mô tả bộ lọc bạn muốn...",
   // [Auto-translated] "Generate Filter"
@@ -432,47 +432,47 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "Edit"
   filterAiEdit: "Chỉnh sửa",
   // [Auto-translated] "Generating..."
-  filterAiCreating: "Đang tạo ra...",
+  filterAiCreating: "Đang tạo...",
   // [Auto-translated] "Editing..."
   filterAiEditing: "Đang chỉnh sửa...",
   // [Auto-translated] "AI could not make a filter. Try again."
-  filterAiError: "AI không thể tạo bộ lọc. Thử lại đi.",
+  filterAiError: "AI không thể tạo bộ lọc. Vui lòng thử lại.",
   // [Auto-translated] "AI could not make a filter of this description."
   filterAiEmpty: "AI không thể tạo ra bộ lọc cho mô tả này.",
   // [Auto-translated] "to select"
   keyboardHintSelectText: "để chọn",
   // [Auto-translated] "to toggle"
-  keyboardHintToggleText: "chuyển đổi",
+  keyboardHintToggleText: "để chọn/bỏ chọn",
   // [Auto-translated] "to navigate"
-  keyboardHintNavigateText: "điều hướng",
+  keyboardHintNavigateText: "để điều hướng",
   // [Auto-translated] "to continue"
-  keyboardHintContinueText: "tiếp tục",
+  keyboardHintContinueText: "để tiếp tục",
   // [Auto-translated] "to submit"
-  keyboardHintSubmitText: "nộp",
+  keyboardHintSubmitText: "để gửi",
   // [Auto-translated] "or"
   keyboardHintOrText: "hoặc",
   // [Auto-translated] "for a new line"
-  keyboardHintNewLineText: "cho dòng sản phẩm mới",
+  keyboardHintNewLineText: "để xuống dòng",
   // [Auto-translated] "to next option"
-  keyboardHintNextItemText: "đến tùy chọn tiếp theo",
+  keyboardHintNextItemText: "để đến tùy chọn tiếp theo",
   // [Auto-translated] "to move"
-  keyboardHintMoveText: "di chuyển",
+  keyboardHintMoveText: "để di chuyển",
   // [Auto-translated] "to open"
-  keyboardHintOpenText: "mở",
+  keyboardHintOpenText: "để mở",
   // [Auto-translated] "to close"
-  keyboardHintCloseText: "đóng cửa",
+  keyboardHintCloseText: "để đóng",
   // [Auto-translated] "for bold"
-  keyboardHintBoldText: "in đậm",
+  keyboardHintBoldText: "để in đậm",
   // [Auto-translated] "for italics"
-  keyboardHintItalicText: "cho chữ nghiêng",
+  keyboardHintItalicText: "để in nghiêng",
   // [Auto-translated] "for underline"
-  keyboardHintUnderlineText: "gạch chân",
+  keyboardHintUnderlineText: "để gạch chân",
   // [Auto-translated] "Formatting"
   richTextToolbar: "Định dạng",
   // [Auto-translated] "Bold"
   richTextBold: "In đậm",
   // [Auto-translated] "Italic"
-  richTextItalic: "Nghiêng",
+  richTextItalic: "In nghiêng",
   // [Auto-translated] "Underline"
   richTextUnderline: "Gạch chân",
   // [Auto-translated] "Strikethrough"
@@ -488,7 +488,7 @@ export var vietnameseSurveyStrings = {
   // [Auto-translated] "URL"
   richTextLinkUrl: "URL",
   // [Auto-translated] "Link title"
-  richTextLinkText: "Liên kết tiêu đề",
+  richTextLinkText: "Tiêu đề liên kết",
   // [Auto-translated] "Remove link"
   richTextRemoveLink: "Xóa liên kết",
   // [Auto-translated] "Copy link"
@@ -501,4 +501,4 @@ export var vietnameseSurveyStrings = {
   richTextLinkInvalid: "Nhập liên kết bắt đầu bằng http://, https:// hoặc mailto:"
 };
 
-setupLocale({ localeCode: "vi", strings: vietnameseSurveyStrings, nativeName: "việt nam", englishName: "Vietnamese" });
+setupLocale({ localeCode: "vi", strings: vietnameseSurveyStrings, nativeName: "Tiếng Việt", englishName: "Vietnamese" });

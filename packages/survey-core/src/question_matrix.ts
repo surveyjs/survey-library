@@ -775,7 +775,7 @@ export class QuestionMatrixModel
       var row = this.rows[i].value;
       if (
         !this.isValueEmpty(value[row]) &&
-        this.isTwoValueEquals(this.correctAnswer[row], value[row])
+        Helpers.checkIfValuesEqual(this.correctAnswer[row], value[row], { ignoreOrder: this.isMultiSelect, caseSensitive: true, doNotConvertNumbers: true })
       )
         res++;
     }

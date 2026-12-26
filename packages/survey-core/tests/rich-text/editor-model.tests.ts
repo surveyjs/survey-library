@@ -732,6 +732,54 @@ describe("rich text editor model", () => {
     }
   });
 
+  test("a toolbar button focuses the always-visible editor", () => {
+    const question = new QuestionRichTextModel("c");
+    const { element, model } = mount(question);
+    element.tabIndex = 0;
+    const other = document.createElement("input");
+    document.body.appendChild(other);
+    other.focus();
+    expect(document.activeElement).toBe(other);
+
+    const bold = model.toolbar.actions.filter(action => action.id === "rich-text-bold")[0];
+    const event = { preventDefault: vi.fn() };
+    bold.doMouseDown(event);
+    expect(event.preventDefault).toHaveBeenCalled();
+    bold.action();
+    expect(document.activeElement).toBe(element);
+
+    other.focus();
+    bold.action();
+    expect(document.activeElement).toBe(element);
+
+    element.innerHTML = "Rich Text";
+    const text = element.firstChild as Text;
+    const caret = document.createRange();
+    caret.setStart(text, 2);
+    caret.collapse(true);
+    document.getSelection().removeAllRanges();
+    document.getSelection().addRange(caret);
+    model.syncSelection();
+    other.focus();
+    element.dispatchEvent(new FocusEvent("blur", { relatedTarget: other }));
+    const focus = element.focus.bind(element);
+    element.focus = (): void => {
+      focus();
+      const start = document.createRange();
+      start.selectNodeContents(element);
+      start.collapse(true);
+      document.getSelection().removeAllRanges();
+      document.getSelection().addRange(start);
+      element.dispatchEvent(new FocusEvent("focus"));
+      document.dispatchEvent(new Event("selectionchange"));
+    };
+    bold.action();
+    expect(document.activeElement).toBe(element);
+    expect(document.getSelection().anchorNode).toBe(text);
+    expect(document.getSelection().anchorOffset).toBe(2);
+    model.detach();
+  });
+
   test("always is the default; never hides the toolbar and still runs shortcuts", () => {
     const question = new QuestionRichTextModel("c");
     expect(question.toolbarVisibility).toBe("always");

@@ -149,6 +149,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
   public supportNone(): boolean { return false; }
   public supportRefuse(): boolean { return false; }
   public supportDontKnow(): boolean { return false; }
+  protected getAnswerCorrectIgnoreOrder(): boolean { return this.multiSelect; }
   public isAnswerCorrect(): boolean {
     if (!this.multiSelect) return super.isAnswerCorrect();
     return Helpers.isArrayContainsEqual(this.value, this.getCorrectAnswerValue(), this.getSurveyRuntimeSettings());

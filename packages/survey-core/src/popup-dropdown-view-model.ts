@@ -342,7 +342,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
 
   // Where a popup with placements stands since it opened. It keeps this place while it is open: its content can get
   // shorter or taller (another calendar level) and the page can scroll. Set anew for another target and a window resize.
-  private placed: { target: HTMLElement, side: PopupPlacement | "over", top: number, shift: number } = undefined;
+  private placed: { target: HTMLElement, side: PopupPlacement | "over", offset: number } = undefined;
 
   // A length in pixels from a custom property of the popup, registered with @property
   private getPopupStyleLength(name: string): number {
@@ -377,15 +377,15 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     this.popupDirection = result.placement;
     const pos = { top: result.top, left: result.left };
     if (result.height > 0) height = result.height;
-    // On a side or over the target, new content keeps the top edge of the popup, next to the target
-    let shift = isNewSide ? 0 : placed.shift;
-    if (result.placement !== "bottom" && result.placement !== "top") {
-      if (!isNewSide && !closeIfTopOutOfView) {
-        shift = Math.min(0, Math.max(placed.top - area.top, targetRect.bottom - height) - result.top);
-      }
-      pos.top = Math.max(Math.min(edge, result.top), result.top + shift);
+    // On a side or over the target, the popup keeps the place it opened at: new content does not move its top edge.
+    // A popup that gets shorter moves down only as far as it has to, to stay next to the target.
+    let offset = pos.top - targetRect.top;
+    if (!isNewSide && result.placement !== "bottom" && result.placement !== "top") {
+      offset = placed.offset;
+      const top = Math.max(targetRect.top + offset, targetRect.bottom - height);
+      pos.top = Math.round(Math.max(edge, Math.min(top, area.height - edge - height)));
     }
-    this.placed = { target: target, side: isNewSide ? result.placement : placed.side, top: pos.top + area.top, shift: shift };
+    this.placed = { target: target, side: isNewSide ? result.placement : placed.side, offset: offset };
     // A popup shorter than its content scrolls inside: shrunk below or above the target, or taller than the window
     if (height < fullHeight) {
       this.height = height + "px";

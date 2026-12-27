@@ -191,7 +191,8 @@ export class PopupUtils {
   // `minHeight`: a popup that fits neither below nor above in full gets shorter, down to this height, before it opens
   // on a side. It opens below or above, where there is more room, and `height` is returned. By default the popup keeps its height.
   // Below or above the target, the popup lines up with it by `align` and stays inside the area horizontally.
-  // On a side of the target, its top edge lines up with the target's top edge and moves up when there is no room below.
+  // On a side of the target, their middles line up, else their top edges, else their bottom edges. With no room for
+  // any of these, the popup is as close to the middle of the target as the area lets it.
   public static calculatePlacementPosition(
     targetRect: Rect,
     width: number,
@@ -214,7 +215,11 @@ export class PopupUtils {
       if (align === "end") left = isStartLeft ? targetRect.right - width : targetRect.left;
       return Math.max(minLeft, Math.min(left, maxLeft));
     };
-    const getSideTop = (): number => Math.max(minTop, Math.min(targetRect.top, maxTop));
+    const getSideTop = (): number => {
+      const middle = (targetRect.top + targetRect.bottom - height) / 2;
+      const aligned = [middle, targetRect.top, targetRect.bottom - height].filter(top => top >= minTop && top <= maxTop);
+      return aligned.length > 0 ? aligned[0] : Math.max(minTop, Math.min(middle, maxTop));
+    };
     const fitsWidth = minLeft <= maxLeft, fitsHeight = minTop <= maxTop;
     const calculate = (placement: PopupPlacement): { placement: PopupPlacement, top: number, left: number, fits: boolean } => {
       if (placement === "bottom") {

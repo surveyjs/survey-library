@@ -1030,9 +1030,12 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
   }
 }
 
-// A calendar above its field stands on its bottom edge. The month and year levels are as tall as the day level there,
-// so the header does not move between the levels. On the other sides the top edge is fixed and they stay shorter.
-.sv-datetimepicker-popup--from-button.sv-popup--top .sv-calendar__toolbar + .sv-calendar__table {
+// A calendar above its field stands on its bottom edge, and a calendar on a side of the field lines up with the button.
+// The month and year levels are as tall as the day level there, so neither the header nor the popup moves between
+// the levels. Below the field the top edge is fixed and they stay shorter.
+.sv-datetimepicker-popup--from-button:is(.sv-popup--top, .sv-popup--left, .sv-popup--right)
+  .sv-calendar__toolbar
+  + .sv-calendar__table {
   // The weekday row and six weeks, less the wider paddings of these levels
   height: calc(7 * var(--sv-calendar-cell-size) + 5 * var(--sv-calendar-cell-gap) - 3 * var(--sjs2-spacing-x100));
   align-content: space-between;

@@ -184,6 +184,43 @@ describe("DragDropHelper Tests", () => {
     expect(dndRanking.shortcutClass).toBe("sv-ranking sv-ranking--rank-dropdown");
   });
 
+  test("DragDropRankingChoices: the dragged copy shows the new rank while reordering", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", choices: ["a", "b", "c"], defaultValue: ["a", "b", "c"] },
+      ],
+    });
+    const question = <QuestionRankingModel>survey.getQuestionByName("q");
+    const dndRanking: any = new DragDropRankingChoices(undefined);
+    dndRanking.parentElement = question;
+
+    const shortcut = document.body.appendChild(document.createElement("div"));
+    shortcut.innerHTML = "<div class=\"sv-ranking-item\"><div class=\"sv-ranking-item__index\">1</div></div>";
+    dndRanking.domAdapter = { draggedElementShortcut: shortcut };
+
+    dndRanking.reorderRankedItem(question, 0, 2);
+    expect(shortcut.querySelector(".sv-ranking-item__index").textContent).toBe("3");
+  });
+
+  test("DragDropRankingChoices: the dragged copy of a rank dropdown item shows the new rank while reordering", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", rankDropdownEnabled: true, choices: ["a", "b", "c"], defaultValue: ["a", "b", "c"] },
+      ],
+    });
+    const question = <QuestionRankingModel>survey.getQuestionByName("q");
+    const dndRanking: any = new DragDropRankingChoices(undefined);
+    dndRanking.parentElement = question;
+
+    const shortcut = document.body.appendChild(document.createElement("div"));
+    shortcut.innerHTML = "<div class=\"sv-ranking-item\"><div class=\"sv-ranking-item__rank-dropdown\"><span class=\"sd-action__title\">1</span></div></div>";
+    dndRanking.domAdapter = { draggedElementShortcut: shortcut };
+
+    dndRanking.reorderRankedItem(question, 0, 2);
+    expect(shortcut.querySelector(".sd-action__title").textContent).toBe("3");
+    expect(question.getRankDropdownAction(question.rankingChoices[2]).title).toBe("3");
+  });
+
   test("DragDropChoices: the dragged copy of a ranking choice keeps the rank dropdown look", () => {
     const survey = new SurveyModel({
       elements: [

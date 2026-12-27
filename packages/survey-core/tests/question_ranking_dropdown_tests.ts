@@ -38,6 +38,19 @@ describe("question ranking: rank dropdown", () => {
     expect(getListIds(q, q.rankingChoices[0])).toEqual(["1", "2", "3", "4"]);
   });
 
+  test("reordering during drag updates the rank button titles before the value is committed", () => {
+    const { q } = createSurvey({ defaultValue: ["a", "b", "c", "d"] });
+    const item = q.rankingChoices[0];
+    const action = q.getRankDropdownAction(item);
+    expect(action.title).toBe("1");
+
+    q.dragDropRankingChoices.reorderRankedItem(q, 0, 2);
+    expect(q.rankingChoices.map(choice => choice.value)).toEqual(["b", "c", "a", "d"]);
+    expect(action.title).toBe("3");
+    expect(q.getRankDropdownAction(q.rankingChoices[0]).title).toBe("1");
+    expect(q.value).toEqual(["a", "b", "c", "d"]);
+  });
+
   test("setItemRank moves the item to the selected position and commits the whole order", () => {
     const { q } = createSurvey();
     q.setItemRank(q.rankingChoices[3], "2");

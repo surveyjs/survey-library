@@ -146,10 +146,17 @@ export class DragDropRankingChoices extends DragDropChoices {
     if (this.domAdapter?.draggedElementShortcut) {
       const newIndexText = newIndex !== null ? newIndex + "" : "";
       // TODO should avoid direct DOM manipulation, do through the frameworks instead
-      const indexNode: HTMLElement = this.domAdapter.draggedElementShortcut.querySelector(
-        ".sv-ranking-item__index"
-      );
-      indexNode.innerText = newIndexText;
+      const shortcut = this.domAdapter.draggedElementShortcut;
+      const indexNode: HTMLElement = shortcut.querySelector(".sv-ranking-item__index");
+      if (!!indexNode) {
+        indexNode.innerText = newIndexText;
+        return;
+      }
+      // Rank dropdown mode shows the rank on the action button
+      const rankTitleNode: HTMLElement = shortcut.querySelector(".sv-ranking-item__rank-dropdown .sd-action__title");
+      if (!!rankTitleNode) {
+        rankTitleNode.innerText = newIndexText;
+      }
     }
   }
 

@@ -149,6 +149,8 @@ frameworks.forEach(framework => {
       await timeButton(page).click();
       const sheet = page.locator(".sv-popup--sheet");
       await timeOption(page, "10:00").click();
+      await expect(sheet.locator(".sv-popup__container")).not.toBeVisible();
+      await timeButton(page).click();
       await expect(timeOption(page, "10:00")).toHaveClass(/sd-selectlist__item--selected/);
       await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-time-list-mobile.png");
     });

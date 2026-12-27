@@ -184,6 +184,30 @@
   flex: 1;
   max-width: 100%;
 }
+
+// A questionTitleWidth can wrap the title onto several lines. Center the
+// pair within its own flex line, even when a taller question shares the row.
+.sd-question__header-and-content-container:has(
+  > .sd-question__header--location--left[style*="width"] + .sd-question__content--text > .sd-text
+) {
+  align-content: flex-start;
+  align-items: center;
+
+  & > .sd-question__header {
+    margin-top: 0;
+
+    // A description below the input must not pull the title down.
+    &:has(+ .sd-question__content > .sd-question__description--under-input) {
+      align-self: flex-start;
+      justify-content: center;
+      min-height: calc(
+        var(--sjs2-typography-line-height-component-question-title) +
+          2 * var(--sjs2-layout-component-question-header-side-padding-top)
+      );
+    }
+  }
+}
+
 .sd-question__title {
   @include sjs2--typography--component--question--title;
   padding-block: var(--sd-question-title-padding-block);

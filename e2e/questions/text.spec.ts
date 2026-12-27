@@ -616,6 +616,35 @@ frameworks.forEach((framework) => {
       expect(await input.inputValue()).toBe("");
     });
 
+    test("left titles stay centered on the text input when they wrap, Bug#12651", async ({ page }) => {
+      await initSurvey(page, framework, {
+        showQuestionNumbers: "off",
+        elements: [{
+          type: "panel",
+          name: "details",
+          questionTitleLocation: "left",
+          questionTitleWidth: "150px",
+          elements: [
+            { type: "text", name: "city", title: "City" },
+            { type: "text", name: "hours", inputType: "number", title: "Contracted hours of employment" },
+            { type: "text", name: "number", title: "Assignment number", description: "Enter eight digits", descriptionLocation: "underInput" }
+          ]
+        }]
+      });
+
+      const questions = page.locator(".sd-question");
+      await expect(questions).toHaveCount(3);
+      const heights = [];
+      for (const question of await questions.all()) {
+        const title = (await question.locator(".sd-question__title").boundingBox())!;
+        const input = (await question.locator(".sd-text").boundingBox())!;
+        heights.push(title.height);
+        expect(title.y + title.height / 2).toBeCloseTo(input.y + input.height / 2, 0);
+      }
+      expect(heights[1]).toBeGreaterThan(heights[0]);
+      expect(heights[2]).toBeGreaterThan(heights[0]);
+    });
+
     test("readOnlyMode view: a long value without spaces wraps inside the question, Bug#12465", async ({ page }) => {
       await page.setViewportSize({ width: 600, height: 600 });
       const longValue = "a".repeat(300);

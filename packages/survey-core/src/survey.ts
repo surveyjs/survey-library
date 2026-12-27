@@ -9754,13 +9754,13 @@ export class SurveyModel extends SurveyElementCore
   public processPopupVisiblityChanged(question: Question, popup: PopupModel<any>, visible: boolean): void {
     if (visible) {
       this.onScrollCallback = () => {
-        // The survey container scrolls on its own (the page around it may not). That scroll is what
-        // closes a dropdown, unless the survey keeps the list and moves it with the input.
+        // The survey container scrolls on its own (the page around it may not). The list moves with the
+        // input and closes when the input goes too far, unless the survey keeps the list open.
         if (this.updateDropdownPopupPositionOnScroll) {
           popup.recalculatePosition(false, true);
           return;
         }
-        popup.hide();
+        popup.followTargetOrHide();
       };
     } else {
       this.onScrollCallback = undefined;

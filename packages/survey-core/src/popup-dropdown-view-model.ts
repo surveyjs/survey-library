@@ -1,5 +1,5 @@
 import { property } from "./decorators";
-import { PopupUtils, IPosition, Rect } from "./utils/popup";
+import { PopupUtils, INumberPosition, IPosition, Rect } from "./utils/popup";
 import { CssClassBuilder } from "./utils/cssClassBuilder";
 import { PopupModel } from "./popup";
 import { PopupBaseViewModel } from "./popup-view-model";
@@ -8,6 +8,9 @@ import { SurveyModel } from "./survey";
 import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
 import { IAction } from "./actions/action";
 import { findScrollableParent, getRootNode } from "./utils/dom-utils";
+
+// How far, in pixels, a scroll can move the target from the place where its popup opened before the popup closes
+const maxTargetShift = 120;
 
 export class PopupDropdownViewModel extends PopupBaseViewModel {
   private scrollEventTargets: Array<EventTarget> = undefined;
@@ -24,8 +27,48 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       this.scheduleScrollPositionUpdate();
       return;
     }
-    this.hidePopup();
+    this.model.followTargetOrHide();
   };
+  private followTargetCallback = (): boolean => !this.isOverlay && this.followTarget();
+  // Where the popup and its target stand since the popup was positioned
+  private followStart: { target: HTMLElement, targetPosition: INumberPosition, layerPosition: INumberPosition, top: number, left: number } = undefined;
+
+  // The popup moves together with its target and keeps its side and size. Returns false when the popup has to close:
+  // the target has moved too far or has left the scrolled area.
+  private followTarget(): boolean {
+    const start = this.followStart;
+    const target = this.getTargetElement();
+    if (!start || !target || target !== start.target) return false;
+    const position = this.getScreenPosition(target);
+    const shiftTop = position.top - start.targetPosition.top;
+    const shiftLeft = position.left - start.targetPosition.left;
+    // A popup inside a transformed element moves with the page on its own
+    const layerPosition = this.getLayerPosition();
+    this.top = start.top + shiftTop - (layerPosition.top - start.layerPosition.top) + "px";
+    this.left = start.left + shiftLeft - (layerPosition.left - start.layerPosition.left) + "px";
+    return Math.max(Math.abs(shiftTop), Math.abs(shiftLeft)) <= maxTargetShift && this.isTargetInScrollArea();
+  }
+  private updateFollowStart(): void {
+    const target = this.getTargetElement();
+    const top = parseFloat(this.top);
+    const left = parseFloat(this.left);
+    this.followStart = !target || isNaN(top) || isNaN(left) ? undefined :
+      { target: target, targetPosition: this.getScreenPosition(target), layerPosition: this.getLayerPosition(), top: top, left: left };
+  }
+  private isTargetInScrollArea(): boolean {
+    const area = this.getScrollAreaRect(this.getAvailableAreaRect());
+    const rect = !!area ? this.getTargetElementRect(area) : undefined;
+    return !!rect && rect.bottom >= 0 && rect.top <= area.height && rect.right >= 0 && rect.left <= area.width;
+  }
+  private getScreenPosition(element: Element): INumberPosition {
+    const rect = element.getBoundingClientRect();
+    return { top: rect.top, left: rect.left };
+  }
+  // The element that the popup's top and left are counted from
+  private getLayerPosition(): INumberPosition {
+    const layer = (<HTMLElement>this.container?.querySelector(this.containerSelector))?.offsetParent;
+    return !!layer ? this.getScreenPosition(layer) : { top: 0, left: 0 };
+  }
   private cancelScrollPositionUpdate(): void {
     if (this.scrollPositionFrame === undefined) return;
     DomWindowHelper.cancelAnimationFrame(this.scrollPositionFrame);
@@ -400,6 +443,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       }
       this.visualViewportChangedCallback();
     }
+    this.model.followTargetCallback = this.followTargetCallback;
     this.subscribeOnScrollEvents();
     this._isPositionSetValue = true;
   }
@@ -445,14 +489,18 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     if (isDelayUpdating) {
       setTimeout(() => {
         this._updatePosition(closeIfTopOutOfView);
+        this.updateFollowStart();
       }, 1);
     } else {
       this._updatePosition(closeIfTopOutOfView);
+      this.updateFollowStart();
     }
   }
 
   public updateOnHiding(): void {
     this.cancelScrollPositionUpdate();
+    this.followStart = undefined;
+    if (this.model?.followTargetCallback === this.followTargetCallback)this.model.followTargetCallback = undefined;
     super.updateOnHiding();
     DomWindowHelper.removeEventListener("resize", this.resizeWindowCallback);
     if (this.shouldCreateResizeCallback) {

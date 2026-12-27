@@ -1262,6 +1262,7 @@ describe("Popup", () => {
       window.dispatchEvent(new CustomEvent("scroll"));
       expect(model.isVisible, "an untrusted scroll event does not close the popup").toBe(true);
 
+      stubElementLayout(targetElement, { top: -1000 });
       viewModel["scrollEventCallBack"]({ isTrusted: true, stopPropagation: () => {}, preventDefault: () => {} });
       expect(model.isVisible, "a scroll by the user closes the popup").toBe(false);
     } finally {
@@ -1269,6 +1270,97 @@ describe("Popup", () => {
       viewModel.dispose();
       targetElement.remove();
     }
+  });
+
+  test("PopupDropdownViewModel follows its target on a scroll and closes when the target goes too far", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "bottom", horizontalPosition: "center" });
+    const targetElement: HTMLElement = document.createElement("div");
+    addElementIntoBody(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    const setTarget = (top: number, left: number = 100) => stubElementLayout(targetElement, { top, left, width: 200, height: 40 });
+    const scroll = (top: number, left?: number) => {
+      setTarget(top, left);
+      viewModel["scrollEventCallBack"]({ isTrusted: true, stopPropagation: () => {}, preventDefault: () => {} });
+      return [model.isVisible, viewModel.top, viewModel.left];
+    };
+    const open = () => {
+      setTarget(300);
+      model.isVisible = true;
+      viewModel.updateOnShowing();
+      viewModel.updatePosition(false, false);
+    };
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      stubElementLayout(getPopupContainer(viewModel.container), { width: 200, height: 150 });
+      (<any>window).innerHeight = 700;
+      (<any>window).innerWidth = 1000;
+      open();
+      const direction = viewModel.popupDirection;
+      expect([viewModel.top, viewModel.left]).toEqual(["340px", "100px"]);
+      expect(scroll(260), "moves up with the target").toEqual([true, "300px", "100px"]);
+      expect(scroll(420), "moves down, over the bottom of the window too").toEqual([true, "460px", "100px"]);
+      expect(scroll(300, 40), "a horizontal scroll").toEqual([true, "340px", "40px"]);
+      expect(scroll(180), "120px is still near").toEqual([true, "220px", "100px"]);
+      expect(viewModel.popupDirection, "the side is the same").toBe(direction);
+      expect(scroll(300), "back at the start").toEqual([true, "340px", "100px"]);
+      expect(scroll(179)[0], "farther than 120px").toBe(false);
+
+      viewModel.updateOnHiding();
+      open();
+      expect(scroll(300, 221)[0], "farther than 120px horizontally").toBe(false);
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
+  test("PopupDropdownViewModel closes when a scroll moves its target out of the scrolled container", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "bottom", horizontalPosition: "center" });
+    const scroller: HTMLElement = document.createElement("div");
+    scroller.style.overflowY = "auto";
+    const targetElement: HTMLElement = document.createElement("div");
+    scroller.appendChild(targetElement);
+    addElementIntoBody(scroller);
+    stubElementLayout(scroller, { top: 200, width: 500, height: 100, scrollHeight: 1000 });
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    const setTarget = (top: number) => stubElementLayout(targetElement, { top, left: 100, width: 200, height: 40 });
+    const scroll = (top: number) => {
+      setTarget(top);
+      viewModel["scrollEventCallBack"]({ isTrusted: true, stopPropagation: () => {}, preventDefault: () => {} });
+      return model.isVisible;
+    };
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      stubElementLayout(getPopupContainer(viewModel.container), { width: 200, height: 150 });
+      (<any>window).innerHeight = 700;
+      (<any>window).innerWidth = 1000;
+      setTarget(230);
+      model.isVisible = true;
+      viewModel.updateOnShowing();
+      viewModel.updatePosition(false, false);
+      expect(scroll(170), "a part of the target is visible").toBe(true);
+      expect(scroll(150), "80px away, out of the container").toBe(false);
+    } finally {
+      viewModel.dispose();
+      scroller.remove();
+    }
+  });
+
+  test("PopupModel.followTargetOrHide asks the shown popup, and hides without it", () => {
+    const model: PopupModel = new PopupModel("sv-list", {});
+    model.isVisible = true;
+    model.followTargetCallback = () => true;
+    model.followTargetOrHide();
+    expect(model.isVisible, "moved with the target").toBe(true);
+    model.followTargetCallback = () => false;
+    model.followTargetOrHide();
+    expect(model.isVisible, "the target is too far").toBe(false);
+    model.isVisible = true;
+    model.followTargetCallback = undefined;
+    model.followTargetOrHide();
+    expect(model.isVisible, "not shown yet").toBe(false);
   });
 
   test("PopupDropdownViewModel moves with the page when updatePositionOnScroll is set", () => {

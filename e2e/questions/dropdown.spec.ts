@@ -2208,7 +2208,7 @@ frameworks.forEach((framework) => {
       expect(await page.locator(".sd-dropdown").textContent()).toEqual("PeugeotSelect");
       await expect(page.locator(".sd-selectlist__item").filter({ visible: true })).toHaveCount(2);
 
-      await page.mouse.wheel(0, 20);
+      await page.mouse.wheel(0, 200);
       await expect(popup).toBeHidden();
       expect(await page.locator(".sd-dropdown").textContent()).toEqual("PeugeotSelect");
 

@@ -944,8 +944,13 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
 .sv-datetimepicker-popup--from-button.sv-popup--menu-popup {
   // Room kept from the window edges when the popup moves inside the window (read by the popup position)
   --sv-popup-window-margin: var(--sjs2-spacing-x150);
-  // A gap between the button and the popup, on the side it opened on
-  --sv-popup-target-gap: var(--sjs2-spacing-x100);
+  // The popup stands 2px off the field, as a dropdown list does. It is placed from the button, 4px inside the field.
+  --sv-popup-target-gap: var(--sjs2-spacing-x075);
+
+  // The gap above is the whole distance: without the 2px shift of a dropdown list (sd-dropdown.scss)
+  &.sv-datetimepicker-popup .sv-popup__container {
+    transform: none;
+  }
 }
 
 // A desktop calendar takes the width of its content, so it is measured in full and moved inside the window

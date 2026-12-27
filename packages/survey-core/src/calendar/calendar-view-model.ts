@@ -193,7 +193,7 @@ export class CalendarViewModel extends Base {
     this.updateView();
     if (!!this.monthListBinding)this.monthListBinding.align();
   }
-  // Brings today into view in the range mode: the two months on a desktop, the month list on a phone.
+  // Brings today into view: its month or two months, or the month list of a range on a phone.
   // Returns false when today is already in view.
   public showToday(): boolean {
     const today = toMonthStart(getToday());
@@ -203,7 +203,8 @@ export class CalendarViewModel extends Base {
       if (!!this.monthListBinding)this.monthListBinding.showToday();
       return true;
     }
-    if (this.months.some(month => getMonthKey(month.date) === getMonthKey(today))) return false;
+    if (this.model.isDayZoom && this.months.some(month => getMonthKey(month.date) === getMonthKey(today))) return false;
+    this.model.zoom = "day";
     this.model.viewDate = today;
     return true;
   }

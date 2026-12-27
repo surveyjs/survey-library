@@ -1329,6 +1329,36 @@ describe("QuestionDateTimePickerModel", () => {
     expect(dateTime.popupModel.isVisible).toBe(false);
   });
 
+  test("Today in a range brings its month into view", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18));
+    const q = createQuestion({ range: true });
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    const today = actions.filter(action => action.id === "sv-datetimepicker-today")[0];
+    const titles = () => q.calendarViewModel.months.map(month => month.title);
+    expect(titles()).toEqual(["November 2026", "December 2026"]);
+
+    q.calendar.prev();
+    today.action();
+    expect(titles(), "today is in view on the right").toEqual(["October 2026", "November 2026"]);
+    expect(q.popupModel.isVisible).toBe(true);
+
+    for (let i = 0; i < 5; i++) q.calendar.next();
+    expect(titles()).toEqual(["March 2027", "April 2027"]);
+    today.action();
+    expect(titles(), "today is selected and out of view: the click shows it").toEqual(["November 2026", "December 2026"]);
+    expect(q.popupModel.isVisible).toBe(true);
+    today.action();
+    expect(q.popupModel.isVisible, "today is selected and in view: the click applies it").toBe(false);
+
+    q.value = ["2020-03-05", "2020-03-09"];
+    q.togglePopup();
+    expect(titles()).toEqual(["March 2020", "April 2020"]);
+    today.action();
+    expect(titles()).toEqual(["November 2026", "December 2026"]);
+  });
+
   test("A second click on Today in a range applies today as the range start", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 18, 10, 17));

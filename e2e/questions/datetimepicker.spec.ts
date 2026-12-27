@@ -594,6 +594,22 @@ frameworks.forEach((framework) => {
       await expect(calendarRoot(page).locator("[data-month='2026-2'] .sv-calendar__month-title")).toHaveText("March 2026");
     });
 
+    test("scrolls the month list back to today when Today is pressed", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion());
+      await page.evaluate(() => {
+        (window as any).survey.getQuestionByName("date").value = ["2026-03-09", "2026-03-12"];
+      });
+      await resizeToMobile(page);
+      await openCalendar(page);
+      expect(Math.abs(await waitForMonthList(page, "2026-2"))).toBeLessThanOrEqual(2);
+      const today = calendarDay(page, "19", undefined, todayMonthKey);
+      await expect(today).not.toBeInViewport();
+      await popupContainer(page).getByRole("button", { name: "Today" }).click();
+      await expect(today).toBeInViewport({ ratio: 1 });
+      expect(Math.abs(await waitForMonthList(page, todayMonthKey))).toBeLessThanOrEqual(2);
+      await expect(popupContainer(page)).toBeVisible();
+    });
+
     test("grows the month list on scroll and stays inside min and max", async ({ page }) => {
       await initSurvey(page, framework, rangeQuestion());
       await resizeToMobile(page);

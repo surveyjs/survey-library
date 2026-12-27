@@ -10,7 +10,7 @@ function duplicates(json: any): Array<ILintFinding> {
   return lintSurvey(json).findings.filter(f => f.ruleId === "name/duplicate");
 }
 
-describe("name/duplicate - parity with the Creator's JSON tab", () => {
+describe("name/duplicate - which names share a namespace", () => {
   test("a page, a question and another question sharing names: the later ones are reported", () => {
     const findings = duplicates({
       pages: [{

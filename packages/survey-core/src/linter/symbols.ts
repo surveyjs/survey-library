@@ -324,9 +324,6 @@ export interface SurveyIndex {
   // inside a dynamic-panel template or a matrix row is reached through its scope instead.
   byName: CIMultiMap<ElementRecord>;
   byValueName: CIMultiMap<ElementRecord>;
-  // every page, panel and question by name, scopes included: a name suggestion asks whether an
-  // element is named so anywhere. It is no namespace: a name is unique inside its record only
-  elementNames: CIMultiMap<ElementRecord>;
   calculatedValues: CIMap<CalculatedValueRecord>;
   // every calculated value in declaration order, duplicates included: the map keeps only
   // the first of a repeated name, which is the defect name/duplicate reports

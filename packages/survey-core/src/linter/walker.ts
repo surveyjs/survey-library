@@ -110,11 +110,15 @@ function addItemValueSites(state: WalkState, json: any, propName: string, ownerT
   });
 }
 
+// The names of the map are unique inside the owner
+function addNamespace(state: WalkState, ownerKind: string, owner: ElementRecord, map: CIMultiMap<ElementRecord>): void {
+  state.index.namespaces.push({ label: ownerKind + " \"" + (owner.name || owner.path) + "\"", map: map });
+}
+
 function registerRecord(state: WalkState, record: ElementRecord, ancestorPanels: Array<ElementRecord>): void {
   state.index.allElements.push(record);
   const frame = getCapturingFrame(record.scope);
   if (record.name) {
-    state.index.elementNames.add(record.name, record);
     if (frame) {
       getFrameNames(frame).add(record.name, record);
     } else {
@@ -264,9 +268,7 @@ function walkMatrixColumns(state: WalkState, json: any, path: string, record: El
   const frame: ScopeFrameMatrixRow = { kind: "matrixRow", owner: record, columns: new CIMultiMap<ElementRecord>() };
   record.matrixColumns = frame.columns;
   const rowScope = scope.concat([frame]);
-  state.index.namespaces.push({
-    label: "matrix \"" + (record.name || record.path) + "\"", map: frame.columns,
-  });
+  addNamespace(state, "matrix", record, frame.columns);
   const defaultCellType = (json.cellType || state.index.settings.matrixDefaultCellType).toLowerCase();
   if (Array.isArray(json.columns)) {
     json.columns.forEach((column: any, i: number) => {
@@ -315,9 +317,7 @@ function walkMultipleTextItems(state: WalkState, json: any, path: string, record
   if (!Array.isArray(json.items)) return;
   // item names are unique per question, the way matrix column names are per matrix
   const itemNames = new CIMultiMap<ElementRecord>();
-  state.index.namespaces.push({
-    label: "multiple text \"" + (record.name || record.path) + "\"", map: itemNames,
-  });
+  addNamespace(state, "multiple text", record, itemNames);
   const itemProps = state.metadata.getItemExpressionProps("multipletext", "items");
   const locProps = state.metadata.getLocalizableProps("multipletextitem");
   json.items.forEach((item: any, i: number) => {
@@ -369,9 +369,7 @@ function walkQuestion(state: WalkState, json: any, path: string, parent: Element
       kind: "panelDynamic", owner: record, templateNames: new CIMultiMap<ElementRecord>(),
     };
     record.templateNames = frame.templateNames;
-    state.index.namespaces.push({
-      label: "dynamic panel \"" + (record.name || record.path) + "\"", map: frame.templateNames,
-    });
+    addNamespace(state, "dynamic panel", record, frame.templateNames);
     templateScope = scope.concat([frame]);
   }
 
@@ -609,7 +607,6 @@ export function buildIndex(json: any, options: ISurveyLintOptions, metadata: Lin
     json: json,
     byName: new CIMultiMap<ElementRecord>(),
     byValueName: new CIMultiMap<ElementRecord>(),
-    elementNames: new CIMultiMap<ElementRecord>(),
     calculatedValues: new CIMap(),
     calculatedValueList: [],
     triggers: [],

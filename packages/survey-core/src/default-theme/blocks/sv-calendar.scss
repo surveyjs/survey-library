@@ -957,6 +957,28 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
   }
 }
 
+// Two months are 14 days wide. In a window too narrow for them the days get smaller, so both months stay in full
+// inside the window margins. The rest of the width: the popup border, the paddings of a month and the gaps of a week.
+.sv-datetimepicker-popup--from-button:not(.sv-popup--sheet) .sv-calendar--range {
+  .sv-calendar__weekdays-row,
+  .sv-calendar__months {
+    --sv-calendar-cell-size: min(
+      var(--sjs2-size-x500),
+      calc(
+        (
+            100vw - 2 * var(--sv-popup-window-margin) - 2 * var(--sjs2-border-width-x100) - 4 *
+              var(--sjs2-spacing-x200) - 12 * var(--sv-calendar-cell-gap)
+          ) / 14
+      )
+    );
+  }
+
+  // The weekday line keeps its height
+  .sv-calendar__weekday {
+    line-height: var(--sjs2-size-x500);
+  }
+}
+
 // The desktop time columns on their own are a little wider than the columns next to a calendar
 .sv-datetimepicker-popup:not(.sv-popup--sheet):not(:has(.sv-datetime)) .sv-time-sections__column {
   min-width: calc(var(--sjs2-base-unit-size) * 10);

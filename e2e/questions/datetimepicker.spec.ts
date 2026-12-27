@@ -764,6 +764,22 @@ frameworks.forEach((framework) => {
       await expect(dateInput(page)).toHaveValue("11/09/2026 10:00");
     });
 
+    test("opens the Time tab of the phone sheet when Apply is pressed without a time", async ({ page }) => {
+      await initSurvey(page, framework, dateTimeQuestion());
+      await resizeToMobile(page);
+      await openCalendar(page);
+      const sheet = page.locator(".sv-popup--sheet");
+      const apply = sheet.locator(".sv-popup__body-footer").getByRole("button", { name: "Apply" });
+      await calendarDay(page, "9").click();
+      await apply.click();
+      await expect(sheet.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
+      expect(await getDateValue(page)).toBeUndefined();
+      await timeOption(page, "10:00").click();
+      await apply.click();
+      await expect(popupContainer(page)).not.toBeVisible();
+      expect(await getDateValue(page)).toBe("2026-11-09T10:00");
+    });
+
     test("selects a time range from each field", async ({ page }) => {
       await initSurvey(page, framework, timeQuestion({ range: true, title: "Hours" }));
       await timeButton(page).nth(0).click();

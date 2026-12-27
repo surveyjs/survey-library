@@ -2631,6 +2631,49 @@ describe("QuestionDateTimePickerModel date and time", () => {
     expect(q.value).toBe("2026-11-21T10:00");
   });
 
+  test("Apply in the phone sheet asks for the missing time or day", () => {
+    vi.useFakeTimers();
+    const day = d(2026, 11, 21);
+    [{}, { timeView: "multiSection" }].forEach(props => {
+      const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 30, ...props });
+      q.isMobile = true;
+      const actions = mobileFooterActions(q);
+      const apply = () => actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+      q.togglePopup();
+      q.calendar.selectDate(day);
+      apply();
+      expect(q.popupModel.isVisible, "a day only: the sheet stays").toBe(true);
+      expect(q.isEmpty()).toBe(true);
+      expect(q.dateTimeTab).toBe("time");
+      expect(q.dateTimeTabsRootCss).toBe("sv-datetime sv-datetime--tabs sv-datetime--time-requested");
+      vi.advanceTimersByTime(1000);
+      expect(q.dateTimeTabsRootCss).toBe("sv-datetime sv-datetime--tabs");
+      q.selectTime("10:30");
+      apply();
+      expect(q.value).toBe("2026-11-21T10:30");
+      expect(q.popupModel.isVisible).toBe(false);
+
+      q.clearInput();
+      q.togglePopup();
+      q.selectDateTimeTab("time");
+      q.selectTime("09:00");
+      apply();
+      expect(q.popupModel.isVisible, "a time only: the sheet stays").toBe(true);
+      expect(q.dateTimeTab).toBe("date");
+      expect(q.dateTimeTabsRootCss).toContain("sv-datetime--date-requested");
+      q.calendar.selectDate(day);
+      apply();
+      expect(q.value, "the time is kept").toBe("2026-11-21T09:00");
+      expect(q.requestedPart).toBe("");
+
+      q.clearInput();
+      q.togglePopup();
+      apply();
+      expect(q.popupModel.isVisible, "nothing is chosen: Apply closes the sheet").toBe(false);
+    });
+    vi.useRealTimers();
+  });
+
   test("Separate time columns show midnight after a day is selected", () => {
     const q = createQuestion({ pickerType: "dateTime", timeView: "multiSection", timePattern: "hh:MM TT", step: 30 });
     q.togglePopup();

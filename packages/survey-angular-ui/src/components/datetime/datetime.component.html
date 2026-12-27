@@ -1,4 +1,4 @@
-<div *ngIf="model.hasDateTimeTabs" class="sv-datetime sv-datetime--tabs">
+<div *ngIf="model.hasDateTimeTabs" [class]="model.dateTimeTabsRootCss">
   <div class="sv-datetime__tabs" role="tablist">
     <button *ngFor="let tab of tabs" type="button" role="tab"
       [attr.id]="model.getDateTimeTabId(tab)"

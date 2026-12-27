@@ -121,6 +121,13 @@ export class QuestionDateTimePickerModel extends Question {
   public get hasDateTimeTabs(): boolean {
     return this.isMobile && this.isDateTime;
   }
+  // The part, "date" or "time", that Apply in the phone sheet asks for
+  @property({ defaultValue: "" }) requestedPart: string;
+  private requestedPartTimer: any;
+  public get dateTimeTabsRootCss(): string {
+    const requested = !!this.requestedPart && "sv-datetime--" + this.requestedPart + "-requested";
+    return toCssClasses("sv-datetime", "sv-datetime--tabs", requested);
+  }
   public selectDateTimeTab(tab: string): void {
     if (this.dateTimeTab === tab) return;
     this.dateTimeTab = tab;
@@ -471,6 +478,7 @@ export class QuestionDateTimePickerModel extends Question {
           this.timeListValue.list.resetFocusedItem();
         }
         if (!options.isVisible)this.keepTypedFilter = false;
+        if (!options.isVisible)this.requestedPart = "";
         if (!options.isVisible && this.discardPopupDraft) {
           this.restoreOpenedInputDraft();
           this.updateCalendarValue();
@@ -655,7 +663,25 @@ export class QuestionDateTimePickerModel extends Question {
     this.discardPopupDraft = false;
     return true;
   }
+  // Apply in the phone sheet with a day only or with a time only keeps the sheet and the choice, and asks for
+  // the other part: its tab opens, and the days or the time slots light up for a moment.
+  private requestMissingPart(): boolean {
+    if (!this.hasDateTimeTabs) return false;
+    const field = this.activeField();
+    const stored = this.getInputISODate(this.draftOf(field));
+    const hasDate = !!this.selectedDate() || !!stored;
+    const hasTime = !!this.committedTimeValue[field] || !!stored;
+    if (hasDate === hasTime) return false;
+    const part = hasDate ? "time" : "date";
+    if (part === "date" && this.calendar.zoom !== "day")this.calendar.zoom = "day";
+    this.selectDateTimeTab(part);
+    this.requestedPart = part;
+    clearTimeout(this.requestedPartTimer);
+    this.requestedPartTimer = setTimeout(() => { this.requestedPart = ""; }, 1000);
+    return true;
+  }
   private applyDateTimeSelection(): void {
+    if (this.requestMissingPart()) return;
     const field = this.activeField();
     if (field === "start" || field === "end") {
       if (this.writeDateTimeField(field))this.discardPopupDraft = false;
@@ -938,6 +964,7 @@ export class QuestionDateTimePickerModel extends Question {
     return this.calendar.value instanceof Date ? this.calendar.value : undefined;
   }
   // A day without a time cannot be applied. Midnight, or the first slot the clock still allows, fills that gap.
+  // The phone sheet leaves the time empty: Apply opens the Time tab.
   private fillEmptyDateTime(): void {
     const field = this.activeField();
     if (!!this.committedTimeValue[field]) return;
@@ -948,6 +975,7 @@ export class QuestionDateTimePickerModel extends Question {
       this.committedTimeValue[field] = existing;
       return;
     }
+    if (this.isMobile) return;
     const slot = this.earliestAvailableTime();
     if (!!slot)this.committedTimeValue[field] = slot;
   }

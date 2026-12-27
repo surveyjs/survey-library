@@ -48,7 +48,7 @@ export class SurveyDateTime extends SurveyElementBase<IDateTimeProps, any> {
   // A phone sheet: the Date | Time tabs, then the calendar or the time
   private renderTabs(): React.JSX.Element {
     return (
-      <div className="sv-datetime sv-datetime--tabs">
+      <div className={this.model.dateTimeTabsRootCss}>
         <div className="sv-datetime__tabs" role="tablist">
           {this.renderTab("date", this.model.dateTimeDateTabText)}
           {this.renderTab("time", this.model.dateTimeTimeTabText)}

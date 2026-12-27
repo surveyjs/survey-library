@@ -28,6 +28,26 @@
   }
 }
 
+// Apply in the phone sheet with a time only or with a day only: the days or the time slots to pick from light up and fade
+.sv-datetime--date-requested
+  .sv-calendar__day:not(.sv-calendar__day--outside):not(.sv-calendar__day--disabled):not(.sv-calendar__day--selected),
+.sv-datetime--time-requested
+  .sv-datetime__time
+  .sd-selectlist__item:not(.sd-selectlist__item--disabled):not(.sd-selectlist__item--selected) {
+  animation: sv-datetime-requested 1s ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    background: var(--sjs2-color-bg-brand-secondary);
+  }
+}
+
+@keyframes sv-datetime-requested {
+  0%,
+  40% {
+    background: var(--sjs2-color-bg-brand-secondary);
+  }
+}
+
 .sv-calendar__toolbar-actions {
   flex: 1 1 auto;
   justify-content: space-between;

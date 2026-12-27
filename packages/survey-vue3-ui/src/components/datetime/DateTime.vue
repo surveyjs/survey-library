@@ -1,5 +1,5 @@
 <template>
-  <div v-if="model.hasDateTimeTabs" class="sv-datetime sv-datetime--tabs">
+  <div v-if="model.hasDateTimeTabs" :class="model.dateTimeTabsRootCss">
     <div class="sv-datetime__tabs" role="tablist">
       <button v-for="tab in tabs" :key="tab.id" type="button" role="tab"
         :id="model.getDateTimeTabId(tab.id)"

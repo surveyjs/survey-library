@@ -233,7 +233,7 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q["timeListValue"].list).toBe(q.timeListModel);
   });
 
-  test("The calendar opens from its button: below it, else on a side, else above", () => {
+  test("The calendar opens from its button: below it, else above, else on a side", () => {
     const q = createQuestion({});
     const field = document.createElement("div");
     const input = document.createElement("input");

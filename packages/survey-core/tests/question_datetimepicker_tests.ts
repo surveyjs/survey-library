@@ -243,7 +243,7 @@ describe("QuestionDateTimePickerModel", () => {
 
     q.togglePopup();
     expect(q.popupModel.isVisible).toBe(true);
-    expect(q.popupModel.placements).toEqual(["bottom", "right", "left", "top"]);
+    expect(q.popupModel.placements).toEqual(["bottom", "top", "right", "left"]);
     expect(q.popupModel.placementAlign).toBe("end");
     expect(q.popupModel.getTargetCallback(undefined)).toBe(field.querySelector(".sd-action"));
     expect(q.popupModel.cssClass).toContain("sv-datetimepicker-popup--from-button");
@@ -404,7 +404,7 @@ describe("QuestionDateTimePickerModel", () => {
     q.onFocus({ target: end });
     expect(q.popupModel.isVisible, "the focus does not open the columns").toBe(false);
     q.togglePopup("end");
-    expect(q.popupModel.placements).toEqual(["bottom", "right", "left", "top"]);
+    expect(q.popupModel.placements).toEqual(["bottom", "top", "right", "left"]);
     expect(q.popupModel.cssClass).toContain("sv-datetimepicker-popup--from-button");
     expect(q.popupModel.isFocusedContent, "the columns take the focus").toBe(true);
     q.popupModel.hide();
@@ -436,7 +436,7 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.popupModel.cssClass).toContain("sv-datetimepicker-popup--from-button");
     expect(q.popupModel.isFocusedContent, "the calendar takes the focus").toBe(true);
     expect(q.popupModel.hideOnFocusOut).toBe(true);
-    expect(q.popupModel.placements).toEqual(["bottom", "right", "left", "top"]);
+    expect(q.popupModel.placements).toEqual(["bottom", "top", "right", "left"]);
     q.popupModel.hide();
 
     q.beforeDestroyQuestionElement(root);

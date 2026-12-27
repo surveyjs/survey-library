@@ -769,11 +769,11 @@ export class QuestionDateTimePickerModel extends Question {
     const fieldPopup = this.isFieldPopup;
     popup.setWidthByTarget = this.isTimeListDropdown && !IsTouch;
     popup.getTargetCallback = fieldPopup ? () => this.getTimePopupTarget() : undefined;
-    // A desktop calendar or time columns open from their button: below it with the right edges lined up, else on a side
-    // of it, else above it, else over it, and stay inside the window instead of getting narrower.
+    // A desktop calendar or time columns open from their button: below it with the right edges lined up, else above it,
+    // else on a side of it, else over it, and stay inside the window instead of getting narrower.
     // The time list, which its field opens, keeps opening under the field.
     const fromButton = this.isPopupFromButton;
-    popup.placements = fromButton ? ["bottom", "right", "left", "top"] : undefined;
+    popup.placements = fromButton ? ["bottom", "top", "right", "left"] : undefined;
     popup.placementAlign = "end";
     if (fromButton) popup.getTargetCallback = () => this.getCalendarButtonTarget();
   }

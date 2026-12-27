@@ -1,5 +1,5 @@
 import { property } from "./decorators";
-import { PopupUtils, IPosition, Rect } from "./utils/popup";
+import { PopupUtils, IPosition, Rect, PopupPlacement } from "./utils/popup";
 import { CssClassBuilder } from "./utils/cssClassBuilder";
 import { PopupModel } from "./popup";
 import { PopupBaseViewModel } from "./popup-view-model";
@@ -224,6 +224,11 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     const width = popupContainer.getBoundingClientRect().width;
     const widthTargetRect = (this.model.setWidthByTarget && this.getWidthTargetRect(area)) || targetElementRect;
     this.model.setWidthByTarget && (this.minWidth = widthTargetRect.width + "px");
+    if (this.model.placements?.length > 0 && !this.model.setWidthByTarget) {
+      this.updatePositionByPlacements(area, targetElementRect, fixedPopupContainer, width + marginLeft + marginRight, height,
+        { top: marginTop, bottom: marginBottom }, closeIfTopOutOfView);
+      return;
+    }
     let verticalPosition = this.model.verticalPosition;
 
     let actualHorizontalPosition = this.getActualHorizontalPosition();
@@ -334,6 +339,48 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     this.top = pos.top + "px";
   }
 
+  // A popup with placements opens on the first side of the target where it fits (PopupModel.placements)
+  private updatePositionByPlacements(area: Rect, targetRect: Rect, fixedPopupContainer: HTMLElement, width: number, height: number,
+    margins: { top: number, bottom: number }, closeIfTopOutOfView: boolean): void {
+    if (closeIfTopOutOfView && (targetRect.bottom < 0 || targetRect.top > area.height)) {
+      this.hidePopup();
+      return;
+    }
+    const fullHeight = height;
+    // The room kept from the window edges, from the popup's --sv-popup-window-margin
+    const edge = parseFloat(DomDocumentHelper.getComputedStyle(this.container?.querySelector(this.containerSelector) as HTMLElement)?.getPropertyValue("--sv-popup-window-margin")) || 0;
+    if (DomWindowHelper.isAvailable()) {
+      const heightValues = [height, DomWindowHelper.getInnerHeight() * 0.9, DomWindowHelper.getVisualViewport()?.height, area.height - 2 * edge];
+      height = Math.floor(Math.min(...heightValues.filter((each) => typeof each === "number")));
+    }
+    // A scroll keeps the side the popup opened on
+    const isRtl = DomDocumentHelper.isAvailable() && DomDocumentHelper.isRtlDirection();
+    const opened = <PopupPlacement>this.popupDirection;
+    const keepSide = closeIfTopOutOfView && ["bottom", "top", "right", "left"].indexOf(opened) > -1;
+    const result = PopupUtils.calculatePlacementPosition(targetRect, width, height, area.width, area.height,
+      keepSide ? [opened] : this.model.placements, this.model.placementAlign, keepSide ? false : isRtl, edge);
+    this.popupDirection = result.placement;
+    const pos = { top: result.top, left: result.left };
+    // On a side or over the target, a popup taller than the window gets the window height and scrolls inside
+    if ((result.placement === "right" || result.placement === "left" || result.placement === "over") && height < fullHeight) {
+      this.height = height + "px";
+    }
+    if ((result.placement === "bottom" || result.placement === "top") && DomWindowHelper.isAvailable()) {
+      const newVerticalDimensions = PopupUtils.getCorrectedVerticalDimensions(pos.top, height, area.height, result.placement, this.model.canShrink, margins);
+      if (!!newVerticalDimensions) {
+        this.height = newVerticalDimensions.height + "px";
+        pos.top = newVerticalDimensions.top;
+      }
+    }
+    if (!!fixedPopupContainer) {
+      const rect = fixedPopupContainer.getBoundingClientRect();
+      pos.top -= rect.top;
+      pos.left -= rect.left;
+    }
+    this.left = pos.left + area.left + "px";
+    this.top = pos.top + area.top + "px";
+  }
+
   protected getActualHorizontalPosition(): "left" | "center" | "right" {
     let actualHorizontalPosition = this.model.horizontalPosition;
     if (DomDocumentHelper.isAvailable()) {
@@ -355,7 +402,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       .append("sv-popup--menu-tablet", displayMode === "menu-popup-overlay")
       .append("sv-popup--menu-popup", displayMode === "menu-popup")
       .append("sv-popup--show-pointer", displayMode === "menu-popup" && this.showHeader)
-      .append(`sv-popup--${this.popupDirection}`, displayMode === "menu-popup" && (this.showHeader || this.popupDirection == "top" || this.popupDirection == "bottom"));
+      .append(`sv-popup--${this.popupDirection}`, displayMode === "menu-popup" && (this.showHeader || this.popupDirection == "top" || this.popupDirection == "bottom" || this.model.placements?.length > 0));
   }
   // An overlay has no pointer: its header is the close button, when the popup asks for one.
   protected getShowHeader(): boolean {

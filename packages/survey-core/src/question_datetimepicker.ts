@@ -257,10 +257,10 @@ export class QuestionDateTimePickerModel extends Question {
   private get hasSeparateFieldPopup(): boolean {
     return this.range && (this.isTime || this.isDateTime);
   }
-  // A desktop field works as a dropdown: the focus opens its popup and typing filters the time list.
-  // Ranges of time or date and time, and a time list.
+  // A desktop time list field works as a dropdown: the focus opens the list and typing filters it.
+  // A calendar and the time columns, in a range too, open from their button only.
   private get opensOnFocus(): boolean {
-    return this.hasSeparateFieldPopup || (this.isTime && !this.isMultiSection);
+    return this.isTime && !this.isMultiSection;
   }
   private get isMultiSection(): boolean {
     return this.timeView === "multiSection";
@@ -493,10 +493,11 @@ export class QuestionDateTimePickerModel extends Question {
     // The phone time list sheet has a search box over the slots
     if (!!this.timeListValue)this.timeListValue.setSearchEnabled(this.hasTimeListSearch);
     this.updatePopupHeader();
-    const fieldDropdown = !isMobile && (this.isTime || (this.isDateTime && this.range));
+    const fieldDropdown = !isMobile && this.isFieldPopup;
     // Desktop date and time share the dropdown layer: a click outside reaches the page and
     // closes the popup when the focus leaves the question and the popup.
-    popup.cssClass = toCssClasses(this.cssClasses?.popup, !isMobile && "sv-dropdown-popup", isMobile && "sv-popup--sheet");
+    popup.cssClass = toCssClasses(this.cssClasses?.popup, !isMobile && "sv-dropdown-popup", isMobile && "sv-popup--sheet",
+      this.isPopupFromButton && this.cssClasses?.popupFromButton);
     // These popups open from the field's focus. Taking the focus into the popup and returning it
     // on hide focuses the input again and opens the popup once more.
     // A popup that takes the focus closes when that focus leaves it. The others close when the field loses focus.
@@ -765,9 +766,29 @@ export class QuestionDateTimePickerModel extends Question {
   private updatePopupAnchor(): void {
     const popup = this.popupModelValue;
     if (!popup) return;
-    const fieldPopup = this.isTime || (this.isDateTime && this.range);
+    const fieldPopup = this.isFieldPopup;
     popup.setWidthByTarget = this.isTimeListDropdown && !IsTouch;
     popup.getTargetCallback = fieldPopup ? () => this.getTimePopupTarget() : undefined;
+    // A desktop calendar or time columns open from their button: below it with the right edges lined up, else on a side
+    // of it, else above it, else over it, and stay inside the window instead of getting narrower.
+    // The time list, which its field opens, keeps opening under the field.
+    const fromButton = this.isPopupFromButton;
+    popup.placements = fromButton ? ["bottom", "right", "left", "top"] : undefined;
+    popup.placementAlign = "end";
+    if (fromButton) popup.getTargetCallback = () => this.getCalendarButtonTarget();
+  }
+  // The time list opens under its field. A calendar and the time columns open from their button.
+  private get isFieldPopup(): boolean {
+    return this.isTime && !this.isMultiSection;
+  }
+  private get isPopupFromButton(): boolean {
+    return !this.isMobile && !this.isFieldPopup;
+  }
+  private getCalendarButtonTarget(): HTMLElement {
+    // The button of the field the calendar edits: a range field has its own
+    const input = this.inputElements[this.fieldIndex(this.activeField())] || this.inputElements[0];
+    const field = !!input ? input.parentElement : undefined;
+    return (!!field && <HTMLElement>field.querySelector(".sd-editor-calendar-button .sd-action")) || field;
   }
 
   public get locOpenCalendarCaption(): LocalizableString {

@@ -233,6 +233,37 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q["timeListValue"].list).toBe(q.timeListModel);
   });
 
+  test("The calendar opens from its button: below it, else on a side, else above", () => {
+    const q = createQuestion({});
+    const field = document.createElement("div");
+    const input = document.createElement("input");
+    field.appendChild(input);
+    field.insertAdjacentHTML("beforeend", "<div class='sd-action-bar'><div class='sd-editor-calendar-button'><button class='sd-action'></button></div></div>");
+    q["inputElements"] = [input];
+
+    q.togglePopup();
+    expect(q.popupModel.isVisible).toBe(true);
+    expect(q.popupModel.placements).toEqual(["bottom", "right", "left", "top"]);
+    expect(q.popupModel.placementAlign).toBe("end");
+    expect(q.popupModel.getTargetCallback(undefined)).toBe(field.querySelector(".sd-action"));
+    expect(q.popupModel.cssClass).toContain("sv-datetimepicker-popup--from-button");
+    q.togglePopup();
+    q.isMobile = true;
+    q.togglePopup();
+    expect(q.popupModel.placements, "a phone sheet").toBeUndefined();
+    expect(q.popupModel.cssClass).not.toContain("sv-datetimepicker-popup--from-button");
+    q.togglePopup();
+
+    const time = createQuestion({ pickerType: "time" });
+    const timeField = document.createElement("div");
+    const timeInput = document.createElement("input");
+    timeField.appendChild(timeInput);
+    time["inputElements"] = [timeInput];
+    time.togglePopup();
+    expect(time.popupModel.placements, "the time list keeps opening under its field").toBeUndefined();
+    expect(time.popupModel.getTargetCallback(undefined)).toBe(timeField);
+  });
+
   test("A time list popup matches its field and a range opens each list at its input", () => {
     const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "08:00", max: "12:00", step: 60 });
     const startField = document.createElement("div");
@@ -361,53 +392,55 @@ describe("QuestionDateTimePickerModel", () => {
     popup.remove();
   });
 
-  test("Desktop date and time range closes when the field or the picker button loses focus", () => {
-    const q = createQuestion({ pickerType: "dateTime", range: true, timePattern: "HH:MM", step: 60, defaultValue: ["2026-11-05T10:00", "2026-11-06T09:00"] });
+  test("Desktop time columns open from their button, as a calendar does; a time list opens from its field", () => {
+    const q = createQuestion({ pickerType: "time", timeView: "multiSection", range: true, timePattern: "HH:MM", step: 15 });
     const root = document.createElement("div");
-    root.className = "sd-datetimepicker";
     const start = document.createElement("input");
     const end = document.createElement("input");
-    const button = document.createElement("button");
     root.appendChild(start);
     root.appendChild(end);
-    root.appendChild(button);
-    const outside = document.createElement("button");
-    const popup = document.createElement("div");
-    popup.className = "sv-popup";
-    const slot = document.createElement("button");
-    popup.appendChild(slot);
     document.body.appendChild(root);
-    document.body.appendChild(outside);
-    document.body.appendChild(popup);
     q.afterRenderQuestionElement(root);
-    start.value = "11/05/2026 10:00";
-    end.value = "11/06/2026 09:00";
+    q.onFocus({ target: end });
+    expect(q.popupModel.isVisible, "the focus does not open the columns").toBe(false);
+    q.togglePopup("end");
+    expect(q.popupModel.placements).toEqual(["bottom", "right", "left", "top"]);
+    expect(q.popupModel.cssClass).toContain("sv-datetimepicker-popup--from-button");
+    expect(q.popupModel.isFocusedContent, "the columns take the focus").toBe(true);
+    q.popupModel.hide();
 
-    q.togglePopup("start");
-    expect(q.popupModel.cssClass).toContain("sv-dropdown-popup");
-    expect(q.popupModel.isFocusedContent).toBe(false);
-    expect(q.popupModel.hideOnFocusOut).toBe(false);
+    const list = createQuestion({ pickerType: "time", timePattern: "HH:MM", step: 15 });
+    list.togglePopup();
+    expect(list.popupModel.placements, "the time list keeps opening under its field").toBeUndefined();
+    expect(list.popupModel.cssClass).not.toContain("sv-datetimepicker-popup--from-button");
+    expect(list.popupModel.isFocusedContent, "the focus stays in the field").toBe(false);
+    list.popupModel.hide();
+    q.beforeDestroyQuestionElement(root);
+    root.remove();
+  });
 
-    q.onBlur({ target: start, relatedTarget: end });
+  test("A desktop date and time range field opens its calendar from its button, as a date does", () => {
+    const q = createQuestion({ pickerType: "dateTime", range: true, timePattern: "HH:MM", step: 60 });
+    const root = document.createElement("div");
+    const start = document.createElement("input");
+    const end = document.createElement("input");
+    root.appendChild(start);
+    root.appendChild(end);
+    document.body.appendChild(root);
+    q.afterRenderQuestionElement(root);
+
+    q.onFocus({ target: end });
+    expect(q.popupModel.isVisible, "the focus does not open it").toBe(false);
+    q.togglePopup("end");
     expect(q.popupModel.isVisible).toBe(true);
-    expect(q.value).toEqual(["2026-11-05T10:00", "2026-11-06T09:00"]);
-
-    q.onBlur({ target: start, relatedTarget: outside });
-    expect(q.popupModel.isVisible).toBe(false);
-    expect(q.value).toEqual(["2026-11-05T10:00", "2026-11-06T09:00"]);
-
-    q.togglePopup("start");
-    button.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: slot }));
-    expect(q.popupModel.isVisible).toBe(true);
-
-    button.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
-    expect(q.popupModel.isVisible).toBe(false);
-    expect(q.value).toEqual(["2026-11-05T10:00", "2026-11-06T09:00"]);
+    expect(q.popupModel.cssClass).toContain("sv-datetimepicker-popup--from-button");
+    expect(q.popupModel.isFocusedContent, "the calendar takes the focus").toBe(true);
+    expect(q.popupModel.hideOnFocusOut).toBe(true);
+    expect(q.popupModel.placements).toEqual(["bottom", "right", "left", "top"]);
+    q.popupModel.hide();
 
     q.beforeDestroyQuestionElement(root);
     root.remove();
-    outside.remove();
-    popup.remove();
   });
 
   test("Mobile date sheet stays open when focus leaves, mobile time list closes", () => {
@@ -581,8 +614,8 @@ describe("QuestionDateTimePickerModel", () => {
     expect(time.popupModel.isVisible).toBe(false);
   });
 
-  test("Focusing a range field opens its popup on a desktop and not on a phone", () => {
-    const q = createQuestion({ pickerType: "dateTime", range: true, timePattern: "HH:MM", step: 30 });
+  test("Focusing a time range field opens its popup on a desktop and not on a phone", () => {
+    const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", step: 30 });
     const root = document.createElement("div");
     root.appendChild(document.createElement("input"));
     root.appendChild(document.createElement("input"));
@@ -2478,7 +2511,7 @@ describe("QuestionDateTimePickerModel date and time", () => {
 
     q.togglePopup("start");
     expect(q.popupModel.isVisible).toBe(true);
-    expect(q.popupModel.isFocusedContent).toBe(false);
+    expect(q.popupModel.isFocusedContent).toBe(true);
     expect(q.popupModel.setWidthByTarget).toBe(false);
     expect(q.popupModel.getTargetCallback(undefined)).toBe(startField);
     q.calendar.viewDate = d(2026, 11, 1);

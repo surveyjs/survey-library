@@ -927,6 +927,45 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
   }
 }
 
+// A registered length, so the popup position reads it in pixels
+@property --sv-popup-window-margin {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+// The calendar opens from its button (PopupModel.placements): a gap between the button and the calendar,
+// on the side it opened on
+.sv-datetimepicker-popup--from-button.sv-popup--menu-popup {
+  // Room kept from the window edges when the popup moves inside the window (read by the popup position)
+  --sv-popup-window-margin: var(--sjs2-spacing-x150);
+
+  &.sv-popup--bottom > .sv-popup__container {
+    translate: 0 var(--sjs2-spacing-x100);
+  }
+
+  &.sv-popup--top > .sv-popup__container {
+    translate: 0 var(--sjs2-spacing-negative-x100);
+  }
+
+  &.sv-popup--right > .sv-popup__container {
+    translate: var(--sjs2-spacing-x100) 0;
+  }
+
+  &.sv-popup--left > .sv-popup__container {
+    translate: var(--sjs2-spacing-negative-x100) 0;
+  }
+}
+
+// A desktop calendar takes the width of its content, so it is measured in full and moved inside the window
+// instead of getting narrower at the window edge
+.sv-datetimepicker-popup--from-button:not(.sv-popup--sheet) {
+  .sv-calendar,
+  .sv-datetime {
+    min-width: max-content;
+  }
+}
+
 // The desktop time columns on their own are a little wider than the columns next to a calendar
 .sv-datetimepicker-popup:not(.sv-popup--sheet):not(:has(.sv-datetime)) .sv-time-sections__column {
   min-width: calc(var(--sjs2-base-unit-size) * 10);

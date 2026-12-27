@@ -931,3 +931,14 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
 .sv-datetimepicker-popup:not(.sv-popup--sheet):not(:has(.sv-datetime)) .sv-time-sections__column {
   min-width: calc(var(--sjs2-base-unit-size) * 10);
 }
+
+// Desktop month and year levels: the header under its controls and the table above and below keep 16px
+.sv-datetimepicker-popup:not(.sv-popup--sheet) {
+  .sv-calendar__toolbar:has(+ .sv-calendar__table) {
+    padding-bottom: var(--sjs2-spacing-x200);
+  }
+
+  .sv-calendar__toolbar + .sv-calendar__table {
+    padding-block: var(--sjs2-spacing-x200);
+  }
+}

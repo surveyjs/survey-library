@@ -567,7 +567,8 @@ export class QuestionDateTimePickerModel extends Question {
       action: () => {
         if (this.isShortcutSelected(isNow)) {
           // Today is selected and out of view: the click brings it back
-          if (this.calendar.range && this.calendarViewModel.showToday()) return;
+          const isCalendarShown = !this.isTime && !(this.hasDateTimeTabs && this.dateTimeTab === "time");
+          if (isCalendarShown && this.calendarViewModel.showToday()) return;
           this.applyPopupSelection();
           return;
         }
@@ -594,7 +595,7 @@ export class QuestionDateTimePickerModel extends Question {
     if (this.calendar.isPeriodDisabled(today, today)) return;
     if (this.calendar.zoom !== "day")this.calendar.zoom = "day";
     this.calendar.selectDate(today);
-    if (this.calendar.range)this.calendarViewModel.showToday();
+    this.calendarViewModel.showToday();
   }
   private selectNow(): void {
     if (!this.isTime)this.selectToday();

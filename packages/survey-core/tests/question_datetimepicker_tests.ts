@@ -1329,6 +1329,39 @@ describe("QuestionDateTimePickerModel", () => {
     expect(dateTime.popupModel.isVisible).toBe(false);
   });
 
+  test("Today that is selected and out of view is shown first and applied by the next click", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 17));
+    let q: QuestionDateTimePickerModel;
+    ["date", "dateTime"].forEach(pickerType => {
+      [() => q.calendar.prev(), () => q.calendar.zoomOut()].forEach(leave => {
+        q = createQuestion({ pickerType: pickerType, timePattern: "HH:MM", step: 15 });
+        const actions = mobileFooterActions(q);
+        q.togglePopup();
+        const today = actions[0];
+        today.action();
+        leave();
+        today.action();
+        expect(q.popupModel.isVisible, pickerType).toBe(true);
+        expect(q.calendar.zoom).toBe("day");
+        expect(q.calendarViewModel.title).toBe("November 2026");
+        today.action();
+        expect(q.popupModel.isVisible, pickerType).toBe(false);
+        expect(q.value.substring(0, 10)).toBe("2026-11-18");
+      });
+    });
+
+    q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 15 });
+    q.isMobile = true;
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    actions[0].action();
+    q.calendar.prev();
+    q.selectDateTimeTab("time");
+    actions[0].action();
+    expect(q.popupModel.isVisible, "the calendar is on the other tab: Now applies").toBe(false);
+  });
+
   test("Today in a range brings its month into view", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 18));

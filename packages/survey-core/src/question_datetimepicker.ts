@@ -775,6 +775,8 @@ export class QuestionDateTimePickerModel extends Question {
     const fromButton = this.isPopupFromButton;
     popup.placements = fromButton ? ["bottom", "top", "right", "left"] : undefined;
     popup.placementAlign = "end";
+    // The time columns and the time list get a little shorter to stay under the field. A calendar keeps its height.
+    popup.canShrink = this.isTime;
     if (fromButton) popup.getTargetCallback = () => this.getCalendarButtonTarget();
   }
   // The time list opens under its field. A calendar and the time columns open from their button.

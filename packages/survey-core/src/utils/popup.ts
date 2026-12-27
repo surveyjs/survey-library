@@ -188,6 +188,8 @@ export class PopupUtils {
   // When none fits, the popup keeps its size and moves inside the area as close below the target as it can,
   // covering the target ("over"). Only a popup taller than the area is shrunk to it, by the caller.
   // `edge` is the room kept between the popup and the area edges, `gap` is the room between the popup and the target.
+  // `minHeight`: a popup that fits neither below nor above in full gets shorter, down to this height, before it opens
+  // on a side. It opens below or above, where there is more room, and `height` is returned. By default the popup keeps its height.
   // Below or above the target, the popup lines up with it by `align` and stays inside the area horizontally.
   // On a side of the target, its top edge lines up with the target's top edge and moves up when there is no room below.
   public static calculatePlacementPosition(
@@ -200,8 +202,9 @@ export class PopupUtils {
     align: PopupPlacementAlign = "start",
     isRtl: boolean = false,
     edge: number = 0,
-    gap: number = 0
-  ): { placement: PopupPlacement | "over", top: number, left: number } {
+    gap: number = 0,
+    minHeight: number = height
+  ): { placement: PopupPlacement | "over", top: number, left: number, height?: number } {
     const minLeft = edge, maxLeft = areaWidth - edge - width;
     const minTop = edge, maxTop = areaHeight - edge - height;
     const getLeft = (): number => {
@@ -229,6 +232,18 @@ export class PopupUtils {
     const physical = placements.map(p => isRtl && (p === "left" || p === "right") ? (p === "left" ? "right" : "left") : p);
     const results = physical.map(p => calculate(p));
     const result = results.filter(r => r.fits)[0];
+    if (minHeight < height && fitsWidth && (!result || result.placement === "right" || result.placement === "left")) {
+      const roomBelow = physical.indexOf("bottom") > -1 ? areaHeight - edge - targetRect.bottom - gap : 0;
+      const roomAbove = physical.indexOf("top") > -1 ? targetRect.top - gap - edge : 0;
+      const room = Math.floor(Math.max(roomBelow, roomAbove));
+      if (room >= minHeight) {
+        const isBelow = roomBelow >= roomAbove;
+        return {
+          placement: isBelow ? "bottom" : "top", height: room, left: Math.round(getLeft()),
+          top: Math.round(isBelow ? targetRect.bottom + gap : targetRect.top - gap - room)
+        };
+      }
+    }
     if (!result) {
       return { placement: "over", top: Math.round(Math.max(minTop, Math.min(targetRect.bottom + gap, maxTop))), left: Math.round(getLeft()) };
     }

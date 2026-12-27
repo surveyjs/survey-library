@@ -419,6 +419,22 @@ describe("QuestionDateTimePickerModel", () => {
     root.remove();
   });
 
+  test("The time columns and the time list can get shorter to stay by the field, a calendar cannot", () => {
+    const canShrink = (json: any): boolean => {
+      const q = createQuestion(json);
+      q.togglePopup();
+      const res = q.popupModel.canShrink;
+      q.popupModel.hide();
+      return res;
+    };
+    expect(canShrink({ pickerType: "time", timeView: "multiSection" }), "time columns").toBe(true);
+    expect(canShrink({ pickerType: "time", timeView: "multiSection", range: true }), "time columns of a range").toBe(true);
+    expect(canShrink({ pickerType: "time" }), "a time list").toBe(true);
+    expect(canShrink({}), "a date").toBe(false);
+    expect(canShrink({ range: true }), "a date range").toBe(false);
+    expect(canShrink({ pickerType: "dateTime", timeView: "multiSection" }), "a date and time").toBe(false);
+  });
+
   test("A desktop date and time range field opens its calendar from its button, as a date does", () => {
     const q = createQuestion({ pickerType: "dateTime", range: true, timePattern: "HH:MM", step: 60 });
     const root = document.createElement("div");

@@ -367,7 +367,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     }
     const isRtl = DomDocumentHelper.isAvailable() && DomDocumentHelper.isRtlDirection();
     const calculate = (placements: Array<PopupPlacement>) => PopupUtils.calculatePlacementPosition(targetRect, width, height,
-      area.width, area.height, placements, this.model.placementAlign, isRtl, edge, gap);
+      area.width, area.height, placements, this.model.placementAlign, isRtl, edge, gap, this.model.canShrink ? Math.ceil(height * 0.7) : height);
     const target = this.getTargetElement();
     const placed = !!this.placed && this.placed.target === target ? this.placed : undefined;
     let result = calculate(!placed ? this.model.placements : this.getKeptPlacements(placed.side, isRtl));
@@ -376,6 +376,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     if (!!placed && isNewSide) result = calculate(this.model.placements);
     this.popupDirection = result.placement;
     const pos = { top: result.top, left: result.left };
+    if (result.height > 0) height = result.height;
     // On a side or over the target, new content keeps the top edge of the popup, next to the target
     let shift = isNewSide ? 0 : placed.shift;
     if (result.placement !== "bottom" && result.placement !== "top") {
@@ -385,8 +386,8 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       pos.top = Math.max(Math.min(edge, result.top), result.top + shift);
     }
     this.placed = { target: target, side: isNewSide ? result.placement : placed.side, top: pos.top + area.top, shift: shift };
-    // On a side or over the target, a popup taller than the window gets the window height and scrolls inside
-    if ((result.placement === "right" || result.placement === "left" || result.placement === "over") && height < fullHeight) {
+    // A popup shorter than its content scrolls inside: shrunk below or above the target, or taller than the window
+    if (height < fullHeight) {
       this.height = height + "px";
     }
     if ((result.placement === "bottom" || result.placement === "top") && DomWindowHelper.isAvailable()) {

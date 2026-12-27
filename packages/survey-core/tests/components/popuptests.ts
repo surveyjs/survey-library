@@ -1344,10 +1344,22 @@ describe("Popup", () => {
     }
   });
 
+  test("calculatePlacementPosition shrinks a popup below or above the target before it opens on a side", () => {
+    const order: Array<any> = ["bottom", "top", "right", "left"];
+    const calculate = (top: number, minHeight?: number) =>
+      PopupUtils.calculatePlacementPosition(new Rect(500, top, 40, 40), 300, 400, 1000, 600, order, "end", false, 12, 6, minHeight);
+    expect(calculate(150), "not enough room below by 8px, the popup keeps its height").toEqual({ placement: "right", top: 150, left: 546 });
+    expect(calculate(150, 280), "shrinks below").toEqual({ placement: "bottom", top: 196, left: 240, height: 392 });
+    expect(calculate(410, 280), "shrinks above").toEqual({ placement: "top", top: 12, left: 240, height: 392 });
+    expect(calculate(142, 280), "fits in full").toEqual({ placement: "bottom", top: 188, left: 240 });
+    expect(calculate(280, 280), "less than the minimum below and above").toEqual({ placement: "right", top: 188, left: 546 });
+  });
+
   test("PopupDropdownViewModel with placements keeps its side and top edge when its content changes", () => {
     const model: PopupModel = new PopupModel("sv-list", {});
     model.placements = ["bottom", "right", "left", "top"];
     model.placementAlign = "end";
+    model.canShrink = false;
     const targetElement: HTMLElement = document.createElement("button");
     targetElement.style.position = "absolute";
     targetElement.style.top = "350px";

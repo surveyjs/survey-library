@@ -576,7 +576,7 @@ frameworks.forEach((framework) => {
       await expect(calendarRoot(page).locator(".sv-calendar__month-title").filter({ hasText: "November 2026" })).toBeVisible();
       await expect(sheet.locator(".sv-popup__body-footer")).not.toHaveCSS("border-top-style", "none");
       await expect(sheet.locator(".sv-popup__body-footer").getByRole("button", { name: "Apply" })).toBeVisible();
-      await expect(sheet.locator(".sv-popup__body-footer").getByRole("button", { name: "Clear" })).toBeVisible();
+      await expect(sheet.locator(".sv-popup__body-footer").getByRole("button", { name: "Clear" })).toHaveCount(0);
     });
 
     test("scrolls the value month to the top of the month list", async ({ page }) => {
@@ -632,7 +632,7 @@ frameworks.forEach((framework) => {
       await expect(calendarRoot(page).locator("[data-month='2027-0']")).toHaveCount(0);
     });
 
-    test("applies, clears, and drops an incomplete mobile range", async ({ page }) => {
+    test("applies a mobile range and drops an incomplete one", async ({ page }) => {
       await initSurvey(page, framework, rangeQuestion());
       await resizeToMobile(page);
       await openCalendar(page);
@@ -650,16 +650,9 @@ frameworks.forEach((framework) => {
       expect(await getDateValue(page)).toEqual(["2026-11-05", "2026-11-12"]);
 
       await openCalendar(page);
-      await sheet.locator(".sv-popup__body-footer").getByRole("button", { name: "Clear" }).click();
-      await expect(popupContainer(page)).toBeVisible();
-      await expect(dateInput(page).nth(0)).toHaveValue("");
-      await expect(dateInput(page).nth(1)).toHaveValue("");
-      await expect(calendarDay(page, "5", undefined, todayMonthKey)).not.toHaveClass(/sv-calendar__day--in-range/);
-      expect(await getDateValue(page)).toEqual(["2026-11-05", "2026-11-12"]);
-
       await calendarDay(page, "5", undefined, todayMonthKey).click();
-      await expect(dateInput(page).nth(0)).toHaveValue("");
-      await expect(dateInput(page).nth(1)).toHaveValue("");
+      await expect(dateInput(page).nth(0)).toHaveValue("11/05/2026");
+      await expect(dateInput(page).nth(1)).toHaveValue("11/12/2026");
       await expect(popupContainer(page)).toBeVisible();
       await sheet.locator(".sv-popup__body-footer").getByRole("button", { name: "Apply" }).click();
       await expect(popupContainer(page)).not.toBeVisible();

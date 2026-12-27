@@ -109,8 +109,13 @@ export class CalendarViewModel extends Base {
   public get showTopToolbar(): boolean {
     return !this.isMonthList;
   }
+  // Two months side by side show their weekday rows in one row above the days, as the month titles are,
+  // so only the days scroll when the popup is short
+  public get showWeekDaysRow(): boolean {
+    return this.showMonthTitles;
+  }
   public get showMonthWeekDays(): boolean {
-    return !this.isMonthList;
+    return !this.isMonthList && !this.showWeekDaysRow;
   }
   public get rootCss(): string {
     return new CssClassBuilder()

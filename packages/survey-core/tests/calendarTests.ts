@@ -344,6 +344,16 @@ describe("CalendarModel", () => {
     expect(calendar.topToolbar.getActionById("title").visible).toBe(false);
   });
 
+  test("Two months show their weekday rows in one row above the days", () => {
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1) });
+    expect(calendar.cssClasses.weekDaysRow).toBe("sv-calendar__weekdays-row");
+    expect(calendar.showWeekDaysRow, "one month").toBe(false);
+    expect(calendar.showMonthWeekDays, "one month keeps its weekdays").toBe(true);
+    calendar.model.range = true;
+    expect(calendar.showWeekDaysRow, "two months").toBe(true);
+    expect(calendar.showMonthWeekDays).toBe(false);
+  });
+
   test("The toolbar is an action container", () => {
     const calendar = createCalendar({ viewDate: d(2026, 11, 1), min: d(2026, 11, 1), max: d(2026, 12, 31) });
     const toolbar = calendar.topToolbar;

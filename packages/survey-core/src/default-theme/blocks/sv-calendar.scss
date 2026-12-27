@@ -458,7 +458,11 @@
   min-width: 0;
 }
 
-.sv-datetimepicker-popup:has(.sv-calendar:not(.sv-calendar--month-list)):not(:has(.sv-datetime)) {
+// A popup shorter than the calendar: the popup does not scroll, the calendar days do.
+// A desktop date and time popup too: there the days and the time list scroll each on their own,
+// so the time list always reaches its first and last slot.
+.sv-datetimepicker-popup:has(.sv-calendar:not(.sv-calendar--month-list)):not(:has(.sv-datetime)),
+.sv-datetimepicker-popup:not(.sv-popup--sheet):has(.sv-datetime) {
   .sv-popup__scrolling-content {
     overflow: hidden;
   }
@@ -494,7 +498,37 @@
       overflow-x: hidden;
       overflow-y: auto;
     }
+
+    .sv-calendar__weekdays-row {
+      flex-shrink: 0;
+    }
   }
+
+  // Two months scroll as one, under their weekday row: the months stay on the same weeks
+  .sv-calendar--range {
+    .sv-calendar__months {
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    .sv-calendar__month-view,
+    .sv-calendar__table {
+      flex: none;
+      min-height: auto;
+      overflow: visible;
+    }
+  }
+}
+
+.sv-calendar__weekdays-row {
+  display: flex;
+}
+
+// The date and time row takes the popup height, so the time panel, as tall as the row, shrinks with the calendar
+.sv-datetimepicker-popup:not(.sv-popup--sheet) .sv-datetime {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .sv-calendar__weekdays,

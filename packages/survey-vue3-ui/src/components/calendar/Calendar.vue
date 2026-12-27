@@ -11,6 +11,11 @@
       </div>
       <SvComponent :is="'sv-action-bar'" :model="model.topToolbar"></SvComponent>
     </div>
+    <div v-if="model.isDayZoom && model.showWeekDaysRow" :class="model.cssClasses.weekDaysRow">
+      <div v-for="(month, index) in model.months" :key="index" :class="model.cssClasses.weekDays">
+        <div v-for="(name, nameIndex) in model.weekDays" :key="nameIndex" :class="model.cssClasses.weekDay">{{ name }}</div>
+      </div>
+    </div>
     <div v-if="model.isDayZoom" :class="model.cssClasses.months">
       <div v-for="month in model.months" :key="model.getMonthKey(month)" :class="model.cssClasses.monthView" :data-month="model.getMonthKey(month)">
         <div v-if="model.isMonthList" :class="model.cssClasses.monthTitle">{{ month.title }}</div>

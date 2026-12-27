@@ -493,7 +493,7 @@ export class QuestionDateTimePickerModel extends Question {
     // The phone time list sheet has a search box over the slots
     if (!!this.timeListValue)this.timeListValue.setSearchEnabled(this.hasTimeListSearch);
     this.updatePopupHeader();
-    const fieldDropdown = !isMobile && this.isFieldPopup;
+    const fieldDropdown = !isMobile && this.isTimeList;
     // Desktop date and time share the dropdown layer: a click outside reaches the page and
     // closes the popup when the focus leaves the question and the popup.
     popup.cssClass = toCssClasses(this.cssClasses?.popup, !isMobile && "sv-dropdown-popup", isMobile && "sv-popup--sheet",
@@ -505,9 +505,9 @@ export class QuestionDateTimePickerModel extends Question {
     popup.isFocusedContent = takesFocus;
     popup.hideOnFocusOut = takesFocus;
     this.updatePopupAnchor();
-    // A desktop time list is a dropdown: choosing a slot writes it and closes the popup.
-    // On a phone the list keeps Apply, as do the calendar and the time columns.
-    popup.showFooter = !this.isTimeListDropdown;
+    // A time list is a dropdown, on a desktop and on a phone: choosing a slot writes it and closes the popup.
+    // The calendar and the time columns have Apply.
+    popup.showFooter = !this.isTimeList;
     popup.onFooterActionsUpdated.fire(popup, { actions: this.getPopupFooterActions() });
   }
   // The phone sheet header. A range field with its own sheet (time, date and time) is titled by its caption,
@@ -530,13 +530,13 @@ export class QuestionDateTimePickerModel extends Question {
   // A phone time list (not columns, not a date and time) is searched with its own search box,
   // not by the text in the field
   private get hasTimeListSearch(): boolean {
-    return this.isMobile && this.isTime && !this.isMultiSection;
+    return this.isMobile && this.isTimeList;
   }
-  private get isTimeListDropdown(): boolean {
-    return this.isTime && !this.isMultiSection && !this.isMobile;
+  private get isTimeList(): boolean {
+    return this.isTime && !this.isMultiSection;
   }
   private getPopupFooterActions(): Array<IAction> {
-    if (this.isTimeListDropdown) return [];
+    if (this.isTimeList) return [];
     const apply: IAction = {
       id: "sv-datetimepicker-apply",
       title: this.getLocalizationFormatString("modalApplyButtonText"),
@@ -766,9 +766,8 @@ export class QuestionDateTimePickerModel extends Question {
   private updatePopupAnchor(): void {
     const popup = this.popupModelValue;
     if (!popup) return;
-    const fieldPopup = this.isFieldPopup;
-    popup.setWidthByTarget = this.isTimeListDropdown && !IsTouch;
-    popup.getTargetCallback = fieldPopup ? () => this.getTimePopupTarget() : undefined;
+    popup.setWidthByTarget = this.isTimeList && !this.isMobile && !IsTouch;
+    popup.getTargetCallback = this.isTimeList ? () => this.getTimePopupTarget() : undefined;
     // A desktop calendar or time columns open from their button: below it with the right edges lined up, else above it,
     // else on a side of it, else over it, and stay inside the window instead of getting narrower.
     // The time list, which its field opens, keeps opening under the field.
@@ -780,11 +779,8 @@ export class QuestionDateTimePickerModel extends Question {
     if (fromButton) popup.getTargetCallback = () => this.getCalendarButtonTarget();
   }
   // The time list opens under its field. A calendar and the time columns open from their button.
-  private get isFieldPopup(): boolean {
-    return this.isTime && !this.isMultiSection;
-  }
   private get isPopupFromButton(): boolean {
-    return !this.isMobile && !this.isFieldPopup;
+    return !this.isMobile && !this.isTimeList;
   }
   private getCalendarButtonTarget(): HTMLElement {
     // The button of the field the calendar edits: a range field has its own
@@ -1840,13 +1836,13 @@ export class QuestionDateTimePickerModel extends Question {
   public selectTime(value: string, field?: "start" | "end"): void {
     const target = this.editingField(field);
     if (!!target)this.activeTimeField = target;
-    if (this.isPopupVisible && !this.isTimeListDropdown) {
+    if (this.isPopupVisible && !this.isTimeList) {
       this.committedTimeValue[target || "single"] = value;
       this.updateTimeList();
       return;
     }
     this.commitTime(value, target);
-    if (this.isPopupVisible && this.isTimeListDropdown)this.hidePopup();
+    if (this.isPopupVisible && this.isTimeList)this.hidePopup();
   }
   private commitTime(value: string, field?: "start" | "end"): void {
     const target = this.editingField(field);

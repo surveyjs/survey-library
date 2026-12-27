@@ -759,6 +759,11 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
     border-top: var(--sjs2-border-width-x100) solid var(--sjs2-color-border-basic-secondary);
   }
 
+  // The time list has no buttons: a tap on a slot chooses it. The list goes down to the bottom edge.
+  .sv-popup__body-footer:not(:has(.sd-action-bar__item)) {
+    display: none;
+  }
+
   // Today / Now and Apply in one row: Today / Now as wide as its text, Apply takes the rest
   .sv-popup__body-footer .sd-action-bar {
     flex-direction: row;
@@ -792,6 +797,11 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
   .sd-selectlist,
   .sv-time-sections {
     max-height: none;
+  }
+
+  // The selected slot is not flush with the edge of the screen when the list scrolls to it
+  .sd-selectlist__item {
+    scroll-margin-block: var(--sjs2-spacing-x600);
   }
 }
 

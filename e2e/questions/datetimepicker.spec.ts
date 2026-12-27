@@ -690,6 +690,18 @@ frameworks.forEach((framework) => {
       await expect(dateInput(page)).toHaveValue("10:00");
     });
 
+    test("selects a time from the list on a phone, without buttons", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion());
+      await resizeToMobile(page);
+      await timeButton(page).click();
+      await expect(page.locator(".sv-popup--sheet")).toBeVisible();
+      await expect(page.locator(".sv-popup--sheet .sv-popup__body-footer")).not.toBeVisible();
+      await timeOption(page, "10:00").click();
+      await expect(popupContainer(page)).not.toBeVisible();
+      expect(await getDateValue(page)).toBe("10:00");
+      await expect(dateInput(page)).toHaveValue("10:00");
+    });
+
     test("closes the time popup on an outside click without changing the value", async ({ page }) => {
       await initSurvey(page, framework, timeQuestion({ defaultValue: "10:00" }));
       await timeButton(page).click();

@@ -2417,16 +2417,14 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(drop.popupModel.isVisible).toBe(false);
   });
 
-  test("A mobile time list closes with Apply and a desktop list closes on the chosen slot", () => {
+  test("A time list closes on the chosen slot on a phone and on a desktop, the time columns close with Apply", () => {
     const list = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30 });
     const actions = mobileFooterActions(list);
     list.isMobile = true;
     list.popupModel.show();
-    expect(list.popupModel.showFooter).toBe(true);
-    expect(actions.map(action => action.id)).toEqual(["sv-datetimepicker-now", "sv-datetimepicker-apply"]);
+    expect(list.popupModel.showFooter).toBe(false);
+    expect(actions).toEqual([]);
     list.selectTime("09:30");
-    expect(list.value).toBeFalsy();
-    actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
     expect(list.value).toBe("09:30");
     expect(list.popupModel.isVisible).toBe(false);
 

@@ -266,6 +266,45 @@ describe("question ranking", () => {
     expect(q.isAnswerCorrect(), "Answer is correct").toBe(true);
   });
 
+  test("Quiz: the order of ranked choices affects the score", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"], correctAnswer: ["a", "b", "c"] }]
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q.value = ["b", "a", "c"];
+    expect(survey.getCorrectAnswerCount(), "wrong order").toBe(0);
+    expect(survey.getIncorrectAnswerCount(), "wrong order, incorrect").toBe(1);
+    expect(q.isAnswerCorrect(), "wrong order, isAnswerCorrect").toBe(false);
+    q.value = ["a", "b", "c"];
+    expect(survey.getCorrectAnswerCount(), "right order").toBe(1);
+    expect(survey.getIncorrectAnswerCount(), "right order, incorrect").toBe(0);
+    expect(q.isAnswerCorrect(), "right order, isAnswerCorrect").toBe(true);
+  });
+  test("Quiz: a hidden choice in correctAnswer of a ranking is ignored", () => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "ranking", name: "q1",
+        choices: ["a", "b", { value: "c", visibleIf: "false" }], correctAnswer: ["a", "c", "b"]
+      }]
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q.value = ["a", "b"];
+    expect(survey.getCorrectAnswerCount(), "right order").toBe(1);
+    expect(q.isAnswerCorrect(), "right order, isAnswerCorrect").toBe(true);
+    q.value = ["b", "a"];
+    expect(survey.getCorrectAnswerCount(), "wrong order").toBe(0);
+    expect(q.isAnswerCorrect(), "wrong order, isAnswerCorrect").toBe(false);
+  });
+  test("Quiz: correctAnswer of a ranking has a value in another case than the choice", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "ranking", name: "q1", choices: ["a", "B"], correctAnswer: ["a", "b"] }]
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q.value = ["a", "B"];
+    expect(survey.getCorrectAnswerCount()).toBe(0);
+    expect(q.isAnswerCorrect()).toBe(false);
+  });
+
   test("Ranking: ReadOnlyMode ", () => {
     var survey = new SurveyModel({
       elements: [

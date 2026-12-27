@@ -9,7 +9,6 @@ import { QuestionCheckboxModel } from "./question_checkbox";
 import { keyboardHint, advanceKeyboardHints, IKeyboardHintData } from "./keyboard-hints";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { IsMobile } from "./utils/devices";
-import { Helpers } from "./helpers";
 import { settings } from "../src/settings";
 import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
 import { DragOrClickHelper } from "./utils/dragOrClickHelper";
@@ -158,9 +157,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     this.setDragDropRankingChoices();
     this.updateRankingChoicesSync();
   }
-  public isAnswerCorrect(): boolean {
-    return Helpers.isArraysEqual(this.value, this.correctAnswer, false, undefined, undefined, this.getSurveyRuntimeSettings());
-  }
+  protected getAnswerCorrectIgnoreOrder(): boolean { return false; }
   get requireStrictCompare(): boolean { return true; }
   onSurveyValueChanged(newValue: any) {
     super.onSurveyValueChanged(newValue);

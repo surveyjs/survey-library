@@ -2859,8 +2859,7 @@ export class Question extends SurveyElement<Question>
     return this.correctAnswer;
   }
   protected checkIfAnswerCorrect(): boolean {
-    // caseSensitive is left to the settings: the survey's own value, else the global one
-    const isEqual = Helpers.checkIfValuesEqual(this.value, this.getCorrectAnswerValue(), { ignoreOrder: this.getAnswerCorrectIgnoreOrder(), trimStrings: true, settings: this.getSurveyRuntimeSettings() });
+    const isEqual = this.isValueEqualToCorrectAnswer();
     const correct = isEqual ? 1 : 0;
     const incorrect = this.quizQuestionCount - correct;
     const options = {
@@ -2876,6 +2875,24 @@ export class Question extends SurveyElement<Question>
     return options.result;
   }
   protected getAnswerCorrectIgnoreOrder(): boolean { return false; }
+  protected isValueEqualToCorrectAnswer(): boolean {
+    if (this.isEmpty() || !this.hasCorrectAnswerValue()) return false;
+    const value = this.value;
+    const correctAnswer = this.getCorrectAnswerValue();
+    const ignoreOrder = this.getAnswerCorrectIgnoreOrder();
+    // caseSensitive is left to the settings: the survey's own value, else the global one
+    const params = { ignoreOrder: ignoreOrder, trimStrings: true, settings: this.getSurveyRuntimeSettings() };
+    if (!ignoreOrder || !Array.isArray(value) || !Array.isArray(correctAnswer)) return Helpers.checkIfValuesEqual(value, correctAnswer, params);
+    if (value.length !== correctAnswer.length) return false;
+    // Helpers ignores the order by sorting, and objects can't be sorted. Every item takes its own pair instead.
+    const unmatched = [].concat(correctAnswer);
+    return value.every(item => {
+      const index = unmatched.findIndex(correctItem => Helpers.checkIfValuesEqual(item, correctItem, params));
+      if (index < 0) return false;
+      unmatched.splice(index, 1);
+      return true;
+    });
+  }
   /**
   * Returns `true` if a question answer matches the [`correctAnswer`](#correctAnswer) property value.
   *

@@ -120,6 +120,7 @@ export class QuestionImageMapModel extends Question {
   public getValueType(): QuestionValueType {
     return this.multiSelect ? "array" : "string";
   }
+  protected getAnswerCorrectIgnoreOrder(): boolean { return this.isMultiSelect; }
 
   protected getAllChildren(): Base[] {
     return [

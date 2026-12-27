@@ -192,6 +192,7 @@ frameworks.forEach(framework => {
       await openCalendar(page);
       const sheet = page.locator(".sv-popup--sheet");
       await calendarDay(page, "9").click();
+      await sheet.getByRole("tab").nth(1).click();
       await timeSectionOption(page, "hours", "10").click();
       await timeSectionOption(page, "minutes", "00").click();
       await expect(calendarDay(page, "9")).toHaveClass(/sv-calendar__day--selected/);

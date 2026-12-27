@@ -5697,6 +5697,7 @@ export class SurveyModel extends SurveyElementCore
         } else {
           this.visiblePages.forEach(page => page.updateRows());
         }
+        this.updateCalculatedWidthMode();
       };
 
       if (!options) {
@@ -9182,15 +9183,24 @@ export class SurveyModel extends SurveyElementCore
     this.calculatedWidthModeUpdater = new ComputedUpdater(() => this.calculateWidthMode());
     this.calculatedWidthMode = <any>this.calculatedWidthModeUpdater;
   }
+  private updateCalculatedWidthMode(): void {
+    if (this.isLoadingFromJson) return;
+    this.calculatedWidthMode = this.calculateWidthMode();
+  }
   @property() calculatedWidthMode: string;
   public calculateWidthMode(): string {
     if (this.widthMode == "auto") {
       let isResponsive = false;
       if (!this.isSingleVisibleInput) {
+        // Check all pages even if one element is on the screen: the dependencies are collected on the first call only.
         this.pages.forEach((page) => {
           if (page.needResponsiveWidth())
             isResponsive = true;
         });
+        const singleElement = this.isSingleQuestionLayout ? this.currentSingleElement : undefined;
+        if (!!singleElement) {
+          isResponsive = singleElement.needResponsiveWidth();
+        }
       }
       return isResponsive ? "responsive" : "static";
     }

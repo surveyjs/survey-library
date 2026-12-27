@@ -16870,6 +16870,97 @@ describe("Survey", () => {
     expect(model.calculatedWidthMode).toBe("responsive");
   });
 
+  describe("survey width follows the current question in questionPerPage mode, Issue#11894", () => {
+    const createSurvey = (json: any = {}) => new SurveyModel({
+      questionsOnPageMode: "questionPerPage",
+      elements: [
+        { type: "text", name: "q1" },
+        { type: "radiogroup", name: "q2", choices: ["A", "B", "C"] },
+        { type: "matrix", name: "q3", columns: ["Col 1", "Col 2"], rows: ["Row 1", "Row 2"] },
+        { type: "text", name: "q4" }
+      ],
+      ...json
+    });
+    const checkWidth = (survey: SurveyModel, name: string, width: string) => {
+      expect(survey.currentSingleQuestion.name).toBe(name);
+      expect(survey.calculatedWidthMode, name).toBe(width);
+      expect(survey.bodyCss, name + ", body css").toContain("sd-body--" + width);
+    };
+
+    test("only the matrix is responsive", () => {
+      const survey = createSurvey();
+      checkWidth(survey, "q1", "static");
+      survey.performNext();
+      checkWidth(survey, "q2", "static");
+      survey.performNext();
+      checkWidth(survey, "q3", "responsive");
+      survey.performNext();
+      checkWidth(survey, "q4", "static");
+      survey.performPrevious();
+      checkWidth(survey, "q3", "responsive");
+      survey.performPrevious();
+      checkWidth(survey, "q2", "static");
+    });
+
+    test("widthMode set explicitly wins", () => {
+      const survey = createSurvey({ widthMode: "responsive" });
+      checkWidth(survey, "q1", "responsive");
+      survey.widthMode = "auto";
+      checkWidth(survey, "q1", "static");
+    });
+
+    test("the start page and the preview use the width of all their questions", () => {
+      const matrix = (name: string) => ({ type: "matrix", name, columns: ["Col 1"], rows: ["Row 1"] });
+      const survey = createSurvey({
+        firstPageIsStartPage: true,
+        elements: undefined,
+        pages: [
+          { elements: [matrix("start")] },
+          { elements: [{ type: "text", name: "q1" }, matrix("q2")] },
+          { elements: [{ type: "text", name: "q3" }] }
+        ]
+      });
+      expect(survey.state).toBe("starting");
+      expect(survey.calculatedWidthMode, "start page").toBe("responsive");
+      survey.start();
+      checkWidth(survey, "q1", "static");
+      survey.performNext();
+      checkWidth(survey, "q2", "responsive");
+      survey.performNext();
+      checkWidth(survey, "q3", "static");
+      survey.showPreview();
+      expect(survey.calculatedWidthMode, "preview").toBe("responsive");
+      survey.cancelPreview();
+      checkWidth(survey, "q3", "static");
+    });
+
+    test("changes of the current question and of the mode are applied", () => {
+      const survey = createSurvey({ elements: [{ type: "text", name: "q1" }, { type: "rating", name: "q2" }, { type: "matrix", name: "q3" }] });
+      survey.performNext();
+      checkWidth(survey, "q2", "static");
+      (<any>survey.getQuestionByName("q2")).rateMax = 15;
+      checkWidth(survey, "q2", "responsive");
+      survey.performPrevious();
+      checkWidth(survey, "q1", "static");
+      survey.questionsOnPageMode = "standard";
+      expect(survey.calculatedWidthMode, "standard").toBe("responsive");
+      survey.questionsOnPageMode = "questionPerPage";
+      checkWidth(survey, "q1", "static");
+    });
+
+    test("the header follows the survey", () => {
+      const survey = createSurvey({ title: "Survey", headerView: "advanced" });
+      const header = <any>survey.findLayoutElement("advanced-header").data;
+      const isStatic = () => header.contentClasses.indexOf("sv-header__content--static") > -1;
+      expect(isStatic(), "q1").toBe(true);
+      survey.performNext();
+      survey.performNext();
+      expect(isStatic(), "q3").toBe(false);
+      survey.performNext();
+      expect(isStatic(), "q4").toBe(true);
+    });
+  });
+
   test("Check survey width for different width modes", () => {
     const json = {
       "pages": [

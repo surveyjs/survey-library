@@ -228,7 +228,7 @@ export class Cover extends Base implements ILayoutElementModel {
     if (!!newValue) {
       this.updateContentClasses();
       this._survey.onPropertyChanged.add((sender: any, options: any) => {
-        if (options.name == "widthMode" || options.name == "width") {
+        if (options.name == "widthMode" || options.name == "width" || options.name == "calculatedWidthMode") {
           this.updateContentClasses();
         }
       });

@@ -119,8 +119,7 @@ can nest panels and containers that a matrix cannot hold, and the definition doe
 whether a grid is tabular, so each one is reported `assumed-datagrid-model`.
 
 The template is a name pool of its own, as survey-core scopes template names, so a field in
-the grid keeps a key that a field outside it also has. survey-core's linter still reports such
-a pair as `name/duplicate`.
+the grid keeps a key that a field outside it also has.
 
 | Form.io | `paneldynamic` | Notes |
 | --- | --- | --- |

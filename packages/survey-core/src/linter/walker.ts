@@ -369,6 +369,9 @@ function walkQuestion(state: WalkState, json: any, path: string, parent: Element
       kind: "panelDynamic", owner: record, templateNames: new CIMultiMap<ElementRecord>(),
     };
     record.templateNames = frame.templateNames;
+    state.index.namespaces.push({
+      label: "dynamic panel \"" + (record.name || record.path) + "\"", map: frame.templateNames,
+    });
     templateScope = scope.concat([frame]);
   }
 
@@ -626,9 +629,8 @@ export function buildIndex(json: any, options: ISurveyLintOptions, metadata: Lin
   if (!!variablePresets) {
     variablePresets.getVariableNames().forEach(name => index.definitionVariables.set(name, name));
   }
-  // one namespace for every page, panel and question - a dynamic-panel template shares it, the
-  // way the Creator's designer keeps element names unique across the whole survey
-  index.namespaces.push({ label: "", map: index.elementNames });
+  // the pages, panels and questions outside records; a template and a matrix row have a namespace of their own
+  index.namespaces.push({ label: "", map: index.byName });
   const state: WalkState = {
     index: index, options: options, metadata: metadata, visited: new WeakSet(), depth: 0,
     componentFields: new Map<IComponentDef, CIMap<boolean>>(),

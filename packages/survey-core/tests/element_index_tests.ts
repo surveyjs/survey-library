@@ -261,22 +261,27 @@ describe("Elements by name: pages and records", () => {
       Serializer.removeClass("custompage");
     }
   });
-  test("the designer: an element added to a template or renamed there is found until it is deleted", () => {
+  test("the designer: an element added to a template or renamed there is not found", () => {
     const survey = new SurveyModel();
     survey.setDesignMode(true);
-    survey.fromJSON({ elements: [{ type: "paneldynamic", name: "dp", templateElements: [{ type: "text", name: "q1" }, { type: "text", name: "q2" }] }] });
+    survey.fromJSON({ elements: [{ type: "paneldynamic", name: "dp", templateElements: [
+      { type: "text", name: "q1" }, { type: "text", name: "q2" }, { type: "radiogroup", name: "q3", choices: [{ value: "a", elements: [{ type: "text", name: "choiceQ" }] }] }
+    ] }] });
     const template = (<any>survey.getQuestionByName("dp")).template;
-    expect(survey.getQuestionByName("q1"), "loaded: as before").toBeNull();
-    const added = template.addNewQuestion("text", "added");
-    expect(survey.getQuestionByName("added") === added, "added").toBe(true);
+    expect(survey.getQuestionByName("q1"), "loaded").toBeNull();
+    template.addNewQuestion("text", "added");
+    expect(survey.getQuestionByName("added"), "added").toBeNull();
     template.addNewPanel("panel").addNewQuestion("text", "inner");
-    expect(survey.getQuestionByName("inner")?.name, "added in a panel").toBe("inner");
+    expect(survey.getPanelByName("panel"), "added panel").toBeNull();
+    expect(survey.getQuestionByName("inner"), "added in a panel").toBeNull();
+    const choicePanel = template.elements[2].choices[0].panel;
+    choicePanel.addNewQuestion("text", "choiceAdded");
+    choicePanel.elements[0].name = "choiceRenamed";
+    ["choiceAdded", "choiceRenamed"].forEach(name => expect(survey.getQuestionByName(name), "in a choice: " + name).toBeNull());
     template.elements[0].name = "renamed";
-    expect(survey.getQuestionByName("renamed") === template.elements[0], "renamed").toBe(true);
+    expect(survey.getQuestionByName("renamed"), "renamed").toBeNull();
     template.elements[1].valueName = "v";
-    expect(survey.getQuestionByValueName("v") === template.elements[1], "valueName").toBe(true);
-    added.delete();
-    expect(survey.getQuestionByName("added"), "deleted").toBeNull();
+    expect(survey.getQuestionByValueName("v"), "valueName").toBeNull();
   });
   test("the elements of a dynamic panel, its template and a detail panel are not found, also after an edit", () => {
     const elements = [{ type: "panel", name: "rp", elements: [{ type: "text", name: "rq" }] }, choiceQuestion];
@@ -334,85 +339,81 @@ describe("Elements by name: a dynamic panel template in Survey Creator", () => {
     expect(getTemplate(survey).elements).toHaveLength(1);
     copyElement(getTemplate(survey).elements[0], "question3");
     expect(survey.pages[0].questions).toHaveLength(1);
-    expect(survey.getQuestionByName("question3")).toBeTruthy();
+    expect(survey.getQuestionByName("question3")).toBeNull();
     expect(getTemplate(survey).elements).toHaveLength(2);
     expect(getTemplate(survey).elements[1].name).toEqual("question3");
-    expect(survey.getQuestionByName("question3") === getTemplate(survey).elements[1]).toBe(true);
+    expect(getTemplate(survey).getQuestionByName("question3") === getTemplate(survey).elements[1]).toBe(true);
   });
   test("a question added from the toolbox and then renamed, and a deleted one", () => {
     const survey = createDesigner(json);
     const question = createElement({ type: "text" }, "question3");
-    getTemplate(survey).addElement(question, -1);
-    expect(survey.getQuestionByName("question3") === question, "added").toBe(true);
+    const template = getTemplate(survey);
+    template.addElement(question, -1);
+    expect(survey.getQuestionByName("question3"), "added").toBeNull();
+    expect(template.getQuestionByName("question3") === question, "added: the template").toBe(true);
     question.name = "question4";
-    expect(survey.getQuestionByName("question3"), "the old name").toBeNull();
-    expect(survey.getQuestionByName("question4") === question, "the new name").toBe(true);
+    expect(survey.getQuestionByName("question4"), "the new name").toBeNull();
+    expect(template.getQuestionByName("question3"), "the old name: the template").toBeNull();
+    expect(template.getQuestionByName("question4") === question, "the new name: the template").toBe(true);
     question.delete();
-    expect(survey.getQuestionByName("question4"), "deleted").toBeNull();
+    expect(template.getQuestionByName("question4"), "deleted: the template").toBeNull();
   });
-  const templateOwners = [
-    { type: "paneldynamic", name: "owner", templateElements: [{ type: "text", name: "loaded" }, { type: "panel", name: "loadedPanel", elements: [{ type: "text", name: "q" }] }] },
-    { type: "matrixdynamic", name: "owner", columns: [{ name: "c" }], detailPanelMode: "underRow",
-      detailElements: [{ type: "text", name: "loaded" }, { type: "panel", name: "loadedPanel", elements: [{ type: "text", name: "q" }] }] }
+  const templateElements = [
+    { type: "text", name: "city" },
+    { type: "panel", name: "loadedPanel", elements: [{ type: "text", name: "loaded" }] },
+    { type: "paneldynamic", name: "nested", templateElements: [{ type: "text", name: "nestedLoaded" }] }
   ];
-  // A question and a panel are added to the template, and a question inside its loaded panel is renamed
-  const editTemplate = (survey: SurveyModel): any => {
-    const owner = <any>survey.getQuestionByName("owner");
-    // The designer renders the row, and the row links the detail panel to the survey
-    if (owner.getType() === "matrixdynamic") owner.visibleRows[0].showDetailPanel();
-    const template = owner.getPanelInDesignMode();
-    template.elements[1].elements[0].name = "renamed";
-    template.addNewQuestion("text", "added");
-    template.addNewPanel("addedPanel").addNewQuestion("text", "inner");
-    return owner;
-  };
-  const getFoundInTemplate = (survey: SurveyModel): Array<string> => {
-    const res = ["loaded", "renamed", "added", "inner"].filter(name => !!survey.getQuestionByName(name));
-    return res.concat(["loadedPanel", "addedPanel"].filter(name => !!survey.getPanelByName(name)));
-  };
-  const edited = ["renamed", "added", "inner", "addedPanel"];
-  templateOwners.forEach(ownerJson => {
-    test("the template elements are not found after their owner is deleted: " + ownerJson.type, () => {
-      let survey = createDesigner({ elements: [ownerJson] });
-      let owner = editTemplate(survey);
-      expect(getFoundInTemplate(survey), "edited").toEqual(edited);
-      owner.delete();
-      expect(getFoundInTemplate(survey), "the owner is deleted").toEqual([]);
-      survey = createDesigner({ elements: [{ type: "panel", name: "p", elements: [ownerJson] }] });
-      editTemplate(survey);
-      survey.getPanelByName("p").delete();
-      expect(getFoundInTemplate(survey), "the panel is deleted").toEqual([]);
-      survey = createDesigner({ pages: [{ name: "page1", elements: [ownerJson] }, { name: "page2" }] });
-      editTemplate(survey);
-      survey.pages[0].delete();
-      expect(getFoundInTemplate(survey), "the page is deleted").toEqual([]);
-      survey = createDesigner({ elements: [{ type: "paneldynamic", name: "root", templateElements: [ownerJson] }] });
-      const root = <any>survey.getQuestionByName("root");
-      root.template.elements[0].name = "owner2";
-      root.template.elements[0].name = "owner";
-      editTemplate(survey);
-      expect(getFoundInTemplate(survey), "edited in a nested template").toEqual(edited);
-      root.delete();
-      expect(getFoundInTemplate(survey), "the root owner is deleted").toEqual([]);
-    });
-    test("the template elements are found again after their owner is moved or its deletion is undone: " + ownerJson.type, () => {
-      const survey = createDesigner({ pages: [{ name: "page1", elements: [ownerJson] }, { name: "page2" }] });
-      const owner = editTemplate(survey);
-      const added = survey.getQuestionByName("added");
+  [
+    { type: "paneldynamic", name: "owner", templateElements: templateElements },
+    { type: "matrixdynamic", name: "owner", columns: [{ name: "c" }], detailPanelMode: "underRow", detailElements: templateElements }
+  ].forEach(ownerJson => {
+    test("a template element is found by name in its template and not in the survey: " + ownerJson.type, () => {
+      const survey = createDesigner({ pages: [{ name: "page1", elements: [ownerJson, { type: "text", name: "city" }] }, { name: "page2" }] });
+      const [owner, city] = <Array<any>>survey.pages[0].elements;
+      // The designer renders the row, and the row links the detail panel to the survey
+      if (owner.getType() === "matrixdynamic") owner.visibleRows[0].showDetailPanel();
+      const template = owner.getPanelInDesignMode();
+      const nestedTemplate = template.elements[2].template;
+      const check = (label: string, questions: Array<string>, nestedQuestions: Array<string>, panels: Array<string>): void => {
+        expect(survey.getQuestionByName("city") === city, label + ": the survey's city").toBe(true);
+        expect(survey.getQuestionsByValueName("city"), label + ": the survey's city by value name").toHaveLength(1);
+        questions.concat(nestedQuestions).forEach(name => expect(survey.getQuestionByName(name), label + ": " + name).toBeNull());
+        panels.forEach(name => expect(survey.getPanelByName(name), label + ": " + name).toBeNull());
+        ["city"].concat(questions).forEach(name => expect(template.getQuestionByName(name)?.name, label + ": the template, " + name).toBe(name));
+        nestedQuestions.forEach(name => expect(nestedTemplate.getQuestionByName(name)?.name, label + ": the nested template, " + name).toBe(name));
+        panels.forEach(name => expect(template.getElementByName(name)?.name, label + ": the template, " + name).toBe(name));
+        expect(template.getQuestionByName("city") === template.elements[0], label + ": the template's city").toBe(true);
+      };
+      check("loaded", ["loaded", "nested"], ["nestedLoaded"], ["loadedPanel"]);
+      template.addNewQuestion("text", "added");
+      template.addNewPanel("addedPanel").addNewQuestion("text", "inner");
+      nestedTemplate.addNewQuestion("text", "nestedAdded");
+      check("added", ["loaded", "nested", "added", "inner"], ["nestedLoaded", "nestedAdded"], ["loadedPanel", "addedPanel"]);
+      template.elements[0].name = "town";
+      template.elements[0].name = "city";
+      template.elements[1].elements[0].name = "renamed";
+      template.elements[1].name = "renamedPanel";
+      template.elements[2].name = "nested2";
+      nestedTemplate.elements[0].name = "nestedRenamed";
+      const names: [Array<string>, Array<string>, Array<string>] =
+        [["renamed", "nested2", "added", "inner"], ["nestedRenamed", "nestedAdded"], ["renamedPanel", "addedPanel"]];
+      check("renamed", ...names);
       // The calls of Creator on a drop
       survey.startMovingQuestion();
       survey.pages[0].removeElement(owner);
       survey.pages[1].insertElement(owner);
       survey.stopMovingQuestion();
-      expect(getFoundInTemplate(survey), "moved: the same elements, not the loaded ones").toEqual(edited);
+      check("moved", ...names);
       survey.pages[1].removeElement(owner);
-      expect(getFoundInTemplate(survey), "removed").toEqual([]);
+      check("deleted", ...names);
+      template.elements[1].elements[0].name = "renamed2";
+      names[0][0] = "renamed2";
+      check("renamed after it is deleted", ...names);
       survey.pages[1].addElement(owner);
-      expect(getFoundInTemplate(survey), "added back").toEqual(edited);
-      added.delete();
-      survey.pages[1].removeElement(owner);
-      survey.pages[1].addElement(owner);
-      expect(getFoundInTemplate(survey), "a deleted template question does not come back").toEqual(["renamed", "inner", "addedPanel"]);
+      expect(survey.getQuestionByName("owner") === owner, "the owner is restored").toBe(true);
+      check("restored", ...names);
+      city.delete();
+      expect(survey.getQuestionByName("city"), "only the template has a city").toBeNull();
     });
   });
   test("a removed page, panel or question is not found after it is renamed", () => {
@@ -443,7 +444,8 @@ describe("Elements by name: a dynamic panel template in Survey Creator", () => {
     const template = getTemplate(survey);
     const panelJson = { type: "panel", elements: [{ type: "text", name: "question3" }] };
     template.addElement(createElement(panelJson, "panel2"), 1);
-    expect(survey.getQuestionByName("question3") === template.elements[1].elements[0]).toBe(true);
+    expect(survey.getQuestionByName("question3")).toBeNull();
+    expect(template.getQuestionByName("question3") === template.elements[1].elements[0]).toBe(true);
   });
 });
 
@@ -551,30 +553,6 @@ describe("Elements by name: only while the element is in the survey", () => {
       } finally {
         ComponentCollection.Instance.clear();
       }
-    });
-  });
-  templateOwners.forEach(ownerJson => {
-    test("a template element of a removed owner is not found after an edit: " + ownerJson.type, () => {
-      const names = ["q1", "q3", "p1", "p3", "q2", "q4", "added"];
-      [{ elements: [ownerJson] }, { elements: [{ type: "paneldynamic", name: "root", templateElements: [ownerJson] }] }].forEach((json, index) => {
-        const survey = createSurvey(true, json);
-        const root = <any>survey.pages[0].elements[0];
-        const template = getTemplate(index === 0 ? root : root.template.elements[0]);
-        const [question, panel] = template.elements;
-        question.name = "q3";
-        expect(getNames(survey, names), "edited in the survey").toEqual(["q3"]);
-        survey.pages[0].removeElement(root);
-        question.name = "q1";
-        panel.elements[0].name = "q4";
-        panel.name = "p3";
-        template.addNewQuestion("text", "added");
-        expect(getNames(survey, names), "removed").toEqual([]);
-        survey.pages[0].addElement(root);
-        expect(getNames(survey, names), "added back: what was found before, by its current name").toEqual(["q1"]);
-        question.name = "q3";
-        template.elements[2].name = "added2";
-        expect(getNames(survey, ["q1", "q3", "added2"]), "edited after it is added back").toEqual(["q3", "added2"]);
-      });
     });
   });
 });

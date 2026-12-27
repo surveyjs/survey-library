@@ -42,13 +42,10 @@
     }
   },
   "lint": {
-    "errors": 18,
+    "errors": 2,
     "warnings": 75,
     "perSource": {
       "formio": {
-        "name/duplicate": {
-          "error": 16
-        },
         "page/empty": {
           "warning": 66
         },

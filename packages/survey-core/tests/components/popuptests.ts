@@ -858,6 +858,10 @@ describe("Popup", () => {
       .toBe("bottom");
     expect(PopupUtils.calculatePlacementPosition(new Rect(600, 260, 40, 40), 300, 400, 1000, 700, order, "end", false, 12).placement, "below would touch the edge: on the right")
       .toBe("right");
+    expect(PopupUtils.calculatePlacementPosition(new Rect(600, 100, 40, 40), 300, 400, 1000, 700, order, "end", false, 12, 8), "8px kept from the target")
+      .toEqual({ placement: "bottom", top: 148, left: 340 });
+    expect(PopupUtils.calculatePlacementPosition(new Rect(600, 245, 40, 40), 300, 400, 1000, 700, order, "end", false, 12, 8).placement, "the gap leaves less than 12px below")
+      .toBe("right");
     expect(PopupUtils.calculatePlacementPosition(button, 300, 400, 1000, 700, order, "end", true), "right-to-left: end is the left edge")
       .toEqual({ placement: "bottom", top: 140, left: 600 });
     expect(PopupUtils.calculatePlacementPosition(lowButton, 300, 400, 1000, 700, order, "end", true), "right-to-left: the sides are mirrored")

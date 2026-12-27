@@ -934,27 +934,18 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
   initial-value: 0px;
 }
 
-// The calendar opens from its button (PopupModel.placements): a gap between the button and the calendar,
-// on the side it opened on
+@property --sv-popup-target-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+// The calendar opens from its button (PopupModel.placements)
 .sv-datetimepicker-popup--from-button.sv-popup--menu-popup {
   // Room kept from the window edges when the popup moves inside the window (read by the popup position)
   --sv-popup-window-margin: var(--sjs2-spacing-x150);
-
-  &.sv-popup--bottom > .sv-popup__container {
-    translate: 0 var(--sjs2-spacing-x100);
-  }
-
-  &.sv-popup--top > .sv-popup__container {
-    translate: 0 var(--sjs2-spacing-negative-x100);
-  }
-
-  &.sv-popup--right > .sv-popup__container {
-    translate: var(--sjs2-spacing-x100) 0;
-  }
-
-  &.sv-popup--left > .sv-popup__container {
-    translate: var(--sjs2-spacing-negative-x100) 0;
-  }
+  // A gap between the button and the popup, on the side it opened on
+  --sv-popup-target-gap: var(--sjs2-spacing-x100);
 }
 
 // A desktop calendar takes the width of its content, so it is measured in full and moved inside the window

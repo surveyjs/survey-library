@@ -187,7 +187,7 @@ export class PopupUtils {
   // Tries the placements in the given order and returns the first one where the popup fits the area in full.
   // When none fits, the popup keeps its size and moves inside the area as close below the target as it can,
   // covering the target ("over"). Only a popup taller than the area is shrunk to it, by the caller.
-  // `edge` is the room kept between the popup and the area edges.
+  // `edge` is the room kept between the popup and the area edges, `gap` is the room between the popup and the target.
   // Below or above the target, the popup lines up with it by `align` and stays inside the area horizontally.
   // On a side of the target, its top edge lines up with the target's top edge and moves up when there is no room below.
   public static calculatePlacementPosition(
@@ -199,7 +199,8 @@ export class PopupUtils {
     placements: Array<PopupPlacement>,
     align: PopupPlacementAlign = "start",
     isRtl: boolean = false,
-    edge: number = 0
+    edge: number = 0,
+    gap: number = 0
   ): { placement: PopupPlacement | "over", top: number, left: number } {
     const minLeft = edge, maxLeft = areaWidth - edge - width;
     const minTop = edge, maxTop = areaHeight - edge - height;
@@ -214,22 +215,22 @@ export class PopupUtils {
     const fitsWidth = minLeft <= maxLeft, fitsHeight = minTop <= maxTop;
     const calculate = (placement: PopupPlacement): { placement: PopupPlacement, top: number, left: number, fits: boolean } => {
       if (placement === "bottom") {
-        return { placement, top: targetRect.bottom, left: getLeft(), fits: targetRect.bottom <= maxTop && fitsWidth };
+        return { placement, top: targetRect.bottom + gap, left: getLeft(), fits: targetRect.bottom + gap <= maxTop && fitsWidth };
       }
       if (placement === "top") {
-        return { placement, top: targetRect.top - height, left: getLeft(), fits: targetRect.top - height >= minTop && fitsWidth };
+        return { placement, top: targetRect.top - gap - height, left: getLeft(), fits: targetRect.top - gap - height >= minTop && fitsWidth };
       }
       if (placement === "right") {
-        return { placement, top: getSideTop(), left: targetRect.right, fits: targetRect.right <= maxLeft && fitsHeight };
+        return { placement, top: getSideTop(), left: targetRect.right + gap, fits: targetRect.right + gap <= maxLeft && fitsHeight };
       }
-      return { placement, top: getSideTop(), left: targetRect.left - width, fits: targetRect.left - width >= minLeft && fitsHeight };
+      return { placement, top: getSideTop(), left: targetRect.left - gap - width, fits: targetRect.left - gap - width >= minLeft && fitsHeight };
     };
     // In a right-to-left layout the sides are mirrored, as horizontalPosition is
     const physical = placements.map(p => isRtl && (p === "left" || p === "right") ? (p === "left" ? "right" : "left") : p);
     const results = physical.map(p => calculate(p));
     const result = results.filter(r => r.fits)[0];
     if (!result) {
-      return { placement: "over", top: Math.round(Math.max(minTop, Math.min(targetRect.bottom, maxTop))), left: Math.round(getLeft()) };
+      return { placement: "over", top: Math.round(Math.max(minTop, Math.min(targetRect.bottom + gap, maxTop))), left: Math.round(getLeft()) };
     }
     return { placement: result.placement, top: Math.round(result.top), left: Math.round(result.left) };
   }

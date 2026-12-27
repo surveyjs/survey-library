@@ -344,6 +344,12 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
   // shorter or taller (another calendar level) and the page can scroll. Set anew for another target and a window resize.
   private placed: { target: HTMLElement, side: PopupPlacement | "over", top: number, shift: number } = undefined;
 
+  // A length in pixels from a custom property of the popup, registered with @property
+  private getPopupStyleLength(name: string): number {
+    const container = <HTMLElement>this.container?.querySelector(this.containerSelector);
+    return parseFloat(DomDocumentHelper.getComputedStyle(container)?.getPropertyValue(name)) || 0;
+  }
+
   // A popup with placements opens on the first side of the target where it fits (PopupModel.placements)
   private updatePositionByPlacements(area: Rect, targetRect: Rect, fixedPopupContainer: HTMLElement, width: number, height: number,
     margins: { top: number, bottom: number }, closeIfTopOutOfView: boolean): void {
@@ -352,15 +358,16 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       return;
     }
     const fullHeight = height;
-    // The room kept from the window edges, from the popup's --sv-popup-window-margin
-    const edge = parseFloat(DomDocumentHelper.getComputedStyle(this.container?.querySelector(this.containerSelector) as HTMLElement)?.getPropertyValue("--sv-popup-window-margin")) || 0;
+    // The room kept from the window edges and from the target
+    const edge = this.getPopupStyleLength("--sv-popup-window-margin");
+    const gap = this.getPopupStyleLength("--sv-popup-target-gap");
     if (DomWindowHelper.isAvailable()) {
       const heightValues = [height, DomWindowHelper.getInnerHeight() * 0.9, DomWindowHelper.getVisualViewport()?.height, area.height - 2 * edge];
       height = Math.floor(Math.min(...heightValues.filter((each) => typeof each === "number")));
     }
     const isRtl = DomDocumentHelper.isAvailable() && DomDocumentHelper.isRtlDirection();
     const calculate = (placements: Array<PopupPlacement>) => PopupUtils.calculatePlacementPosition(targetRect, width, height,
-      area.width, area.height, placements, this.model.placementAlign, isRtl, edge);
+      area.width, area.height, placements, this.model.placementAlign, isRtl, edge, gap);
     const target = this.getTargetElement();
     const placed = !!this.placed && this.placed.target === target ? this.placed : undefined;
     let result = calculate(!placed ? this.model.placements : this.getKeptPlacements(placed.side, isRtl));

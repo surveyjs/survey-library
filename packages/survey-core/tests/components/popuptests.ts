@@ -1340,6 +1340,54 @@ describe("Popup", () => {
     }
   });
 
+  test("PopupDropdownViewModel with placements keeps its side and top edge when its content changes", () => {
+    const model: PopupModel = new PopupModel("sv-list", {});
+    model.placements = ["bottom", "right", "left", "top"];
+    model.placementAlign = "end";
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.top = "350px";
+    targetElement.style.left = "500px";
+    targetElement.style.width = "40px";
+    targetElement.style.height = "40px";
+    addElementIntoBody(targetElement);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      const setHeight = (height: number) => {
+        stubElementLayout(popupContainer, { width: 300, height: height });
+        stubElementLayout(scrollContent, { width: 300, height: height });
+      };
+      (<any>window).innerHeight = 700;
+      (<any>window).innerWidth = 1000;
+      setHeight(400);
+      model.isVisible = true;
+      const position = () => {
+        viewModel.updatePosition(false, false);
+        return [viewModel.popupDirection, viewModel.top, viewModel.left];
+      };
+      expect(position(), "no room below: on the right, moved up to fit").toEqual(["right", "300px", "540px"]);
+      setHeight(300);
+      expect(position(), "shorter content fits below, the popup stays").toEqual(["right", "300px", "540px"]);
+      setHeight(400);
+      expect(position(), "the first content again").toEqual(["right", "300px", "540px"]);
+
+      model.isVisible = false;
+      setHeight(300);
+      model.isVisible = true;
+      expect(position(), "a popup opened again chooses its side anew").toEqual(["bottom", "390px", "240px"]);
+      setHeight(400);
+      expect(position(), "taller content does not fit below: another side").toEqual(["right", "300px", "540px"]);
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
   test("PopupDropdownViewModel closes when a scroll puts its top edge out of view", () => {
     const model: PopupModel = new PopupModel("sv-list", {});
     model.shouldUpdatePositionOnScroll = () => true;

@@ -926,3 +926,8 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
     color: var(--sjs2-color-component-buttongroup-item-true-default-value);
   }
 }
+
+// The desktop time columns on their own are a little wider than the columns next to a calendar
+.sv-datetimepicker-popup:not(.sv-popup--sheet):not(:has(.sv-datetime)) .sv-time-sections__column {
+  min-width: calc(var(--sjs2-base-unit-size) * 10);
+}

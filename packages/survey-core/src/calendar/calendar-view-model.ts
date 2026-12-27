@@ -36,6 +36,8 @@ interface IMonthListBinding {
   root: HTMLElement;
   scroller: HTMLElement;
   align(): void;
+  isTodayVisible(): boolean;
+  showToday(): void;
   dispose(): void;
 }
 
@@ -190,6 +192,20 @@ export class CalendarViewModel extends Base {
     this.model.resetView();
     this.updateView();
     if (!!this.monthListBinding)this.monthListBinding.align();
+  }
+  // Brings today into view in the range mode: the two months on a desktop, the month list on a phone.
+  // Returns false when today is already in view.
+  public showToday(): boolean {
+    const today = toMonthStart(getToday());
+    if (this.isMonthList) {
+      if (!!this.monthListBinding && this.monthListBinding.isTodayVisible()) return false;
+      this.model.viewDate = today;
+      if (!!this.monthListBinding)this.monthListBinding.showToday();
+      return true;
+    }
+    if (this.months.some(month => getMonthKey(month.date) === getMonthKey(today))) return false;
+    this.model.viewDate = today;
+    return true;
   }
   public getMonthKey(month: CalendarMonth): string {
     return getMonthKey(month.date);
@@ -515,7 +531,16 @@ function bindMonthList(viewModel: CalendarViewModel, root: HTMLElement): IMonthL
   let restoreFrame: number;
   // The list can be in the DOM before the popup has a height, so one frame is not enough.
   const alignAttemptLimit = 30;
-  const align = (): void => {
+  const getTodayElement = (): HTMLElement =>
+    root.querySelector("." + calendarCssClasses.dayToday + ":not(." + calendarCssClasses.dayOutside + ")") as HTMLElement;
+  const isTodayVisible = (): boolean => {
+    const today = getTodayElement();
+    if (!scroller || !today) return false;
+    const day = today.getBoundingClientRect(), area = scroller.getBoundingClientRect();
+    return day.top >= area.top && day.bottom <= area.bottom;
+  };
+  // Scrolls the anchor month to the top. With isToday, a low list scrolls further, down to today.
+  const align = (isToday: boolean = false): void => {
     if (!scroller) return;
     cancelAnimationFrame(alignFrame);
     const step = (framesLeft: number): void => {
@@ -526,7 +551,10 @@ function bindMonthList(viewModel: CalendarViewModel, root: HTMLElement): IMonthL
           if (framesLeft > 0) step(framesLeft - 1);
           return;
         }
-        const delta = anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        const area = scroller.getBoundingClientRect();
+        let delta = anchor.getBoundingClientRect().top - area.top;
+        const today = isToday ? getTodayElement() : undefined;
+        if (!!today) delta = Math.max(delta, today.getBoundingClientRect().bottom - area.bottom);
         if (Math.abs(delta) <= 1) return;
         scroller.scrollTop += delta;
         if (framesLeft > 0) step(framesLeft - 1);
@@ -570,7 +598,9 @@ function bindMonthList(viewModel: CalendarViewModel, root: HTMLElement): IMonthL
   return {
     root: root,
     scroller: scroller,
-    align: align,
+    align: () => align(),
+    isTodayVisible: isTodayVisible,
+    showToday: () => align(true),
     dispose: () => {
       cancelAnimationFrame(alignFrame);
       cancelAnimationFrame(restoreFrame);

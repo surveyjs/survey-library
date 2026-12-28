@@ -307,6 +307,49 @@ registerMarkupTests(
       isCorrectEvent: (options) => {
         return options.question.name == "m";
       }
+    },
+    {
+      name: "Test matrixdynamic markup in view mode",
+      json: {
+        readOnly: true,
+        readOnlyMode: "view",
+        elements: [{
+          type: "matrixdynamic", name: "m", titleLocation: "hidden", rowCount: 0,
+          columns: [
+            { name: "col1", cellType: "text", minWidth: "100px" },
+            { name: "col2", cellType: "dropdown", isRequired: true, choices: [{ value: 1, text: "Item 1" }] }
+          ]
+        }]
+      },
+      initSurvey: survey => {
+        survey.data = { m: [{ col1: "a", col2: 1 }, { col1: "b" }] };
+      },
+      snapshot: "matrixdynamic-view-mode",
+      isCorrectEvent: (options) => {
+        return options.question.name == "m";
+      }
+    },
+    {
+      name: "Test matrixdynamic markup in view mode on a mobile",
+      json: {
+        readOnly: true,
+        readOnlyMode: "view",
+        elements: [{
+          type: "matrixdynamic", name: "m", titleLocation: "hidden", rowCount: 0,
+          columns: [
+            { name: "col1", cellType: "text", minWidth: "100px" },
+            { name: "col2", cellType: "dropdown", isRequired: true, choices: [{ value: 1, text: "Item 1" }] }
+          ]
+        }]
+      },
+      initSurvey: survey => {
+        survey.data = { m: [{ col1: "a", col2: 1 }, { col1: "b" }] };
+        survey.setIsMobile(true);
+      },
+      snapshot: "matrixdynamic-view-mode-mobile",
+      isCorrectEvent: (options) => {
+        return options.question.name == "m";
+      }
     }
   ]
 );

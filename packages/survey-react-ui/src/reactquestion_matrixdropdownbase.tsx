@@ -114,6 +114,9 @@ class SurveyQuestionMatrixTable extends SurveyElementBase<{ question: QuestionMa
 
   renderCell(cell: QuestionMatrixDropdownRenderedCell, cssClasses: any, reason?: string): React.JSX.Element {
     const key = "cell" + cell.id;
+    if (cell.isTextCell) {
+      return <SurveyQuestionMatrixTextCell key={key} cssClasses={cssClasses} cell={cell} creator={this.creator} reason={reason} />;
+    }
     if (cell.hasQuestion) {
       return (
         <SurveyQuestionMatrixDropdownCell
@@ -324,6 +327,29 @@ class SurveyQuestionMatrixHeaderRequired extends ReactSurveyElement {
         <span>&nbsp;</span>
         <span className={this.question.cssClasses.cellRequiredMark}>{this.column.requiredMark}</span>
       </>
+    );
+  }
+}
+
+// A cell of a matrix in view mode without a question. It renders the question once something creates it.
+class SurveyQuestionMatrixTextCell extends SurveyElementBase<{ cell: QuestionMatrixDropdownRenderedCell, cssClasses: any, creator: ISurveyCreator, reason?: string }, any> {
+  protected renderElement(): React.JSX.Element | null {
+    const cell = this.props.cell;
+    const text = cell.viewText;
+    if (text === undefined) return <SurveyQuestionMatrixDropdownCell {...this.props} />;
+    const style: any = {};
+    if (!!cell.width) style.width = cell.width;
+    if (!!cell.minWidth) style.minWidth = cell.minWidth;
+    return (
+      <td className={cell.className} colSpan={cell.colSpans} title={cell.getTitle()} style={style}>
+        {cell.showResponsiveTitle ? <span className={cell.responsiveTitleCss}>
+          {this.renderLocString(cell.responsiveLocTitle)}
+          <SurveyQuestionMatrixHeaderRequired column={cell.column} question={cell.matrix} />
+        </span> : null}
+        <div className={cell.cellQuestionWrapperClassName}>
+          <div className={cell.matrix.viewModeCssClass}>{text}</div>
+        </div>
+      </td>
     );
   }
 }

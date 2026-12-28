@@ -1,7 +1,15 @@
 <ng-template #template>
   <tr *ngIf="model.visible" [class]="model.className"
     [attr.data-sv-drop-target-matrix-row]="model.dropTargetId" #container>
-    <sv-ng-matrixdropdown-cell [cell]="cell" [question]="question"
-      *ngFor="let cell of model.cells; trackBy: trackCellBy"></sv-ng-matrixdropdown-cell>
+    <ng-container *ngFor="let cell of model.cells; trackBy: trackCellBy">
+      <td *ngIf="cell.viewText !== undefined; else questionCell" [class]="cell.className" [title]="cell.getTitle()" [style]="{ width: cell.width, minWidth: cell.minWidth }" [attr.colspan]="cell.colSpans">
+        <span *ngIf="cell.showResponsiveTitle" [class]="cell.responsiveTitleCss">
+          <sv-ng-string [model]="cell.responsiveLocTitle"></sv-ng-string>
+          <sv-ng-matrixheaderrequired [column]="cell.column" [question]="question"></sv-ng-matrixheaderrequired>
+        </span>
+        <div [class]="cell.cellQuestionWrapperClassName"><div [class]="question.viewModeCssClass">{{ cell.viewText }}</div></div>
+      </td>
+      <ng-template #questionCell><sv-ng-matrixdropdown-cell [cell]="cell" [question]="question"></sv-ng-matrixdropdown-cell></ng-template>
+    </ng-container>
   </tr>
 </ng-template>

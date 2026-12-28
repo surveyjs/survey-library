@@ -2266,3 +2266,42 @@ frameworks.forEach((framework) => {
     });
   });
 });
+
+frameworks.forEach((framework) => {
+  test.describe(`${framework} ${title} view mode`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto(`${url}${framework}`);
+    });
+    test("the cells without a question follow the data and give way to a question created on demand", async ({ page }) => {
+      await initSurvey(page, framework, {
+        readOnly: true,
+        readOnlyMode: "view",
+        elements: [{
+          type: "matrixdynamic", name: "matrix", rowCount: 0,
+          columns: [{ name: "a", cellType: "text" }, { name: "b", cellType: "dropdown", choices: [{ value: 1, text: "One" }, { value: 2, text: "Two" }] }]
+        }]
+      });
+      await setData(page, { matrix: [{ a: "x", b: 1 }, { a: "y" }] });
+      const cells = page.locator("tbody .sd-view");
+      const hasQuestions = () => page.evaluate(() => (window as any).survey.getQuestionByName("matrix").visibleRows
+        .map((row: any) => row.cells.map((cell: any) => cell.hasQuestion)));
+      await expect(cells).toHaveText(["x", "One", "y", "\u2014"]);
+      expect(await hasQuestions()).toEqual([[false, false], [false, false]]);
+
+      await page.evaluate(() => { (window as any).survey.setValue("matrix", [{ a: "x2", b: 2 }, { a: "y" }]); });
+      await expect(cells).toHaveText(["x2", "Two", "y", "\u2014"]);
+      expect(await hasQuestions()).toEqual([[false, false], [false, false]]);
+
+      // Reading a question creates it, and its cell follows it.
+      await page.evaluate(() => { (window as any).survey.getQuestionByName("matrix").visibleRows[1].cells[1].question.value = 1; });
+      await expect(cells).toHaveText(["x2", "Two", "y", "One"]);
+      expect(await hasQuestions()).toEqual([[false, false], [false, true]]);
+
+      await page.evaluate(() => { (window as any).survey.readOnly = false; });
+      await expect(cells).toHaveCount(0);
+      await page.locator("tbody input[type=text]").first().fill("edited");
+      await page.keyboard.press("Tab");
+      expect(await getData(page)).toEqual({ matrix: [{ a: "edited", b: 2 }, { a: "y", b: 1 }] });
+    });
+  });
+});

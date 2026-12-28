@@ -5,13 +5,36 @@
     v-if="row.visible"
     ref="root"
   >
-    <SvComponent
-      :is="'survey-matrixdropdown-cell'"
-      :cell="cell"
-      :question="question"
-      v-for="cell in row.cells"
-      :key="row.id + '_' + cell.id"
-    />
+    <template v-for="cell in row.cells" :key="row.id + '_' + cell.id">
+      <td
+        v-if="cell.viewText !== undefined"
+        :class="cell.className"
+        :title="cell.getTitle()"
+        :style="{ width: cell.width, minWidth: cell.minWidth }"
+        :colspan="cell.colSpans"
+      >
+        <span v-if="cell.showResponsiveTitle" :class="cell.responsiveTitleCss">
+          <SvComponent
+            :is="'survey-string'"
+            :locString="cell.responsiveLocTitle"
+          />
+          <SvComponent
+            :is="'survey-matrixheaderrequired'"
+            :column="cell.column"
+            :question="question"
+          />
+        </span>
+        <div :class="cell.cellQuestionWrapperClassName">
+          <div :class="question.viewModeCssClass">{{ cell.viewText }}</div>
+        </div>
+      </td>
+      <SvComponent
+        v-else
+        :is="'survey-matrixdropdown-cell'"
+        :cell="cell"
+        :question="question"
+      />
+    </template>
   </tr>
 </template>
 <script lang="ts" setup>

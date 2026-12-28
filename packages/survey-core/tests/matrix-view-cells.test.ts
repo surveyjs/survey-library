@@ -1,0 +1,354 @@
+import { describe, test, expect, afterEach, vi } from "vitest";
+import { SurveyModel } from "../src/survey";
+import { MatrixDropdownColumn } from "../src/question_matrixdropdowncolumn";
+import { QuestionMatrixDropdownModel } from "../src/question_matrixdropdown";
+import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
+import { QuestionMatrixDropdownModelBase } from "../src/question_matrixdropdownbase";
+import { QuestionMatrixDropdownRenderedCell, QuestionMatrixDropdownRenderedRow } from "../src/question_matrixdropdownrendered";
+import { readOnlyViewEmptyText } from "../src/question";
+export * from "../src/localization/german";
+
+// Issue #12672: a read-only cell in view mode shows its text without a question object.
+describe("matrix cells without a question in view mode", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  const spyCellQuestions = () => {
+    const spy = vi.spyOn(MatrixDropdownColumn.prototype, "createCellQuestion");
+    // A question created for a row; the ones that format a column's values have none.
+    return () => spy.mock.calls.filter(args => !!args[0]).length;
+  };
+  const createColumns = (count: number): Array<any> => {
+    const res: Array<any> = [];
+    for (let i = 0; i < count; i++) res.push({ name: "c" + i, cellType: "text" });
+    return res;
+  };
+  const createRecords = (rows: number, cols: number): Array<any> => {
+    const res: Array<any> = [];
+    for (let r = 0; r < rows; r++) {
+      const record: any = {};
+      for (let c = 0; c < cols; c++) record["c" + c] = "v" + r + "-" + c;
+      res.push(record);
+    }
+    return res;
+  };
+  const createSurvey = (matrixJson: any, surveyJson: any = {}, setup?: (survey: SurveyModel) => void): SurveyModel => {
+    const survey = new SurveyModel({
+      readOnly: true, readOnlyMode: "view", ...surveyJson,
+      elements: [{ type: "matrixdynamic", name: "matrix", ...matrixJson }].concat(surveyJson.elements || [])
+    });
+    if (!!setup) setup(survey);
+    return survey;
+  };
+  const getMatrix = (survey: SurveyModel): QuestionMatrixDynamicModel => <QuestionMatrixDynamicModel>survey.getQuestionByName("matrix");
+  const getDataRows = (matrix: QuestionMatrixDropdownModelBase): Array<QuestionMatrixDropdownRenderedRow> =>
+    matrix.renderedTable.rows.filter(row => !row.isErrorsRow && !row.isDetailRow);
+  const getDataCells = (row: QuestionMatrixDropdownRenderedRow): Array<QuestionMatrixDropdownRenderedCell> => row.cells.filter(cell => !!cell.cell);
+  const getTexts = (matrix: QuestionMatrixDropdownModelBase): Array<Array<string | undefined>> =>
+    getDataRows(matrix).map(row => getDataCells(row).map(cell => cell.viewText));
+
+  test("Issue#12672: a page of a data source builds no cell questions", async () => {
+    const getCount = spyCellQuestions();
+    const survey = createSurvey({ columns: createColumns(4), pageSize: 3 });
+    const matrix = getMatrix(survey);
+    const records = createRecords(8, 4);
+    matrix.dataSource = {
+      capabilities: { paging: true },
+      read: ({ skip, take }: any) => Promise.resolve({ records: records.slice(skip, skip + take), total: records.length })
+    } as any;
+    await vi.waitFor(() => expect(matrix.visibleRows).toHaveLength(3));
+    expect(getTexts(matrix)[2]).toEqual(["v2-0", "v2-1", "v2-2", "v2-3"]);
+    matrix.pageIndex = 1;
+    await vi.waitFor(() => expect(getTexts(matrix)[0][0]).toBe("v3-0"));
+    expect(getTexts(matrix)).toHaveLength(3);
+    expect(getCount()).toBe(0);
+  });
+
+  test("Issue#12672: rows from survey data build no cell questions, in both matrix types and layouts", () => {
+    const getCount = spyCellQuestions();
+    const survey = createSurvey({ columns: createColumns(3) }, {
+      elements: [
+        { type: "matrixdynamic", name: "vertical", columns: createColumns(3), transposeData: true },
+        { type: "matrixdropdown", name: "fixed", columns: createColumns(2), rows: ["r1", "r2"] }
+      ]
+    });
+    survey.data = {
+      matrix: createRecords(2, 3), vertical: createRecords(2, 3), fixed: { r1: { c0: "A" }, r2: { c1: "B" } }
+    };
+    expect(getTexts(getMatrix(survey))).toEqual([["v0-0", "v0-1", "v0-2"], ["v1-0", "v1-1", "v1-2"]]);
+    expect(getTexts(<any>survey.getQuestionByName("vertical"))).toEqual([["v0-0", "v1-0"], ["v0-1", "v1-1"], ["v0-2", "v1-2"]]);
+    expect(getTexts(<any>survey.getQuestionByName("fixed"))).toEqual([["A", readOnlyViewEmptyText], [readOnlyViewEmptyText, "B"]]);
+    expect(getMatrix(survey).isAnswered).toBe(true);
+    expect((<QuestionMatrixDropdownModel>survey.getQuestionByName("fixed")).isAnswered).toBe(false);
+    expect(getCount()).toBe(0);
+  });
+
+  test("a source that only reads makes the cells text without readOnly", async () => {
+    const getCount = spyCellQuestions();
+    const survey = createSurvey({ columns: createColumns(2), readOnlyMode: "view" }, { readOnly: false, readOnlyMode: "readonly" });
+    const matrix = getMatrix(survey);
+    matrix.dataSource = { read: () => Promise.resolve(createRecords(2, 2)) } as any;
+    await vi.waitFor(() => expect(matrix.visibleRows).toHaveLength(2));
+    expect(getTexts(matrix)).toEqual([["v0-0", "v0-1"], ["v1-0", "v1-1"]]);
+    expect(getCount()).toBe(0);
+  });
+
+  test("the text, the classes and the title are the ones a cell with a question has", () => {
+    const choices = [{ value: 1, text: "One" }, { value: 2, text: "Two" }, "three"];
+    const json = {
+      choices: [{ value: 1, text: "Shared one" }, 2],
+      columns: [
+        { name: "text", title: "Text title", cellType: "text" },
+        { name: "number", cellType: "text", inputType: "number" },
+        { name: "date", cellType: "text", inputType: "date" },
+        { name: "mask", cellType: "text", maskType: "currency", maskSettings: { prefix: "$" } },
+        { name: "comment", cellType: "comment", cellHint: "Hint" },
+        { name: "dropdown", cellType: "dropdown", choices },
+        { name: "shared", cellType: "dropdown" },
+        { name: "radio", cellType: "radiogroup", choices },
+        { name: "checkbox", cellType: "checkbox", choices },
+        { name: "tagbox", cellType: "tagbox", choices, showNoneItem: true },
+        { name: "boolean", cellType: "boolean", labelTrue: "Yeah", labelFalse: "Nope" },
+        { name: "rating", cellType: "rating", rateValues: [{ value: 1, text: "Bad" }, { value: 2, text: "Good" }] },
+        { name: "empty", cellType: "text", defaultDisplayValue: "n/a" }
+      ]
+    };
+    const data = {
+      matrix: [
+        { text: "abc", number: 1234.5, date: "2026-12-28", mask: 1234.5, comment: "a\nb", dropdown: 1, shared: 1, radio: "three",
+          checkbox: [1, 2], tagbox: ["none"], boolean: true, rating: 2, empty: "x" },
+        { text: 5, number: 0, mask: 0, dropdown: "unknown", shared: 2, checkbox: [], tagbox: [2, "unknown"], boolean: false, rating: 5 },
+        {}
+      ]
+    };
+    const getCount = spyCellQuestions();
+    const survey = createSurvey(json);
+    survey.data = data;
+    const cells = getDataRows(getMatrix(survey)).map(getDataCells);
+    const actual = cells.map(row => row.map(cell => [cell.viewText, cell.className, cell.getTitle(), cell.cellQuestionWrapperClassName]));
+    expect(getCount()).toBe(0);
+
+    // A handler of a cell event: every cell has its question.
+    const fullSurvey = createSurvey(json, {}, s => s.onMatrixCellCreated.add(() => { }));
+    fullSurvey.data = data;
+    const expected = getDataRows(getMatrix(fullSurvey)).map(row => getDataCells(row).map(cell => {
+      expect(cell.viewText).toBeUndefined();
+      return [cell.question.viewDisplayText, cell.className, cell.getTitle(), cell.cellQuestionWrapperClassName];
+    }));
+    expect(getCount()).toBe(3 * 13);
+    expect(actual).toEqual(expected);
+  });
+
+  test("cell.question creates the question on demand, with its value, and the cell renders it", () => {
+    const getCount = spyCellQuestions();
+    const survey = createSurvey({ columns: createColumns(2) });
+    survey.data = { matrix: createRecords(2, 2) };
+    const matrix = getMatrix(survey);
+    const renderedCell = getDataCells(getDataRows(matrix)[1])[0];
+    const cell = matrix.visibleRows[1].cells[0];
+    expect(cell.hasQuestion).toBe(false);
+    expect(renderedCell.hasQuestion).toBe(false);
+    const question = cell.question;
+    expect(getCount()).toBe(1);
+    expect(question.value).toBe("v1-0");
+    expect(question.isViewMode).toBe(true);
+    expect(question.parentQuestion).toBe(matrix);
+    expect(cell.question).toBe(question);
+    expect(cell.hasQuestion).toBe(true);
+    expect(renderedCell.question).toBe(question);
+    expect(renderedCell.hasQuestion).toBe(true);
+    expect(renderedCell.viewText).toBeUndefined();
+    expect(getTexts(matrix)).toEqual([["v0-0", "v0-1"], [undefined, "v1-1"]]);
+    expect(survey.data).toEqual({ matrix: createRecords(2, 2) });
+    // An error of the created question is shown in the error row, as before.
+    const errorRow = getDataRows(matrix)[1].pairedErrorRow;
+    expect(errorRow.visible).toBe(false);
+    question.addError("Error");
+    expect(errorRow.visible).toBe(true);
+    // The public lists hold every question.
+    expect(matrix.visibleRows[0].questions.map(q => q.value)).toEqual(["v0-0", "v0-1"]);
+    expect(getCount()).toBe(3);
+    expect(matrix.getNestedQuestions()).toHaveLength(4);
+  });
+
+  test("a row expression creates only the question it reads", () => {
+    const getCount = spyCellQuestions();
+    const survey = createSurvey({ columns: createColumns(3), rowsVisibleIf: "{row.c1} <> 'v1-1'" });
+    survey.data = { matrix: createRecords(3, 3) };
+    expect(getTexts(getMatrix(survey)).map(row => row[0])).toEqual(["v0-0", "v2-0"]);
+    expect(getCount()).toBeLessThanOrEqual(3);
+  });
+
+  test("the texts follow the data, a sort and the locale", () => {
+    const getCount = spyCellQuestions();
+    const survey = createSurvey({
+      allowSort: true,
+      columns: [{ name: "a", cellType: "text" }, { name: "b", cellType: "dropdown", choices: [{ value: 1, text: { default: "One", de: "Eins" } }] }]
+    });
+    survey.data = { matrix: [{ a: "x", b: 1 }, { a: "y" }] };
+    const matrix = getMatrix(survey);
+    expect(getTexts(matrix)).toEqual([["x", "One"], ["y", readOnlyViewEmptyText]]);
+    survey.setValue("matrix", [{ a: "x2" }, { a: "y", b: 1 }]);
+    expect(getTexts(matrix)).toEqual([["x2", readOnlyViewEmptyText], ["y", "One"]]);
+    matrix.sortByColumn ? matrix.sortByColumn("a", "desc") : (matrix.sortCriteria = <any>[{ field: "a", direction: "desc" }]);
+    expect(getTexts(matrix)).toEqual([["y", "One"], ["x2", readOnlyViewEmptyText]]);
+    survey.locale = "de";
+    expect(getTexts(matrix)).toEqual([["y", "Eins"], ["x2", readOnlyViewEmptyText]]);
+    expect(getCount()).toBe(0);
+    survey.locale = "";
+  });
+
+  test("a column changed at runtime changes its cells", () => {
+    const survey = createSurvey({ columns: [{ name: "a", cellType: "dropdown", choices: [{ value: 1, text: "One" }] }, { name: "b", cellType: "text" }] });
+    survey.data = { matrix: [{ a: 1, b: "x" }] };
+    const matrix = getMatrix(survey);
+    const getShown = () => getDataCells(getDataRows(matrix)[0]).map(cell => cell.viewText ?? cell.question.viewDisplayText);
+    expect(getShown()).toEqual(["One", "x"]);
+    matrix.columns[0].choices[0].text = "First";
+    expect(getShown()).toEqual(["First", "x"]);
+    matrix.columns[0].visibleIf = "{hide} <> 1";
+    survey.setVariable("hide", 1);
+    expect(getDataCells(getDataRows(matrix)[0]).map(cell => cell.column.name)).toEqual(["b"]);
+  });
+
+  test("the cells get their questions when the matrix leaves view mode", () => {
+    const survey = createSurvey({ columns: createColumns(2) });
+    survey.data = { matrix: createRecords(1, 2) };
+    const matrix = getMatrix(survey);
+    expect(getTexts(matrix)).toEqual([["v0-0", "v0-1"]]);
+    survey.readOnlyMode = "readonly";
+    expect(getTexts(matrix)).toEqual([[undefined, undefined]]);
+    expect(matrix.visibleRows[0].cells.map(cell => cell.hasQuestion)).toEqual([true, true]);
+
+    const survey2 = createSurvey({ columns: createColumns(2) });
+    survey2.data = { matrix: createRecords(1, 2) };
+    const matrix2 = getMatrix(survey2);
+    expect(getTexts(matrix2)).toEqual([["v0-0", "v0-1"]]);
+    survey2.readOnly = false;
+    expect(getTexts(matrix2)).toEqual([[undefined, undefined]]);
+    matrix2.visibleRows[0].cells[0].value = "new";
+    expect(survey2.data).toEqual({ matrix: [{ c0: "new", c1: "v0-1" }] });
+  });
+
+  test("a survey event that receives a cell question gets it", () => {
+    ["onMatrixCellCreating", "onMatrixCellCreated", "onQuestionCreated", "onAfterRenderMatrixCell", "onAfterRenderQuestionInput",
+      "onUpdateQuestionCssClasses", "onUpdateMatrixCellCss", "onGetQuestionDisplayValue", "onGetExpressionDisplayValue", "onElementWrapperComponentName",
+      "onElementWrapperComponentData"].forEach(name => {
+      const survey = createSurvey({ columns: createColumns(2) }, {}, s => (<any>s)[name].add(() => { }));
+      survey.data = { matrix: createRecords(1, 2) };
+      expect(getTexts(getMatrix(survey)), name).toEqual([[undefined, undefined]]);
+    });
+    const survey = createSurvey({ columns: createColumns(2) });
+    survey.data = { matrix: createRecords(1, 2) };
+    const matrix = getMatrix(survey);
+    expect(matrix.visibleRows[0].cells[0].hasQuestion).toBe(false);
+    // Added after the rows were built, before the table is rendered.
+    survey.onGetQuestionDisplayValue.add((_, options) => { options.displayValue = options.question.name + ":" + options.question.value; });
+    expect(getDataCells(getDataRows(matrix)[0]).map(cell => [cell.viewText, cell.question.viewDisplayText]))
+      .toEqual([[undefined, "c0:v0-0"], [undefined, "c1:v0-1"]]);
+  });
+
+  test("a column that needs its question keeps it, the others do not", () => {
+    const columns = [
+      { name: "plain", cellType: "text" },
+      { name: "simple", cellType: "text" },
+      { name: "expression", cellType: "expression", expression: "{row.simple} + '!'" },
+      { name: "visibleIf", cellType: "text", visibleIf: "{row.simple} = 'a'" },
+      { name: "defaultValue", cellType: "text", defaultValue: "def" },
+      { name: "defaultValueExpression", cellType: "text", defaultValueExpression: "1 + 1" },
+      { name: "other", cellType: "dropdown", choices: [1], showOtherItem: true },
+      { name: "rowText", cellType: "dropdown", choices: [{ value: 1, text: "{row.simple}" }] },
+      { name: "choiceVisibleIf", cellType: "dropdown", choices: [{ value: 1, visibleIf: "{row.simple} = 'a'" }] },
+      { name: "multiple", cellType: "checkbox", choices: [1, 2], showInMultipleColumns: true },
+      { name: "check", cellType: "boolean", renderAs: "checkbox" },
+      { name: "readonly", cellType: "text", readOnlyMode: "readonly" },
+      { name: "file", cellType: "file" }
+    ];
+    const survey = createSurvey({ columns });
+    survey.data = { matrix: [{ simple: "a", expression: "a!", rowText: 1, other: "other", "other-Comment": "typed" }] };
+    const row = getMatrix(survey).visibleRows[0];
+    getMatrix(survey).renderedTable;
+    expect(row.cells.filter(cell => !cell.hasQuestion).map(cell => cell.column.name)).toEqual(["plain"]);
+    // The expressions of the other columns read "simple".
+    const getText = (name: string) => row.getQuestionByName(name).viewDisplayText;
+    expect(getText("expression")).toBe("a!");
+    expect(getText("rowText")).toBe("a");
+    expect(getText("other")).toBe("typed");
+  });
+
+  test("editable, read-only and design matrices, and default row values keep the questions", () => {
+    const hasQuestions = (survey: SurveyModel): boolean => getMatrix(survey).visibleRows[0].cells.every(cell => cell.hasQuestion);
+    expect(hasQuestions(createSurvey({ columns: createColumns(2), rowCount: 1 }, { readOnly: false }))).toBe(true);
+    expect(hasQuestions(createSurvey({ columns: createColumns(2), rowCount: 1 }, { readOnlyMode: "readonly" }))).toBe(true);
+    const survey = createSurvey({ columns: createColumns(2), rowCount: 1, defaultRowValue: { c0: "def" } });
+    expect(hasQuestions(survey)).toBe(true);
+    expect(survey.data).toEqual({ matrix: [{ c0: "def" }] });
+    const designSurvey = new SurveyModel();
+    designSurvey.setDesignMode(true);
+    designSurvey.fromJSON({ readOnly: true, readOnlyMode: "view", elements: [{ type: "matrixdynamic", name: "matrix", columns: createColumns(2), rowCount: 1 }] });
+    expect(hasQuestions(designSurvey)).toBe(true);
+  });
+
+  test("a validation creates the questions", () => {
+    const createWithData = (columns: Array<any>): SurveyModel => {
+      const survey = createSurvey({ columns: columns });
+      survey.data = { matrix: [{ a: 1 }, { a: 5 }] };
+      getMatrix(survey).renderedTable;
+      return survey;
+    };
+    const survey = createWithData([{ name: "a", cellType: "text", isRequired: true }, { name: "b", cellType: "text", isRequired: true }]);
+    expect(survey.validate()).toBe(true);
+    const names: Array<string> = [];
+    survey.onValidateQuestion.add((_, options) => { names.push(options.name); });
+    survey.validate();
+    expect(names).toEqual(["a", "b", "a", "b", "matrix"]);
+    // A select question drops an unknown choice, as it did.
+    const selectSurvey = createWithData([{ name: "a", cellType: "dropdown", choices: [1, 2] }]);
+    selectSurvey.validate();
+    expect(selectSurvey.data).toEqual({ matrix: [{ a: 1 }, {}] });
+    expect(getMatrix(selectSurvey).visibleRows[1].cells[0].question.viewDisplayText).toBe(readOnlyViewEmptyText);
+  });
+
+  test("a row written from code and another row count keep the table up to date", () => {
+    const survey = createSurvey({ columns: createColumns(2) });
+    survey.data = { matrix: createRecords(3, 2) };
+    const matrix = getMatrix(survey);
+    expect(getTexts(matrix)).toHaveLength(3);
+    // The renderers read the text when the row reports a change.
+    let texts: Array<string | undefined> = [];
+    const row = getDataRows(matrix)[1];
+    row.onPropertyChanged.add(() => { texts = getDataCells(row).map(cell => cell.viewText); });
+    matrix.setRowValue(1, { c0: "new" });
+    expect(texts).toEqual(["new", readOnlyViewEmptyText]);
+    matrix.rowCount = 4;
+    expect(getTexts(matrix)[3]).toEqual([readOnlyViewEmptyText, readOnlyViewEmptyText]);
+    matrix.rowCount = 3;
+    expect(getTexts(matrix).map(row => row[0])).toEqual(["v0-0", "new", "v2-0"]);
+    matrix.visibleRows[2].cells[1].question.value = "typed";
+    expect(getTexts(matrix)[2]).toEqual(["v2-0", undefined]);
+    expect(survey.data.matrix[2]).toEqual({ c0: "v2-0", c1: "typed" });
+  });
+
+  test("a mobile matrix shows the column titles of the text cells", () => {
+    const survey = createSurvey({ columns: createColumns(2) });
+    survey.data = { matrix: createRecords(1, 2) };
+    const matrix = getMatrix(survey);
+    matrix.isMobile = true;
+    const cells = getDataCells(getDataRows(matrix)[0]);
+    expect(cells.map(cell => [cell.viewText, cell.showResponsiveTitle, cell.isVisible])).toEqual([["v0-0", true, true], ["v0-1", true, true]]);
+  });
+
+  test("the value checks and the plain data see every cell", () => {
+    const json = { columns: [{ name: "a", cellType: "dropdown", choices: [1, 2] }] };
+    const data = { matrix: [{ a: 1 }, { a: 5 }] };
+    const run = (setup?: (survey: SurveyModel) => void) => {
+      const survey = createSurvey(json, {}, setup);
+      survey.data = data;
+      getMatrix(survey).renderedTable;
+      const plain = survey.getPlainData().map((item: any) => item.data.map((row: any) => row.data.map((cell: any) => cell.displayValue)));
+      const displayValue = getMatrix(survey).displayValue;
+      survey.clearIncorrectValues();
+      return { plain, displayValue, data: survey.data };
+    };
+    expect(run()).toEqual(run(survey => survey.onMatrixCellCreated.add(() => { })));
+  });
+});

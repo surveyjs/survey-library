@@ -165,6 +165,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   // The cells read isMatrixReadOnly() through their readOnlyCallback and need the reactive refresh
   // that an ordinary read-only change would give them; the table shows the buttons again.
   protected onSourceCapabilitiesChanged(): void {
+    this.updateTextCells();
     (this.generatedVisibleRows || []).forEach(row => row.onQuestionReadOnlyChanged());
     this.resetRenderedTable();
   }
@@ -219,6 +220,10 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
     // Each choice of a column in showInMultipleColumns is a column of its own.
     return this.columns.every((column: MatrixDropdownColumn): boolean =>
       !column.isShowInMultipleColumns && this.canRebindTemplateQuestion(column.templateQuestion));
+  }
+  // A default is written into a record by the questions of its new row.
+  canShowCellsAsText(): boolean {
+    return super.canShowCellsAsText() && this.isValueEmpty(this.defaultRowValue) && !this.copyDefaultValueFromLastEntry;
   }
   // The write rules are the matrix's: a removal's count-down, and the value shape of each kind of write.
   protected setListRecords(records: Array<any>, operations: Array<DataSourceMethod>): void {

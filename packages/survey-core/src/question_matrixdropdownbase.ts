@@ -24,6 +24,7 @@ import { QuestionMatrixDropdownRenderedRow, QuestionMatrixDropdownRenderedTable 
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { MatrixRenderedTableHost } from "./matrix-rendered-table-host";
 import { MatrixColumnStateEvaluator } from "./matrix-column-state";
+import { RendererFactory } from "./rendererFactory";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo } from "./conditions/conditionProcessValue";
 import { ValidationContext } from "./question";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
@@ -38,6 +39,14 @@ import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
 import { findQuestionsByValueName, ValueNameIndex } from "./data/value-name-index";
 import type { QuestionExpressionModel } from "./question_expression";
+
+/* The survey events that get the question of a cell, or configure it, when the cell is created, formatted or
+   rendered: with a handler of one of them every cell has its question (canShowCellsAsText). */
+const cellQuestionEvents = ["onQuestionCreated", "onMatrixCellCreating", "onMatrixCellCreated", "onAfterRenderMatrixCell",
+  "onAfterRenderQuestionInput", "onUpdateQuestionCssClasses", "onUpdateMatrixCellCss", "onGetQuestionDisplayValue",
+  "onGetExpressionDisplayValue", "onElementWrapperComponentName", "onElementWrapperComponentData"];
+// The properties that make a cell depend on more than its value (isTextQuestion).
+const dynamicCellProperties = /(If|Expression|FromQuestion)$|^(expression|showOtherItem|showCommentArea)$/;
 
 /* The matrix as its cells see it. The first group is what the interface has always declared for the
    rows; the rows themselves type their matrix as QuestionMatrixDropdownModelBase. */
@@ -90,9 +99,16 @@ export class MatrixDropdownCell {
     public row: MatrixDropdownRowModelBase,
     public data: IMatrixDropdownData
   ) {
-    this.questionValue = this.createQuestion(column, row, data);
+    if (!this.isShownAsText())this.buildQuestion();
+  }
+  // A matrix in view mode shows the cell as text: its question is created when something reads it.
+  protected isShownAsText(): boolean {
+    return this.row.hasTextCells && this.row.data.isTextColumn(this.column);
+  }
+  private buildQuestion(): void {
+    this.questionValue = this.createQuestion(this.column, this.row, this.data);
     this.questionValue.updateCustomWidget();
-    this.updateCellQuestionTitleDueToAccessebility(row);
+    this.updateCellQuestionTitleDueToAccessebility(this.row);
     this.questionValue.registerPropertyChangedHandlers(
       ["isVisible"], () => {
         this.onQuestionVisibilityChanged();
@@ -110,7 +126,7 @@ export class MatrixDropdownCell {
     };
   }
   public locStrsChanged(changes?: ChangedKeys): void {
-    this.question.locStrsChanged(changes);
+    this.questionValue?.locStrsChanged(changes);
   }
   protected createQuestion(
     column: MatrixDropdownColumn,
@@ -139,8 +155,23 @@ export class MatrixDropdownCell {
     );
     return res;
   }
+  private isBuildingQuestion: boolean;
   public get question(): Question {
+    return this.ensureQuestion();
+  }
+  // A method: a minifier may drop a statement that only reads a getter.
+  ensureQuestion(): Question {
+    // A handler of the creation events may read the cell while its question is being created.
+    if (!this.questionValue && !this.isBuildingQuestion) {
+      this.isBuildingQuestion = true;
+      this.row.buildTextCellQuestion(this, (): void => this.buildQuestion());
+      this.isBuildingQuestion = false;
+    }
     return this.questionValue;
+  }
+  // False while the cell is shown as text: reading the question property creates the question.
+  public get hasQuestion(): boolean {
+    return !!this.questionValue;
   }
   public get value(): any {
     return this.question.value;
@@ -152,12 +183,13 @@ export class MatrixDropdownCell {
     return className;
   }
   public runCondition(properties: HashTable<any>): void {
-    this.question.runCondition(properties);
+    this.questionValue?.runCondition(properties);
   }
   private onQuestionVisibilityChanged(): void {
     this.column.onCellVisibilityChanged(this.question.isVisible);
   }
   public dispose(): void {
+    if (!this.questionValue) return;
     this.questionValue.unregisterPropertyChangedHandlers(["isVisible"], "cell");
     this.questionValue.dispose();
   }
@@ -167,6 +199,9 @@ export class MatrixDropdownTotalCell extends MatrixDropdownCell {
   constructor(column: MatrixDropdownColumn, row: MatrixDropdownRowModelBase, data: IMatrixDropdownData) {
     super(column, row, data);
     this.updateCellQuestion();
+  }
+  protected isShownAsText(): boolean {
+    return false;
   }
   protected createQuestion(
     column: MatrixDropdownColumn,
@@ -613,10 +648,26 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     var cell = this.getCellByColumnName(columnName);
     return !!cell ? cell.question : null;
   }
+  // The matrix could show its cells as text when the row was built: some of them may have no question.
+  hasTextCells: boolean;
+  // The question of a cell shown as text, as buildCells makes it: it takes the stored value and writes nothing.
+  buildTextCellQuestion(cell: MatrixDropdownCell, build: () => void): void {
+    this.runSettingValue((): void => {
+      build();
+      this.fillQuestionFromStoredFields(cell.question, this.getRecord());
+    });
+    this.data.builtRenderedTable?.onCellQuestionCreated(cell);
+  }
   public get questions(): Array<Question> {
+    return this.getCellAndDetailQuestions(this.cells);
+  }
+  public get builtQuestions(): Array<Question> {
+    return this.getCellAndDetailQuestions(this.cells.filter(cell => cell.hasQuestion));
+  }
+  private getCellAndDetailQuestions(cells: Array<MatrixDropdownCell>): Array<Question> {
     var res: Array<Question> = [];
-    for (var i = 0; i < this.cells.length; i++) {
-      res.push(this.cells[i].question);
+    for (var i = 0; i < cells.length; i++) {
+      res.push(cells[i].question);
     }
     var detailQuestions = !!this.detailPanel ? this.detailPanel.questions : [];
     for (var i = 0; i < detailQuestions.length; i++) {
@@ -652,8 +703,10 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   private cellIndex: ValueNameIndex;
   markQuestionListDirty(): void { this.cellIndex = undefined; }
   public getQuestionsByValueName(name: string, caseInsensitive?: boolean): Array<Question> {
-    if (this.cellIndex?.questions.length !== this.cells.length) {
-      this.cellIndex = new ValueNameIndex(this.cells.map(cell => cell.question));
+    // An expression that reads one cell creates the question of that cell only.
+    const cells = this.hasTextCells ? this.cells.filter(cell => cell.hasQuestion || cell.column.sortField.toLowerCase() === name.toLowerCase()) : this.cells;
+    if (this.cellIndex?.questions.length !== cells.length) {
+      this.cellIndex = new ValueNameIndex(cells.map(cell => cell.question));
     }
     const res = this.cellIndex.get(name, caseInsensitive);
     if (!this.detailPanel) return res;
@@ -725,7 +778,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     );
   }
   public onQuestionReadOnlyChanged() {
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     for (var i = 0; i < questions.length; i++) {
       const q = questions[i];
       q.setPropertyValue("isReadOnly", q.isReadOnly);
@@ -790,9 +843,11 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     this.runSettingValue((): void => {
       const columns = this.data.columns;
       let waiting: Array<Question> = [];
+      this.hasTextCells = !this.editingObj && this.data.canShowCellsAsText();
       columns.forEach((column: MatrixDropdownColumn, index: number): void => {
         const cell = this.createCell(column);
         this.cells.push(cell);
+        if (!cell.hasQuestion) return;
         // "Other" asks the questions that share the value about a choice its question lacks: that question is filled once they all exist.
         waiting = waiting.concat(cell.question).filter(q => {
           const isWaiting = q["showOtherItem"] && !!q.valueName && columns.some((c, i) => i > index && (c.valueName || c.name) === q.valueName);
@@ -1618,8 +1673,68 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   // A row's record changed: the table the renderers show, if one is built, runs onUpdateMatrixCellCss and onUpdateMatrixRowCss for the row again.
   onRowRecordChanged(row: MatrixDropdownRowModelBase): void {
+    const table = this.builtRenderedTable;
+    if (!table) return;
+    table.updateCustomCss(row);
+    if (row.hasTextCells) table.updateTextCells(row);
+  }
+  get builtRenderedTable(): QuestionMatrixDropdownRenderedTable {
     const table = <QuestionMatrixDropdownRenderedTable>this.getPropertyValueWithoutDefault("renderedTable");
-    if (!!table && !table.isDisposed) table.updateCustomCss(row);
+    return !!table && !table.isDisposed ? table : undefined;
+  }
+  /* A matrix in view mode shows a cell as text, without a question, when the text depends on the value only: one
+     question per column (undefined: its cells need their own) takes the value of a cell and gives its text. */
+  private columnQuestions = new Map<MatrixDropdownColumn, Question>();
+  isTextColumn(column: MatrixDropdownColumn): boolean {
+    if (!this.columnQuestions.has(column)) {
+      const question = column.createCellQuestion(null);
+      question.onGetSurvey = (): ISurvey => this.survey;
+      question.setParentQuestion(this);
+      question.inMatrixMode = true;
+      question.readOnlyCallback = (): boolean => true;
+      question.updateCustomWidget();
+      this.columnQuestions.set(column, !column.isShowInMultipleColumns && this.isTextQuestion(question) ? question : undefined);
+    }
+    return !!this.columnQuestions.get(column);
+  }
+  private isTextQuestion(question: Question): boolean {
+    let res = this.canRebindTemplateQuestion(question) && question["supportsQuestionView"] && question.isViewMode &&
+      question.getComponentName() === RendererFactory.Instance.getRenderer("question", "view") &&
+      ["onHidden", "onHiddenContainer"].indexOf(question["getClearIfInvisible"]()) < 0;
+    // An expression, or a placeholder in a string ({row.x}), has a value of its own in each row.
+    JSON.stringify(question.toJSON(), (key: string, val: any): any => {
+      if (dynamicCellProperties.test(key) || typeof val === "string" && val.indexOf("{") > -1) res = false;
+      return val;
+    });
+    return res;
+  }
+  /* Code that gets or configures the question of every cell - a handler of cellQuestionEvents,
+     onCellCreatedCallback - needs them all. */
+  canShowCellsAsText(): boolean {
+    return this.getReadOnlyMode() === "view" && (this.isReadOnly || this.isMatrixReadOnly()) && !!this.survey &&
+      !this.isDesignMode && !this.survey.isSingleVisibleInput && !this.isEditingObjectValue &&
+      !this.isRecordCleanupBuilding && !this.onCellCreatedCallback && !this.hasSurveyHandlers(cellQuestionEvents);
+  }
+  // The question a cell looks like: its own one, or the question of its column with the value of the cell.
+  getCellViewQuestion(cell: MatrixDropdownCell): Question {
+    if (cell.hasQuestion || !this.isTextColumn(cell.column)) return cell.question;
+    const res = this.columnQuestions.get(cell.column);
+    const index = this.getRecordIndexOf(cell.row);
+    res.updateValueFromSurvey(index < 0 ? undefined : this.getListRecordAt(index)?.[res.getValueName()]);
+    return res;
+  }
+  // The mode, the handlers, the columns or the locale changed: a cell that cannot be a text any more gets its question.
+  updateTextCells(): void {
+    this.columnQuestions.forEach(question => question?.dispose());
+    this.columnQuestions.clear();
+    const rows = (this.generatedVisibleRows || []).filter(row => row.hasTextCells);
+    if (rows.length === 0) return;
+    this.resetRenderedTable();
+    const canShow = this.canShowCellsAsText();
+    rows.forEach(row => {
+      row.cells.forEach(cell => { if (!canShow || !this.isTextColumn(cell.column)) cell.ensureQuestion(); });
+      row.hasTextCells = canShow;
+    });
   }
   protected getRowByQuestion(question: Question): MatrixDropdownRowModelBase {
     if (!question) return undefined;
@@ -1639,6 +1754,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       options.column = this.columns[i];
       options.columnName = options.column.name;
       var cell = row.cells[i];
+      if (!cell.hasQuestion) continue;
       options.cell = cell;
       options.cellQuestion = cell.question;
       options.value = cell.value;
@@ -1710,6 +1826,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.updateHasFooter();
     // Before the return below: the sort bar offers the columns without any row too.
     this.updateRecordsBar();
+    this.updateTextCells();
     if (!this.generatedVisibleRows) return;
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {
       this.generatedVisibleRows[i].updateCellQuestionOnColumnChanged(
@@ -1731,6 +1848,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     }
   }
   onColumnNestedPropertyChanged(column: MatrixDropdownColumn, name: string, nestedName: string, newValue: any): void {
+    this.updateTextCells();
     if (!this.generatedVisibleRows) return;
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {
       const row = this.generatedVisibleRows[i];
@@ -1742,6 +1860,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   onColumnItemValuePropertyChanged(column: MatrixDropdownColumn, propertyName: string,
     obj: ItemValue, name: string, newValue: any, oldValue: any): void {
+    this.updateTextCells();
     if (!this.generatedVisibleRows) return;
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {
       this.generatedVisibleRows[i].updateCellQuestionOnColumnItemValueChanged(
@@ -1885,7 +2004,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     build: NestedWalkBuild, visit: NestedElementVisit): boolean | void {
     const row = <MatrixDropdownRowModelBase>item;
     const segment = this.getRowDataSegment(position);
-    if (row.cells.some(cell => !!cell?.question && visit({ element: cell.question, role: "cell", segment: segment, location: "nested", visible: visible }))) return true;
+    // "none" builds no question: a cell shown as text has none.
+    if (row.cells.some(cell => (build !== "none" || !!cell?.hasQuestion) && !!cell?.question && visit({ element: cell.question, role: "cell", segment: segment, location: "nested", visible: visible }))) return true;
     if (build === "all") row.ensureDetailPanel();
     return !!row.detailPanel && visit({ element: row.detailPanel, role: "detail", segment: segment, location: "nested", visible: visible });
   }
@@ -1933,14 +2053,14 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     super.localeChanged();
     this.forEachNestedElement(info => info.element.localeChanged(), { build: "none", visibleOnly: false });
   }
-  private runFuncForCellQuestions(func: (question: Question) => void): void {
+  private runFuncForCellQuestions(func: (question: Question) => void, builtOnly?: boolean): void {
     const rows = this.generatedVisibleRows;
     if (!!rows) {
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         if (row.isVisible) {
           for (let j = 0; j < row.cells.length; j++) {
-            func(row.cells[j].question);
+            if (!builtOnly || row.cells[j].hasQuestion) func(row.cells[j].question);
           }
         }
       }
@@ -1972,7 +2092,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.updateVisibilityBasedOnRows();
   }
   protected runTriggersInObjects(name: string, value: any, keys: any): void {
-    this.runFuncForCellQuestions((q: Question) => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
+    this.runFuncForCellQuestions((q: Question) => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); }, true);
   }
   public updateElementVisibility(): void {
     super.updateElementVisibility();
@@ -2076,6 +2196,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (!!this.generatedTotalRow) {
       this.generatedTotalRow.locStrsChanged(changes);
     }
+    // The text of a cell reads no variable: changed keys do not change it.
+    if (!changes)this.updateTextCells();
   }
   public randomSeedChanged(): void {
     const columns = this.columns;
@@ -2426,6 +2548,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (this.fireRecordChanges(true, row, row.getRecord(), changing)) rowValue = changing;
     row.value = rowValue;
     this.writeItemValue(row, "", rowValue, false);
+    if (row.hasTextCells)this.builtRenderedTable?.updateTextCells(row);
   }
   // The base has no rows of its own: its records source is empty.
   protected generateRows(): Array<MatrixDropdownRowModelBase> {
@@ -2584,7 +2707,12 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     super.onHidingContent();
     if (!this.generatedVisibleRows) return;
     const questions: Question[] = [];
-    this.collectNestedQuestions(questions, true);
+    // As collectNestedQuestions(questions, true), but a cell shown as text stays without a question.
+    if (this.isVisible) {
+      this.forEachNestedElement(info => {
+        if (info.role !== "total") getNestedElementQuestions(info).forEach(q => q.addNestedQuestion(questions, true, true, false));
+      }, { build: "none", visibleOnly: true });
+    }
     questions.forEach(q => q.onHidingContent());
   }
   // The questions of the generated rows, the total row included; nothing is built.
@@ -2895,7 +3023,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       if (!cells) continue;
       for (var colIndex = 0; colIndex < cells.length; colIndex++) {
         if (!cells[colIndex]) continue;
-        var question = cells[colIndex].question;
+        var question = this.getCellViewQuestion(cells[colIndex]);
         if (question && question.isVisible && !question.isAnswered) return false;
       }
     }
@@ -2989,6 +3117,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     const rows = this.generatedVisibleRows;
     if (!rows) return;
     rows.forEach(row => row.onQuestionReadOnlyChanged());
+  }
+  // Question.onReadOnlyChanged calls it as well.
+  public onReadOnlyModeChanged(): void {
+    super.onReadOnlyModeChanged();
+    this.updateTextCells();
   }
 
   //IMatrixDropdownData
@@ -3125,7 +3258,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (!!columnName) {
       super.mergeItemWrite(record, item, columnName, newRowValue, isDeletingValue);
     } else {
-      this.mergeRecordFields(record, (<MatrixDropdownRowModelBase>item).questions, newRowValue);
+      const questions = this.columns.map(column => column.templateQuestion).concat(item.builtQuestions);
+      this.mergeRecordFields(record, questions, newRowValue);
     }
   }
   /* The cell write of a value that is edited in place (isEditingObjectValue): the whole value is

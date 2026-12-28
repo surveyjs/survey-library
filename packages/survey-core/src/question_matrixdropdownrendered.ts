@@ -42,7 +42,7 @@ export class QuestionMatrixDropdownRenderedCell {
   public cell: MatrixDropdownCell;
   public column: MatrixDropdownColumn;
   public row: MatrixDropdownRowModelBase;
-  public question: Question;
+  private questionValue: Question;
   public choiceIndex: number;
   public isOtherChoice: boolean;
   public matrix: QuestionMatrixDropdownModelBase;
@@ -76,8 +76,26 @@ export class QuestionMatrixDropdownRenderedCell {
   public get requiredMark(): string {
     return this.column && this.column.isRenderedRequired ? this.column.requiredMark : undefined;
   }
+  public get question(): Question {
+    return this.questionValue || this.cell?.question;
+  }
+  public set question(val: Question) {
+    this.questionValue = val;
+  }
   public get hasQuestion(): boolean {
-    return !!this.question && !this.isErrorsCell;
+    return !this.isTextCell && !!this.question && !this.isErrorsCell;
+  }
+  // The cell has no question: the renderers show viewText. Reading the question property creates the question.
+  public get isTextCell(): boolean {
+    return !!this.cell && !this.cell.hasQuestion;
+  }
+  public get viewText(): string {
+    return this.getTextCellView(question => question.viewDisplayText);
+  }
+  private getTextCellView(func: (question: Question) => string): string {
+    // The row is read for the renderers: they follow its textVersion.
+    if (!this.isTextCell || !this.cssOwner || this.cssOwner.textVersion < 0) return undefined;
+    return Base.runUntracked(() => func(this.matrix.getCellViewQuestion(this.cell)));
   }
   public get hasTitle(): boolean {
     return !!this.locTitle;
@@ -88,7 +106,7 @@ export class QuestionMatrixDropdownRenderedCell {
   /* A column header keeps the column's id: the header row is rebuilt on every sort, and a renderer
      that keys the header cells by id keeps their DOM nodes - and the keyboard focus in them. */
   public get id(): string {
-    let id = this.question ? this.question.renderedId : (this.isColumnHeader ? this.column.renderedId : this.getGeneratedId());
+    let id = !this.isTextCell && this.question ? this.question.renderedId : (this.isColumnHeader ? this.column.renderedId : this.getGeneratedId());
     if (this.isChoice) {
       id += "-" + (Number.isInteger(this.choiceIndex) ? "index" + this.choiceIndex.toString() : this.item.id);
     }
@@ -245,7 +263,8 @@ export class QuestionMatrixDropdownRenderedCell {
       customCss !== undefined ? customCss : this.classNameValue,
       this.isSortable && this.matrix.cssClasses.headerCellSortable,
       hasQuestion && this.question.errors.length > 0 && this.question.cssClasses.hasError,
-      hasQuestion && this.question.isAnswered && this.question.cssClasses.answered
+      hasQuestion && this.question.isAnswered && this.question.cssClasses.answered,
+      this.getTextCellView(question => question.isAnswered && question.cssClasses.answered)
     );
   }
   public get cellQuestionWrapperClassName(): string {
@@ -255,7 +274,7 @@ export class QuestionMatrixDropdownRenderedCell {
     return (!this.hasQuestion && !this.isErrorsCell) || !this.matrix?.isMobile || this.question.isVisible;
   }
   public get showResponsiveTitle(): boolean {
-    return this.hasQuestion && this.matrix?.isMobile;
+    return (this.hasQuestion || this.isTextCell) && this.matrix?.isMobile;
   }
   public get responsiveTitleCss(): string {
     return toCssClasses(this.matrix.cssClasses.cellResponsiveTitle);
@@ -302,7 +321,7 @@ export class QuestionMatrixDropdownRenderedCell {
     return (this.matrix && this.matrix.showHeader) ? this.headers : "";
   }
   public calculateFinalClassName(matrixCssClasses: any): string {
-    const questionCss = this.cell.question.cssClasses;
+    const questionCss = this.matrix.getCellViewQuestion(this.cell).cssClasses;
     // 'text-align': $data.isChoice ? 'center':
     const questionClasses = toCssClasses(!!questionCss && questionCss.itemValue, !!questionCss && questionCss.asCell);
     return toCssClasses(
@@ -312,7 +331,7 @@ export class QuestionMatrixDropdownRenderedCell {
     );
   }
   public focusIn(): void {
-    if (this.question) {
+    if (!this.isTextCell && this.question) {
       this.question.focusIn();
     }
   }
@@ -371,6 +390,8 @@ export class QuestionMatrixDropdownRenderedRow extends Base {
     cell.cssKey = "cellCss" + this.customCssCells.length;
     this.customCssCells.push(cell);
   }
+  // Changes when the text of a cell without a question may have changed (QuestionMatrixDropdownRenderedCell.viewText).
+  @property({ defaultValue: 0 }) textVersion: number;
   // A horizontal data row: it takes the classes of an onUpdateMatrixRowCss handler.
   public get isCustomCssRow(): boolean {
     return !!this.row && !this.isErrorsRow && !this.isDetailRow;
@@ -468,7 +489,7 @@ export class QuestionMatrixDropdownRenderedErrorRow extends QuestionMatrixDropdo
     };
     this.cells.forEach((cell) => {
       if (cell.question) {
-        cell.question.registerFunctionOnPropertyValueChanged("hasVisibleErrors", callback);
+        cell.question.registerFunctionOnPropertyValueChanged("hasVisibleErrors", callback, "errorRow" + this.uniqueId);
       }
     });
     callback();
@@ -640,7 +661,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
   }
   // A data row has an edit cell (a choice or a total cell too) in every data column: the row title, the column title of a transposed table and the action cells have no question.
   private isRowDataCell(cell: QuestionMatrixDropdownRenderedCell): boolean {
-    return !!cell && cell.hasQuestion;
+    return !!cell && (cell.hasQuestion || cell.isTextCell);
   }
   private getVisibleDataColumnCount(): number {
     if (!this.matrix.isColumnLayoutHorizontal) {
@@ -681,6 +702,8 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     this.hasRemoveRowsValue = this.matrix.canRemoveRows;
     //build rows now
     this.matrix.visibleRows;
+    // A handler added after the rows were built may need the questions.
+    this.matrix.updateTextCells();
     this.cssClasses = this.matrix.cssClasses;
     this.buildRowsActions();
     this.buildHeader();
@@ -810,6 +833,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
      question property); a column header keeps its id. Returns false when the table has to be reset. */
   public updateAfterRowsRebound(): boolean {
     if (!this.updateRowsActions()) return false;
+    this.updateTextCells();
     this.buildHeader();
     // What an action computes from its row's position (the drag handle's label) reads it, and follows.
     this.setPropertyValue("rowsRebindCount", this.rowsRebindCount + 1);
@@ -1415,6 +1439,22 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       rRow.cells.push(rCell);
     }
   }
+  public updateTextCells(row?: MatrixDropdownRowModelBase): void {
+    this.rows.forEach((renderedRow: QuestionMatrixDropdownRenderedRow): void => {
+      if (!row || !renderedRow.row || renderedRow.row === row) renderedRow.textVersion++;
+    });
+  }
+  // A cell shown as text got its question: the row renders it, and the errors row takes its errors.
+  public onCellQuestionCreated(cell: MatrixDropdownCell): void {
+    this.rows.forEach((renderedRow: QuestionMatrixDropdownRenderedRow): void => {
+      const index = !renderedRow.row || renderedRow.row === cell.row ? renderedRow.cells.findIndex(c => c.cell === cell) : -1;
+      if (index < 0) return;
+      const errorRow = <QuestionMatrixDropdownRenderedErrorRow>renderedRow.pairedErrorRow;
+      errorRow?.cells.splice(index, 1, this.createErrorCell(cell));
+      errorRow?.onAfterCreated();
+      renderedRow.textVersion++;
+    });
+  }
   /* onUpdateMatrixCellCss / onUpdateMatrixRowCss: the data cells and a horizontal data row take the
      classes a handler computes from their row's record - when they are built, and again when the record
      of a row changes (row given: the matrix's onRowRecordChanged). Every run starts from the default
@@ -1469,7 +1509,6 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     res.cell = cell;
     res.row = cell.row;
     res.column = cell.column;
-    res.question = cell.question;
     res.matrix = this.matrix;
     res.item = choiceItem;
     res.isOtherChoice = !!choiceItem && !!cell.question && cell.question.otherItem === choiceItem;
@@ -1482,7 +1521,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     choiceItem: any = undefined
   ): QuestionMatrixDropdownRenderedCell {
     var res = new QuestionMatrixDropdownRenderedCell();
-    res.question = cell.question;
+    if (cell.hasQuestion) res.question = cell.question;
     res.row = cell.row;
     res.matrix = this.matrix;
     res.isErrorsCell = true;

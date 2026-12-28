@@ -1275,6 +1275,73 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.endInputValue).toBe("11/12/2026");
   });
 
+  test("validateVisitedEmptyFields: the error appears when the focus leaves the question", () => {
+    const surveyJson = { checkErrorsMode: "onValueChanged", validateVisitedEmptyFields: true };
+    ["date", "time", "dateTime"].forEach(pickerType => {
+      const q = createQuestion({ pickerType, range: true, isRequired: true }, surveyJson);
+      const root = document.createElement("div");
+      root.className = q.cssClasses.root;
+      const inputs = [document.createElement("input"), document.createElement("input")];
+      inputs.forEach(input => root.appendChild(input));
+      q["inputElements"] = inputs;
+      q.onFocus({ target: inputs[0] });
+      q.onBlur({ target: inputs[0], relatedTarget: inputs[1] });
+      expect(errorTypes(q), pickerType + ": the end field").toEqual([]);
+      q.onFocus({ target: inputs[1] });
+      const popup = document.createElement("div");
+      popup.className = "sv-popup";
+      q.onBlur({ target: inputs[1], relatedTarget: popup });
+      expect(errorTypes(q), pickerType + ": the popup").toEqual([]);
+      q.onBlur({ target: inputs[1], relatedTarget: document.createElement("button") });
+      expect(errorTypes(q), pickerType + ": the page").toEqual(["required"]);
+    });
+  });
+
+  test("validateVisitedEmptyFields: the error appears when the popup closes without a choice and the focus is on the page", () => {
+    const surveyJson = { checkErrorsMode: "onValueChanged", validateVisitedEmptyFields: true };
+    const root = document.createElement("div");
+    root.innerHTML = "<input/><button></button><div class='sv-popup'><button></button></div>";
+    document.body.appendChild(root);
+    const buttons = root.querySelectorAll("button");
+    try {
+      const open = (json: any = {}): QuestionDateTimePickerModel => {
+        const q = createQuestion({ isRequired: true, ...json }, surveyJson);
+        q["pickerFocusRoot"] = root;
+        q.togglePopup();
+        return q;
+      };
+      let q = open();
+      buttons[0].focus();
+      q.popupModel.hide();
+      expect(errorTypes(q), "the calendar button has the focus").toEqual([]);
+      q = open();
+      buttons[1].focus();
+      q.popupModel.hide();
+      expect(errorTypes(q), "the popup returns the focus").toEqual([]);
+      q = open();
+      buttons[1].blur();
+      q.popupModel.hide();
+      expect(errorTypes(q), "the focus is on the page").toEqual(["required"]);
+      q = open({ pickerType: "time" });
+      q.selectTime("10:00");
+      expect(q.popupModel.isVisible).toBe(false);
+      expect(errorTypes(q), "a slot is chosen").toEqual([]);
+    } finally {
+      root.remove();
+    }
+  });
+
+  test("Leaving an empty question shows no error without validateVisitedEmptyFields", () => {
+    const q = createQuestion({ isRequired: true });
+    const input = document.createElement("input");
+    q["inputElements"] = [input];
+    q.onFocus({ target: input });
+    q.onBlur({ target: input, relatedTarget: document.createElement("button") });
+    q.togglePopup();
+    q.popupModel.hide();
+    expect(errorTypes(q)).toEqual([]);
+  });
+
   test("An incomplete date in the input is kept and does not set the value", () => {
     const q = createQuestion();
     q.value = "2026-11-09";

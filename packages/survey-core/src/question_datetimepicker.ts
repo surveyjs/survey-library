@@ -460,6 +460,7 @@ export class QuestionDateTimePickerModel extends Question {
       this.popupModelValue.onVisibilityChanged.add((_, options: { isVisible: boolean }) => {
         if (!!this.survey)this.processPopupVisiblilityChanged(this.popupModelValue, options.isVisible);
         if (options.isVisible) {
+          this.onFocusCore(undefined);
           this.discardPopupDraft = true;
           if (this.hasTimeListSearch && !!this.timeListValue)this.timeListValue.resetSearch();
           this.openedInputDraft = {
@@ -481,12 +482,14 @@ export class QuestionDateTimePickerModel extends Question {
         }
         if (!options.isVisible)this.keepTypedFilter = false;
         if (!options.isVisible)this.requestedPart = "";
+        const isClosedWithoutChoice = !options.isVisible && this.discardPopupDraft;
         if (!options.isVisible && !!this.erasedTimeField) {
           this.clearErasedTime();
         } else if (!options.isVisible && this.discardPopupDraft) {
           this.restoreOpenedInputDraft();
           this.updateCalendarValue();
         }
+        if (isClosedWithoutChoice && !this.isFocusKeptOnClose())this.validateVisited();
         this.forEachEditorButtons((container) => {
           container.getActionById("calendar").popupActive = options.isVisible;
         });
@@ -1557,10 +1560,23 @@ export class QuestionDateTimePickerModel extends Question {
       }
       if (!inside)this.settleTimeDraft(target);
     }
-    super.onBlurCore(event);
+    // The popup can be inside the question's element. Its own blur is checked when it closes.
+    if (!inside && !target?.closest?.(".sv-popup"))this.validateVisited();
     if (inside && this.isOtherInput(event))this.settleTimeDraft(target);
     if (inside || !this.isPopupVisible || !this.closesOnFieldBlur) return;
     this.popupModelValue.hide();
+  }
+  protected supportEmptyValidation(): boolean { return true; }
+  // The survey's validateVisitedEmptyFields: the respondent leaves the question and its popup, and it is still empty
+  private validateVisited(): void {
+    super.onBlurCore(undefined);
+  }
+  // The question has the focus after its popup closes: a field or a button had it, or the popup returns it.
+  private isFocusKeptOnClose(): boolean {
+    const root = this.pickerFocusRoot;
+    const active = !!root ? (<any>root.getRootNode()).activeElement : undefined;
+    if (!active) return false;
+    return !!active.closest(".sv-popup") ? this.popupModelValue.isFocusedContent : root.contains(active);
   }
   // The focus goes from one field of a range to the other
   private isOtherInput(event: any): boolean {

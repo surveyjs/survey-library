@@ -1342,6 +1342,30 @@ describe("QuestionDateTimePickerModel", () => {
     expect(errorTypes(q)).toEqual([]);
   });
 
+  test("The picker button is active only for the field whose popup is open", () => {
+    const activeButtons = (q: QuestionDateTimePickerModel): Array<boolean> =>
+      [0, 1].map(index => !!q.getEditorButtons(index).getActionById("calendar").popupActive);
+    [{ pickerType: "time" }, { pickerType: "time", timeView: "multiSection" }, { pickerType: "dateTime" }].forEach(json => {
+      const q = createQuestion({ range: true, ...json });
+      const name = JSON.stringify(json);
+      expect(activeButtons(q), name).toEqual([false, false]);
+      q.togglePopup("start");
+      expect(activeButtons(q), name + ": start").toEqual([true, false]);
+      q.togglePopup("end");
+      expect(q.popupModel.isVisible).toBe(true);
+      expect(activeButtons(q), name + ": end").toEqual([false, true]);
+      q.togglePopup("end");
+      expect(q.popupModel.isVisible).toBe(false);
+      expect(activeButtons(q), name + ": closed").toEqual([false, false]);
+    });
+    const dates = createQuestion({ range: true });
+    activeButtons(dates);
+    dates.togglePopup("start");
+    expect(activeButtons(dates), "one calendar for both dates").toEqual([true, true]);
+    dates.popupModel.hide();
+    expect(activeButtons(dates)).toEqual([false, false]);
+  });
+
   test("An incomplete date in the input is kept and does not set the value", () => {
     const q = createQuestion();
     q.value = "2026-11-09";

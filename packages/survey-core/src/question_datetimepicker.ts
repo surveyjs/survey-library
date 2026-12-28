@@ -490,9 +490,7 @@ export class QuestionDateTimePickerModel extends Question {
           this.updateCalendarValue();
         }
         if (isClosedWithoutChoice && !this.isFocusKeptOnClose())this.validateVisited();
-        this.forEachEditorButtons((container) => {
-          container.getActionById("calendar").popupActive = options.isVisible;
-        });
+        this.updateActivePickerButton();
       });
     }
     return this.popupModelValue;
@@ -789,6 +787,7 @@ export class QuestionDateTimePickerModel extends Question {
       this.updateTimeList();
       this.updatePopupAnchor();
       this.popupModel.recalculatePosition(false);
+      this.updateActivePickerButton();
     }
   }
   private openPopup(): void {
@@ -798,6 +797,7 @@ export class QuestionDateTimePickerModel extends Question {
     this.updatePopupAnchor();
     if (!this.popupModel.isVisible)this.popupModel.show();
     else this.popupModel.recalculatePosition(false);
+    this.updateActivePickerButton();
   }
   private getTimePopupTarget(): HTMLElement {
     const input = this.inputElements[this.fieldIndex(this.activeField())];
@@ -843,6 +843,13 @@ export class QuestionDateTimePickerModel extends Question {
   }
   private forEachEditorButtons(callback: (container: ActionContainer, field: string) => void): void {
     Object.keys(this.editorButtonsValue).forEach(field => callback(this.editorButtonsValue[field], field));
+  }
+  // The start and the end share one range calendar, so both buttons are active. Otherwise only the button of the open field is.
+  private updateActivePickerButton(): void {
+    const opened = this.openedPopupTarget || this.activeField();
+    this.forEachEditorButtons((container, field) => {
+      container.getActionById("calendar").popupActive = this.isPopupVisible && (!this.hasSeparateFieldPopup || field === opened);
+    });
   }
   private createEditorButtons(field: string): ActionContainer {
     const container = new ActionContainer();

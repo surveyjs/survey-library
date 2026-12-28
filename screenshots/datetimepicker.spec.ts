@@ -101,7 +101,7 @@ frameworks.forEach(framework => {
     });
 
     test("Check time columns", async ({ page }) => {
-      await initSurvey(page, framework, timeQuestion({ timeView: "multiSection" }));
+      await initSurvey(page, framework, timeQuestion({ timeView: "columns" }));
       await timeButton(page).click();
       await timeSectionOption(page, "hours", "10").click();
       await timeSectionOption(page, "minutes", "00").click();
@@ -131,7 +131,7 @@ frameworks.forEach(framework => {
     });
 
     test("Check date and time columns", async ({ page }) => {
-      await initSurvey(page, framework, dateTimeQuestion({ timeView: "multiSection" }));
+      await initSurvey(page, framework, dateTimeQuestion({ timeView: "columns" }));
       await openCalendar(page);
       await calendarDay(page, "9").click();
       await timeSectionOption(page, "hours", "10").click();
@@ -154,7 +154,7 @@ frameworks.forEach(framework => {
     });
 
     test("Check mobile time columns", async ({ page }) => {
-      await initSurvey(page, framework, timeQuestion({ timeView: "multiSection", title: "Time", description: "Pick an hour." }));
+      await initSurvey(page, framework, timeQuestion({ timeView: "columns", title: "Time", description: "Pick an hour." }));
       await resizeToMobile(page);
       await timeButton(page).click();
       const sheet = page.locator(".sv-popup--sheet");
@@ -187,7 +187,7 @@ frameworks.forEach(framework => {
     });
 
     test("Check mobile date and time columns", async ({ page }) => {
-      await initSurvey(page, framework, dateTimeQuestion({ timeView: "multiSection", title: "Date and time", description: "Pick a day and an hour." }));
+      await initSurvey(page, framework, dateTimeQuestion({ timeView: "columns", title: "Date and time", description: "Pick a day and an hour." }));
       await resizeToMobile(page);
       await openCalendar(page);
       const sheet = page.locator(".sv-popup--sheet");

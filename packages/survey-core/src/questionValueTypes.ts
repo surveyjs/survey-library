@@ -96,7 +96,7 @@ export function getQuestionValueTypeInfo(type: string, json?: any): IQuestionVal
       if (json?.sliderType === "range") return { shape: "array" };
       return { shape: "scalar", scalarType: "number" };
     case "datetimepicker":
-      if (json?.range === true) return { shape: "array" };
+      if (json?.selectionMode === "range") return { shape: "array" };
       return { shape: "scalar", scalarType: "string" };
     case "matrix":
     case "matrixdropdown":

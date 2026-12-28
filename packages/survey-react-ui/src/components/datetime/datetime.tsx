@@ -18,7 +18,7 @@ export class SurveyDateTime extends SurveyElementBase<IDateTimeProps, any> {
     return this.model;
   }
   protected renderElement(): React.JSX.Element {
-    const sections = this.model.timeView === "multiSection";
+    const sections = this.model.timeView === "columns";
     return (
       <div className="sv-datetime">
         <SurveyCalendar model={this.model.calendarViewModel}></SurveyCalendar>

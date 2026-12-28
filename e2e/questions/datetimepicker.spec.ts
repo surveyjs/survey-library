@@ -470,7 +470,7 @@ frameworks.forEach((framework) => {
           type: "datetimepicker",
           name: "date",
           title: "Trip dates",
-          range: true,
+          selectionMode: "range",
           rangeErrorText: "Start is after the end"
         }]
       });
@@ -708,7 +708,7 @@ frameworks.forEach((framework) => {
     });
 
     test("selects a time from hour and minute columns", async ({ page }) => {
-      await initSurvey(page, framework, timeQuestion({ timeView: "multiSection" }));
+      await initSurvey(page, framework, timeQuestion({ timeView: "columns" }));
       await timeButton(page).click();
       await timeSectionOption(page, "hours", "10").click();
       await timeSectionOption(page, "minutes", "00").click();
@@ -720,10 +720,10 @@ frameworks.forEach((framework) => {
 
     test("scrolls both time columns to the selected value", async ({ page }) => {
       await initSurvey(page, framework, timeQuestion({
-        timeView: "multiSection",
+        timeView: "columns",
         min: "00:00",
         max: "23:59",
-        step: 1,
+        timeStep: 1,
         defaultValue: "22:45"
       }));
       await expect(dateInput(page)).toHaveValue("22:45");
@@ -760,7 +760,7 @@ frameworks.forEach((framework) => {
     });
 
     test("selects a time range from each field", async ({ page }) => {
-      await initSurvey(page, framework, timeQuestion({ range: true, title: "Hours" }));
+      await initSurvey(page, framework, timeQuestion({ selectionMode: "range", title: "Hours" }));
       await timeButton(page).nth(0).click();
       await timeOption(page, "09:00").click();
       await expect(popupContainer(page)).not.toBeVisible();

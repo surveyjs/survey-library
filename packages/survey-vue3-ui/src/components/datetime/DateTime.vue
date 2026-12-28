@@ -2,7 +2,7 @@
   <div class="sv-datetime">
     <SvComponent :is="'sv-calendar'" :model="model.calendarViewModel"></SvComponent>
     <div class="sv-datetime__time">
-      <SvComponent v-if="model.timeView === 'multiSection'" :is="'sv-time-sections'" :model="model.timeSectionsModel"></SvComponent>
+      <SvComponent v-if="model.timeView === 'columns'" :is="'sv-time-sections'" :model="model.timeSectionsModel"></SvComponent>
       <SvComponent v-else :is="'sv-list'" :model="model.timeListModel"></SvComponent>
     </div>
   </div>

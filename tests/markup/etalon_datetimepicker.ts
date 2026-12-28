@@ -31,7 +31,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Range Mode",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", range: true, defaultValue: ["1990-03-10", "1990-03-20"], startPlaceholder: "From", titleLocation: "hidden" }]
+        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", defaultValue: ["1990-03-10", "1990-03-20"], startPlaceholder: "From", titleLocation: "hidden" }]
       },
       snapshot: "datetimepicker-range",
     },
@@ -75,7 +75,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Calendar, range",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", range: true, defaultValue: ["1990-03-10", "1990-03-20"], titleLocation: "hidden" }]
+        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", defaultValue: ["1990-03-10", "1990-03-20"], titleLocation: "hidden" }]
       },
       initSurvey: (survey) => openCalendar(survey),
       getElement: getCalendarElement,
@@ -85,7 +85,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Calendar, range of one day",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", range: true, defaultValue: ["1990-03-10", "1990-03-10"], titleLocation: "hidden" }]
+        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", defaultValue: ["1990-03-10", "1990-03-10"], titleLocation: "hidden" }]
       },
       initSurvey: (survey) => openCalendar(survey),
       getElement: getCalendarElement,

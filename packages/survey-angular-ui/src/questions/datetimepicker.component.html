@@ -10,10 +10,10 @@
       <sv-ng-action-bar [model]="model.getEditorButtons(index)"></sv-ng-action-bar>
     </div>
   </ng-template>
-  <ng-container *ngIf="!model.range">
+  <ng-container *ngIf="!model.isRange">
     <ng-container *ngTemplateOutlet="field; context: { id: model.inputId, placeholder: model.renderedPlaceholder, index: 0 }"></ng-container>
   </ng-container>
-  <div *ngIf="model.range" [class]="model.cssClasses.fields">
+  <div *ngIf="model.isRange" [class]="model.cssClasses.fields">
     <ng-container *ngTemplateOutlet="field; context: { id: model.startInputId, placeholder: model.renderedStartPlaceholder, index: 0 }"></ng-container>
     <span [class]="model.cssClasses.rangeSeparator">{{ model.rangeSeparatorText }}</span>
     <ng-container *ngTemplateOutlet="field; context: { id: model.endInputId, placeholder: model.renderedEndPlaceholder, index: 1 }"></ng-container>

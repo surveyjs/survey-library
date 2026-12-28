@@ -2447,15 +2447,19 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   protected runComputedWrites<T>(func: () => T): T {
     return this.computedWritesScope.run(func);
   }
+  protected runComputedWritesAtAnyDepth(func: () => void): void {
+    super.runComputedWritesAtAnyDepth((): void => this.runComputedWrites(func));
+  }
   /* The edit rule both owners' updateItemValue start with: an edit of a record - any write outside
      runComputedWrites - that the source cannot update is refused and reported, nothing is written, and
-     the object shows its stored record again; updateFromRecord does not write it back.
+     the object shows its stored record again. What its questions compute from that record - a ranking
+     completes a partial order - is not an edit: refused, it would show the record again without end.
      getRecordIndex names the item's record; it is read only for a refusal. Returns true when the edit
      is refused. */
   protected refuseRecordEdit(item: QuestionRecordItem, getRecordIndex: () => number): boolean {
     if (this.computedWritesScope.isActive || !this.refuseOperationOfSource("update")) return false;
     const index = getRecordIndex();
-    item.updateFromRecord(index > -1 ? this.dataList.getRecord(index) : undefined);
+    this.runComputedWrites((): void => item.updateFromRecord(index > -1 ? this.dataList.getRecord(index) : undefined));
     return true;
   }
   /* A remove on a page the list cuts leaves it one record short, and the first record of the next
@@ -4001,11 +4005,13 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      the writes still owed: with such handlers the render writes as it goes. */
   private firstRenderScope: Scope = new Scope();
   protected runFirstRenderInOneWrite(func: () => void): void {
-    if (this.isDesignMode || this.hasSurveyHandlers(firstRenderEvents)) {
-      func();
-    } else {
-      this.firstRenderScope.run((): void => this.runOneDataWrite(func));
-    }
+    this.runComputedWrites((): void => {
+      if (this.isDesignMode || this.hasSurveyHandlers(firstRenderEvents)) {
+        func();
+      } else {
+        this.firstRenderScope.run((): void => this.runOneDataWrite(func));
+      }
+    });
   }
   protected setValueToData(newValue: any): void {
     if (!this.dataWriteScope.isActive || this.answerClearScope.value || this.isValueSharedInSurvey()) {
@@ -4351,13 +4357,16 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
     const owed = this.owedAssignment;
     this.owedAssignment = undefined;
     this.outsideAssignmentCountValue++;
-    this.followOutsideAssignment((): void => {
-      if (!!this._dataList) {
-        this.decideViewAgain(owed.created, owed.oldRecords, owed.isTouchedSetDropped, true, owed.isUpdatedInPlace);
-      }
-    }, owed.reset, owed.count);
-    // The survey ran the conditions while the objects showed the records before: they run on the ones they show now.
-    if (!this.isDisposed && !!this.data)this.runItemsCondition(this.getDataFilteredProperties());
+    // A refusal of an outer question that owed it (refuseRecordEdit) has ended: what the objects compute is still no edit.
+    this.runComputedWritesAtAnyDepth((): void => {
+      this.followOutsideAssignment((): void => {
+        if (!!this._dataList) {
+          this.decideViewAgain(owed.created, owed.oldRecords, owed.isTouchedSetDropped, true, owed.isUpdatedInPlace);
+        }
+      }, owed.reset, owed.count);
+      // The survey ran the conditions while the objects showed the records before: they run on the ones they show now.
+      if (!this.isDisposed && !!this.data)this.runItemsCondition(this.getDataFilteredProperties());
+    });
   }
   /* What an assignment does around the list-side pair, run again with every suppression gone: the
      count follows the stored value, the view is decided again (decideView), and every object is

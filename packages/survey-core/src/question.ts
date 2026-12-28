@@ -1481,6 +1481,11 @@ export class Question extends SurveyElement<Question>
   protected get isBuiltForStoredRecord(): boolean { return !!this.parentQuestion?.isBuildingChildrenForStoredRecords(); }
   // A records question while its value is being assigned (QuestionRecordsModel): its objects follow the assignment.
   protected isAssigningRecordsOfChildren(): boolean { return false; }
+  // What func writes is computed, not an edit, for this question and every one it is in (QuestionRecordsModel.refuseRecordEdit).
+  protected runComputedWritesAtAnyDepth(func: () => void): void {
+    const owner = this.parentQuestion || this.getCustomQuestionWrapper();
+    if (!!owner) owner.runComputedWritesAtAnyDepth(func); else func();
+  }
   /* The question is in an object a records question - at any depth - builds or updates while its value is
      being assigned. The values the assignment brings are not recalculated yet: a calculated value, or
      another question, reads what it read before the assignment. */

@@ -6,6 +6,7 @@ import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
 import { QuestionMatrixDropdownModelBase } from "../src/question_matrixdropdownbase";
 import { QuestionMatrixDropdownRenderedCell, QuestionMatrixDropdownRenderedRow } from "../src/question_matrixdropdownrendered";
 import { readOnlyViewEmptyText } from "../src/question";
+import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
 export * from "../src/localization/german";
 
 // Issue #12672: a read-only cell in view mode shows its text without a question object.
@@ -288,6 +289,60 @@ describe("matrix cells without a question in view mode", () => {
       expect(getTexts(matrix)).toEqual([texts, texts]);
       expect(getCount()).toBe(0);
     }));
+  });
+
+  describe("a matrix inside a container", () => {
+    const createNested = (template: Array<any>, data: any): { survey: SurveyModel, getNested: (name: string) => QuestionMatrixDropdownModelBase } => {
+      const survey = new SurveyModel({ readOnly: true, readOnlyMode: "view", elements: [{ type: "paneldynamic", name: "panel", templateElements: template }] });
+      survey.data = { panel: [data, data] };
+      const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("panel");
+      return { survey, getNested: name => <QuestionMatrixDropdownModelBase>panel.panels[1].getQuestionByName(name) };
+    };
+    const template = [
+      { type: "matrixdynamic", name: "dynamic", rowCount: 0, columns: createColumns(2) },
+      { type: "matrixdropdown", name: "fixed", rows: ["r1"], columns: createColumns(2) }
+    ];
+    const data = { dynamic: createRecords(2, 2), fixed: { r1: { c0: "A", c1: "B" } } };
+    const expectTexts = (getNested: (name: string) => QuestionMatrixDropdownModelBase): void => {
+      expect(getTexts(getNested("dynamic"))).toEqual([["v0-0", "v0-1"], ["v1-0", "v1-1"]]);
+      expect(getTexts(getNested("fixed"))).toEqual([["A", "B"]]);
+    };
+
+    test("a dynamic panel creates no cell questions when it gets its data", () => {
+      const getCount = spyCellQuestions();
+      const { getNested } = createNested(template, data);
+      expectTexts(getNested);
+      expect(getCount()).toBe(0);
+    });
+    test("a dynamic panel creates no cell questions when the theme changes", () => {
+      const { survey, getNested } = createNested(template, data);
+      expectTexts(getNested);
+      const getCount = spyCellQuestions();
+      survey.applyTheme({ cssVariables: {} });
+      expect(getCount()).toBe(0);
+    });
+    test("a detail panel creates no cell questions when its content is hidden", () => {
+      const survey = new SurveyModel({ readOnly: true, readOnlyMode: "view", elements: [
+        { type: "matrixdynamic", name: "matrix", rowCount: 0, columns: createColumns(1), detailPanelMode: "underRow", detailElements: template }] });
+      survey.data = { matrix: [data] };
+      const row = getMatrix(survey).visibleRows[0];
+      row.showDetailPanel();
+      expectTexts(name => <QuestionMatrixDropdownModelBase>row.detailPanel.getQuestionByName(name));
+      const getCount = spyCellQuestions();
+      survey.currentPage.onHidingContent();
+      expect(getCount()).toBe(0);
+    });
+    test("a dynamic panel waits for the cells that have a question", () => {
+      const { survey, getNested } = createNested([{ type: "matrixdynamic", name: "dynamic", rowCount: 0,
+        columns: [{ name: "c0", cellType: "text" }, { name: "c1", cellType: "dropdown", choices: [1], showOtherItem: true }] }], { dynamic: [{ c0: 1, c1: 1 }] });
+      const panel = <QuestionPanelDynamicModel>survey.getQuestionByName("panel");
+      expect(panel["getIsReadyNestedQuestions"]().filter(q => q.name === "c1")).toHaveLength(2);
+      expect(panel.isReady).toBe(true);
+      const question = getNested("dynamic").visibleRows[0].cells[1].question;
+      vi.spyOn(question, "isReady", "get").mockReturnValue(false);
+      panel["updateIsReady"]();
+      expect(panel.isReady).toBe(false);
+    });
   });
 
   test("the cells get their questions in the input-per-page mode", () => {

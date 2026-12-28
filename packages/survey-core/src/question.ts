@@ -269,8 +269,9 @@ export interface INestedElementInfo {
 export type NestedElementVisit = (info: INestedElementInfo) => boolean | void;
 // "none": the items that exist; nothing is built. "rows": what the visibleRows getter gives (it
 // generates rows, drops rows hidden by rowsVisibleIf and gives nothing under isUpdateLocked); kept for
-// the callers that read visibleRows. "all": allRows with every detail panel ensured, panels.
-export type NestedWalkBuild = "none" | "rows" | "all";
+// the callers that read visibleRows. "builtCells": as "rows", but a matrix cell shown as text stays
+// without a question. "all": allRows with every detail panel ensured, panels.
+export type NestedWalkBuild = "none" | "rows" | "builtCells" | "all";
 export interface INestedWalkOptions {
   build: NestedWalkBuild;
   // Skip children whose `visible` is false.
@@ -759,7 +760,7 @@ export class Question extends SurveyElement<Question>
     return true;
   }
   protected getIsReadyNestedQuestions(): Array<Question> {
-    return this.getNestedQuestions();
+    return this.getBuiltNestedQuestions();
   }
   private setIsReady(val: boolean): void {
     const oldIsReady = this.isReadyValue;
@@ -3132,26 +3133,33 @@ export class Question extends SurveyElement<Question>
    * @returns An array of nested questions.
    */
   public getNestedQuestions(visibleOnly: boolean = false, includeNested: boolean = true, includeItSelf: boolean = false): Array<Question> {
+    return this.getNestedQuestionsCore(visibleOnly, includeNested, includeItSelf, "rows");
+  }
+  // getNestedQuestions() for a walk that only tells the questions about a change or asks for their state.
+  getBuiltNestedQuestions(): Array<Question> {
+    return this.getNestedQuestionsCore(false, true, false, "builtCells");
+  }
+  private getNestedQuestionsCore(visibleOnly: boolean, includeNested: boolean, includeItSelf: boolean, build: NestedWalkBuild): Array<Question> {
     const res: Array<Question> = [];
-    this.collectNestedQuestions(res, visibleOnly, includeNested, includeItSelf);
+    this.collectNestedQuestions(res, visibleOnly, includeNested, includeItSelf, build);
     if (!includeItSelf && res.length === 1 && res[0] === this) return [];
     return res;
   }
-  public collectNestedQuestions(questions: Array<Question>, visibleOnly: boolean = false, includeNested: boolean = true, includeItSelf: boolean = false): void {
+  public collectNestedQuestions(questions: Array<Question>, visibleOnly: boolean = false, includeNested: boolean = true, includeItSelf: boolean = false, build: NestedWalkBuild = "rows"): void {
     if (visibleOnly && !this.isVisible) return;
-    this.collectNestedQuestionsCore(questions, visibleOnly, includeNested, includeItSelf);
+    this.collectNestedQuestionsCore(questions, visibleOnly, includeNested, includeItSelf, build);
   }
-  protected collectNestedQuestionsCore(questions: Array<Question>, visibleOnly: boolean, includeNested: boolean, includeItSelf: boolean): void {
+  protected collectNestedQuestionsCore(questions: Array<Question>, visibleOnly: boolean, includeNested: boolean, includeItSelf: boolean, build: NestedWalkBuild): void {
     if (this.isListedAsNestedQuestion(includeItSelf)) questions.push(this);
     if (!this.canListNestedElements(includeNested)) return;
-    // "rows": the rows of visibleRows, as the matrices have always listed them.
+    // By default "rows": the rows of visibleRows, as the matrices have always listed them.
     this.forEachNestedElement(info => {
       // The content question of a custom question holds the wrapper's value; getNestedQuestions() has
       // never listed it. The total row is not listed either.
       if (info.location === "same" || info.role === "total") return;
       // addNestedQuestion() decides between the child itself (no includeNested) and its descendants.
-      getNestedElementQuestions(info).forEach(q => q.addNestedQuestion(questions, visibleOnly, includeNested, includeItSelf));
-    }, { build: "rows", visibleOnly: visibleOnly });
+      getNestedElementQuestions(info).forEach(q => q.addNestedQuestion(questions, visibleOnly, includeNested, includeItSelf, build));
+    }, { build: build, visibleOnly: visibleOnly });
   }
   // A question without nested instances and a custom question list themselves; a container lists itself only when asked.
   protected isListedAsNestedQuestion(includeItSelf: boolean): boolean {
@@ -3171,9 +3179,9 @@ export class Question extends SurveyElement<Question>
   }
   // A container type overrides this; a question without nested instances yields nothing.
   protected forEachNestedElementCore(visit: NestedElementVisit, build: NestedWalkBuild): boolean | void { }
-  addNestedQuestion(questions: Array<Question>, visibleOnly: boolean, includeNested: boolean, includeItSelf?: boolean): void {
+  addNestedQuestion(questions: Array<Question>, visibleOnly: boolean, includeNested: boolean, includeItSelf?: boolean, build?: NestedWalkBuild): void {
     if (includeNested) {
-      this.collectNestedQuestions(questions, visibleOnly, includeNested, includeItSelf);
+      this.collectNestedQuestions(questions, visibleOnly, includeNested, includeItSelf, build);
     } else {
       if (!visibleOnly || this.isVisible) {
         questions.push(this);

@@ -698,7 +698,7 @@ export class QuestionMatrixDynamicModel extends QuestionMatrixDropdownModelBase
   // "all" builds the rows, as it builds a Dynamic Panel's panels.
   protected forEachNestedWalkItem(build: NestedWalkBuild, func: NestedWalkItemVisit): boolean | void {
     const isDeferred = this.isRowsBuildDeferredValue && !this.generatedVisibleRows;
-    return super.forEachNestedWalkItem(build === "rows" && isDeferred ? "none" : build, func);
+    return super.forEachNestedWalkItem(build !== "all" && isDeferred ? "none" : build, func);
   }
   /**
    * The number of rows in the matrix.

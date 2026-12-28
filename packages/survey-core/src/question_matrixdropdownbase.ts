@@ -1999,9 +1999,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (!totalRow) return;
     return totalRow.cells.some(cell => !!cell?.question && visit({ element: cell.question, role: "total", segment: undefined, location: "nested", visible: true }));
   }
-  // "none": the generated rows; "rows": visibleRows; "all": allRows. visibleRows drops the rows rowsVisibleIf hides.
+  // "none": the generated rows; "rows" and "builtCells": visibleRows; "all": allRows. visibleRows drops the rows rowsVisibleIf hides.
   protected forEachNestedWalkItem(build: NestedWalkBuild, func: NestedWalkItemVisit): boolean | void {
-    const rows = build === "rows" ? this.visibleRows : (build === "all" ? this.allRows : this.generatedVisibleRows);
+    const rows = build === "none" ? this.generatedVisibleRows : (build === "all" ? this.allRows : this.visibleRows);
     if (!Array.isArray(rows)) return;
     const created = this.generatedVisibleRows;
     return rows.some((row, index) => func(row, rows === created ? index : created.indexOf(row), row.isVisible));
@@ -2011,8 +2011,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     build: NestedWalkBuild, visit: NestedElementVisit): boolean | void {
     const row = <MatrixDropdownRowModelBase>item;
     const segment = this.getRowDataSegment(position);
-    // "none" builds no question: a cell shown as text has none.
-    if (row.cells.some(cell => (build !== "none" || !!cell?.hasQuestion) && !!cell?.question && visit({ element: cell.question, role: "cell", segment: segment, location: "nested", visible: visible }))) return true;
+    // "none" and "builtCells" build no question: a cell shown as text has none.
+    const isBuilding = build === "rows" || build === "all";
+    if (row.cells.some(cell => (isBuilding || !!cell?.hasQuestion) && !!cell?.question && visit({ element: cell.question, role: "cell", segment: segment, location: "nested", visible: visible }))) return true;
     if (build === "all") row.ensureDetailPanel();
     return !!row.detailPanel && visit({ element: row.detailPanel, role: "detail", segment: segment, location: "nested", visible: visible });
   }
@@ -2714,12 +2715,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     super.onHidingContent();
     if (!this.generatedVisibleRows) return;
     const questions: Question[] = [];
-    // As collectNestedQuestions(questions, true), but a cell shown as text stays without a question.
-    if (this.isVisible) {
-      this.forEachNestedElement(info => {
-        if (info.role !== "total") getNestedElementQuestions(info).forEach(q => q.addNestedQuestion(questions, true, true, false));
-      }, { build: "none", visibleOnly: true });
-    }
+    this.collectNestedQuestions(questions, true, true, false, "none");
     questions.forEach(q => q.onHidingContent());
   }
   // The questions of the generated rows, the total row included; nothing is built.
@@ -2727,7 +2723,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (!this.generatedVisibleRows) return [];
     const res = new Array<Question>();
     this.forEachNestedElement(info => {
-      getNestedElementQuestions(info).forEach(q => q.addNestedQuestion(res, false, true, false));
+      getNestedElementQuestions(info).forEach(q => q.addNestedQuestion(res, false, true, false, "builtCells"));
     }, { build: "none", visibleOnly: false });
     return res;
   }

@@ -77,6 +77,9 @@ export class QuestionDateTimePickerModel extends Question {
       this._endInputValue = undefined;
       this.onRangeInputChanged();
     });
+    this.calendarValue.onPropertyChanged.add((_, options) => {
+      if ((options.name === "rangeStart" || options.name === "value") && this.isPopupVisible)this.updatePopupHeader();
+    });
     this.calendarValue.onZoomChanged.add(() => {
       if (this.isPopupVisible) {
         this.popupModelValue.recalculatePositionAfterRender(true);
@@ -474,6 +477,7 @@ export class QuestionDateTimePickerModel extends Question {
           if (!this.isTime) {
             this.updateCalendarValue();
             this.calendarViewModel.resetView();
+            this.updatePopupHeader();
           }
           if (this.isTime || this.isDateTime)this.updateTimeList(true);
         }
@@ -523,7 +527,8 @@ export class QuestionDateTimePickerModel extends Question {
     popup.onFooterActionsUpdated.fire(popup, { actions: this.getPopupFooterActions() });
   }
   // The phone sheet header. A range field with its own sheet (time, date and time) is titled by its caption,
-  // Start / End by default. Without captions, and in the one sheet of a date range, it is the question title.
+  // Start / End by default. The one sheet of a date range has both captions, and a chosen date replaces its caption:
+  // Start - End, 12/16/2026 - End, 12/16/2026 - 12/24/2026. Without captions it is the question title.
   private updatePopupHeader(): void {
     const popup = this.popupModelValue;
     if (!popup) return;
@@ -532,12 +537,26 @@ export class QuestionDateTimePickerModel extends Question {
     popup.description = isMobile ? this.locDescription.renderedHtml : "";
   }
   private getPopupTitle(): string {
-    const field = this.openedPopupTarget;
-    if (this.hasSeparateFieldPopup && this.showRangeLabels && (field === "start" || field === "end")) {
-      const caption = field === "end" ? this.locEndLabel : this.locStartLabel;
-      if (!!caption.renderedHtml) return caption.renderedHtml;
+    const captions = this.showRangeLabels ? this.getRangeSheetCaptions() : [];
+    const hasCaptions = captions.length > 0 && captions.every(caption => !!caption);
+    return hasCaptions ? captions.join(" " + this.rangeSeparatorText + " ") : this.locTitle.renderedHtml;
+  }
+  private getRangeSheetCaptions(): Array<string> {
+    const captions = [this.locStartLabel.renderedHtml, this.locEndLabel.renderedHtml];
+    if (this.hasSeparateFieldPopup) {
+      const index = ["start", "end"].indexOf(this.openedPopupTarget);
+      return index < 0 ? [] : [captions[index]];
     }
-    return this.locTitle.renderedHtml;
+    if (!this.calendar.range) return [];
+    return this.getChosenRangeDays().map((day, index) => !!day && !!captions[index] ? this.maskSettings.getMaskedValue(day) : captions[index]);
+  }
+  private getChosenRangeDays(): Array<string> {
+    const { rangeStart, value } = this.calendar;
+    if (!!rangeStart) {
+      const day = Helpers.convertDateToString(rangeStart);
+      return this.isRangeEndDay(day) ? [undefined, day] : [day, undefined];
+    }
+    return Array.isArray(value) ? value.map(date => Helpers.convertDateToString(date)) : [undefined, undefined];
   }
   // A phone time list (not columns, not a date and time) is searched with its own search box,
   // not by the text in the field
@@ -653,14 +672,18 @@ export class QuestionDateTimePickerModel extends Question {
     }
     this.hidePopup();
   }
+  // The field that the first range day belongs to while the second one is not chosen
+  private isRangeEndDay(day: string): boolean {
+    const [start, end] = this.getRangeInputDates();
+    return day === end || (day !== start && this.openedPopupTarget === "end");
+  }
   // Apply after the first range day keeps that field and leaves the other empty.
   // An unchanged one-side draft stays in its own field, whichever field opened the popup.
   private applyOpenRangeDay(): boolean {
     if (!this.range || !this.calendar.rangeStart) return false;
     const day = Helpers.convertDateToString(this.calendar.rangeStart);
     const text = this.maskSettings.getMaskedValue(day);
-    const [start, end] = this.getRangeInputDates();
-    const toEnd = day === end || (day !== start && this.openedPopupTarget === "end");
+    const toEnd = this.isRangeEndDay(day);
     if (toEnd) {
       this._startInputValue = undefined;
       this._endInputValue = text;

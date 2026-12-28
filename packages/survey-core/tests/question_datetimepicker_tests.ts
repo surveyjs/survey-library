@@ -710,17 +710,51 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.popupModel.title, "a desktop popup has no header").toBe("");
     q.popupModel.hide();
 
-    const dates = createQuestion({ range: true, title: "Your stay", startLabel: "Check-in" });
-    dates.isMobile = true;
-    dates.togglePopup("end");
-    expect(dates.popupModel.title, "one sheet for both dates: the question title").toBe("Your stay");
-    dates.popupModel.hide();
-
     const dateTime = createQuestion({ pickerType: "dateTime", range: true, title: "Trip" });
     dateTime.isMobile = true;
     dateTime.togglePopup("end");
     expect(dateTime.popupModel.title).toBe("End");
     dateTime.popupModel.hide();
+  });
+
+  test("The phone sheet of a date range is titled by both captions, a chosen date replaces its caption", () => {
+    const open = (field: string, value?: any, json: any = {}): QuestionDateTimePickerModel => {
+      const q = createQuestion({ range: true, title: "Your stay", startLabel: "Check-in", ...json });
+      q.isMobile = true;
+      if (!!value) q.value = value;
+      q.togglePopup(field);
+      return q;
+    };
+    const q = open("start");
+    expect(q.popupModel.title).toBe("Check-in \u2013 End");
+    q.calendar.selectDate(new Date(2026, 11, 16));
+    expect(q.popupModel.title).toBe("12/16/2026 \u2013 End");
+    q.calendar.selectDate(new Date(2026, 11, 24));
+    expect(q.popupModel.title).toBe("12/16/2026 \u2013 12/24/2026");
+    q.calendar.selectDate(new Date(2026, 11, 20));
+    expect(q.popupModel.title, "a new range").toBe("12/20/2026 \u2013 End");
+    q.popupModel.hide();
+    q.togglePopup("start");
+    expect(q.popupModel.title, "the choice was not applied").toBe("Check-in \u2013 End");
+    q.calendar.selectDate(new Date(2026, 11, 24));
+    q.calendar.selectDate(new Date(2026, 11, 16));
+    expect(q.popupModel.title, "the second day is earlier").toBe("12/16/2026 \u2013 12/24/2026");
+
+    const end = open("end");
+    end.calendar.selectDate(new Date(2026, 11, 16));
+    expect(end.popupModel.title, "the end field opened the sheet").toBe("Check-in \u2013 12/16/2026");
+    applyPopup(end);
+    expect(end.endInputValue, "Apply writes the day to the same field").toBe("12/16/2026");
+    end.togglePopup("start");
+    expect(end.popupModel.title, "only the end is filled").toBe("Check-in \u2013 12/16/2026");
+
+    expect(open("start", ["2026-12-15", "2026-12-31"]).popupModel.title, "a filled range").toBe("12/15/2026 \u2013 12/31/2026");
+    expect(open("start", undefined, { datePattern: "dd.mm.yyyy", defaultValue: ["2026-12-15", "2026-12-31"] }).popupModel.title, "the format of the fields").toBe("15.12.2026 \u2013 31.12.2026");
+    expect(open("start", ["2026-12-15", "2026-12-31"], { showRangeLabels: false }).popupModel.title, "no captions").toBe("Your stay");
+    const desktop = createQuestion({ range: true });
+    desktop.togglePopup("start");
+    desktop.calendar.selectDate(new Date(2026, 11, 15));
+    expect(desktop.popupModel.title, "a desktop popup has no header").toBe("");
   });
 
   test("Left, Right, Home and End move between the Date and Time tabs", () => {

@@ -419,6 +419,30 @@ describe("matrix cells without a question in view mode", () => {
     expect(getText("other")).toBe("typed");
   });
 
+  describe("the questions that format the values of a column", () => {
+    const spyFormatQuestions = () => {
+      const spy = vi.spyOn(MatrixDropdownColumn.prototype, "createCellQuestion");
+      return () => spy.mock.results.filter((_, index) => !spy.mock.calls[index][0]).map(res => res.value);
+    };
+
+    test("are disposed with the matrix", () => {
+      const getQuestions = spyFormatQuestions();
+      const survey = createSurvey({ columns: createColumns(2) });
+      survey.data = { matrix: createRecords(2, 2) };
+      expect(getTexts(getMatrix(survey))).toEqual([["v0-0", "v0-1"], ["v1-0", "v1-1"]]);
+      expect(getQuestions().filter(q => !q.isDisposed)).toHaveLength(2);
+      survey.dispose();
+      expect(getQuestions().filter(q => !q.isDisposed)).toHaveLength(0);
+    });
+    test("are disposed at once when the column needs a question in every cell", () => {
+      const getQuestions = spyFormatQuestions();
+      const survey = createSurvey({ columns: [{ name: "c0", cellType: "text" }, { name: "c1", cellType: "expression", expression: "{row.c0}" }] });
+      survey.data = { matrix: createRecords(1, 1) };
+      expect(getMatrix(survey).visibleRows[0].cells.map(cell => cell.hasQuestion)).toEqual([false, true]);
+      expect(getQuestions().filter(q => !q.isDisposed).map(q => q.name)).toEqual(["c0"]);
+    });
+  });
+
   test("editable, read-only and design matrices, and default row values keep the questions", () => {
     const hasQuestions = (survey: SurveyModel): boolean => getMatrix(survey).visibleRows[0].cells.every(cell => cell.hasQuestion);
     expect(hasQuestions(createSurvey({ columns: createColumns(2), rowCount: 1 }, { readOnly: false }))).toBe(true);

@@ -1291,6 +1291,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.clearGeneratedRows();
     this.disposeTotalRow();
     this.renderedTableHost.dispose();
+    this.disposeColumnQuestions();
     if (!!this.detailPanelValue) {
       this.unwatchRecordTemplateElement(this.detailPanelValue);
       this.detailPanelValue.dispose();
@@ -1699,7 +1700,9 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
       question.inMatrixMode = true;
       question.readOnlyCallback = (): boolean => true;
       question.updateCustomWidget();
-      this.columnQuestions.set(column, !column.isShowInMultipleColumns && this.isTextQuestion(question) ? question : undefined);
+      const isText = !column.isShowInMultipleColumns && this.isTextQuestion(question);
+      if (!isText) question.dispose();
+      this.columnQuestions.set(column, isText ? question : undefined);
     }
     return !!this.columnQuestions.get(column);
   }
@@ -1729,10 +1732,13 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     res.updateValueFromSurvey(index < 0 ? undefined : this.getListRecordAt(index)?.[res.getValueName()]);
     return res;
   }
-  // The mode, the handlers, the columns or the locale changed: a cell that cannot be a text any more gets its question.
-  updateTextCells(): void {
+  private disposeColumnQuestions(): void {
     this.columnQuestions.forEach(question => question?.dispose());
     this.columnQuestions.clear();
+  }
+  // The mode, the handlers, the columns or the locale changed: a cell that cannot be a text any more gets its question.
+  updateTextCells(): void {
+    this.disposeColumnQuestions();
     const rows = (this.generatedVisibleRows || []).filter(row => row.hasTextCells);
     if (rows.length === 0) return;
     this.resetRenderedTable();

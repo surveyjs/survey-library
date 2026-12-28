@@ -44,7 +44,7 @@
 
         <!-- Events from the button must not reach the item: no drag start, no (un)ranking on click, no reordering by arrow keys -->
         <div
-          v-if="question.isRankDropdownVisible(item)"
+          v-if="question.isRankDropdownVisible(item, !!unrankedItem)"
           :class="question.cssClasses.itemRankDropdown"
           v-on:pointerdown.stop
           v-on:pointerup.stop
@@ -61,7 +61,7 @@
         >
           {{ indexText }}
         </div>
-        <div v-else :class="question.getItemIndexClasses(item)">
+        <div v-else :class="question.getItemIndexClasses(item, unrankedItem)">
           <svg>
             <use :xlink:href="question.emptyIndexSvgIcon"></use>
           </svg>

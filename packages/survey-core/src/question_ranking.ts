@@ -133,11 +133,12 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     );
   }
 
-  public getItemIndexClasses(item: ItemValue) {
+  public getItemIndexClasses(item: ItemValue, unrankedItem?: boolean) {
     let noNumber;
 
     if (this.selectToRankEnabled) {
-      noNumber = this.unRankingChoices.indexOf(item) !== -1;
+      // In rank dropdown mode the unranked area always shows the "+" button, also while an item animates out of it
+      noNumber = this.unRankingChoices.indexOf(item) !== -1 || (!!unrankedItem && !!this.rankDropdownEnabled);
     } else {
       noNumber = this.isEmpty();
     }
@@ -700,8 +701,12 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
    */
   @property({ defaultValue: false }) rankDropdownEnabled: boolean;
 
-  public isRankDropdownVisible(item: ItemValue): boolean {
-    return !!this.rankDropdownEnabled && this.rankingChoices.indexOf(item) > -1;
+  // Renderers pass unrankedItem for the area the item is drawn in. While an item animates out of an area,
+  // its copy there keeps that area's look: the "+" in the unranked area, the dropdown in the ranked one
+  public isRankDropdownVisible(item: ItemValue, unrankedItem?: boolean): boolean {
+    if (!this.rankDropdownEnabled) return false;
+    if (unrankedItem !== undefined) return !unrankedItem;
+    return this.rankingChoices.indexOf(item) > -1;
   }
   // The rank dropdown action's ComputedUpdaters collect their dependencies only on the first run,
   // so these methods read every property they depend on, without short-circuiting
@@ -743,7 +748,17 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     return action;
   }
   private createRankDropdownAction(item: ItemValue): Action {
-    const getTitle = (): string => this.getRankDropdownValue(item) || "\u2013";
+    let lastTitle = "\u2013";
+    const getTitle = (): string => {
+      const value = this.getRankDropdownValue(item);
+      const index = this.rankingChoices.indexOf(item);
+      const isSelectToRank = this.selectToRankEnabled;
+      // An item animating out of the ranked area keeps the rank it had
+      if (index < 0) return lastTitle;
+      // In selectToRank mode every ranked item has a rank, also while the value is being cleared
+      lastTitle = isSelectToRank ? index + 1 + "" : (value || "\u2013");
+      return lastTitle;
+    };
     const action = createDropdownActionModel({
       id: this.getItemId(item) + "_rank",
       title: <any>new ComputedUpdater(getTitle),

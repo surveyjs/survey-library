@@ -218,8 +218,8 @@ export class SurveyQuestionRankingItem extends ReactSurveyElement {
               </svg>
             </div>
 
-            {this.question.isRankDropdownVisible(this.item) ? this.renderRankDropdown() :
-              <div className={this.question.getItemIndexClasses(this.item)}>
+            {this.question.isRankDropdownVisible(this.item, !!this.unrankedItem) ? this.renderRankDropdown() :
+              <div className={this.question.getItemIndexClasses(this.item, this.unrankedItem)}>
                 {(!this.unrankedItem && this.indexText) ? this.indexText : this.renderEmptyIcon()}
               </div>
             }

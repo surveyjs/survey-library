@@ -188,6 +188,41 @@ describe("question ranking: rank dropdown", () => {
     expect(q.value).toEqual(["a", "c"]);
   });
 
+  test("selectToRank: an item still rendered in the unranked area keeps the \"+\" instead of the dropdown", () => {
+    const { q } = createSurvey({ selectToRankEnabled: true });
+    const item = q.unRankingChoices[0];
+    const emptyClass = q.cssClasses.itemIndexEmptyMode;
+    q.value = [item.value];
+    expect(q.rankingChoices.indexOf(item)).toBe(0);
+
+    expect(q.isRankDropdownVisible(item, true)).toBe(false);
+    expect(q.getItemIndexClasses(item, true)).toContain(emptyClass);
+    expect(q.isRankDropdownVisible(item, false)).toBe(true);
+    expect(q.isRankDropdownVisible(item)).toBe(true);
+    expect(q.getItemIndexClasses(item)).not.toContain(emptyClass);
+  });
+
+  test("selectToRank: an item still rendered in the ranked area keeps its dropdown and rank", () => {
+    const { q } = createSurvey({ selectToRankEnabled: true, defaultValue: ["a", "b"] });
+    const item = q.rankingChoices[1];
+    const action = q.getRankDropdownAction(item);
+    expect(action.title).toBe("2");
+
+    q.value = ["a"];
+    expect(q.unRankingChoices.indexOf(item)).toBeGreaterThan(-1);
+    expect(q.isRankDropdownVisible(item, false)).toBe(true);
+    expect(q.isRankDropdownVisible(item, true)).toBe(false);
+    expect(q.isRankDropdownVisible(item)).toBe(false);
+    expect(action.title).toBe("2");
+
+    q.value = [item.value, "a"];
+    expect(action.title).toBe("1");
+
+    q.value = [];
+    expect(q.isRankDropdownVisible(item, false)).toBe(true);
+    expect(action.title).toBe("1");
+  });
+
   test("aria-label contains the item text", () => {
     const { q } = createSurvey();
     expect(q.getRankDropdownAction(q.rankingChoices[1]).ariaLabel).toBe("Rank for b");

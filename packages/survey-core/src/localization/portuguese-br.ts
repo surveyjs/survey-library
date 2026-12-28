@@ -303,6 +303,8 @@ export var portugueseBrSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Todas as opções foram selecionadas para classificação",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Arraste as opções aqui para classificá-las",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ranking para {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
@@ -495,8 +497,6 @@ export var portugueseBrSurveyStrings = {
   richTextCopyLink: "Copiar link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Editar link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ou mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Digite um link que comece com http://, https:// ou mailto:"
 };

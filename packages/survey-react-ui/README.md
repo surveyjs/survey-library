@@ -85,7 +85,18 @@ A theme adapter maps an existing design system's CSS variables onto SurveyJS des
 ```js
 import "survey-core/survey-core.css";
 import "survey-core/themes/adapters/shadcn-default.css";
+import { setupThemeAdapter } from "survey-core";
+
+setupThemeAdapter("shadcn");
 ```
+
+To add a ready-made form to a shadcn/ui app, run:
+
+```sh
+npx shadcn@latest add @surveyjs/survey-form
+```
+
+See [SurveyJS in the shadcn/ui directory](https://ui.shadcn.com/docs/directory?q=surveyjs) and the [SurveyJS shadcn/ui starter project](https://github.com/surveyjs/surveyjs-shadcn-starter).
 
 Adapters are available for [Bootstrap](https://getbootstrap.com) (plus Bootswatch variants), [Material UI](https://mui.com), [shadcn/ui](https://ui.shadcn.com), and [Tailwind CSS v4](https://tailwindcss.com) (`tailwind4.css`), with matching icon sets (`survey-core/themes/adapters/icons/lucide`, `.../icons/mui`). See [Theme Adapters](https://surveyjs.io/themes/theme-adapters).
 

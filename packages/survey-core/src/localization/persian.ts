@@ -301,6 +301,8 @@ export var persianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "همه گزینه ها برای رتبه بندی انتخاب می شوند",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "گزینه ها را در اینجا بکشید تا آنها را رتبه بندی کنید",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "رتبه برای {0}",
   // [Auto-translated] "OK"
   ok: "باشه",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var persianSurveyStrings = {
   richTextCopyLink: "کپی لینک",
   // [Auto-translated] "Edit link"
   richTextEditLink: "ویرایش لینک",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://، https:// یا پست:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "لینکی وارد کنید که با http://، https:// یا mailto شروع می شود:"
 };

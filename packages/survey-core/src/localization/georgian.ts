@@ -301,6 +301,8 @@ export var georgianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "ყველა არჩევანი შეირჩევა რეიტინგისთვის",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "გადაიტანეთ არჩევანი აქ, რომ დაასახელოთ ისინი",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "რეიტინგი {0}",
   // [Auto-translated] "OK"
   ok: "კარგი",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var georgianSurveyStrings = {
   richTextCopyLink: "ბმულის კოპირება",
   // [Auto-translated] "Edit link"
   richTextEditLink: "ბმულის რედაქტირება",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ან mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "შეიყვანეთ ბმული, რომელიც იწყება http://, https:// ან mailto-თი:"
 };

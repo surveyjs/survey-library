@@ -301,6 +301,8 @@ export var norwegianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle valg er valgt for rangering",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Dra valg hit for å rangere dem",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang for {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
@@ -511,8 +513,6 @@ export var norwegianSurveyStrings = {
   richTextCopyLink: "Kopier lenke",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Rediger lenke",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// eller mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Skriv inn en lenke som starter med http://, https:// eller mailto:"
 };

@@ -301,6 +301,8 @@ export var slovenianStrings = {
   selectToRankEmptyRankedAreaText: "Vse možnosti so izbrane za razvrščanje",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Povlecite izbire sem, da jih razvrstite",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang za {0}",
   // "OK"
   ok: "V redu",
   // "Cancel"
@@ -493,8 +495,6 @@ export var slovenianStrings = {
   richTextCopyLink: "Kopiraj povezavo",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Povezava za urejanje",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ali mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Vnesite povezavo, ki se začne z http://, https:// ali mailto:"
 };

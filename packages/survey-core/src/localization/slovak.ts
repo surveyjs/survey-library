@@ -301,6 +301,8 @@ export var slovakSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Všetky možnosti sú vybrané na poradie",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Presunutím možností sem ich zoradíte",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Hodnosť pre {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -511,8 +513,6 @@ export var slovakSurveyStrings = {
   richTextCopyLink: "Kopírovať odkaz",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Odkaz na úpravu",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// alebo mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Zadajte odkaz, ktorý začína na http://, https:// alebo mailto:"
 };

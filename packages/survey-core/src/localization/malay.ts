@@ -301,6 +301,8 @@ export var malaySurveyStrings = {
   selectToRankEmptyRankedAreaText: "Semua pilihan dipilih untuk kedudukan",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Seret pilihan di sini untuk meletakkan kedudukan mereka",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Pangkat untuk {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var malaySurveyStrings = {
   richTextCopyLink: "Salin pautan",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Sunting pautan",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, atau mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Masukkan pautan yang bermula dengan http://, https://, atau mailto:"
 };

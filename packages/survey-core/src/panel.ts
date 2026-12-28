@@ -39,6 +39,7 @@ import { getScrollBehavior } from "./utils/reduced-motion";
 import { PanelLayoutColumnModel } from "./panel-layout-column";
 import { ValidationContext, IVerifyDataContext } from "./question";
 import { Scope } from "./utils/scope";
+import { ValueNameIndex } from "./data/value-name-index";
 
 class LazyRowsObserver {
   private observer: IntersectionObserver;
@@ -893,39 +894,15 @@ export class PanelModelBase extends SurveyElement<Question>
     return null;
   }
   public getQuestionByValueName(valueName: string, caseInsensitive: boolean = false): Question {
-    const list = this.getValueNameIndex().get(valueName.toLowerCase());
-    if (!list) return null;
-    if (caseInsensitive) return list[0];
-    for (let i = 0; i < list.length; i++) {
-      if (list[i].getValueName() == valueName) return list[i];
-    }
-    return null;
+    return this.getQuestionsByValueName(valueName, caseInsensitive)[0] || null;
   }
+  private valueNameIndex: ValueNameIndex;
   public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
-    const list = this.getValueNameIndex().get(valueName.toLowerCase());
-    if (!list) return [];
-    if (caseInsensitive) return [].concat(list);
-    return list.filter(q => q.getValueName() == valueName);
-  }
-  private valueNameIndex: Map<string, Array<Question>>;
-  private valueNameIndexSource: Array<Question>;
-  // Questions by lower-case value name, in the order of `questions`. A record's value reads
-  // ({panel.x}) look names up here on every read, so a scan of `questions` per read is too slow.
-  // `questions` is a new array after any change of the list or of a question's name or value name.
-  private getValueNameIndex(): Map<string, Array<Question>> {
-    const questions = this.questions;
-    if (this.valueNameIndexSource !== questions) {
-      const index = new Map<string, Array<Question>>();
-      for (let i = 0; i < questions.length; i++) {
-        const name = questions[i].getValueName().toLowerCase();
-        const list = index.get(name);
-        if (list) list.push(questions[i]);
-        else index.set(name, [questions[i]]);
-      }
-      this.valueNameIndex = index;
-      this.valueNameIndexSource = questions;
+    // `questions` is a new array after any change of the list or of a question's name or value name.
+    if (this.valueNameIndex?.questions !== this.questions) {
+      this.valueNameIndex = new ValueNameIndex(this.questions);
     }
-    return this.valueNameIndex;
+    return this.valueNameIndex.get(valueName, caseInsensitive);
   }
   /**
    * Returns a JSON object with question values nested in the panel/page.

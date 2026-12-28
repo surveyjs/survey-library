@@ -7792,6 +7792,61 @@ describe("Survey", () => {
     expect(survey.getCorrectAnswerCount(), "getCorrectAnswerCount, the answer is correct").toBe(1);
     expect(survey.getIncorrectAnswerCount(), "getIncorrectAnswerCount, the answer is correct").toBe(0);
   });
+  describe("Quiz: getCorrectAnswerCount() and isAnswerCorrect() of choice questions agree", () => {
+    const orderlessTypes = ["checkbox", "tagbox", "imagepicker"];
+    const allTypes = [...orderlessTypes, "ranking"];
+    const createQuiz = (type: string, props: any): SurveyModel => {
+      const multiSelect = type === "imagepicker" ? { multiSelect: true } : {};
+      return new SurveyModel({ elements: [{ type: type, name: "q1", ...multiSelect, ...props }] });
+    };
+    const checkAnswer = (survey: SurveyModel, value: any, score: number, isCorrect: boolean, info: string) => {
+      const q = survey.getQuestionByName("q1");
+      if (value !== undefined) q.value = value;
+      expect(survey.getCorrectAnswerCount(), info + ", getCorrectAnswerCount").toBe(score);
+      expect(q.isAnswerCorrect(), info + ", isAnswerCorrect").toBe(isCorrect);
+    };
+    test.each(orderlessTypes)("%s: object values in another order", (type) => {
+      const choices = [1, 2, 3].map(id => ({ value: { id: id }, text: "item" + id }));
+      const survey = createQuiz(type, { choices: choices, correctAnswer: [{ id: 1 }, { id: 2 }] });
+      checkAnswer(survey, [{ id: 2 }, { id: 1 }], 1, true, "another order");
+      checkAnswer(survey, [{ id: 1 }, { id: 2 }], 1, true, "the same order");
+      checkAnswer(survey, [{ id: 2 }, { id: 3 }], 0, false, "wrong");
+    });
+    test.each(orderlessTypes)("%s: plain values in another order", (type) => {
+      const survey = createQuiz(type, { choices: ["a", "b", "c"], correctAnswer: ["a", "b"] });
+      checkAnswer(survey, ["b", "a"], 1, true, "another order");
+      checkAnswer(survey, ["b", "c"], 0, false, "wrong");
+      checkAnswer(survey, ["a"], 0, false, "incomplete");
+      checkAnswer(survey, ["a", "b", "c"], 0, false, "excess");
+    });
+    test.each(orderlessTypes)("%s: repeated values", (type) => {
+      const choices = ["a", "b", "c"];
+      checkAnswer(createQuiz(type, { choices: choices, correctAnswer: ["a", "b"] }), ["a", "a"], 0, false, "repeated in the value");
+      checkAnswer(createQuiz(type, { choices: choices, correctAnswer: ["a", "a"] }), ["a", "b"], 0, false, "repeated in the key");
+      checkAnswer(createQuiz(type, { choices: choices, correctAnswer: ["a", "b", "b"] }), ["a", "a", "b"], 0, false, "repeated in both");
+    });
+    test.each(allTypes)("%s: no correctAnswer or no answer", (type) => {
+      const choices = ["a", "b"];
+      checkAnswer(createQuiz(type, { choices: choices }), ["a", "b"], 0, false, "no correctAnswer");
+      checkAnswer(createQuiz(type, { choices: choices, correctAnswer: ["a", "b"] }), undefined, 0, false, "no answer");
+      checkAnswer(createQuiz(type, { choices: choices }), undefined, 0, false, "neither");
+    });
+    test.each(allTypes)("%s: a hidden question", (type) => {
+      const survey = createQuiz(type, { choices: ["a", "b", "c"], correctAnswer: ["a", "b", "c"], visible: false });
+      checkAnswer(survey, ["a", "b", "c"], 0, true, "right");
+      checkAnswer(survey, type === "ranking" ? ["b", "a", "c"] : ["a", "b"], 0, false, "wrong");
+    });
+    test("checkbox: strings are trimmed even if comparator.trimStrings is false", () => {
+      const survey = createQuiz("checkbox", { choices: [{ value: { id: "a " } }, { value: { id: "b" } }], correctAnswer: [{ id: "a " }, { id: "b" }] });
+      const oldTrimStrings = settings.comparator.trimStrings;
+      try {
+        settings.comparator.trimStrings = false;
+        checkAnswer(survey, [{ id: "a" }, { id: "b" }], 1, true, "trimStrings is false");
+      } finally {
+        settings.comparator.trimStrings = oldTrimStrings;
+      }
+    });
+  });
   test("Quiz, correct, incorrect answers and onCheckAnswerCorrect event", () => {
     const survey = new SurveyModel({
       "elements": [
@@ -23748,7 +23803,8 @@ describe("Survey: expressions read values and variables by name, ignoring letter
   // object, so the first read after it is installed indexes the keys again; that one is not counted.
   function watchKeyEnumerations(survey: SurveyModel, hashName: "valuesHash" | "variablesHash"): { count: number } {
     const res = { count: 0 };
-    (<any>survey)[hashName] = new Proxy((<any>survey)[hashName], {
+    const [owner, key] = hashName === "valuesHash" ? [(<any>survey).valuesStore, "hash"] : [<any>survey, hashName];
+    owner[key] = new Proxy(owner[key], {
       ownKeys(target: any) {
         res.count++;
         return Reflect.ownKeys(target);

@@ -301,6 +301,8 @@ export var romanianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Toate opțiunile sunt selectate pentru clasare",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Trageți opțiunile aici pentru a le clasifica",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang pentru {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var romanianSurveyStrings = {
   richTextCopyLink: "Copiază linkul",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Editează linkul",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// sau mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Introduceți un link care începe cu http://, https:// sau mailto:"
 };

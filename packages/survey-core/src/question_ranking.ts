@@ -9,11 +9,14 @@ import { QuestionCheckboxModel } from "./question_checkbox";
 import { keyboardHint, advanceKeyboardHints, IKeyboardHintData } from "./keyboard-hints";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { IsMobile } from "./utils/devices";
-import { Helpers } from "./helpers";
 import { settings } from "../src/settings";
 import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
 import { DragOrClickHelper } from "./utils/dragOrClickHelper";
 import { classesToSelector } from "./utils/dom-utils";
+import { Action, IAction } from "./actions/action";
+import { createDropdownActionModel } from "./actions/dropdown-action";
+import { ComputedUpdater } from "./base";
+import { ListModel } from "./list";
 
 /**
  * A class that describes the Ranking question type.
@@ -34,6 +37,8 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       this.clearValue(true);
       this.setDragDropRankingChoices();
       this.updateRankingChoicesSync();
+      // The content css depends on selectToRankEnabled (container queries stack the areas in a narrow question)
+      this.updateElementCss();
     }
   }
   public getType(): string {
@@ -44,10 +49,14 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       keyboardHint(this, "keyboardHintNextItemText", ["tab"]),
       keyboardHint(this, "keyboardHintMoveText", ["arrowsVertical"])
     ];
+    // Rank dropdown: Enter on an item opens its rank list (instead of advancing)
+    if (this.rankDropdownEnabled) {
+      hints.push(keyboardHint(this, "keyboardHintOpenText", ["enter"]));
+    }
     if (this.selectToRankEnabled) {
       hints.push(keyboardHint(this, "keyboardHintToggleText", ["space"]));
     }
-    return hints.concat(advanceKeyboardHints(this));
+    return this.rankDropdownEnabled ? hints : hints.concat(advanceKeyboardHints(this));
   }
   protected getViewDisplayText(): string {
     const value = this.value;
@@ -79,6 +88,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
       !!this.isDesignMode && this.cssClasses.rootDesignMode,
       this.hasCssError() && this.cssClasses.itemOnError,
       settings.rankingDragHandleArea === "icon" && this.cssClasses.rootDragHandleAreaIcon,
+      this.rankDropdownEnabled && this.cssClasses.rootRankDropdownMod,
       this.selectToRankEnabled && this.cssClasses.rootSelectToRankMod,
       this.isEmpty() && this.cssClasses.rootSelectToRankEmptyValueMod,
       this.selectToRankEnabled && this.renderedSelectToRankAreasLayout === "horizontal" && this.cssClasses.rootSelectToRankAlignHorizontal,
@@ -93,7 +103,14 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     return true;
   }
   protected getItemClassCore(item: ItemValue, options: any): string {
-    return toCssClasses(super.getItemClassCore(item, options), this.currentDropTarget === item && this.cssClasses.itemGhostMod);
+    const isEditable = !this.isReadOnly && !this.isDesignMode;
+    return toCssClasses(
+      super.getItemClassCore(item, options),
+      isEditable && !item.isEnabled && this.cssClasses.itemDisabled,
+      // Not cssClasses.itemHover: the base class adds it to the items of a read-only question as well
+      isEditable && item.isEnabled && this.cssClasses.itemAllowHover,
+      this.currentDropTarget === item && this.cssClasses.itemGhostMod
+    );
   }
 
   public getContainerClasses(containerType?: string) {
@@ -140,9 +157,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     this.setDragDropRankingChoices();
     this.updateRankingChoicesSync();
   }
-  public isAnswerCorrect(): boolean {
-    return Helpers.isArraysEqual(this.value, this.correctAnswer, false, undefined, undefined, this.getSurveyRuntimeSettings());
-  }
+  protected getAnswerCorrectIgnoreOrder(): boolean { return false; }
   get requireStrictCompare(): boolean { return true; }
   onSurveyValueChanged(newValue: any) {
     super.onSurveyValueChanged(newValue);
@@ -165,13 +180,19 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
 
   protected onVisibleChoicesChanged = (): void => {
     super.onVisibleChoicesChanged();
+    this.disposeUnusedRankDropdownActions();
 
-    if (this.carryForwardStartUnranked && !this.isValueSetByUser && !this.selectToRankEnabled && !this.defaultValue) {
+    if (this.selectToRankEnabled || this.isHoldingStaleValue) {
+      this.updateRankingChoices();
+      return;
+    }
+
+    if (this.carryForwardStartUnranked && !this.isValueSetByUser && !this.defaultValue) {
       this.runDeletingEmptyValues((): void => { this.value = []; });
     }
 
     // ranking question with only one choice doesn't make sense
-    if (this.visibleChoices.length === 1 && !this.selectToRankEnabled) {
+    if (this.visibleChoices.length === 1) {
       this.value = [];
       this.value.push(this.visibleChoices[0].value);
       this.updateRankingChoices();
@@ -179,11 +200,6 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     }
 
     if (this.isEmpty()) {
-      this.updateRankingChoices();
-      return;
-    }
-
-    if (this.selectToRankEnabled) {
       this.updateRankingChoices();
       return;
     }
@@ -461,6 +477,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   ): void => {
     const target: HTMLElement = <HTMLElement>event.target;
 
+    if (this.isRankDropdownNode(target)) return;
     if (!this.isDragStartNodeValid(target)) return;
 
     if (
@@ -485,6 +502,8 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     if (!this.selectToRankEnabled) return;
 
     const target: HTMLElement = <HTMLElement>event.target;
+    // A click on the rank dropdown opens it; it must not unrank the item
+    if (this.isRankDropdownNode(target)) return;
 
     if (
       this.isAllowStartDrag(target, choice)
@@ -542,6 +561,14 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
 
   public handleKeydown = (event: KeyboardEvent, choice: ItemValue): void => {
     if (this.isReadOnlyAttr) return;
+    if (this.isRankDropdownNode(<HTMLElement>event.target)) return;
+    if ((event.key === "Enter" || event.keyCode === 13) && this.isRankDropdownVisible(choice)) {
+      if (!this.isDesignMode) {
+        this.openRankDropdown(choice);
+        event.preventDefault();
+      }
+      return;
+    }
     if (event.key === "Enter" || event.keyCode === 13) {
       if (this.canCommitAutoAdvanceOnEnter(event)) {
         this.commitAutoAdvance(event);
@@ -659,6 +686,139 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
    * Disable this property if you want to start dragging when users perform a scroll gesture.
   */
   @property() longTap: boolean;
+  /**
+   * Specifies whether respondents can choose a rank from a drop-down list.
+   *
+   * Default value: `false`
+   *
+   * Selecting a rank moves the choice to that position and shifts the choices in between by one position.
+   *
+   * When [`selectToRankEnabled`](#selectToRankEnabled) is `true`, only choices in the ranked area have a drop-down list.
+   */
+  @property({ defaultValue: false }) rankDropdownEnabled: boolean;
+
+  public isRankDropdownVisible(item: ItemValue): boolean {
+    return !!this.rankDropdownEnabled && this.rankingChoices.indexOf(item) > -1;
+  }
+  // The rank dropdown action's ComputedUpdaters collect their dependencies only on the first run,
+  // so these methods read every property they depend on, without short-circuiting
+  public isRankDropdownDisabled(item: ItemValue): boolean {
+    const isReadOnly = this.isReadOnlyOrDesignMode();
+    const isEnabled = item.enabled;
+    return isReadOnly || !isEnabled;
+  }
+  private isReadOnlyOrDesignMode(): boolean {
+    const isReadOnly = this.isReadOnly;
+    const isDesignMode = !!this.isDesignMode;
+    return isReadOnly || isDesignMode;
+  }
+  private getRankDropdownValue(item: ItemValue): string {
+    const index = this.rankingChoices.indexOf(item);
+    if (this.isEmpty()) return "";
+    return index > -1 ? index + 1 + "" : "";
+  }
+  private getRankDropdownAriaLabel(item: ItemValue): string {
+    return this.getLocalizationFormatString("rankDropdownAriaLabel", item.text);
+  }
+  public setItemRank(item: ItemValue, rank: number | string): void {
+    if (this.isRankDropdownDisabled(item)) return;
+    const fromIndex = this.rankingChoices.indexOf(item);
+    const toIndex = Number(rank) - 1;
+    if (fromIndex < 0 || isNaN(toIndex) || toIndex < 0 || toIndex >= this.rankingChoices.length) return;
+    this.dragDropRankingChoices.reorderRankedItem(this, fromIndex, toIndex);
+    this.setValue();
+  }
+  // The rank dropdown is rendered as a dropdown action (a tertiary x-small button that opens the SurveyJS list popup).
+  // One action per item, created on first render and reused; its title follows the item's rank.
+  private rankDropdownActions: Map<ItemValue, Action> = new Map();
+  public getRankDropdownAction(item: ItemValue): Action {
+    let action = this.rankDropdownActions.get(item);
+    if (!action) {
+      action = this.createRankDropdownAction(item);
+      this.rankDropdownActions.set(item, action);
+    }
+    return action;
+  }
+  private createRankDropdownAction(item: ItemValue): Action {
+    const getTitle = (): string => this.getRankDropdownValue(item) || "\u2013";
+    const action = createDropdownActionModel({
+      id: this.getItemId(item) + "_rank",
+      title: <any>new ComputedUpdater(getTitle),
+      showTitle: true,
+      // The item is the tab stop (arrows move it, Enter opens this list), so the button is not
+      disableTabStop: true,
+      // The chevron is the action's icon, placed after the rank by CSS (as in the pager and the sort bar)
+      iconName: "icon-chevrondown-16x16",
+      iconSize: "auto",
+      appearance: { style: "neutral", mode: "tertiary", size: "x-small", showBorder: true },
+      // Read-only (and design mode) is its own look; a disabled item keeps the action's disabled state
+      innerCss: <any>new ComputedUpdater(() => toCssClasses(
+        this.cssClasses.itemRankDropdownControl,
+        this.isReadOnlyOrDesignMode() && this.cssClasses.itemRankDropdownControlReadOnly
+      )),
+      enabled: <any>new ComputedUpdater(() => !this.isRankDropdownDisabled(item)),
+      ariaLabel: <any>new ComputedUpdater(() => this.getRankDropdownAriaLabel(item)),
+      // The list is filled when it opens, so it always matches the current number of ranked items
+      action: (): void => {
+        this.isRankDropdownOpenedFromKeyboard = false;
+        this.updateRankDropdownList(action, item);
+      },
+    }, {
+      items: [],
+      allowSelection: true,
+      // Opens right under the button, centered on it
+      verticalPosition: "bottom",
+      horizontalPosition: "center",
+      onSelectionChanged: (listItem: IAction): void => {
+        this.setItemRank(item, listItem.id);
+        // The dropdown has written the picked title onto the button; restore the rank-based title
+        action.title = getTitle();
+        // Opened from the keyboard: the focus goes back to the item at its new place, to go on with the keyboard
+        if (this.isRankDropdownOpenedFromKeyboard) {
+          this.isRankDropdownOpenedFromKeyboard = false;
+          const index = this.rankingChoices.indexOf(item);
+          setTimeout(() => { this.focusItem(index, this.selectToRankEnabled ? "to-container" : undefined); }, 1);
+        }
+      },
+    }, this);
+    return action;
+  }
+  public openRankDropdown(item: ItemValue): void {
+    if (!this.isRankDropdownVisible(item) || this.isRankDropdownDisabled(item)) return;
+    const action = this.getRankDropdownAction(item);
+    // Not a user (mouse) action: the popup takes focus, so the list is used with the keyboard
+    action.action(action, false);
+    this.isRankDropdownOpenedFromKeyboard = true;
+  }
+  private isRankDropdownOpenedFromKeyboard: boolean = false;
+  private updateRankDropdownList(action: Action, item: ItemValue): void {
+    const list = <ListModel>action.popupModel.contentComponentData.model;
+    const items: Array<IAction> = this.rankingChoices.map((_, index) => <IAction>{ id: index + 1 + "", title: index + 1 + "" });
+    list.setItems(items);
+    const value = this.getRankDropdownValue(item);
+    list.selectedItem = items.filter(i => i.id === value)[0];
+    // Opened from the keyboard, the list puts the focus on the current rank (as the dropdown question does)
+    action.popupModel.focusFirstInputSelector = list.selectedItem ? classesToSelector(list.cssClasses.itemSelected) : "";
+  }
+  private disposeRankDropdownActions(): void {
+    this.rankDropdownActions.forEach(action => action.dispose());
+    this.rankDropdownActions.clear();
+  }
+  // Actions of choices that were removed or replaced are not rendered anymore
+  private disposeUnusedRankDropdownActions(): void {
+    this.rankDropdownActions.forEach((action, item) => {
+      if ((<Array<ItemValue>>this.visibleChoices).indexOf(item) > -1) return;
+      action.dispose();
+      this.rankDropdownActions.delete(item);
+    });
+  }
+  public dispose(): void {
+    this.disposeRankDropdownActions();
+    super.dispose();
+  }
+  private isRankDropdownNode(target: HTMLElement): boolean {
+    return !!this.rankDropdownEnabled && !!target?.closest && !!target.closest(classesToSelector(this.cssClasses.itemRankDropdown));
+  }
 
   protected getDefaultItemComponent(): string {
     return "sv-ranking-item";
@@ -763,6 +923,10 @@ Serializer.addClass(
       default: true,
       visible: false,
       isSerializable: false,
+    },
+    {
+      name: "rankDropdownEnabled:switch",
+      default: false,
     },
     {
       name: "selectToRankEnabled:switch",

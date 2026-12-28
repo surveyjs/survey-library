@@ -301,6 +301,8 @@ export var bulgarianStrings = {
   selectToRankEmptyRankedAreaText: "Всички избори се избират за класиране",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Плъзнете изборите тук, за да ги класирате",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ранг за {0}",
   // [Auto-translated] "OK"
   ok: "Добре",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var bulgarianStrings = {
   richTextCopyLink: "Копирай линка",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Редактиране на връзка",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// или mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Въведете връзка, която започва с http://, https:// или mailto:"
 };

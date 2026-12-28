@@ -301,6 +301,8 @@ export var thaiStrings = {
   selectToRankEmptyRankedAreaText: "ตัวเลือกทั้งหมดถูกเลือกสําหรับการจัดอันดับ",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "ลากตัวเลือกที่นี่เพื่อจัดอันดับ",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "อันดับสําหรับ {0}",
   // [Auto-translated] "OK"
   ok: "ตกลง, ได้",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var thaiStrings = {
   richTextCopyLink: "คัดลอกลิงก์",
   // [Auto-translated] "Edit link"
   richTextEditLink: "แก้ไขลิงก์",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// หรือ mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "ป้อนลิงก์ที่ขึ้นต้นด้วย http://, https:// หรือ mailto:"
 };

@@ -301,6 +301,8 @@ export var teluguStrings = {
   selectToRankEmptyRankedAreaText: "ర్యాంకింగ్ కొరకు అన్ని ఎంపికలు ఎంపిక చేయబడతాయి.",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "వాటిని ర్యాంక్ చేయడం కొరకు ఎంపికలను ఇక్కడ డ్రాగ్ చేయండి",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} ర్యాంక్",
   // [Auto-translated] "OK"
   ok: "సరే",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var teluguStrings = {
   richTextCopyLink: "కాపీ లింక్",
   // [Auto-translated] "Edit link"
   richTextEditLink: "లింక్ సవరించండి",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, లేదా మెయిల్ టు:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https://, లేదా mailtoతో ప్రారంభమయ్యే లింక్ ను నమోదు చేయండి:"
 };

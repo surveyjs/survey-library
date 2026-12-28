@@ -301,6 +301,8 @@ export var ukrainianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Всі варіанти вибираються для ранжування",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Перетягніть варіанти сюди, щоб ранжувати їх",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ранг для {0}",
   // [Auto-translated] "OK"
   ok: "ГАРАЗД",
   // [Auto-translated] "Cancel"
@@ -511,8 +513,6 @@ export var ukrainianSurveyStrings = {
   richTextCopyLink: "Копіювати посилання",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Редагувати посилання",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// або mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Введіть посилання, яке починається з http://, https:// або mailto:"
 };

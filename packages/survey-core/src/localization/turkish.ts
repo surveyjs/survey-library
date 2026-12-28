@@ -301,6 +301,8 @@ export var turkishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Tüm seçenekler sıralanmıştır",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Seçimleri sıralamak için buraya sürükleyip bırakın",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} için rütbe",
   // [Auto-translated] "OK"
   ok: "TAMAM",
   // [Auto-translated] "Cancel"
@@ -511,8 +513,6 @@ export var turkishSurveyStrings = {
   richTextCopyLink: "Bağlantıyı kopyala",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Bağlantıyı düzenle",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// veya mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https:// veya mailto ile başlayan bir bağlantı girin:"
 };

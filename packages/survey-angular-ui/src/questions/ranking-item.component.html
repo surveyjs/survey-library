@@ -15,7 +15,14 @@
         </svg> 
       </div>
 
-      <div *ngIf="!unrankedItem && question.getNumberByIndex(index); else elseBlock" [class]="question.getItemIndexClasses(model)">{{ question.getNumberByIndex(index) }}</div>
+      <!-- Events from the button must not reach the item: no drag start, no (un)ranking on click, no reordering by arrow keys -->
+      <div *ngIf="question.isRankDropdownVisible(model); else indexBlock" [class]="question.cssClasses.itemRankDropdown"
+        (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+        <ng-template [component]="{ name: 'sv-action-bar-item-dropdown', data: { model: question.getRankDropdownAction(model) } }"></ng-template>
+      </div>
+      <ng-template #indexBlock>
+        <div *ngIf="!unrankedItem && question.getNumberByIndex(index); else elseBlock" [class]="question.getItemIndexClasses(model)">{{ question.getNumberByIndex(index) }}</div>
+      </ng-template>
       <ng-template #elseBlock><div [class]="question.getItemIndexClasses(model)">
         <svg>
           <use [attr.xlink:href]="question.emptyIndexSvgIcon"></use>

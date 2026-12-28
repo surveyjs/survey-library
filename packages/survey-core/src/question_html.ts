@@ -15,9 +15,9 @@ export class QuestionHtmlModel extends QuestionNonValue {
   public getType(): string {
     return "html";
   }
-  public getProcessedText(text: string): string {
+  public getProcessedText(text: string, context?: any, encodeHtml?: boolean): string {
     if (this.ignoreHtmlProgressing) return text;
-    return super.getProcessedText(text);
+    return super.getProcessedText(text, context, encodeHtml);
   }
   /**
    * HTML markup to display.
@@ -27,6 +27,7 @@ export class QuestionHtmlModel extends QuestionNonValue {
    * > If you get the markup from a third party, ensure that it does not contain malicious code.
    */
   @property({ localizable: { onCreate: (obj: QuestionHtmlModel, locStr: LocalizableString) => {
+    locStr.isHtmlMarkup = true;
     locStr.onGetTextCallback = (str: string): string => {
       return !!obj.survey && !obj.ignoreHtmlProgressing
         ? obj.processHtml(str)

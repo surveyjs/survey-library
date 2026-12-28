@@ -301,6 +301,8 @@ export var finnishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Kaikki valinnat valitaan paremmuusjärjestykseen",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Vedä valinnat tähän asettaaksesi ne paremmuusjärjestykseen",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Sijoitus {0}",
   // [Auto-translated] "OK"
   ok: "Ok",
   // [Auto-translated] "Cancel"
@@ -511,8 +513,6 @@ export var finnishSurveyStrings = {
   richTextCopyLink: "Kopioi linkki",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Muokkaa linkkiä",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// tai mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Anna linkki, joka alkaa http://, https:// tai mailto:"
 };

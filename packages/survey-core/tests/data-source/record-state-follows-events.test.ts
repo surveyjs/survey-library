@@ -621,7 +621,7 @@ describe("the held remove targets", () => {
 describe("the hidden-answer states", () => {
   const hiddenAnswerStates = (q: Question): Map<any, any> => q["_hiddenAnswers"]?.["states"];
   const hiddenStates = (q: Question): Array<string> => !!hiddenAnswerStates(q)
-    ? Array.from(hiddenAnswerStates(q).entries()).map(([key, state]: [any, any]) => key + ":" + (state.t === 3 ? "shown" : "hidden")).sort()
+    ? Array.from(hiddenAnswerStates(q).entries()).map(([key, state]: [any, any]) => key + ":" + (state["0/t"] === 3 ? "shown" : "hidden")).sort()
     : undefined;
   const hiddenRecords = (count: number): Array<any> => records(count).map((r: any) => ({ id: r.id % 2 === 1 ? r.id + 20 : r.id, t: "t" + r.id }));
   const kept = ["0:shown", "1:hidden", "2:shown", "3:hidden"];

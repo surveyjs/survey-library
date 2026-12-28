@@ -2,6 +2,7 @@ import { describe, test, expect } from "vitest";
 import { SurveyModel } from "../src/survey";
 import { JsonObject, Serializer } from "../src/jsonobject";
 import { PageModel } from "../src/page";
+import { ChoiceItem } from "../src/question_baseselect";
 import { QuestionRadiogroupModel } from "../src/question_radiogroup";
 import { ComponentCollection } from "../src/question_custom";
 
@@ -551,6 +552,34 @@ describe("Elements by name: only while the element is in the survey", () => {
       } finally {
         ComponentCollection.Instance.clear();
       }
+    });
+  });
+  ["radiogroup", "checkbox"].forEach(type => {
+    test("choices without elements do not update the index: " + type, () => {
+      const survey = new SurveyModel();
+      const changed: Array<string> = [];
+      const choiceElementsChanged = survey.choiceElementsChanged;
+      survey.choiceElementsChanged = (question, removedElements) => {
+        changed.push(question.name);
+        choiceElementsChanged.call(survey, question, removedElements);
+      };
+      survey.fromJSON({ elements: [
+        { type: type, name: "plain", choices: ["a", "b", { value: "c", text: "C" }] },
+        { ...choiceQuestion, type: type }
+      ] });
+      const plain = <QuestionRadiogroupModel>survey.getQuestionByName("plain");
+      plain.choices.push(new ChoiceItem("d"));
+      plain.choices.splice(0, 1);
+      plain.choices = ["e", "f"];
+      expect(changed, "plain choices").toEqual([]);
+      const question = <QuestionRadiogroupModel>survey.getQuestionByName("q1");
+      const item = question.choices[0];
+      question.choices.splice(0, 1);
+      expect(changed, "a choice with elements is removed").toEqual(["q1"]);
+      expect(getFound(survey), "removed").toEqual([]);
+      question.choices.push(item);
+      expect(changed, "a choice with elements is added").toEqual(["q1", "q1"]);
+      expect(getFound(survey), "added back").toEqual(all);
     });
   });
   templateOwners.forEach(ownerJson => {

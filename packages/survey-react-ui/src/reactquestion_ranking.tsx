@@ -178,6 +178,18 @@ export class SurveyQuestionRankingItem extends ReactSurveyElement {
     );
   }
 
+  protected renderRankDropdown(): React.JSX.Element {
+    const action = this.question.getRankDropdownAction(this.item);
+    // Events from the button and its popup must not reach the item: no drag start, no (un)ranking on click,
+    // no reordering by arrow keys while the list is open
+    const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+    return (
+      <div className={this.cssClasses.itemRankDropdown} onPointerDown={stop} onPointerUp={stop} onKeyDown={stop}>
+        {ReactElementFactory.Instance.createElement("sv-action-bar-item-dropdown", { item: action })}
+      </div>
+    );
+  }
+
   protected renderElement(): React.JSX.Element {
     let itemContent = ReactElementFactory.Instance.createElement(this.question.itemComponent, { item: this.item, cssClasses: this.cssClasses });
     return (
@@ -206,9 +218,11 @@ export class SurveyQuestionRankingItem extends ReactSurveyElement {
               </svg>
             </div>
 
-            <div className={this.question.getItemIndexClasses(this.item)}>
-              {(!this.unrankedItem && this.indexText) ? this.indexText : this.renderEmptyIcon()}
-            </div>
+            {this.question.isRankDropdownVisible(this.item) ? this.renderRankDropdown() :
+              <div className={this.question.getItemIndexClasses(this.item)}>
+                {(!this.unrankedItem && this.indexText) ? this.indexText : this.renderEmptyIcon()}
+              </div>
+            }
             {itemContent}
           </div>
         </div>

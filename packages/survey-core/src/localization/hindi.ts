@@ -301,6 +301,8 @@ export var hindiStrings = {
   selectToRankEmptyRankedAreaText: "रैंकिंग के लिए सभी विकल्पों का चयन किया जाता है",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "विकल्पों को रैंक करने के लिए यहां खींचें",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} के लिए रैंक",
   // [Auto-translated] "OK"
   ok: "ठीक है",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var hindiStrings = {
   richTextCopyLink: "लिंक कॉपी करें",
   // [Auto-translated] "Edit link"
   richTextEditLink: "लिंक संपादित करें",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, या mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https://, या mailto से शुरू होने वाला लिंक दर्ज करें:"
 };

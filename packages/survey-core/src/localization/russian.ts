@@ -301,6 +301,8 @@ export var russianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Все варианты отбираются для ранжирования",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Перетащите варианты сюда для их ранжирования",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ранг для {0}",
   // "OK"
   ok: "Хорошо",
   // [Auto-translated] "Cancel"
@@ -511,8 +513,6 @@ export var russianSurveyStrings = {
   richTextCopyLink: "Скопировать ссылку",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Редактировать ссылку",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// или mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Введите ссылку, которая начинается с http://, https:// или mailto:"
 };

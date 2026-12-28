@@ -301,6 +301,8 @@ export var greekSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Όλες οι επιλογές επιλέγονται για κατάταξη",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Σύρετε τις επιλογές εδώ για να τις κατατάξετε",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Κατάταξη για {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var greekSurveyStrings = {
   richTextCopyLink: "Αντιγραφή συνδέσμου",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Σύνδεσμος επεξεργασίας",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ή ταχυδρομικά:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Εισάγετε έναν σύνδεσμο που ξεκινά με http://, https:// ή mailto:"
 };

@@ -303,6 +303,8 @@ export var haitianCreoleStrings = {
   selectToRankEmptyRankedAreaText: "Tout chwa yo chwazi pou klasman",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Trennen chwa isit la pou klase yo",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Grad pou {0}",
   // "OK"
   ok: "OKE",
   // "Cancel"
@@ -495,8 +497,6 @@ export var haitianCreoleStrings = {
   richTextCopyLink: "Kopi lyen an",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Lyens modifye",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, oswa mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Antre yon lyen ki kòmanse ak http://, https://, oswa mailto:"
 };

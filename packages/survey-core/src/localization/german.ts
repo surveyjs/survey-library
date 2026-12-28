@@ -301,6 +301,8 @@ export var germanSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle Auswahlmöglichkeiten sind in einer Rangfolge angeordnet",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Ziehen Sie die Auswahl hierher, um sie zu ordnen",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang für {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
@@ -511,8 +513,6 @@ export var germanSurveyStrings = {
   richTextCopyLink: "Link kopieren",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Link bearbeiten",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// oder Mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Geben Sie einen Link ein, der mit http://, https:// oder mailto beginnt:"
 };

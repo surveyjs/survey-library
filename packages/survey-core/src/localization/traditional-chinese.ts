@@ -301,6 +301,8 @@ export var traditionalChineseSurveyStrings = {
   selectToRankEmptyRankedAreaText: "所有選項均被選中進行排名",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "將選項拖到此處以對其進行排名",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} 排名",
   // [Auto-translated] "OK"
   ok: "還行",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var traditionalChineseSurveyStrings = {
   richTextCopyLink: "複製連結",
   // [Auto-translated] "Edit link"
   richTextEditLink: "編輯連結",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://、https:// 或 mailto：",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "請輸入以 http://、https:// 或 mailto 開頭的連結："
 };

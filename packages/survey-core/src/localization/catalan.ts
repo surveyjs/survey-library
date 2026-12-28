@@ -301,6 +301,8 @@ export var catalanSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Totes les opcions estan seleccionades per a la classificació",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Arrossega les opcions aquí per classificar-les",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang per {0}",
   // [Auto-translated] "OK"
   ok: "D'ACORD",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var catalanSurveyStrings = {
   richTextCopyLink: "Copiar enllaç",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Edita l'enllaç",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// o mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Introduïu un enllaç que comenci per http://, https:// o mailto:"
 };

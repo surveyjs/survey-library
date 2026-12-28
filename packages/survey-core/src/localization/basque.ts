@@ -301,6 +301,8 @@ export var basqueSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Aukera guztiak sailkapenerako aukeratzen dira",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Aukerak hemen dituzu sailkatzeko",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Maila {0}",
   // [Auto-translated] "OK"
   ok: "Ados",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var basqueSurveyStrings = {
   richTextCopyLink: "Kopiatu esteka",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Esteka editatu",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// edo mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Sartu http://, https:// edo mailto hitzekin hasten den esteka bat:"
 };

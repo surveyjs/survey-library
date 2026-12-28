@@ -301,6 +301,8 @@ export var kazakhStrings = {
   selectToRankEmptyRankedAreaText: "Барлық таңдаулар рейтингке таңдалады",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Таңдаулар санын осында апарыңыз",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Рейтинг {0}",
   // [Auto-translated] "OK"
   ok: "ЖАҚСЫ",
   // [Auto-translated] "Cancel"
@@ -493,8 +495,6 @@ export var kazakhStrings = {
   richTextCopyLink: "Сілтемені көшіру",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Сілтемені өңдеу",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// немесе mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https:// немесе mailto деп басталатын сілтемені енгізіңіз:"
 };

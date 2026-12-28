@@ -957,6 +957,63 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
   }
 }
 
+// A registered length, so the popup position reads it in pixels
+@property --sv-popup-window-margin {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --sv-popup-target-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+// The calendar opens from its button (PopupModel.placements)
+.sv-datetimepicker-popup--from-button.sv-popup--menu-popup {
+  // Room kept from the window edges when the popup moves inside the window (read by the popup position)
+  --sv-popup-window-margin: var(--sjs2-spacing-x150);
+  // The popup stands 2px off the field, as a dropdown list does. It is placed from the button, 4px inside the field.
+  --sv-popup-target-gap: var(--sjs2-spacing-x075);
+
+  // The gap above is the whole distance: without the 2px shift of a dropdown list (sd-dropdown.scss)
+  &.sv-datetimepicker-popup .sv-popup__container {
+    transform: none;
+  }
+}
+
+// A desktop calendar takes the width of its content, so it is measured in full and moved inside the window
+// instead of getting narrower at the window edge
+.sv-datetimepicker-popup--from-button:not(.sv-popup--sheet) {
+  .sv-calendar,
+  .sv-datetime {
+    min-width: max-content;
+  }
+}
+
+// Two months are 14 days wide. In a window too narrow for them the days get smaller, so both months stay in full
+// inside the window margins. The rest of the width: the popup border, the paddings of a month and the gaps of a week.
+.sv-datetimepicker-popup--from-button:not(.sv-popup--sheet) .sv-calendar--range {
+  .sv-calendar__weekdays-row,
+  .sv-calendar__months {
+    --sv-calendar-cell-size: min(
+      var(--sjs2-size-x500),
+      calc(
+        (
+            100vw - 2 * var(--sv-popup-window-margin) - 2 * var(--sjs2-border-width-x100) - 4 *
+              var(--sjs2-spacing-x200) - 12 * var(--sv-calendar-cell-gap)
+          ) / 14
+      )
+    );
+  }
+
+  // The weekday line keeps its height
+  .sv-calendar__weekday {
+    line-height: var(--sjs2-size-x500);
+  }
+}
+
 // The desktop time columns on their own are a little wider than the columns next to a calendar
 .sv-datetimepicker-popup:not(.sv-popup--sheet):not(:has(.sv-datetime)) .sv-time-sections__column {
   min-width: calc(var(--sjs2-base-unit-size) * 10);
@@ -971,4 +1028,15 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
   .sv-calendar__toolbar + .sv-calendar__table {
     padding-block: var(--sjs2-spacing-x200);
   }
+}
+
+// A calendar above its field stands on its bottom edge, and a calendar on a side of the field lines up with the button.
+// The month and year levels are as tall as the day level there, so neither the header nor the popup moves between
+// the levels. Below the field the top edge is fixed and they stay shorter.
+.sv-datetimepicker-popup--from-button:is(.sv-popup--top, .sv-popup--left, .sv-popup--right)
+  .sv-calendar__toolbar
+  + .sv-calendar__table {
+  // The weekday row and six weeks, less the wider paddings of these levels
+  height: calc(7 * var(--sv-calendar-cell-size) + 5 * var(--sv-calendar-cell-gap) - 3 * var(--sjs2-spacing-x100));
+  align-content: space-between;
 }

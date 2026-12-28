@@ -2,7 +2,7 @@ import { Base } from "./base";
 import { EventBase } from "./event";
 import { IAction } from "./actions/action";
 import { property } from "./decorators";
-import { VerticalPosition, HorizontalPosition, PositionMode } from "./utils/popup";
+import { VerticalPosition, HorizontalPosition, PositionMode, PopupPlacement, PopupPlacementAlign } from "./utils/popup";
 import { IsTouch } from "./utils/devices";
 
 type DisplayPopupMode = "modal-popup" | "modal-overlay" | "menu-overlay" | "menu-popup-overlay" | "menu-popup";
@@ -113,6 +113,11 @@ export class PopupModel<T = any> extends Base implements IPopupOptionsBase {
   @property({ defaultValue: "auto" }) overlayDisplayMode: "auto" | "tablet-dropdown-overlay" | "dropdown-overlay" | "plain";
   @property({ defaultValue: "popup" }) displayMode: "popup" | "overlay";
   @property({ defaultValue: "flex" }) positionMode: PositionMode;
+  // The sides of the target the popup opens on, tried in this order: it opens on the first one where it fits.
+  // When set, it replaces verticalPosition, horizontalPosition and positionMode. Empty: those are used.
+  @property() placements: Array<PopupPlacement>;
+  // How the popup lines up with the target when it opens below or above it
+  @property({ defaultValue: "start" }) placementAlign: PopupPlacementAlign;
   @property({ defaultValue: false }) isVisible: boolean;
 
   public onVisibilityChanged: EventBase<PopupModel> = this.addEvent<PopupModel>();

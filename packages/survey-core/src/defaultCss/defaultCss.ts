@@ -883,6 +883,7 @@ export var defaultCss = {
     rangeSeparator: "sd-datetimepicker__separator",
     group: "sd-formbox__group",
     popup: "sv-datetimepicker-popup",
+    popupFromButton: "sv-datetimepicker-popup--from-button",
     cleanButtonIconId: "icon-cancel-24x24",
     calendarButtonIconId: "icon-calendar-24x24",
     list: {

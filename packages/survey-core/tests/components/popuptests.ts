@@ -1,4 +1,4 @@
-import { PopupUtils } from "../../src/utils/popup";
+import { PopupUtils, Rect } from "../../src/utils/popup";
 import { IPopupOptionsBase, PopupModel } from "../../src/popup";
 import { PopupBaseViewModel } from "../../src/popup-view-model";
 import { createPopupViewModel } from "../../src/popup-utils";
@@ -827,6 +827,47 @@ describe("Popup", () => {
     targetElement.remove();
   });
 
+  test("calculatePlacementPosition opens on the first side of the target where the popup fits", () => {
+    // A 40x40 button at the right end of a field, in a 1000x700 area; the popup is 300x400
+    const button = new Rect(600, 100, 40, 40);
+    const order: Array<any> = ["bottom", "right", "left", "top"];
+    expect(PopupUtils.calculatePlacementPosition(button, 300, 400, 1000, 700, order, "end"), "below, right edges lined up")
+      .toEqual({ placement: "bottom", top: 140, left: 340 });
+    expect(PopupUtils.calculatePlacementPosition(button, 300, 400, 1000, 700, order, "start"), "below, left edges lined up")
+      .toEqual({ placement: "bottom", top: 140, left: 600 });
+    expect(PopupUtils.calculatePlacementPosition(button, 300, 400, 1000, 700, order, "center"), "below, centered")
+      .toEqual({ placement: "bottom", top: 140, left: 470 });
+
+    const lowButton = new Rect(600, 400, 40, 40);
+    expect(PopupUtils.calculatePlacementPosition(lowButton, 300, 400, 1000, 700, order, "end"), "no room below: on the right, the middles lined up")
+      .toEqual({ placement: "right", top: 220, left: 640 });
+    const lowButtonAtRightEdge = new Rect(900, 400, 40, 40);
+    expect(PopupUtils.calculatePlacementPosition(lowButtonAtRightEdge, 300, 400, 1000, 700, order, "end"), "no room below and on the right: on the left")
+      .toEqual({ placement: "left", top: 220, left: 600 });
+    const lowButtonInNarrowArea = new Rect(150, 600, 40, 40);
+    expect(PopupUtils.calculatePlacementPosition(lowButtonInNarrowArea, 300, 400, 400, 700, order, "end"), "only room above")
+      .toEqual({ placement: "top", top: 200, left: 0 });
+    const buttonInSmallArea = new Rect(200, 200, 40, 40);
+    expect(PopupUtils.calculatePlacementPosition(buttonInSmallArea, 300, 400, 400, 500, order, "end"), "fits nowhere: over the button, inside the area, full size")
+      .toEqual({ placement: "over", top: 100, left: 0 });
+    expect(PopupUtils.calculatePlacementPosition(lowButton, 300, 800, 1000, 700, order, "end"), "taller than the area: at its top, the caller shrinks it")
+      .toEqual({ placement: "over", top: 0, left: 340 });
+    expect(PopupUtils.calculatePlacementPosition(buttonInSmallArea, 300, 400, 400, 500, order, "end", false, 12), "12px kept from the area edges")
+      .toEqual({ placement: "over", top: 88, left: 12 });
+    expect(PopupUtils.calculatePlacementPosition(new Rect(600, 100, 40, 40), 300, 400, 1000, 700, order, "end", false, 12).placement, "still fits below with the room kept")
+      .toBe("bottom");
+    expect(PopupUtils.calculatePlacementPosition(new Rect(600, 260, 40, 40), 300, 400, 1000, 700, order, "end", false, 12).placement, "below would touch the edge: on the right")
+      .toBe("right");
+    expect(PopupUtils.calculatePlacementPosition(new Rect(600, 100, 40, 40), 300, 400, 1000, 700, order, "end", false, 12, 8), "8px kept from the target")
+      .toEqual({ placement: "bottom", top: 148, left: 340 });
+    expect(PopupUtils.calculatePlacementPosition(new Rect(600, 245, 40, 40), 300, 400, 1000, 700, order, "end", false, 12, 8).placement, "the gap leaves less than 12px below")
+      .toBe("right");
+    expect(PopupUtils.calculatePlacementPosition(button, 300, 400, 1000, 700, order, "end", true), "right-to-left: end is the left edge")
+      .toEqual({ placement: "bottom", top: 140, left: 600 });
+    expect(PopupUtils.calculatePlacementPosition(lowButton, 300, 400, 1000, 700, order, "end", true), "right-to-left: the sides are mirrored")
+      .toEqual({ placement: "left", top: 220, left: 300 });
+  });
+
   test("Check calculatePosition method", () => {
     expect(PopupUtils.calculatePosition(<any>targetRect, 10, 20, "top", "left"), "top left").toEqual({ left: 0, top: 60 });
     expect(PopupUtils.calculatePosition(<any>targetRect, 10, 20, "top", "center"), "top center").toEqual({ left: 35, top: 10 });
@@ -1298,6 +1339,79 @@ describe("Popup", () => {
       expect(updatePosition).toHaveBeenCalledWith(true, false, true);
     } finally {
       vi.useRealTimers();
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
+  test("calculatePlacementPosition lines a popup on a side up with the target", () => {
+    const calculate = (top: number, areaHeight: number = 700) =>
+      PopupUtils.calculatePlacementPosition(new Rect(500, top, 40, 40), 300, 400, 1000, areaHeight, ["right"]).top;
+    expect(calculate(300), "the middles").toBe(120);
+    expect(calculate(180), "the middles, at the area top").toBe(0);
+    expect(calculate(170), "no room for the middles: the top edges").toBe(170);
+    expect(calculate(490), "no room for the middles: the bottom edges").toBe(130);
+    expect(calculate(100, 450), "no room for any of them: as close to the middle as possible").toBe(0);
+    expect(calculate(300, 450), "no room for any of them, at the area bottom").toBe(50);
+  });
+
+  test("calculatePlacementPosition shrinks a popup below or above the target before it opens on a side", () => {
+    const order: Array<any> = ["bottom", "top", "right", "left"];
+    const calculate = (top: number, minHeight?: number) =>
+      PopupUtils.calculatePlacementPosition(new Rect(500, top, 40, 40), 300, 400, 1000, 600, order, "end", false, 12, 6, minHeight);
+    expect(calculate(150), "not enough room below by 8px, the popup keeps its height").toEqual({ placement: "right", top: 150, left: 546 });
+    expect(calculate(150, 280), "shrinks below").toEqual({ placement: "bottom", top: 196, left: 240, height: 392 });
+    expect(calculate(410, 280), "shrinks above").toEqual({ placement: "top", top: 12, left: 240, height: 392 });
+    expect(calculate(142, 280), "fits in full").toEqual({ placement: "bottom", top: 188, left: 240 });
+    expect(calculate(280, 280), "less than the minimum below and above").toEqual({ placement: "right", top: 100, left: 546 });
+  });
+
+  test("PopupDropdownViewModel with placements keeps its side and top edge when its content changes", () => {
+    const model: PopupModel = new PopupModel("sv-list", {});
+    model.placements = ["bottom", "right", "left", "top"];
+    model.placementAlign = "end";
+    model.canShrink = false;
+    const targetElement: HTMLElement = document.createElement("button");
+    targetElement.style.position = "absolute";
+    targetElement.style.top = "350px";
+    targetElement.style.left = "500px";
+    targetElement.style.width = "40px";
+    targetElement.style.height = "40px";
+    addElementIntoBody(targetElement);
+    stubFromInlineStyle(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      const popupContainer = getPopupContainer(viewModel.container);
+      const scrollContent = popupContainer.querySelector(".sv-popup__scrolling-content") as HTMLElement;
+      const setHeight = (height: number) => {
+        stubElementLayout(popupContainer, { width: 300, height: height });
+        stubElementLayout(scrollContent, { width: 300, height: height });
+      };
+      (<any>window).innerHeight = 700;
+      (<any>window).innerWidth = 1000;
+      setHeight(400);
+      model.isVisible = true;
+      const position = () => {
+        viewModel.updatePosition(false, false);
+        return [viewModel.popupDirection, viewModel.top, viewModel.left];
+      };
+      expect(position(), "no room below: on the right, the middles lined up").toEqual(["right", "170px", "540px"]);
+      setHeight(300);
+      expect(position(), "shorter content fits below, the popup stays").toEqual(["right", "170px", "540px"]);
+      setHeight(100);
+      expect(position(), "much shorter content stays next to the button").toEqual(["right", "290px", "540px"]);
+      setHeight(400);
+      expect(position(), "the first content again").toEqual(["right", "170px", "540px"]);
+
+      model.isVisible = false;
+      setHeight(300);
+      model.isVisible = true;
+      expect(position(), "a popup opened again chooses its side anew").toEqual(["bottom", "390px", "240px"]);
+      setHeight(400);
+      expect(position(), "taller content does not fit below: another side").toEqual(["right", "170px", "540px"]);
+    } finally {
       viewModel.dispose();
       targetElement.remove();
     }

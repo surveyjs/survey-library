@@ -8,7 +8,7 @@ import { SurveyElementCore } from "./survey-element";
 export interface ILocalizableOwner {
   getLocale(): string;
   getMarkdownHtml(text: string, name: string): string;
-  getProcessedText(text: string): string;
+  getProcessedText(text: string, encodeHtml?: boolean): string;
   getRenderer(name: string): string;
   getRendererContext(locStr: LocalizableString): any;
 }
@@ -59,6 +59,8 @@ export class LocalizableString implements ILocalizableString {
     return this._allowLineBreaks;
   }
   public onGetTextCallback: (str: string, nonProcessedText?: string) => string;
+  // The text is HTML markup: the values inserted into it are encoded
+  public isHtmlMarkup: boolean;
   public storeDefaultText: boolean;
   public serializeCallBackText: boolean;
   public onGetLocalizationTextCallback: (str: string) => string;
@@ -113,7 +115,7 @@ export class LocalizableString implements ILocalizableString {
     const pureText = this.pureText;
     let res = pureText;
     if (res && this.owner && this.owner.getProcessedText && res.indexOf("{") > -1) {
-      res = this.owner.getProcessedText(res);
+      res = this.owner.getProcessedText(res, this.isHtmlMarkup);
     }
     if (this.onGetTextCallback) res = this.onGetTextCallback(res, pureText);
     return res;

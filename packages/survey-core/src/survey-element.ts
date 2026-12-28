@@ -149,7 +149,7 @@ export abstract class SurveyElementCore extends Base implements ILocalizableOwne
   public abstract getMarkdownHtml(text: string, name: string): string;
   public abstract getRenderer(name: string): string;
   public abstract getRendererContext(locStr: LocalizableString): any;
-  public abstract getProcessedText(text: string): string;
+  public abstract getProcessedText(text: string, encodeHtml?: boolean): string;
 }
 
 // TODO: rename
@@ -836,11 +836,13 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
         ? this.locOwner.getRendererContext(locStr)
         : locStr;
   }
-  public getProcessedText(text: string): string {
+  public getProcessedText(text: string, encodeHtml?: boolean): string {
     if (this.isLoadingFromJson) return text;
     if (this.textProcessor)
-      return this.textProcessor.processText(text, this.getUseDisplayValuesInDynamicTexts());
-    if (this.locOwner) return this.locOwner.getProcessedText(text);
+      return this.textProcessor.processTextEx(
+        { text: text, returnDisplayValue: this.getUseDisplayValuesInDynamicTexts(), doEncoding: false, encodeHtml: encodeHtml }
+      ).text;
+    if (this.locOwner) return this.locOwner.getProcessedText(text, encodeHtml);
     return text;
   }
   protected getUseDisplayValuesInDynamicTexts(): boolean { return true; }

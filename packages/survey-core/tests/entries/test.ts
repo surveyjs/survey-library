@@ -7,6 +7,7 @@ export * from "../surveyElementTests";
 export * from "../editingObjectTests";
 export * from "../bindablePropertiesTests";
 export * from "../localizablestringtests";
+export * from "../html_placeholder_encoding";
 export * from "../choicesRestfultests"; //
 export * from "../jsonobjecttests"; //
 export * from "../jsonSchemaTests";

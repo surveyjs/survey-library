@@ -14,6 +14,7 @@ export class QuestionHtmlModel extends QuestionNonValue {
   constructor(name: string) {
     super(name);
     var locHtml = this.createLocalizableString("html", this);
+    locHtml.isHtmlMarkup = true;
     locHtml.onGetTextCallback = (str: string): string => {
       return !!this.survey && !this.ignoreHtmlProgressing
         ? this.processHtml(str)
@@ -26,9 +27,9 @@ export class QuestionHtmlModel extends QuestionNonValue {
   public get isCompositeQuestion(): boolean {
     return true;
   }
-  public getProcessedText(text: string): string {
+  public getProcessedText(text: string, encodeHtml?: boolean): string {
     if (this.ignoreHtmlProgressing) return text;
-    return super.getProcessedText(text);
+    return super.getProcessedText(text, encodeHtml);
   }
   /**
    * HTML markup to display.

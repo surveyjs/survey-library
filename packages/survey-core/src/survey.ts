@@ -1138,6 +1138,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private createHtmlLocString(name: string, locName: string, func: (str: string) => string, reason?: string): void {
     const res = this.createLocalizableString(name, this, false, locName);
+    res.isHtmlMarkup = true;
     res.onGetLocalizationTextCallback = func;
     if (reason) {
       res.onGetTextCallback = (str: string): string => { return this.processHtml(str, reason); };
@@ -2101,8 +2102,8 @@ export class SurveyModel extends SurveyElementCore
     if (this.isDesignMode) return LocalizableString.editableRenderer;
     return undefined;
   }
-  public getProcessedText(text: string) {
-    return this.processText(text, true);
+  public getProcessedText(text: string, encodeHtml?: boolean): string {
+    return this.processTextEx({ text: text, returnDisplayValue: true, doEncoding: false, encodeHtml: encodeHtml }).text;
   }
   getLocString(str: string) {
     return this.getLocalizationString(str);
@@ -7341,7 +7342,7 @@ export class SurveyModel extends SurveyElementCore
     if (!reason) reason = "";
     var options = { html: html, reason: reason };
     this.onProcessHtml.fire(this, options);
-    return this.processText(options.html, true);
+    return this.processTextEx({ text: options.html, returnDisplayValue: true, doEncoding: false, encodeHtml: true }).text;
   }
   processText(text: string, returnDisplayValue: boolean): string {
     return this.processTextEx({ text: text, returnDisplayValue: returnDisplayValue, doEncoding: false }).text;
@@ -7350,7 +7351,7 @@ export class SurveyModel extends SurveyElementCore
     const doEncoding = params.doEncoding === undefined ? settings.web.encodeUrlParams : params.doEncoding;
     let text = params.text;
     if(params.runAtDesign || !this.isDesignMode) {
-      text = this.textPreProcessor.process(text, params.returnDisplayValue === true, doEncoding, params.replaceUndefinedValues);
+      text = this.textPreProcessor.process(text, params.returnDisplayValue === true, doEncoding, params.replaceUndefinedValues, params.encodeHtml);
     }
     const res = { text: text, hasAllValuesOnLastRun: true };
     res.hasAllValuesOnLastRun = this.textPreProcessor.hasAllValuesOnLastRun;

@@ -17,6 +17,30 @@ export class TextPreProcessorValue {
   public element: any;
 }
 
+// "=" is encoded everywhere: without it a value can't add an event handler, wherever the placeholder is in a tag
+const htmlEntities: { [index: string]: string } = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;", "=": "&#61;" };
+// "javascript:" the way browsers read it: they skip control characters and spaces.
+// An unquoted attribute has them encoded (&#9;)
+const scriptUrlRegex = new RegExp("^" + "javascript:".split("").map(ch => "(?:[\\x00-\\x20]|&#\\d+;)*" + ch).join(""), "i");
+
+// Encodes a value inserted into HTML markup between textBefore and textAfter
+function encodeHtmlValue(value: any, textBefore: string, textAfter: string): string {
+  let res = String(value).replace(/[&<>"'=]/g, ch => htmlEntities[ch]);
+  // Is it inside an attribute value? The last "=" is enough: a script URL has no "=" before its scheme
+  const attr = /^\s*(?:"([^"]*)|'([^']*)|([^\s"'>]*))$/.exec(textBefore.substring(textBefore.lastIndexOf("=") + 1));
+  if (!attr || textBefore.indexOf("=") < 0) return res;
+  if (attr[3] !== undefined) {
+    // No quotes: a space would end the value and start a new attribute
+    res = res.replace(/[\s`]/g, ch => "&#" + ch.charCodeAt(0) + ";");
+  }
+  const start = attr[1] || attr[2] || attr[3] || "";
+  // Script URLs written by the survey author are kept
+  if (!scriptUrlRegex.test(start) && scriptUrlRegex.test(start + res + textAfter)) {
+    res = "unsafe:" + res;
+  }
+  return res;
+}
+
 export class TextPreProcessor implements ITextProcessor {
   private _unObservableValues: any = [undefined];
   private get hasAllValuesOnLastRunValue(): boolean {
@@ -27,7 +51,7 @@ export class TextPreProcessor implements ITextProcessor {
   }
   public onProcess: (textValue: TextPreProcessorValue) => void;
   public process(text: string, returnDisplayValue?: boolean, doEncoding?: boolean,
-    replaceUndefinedValues?: boolean): string {
+    replaceUndefinedValues?: boolean, encodeHtml?: boolean): string {
     this.hasAllValuesOnLastRunValue = true;
     if (!text) return text;
     if (!this.canProcess()) return text;
@@ -53,7 +77,12 @@ export class TextPreProcessor implements ITextProcessor {
           if (doEncoding) {
             replacedValue = encodeURIComponent(replacedValue);
           }
-          text = text.substring(0, item.start) + replacedValue + text.substring(item.end + 1);
+          const textBefore = text.substring(0, item.start);
+          const textAfter = text.substring(item.end + 1);
+          if (encodeHtml) {
+            replacedValue = encodeHtmlValue(replacedValue, textBefore, textAfter);
+          }
+          text = textBefore + replacedValue + textAfter;
         }
       }
     }
@@ -76,7 +105,7 @@ export class TextPreProcessor implements ITextProcessor {
   }
   public processTextEx(params: ITextProcessorProp): ITextProcessorResult {
     const res = { hasAllValuesOnLastRun: true, text: params.text };
-    res.text = this.process(params.text, params.returnDisplayValue, params.doEncoding, params.replaceUndefinedValues);
+    res.text = this.process(params.text, params.returnDisplayValue, params.doEncoding, params.replaceUndefinedValues, params.encodeHtml);
     res.hasAllValuesOnLastRun = this.hasAllValuesOnLastRun;
     return res;
   }

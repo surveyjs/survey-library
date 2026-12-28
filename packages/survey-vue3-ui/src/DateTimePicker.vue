@@ -1,6 +1,6 @@
 <template>
   <div :class="question.getRootClass()" ref="root">
-    <div v-if="question.range" :class="question.cssClasses.fields">
+    <div v-if="question.isRange" :class="question.cssClasses.fields">
       <template v-for="(field, index) in fields" :key="field.id">
         <span v-if="index === 1" :class="question.cssClasses.rangeSeparator">{{ question.rangeSeparatorText }}</span>
         <div :class="question.cssClasses.rangePart">
@@ -75,7 +75,7 @@ useQuestion(props, root);
 
 const fields = computed(() => {
   const question = props.question;
-  if (!question.range) {
+  if (!question.isRange) {
     // The same shape as a range field, so the template reads the caption of either
     return [{ id: question.inputId, placeholder: question.renderedPlaceholder, labelId: undefined as string | undefined, locLabel: undefined as any }];
   }
@@ -87,7 +87,7 @@ const fields = computed(() => {
 
 function renderedTexts(): Array<string> {
   const question = props.question;
-  return question.range ? [question.renderedStartInputValue, question.renderedEndInputValue] : [question.renderedInputValue];
+  return question.isRange ? [question.renderedStartInputValue, question.renderedEndInputValue] : [question.renderedInputValue];
 }
 function syncInputs(): void {
   renderedTexts().forEach((text, index) => {
@@ -103,7 +103,7 @@ onMounted(syncInputs);
 onUpdated(syncInputs);
 // The template does not read the drafts, so a calendar click has to sync the inputs on its own.
 watch(() => renderedTexts().join("\0"), syncInputs);
-watch(() => props.question.range, async () => {
+watch(() => props.question.isRange, async () => {
   await nextTick();
   if (!root.value) return;
   props.question.beforeDestroyQuestionElement(root.value);

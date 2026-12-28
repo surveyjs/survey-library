@@ -307,7 +307,7 @@ describe("error messages", () => {
         elements: [
           { type: "datetimepicker", name: "min", min: "2026-11-05", minErrorText: "<em>Not before</em> {0}" },
           { type: "datetimepicker", name: "max", max: "2026-11-20", maxErrorText: "<em>Not after</em> {0}" },
-          { type: "datetimepicker", name: "range", range: true, rangeErrorText: "<strong>Wrong</strong> range" }
+          { type: "datetimepicker", name: "range", selectionMode: "range", rangeErrorText: "<strong>Wrong</strong> range" }
         ]
       });
       survey.setValue("min", "2026-11-01");

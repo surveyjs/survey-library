@@ -228,7 +228,7 @@ frameworks.forEach(framework => {
       await page.keyboard.press("Escape");
       await page.evaluate(() => {
         const question = (window as any).survey.getQuestionByName("date");
-        question.range = true;
+        question.selectionMode = "range";
         question.value = ["2026-11-09", "2026-11-13"];
       });
       await openCalendar(page);

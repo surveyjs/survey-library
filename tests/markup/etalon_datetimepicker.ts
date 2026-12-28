@@ -31,14 +31,14 @@ registerMarkupTests(
     {
       name: "Date-time picker: Range Mode",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", range: true, defaultValue: ["1990-03-10", "1990-03-20"], startPlaceholder: "From", titleLocation: "hidden" }]
+        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", defaultValue: ["1990-03-10", "1990-03-20"], startPlaceholder: "From", titleLocation: "hidden" }]
       },
       snapshot: "datetimepicker-range",
     },
     {
       name: "Date-time picker: Range with hidden captions",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", range: true, showRangeLabels: false, startLabel: "Check-in", title: "Stay" }]
+        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", showRangeLabels: false, startLabel: "Check-in", title: "Stay" }]
       },
       snapshot: "datetimepicker-range-captions-hidden",
     },
@@ -52,7 +52,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Phone date and time tabs",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", pickerType: "dateTime", timePattern: "HH:MM", step: 30, titleLocation: "hidden" }]
+        elements: [{ name: "name", type: "datetimepicker", pickerType: "dateTime", timePattern: "HH:MM", timeStep: 30, titleLocation: "hidden" }]
       },
       initSurvey: (survey) => {
         survey.setIsMobile(true);
@@ -65,7 +65,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Phone time list with search",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30, title: "Time" }]
+        elements: [{ name: "name", type: "datetimepicker", pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", timeStep: 30, title: "Time" }]
       },
       initSurvey: (survey) => {
         survey.setIsMobile(true);
@@ -79,7 +79,7 @@ registerMarkupTests(
       name: "Date-time picker: Phone date and time sheet",
       json: {
         elements: [{
-          name: "name", type: "datetimepicker", pickerType: "dateTime", timePattern: "HH:MM", step: 30,
+          name: "name", type: "datetimepicker", pickerType: "dateTime", timePattern: "HH:MM", timeStep: 30,
           defaultValue: "1990-03-15T10:00", title: "Appointment", description: "Pick a day and an hour."
         }]
       },
@@ -94,7 +94,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Time range with captions",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", pickerType: "time", range: true, timePattern: "HH:MM", title: "Hours" }]
+        elements: [{ name: "name", type: "datetimepicker", pickerType: "time", selectionMode: "range", timePattern: "HH:MM", title: "Hours" }]
       },
       snapshot: "datetimepicker-time-range",
     },
@@ -102,7 +102,7 @@ registerMarkupTests(
       name: "Date-time picker: Date and time range with captions",
       json: {
         elements: [{
-          name: "name", type: "datetimepicker", pickerType: "dateTime", range: true, timePattern: "HH:MM",
+          name: "name", type: "datetimepicker", pickerType: "dateTime", selectionMode: "range", timePattern: "HH:MM",
           defaultValue: ["1990-03-10T09:00", "1990-03-20T18:00"], title: "Trip"
         }]
       },
@@ -141,7 +141,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Calendar, range",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", range: true, defaultValue: ["1990-03-10", "1990-03-20"], titleLocation: "hidden" }]
+        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", defaultValue: ["1990-03-10", "1990-03-20"], titleLocation: "hidden" }]
       },
       initSurvey: (survey) => openCalendar(survey),
       getElement: getCalendarElement,
@@ -151,7 +151,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Calendar, range of one day",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", range: true, defaultValue: ["1990-03-10", "1990-03-10"], titleLocation: "hidden" }]
+        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", defaultValue: ["1990-03-10", "1990-03-10"], titleLocation: "hidden" }]
       },
       initSurvey: (survey) => openCalendar(survey),
       getElement: getCalendarElement,

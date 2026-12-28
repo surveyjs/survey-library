@@ -19,7 +19,7 @@
       </div>
       <div role="tabpanel" :id="model.getDateTimeTabPanelId('time')" :aria-labelledby="model.getDateTimeTabId('time')"
         :class="'sv-datetime__time' + (model.dateTimeTab !== 'time' ? ' sv-datetime__panel--hidden' : '')">
-        <SvComponent v-if="model.timeView === 'multiSection'" :is="'sv-time-sections'" :model="model.timeSectionsModel"></SvComponent>
+        <SvComponent v-if="model.timeView === 'columns'" :is="'sv-time-sections'" :model="model.timeSectionsModel"></SvComponent>
         <SvComponent v-else :is="'sv-list'" :model="model.timeListModel"></SvComponent>
       </div>
     </div>
@@ -27,7 +27,7 @@
   <div v-else class="sv-datetime">
     <SvComponent :is="'sv-calendar'" :model="model.calendarViewModel"></SvComponent>
     <div class="sv-datetime__time">
-      <SvComponent v-if="model.timeView === 'multiSection'" :is="'sv-time-sections'" :model="model.timeSectionsModel"></SvComponent>
+      <SvComponent v-if="model.timeView === 'columns'" :is="'sv-time-sections'" :model="model.timeSectionsModel"></SvComponent>
       <SvComponent v-else :is="'sv-list'" :model="model.timeListModel"></SvComponent>
     </div>
   </div>
@@ -43,7 +43,7 @@ const props = defineProps<{ model: QuestionDateTimePickerModel }>();
 useBase(() => props.model);
 // The tab captions show the picked day and time, so the calendar and the time list are watched too
 useBase(() => (props.model.hasDateTimeTabs ? props.model.calendar : undefined) as any);
-useBase(() => (props.model.hasDateTimeTabs && props.model.timeView !== "multiSection" ? props.model.timeListModel : undefined) as any);
+useBase(() => (props.model.hasDateTimeTabs && props.model.timeView !== "columns" ? props.model.timeListModel : undefined) as any);
 const tabs = computed(() => [
   { id: "date", text: props.model.dateTimeDateTabText },
   { id: "time", text: props.model.dateTimeTimeTabText }

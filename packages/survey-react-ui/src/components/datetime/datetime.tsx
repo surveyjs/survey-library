@@ -61,13 +61,13 @@ export class SurveyDateTime extends SurveyElementBase<IDateTimeProps, any> {
     );
   }
   private renderTime(): React.JSX.Element {
-    return this.model.timeView === "multiSection"
+    return this.model.timeView === "columns"
       ? <SurveyTimeSections model={this.model.timeSectionsModel}></SurveyTimeSections>
       : <List model={this.model.timeListModel}></List>;
   }
   protected renderElement(): React.JSX.Element {
     if (this.model.hasDateTimeTabs) return this.renderTabs();
-    const sections = this.model.timeView === "multiSection";
+    const sections = this.model.timeView === "columns";
     return (
       <div className="sv-datetime">
         <SurveyCalendar model={this.model.calendarViewModel}></SurveyCalendar>

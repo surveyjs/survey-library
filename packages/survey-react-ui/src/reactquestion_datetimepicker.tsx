@@ -24,7 +24,7 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
   }
   private getRenderedTexts(): Array<string> {
     const q = this.question;
-    return q.range ? [q.renderedStartInputValue, q.renderedEndInputValue] : [q.renderedInputValue];
+    return q.isRange ? [q.renderedStartInputValue, q.renderedEndInputValue] : [q.renderedInputValue];
   }
   private renderInput(index: number, id: string, placeholder: string): React.JSX.Element {
     const q = this.question;
@@ -44,8 +44,8 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
         onKeyDown={q.onKeyDown}
         onKeyUp={q.onKeyUp}
         aria-required={q.a11y_input_ariaRequired}
-        aria-label={q.range ? q.getRangeInputAriaLabel(index) : q.a11y_input_ariaLabel}
-        aria-labelledby={q.range ? q.getRangeInputAriaLabelledBy(index) : q.a11y_input_ariaLabelledBy}
+        aria-label={q.isRange ? q.getRangeInputAriaLabel(index) : q.a11y_input_ariaLabel}
+        aria-labelledby={q.isRange ? q.getRangeInputAriaLabelledBy(index) : q.a11y_input_ariaLabelledBy}
         aria-describedby={q.a11y_input_ariaDescribedBy}
         aria-invalid={q.a11y_input_ariaInvalid}
         aria-errormessage={q.a11y_input_ariaErrormessage}
@@ -73,7 +73,7 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
   }
   private renderFields(): React.JSX.Element | Array<React.JSX.Element> {
     const q = this.question;
-    if (!q.range) {
+    if (!q.isRange) {
       return this.renderField(0, q.inputId, q.renderedPlaceholder);
     }
     return [
@@ -85,8 +85,8 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
   protected renderElement(): React.JSX.Element {
     const q = this.question;
     return (
-      <div key={q.range ? "range" : "single"} className={q.getRootClass()} ref={(div) => this.setControl(div)}>
-        {q.range ? <div className={q.cssClasses.fields}>{this.renderFields()}</div> : this.renderFields()}
+      <div key={q.isRange ? "range" : "single"} className={q.getRootClass()} ref={(div) => this.setControl(div)}>
+        {q.isRange ? <div className={q.cssClasses.fields}>{this.renderFields()}</div> : this.renderFields()}
         {q.isInputReadOnly ? null : <Popup model={q.popupModel}></Popup>}
       </div>
     );

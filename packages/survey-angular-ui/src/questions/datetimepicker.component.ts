@@ -13,16 +13,16 @@ export class DateTimePickerQuestionComponent extends QuestionAngular<QuestionDat
 
   public override ngAfterViewChecked(): void {
     this.syncInputs();
-    if (this.renderedRange === this.model.range) return;
+    if (this.renderedRange === this.model.isRange) return;
     const root = this.elementContentRef?.nativeElement;
     if (this.renderedRange !== undefined && !!root) {
       this.model.beforeDestroyQuestionElement(root);
       this.model.afterRenderQuestionElement(root);
     }
-    this.renderedRange = this.model.range;
+    this.renderedRange = this.model.isRange;
   }
   private renderedTexts(): Array<string> {
-    return this.model.range
+    return this.model.isRange
       ? [this.model.renderedStartInputValue, this.model.renderedEndInputValue]
       : [this.model.renderedInputValue];
   }

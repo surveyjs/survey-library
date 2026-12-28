@@ -470,7 +470,7 @@ frameworks.forEach((framework) => {
           type: "datetimepicker",
           name: "date",
           title: "Trip dates",
-          range: true,
+          selectionMode: "range",
           rangeErrorText: "Start is after the end"
         }]
       });
@@ -729,7 +729,7 @@ frameworks.forEach((framework) => {
     });
 
     test("selects a time from hour and minute columns", async ({ page }) => {
-      await initSurvey(page, framework, timeQuestion({ timeView: "multiSection" }));
+      await initSurvey(page, framework, timeQuestion({ timeView: "columns" }));
       await timeButton(page).click();
       await timeSectionOption(page, "hours", "10").click();
       await timeSectionOption(page, "minutes", "00").click();
@@ -741,10 +741,10 @@ frameworks.forEach((framework) => {
 
     test("scrolls both time columns to the selected value", async ({ page }) => {
       await initSurvey(page, framework, timeQuestion({
-        timeView: "multiSection",
+        timeView: "columns",
         min: "00:00",
         max: "23:59",
-        step: 1,
+        timeStep: 1,
         defaultValue: "22:45"
       }));
       await expect(dateInput(page)).toHaveValue("22:45");
@@ -797,7 +797,7 @@ frameworks.forEach((framework) => {
     });
 
     test("selects a time range from each field", async ({ page }) => {
-      await initSurvey(page, framework, timeQuestion({ range: true, title: "Hours" }));
+      await initSurvey(page, framework, timeQuestion({ selectionMode: "range", title: "Hours" }));
       await timeButton(page).nth(0).click();
       await timeOption(page, "09:00").click();
       await expect(popupContainer(page)).not.toBeVisible();
@@ -880,7 +880,7 @@ frameworks.forEach((framework) => {
         timePattern: "hh:MM tt",
         min: "00:00",
         max: "23:45",
-        step: 15
+        timeStep: 15
       }));
       await resizeToMobile(page);
       await timeButton(page).click();
@@ -925,7 +925,7 @@ frameworks.forEach((framework) => {
     });
 
     test("clears only the time range field whose Clear button is pressed", async ({ page }) => {
-      await initSurvey(page, framework, timeQuestion({ range: true, title: "Hours", defaultValue: ["09:00", "11:00"] }));
+      await initSurvey(page, framework, timeQuestion({ selectionMode: "range", title: "Hours", defaultValue: ["09:00", "11:00"] }));
       await dateField(page, 0).getByRole("button", { name: "Clear" }).click();
       await expect(dateInput(page).nth(0)).toHaveValue("");
       await expect(dateInput(page).nth(1)).toHaveValue("11:00");
@@ -953,7 +953,7 @@ frameworks.forEach((framework) => {
         checkErrorsMode: "onValueChanged",
         validateVisitedEmptyFields: true,
         elements: [
-          { type: "datetimepicker", name: "date", title: "Trip dates", range: true, isRequired: true },
+          { type: "datetimepicker", name: "date", title: "Trip dates", selectionMode: "range", isRequired: true },
           { type: "text", name: "note", title: "Note" }
         ]
       });
@@ -995,7 +995,7 @@ frameworks.forEach((framework) => {
       await expect(title).toHaveText("11/09/2026 \u2013 Check-out");
       await page.locator(".sv-popup__close-button").click();
 
-      await initSurvey(page, framework, timeQuestion({ range: true, title: "Hours", startLabel: "Opens" }));
+      await initSurvey(page, framework, timeQuestion({ selectionMode: "range", title: "Hours", startLabel: "Opens" }));
       await resizeToMobile(page);
       await timeButton(page).nth(0).click();
       await expect(page.locator(".sv-popup--sheet .sv-popup__body-header-title")).toHaveText("Opens");
@@ -1011,7 +1011,7 @@ frameworks.forEach((framework) => {
       await expect(popupContainer(page)).not.toBeVisible();
       expect(await getDateValue(page)).toBe("2026-11-19");
 
-      await initSurvey(page, framework, timeQuestion({ timeView: "multiSection" }));
+      await initSurvey(page, framework, timeQuestion({ timeView: "columns" }));
       await timeButton(page).click();
       await popupContainer(page).getByRole("button", { name: "Now" }).click();
       await expect(popupContainer(page)).toBeVisible();

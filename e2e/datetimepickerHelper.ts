@@ -96,7 +96,7 @@ export function timeQuestion(props: any = {}): any {
     timePattern: "HH:MM",
     min: "09:00",
     max: "12:00",
-    step: 20
+    timeStep: 20
   }, props));
 }
 
@@ -120,7 +120,7 @@ export const timeSectionSelectedClass = /sd-selectlist__item--selected/;
 
 export function rangeQuestion(props: any = {}): any {
   return singleDateQuestion(Object.assign({
-    range: true,
+    selectionMode: "range",
     title: "Trip dates",
     startPlaceholder: "Start",
     endPlaceholder: "End"

@@ -344,7 +344,9 @@ export class QuestionMatrixDropdownRenderedRow extends Base {
   public hasEndActions: boolean = false;
   public row: MatrixDropdownRowModelBase;
   public isErrorsRow = false;
-  public cells: Array<QuestionMatrixDropdownRenderedCell> = [];
+  protected cellsValue: Array<QuestionMatrixDropdownRenderedCell> = [];
+  public get cells(): Array<QuestionMatrixDropdownRenderedCell> { return this.cellsValue; }
+  public set cells(val: Array<QuestionMatrixDropdownRenderedCell>) { this.cellsValue = val; }
   public pairedErrorRow: QuestionMatrixDropdownRenderedRow;
   public pairedDataRow: QuestionMatrixDropdownRenderedRow;
   public detailRow: QuestionMatrixDropdownRenderedRow;
@@ -465,9 +467,19 @@ export class QuestionMatrixDropdownRenderedRow extends Base {
 }
 export class QuestionMatrixDropdownRenderedErrorRow extends QuestionMatrixDropdownRenderedRow {
   public isErrorsRow: boolean = true;
+  @property({ defaultValue: 0 }) private cellsVersion: number;
 
   constructor(cssClasses: any) {
     super(cssClasses);
+  }
+  // The renderers that read the cells follow cellsVersion: they render the row again when it gets other cells.
+  public get cells(): Array<QuestionMatrixDropdownRenderedCell> {
+    this.getPropertyValue("cellsVersion");
+    return this.cellsValue;
+  }
+  public set cells(val: Array<QuestionMatrixDropdownRenderedCell>) {
+    this.cellsValue = val;
+    this.cellsVersion++;
   }
   public get attributes() {
     return {};
@@ -1450,8 +1462,10 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       const index = !renderedRow.row || renderedRow.row === cell.row ? renderedRow.cells.findIndex(c => c.cell === cell) : -1;
       if (index < 0) return;
       const errorRow = <QuestionMatrixDropdownRenderedErrorRow>renderedRow.pairedErrorRow;
-      errorRow?.cells.splice(index, 1, this.createErrorCell(cell));
-      errorRow?.onAfterCreated();
+      if (!!errorRow) {
+        errorRow.cells = errorRow.cells.map((c, i) => i === index ? this.createErrorCell(cell) : c);
+        errorRow.onAfterCreated();
+      }
       renderedRow.textVersion++;
     });
   }

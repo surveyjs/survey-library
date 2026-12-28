@@ -164,8 +164,11 @@ export class MatrixDropdownCell {
     // A handler of the creation events may read the cell while its question is being created.
     if (!this.questionValue && !this.isBuildingQuestion) {
       this.isBuildingQuestion = true;
-      this.row.buildTextCellQuestion(this, (): void => this.buildQuestion());
-      this.isBuildingQuestion = false;
+      try {
+        this.row.buildTextCellQuestion(this, (): void => this.buildQuestion());
+      } finally {
+        this.isBuildingQuestion = false;
+      }
     }
     return this.questionValue;
   }
@@ -706,7 +709,8 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     // An expression that reads one cell creates the question of that cell only.
     const cells = this.hasTextCells ? this.cells.filter(cell => cell.hasQuestion || cell.column.sortField.toLowerCase() === name.toLowerCase()) : this.cells;
     if (this.cellIndex?.questions.length !== cells.length) {
-      this.cellIndex = new ValueNameIndex(cells.map(cell => cell.question));
+      // A cell whose question is being created has none yet: the index is shorter than cells, so the next call makes it again.
+      this.cellIndex = new ValueNameIndex(cells.map(cell => cell.question).filter(q => !!q));
     }
     const res = this.cellIndex.get(name, caseInsensitive);
     if (!this.detailPanel) return res;

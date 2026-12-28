@@ -170,6 +170,46 @@ describe("matrix cells without a question in view mode", () => {
     expect(matrix.getNestedQuestions()).toHaveLength(4);
   });
 
+  test("an expression may read the cell whose question is being created", () => {
+    const createMatrix = (): QuestionMatrixDynamicModel => {
+      const survey = createSurvey({ columns: createColumns(2) });
+      survey.data = { matrix: createRecords(2, 2) };
+      expect(getTexts(getMatrix(survey))).toEqual([["v0-0", "v0-1"], ["v1-0", "v1-1"]]);
+      return getMatrix(survey);
+    };
+    const matrix = createMatrix();
+    matrix.columns[0].visibleIf = "{row.c0} = 'v1-0'";
+    expect(matrix.visibleRows.map(row => row.cells[0].question.isVisible)).toEqual([false, true]);
+
+    const matrix2 = createMatrix();
+    (<SurveyModel>matrix2.survey).onQuestionCreated.add((_, options) => { options.question.visibleIf = "{row.c0} = 'v1-0'"; });
+    expect(matrix2.visibleRows.map(row => row.cells[0].question.value)).toEqual(["v0-0", "v1-0"]);
+    // The question is found once it exists.
+    expect(matrix2.visibleRows[0].getQuestionsByValueName("c0")).toEqual([matrix2.visibleRows[0].cells[0].question]);
+  });
+
+  test("a cell creates its question again after a handler has thrown", () => {
+    const survey = createSurvey({ columns: createColumns(1) });
+    survey.data = { matrix: createRecords(1, 1) };
+    const cell = getMatrix(survey).visibleRows[0].cells[0];
+    const handler = () => { throw new Error("handler error"); };
+    survey.onQuestionCreated.add(handler);
+    expect(() => cell.question).toThrow("handler error");
+    survey.onQuestionCreated.remove(handler);
+    expect(cell.question?.value).toBe("v0-0");
+  });
+
+  test("the cells of a rendered row can be assigned, as Survey Creator does", () => {
+    const survey = createSurvey({ columns: createColumns(2) });
+    survey.data = { matrix: createRecords(1, 2) };
+    const row = getDataRows(getMatrix(survey))[0];
+    [row, row.pairedErrorRow].forEach(renderedRow => {
+      const cell = renderedRow.cells[1];
+      renderedRow.cells = [cell];
+      expect(renderedRow.cells).toEqual([cell]);
+    });
+  });
+
   test("a row expression creates only the question it reads", () => {
     const getCount = spyCellQuestions();
     const survey = createSurvey({ columns: createColumns(3), rowsVisibleIf: "{row.c1} <> 'v1-1'" });

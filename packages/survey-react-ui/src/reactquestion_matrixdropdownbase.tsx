@@ -97,17 +97,14 @@ class SurveyQuestionMatrixTable extends SurveyElementBase<{ question: QuestionMa
     cssClasses: any,
     reason?: string
   ): React.JSX.Element {
-    const matrixrow: Array<React.JSX.Element> = [];
-    const cells = row.cells;
-
-    for (var i = 0; i < cells.length; i++) {
-      matrixrow.push(this.renderCell(cells[i], cssClasses, reason));
-    }
+    const renderCells = (): Array<React.JSX.Element> => row.cells.map(cell => this.renderCell(cell, cssClasses, reason));
     const key = "row" + keyValue;
 
+    // The cells of an errors row change without the table: the row makes them when it is rendered.
     return (
       <React.Fragment key={key}>
-        {(reason == "row-footer") ? <tr className={row.className}>{matrixrow}</tr> : <MatrixRow model={row} parentMatrix={this.question}>{matrixrow}</MatrixRow>}
+        {(reason == "row-footer") ? <tr className={row.className}>{renderCells()}</tr> :
+          <MatrixRow model={row} parentMatrix={this.question}>{row.isErrorsRow ? renderCells : renderCells()}</MatrixRow>}
       </React.Fragment>
     );
   }

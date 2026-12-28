@@ -29,6 +29,37 @@ describe("TextPreprocessorTests", () => {
     expect(result, "do not process empty").toBe("test1{ }");
   });
 
+  test("Find names next to extra, missing and empty braces", () => {
+    const processor = new TextPreProcessor();
+    processor.onProcess = (textValue: TextPreProcessorValue) => {
+      textValue.isExists = true;
+      textValue.value = "[" + textValue.name + "]";
+    };
+    const cases: Array<[string, string, Array<string>]> = [
+      ["{a}{b}", "[a][b]", ["a", "b"]],
+      ["{a", "{a", []],
+      ["a}", "a}", []],
+      ["} {a}", "} [a]", ["a"]],
+      ["{x {a}", "{x [a]", ["a"]],
+      ["{a}}", "[a]}", ["a"]],
+      ["{}", "{}", []],
+      ["{a:b} {c}", "{a:b} [c]", ["c"]],
+      ["{{a}}", "{[a]}", ["a"]],
+      ["{} a}", "{} a}", []],
+    ];
+    cases.forEach(([text, result, names]) => {
+      expect(processor.process(text), "process: " + text).toBe(result);
+      expect(TextPreProcessor.getTextNames(text), "names: " + text).toEqual(names);
+    });
+  });
+
+  test("A value that is not a string has no names and is returned as is", () => {
+    const processor = new TextPreProcessor();
+    processor.onProcess = (textValue: TextPreProcessorValue) => { textValue.isExists = true; };
+    expect(processor.process(<any>5)).toBe(5);
+    expect(TextPreProcessor.getTextNames(<any>5)).toEqual([]);
+  });
+
   test("onHasValue event", () => {
     var processor = new TextPreProcessor();
     processor.onProcess = function (textValue: TextPreProcessorValue) {

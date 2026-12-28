@@ -122,8 +122,8 @@ export function rangeQuestion(props: any = {}): any {
   return singleDateQuestion(Object.assign({
     selectionMode: "range",
     title: "Trip dates",
-    startPlaceholder: "Start",
-    endPlaceholder: "End"
+    rangeStartPlaceholder: "Start",
+    rangeEndPlaceholder: "End"
   }, props));
 }
 

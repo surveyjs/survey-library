@@ -495,8 +495,6 @@ export var japaneseSurveyStrings = {
   richTextCopyLink: "リンクをコピー",
   // [Auto-translated] "Edit link"
   richTextEditLink: "編集リンク",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://、https://、またはメールト:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://、https://、または mailto で始まるリンクを入力してください:"
 };

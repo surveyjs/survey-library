@@ -495,8 +495,6 @@ export var thaiStrings = {
   richTextCopyLink: "คัดลอกลิงก์",
   // [Auto-translated] "Edit link"
   richTextEditLink: "แก้ไขลิงก์",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// หรือ mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "ป้อนลิงก์ที่ขึ้นต้นด้วย http://, https:// หรือ mailto:"
 };

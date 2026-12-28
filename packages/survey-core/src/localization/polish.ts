@@ -513,8 +513,6 @@ export var polishSurveyStrings = {
   richTextCopyLink: "Kopiuj link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Edytuj link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// lub mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Wprowadź link zaczynający się od http://, https:// lub mailto:"
 };

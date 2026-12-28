@@ -495,8 +495,6 @@ export var hungarianSurveyStrings = {
   richTextCopyLink: "Link másolása",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Link szerkesztése",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// vagy mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Adjon meg egy hivatkozást, amely http://, https:// vagy mailto betűkkel kezdődik:"
 };

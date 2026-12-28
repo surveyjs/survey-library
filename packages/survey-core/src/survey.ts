@@ -122,7 +122,7 @@ import DefaultLightTheme from "./themes/default-light";
 import { Scope } from "./utils/scope";
 import { isDataChangeSilent } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
-import { setDataQuestion } from "./data/data-questions";
+import { pushDataToQuestions, setDataQuestion } from "./data/data-questions";
 import { DataScope } from "./data/data-scope";
 import { createHash, HashDataStore, ObjectDataStore } from "./data/data-store";
 import { ElementIndex } from "./element-index";
@@ -3824,7 +3824,7 @@ export class SurveyModel extends SurveyElementCore
       this.settingDataScope.run(() => {
         // Sync every question before notifying any: a ranking with choicesFromQuestion drops, in onSurveyValueChanged,
         // the items its source does not hold yet
-        this.updateAllQuestionsValue(clearData);
+        pushDataToQuestions(this.getAllQuestions(), q => q.updateFromSurvey(this, clearData));
         this.notifyAllQuestionsOnValueChanged();
         // The previous data is gone (assignData resets it first), so which names changed is unknown
         this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(undefined));
@@ -3834,7 +3834,7 @@ export class SurveyModel extends SurveyElementCore
       // Again after the conditions pass, which can change what a loaded value is read against: a select with
       // showOtherItem gets a choice its choicesFromQuestion source holds or shows only now, not "other" text (#4323),
       // and a slider checks the value against the min and max its expressions give
-      this.updateAllQuestionsValue(clearData);
+      this.getAllQuestions().forEach(q => q.updateFromSurvey(this, clearData));
       // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
       // isSettingData() is true, as they did when they ran at the write.
       // A held notification is dropped before it runs, so a handler that writes its name again is notified at once.
@@ -7536,12 +7536,6 @@ export class SurveyModel extends SurveyElementCore
       res.setKey(key, keys[key]);
     }
     return res;
-  }
-  private updateAllQuestionsValue(clearData: boolean) {
-    var questions = this.getAllQuestions();
-    for (var i: number = 0; i < questions.length; i++) {
-      questions[i].updateFromSurvey(this, clearData);
-    }
   }
   private notifyAllQuestionsOnValueChanged() {
     var questions = this.getAllQuestions();

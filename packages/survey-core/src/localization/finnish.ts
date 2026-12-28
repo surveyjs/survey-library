@@ -513,8 +513,6 @@ export var finnishSurveyStrings = {
   richTextCopyLink: "Kopioi linkki",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Muokkaa linkkiä",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// tai mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Anna linkki, joka alkaa http://, https:// tai mailto:"
 };

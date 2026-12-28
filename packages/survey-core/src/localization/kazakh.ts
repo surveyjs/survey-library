@@ -495,8 +495,6 @@ export var kazakhStrings = {
   richTextCopyLink: "Сілтемені көшіру",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Сілтемені өңдеу",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// немесе mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https:// немесе mailto деп басталатын сілтемені енгізіңіз:"
 };

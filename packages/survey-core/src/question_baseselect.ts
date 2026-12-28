@@ -1,3 +1,4 @@
+import { pushDataToQuestions } from "./data/data-questions";
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { JsonObjectProperty, Serializer } from "./jsonobject";
 import { property, propertyArray } from "./decorators";
@@ -340,7 +341,10 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base, locChange?: ILocalizableStringChange): void {
     // Here and not in onPropertyValueChanged: the choices may change while the question loads
     if (name === "choices" && !!arrayChanges && !!this.survey && this.supportElementsInChoice()) {
-      this.lifecycleCallbacks.choiceElementsChanged(this, getItemsElements(arrayChanges.deletedItems));
+      const removed = getItemsElements(arrayChanges.deletedItems);
+      if (removed.length > 0 || getItemsElements(arrayChanges.itemsToAdd).length > 0) {
+        this.lifecycleCallbacks.choiceElementsChanged(this, removed);
+      }
     }
     super.propertyValueChanged(name, oldValue, newValue, arrayChanges, target, locChange);
   }
@@ -2306,7 +2310,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     }
     // Every created panel, showing or not: the questions of a hidden panel hold their values too.
     if (this.data) {
-      this.forEachNestedElement(info => (<PanelModel>info.element).questions.forEach(q => q.updateFromSurvey(this.data, clearData)), allChoicePanels);
+      pushDataToQuestions([].concat(...(this.getPanels() || []).map(p => (<PanelModel>p).questions)), q => q.updateFromSurvey(this.data, clearData));
     }
   }
   updateCommentFromSurvey(newValue: any): any {
@@ -2503,7 +2507,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     }
     if (this.isArrayChoicesSourceUnchanged()) return;
     this.onVisibleChoicesChanged();
-    this.clearIncorrectOwnValue();
+    if (!this.isHoldingStaleValue)this.clearIncorrectOwnValue();
   }
   onSurveyValueChanged(newValue: any): void {
     super.onSurveyValueChanged(newValue);

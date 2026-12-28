@@ -495,8 +495,6 @@ export var indonesianStrings = {
   richTextCopyLink: "Salin tautan",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Edit tautan",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, atau mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Masukkan tautan yang dimulai dengan http://, https://, atau mailto:"
 };

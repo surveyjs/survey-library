@@ -349,6 +349,8 @@ export var italianSurveyStrings = {
   filterDialogTitle: "Filtri",
   // [Auto-translated] "Search"
   filterSearchLabel: "Cerca",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Condizioni per {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Cerca per {0}",
   // [Auto-translated] "{0} or {1}"

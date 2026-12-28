@@ -349,6 +349,8 @@ export var indonesianStrings = {
   filterDialogTitle: "Filter",
   // [Auto-translated] "Search"
   filterSearchLabel: "Cari",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Kondisi untuk {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Cari berdasarkan {0}",
   // [Auto-translated] "{0} or {1}"

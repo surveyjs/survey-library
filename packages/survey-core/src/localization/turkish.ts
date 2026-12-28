@@ -349,6 +349,8 @@ export var turkishSurveyStrings = {
   filterDialogTitle: "Filtreler",
   // [Auto-translated] "Search"
   filterSearchLabel: "Ara",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0} için koşul",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Ara {0}",
   // [Auto-translated] "{0} or {1}"

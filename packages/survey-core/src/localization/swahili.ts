@@ -349,6 +349,8 @@ export var swahiliStrings = {
   filterDialogTitle: "Vichujio",
   // [Auto-translated] "Search"
   filterSearchLabel: "Tafuta",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Hali ya {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Tafuta kwa {0}",
   // [Auto-translated] "{0} or {1}"

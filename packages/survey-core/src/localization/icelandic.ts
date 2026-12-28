@@ -349,6 +349,8 @@ export var icelandicSurveyStrings = {
   filterDialogTitle: "Síur",
   // [Auto-translated] "Search"
   filterSearchLabel: "Leita",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Skilyrði fyrir {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Leitaðu eftir {0}",
   // [Auto-translated] "{0} or {1}"

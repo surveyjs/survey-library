@@ -349,6 +349,8 @@ export var arabicSurveyStrings = {
   filterDialogTitle: "عوامل التصفية",
   // "Search"
   filterSearchLabel: "بحث",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "شرط {0}",
   // "Search by {0}"
   filterSearchPlaceholder: "البحث حسب {0}",
   // "{0} or {1}"

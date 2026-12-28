@@ -349,6 +349,8 @@ export var spanishSurveyStrings = {
   filterDialogTitle: "Filtros",
   // "Search"
   filterSearchLabel: "Buscar",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Condición para {0}",
   // "Search by {0}"
   filterSearchPlaceholder: "Buscar por {0}",
   // "{0} or {1}"

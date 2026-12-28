@@ -349,6 +349,8 @@ export var finnishSurveyStrings = {
   filterDialogTitle: "Suodattimet",
   // [Auto-translated] "Search"
   filterSearchLabel: "Haku",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Ehto {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Hae {0}",
   // [Auto-translated] "{0} or {1}"

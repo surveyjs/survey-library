@@ -349,6 +349,8 @@ export var teluguStrings = {
   filterDialogTitle: "ఫిల్టర్లు",
   // [Auto-translated] "Search"
   filterSearchLabel: "శోధన",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0} కోసం షరతు",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "వెతకండి {0}",
   // [Auto-translated] "{0} or {1}"

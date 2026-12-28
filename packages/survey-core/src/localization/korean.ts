@@ -349,6 +349,8 @@ export var koreanStrings = {
   filterDialogTitle: "필터",
   // [Auto-translated] "Search"
   filterSearchLabel: "검색",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0} 조건",
   // "Search by {0}"
   filterSearchPlaceholder: "{0}(으)로 검색",
   // [Auto-translated] "{0} or {1}"

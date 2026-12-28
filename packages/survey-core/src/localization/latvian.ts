@@ -349,6 +349,8 @@ export var latvianSurveyStrings = {
   filterDialogTitle: "Filtri",
   // [Auto-translated] "Search"
   filterSearchLabel: "Meklēšana",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Nosacījums {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Meklēšana pēc {0}",
   // [Auto-translated] "{0} or {1}"

@@ -349,6 +349,8 @@ export var czechSurveyStrings = {
   filterDialogTitle: "Filtry",
   // [Auto-translated] "Search"
   filterSearchLabel: "Hledat",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Podmínka pro {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Hledat podle {0}",
   // [Auto-translated] "{0} or {1}"

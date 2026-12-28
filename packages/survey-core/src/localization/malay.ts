@@ -349,6 +349,8 @@ export var malaySurveyStrings = {
   filterDialogTitle: "Penapis",
   // [Auto-translated] "Search"
   filterSearchLabel: "Carian",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Syarat untuk {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Cari mengikut {0}",
   // [Auto-translated] "{0} or {1}"

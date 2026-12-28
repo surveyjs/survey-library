@@ -1366,6 +1366,30 @@ describe("QuestionDateTimePickerModel", () => {
     expect(activeButtons(dates)).toEqual([false, false]);
   });
 
+  test("Escape on the picker button closes the popup and keeps the value", () => {
+    const root = document.createElement("div");
+    root.innerHTML = "<input/><button></button><div class='sv-popup'><button></button></div>";
+    const buttons = root.querySelectorAll("button");
+    const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", step: 60 });
+    q.value = "10:00";
+    q.afterRenderQuestionElement(root);
+    const press = (target: HTMLElement, key: string): boolean =>
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true }));
+    q.togglePopup();
+    press(buttons[0], "a");
+    press(buttons[1], "Escape");
+    expect(q.popupModel.isVisible, "another key, or the popup's own Escape").toBe(true);
+    expect(press(buttons[0], "Escape"), "the key is consumed").toBe(false);
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.value).toBe("10:00");
+    expect(q.inputValue).toBe("10:00");
+    expect(press(buttons[0], "Escape"), "no popup to close").toBe(true);
+    q.beforeDestroyQuestionElement(root);
+    q.togglePopup();
+    press(buttons[0], "Escape");
+    expect(q.popupModel.isVisible).toBe(true);
+  });
+
   test("An incomplete date in the input is kept and does not set the value", () => {
     const q = createQuestion();
     q.value = "2026-11-09";

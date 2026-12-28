@@ -1805,13 +1805,25 @@ export class QuestionDateTimePickerModel extends Question {
     if (!el || typeof el.addEventListener !== "function") return;
     this.pickerFocusRoot = el;
     el.addEventListener("focusout", this.onPickerFocusOut);
+    el.addEventListener("keydown", this.onPickerKeyDown);
   }
   private detachPickerFocusOut(): void {
     if (!!this.pickerFocusRoot) {
       this.pickerFocusRoot.removeEventListener("focusout", this.onPickerFocusOut);
+      this.pickerFocusRoot.removeEventListener("keydown", this.onPickerKeyDown);
       this.pickerFocusRoot = undefined;
     }
   }
+  // A time list does not take the focus, so after a click on the picker button Escape comes to that button.
+  // The inputs and the popup handle their own Escape.
+  private onPickerKeyDown = (event: KeyboardEvent): void => {
+    const target = event?.target as HTMLElement;
+    if (!target || target.tagName === "INPUT" || !!target.closest(".sv-popup")) return;
+    if (!this.isPopupVisible || !this.isKey(event.key, event.keyCode, "Escape", 27)) return;
+    if (this.isTime)this.restoreCommittedTime(this.activeField());
+    this.hidePopup();
+    this.consumeKey(event);
+  };
   // Vue and Angular bind blur on the input only. The picker button can keep the focus after it opens the popup.
   private onPickerFocusOut = (event: FocusEvent): void => {
     const target = event?.target as HTMLElement;

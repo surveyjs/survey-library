@@ -498,9 +498,9 @@ const expectedReach: { [walk: string]: { reached: Array<string>, builds?: Array<
   "onSurveyValueChanged": {
     reached: ["md.cell", "md.hiddenRowCell", "md.detail", "md.detail.pd.item", "mx.cell", "mx.hiddenRowCell", "pd.item", "pd.hiddenItem", "pd.static", "mt.editor", "cu.content", "cp.content", "cp.nested"]
   },
-  // custom and composite content: set through the wrapper's value, not through updateValueFromSurvey().
+  // custom content: set through the wrapper's value, not through updateValueFromSurvey().
   "updateValueFromSurvey": {
-    reached: ["md.cell", "md.hiddenRowCell", "md.detail", "md.detail.pd.item", "md.total", "mx.cell", "mx.hiddenRowCell", "pd.item", "pd.hiddenItem", "pd.static", "pd.choicePanel", "mt.editor", "cb.shownPanel", "cb.hiddenPanel", "rg.panel"]
+    reached: ["md.cell", "md.hiddenRowCell", "md.detail", "md.detail.pd.item", "md.total", "mx.cell", "mx.hiddenRowCell", "pd.item", "pd.hiddenItem", "pd.static", "pd.choicePanel", "mt.editor", "cp.content", "cp.nested", "cb.shownPanel", "cb.hiddenPanel", "rg.panel"]
   },
   // records: the questions of the rows visibleRows gives (a matrixdropdown builds them) and of the panels; a hidden row is the
   // owner's, cleared as a whole. hidden item: cleared as a whole. multiple text, custom: the container clears its own value.

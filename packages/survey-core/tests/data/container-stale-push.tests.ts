@@ -320,6 +320,22 @@ describe("A question that waits for its new answer", () => {
   });
 });
 
+// The source stores the text as its comment while it takes its value
+describe("Assigning data again keeps the answer when the source takes a text for Other", () => {
+  const withOther = Object.assign({}, source, { showOtherItem: true });
+  ["dropdown", "radiogroup", "checkbox", "tagbox", "ranking"].forEach(type => [true, false].forEach(isSourceFirst => {
+    test(`${type}, ${isSourceFirst ? "after" : "before"} its source`, () => {
+      const elements = isSourceFirst ? [withOther, dependent(type)] : [dependent(type), withOther];
+      const isArray = Array.isArray(answers(type)[0]);
+      const toData = (c: Array<string>, r: Array<string>): any => ({ c, r: isArray ? r : r[0] });
+      const last = toData(["d", "zz"], ["d", "other"]);
+      const again = assign({ elements }, [toData(["a", "b"], ["b", "a"]), last]);
+      expect(again.data).toStrictEqual(Object.assign({ "c-Comment": "zz" }, last));
+      expect(again.questions).toStrictEqual(assign({ elements }, [last]).questions);
+    });
+  }));
+});
+
 describe("Only the source of a question with choicesFromQuestion changes", () => {
   const list = { type: "paneldynamic", name: "c", templateElements: [{ type: "text", name: "t" }] };
   const link = { name: "r", choicesFromQuestion: "c", choiceValuesFromQuestion: "t" };

@@ -5,7 +5,6 @@ import { QuestionFactory } from "./questionfactory";
 import { QuestionCheckboxBase, ChoiceItem } from "./question_baseselect";
 import { QuestionValueType } from "./question";
 import { ItemValue } from "./itemvalue";
-import { Helpers } from "./helpers";
 import { ILocalizableOwner, LocalizableString } from "./localizablestring";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { classesToSelector } from "./utils/dom-utils";
@@ -152,7 +151,7 @@ export class QuestionImagePickerModel extends QuestionCheckboxBase {
   protected getAnswerCorrectIgnoreOrder(): boolean { return this.multiSelect; }
   public isAnswerCorrect(): boolean {
     if (!this.multiSelect) return super.isAnswerCorrect();
-    return Helpers.isArrayContainsEqual(this.value, this.getCorrectAnswerValue(), this.getSurveyRuntimeSettings());
+    return this.isValueEqualToCorrectAnswer();
   }
   /**
    * Specifies whether users can select multiple images or videos.

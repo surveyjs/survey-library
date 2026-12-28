@@ -1438,6 +1438,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private getOrCreateHtmlLocString(name: string, locName: string, reason?: string): LocalizableString {
     return this.getOrCreateLocStr(name, false, locName, (locStr: LocalizableString) => {
+      locStr.isHtmlMarkup = true;
       if (reason) {
         locStr.onGetTextCallback = (str: string): string => { return this.processHtml(str, reason); };
         // It processes the names of its own text. An onProcessHtml handler can read any value: then every
@@ -2581,8 +2582,8 @@ export class SurveyModel extends SurveyElementCore
     if (this.isDesignMode) return LocalizableString.editableRenderer;
     return undefined;
   }
-  public getProcessedText(text: string, context?: any): string {
-    return this.processText(text, true, context);
+  public getProcessedText(text: string, context?: any, encodeHtml?: boolean): string {
+    return this.processTextEx({ text: text, returnDisplayValue: true, doEncoding: false, encodeHtml: encodeHtml, context: context }).text;
   }
   getLocString(str: string) {
     return this.getLocalizationString(str);
@@ -3692,17 +3693,10 @@ export class SurveyModel extends SurveyElementCore
     if (changedKeys.size === 0) return;
     const locStrKeys = createHash();
     changedKeys.forEach((key: string): void => { locStrKeys[key] = this.dataScope.get(key); });
-    const questions = this.getAllQuestions();
-    for (let i = 0; i < questions.length; i++) {
-      const q = <Question>questions[i];
+    this.getAllQuestions().forEach(q => {
       const valName = q.getValueName();
-      if (changedKeys.has(valName)) {
-        q.updateValueFromSurvey(this.getValue(valName));
-      }
-      if (q.requireUpdateCommentValue && changedKeys.has(Helpers.getCommentKey(valName))) {
-        q.updateCommentFromSurvey(this.getComment(valName));
-      }
-    }
+      if (changedKeys.has(valName) || changedKeys.has(Helpers.getCommentKey(valName))) q.updateFromSurvey(this);
+    });
     this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(locStrKeys));
     // Called from code that runs inside a conditions pass (a custom function): ask for one more pass,
     // over the names whose stored value changed
@@ -8937,7 +8931,7 @@ export class SurveyModel extends SurveyElementCore
     if (!reason) reason = "";
     var options = { html: html, reason: reason };
     this.onProcessHtml.fire(this, options);
-    return this.processText(options.html, true);
+    return this.processTextEx({ text: options.html, returnDisplayValue: true, doEncoding: false, encodeHtml: true }).text;
   }
   public getValueGetterContext(): IValueGetterContext {
     return new SurveyValueGetterContext(this, this.valuesStore, this.variablesHash);

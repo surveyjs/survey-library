@@ -1479,6 +1479,11 @@ export class Question extends SurveyElement<Question>
   protected get isBuiltForStoredRecord(): boolean { return !!this.parentQuestion?.isBuildingChildrenForStoredRecords(); }
   // A records question while its value is being assigned (QuestionRecordsModel): its objects follow the assignment.
   protected isAssigningRecordsOfChildren(): boolean { return false; }
+  // What func writes is computed, not an edit, for this question and every one it is in (QuestionRecordsModel.refuseRecordEdit).
+  protected runComputedWritesAtAnyDepth(func: () => void): void {
+    const owner = this.parentQuestion || this.getCustomQuestionWrapper();
+    if (!!owner) owner.runComputedWritesAtAnyDepth(func); else func();
+  }
   /* The question is in an object a records question - at any depth - builds or updates while its value is
      being assigned. The values the assignment brings are not recalculated yet: a calculated value, or
      another question, reads what it read before the assignment. */
@@ -2201,7 +2206,8 @@ export class Question extends SurveyElement<Question>
   public get questionName(): string {
     return this.name + "_" + this.id;
   }
-  public get requireUpdateCommentValue(): boolean { return this.showCommentArea; }
+  public get requireUpdateCommentValue(): boolean { return this.hasCommentForValue(this.value); }
+  public hasCommentForValue(value: any): boolean { return this.showCommentArea; }
   public readOnlyCallback: () => boolean;
   public get isReadOnly(): boolean {
     const isParentReadOnly = !!this.parent && this.parent.isReadOnly;
@@ -2863,8 +2869,7 @@ export class Question extends SurveyElement<Question>
     return this.correctAnswer;
   }
   protected checkIfAnswerCorrect(): boolean {
-    // caseSensitive is left to the settings: the survey's own value, else the global one
-    const isEqual = Helpers.checkIfValuesEqual(this.value, this.getCorrectAnswerValue(), { ignoreOrder: this.getAnswerCorrectIgnoreOrder(), trimStrings: true, settings: this.getSurveyRuntimeSettings() });
+    const isEqual = this.isValueEqualToCorrectAnswer();
     const correct = isEqual ? 1 : 0;
     const incorrect = this.quizQuestionCount - correct;
     const options = {
@@ -2880,6 +2885,24 @@ export class Question extends SurveyElement<Question>
     return options.result;
   }
   protected getAnswerCorrectIgnoreOrder(): boolean { return false; }
+  protected isValueEqualToCorrectAnswer(): boolean {
+    if (this.isEmpty() || !this.hasCorrectAnswerValue()) return false;
+    const value = this.value;
+    const correctAnswer = this.getCorrectAnswerValue();
+    const ignoreOrder = this.getAnswerCorrectIgnoreOrder();
+    // caseSensitive is left to the settings: the survey's own value, else the global one
+    const params = { ignoreOrder: ignoreOrder, trimStrings: true, settings: this.getSurveyRuntimeSettings() };
+    if (!ignoreOrder || !Array.isArray(value) || !Array.isArray(correctAnswer)) return Helpers.checkIfValuesEqual(value, correctAnswer, params);
+    if (value.length !== correctAnswer.length) return false;
+    // Helpers ignores the order by sorting, and objects can't be sorted. Every item takes its own pair instead.
+    const unmatched = [].concat(correctAnswer);
+    return value.every(item => {
+      const index = unmatched.findIndex(correctItem => Helpers.checkIfValuesEqual(item, correctItem, params));
+      if (index < 0) return false;
+      unmatched.splice(index, 1);
+      return true;
+    });
+  }
   /**
   * Returns `true` if a question answer matches the [`correctAnswer`](#correctAnswer) property value.
   *
@@ -3685,7 +3708,8 @@ export class Question extends SurveyElement<Question>
           }
         });
       } else {
-        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey());
+        // What the survey or a composite gives is an answer; a record leaves the default value expression running
+        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey() && !(<any>this.data instanceof Question));
         if (clearData && isEmpty) {
           this.isValueChangedDirectly = false;
         }
@@ -3736,9 +3760,13 @@ export class Question extends SurveyElement<Question>
   // the caller runs onSurveyValueChanged after conditions and triggers, if it needs it.
   updateFromSurvey(data: ISurveyData, clearData: boolean = false): void {
     const valName = this.getValueName();
-    this.updateValueFromSurvey(data.getValue(valName), clearData);
+    this.updateFromData(data.getValue(valName), data.getComment(valName), clearData);
+  }
+  // The push of every container
+  updateFromData(value: any, comment: string, clearData: boolean = false): void {
+    this.updateValueFromSurvey(value, clearData);
     if (this.requireUpdateCommentValue) {
-      this.updateCommentFromSurvey(data.getComment(valName));
+      this.updateCommentFromSurvey(comment || "");
     }
   }
   protected onChangeQuestionValue(newValue: any): void { }

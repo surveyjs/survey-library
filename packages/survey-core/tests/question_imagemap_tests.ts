@@ -911,4 +911,43 @@ describe("imagemap", () => {
       expect(q.hasValueItemKey("car")).toBe(false);
     });
   });
+  test("Quiz: the order of selected areas does not affect the score", () => {
+    const check = (props: any, toItem: (val: string) => any) => {
+      const info = JSON.stringify(props);
+      const survey = new SurveyModel({
+        elements: [{
+          type: "imagemap", name: "q1", ...props,
+          areas: ["a", "b", "c"].map(value => ({ value: value, shape: "rect", coords: "0,0,10,10" })),
+          correctAnswer: ["a", "b"].map(toItem)
+        }]
+      });
+      const q = <QuestionImageMapModel>survey.getQuestionByName("q1");
+      const checkAnswer = (value: Array<string>, isCorrect: boolean) => {
+        q.value = value.map(toItem);
+        expect(survey.getCorrectAnswerCount(), info + value).toBe(isCorrect ? 1 : 0);
+        expect(q.isAnswerCorrect(), info + value + ", isAnswerCorrect").toBe(isCorrect);
+      };
+      checkAnswer(["b", "a"], true);
+      checkAnswer(["a", "b"], true);
+      checkAnswer(["b", "c"], false);
+      checkAnswer(["a"], false);
+    };
+    check({}, val => val);
+    check({ valuePropertyName: "area" }, val => ({ area: val }));
+  });
+  test("Quiz: the score of an image map with a single selection", () => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "imagemap", name: "q1", multiSelect: false,
+        areas: ["a", "b"].map(value => ({ value: value, shape: "rect", coords: "0,0,10,10" })), correctAnswer: "a"
+      }]
+    });
+    const q = <QuestionImageMapModel>survey.getQuestionByName("q1");
+    q.value = "a";
+    expect(survey.getCorrectAnswerCount(), "right").toBe(1);
+    expect(q.isAnswerCorrect(), "right, isAnswerCorrect").toBe(true);
+    q.value = "b";
+    expect(survey.getCorrectAnswerCount(), "wrong").toBe(0);
+    expect(q.isAnswerCorrect(), "wrong, isAnswerCorrect").toBe(false);
+  });
 });

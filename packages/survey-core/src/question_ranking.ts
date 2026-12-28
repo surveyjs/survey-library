@@ -137,8 +137,8 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     let noNumber;
 
     if (this.selectToRankEnabled) {
-      // In rank dropdown mode the unranked area always shows the "+" button, also while an item animates out of it
-      noNumber = this.unRankingChoices.indexOf(item) !== -1 || (!!unrankedItem && !!this.rankDropdownEnabled);
+      // The unranked area always shows the "+", also while an item animates out of it
+      noNumber = !!unrankedItem || this.unRankingChoices.indexOf(item) !== -1;
     } else {
       noNumber = this.isEmpty();
     }
@@ -146,8 +146,8 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     return toCssClasses(this.cssClasses.itemIndex, noNumber && this.cssClasses.itemIndexEmptyMode);
   }
 
-  public getNumberByIndex(index: number): string {
-    return this.isEmpty() ? "" : index + 1 + "";
+  public getNumberByIndex(index: number, unrankedItem?: boolean): string {
+    return unrankedItem || this.isEmpty() ? "" : index + 1 + "";
   }
 
   private updateRankingChoicesSync() {
@@ -566,7 +566,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
   public handleKeydown = (event: KeyboardEvent, choice: ItemValue): void => {
     if (this.isReadOnlyAttr) return;
     if (this.isRankDropdownNode(<HTMLElement>event.target)) return;
-    if ((event.key === "Enter" || event.keyCode === 13) && this.isRankDropdownVisible(choice)) {
+    if ((event.key === "Enter" || event.keyCode === 13) && this.hasRankDropdown(choice)) {
       if (!this.isDesignMode) {
         this.openRankDropdown(choice);
         event.preventDefault();
@@ -701,12 +701,13 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
    */
   @property({ defaultValue: false }) rankDropdownEnabled: boolean;
 
-  // Renderers pass unrankedItem for the area the item is drawn in. While an item animates out of an area,
+  // Depends on the area the item is drawn in, not on the item: while an item animates out of an area,
   // its copy there keeps that area's look: the "+" in the unranked area, the dropdown in the ranked one
-  public isRankDropdownVisible(item: ItemValue, unrankedItem?: boolean): boolean {
-    if (!this.rankDropdownEnabled) return false;
-    if (unrankedItem !== undefined) return !unrankedItem;
-    return this.rankingChoices.indexOf(item) > -1;
+  public isRankDropdownVisible(unrankedItem?: boolean): boolean {
+    return this.rankDropdownEnabled && !unrankedItem;
+  }
+  private hasRankDropdown(item: ItemValue): boolean {
+    return this.rankDropdownEnabled && this.rankingChoices.indexOf(item) > -1;
   }
   // The rank dropdown action's ComputedUpdaters collect their dependencies only on the first run,
   // so these methods read every property they depend on, without short-circuiting
@@ -802,7 +803,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     return action;
   }
   public openRankDropdown(item: ItemValue): void {
-    if (!this.isRankDropdownVisible(item) || this.isRankDropdownDisabled(item)) return;
+    if (!this.hasRankDropdown(item) || this.isRankDropdownDisabled(item)) return;
     const action = this.getRankDropdownAction(item);
     // Not a user (mouse) action: the popup takes focus, so the list is used with the keyboard
     action.action(action, false);

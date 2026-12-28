@@ -63,6 +63,52 @@ registerMarkupTests(
       removeIds: true
     },
     {
+      name: "Date-time picker: Phone time list with search",
+      json: {
+        elements: [{ name: "name", type: "datetimepicker", pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "10:00", step: 30, title: "Time" }]
+      },
+      initSurvey: (survey) => {
+        survey.setIsMobile(true);
+        openCalendar(survey);
+      },
+      getElement: getCalendarElement,
+      snapshot: "datetimepicker-phone-time-list-search",
+      removeIds: true
+    },
+    {
+      name: "Date-time picker: Phone date and time sheet",
+      json: {
+        elements: [{
+          name: "name", type: "datetimepicker", pickerType: "dateTime", timePattern: "HH:MM", step: 30,
+          defaultValue: "1990-03-15T10:00", title: "Appointment", description: "Pick a day and an hour."
+        }]
+      },
+      initSurvey: (survey) => {
+        survey.setIsMobile(true);
+        openCalendar(survey);
+      },
+      getElement: getCalendarElement,
+      snapshot: "datetimepicker-phone-date-time-sheet",
+      removeIds: true
+    },
+    {
+      name: "Date-time picker: Time range with captions",
+      json: {
+        elements: [{ name: "name", type: "datetimepicker", pickerType: "time", range: true, timePattern: "HH:MM", title: "Hours" }]
+      },
+      snapshot: "datetimepicker-time-range",
+    },
+    {
+      name: "Date-time picker: Date and time range with captions",
+      json: {
+        elements: [{
+          name: "name", type: "datetimepicker", pickerType: "dateTime", range: true, timePattern: "HH:MM",
+          defaultValue: ["1990-03-10T09:00", "1990-03-20T18:00"], title: "Trip"
+        }]
+      },
+      snapshot: "datetimepicker-datetime-range",
+    },
+    {
       name: "Date-time picker: Calendar, day zoom",
       json: {
         elements: [{ name: "name", type: "datetimepicker", defaultValue: "1990-03-15", min: "1990-03-05", titleLocation: "hidden" }]

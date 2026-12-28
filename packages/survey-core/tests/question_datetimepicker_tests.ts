@@ -7,6 +7,7 @@ import { CalendarViewModel } from "../src/calendar/calendar-view-model";
 import { CalendarItem } from "../src/calendar/calendar-item";
 import { InputMaskDateTime } from "../src/mask/mask_datetime";
 import { IAction } from "../src/actions/action";
+import { setupLocale, surveyLocalization } from "../src/surveyStrings";
 
 import { describe, test, expect, vi, afterEach } from "vitest";
 
@@ -785,6 +786,28 @@ describe("QuestionDateTimePickerModel", () => {
     tabs.remove();
   });
 
+  test("In RTL the Left and Right arrows move between the Date and Time tabs the other way", () => {
+    const q = createQuestion({ pickerType: "dateTime" });
+    q.isMobile = true;
+    const rtl = document.createElement("div");
+    rtl.setAttribute("dir", "rtl");
+    const tabs = document.createElement("div");
+    const date = document.createElement("button");
+    const time = document.createElement("button");
+    tabs.appendChild(date);
+    tabs.appendChild(time);
+    rtl.appendChild(tabs);
+    document.body.appendChild(rtl);
+    const key = (name: string, target: any) => ({ key: name, target: target, preventDefault: () => {}, stopPropagation: () => {} });
+    q.onDateTimeTabKeyDown(key("ArrowLeft", date));
+    expect(q.dateTimeTab, "Left moves to the next tab in RTL").toBe("time");
+    expect(document.activeElement).toBe(time);
+    q.onDateTimeTabKeyDown(key("ArrowRight", time));
+    expect(q.dateTimeTab, "Right moves to the previous tab in RTL").toBe("date");
+    expect(document.activeElement).toBe(date);
+    rtl.remove();
+  });
+
   test("A range has Start and End captions that can be changed and serialized", () => {
     const q = createQuestion({ range: true });
     expect(q.locStartLabel.renderedHtml).toBe("Start");
@@ -1168,6 +1191,20 @@ describe("QuestionDateTimePickerModel", () => {
   test("toJSON with defaults", () => {
     const q = createQuestion();
     expect(q.toJSON()).toEqual({ name: "q1" });
+  });
+
+  test("toJSON does not write the phone Date and Time tab or the requested part", () => {
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 30 });
+    q.isMobile = true;
+    q.popupModel.show();
+    q.selectDateTimeTab("time");
+    q.requestedPart = "date";
+    const json = q.toJSON();
+    expect(json.dateTimeTab).toBeUndefined();
+    expect(json.requestedPart).toBeUndefined();
+    expect(Serializer.findProperty("datetimepicker", "dateTimeTab")).toBeFalsy();
+    expect(Serializer.findProperty("datetimepicker", "requestedPart")).toBeFalsy();
+    q.popupModel.hide();
   });
 
   test("fromJSON / toJSON", () => {
@@ -1906,6 +1943,38 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.inputValue).toBe("09.11.2026");
     q.survey.locale = "";
     expect(q.inputValue).toBe("11/09/2026");
+  });
+
+  test("A locale change updates the range captions and the Date and Time tabs", () => {
+    setupLocale({
+      localeCode: "xx",
+      strings: {
+        rangeStartLabel: "From",
+        rangeEndLabel: "To",
+        dateTimeDateTab: "Day",
+        dateTimeTimeTab: "Hour"
+      },
+      nativeName: "xx",
+      englishName: "xx"
+    });
+    try {
+      const q = createQuestion({ range: true, pickerType: "dateTime", timePattern: "HH:MM", step: 30 });
+      expect(q.locStartLabel.renderedHtml).toBe("Start");
+      expect(q.locEndLabel.renderedHtml).toBe("End");
+      q.survey.locale = "xx";
+      expect(q.locStartLabel.renderedHtml).toBe("From");
+      expect(q.locEndLabel.renderedHtml).toBe("To");
+      q.isMobile = true;
+      q.popupModel.show();
+      expect(q.dateTimeDateTabText).toBe("Day");
+      expect(q.dateTimeTimeTabText).toBe("Hour");
+      q.popupModel.hide();
+      q.survey.locale = "";
+      expect(q.locStartLabel.renderedHtml).toBe("Start");
+      expect(q.locEndLabel.renderedHtml).toBe("End");
+    } finally {
+      delete surveyLocalization.locales["xx"];
+    }
   });
 
   test("Mask pattern change updates the input", () => {
@@ -3015,6 +3084,54 @@ describe("QuestionDateTimePickerModel date and time", () => {
       apply();
       expect(q.popupModel.isVisible, "nothing is chosen: Apply closes the sheet").toBe(false);
     });
+    vi.useRealTimers();
+  });
+
+  test("Apply in a phone date and time range sheet asks for the missing time or day", () => {
+    vi.useFakeTimers();
+    const day = d(2026, 11, 21);
+    const q = createQuestion({ pickerType: "dateTime", range: true, timePattern: "HH:MM", step: 30 });
+    q.isMobile = true;
+    const actions = mobileFooterActions(q);
+    const apply = () => actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    q.togglePopup("start");
+    q.calendar.selectDate(day);
+    apply();
+    expect(q.popupModel.isVisible, "a day only: the sheet stays").toBe(true);
+    expect(q.isEmpty()).toBe(true);
+    expect(q.dateTimeTab).toBe("time");
+    expect(q.dateTimeTabsRootCss).toContain("sv-datetime--time-requested");
+    q.selectTime("10:30");
+    apply();
+    expect(q.startInputValue).toBe("11/21/2026 10:30");
+    expect(q.popupModel.isVisible).toBe(false);
+
+    q.togglePopup("end");
+    q.selectDateTimeTab("time");
+    q.selectTime("12:00");
+    apply();
+    expect(q.popupModel.isVisible, "a time only: the sheet stays").toBe(true);
+    expect(q.dateTimeTab).toBe("date");
+    expect(q.dateTimeTabsRootCss).toContain("sv-datetime--date-requested");
+    q.calendar.selectDate(d(2026, 11, 22));
+    apply();
+    expect(q.endInputValue).toBe("11/22/2026 12:00");
+    expect(q.value).toEqual(["2026-11-21T10:30", "2026-11-22T12:00"]);
+    vi.useRealTimers();
+  });
+
+  test("dispose clears the requested-part timer so it does not write into a destroyed question", () => {
+    vi.useFakeTimers();
+    const q = createQuestion({ pickerType: "dateTime", timePattern: "HH:MM", step: 30 });
+    q.isMobile = true;
+    const actions = mobileFooterActions(q);
+    q.togglePopup();
+    q.calendar.selectDate(d(2026, 11, 21));
+    actions.filter(action => action.id === "sv-datetimepicker-apply")[0].action();
+    expect(q.requestedPart).toBe("time");
+    q.dispose();
+    vi.advanceTimersByTime(1000);
+    expect(q.requestedPart, "the timer must not clear the part after dispose").toBe("time");
     vi.useRealTimers();
   });
 

@@ -198,7 +198,7 @@ frameworks.forEach(framework => {
       await openCalendar(page);
       await waitForMonthList(page, todayMonthKey);
       await expect(calendarRoot(page)).toHaveClass(/sv-calendar--month-list/);
-      await expect(page.locator(".sv-popup--sheet .sv-popup__body-footer").getByRole("button", { name: "Clear" })).toBeVisible();
+      await expect(page.locator(".sv-popup--sheet .sv-popup__body-footer").getByRole("button", { name: "Clear" })).toHaveCount(0);
       await shoot(page, popupContainer(page), "calendar-mobile-range-list.png");
 
       await page.evaluate(() => {

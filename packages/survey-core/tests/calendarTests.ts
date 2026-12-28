@@ -1323,4 +1323,39 @@ describe("CalendarModel range", () => {
     expect(calendar.model.rangeStart).toBeUndefined();
     expect(calendar.model.value.getTime()).toBe(d(2026, 11, 5).getTime());
   });
+
+  test("showToday returns false when today is already in view and otherwise brings its month back", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 15, 30));
+
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1) });
+    expect(calendar.showToday(), "the current month is already shown").toBe(false);
+    expect(calendar.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+
+    calendar.model.viewDate = d(2026, 3, 1);
+    expect(calendar.showToday()).toBe(true);
+    expect(calendar.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+    expect(calendar.model.zoom).toBe("day");
+
+    calendar.model.zoom = "month";
+    expect(calendar.showToday(), "month zoom is not the day grid").toBe(true);
+    expect(calendar.model.zoom).toBe("day");
+    expect(calendar.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+
+    calendar.model.zoom = "year";
+    expect(calendar.showToday(), "year zoom is not the day grid").toBe(true);
+    expect(calendar.model.zoom).toBe("day");
+
+    const range = createCalendar({ viewDate: d(2026, 11, 1), range: true });
+    expect(range.showToday(), "November and December are both in view").toBe(false);
+    range.model.viewDate = d(2026, 9, 1);
+    expect(range.showToday()).toBe(true);
+    expect(range.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+
+    const list = createCalendar({ viewDate: d(2026, 3, 1), range: true });
+    list.isMobile = true;
+    expect(list.isMonthList).toBe(true);
+    expect(list.showToday()).toBe(true);
+    expect(list.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+  });
 });

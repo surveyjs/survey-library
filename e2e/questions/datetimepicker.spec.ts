@@ -1,6 +1,6 @@
 import { frameworks, url, initSurvey, loadSurveyLocales, resizeToDesktop, resizeToMobile, test, expect } from "../helper";
 import {
-  calendarButton, calendarDay, calendarRoot, calendarTitle, calendarTitleButton, clearButton, confirmCalendar,
+  applyButton, calendarButton, calendarDay, calendarRoot, calendarTitle, calendarTitleButton, clearButton, confirmCalendar,
   dateField, dateInput, fixCalendarToday, getDateValue, monthListOffset, navButton, openCalendar,
   popupContainer, rangeQuestion, scrollMonthList, showRangeMonth, singleDateQuestion, timeButton, timeOption,
   timeQuestion, timeSectionOption, timeSectionSelectedClass, dateTimeQuestion, todayMonthKey,
@@ -829,6 +829,221 @@ frameworks.forEach((framework) => {
       await popupContainer(page).locator(".sv-popup__body-footer .sd-action--primary").click();
       expect(await getDateValue(page)).toBe("2026-11-09");
       await expect(popupContainer(page)).not.toBeVisible();
+    });
+
+    test("shows Start and End captions that can be renamed or hidden", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion());
+      await expect(page.locator(".sd-datetimepicker__field-label").nth(0)).toHaveText("Start");
+      await expect(page.locator(".sd-datetimepicker__field-label").nth(1)).toHaveText("End");
+      await expect(dateInput(page).nth(0)).toHaveAttribute("aria-labelledby", /_label/);
+
+      await initSurvey(page, framework, rangeQuestion({ startLabel: "Check-in", endLabel: "Check-out" }));
+      await expect(page.locator(".sd-datetimepicker__field-label").nth(0)).toHaveText("Check-in");
+      await expect(page.locator(".sd-datetimepicker__field-label").nth(1)).toHaveText("Check-out");
+
+      await initSurvey(page, framework, rangeQuestion({ showRangeLabels: false, title: "Stay" }));
+      await expect(page.locator(".sd-datetimepicker")).toHaveClass(/sd-datetimepicker--labels-hidden/);
+      await expect(page.locator(".sd-datetimepicker__field-label--hidden")).toHaveCount(2);
+      await expect(dateInput(page).nth(0)).toHaveAttribute("aria-labelledby", /_label/);
+      await expect(dateInput(page).nth(1)).toHaveAttribute("aria-labelledby", /_label/);
+    });
+
+    test("stacks a narrow range and hides the separator unless the captions are hidden", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion());
+      await resizeToMobile(page, 400);
+      await expect(page.locator(".sd-datetimepicker__fields")).toHaveCSS("flex-direction", "column");
+      await expect(page.locator(".sd-datetimepicker__separator")).toBeHidden();
+
+      await initSurvey(page, framework, rangeQuestion({ showRangeLabels: false }));
+      await resizeToMobile(page, 400);
+      await expect(page.locator(".sd-datetimepicker__fields")).toHaveCSS("flex-direction", "column");
+      await expect(page.locator(".sd-datetimepicker__separator")).toBeVisible();
+    });
+
+    test("keeps a phone range field focused for typing and opens the sheet from the picker button", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion());
+      await resizeToMobile(page);
+      await dateInput(page).nth(0).click();
+      await expect(popupContainer(page)).toHaveCount(0);
+      await calendarButton(page).nth(0).click();
+      await expect(popupContainer(page)).toBeVisible();
+      await page.locator(".sv-popup__close-button").click();
+
+      await resizeToDesktop(page);
+      await initSurvey(page, framework, timeQuestion());
+      await dateInput(page).click();
+      await expect(popupContainer(page)).toBeVisible();
+    });
+
+    test("filters the phone time list from its search box and clears the search when the sheet reopens", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({
+        timePattern: "hh:MM tt",
+        min: "00:00",
+        max: "23:45",
+        step: 15
+      }));
+      await resizeToMobile(page);
+      await timeButton(page).click();
+      const search = popupContainer(page).getByRole("textbox", { name: "Type to search..." });
+      await expect(search).toBeVisible();
+      await search.fill("7");
+      await expect(timeOption(page, "07:00 am")).toBeVisible();
+      await expect(timeOption(page, "07:00 pm")).toBeVisible();
+      await expect(timeOption(page, "08:00 am")).toBeHidden();
+      await page.locator(".sv-popup__close-button").click();
+      await timeButton(page).click();
+      await expect(popupContainer(page).getByRole("textbox", { name: "Type to search..." })).toHaveValue("");
+      await expect(timeOption(page, "08:00 am")).toBeVisible();
+    });
+
+    test("clears a fully erased field and restores a partly erased one", async ({ page }) => {
+      await initSurvey(page, framework, singleDateQuestion({ defaultValue: "2026-11-09" }));
+      await dateInput(page).click();
+      await dateInput(page).press("Control+A");
+      await dateInput(page).press("Backspace");
+      await page.keyboard.press("Tab");
+      await expect(dateInput(page)).toHaveValue("");
+      expect(await getDateValue(page)).toBeUndefined();
+
+      await dateInput(page).click();
+      await page.keyboard.type("11092026");
+      await expect(dateInput(page)).toHaveValue("11/09/2026");
+      await dateInput(page).click();
+      await dateInput(page).press("End");
+      await dateInput(page).press("Backspace");
+      await page.keyboard.press("Tab");
+      await expect(dateInput(page)).toHaveValue("11/09/2026");
+      expect(await getDateValue(page)).toBe("2026-11-09");
+
+      await initSurvey(page, framework, timeQuestion({ defaultValue: "10:00" }));
+      await dateInput(page).click();
+      await dateInput(page).press("Control+A");
+      await dateInput(page).press("Backspace");
+      await page.keyboard.press("Tab");
+      await expect(dateInput(page)).toHaveValue("");
+      expect(await getDateValue(page)).toBeUndefined();
+    });
+
+    test("clears only the time range field whose Clear button is pressed", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({ range: true, title: "Hours", defaultValue: ["09:00", "11:00"] }));
+      await dateField(page, 0).getByRole("button", { name: "Clear" }).click();
+      await expect(dateInput(page).nth(0)).toHaveValue("");
+      await expect(dateInput(page).nth(1)).toHaveValue("11:00");
+      expect(await getDateValue(page)).toEqual([]);
+      await timeButton(page).nth(1).click();
+      await timeOption(page, "11:00").click();
+      await expect(dateInput(page).nth(0)).toHaveValue("");
+      await expect(dateInput(page).nth(1)).toHaveValue("11:00");
+      expect(await getDateValue(page)).toEqual([]);
+    });
+
+    test("closes the time list on Escape from the picker button and keeps the value", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({ defaultValue: "10:00" }));
+      await timeButton(page).click();
+      await expect(popupContainer(page)).toBeVisible();
+      await timeButton(page).press("Escape");
+      await expect(popupContainer(page)).not.toBeVisible();
+      expect(await getDateValue(page)).toBe("10:00");
+      await expect(dateInput(page)).toHaveValue("10:00");
+    });
+
+    test("shows a required error after leaving an empty visited picker", async ({ page }) => {
+      await initSurvey(page, framework, {
+        showQuestionNumbers: false,
+        checkErrorsMode: "onValueChanged",
+        validateVisitedEmptyFields: true,
+        elements: [
+          { type: "datetimepicker", name: "date", title: "Trip dates", range: true, isRequired: true },
+          { type: "text", name: "note", title: "Note" }
+        ]
+      });
+      await dateInput(page).nth(0).click();
+      await dateInput(page).nth(1).click();
+      await expect(page.locator(".sd-error")).toHaveCount(0);
+      await calendarButton(page).nth(1).click();
+      await expect(popupContainer(page)).toBeVisible();
+      await expect(page.locator(".sd-error")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(popupContainer(page)).not.toBeVisible();
+      await page.getByRole("textbox", { name: "Note" }).click();
+      await expect(page.locator(".sd-error__item")).toBeVisible();
+    });
+
+    test("opens the Date tab of the phone sheet when Apply is pressed without a day", async ({ page }) => {
+      await initSurvey(page, framework, dateTimeQuestion());
+      await resizeToMobile(page);
+      await openCalendar(page);
+      const sheet = page.locator(".sv-popup--sheet");
+      await sheet.getByRole("tab").nth(1).click();
+      await timeOption(page, "10:00").click();
+      await sheet.locator(".sv-popup__body-footer").getByRole("button", { name: "Apply" }).click();
+      await expect(sheet.getByRole("tab").nth(0)).toHaveAttribute("aria-selected", "true");
+      expect(await getDateValue(page)).toBeUndefined();
+      await calendarDay(page, "9").click();
+      await sheet.locator(".sv-popup__body-footer").getByRole("button", { name: "Apply" }).click();
+      await expect(popupContainer(page)).not.toBeVisible();
+      expect(await getDateValue(page)).toBe("2026-11-09T10:00");
+    });
+
+    test("titles a phone range sheet with both captions and then with the chosen dates", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion({ startLabel: "Check-in", endLabel: "Check-out" }));
+      await resizeToMobile(page);
+      await openCalendar(page);
+      const title = page.locator(".sv-popup--sheet .sv-popup__body-header-title");
+      await expect(title).toHaveText("Check-in \u2013 Check-out");
+      await calendarDay(page, "9", undefined, todayMonthKey).click();
+      await expect(title).toHaveText("11/09/2026 \u2013 Check-out");
+      await page.locator(".sv-popup__close-button").click();
+
+      await initSurvey(page, framework, timeQuestion({ range: true, title: "Hours", startLabel: "Opens" }));
+      await resizeToMobile(page);
+      await timeButton(page).nth(0).click();
+      await expect(page.locator(".sv-popup--sheet .sv-popup__body-header-title")).toHaveText("Opens");
+    });
+
+    test("applies today or now on a second click of the shortcut and closes the popup", async ({ page }) => {
+      await initSurvey(page, framework, singleDateQuestion());
+      await openCalendar(page);
+      await popupContainer(page).getByRole("button", { name: "Today" }).click();
+      await expect(popupContainer(page)).toBeVisible();
+      expect(await getDateValue(page)).toBeFalsy();
+      await popupContainer(page).getByRole("button", { name: "Today" }).click();
+      await expect(popupContainer(page)).not.toBeVisible();
+      expect(await getDateValue(page)).toBe("2026-11-19");
+
+      await initSurvey(page, framework, timeQuestion({ timeView: "multiSection" }));
+      await timeButton(page).click();
+      await popupContainer(page).getByRole("button", { name: "Now" }).click();
+      await expect(popupContainer(page)).toBeVisible();
+      expect(await getDateValue(page)).toBeFalsy();
+      await popupContainer(page).getByRole("button", { name: "Now" }).click();
+      await expect(popupContainer(page)).not.toBeVisible();
+      expect(await getDateValue(page)).toBeTruthy();
+    });
+
+    test("switches the phone Date and Time tabs by click and arrows and shows the picked values", async ({ page }) => {
+      await initSurvey(page, framework, dateTimeQuestion());
+      await resizeToMobile(page);
+      await openCalendar(page);
+      const sheet = page.locator(".sv-popup--sheet");
+      const dateTab = sheet.getByRole("tab").nth(0);
+      const timeTab = sheet.getByRole("tab").nth(1);
+      await expect(dateTab).toHaveText("Date");
+      await expect(timeTab).toHaveText("Time");
+      await timeTab.click();
+      await expect(timeTab).toHaveAttribute("aria-selected", "true");
+      await timeTab.press("ArrowLeft");
+      await expect(dateTab).toHaveAttribute("aria-selected", "true");
+      await dateTab.press("ArrowRight");
+      await expect(timeTab).toHaveAttribute("aria-selected", "true");
+      await timeOption(page, "10:00").click();
+      await expect(timeTab).toContainText("10:00");
+      await dateTab.click();
+      await calendarDay(page, "9").click();
+      await expect(dateTab).toContainText("Nov");
+      await expect(dateTab).toContainText("9");
+      await applyButton(page).click();
+      expect(await getDateValue(page)).toBe("2026-11-09T10:00");
     });
   });
 });

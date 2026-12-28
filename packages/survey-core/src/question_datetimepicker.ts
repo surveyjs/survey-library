@@ -1894,6 +1894,8 @@ export class QuestionDateTimePickerModel extends Question {
     super.beforeDestroyQuestionElement(el);
   }
   public dispose(): void {
+    clearTimeout(this.requestedPartTimer);
+    this.requestedPartTimer = undefined;
     this.detachPickerFocusOut();
     this.deleteMaskAdapters();
     this.disposeEndMask();

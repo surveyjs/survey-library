@@ -127,32 +127,32 @@ export class TextPreProcessor implements ITextProcessor {
     return res;
   }
   private static getItems(text: string): Array<TextPreProcessorItem> {
-    var items = [];
-    var length = text.length;
-    var start = -1;
+    const items: Array<TextPreProcessorItem> = [];
+    // JSON or an event handler can give a number or an object: it has no names
+    if (typeof text !== "string") return items;
     const startBrace = settings.expressionVariableDelimiters.start;
     const endBrace = settings.expressionVariableDelimiters.end;
-    const startLen = startBrace.length;
-    const endLen = endBrace.length;
-    for (var i = 0; i < length; i++) {
-      if (text.substring(i, i + startLen) === startBrace) {
-        start = i;
-        i += startLen - 1;
-        continue;
-      }
-      if (text.substring(i, i + endLen) === endBrace) {
-        if (start > -1) {
-          var item = new TextPreProcessorItem();
+    let start = -1;
+    let nextStart = text.indexOf(startBrace);
+    let nextEnd = text.indexOf(endBrace);
+    while(nextEnd > -1) {
+      // The start delimiter wins when both are at the same position
+      const isStart = nextStart > -1 && nextStart <= nextEnd;
+      const pos = isStart ? nextStart + startBrace.length : nextEnd + endBrace.length;
+      if (isStart) {
+        start = nextStart;
+      } else {
+        if (start > -1 && TextPreProcessor.isValidItemName(text.substring(start + startBrace.length, nextEnd))) {
+          const item = new TextPreProcessorItem();
           item.start = start;
-          item.end = i + endLen - 1;
-          if (TextPreProcessor.isValidItemName(text.substring(start + startLen, i))) {
-            items.push(item);
-          }
+          item.end = pos - 1;
+          items.push(item);
         }
         start = -1;
-        i += endLen - 1;
-        continue;
       }
+      // Delimiters do not overlap: the search goes on after the one just read
+      if (nextStart > -1 && nextStart < pos) nextStart = text.indexOf(startBrace, pos);
+      if (nextEnd < pos) nextEnd = text.indexOf(endBrace, pos);
     }
     return items;
   }

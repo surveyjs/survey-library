@@ -1,6 +1,7 @@
 import { getImageMapItemFields, QuestionImageMapModel } from "../src/question_imagemap";
 import { SurveyModel } from "../src/survey";
 import { Serializer } from "../src/jsonobject";
+import { ComponentCollection } from "../src/question_custom";
 
 import { describe, test, expect, beforeEach, afterEach } from "vitest";
 describe("imagemap", () => {
@@ -793,6 +794,47 @@ describe("imagemap", () => {
     flushRAF();
     expect(q2.svg.childNodes.length, "No new control point for circle").toBe(q2.areas.length + 2);
     expect(q2.areas[2].coords, "No coords changed for circle #2").toBe("1,2,3");
+  });
+
+  describe("the image shows the areas of a value that comes from outside", () => {
+    const map = (name: string, extra?: any): any => Object.assign({ type: "imagemap", name, multiSelect: true, imageLink: "imageLink_url",
+      areas: [{ value: "a", shape: "rect", coords: "1,2,3,4" }, { value: "b", shape: "rect", coords: "5,6,7,8" }] }, extra);
+    const draw = (q: QuestionImageMapModel): void => {
+      const container = createRenderContainer(q, i400x400);
+      q.initImageMap(container);
+      (container.querySelector(`#${q.id}-bg`) as HTMLImageElement).dispatchEvent(new Event("load"));
+      flushRAF();
+    };
+    const shown = (q: QuestionImageMapModel): Array<string> => {
+      flushRAF();
+      return q.areas.filter(area => area.svg.classList.contains("sd-imagemap-svg-item--selected")).map(area => area.value);
+    };
+    afterEach(() => { ComponentCollection.Instance.clear(); });
+    test("survey.data and survey.setValue()", () => {
+      const survey = new SurveyModel({ elements: [map("q")] });
+      const q = <QuestionImageMapModel>survey.getQuestionByName("q");
+      draw(q);
+      expect(shown(q), "no value").toEqual([]);
+      survey.data = { q: ["a"] };
+      expect(shown(q), "survey.data").toEqual(["a"]);
+      survey.setValue("q", ["b"]);
+      expect(shown(q), "survey.setValue()").toEqual(["b"]);
+      survey.data = {};
+      expect(shown(q), "no value again").toEqual([]);
+    });
+    test("a composite, two image maps on one value name", () => {
+      ComponentCollection.Instance.add({ name: "twomaps", elementsJSON: [map("q1", { valueName: "v" }), map("q2", { valueName: "v" })] });
+      const survey = new SurveyModel({ elements: [{ type: "twomaps", name: "c" }] });
+      const composite = <any>survey.getQuestionByName("c");
+      const maps: Array<QuestionImageMapModel> = composite.contentPanel.questions;
+      maps.forEach(draw);
+      composite.value = { v: ["a"] };
+      expect(maps.map(shown), "the composite's value").toEqual([["a"], ["a"]]);
+      survey.data = { c: { v: ["b"] } };
+      expect(maps.map(shown), "survey.data").toEqual([["b"], ["b"]]);
+      maps[0].mapItemToggle(maps[0].areas[0]);
+      expect(maps.map(shown), "an area selected in the first one").toEqual([["a", "b"], ["a", "b"]]);
+    });
   });
 
   describe("an image map with valuePropertyName keeps the objects of its selected areas", () => {

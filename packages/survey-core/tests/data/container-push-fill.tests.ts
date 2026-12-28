@@ -67,11 +67,11 @@ const pins: { [name in ContainerName]: IPushPins } = {
   matrixCell: matrixPins,
   matrixDetail: matrixPins,
   composite: {
-    // o keeps "zz" and shows no comment.
+    // o shows Other with the text "zz"; the composite doesn't store the comment made from it.
     pushWithout: { stored: W, shown: W, events: 1 },
-    pushWith: { stored: V, shown: V, events: 1 },
+    pushWith: { stored: V, shown: { ...V, ...derived }, events: 1 },
     buildWithout: { stored: W, shown: W, events: 0 },
-    buildWith: { stored: V, shown: V, events: 0 }
+    buildWith: { stored: V, shown: { ...V, ...derived }, events: 0 }
   },
   fixedCell: undefined,
   fixedDetail: undefined

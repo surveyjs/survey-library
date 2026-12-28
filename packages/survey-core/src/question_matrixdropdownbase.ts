@@ -670,7 +670,9 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   private getCellAndDetailQuestions(cells: Array<MatrixDropdownCell>): Array<Question> {
     var res: Array<Question> = [];
     for (var i = 0; i < cells.length; i++) {
-      res.push(cells[i].question);
+      const question = cells[i].question;
+      // None while it is being created.
+      if (!!question) res.push(question);
     }
     var detailQuestions = !!this.detailPanel ? this.detailPanel.questions : [];
     for (var i = 0; i < detailQuestions.length; i++) {

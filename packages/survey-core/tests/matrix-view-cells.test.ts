@@ -188,6 +188,21 @@ describe("matrix cells without a question in view mode", () => {
     expect(matrix2.visibleRows[0].getQuestionsByValueName("c0")).toEqual([matrix2.visibleRows[0].cells[0].question]);
   });
 
+  test("row.questions has no empty item while the question of a cell is being created", () => {
+    const survey = createSurvey({ columns: createColumns(2) });
+    survey.data = { matrix: createRecords(1, 2) };
+    const row = getMatrix(survey).visibleRows[0];
+    const log: Array<string> = [];
+    survey.onQuestionCreated.add((_, options) => {
+      const names = row.questions.map(q => q.name);
+      log.push(options.question.name + ": " + names.join(","));
+    });
+    expect(row.cells[0].question.value).toBe("v0-0");
+    // Reading the list for c0 creates c1: neither has its question yet.
+    expect(log).toEqual(["c1: ", "c0: c1"]);
+    expect(row.questions.map(q => q.value)).toEqual(["v0-0", "v0-1"]);
+  });
+
   test("a cell creates its question again after a handler has thrown", () => {
     const survey = createSurvey({ columns: createColumns(1) });
     survey.data = { matrix: createRecords(1, 1) };

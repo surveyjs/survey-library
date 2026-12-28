@@ -1422,3 +1422,42 @@ describe("a random row order keeps rows in JSON order", () => {
     expect(row.isDetailPanelShowing, "#4: its panel is open").toBe(true);
   });
 });
+test("Quiz: the order in which matrix checkboxes are clicked does not affect the score", () => {
+  const survey = new SurveyModel({
+    elements: [{
+      type: "matrix", name: "q", cellType: "checkbox",
+      columns: ["Mammal", "Lays eggs", "Can fly"], rows: ["Platypus", "Bat"],
+      correctAnswer: { Platypus: ["Mammal", "Lays eggs"], Bat: ["Mammal", "Can fly"] }
+    }]
+  });
+  const q = <QuestionMatrixModel>survey.getQuestionByName("q");
+  const click = (row: number, column: number) => q.visibleRows[row].cellClick(q.visibleColumns[column]);
+  click(0, 1);
+  click(0, 0);
+  click(1, 0);
+  click(1, 1);
+  expect(q.value).toEqual({ Platypus: ["Lays eggs", "Mammal"], Bat: ["Mammal", "Lays eggs"] });
+  expect(survey.getCorrectAnswerCount(), "Platypus is correct, Bat is wrong").toBe(1);
+  expect(survey.getIncorrectAnswerCount()).toBe(1);
+  click(1, 1);
+  click(1, 2);
+  expect(survey.getCorrectAnswerCount(), "both are correct").toBe(2);
+  expect(q.isAnswerCorrect()).toBe(true);
+});
+test("Quiz: columns that differ only in spaces are different answers in a matrix", () => {
+  ["radio", "checkbox"].forEach(cellType => {
+    const isCheckbox = cellType === "checkbox";
+    const survey = new SurveyModel({
+      elements: [{
+        type: "matrix", name: "q", cellType: cellType,
+        columns: ["A", "A "], rows: ["r1"],
+        correctAnswer: { r1: isCheckbox ? ["A "] : "A " }
+      }]
+    });
+    const q = <QuestionMatrixModel>survey.getQuestionByName("q");
+    q.value = { r1: isCheckbox ? ["A"] : "A" };
+    expect(survey.getCorrectAnswerCount(), cellType + ": another column").toBe(0);
+    q.value = { r1: isCheckbox ? ["A "] : "A " };
+    expect(survey.getCorrectAnswerCount(), cellType + ": the correct column").toBe(1);
+  });
+});

@@ -495,8 +495,6 @@ export var traditionalChineseSurveyStrings = {
   richTextCopyLink: "複製連結",
   // [Auto-translated] "Edit link"
   richTextEditLink: "編輯連結",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://、https:// 或 mailto：",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "請輸入以 http://、https:// 或 mailto 開頭的連結："
 };

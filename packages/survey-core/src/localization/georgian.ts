@@ -495,8 +495,6 @@ export var georgianSurveyStrings = {
   richTextCopyLink: "ბმულის კოპირება",
   // [Auto-translated] "Edit link"
   richTextEditLink: "ბმულის რედაქტირება",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ან mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "შეიყვანეთ ბმული, რომელიც იწყება http://, https:// ან mailto-თი:"
 };

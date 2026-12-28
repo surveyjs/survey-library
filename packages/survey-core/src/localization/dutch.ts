@@ -513,8 +513,6 @@ export var dutchSurveyStrings = {
   richTextCopyLink: "Link kopiëren",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Link bewerken",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// of mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Voer een link in die begint met http://, https:// of mailto:"
 };

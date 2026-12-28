@@ -513,8 +513,6 @@ export var swedishSurveyStrings = {
   richTextCopyLink: "Kopiera länk",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Redigera länk",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// eller mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Ange en länk som börjar med http://, https:// eller mailto:"
 };

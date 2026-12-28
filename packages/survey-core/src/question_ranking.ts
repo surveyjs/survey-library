@@ -689,7 +689,15 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
    * Disable this property if you want to start dragging when users perform a scroll gesture.
   */
   @property() longTap: boolean;
-
+  /**
+   * Specifies whether respondents can choose a rank from a drop-down list.
+   *
+   * Default value: `false`
+   *
+   * Selecting a rank moves the choice to that position and shifts the choices in between by one position.
+   *
+   * When [`selectToRankEnabled`](#selectToRankEnabled) is `true`, only choices in the ranked area have a drop-down list.
+   */
   @property({ defaultValue: false }) rankDropdownEnabled: boolean;
 
   public isRankDropdownVisible(item: ItemValue): boolean {

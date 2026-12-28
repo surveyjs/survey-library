@@ -497,8 +497,6 @@ export var haitianCreoleStrings = {
   richTextCopyLink: "Kopi lyen an",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Lyens modifye",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, oswa mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Antre yon lyen ki kòmanse ak http://, https://, oswa mailto:"
 };

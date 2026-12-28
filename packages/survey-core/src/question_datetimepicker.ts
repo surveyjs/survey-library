@@ -154,18 +154,18 @@ export class QuestionDateTimePickerModel extends Question {
    * Localizable placeholder text for the start field in [range selecton mode](#selectionMode).
    *
    * If unset, the field shows a hint based on its input pattern ([`datePattern`](#datePattern), [`timePattern`](#timePattern), or both).
-   * @see endPlaceholder
+   * @see rangeEndPlaceholder
    * @see selectionMode
    */
-  @property({ localizable: true }) startPlaceholder: string;
+  @property({ localizable: true }) rangeStartPlaceholder: string;
   /**
    * Localizable placeholder text for the end field in [range selecton mode](#selectionMode).
    *
    * If unset, the field shows a hint based on its input pattern ([`datePattern`](#datePattern), [`timePattern`](#timePattern), or both).
-   * @see startPlaceholder
+   * @see rangeStartPlaceholder
    * @see selectionMode
    */
-  @property({ localizable: true }) endPlaceholder: string;
+  @property({ localizable: true }) rangeEndPlaceholder: string;
   /**
    * The pattern for date input and display when [`pickerType`](#pickerType) is `"date"` or `"dateTime"`.
    *
@@ -514,10 +514,10 @@ export class QuestionDateTimePickerModel extends Question {
     return this.placeholder || this.emptyInputText;
   }
   public get renderedStartPlaceholder(): string {
-    return this.startPlaceholder || this.emptyInputText;
+    return this.rangeStartPlaceholder || this.emptyInputText;
   }
   public get renderedEndPlaceholder(): string {
-    return this.endPlaceholder || this.emptyInputText;
+    return this.rangeEndPlaceholder || this.emptyInputText;
   }
   protected getDisplayValueCore(keysAsText: boolean, value: any): any {
     if (this.isRange && Array.isArray(value) && value.length === 2) {
@@ -2096,8 +2096,8 @@ Serializer.addClass(
     },
     { name: "timeStep:number", default: 15, minValue: 1, dependsOn: ["pickerType", "selectionMode"], visibleIf: showsTimeSettings },
     { name: "placeholder", serializationProperty: "locPlaceholder", dependsOn: "selectionMode", visibleIf: (obj: any) => !isRangeMode(obj) },
-    { name: "startPlaceholder", serializationProperty: "locStartPlaceholder", dependsOn: "selectionMode", visibleIf: isRangeMode },
-    { name: "endPlaceholder", serializationProperty: "locEndPlaceholder", dependsOn: "selectionMode", visibleIf: isRangeMode },
+    { name: "rangeStartPlaceholder", serializationProperty: "locRangeStartPlaceholder", dependsOn: "selectionMode", visibleIf: isRangeMode },
+    { name: "rangeEndPlaceholder", serializationProperty: "locRangeEndPlaceholder", dependsOn: "selectionMode", visibleIf: isRangeMode },
     { name: "datePattern", dependsOn: "pickerType", visibleIf: isDateMode },
     {
       name: "timePattern",

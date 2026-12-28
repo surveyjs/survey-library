@@ -31,7 +31,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Range Mode",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", defaultValue: ["1990-03-10", "1990-03-20"], startPlaceholder: "From", titleLocation: "hidden" }]
+        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", defaultValue: ["1990-03-10", "1990-03-20"], rangeStartPlaceholder: "From", titleLocation: "hidden" }]
       },
       snapshot: "datetimepicker-range",
     },

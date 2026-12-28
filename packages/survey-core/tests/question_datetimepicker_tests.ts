@@ -1509,16 +1509,16 @@ describe("QuestionDateTimePickerModel range", () => {
     const q = createQuestion({ selectionMode: "range" });
     expect(q.getValueType()).toBe("array");
     expect(q.calendar.range).toBe(true);
-    expect(q.startPlaceholder).toBeFalsy();
-    expect(q.endPlaceholder).toBeFalsy();
+    expect(q.rangeStartPlaceholder).toBeFalsy();
+    expect(q.rangeEndPlaceholder).toBeFalsy();
     expect(q.rangeErrorText).toBe("The start date cannot be later than the end date.");
     expect(q.toJSON()).toEqual({ name: "q1", selectionMode: "range" });
 
-    const json = { name: "q1", selectionMode: "range", startPlaceholder: "From", endPlaceholder: "To", rangeErrorText: "Wrong range" };
+    const json = { name: "q1", selectionMode: "range", rangeStartPlaceholder: "From", rangeEndPlaceholder: "To", rangeErrorText: "Wrong range" };
     const q2 = new QuestionDateTimePickerModel("q1");
     q2.fromJSON(json);
-    expect(q2.startPlaceholder).toBe("From");
-    expect(q2.endPlaceholder).toBe("To");
+    expect(q2.rangeStartPlaceholder).toBe("From");
+    expect(q2.rangeEndPlaceholder).toBe("To");
     expect(q2.rangeErrorText).toBe("Wrong range");
     expect(q2.toJSON()).toEqual(json);
   });
@@ -1540,7 +1540,7 @@ describe("QuestionDateTimePickerModel range", () => {
 
   test("Range properties are visible only in range mode", () => {
     const q = createQuestion();
-    ["startPlaceholder", "endPlaceholder", "rangeErrorText"].forEach(name => {
+    ["rangeStartPlaceholder", "rangeEndPlaceholder", "rangeErrorText"].forEach(name => {
       const prop = Serializer.findProperty("datetimepicker", name);
       q.selectionMode = "single";
       expect(prop.isVisible("", q), name + " hidden").toBe(false);
@@ -1946,7 +1946,7 @@ describe("QuestionDateTimePickerModel range", () => {
     expect(q.renderedEndInputValue).toBe("");
     expect(q.renderedStartPlaceholder).toBe("mm/dd/yyyy");
     q.startInputValue = "11/05/2026";
-    q.endPlaceholder = "To";
+    q.rangeEndPlaceholder = "To";
     expect(q.renderedStartInputValue).toBe("11/05/2026");
     expect(q.renderedEndPlaceholder).toBe("To");
     q.readOnly = true;

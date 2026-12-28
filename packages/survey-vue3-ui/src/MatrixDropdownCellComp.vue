@@ -25,14 +25,7 @@
       v-bind="panelComponentData"
     ></SvComponent>
     <SvComponent :is="'survey-errors'" v-if="cell.showErrorsTop" :element="cell.question"></SvComponent>
-    <span v-if="cell.showResponsiveTitle" :class="cell.responsiveTitleCss">
-      <SvComponent :is="'survey-string'" :locString="cell.responsiveLocTitle" />
-      <SvComponent
-        :is="'survey-matrixheaderrequired'"
-        :column="cell.column"
-        :question="cell.matrix"
-      ></SvComponent>
-    </span>
+    <MatrixResponsiveTitle v-if="cell.showResponsiveTitle" :cell="cell" />
     <div
       v-if="cell.hasQuestion"
       :class="cell.cellQuestionWrapperClassName"
@@ -107,6 +100,7 @@
 
 <script lang="ts" setup>
 import SvComponent from "@/SvComponent.vue";
+import MatrixResponsiveTitle from "@/MatrixResponsiveTitle.vue";
 import type {
   Question,
   QuestionMatrixDropdownRenderedCell,

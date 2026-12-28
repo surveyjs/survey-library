@@ -33,6 +33,9 @@ function isRangeValue(val: any): boolean {
 
 type PickerField = "single" | "start" | "end";
 
+/**
+ * The Date and Time Picker question allows respondents to enter or select a date, a time, or both. It can collect a single value or a range.
+ */
 export class QuestionDateTimePickerModel extends Question {
   private inputElements: Array<HTMLInputElement> = [];
   private pickerFocusRoot: HTMLElement;
@@ -98,19 +101,127 @@ export class QuestionDateTimePickerModel extends Question {
     return this.isRange ? "array" : "string";
   }
 
+  /**
+   * Specifies whether the question collects a date, a time, or both.
+   *
+   * Possible values:
+   *
+   * - `"date"` (default) &ndash; Stores dates as `YYYY-MM-DD`.
+   * - `"time"` &ndash; Stores 24-hour times as `HH:mm` or `HH:mm:ss`.
+   * - `"dateTime"` &ndash; Stores local dates and times as `YYYY-MM-DDTHH:mm` or `YYYY-MM-DDTHH:mm:ss`.
+   *
+   * If the effective [`timePattern`](#timePattern) includes `ss`, the picker stores the seconds respondents type and saves selected time slots with `00` seconds.
+   *
+   * Use these formats when you specify [`defaultValue`](#defaultValue) or set the question's [`value`](#value). Include seconds in the string if you want to store them.
+   * @see datePattern
+   * @see timePattern
+   */
   @property({ defaultValue: "date" }) pickerType: string;
+  /**
+   * Specifies whether the question collects one value or a range.
+   *
+   * Possible values:
+   *
+   * - `"single"` (default)\
+   * Stores the selected value as a string.
+   *
+   * - `"range"`\
+   * Stores the selected values as strings in a two-element `[start, end]` array. Both values are required, and the start must be earlier than or equal to the end.
+   * @see pickerType
+   * @see rangeErrorText
+   */
   @property({ defaultValue: "single" }) selectionMode: string;
+  /**
+   * Controls whether each editable field with a value displays a Clear button.
+   *
+   * Default value: `true`
+   *
+   * In [range selection mode](#selectionMode), the start and end fields can each display their own Clear button.
+   */
   @property({ defaultValue: true }) allowClear: boolean;
   // The clear button lives in the input, not in the question title.
   public get supportClearTitleAction(): boolean {
     return false;
   }
+  /**
+   * Localizable placeholder text for the input field in [single selecton mode](#selectionMode).
+   *
+   * If unset, the field shows a hint based on its input pattern ([`datePattern`](#datePattern), [`timePattern`](#timePattern), or both).
+   * @see selectionMode
+   */
   @property({ localizable: true }) placeholder: string;
+  /**
+   * Localizable placeholder text for the start field in [range selecton mode](#selectionMode).
+   *
+   * If unset, the field shows a hint based on its input pattern ([`datePattern`](#datePattern), [`timePattern`](#timePattern), or both).
+   * @see endPlaceholder
+   * @see selectionMode
+   */
   @property({ localizable: true }) startPlaceholder: string;
+  /**
+   * Localizable placeholder text for the end field in [range selecton mode](#selectionMode).
+   *
+   * If unset, the field shows a hint based on its input pattern ([`datePattern`](#datePattern), [`timePattern`](#timePattern), or both).
+   * @see startPlaceholder
+   * @see selectionMode
+   */
   @property({ localizable: true }) endPlaceholder: string;
+  /**
+   * The pattern for date input and display when [`pickerType`](#pickerType) is `"date"` or `"dateTime"`.
+   *
+   * The pattern can contain separator characters and the following placeholders:
+   *
+   * - `m` - Month number.
+   * - `mm` - Month number, with leading zero for single-digit values.
+   * - `d` - Day of the month.
+   * - `dd` - Day of the month, with leading zero for single-digit values.
+   * - `yy` - Last two digits of the year.
+   * - `yyyy` - A four-digit year.
+   *
+   * Examples: `"mm/dd/yyyy"`, `"yyyy-mm-dd"`, `"dd.mm.yy"`
+   *
+   * The picker uses the first applicable date pattern in the following order:
+   *
+   * 1. The question's `datePattern` (this property).
+   * 2. The survey's [`regionalFormat.datePattern`](/form-library/documentation/api-reference/regionalformat#datePattern).
+   * 3. The default date pattern for the [regional locale](/form-library/documentation/api-reference/regionalformat#locale).
+   * 4. The default date pattern for the [survey locale](/form-library/documentation/api-reference/survey-data-model#locale).
+   * @see timePattern
+   */
   @property() datePattern: string;
+  /**
+   * Specifies how respondents select a time when [`pickerType`](#pickerType) is `"time"` or `"dateTime"`.
+   *
+   * Possible values:
+   *
+   * - `"list"` (default)\
+   * Displays a single list of selectable time slots.
+   *
+   * - `"columns"`\
+   * Displays separate columns for hours and minutes. The picker adds a seconds column when [`timePattern`](#timePattern) includes `ss` and an AM/PM column for 12-hour patterns.
+   * @see timeStep
+   */
   @property({ defaultValue: "list" }) timeView: string;
+  /**
+   * The interval between selectable times in minutes. Applies when [`pickerType`](#pickerType) is `"time"` or `"dateTime"`.
+   *
+   * Default value: 15
+   *
+   * The time slots start at the [minimum time](#min), or at midnight if the minimum time is unset. The picker applies the same interval to times respondents type within the allowed limits. For example, if respondents can select `09:00`, `09:15`, and `09:30`, typing `09:10` triggers a validation error.
+   * @see timeView
+   */
   @property({ defaultValue: 15 }) timeStep: number;
+  /**
+   * The first day of the week in the calendar. Applies when [`pickerType`](#pickerType) is `"date"` or `"dateTime"`.
+   *
+   * Use an integer from 0 (Sunday) to 6 (Saturday) to specify this property.
+   *
+   * The picker uses the first applicable setting in the following order:
+   *
+   * 1. The question's `firstDayOfWeek` (this property).
+   * 2. The default first day of the week for the [regional locale](/form-library/documentation/api-reference/regionalformat#locale).
+   * 3. The default first day of the week for the [survey locale](/form-library/documentation/api-reference/survey-data-model#locale).
+   */
   public get firstDayOfWeek(): number {
     return this.getPropertyValue("firstDayOfWeek");
   }
@@ -121,10 +232,35 @@ export class QuestionDateTimePickerModel extends Question {
     this.setPropertyValueDirectly("firstDayOfWeek", day);
     this.propertyValueChanged("firstDayOfWeek", stored, day);
   }
+  /**
+   * An [expression](/form-library/documentation/design-survey/conditional-logic#expressions) that calculates the lower limit and takes precedence over [`min`](#min).
+   * @see minErrorText
+   */
   @property() minValueExpression: string;
+  /**
+   * An [expression](/form-library/documentation/design-survey/conditional-logic#expressions) that calculates the upper limit and takes precedence over [`max`](#max).
+   * @see maxErrorText
+   */
   @property() maxValueExpression: string;
+  /**
+   * A localizable error message shown when an answer is below the minimum.
+   *
+   * Use `{0}` to insert the formatted limit value in the message.
+   * @see min
+   * @see minValueExpression
+   */
   @property({ localizable: { defaultStr: "minError", markdown: true } }) minErrorText: string;
+  /**
+   * A localizable error message shown when an answer is above the maximum.
+   *
+   * Use `{0}` to insert the formatted limit value in the message.
+   * @see max
+   * @see maxValueExpression
+   */
   @property({ localizable: { defaultStr: "maxError", markdown: true } }) maxErrorText: string;
+  /**
+   * A localizable error message shown when the start of a range is later than its end in [range selection mode](#selectionMode).
+   */
   @property({ localizable: {
     defaultStr: "dateRangeError", markdown: true,
     onCreate: (obj: QuestionDateTimePickerModel, locStr: LocalizableString) => {
@@ -135,6 +271,16 @@ export class QuestionDateTimePickerModel extends Question {
   @property() _startInputValue: string;
   @property() _endInputValue: string;
 
+  /**
+   * The lower limit for selection.
+   *
+   * Use `YYYY-MM-DD` for `"date"` pickers, 24-hour `HH:mm` for `"time"` pickers, and `YYYY-MM-DDTHH:mm` for `"dateTime"` pickers.
+   *
+   * In [range selection mode](#selectionMode), the limit applies to both endpoints.
+   * @see max
+   * @see minValueExpression
+   * @see minErrorText
+   */
   public get min(): string {
     return this.getPropertyValue("min");
   }
@@ -145,6 +291,16 @@ export class QuestionDateTimePickerModel extends Question {
     }
     this.setPropertyValue("min", val);
   }
+  /**
+   * The upper limit for selection.
+   *
+   * Use `YYYY-MM-DD` for `"date"` pickers, 24-hour `HH:mm` for `"time"` pickers, and `YYYY-MM-DDTHH:mm` for `"dateTime"` pickers.
+   *
+   * In [range selection mode](#selectionMode), the limit applies to both endpoints.
+   * @see min
+   * @see maxValueExpression
+   * @see maxErrorText
+   */
   public get max(): string {
     return this.getPropertyValue("max");
   }
@@ -199,6 +355,32 @@ export class QuestionDateTimePickerModel extends Question {
   private get isMultiSection(): boolean {
     return this.timeView === "columns";
   }
+  /**
+   * The pattern for time input and display when [`pickerType`](#pickerType) is `"time"` or `"dateTime"`.
+   *
+   * The pattern can contain separator characters and the following placeholders:
+   *
+   * - `H` - Hours in 24-hour format.
+   * - `HH` - Hours in 24-hour format, with a leading zero for single-digit values.
+   * - `h` - Hours in 12-hour format.
+   * - `hh` - Hours in 12-hour format, with a leading zero for single-digit values.
+   * - `MM` - Minutes.
+   * - `ss` - Seconds.
+   * - `TT` - Uppercase 12-hour clock marker (`AM` or `PM`).
+   * - `tt` - Lowercase 12-hour clock marker (`am` or `pm`).
+   *
+   * Examples: `"HH:MM"`, `"HH:MM:ss"`, and `"hh:MM TT"`.
+   *
+   * The picker uses the first applicable time pattern in the following order:
+   *
+   * 1. The question's `timePattern` (this property).
+   * 2. The survey's [`regionalFormat.timePattern`](/form-library/documentation/api-reference/regionalformat#timePattern).
+   * 3. The default time pattern for the [regional locale](/form-library/documentation/api-reference/regionalformat#locale).
+   * 4. The default time pattern for the [survey locale](/form-library/documentation/api-reference/survey-data-model#locale).
+   *
+   * > The time portion of an answer is always stored in 24-hour format. With a 12-hour `timePattern` such as `"hh:MM TT"`, respondents can enter and see `02:30 PM`, which the picker stores as `14:30`.
+   * @see datePattern
+   */
   public get timePattern(): string {
     return this.getPropertyValue("timePattern");
   }

@@ -14,7 +14,7 @@ import { DataScope } from "./data/data-scope";
 import { createHash, RecordDataStore } from "./data/data-store";
 import { isPlainObject } from "./survey-settings";
 import { getUnknownDataKeys } from "./data/data-keys";
-import { formatDataDisplayValue, setDataQuestion } from "./data/data-questions";
+import { formatDataDisplayValue, pushDataToQuestions, setDataQuestion } from "./data/data-questions";
 import { ValueNameIndex } from "./data/value-name-index";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
@@ -5415,10 +5415,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   /* The owner's value was assigned from outside the item: the record is pushed into the questions,
      which do not write it back. */
   public updateFromRecord(record: any): void {
-    const questions = this.questions;
-    for (let i = 0; i < questions.length; i++) {
-      this.updateQuestionFromRecord(questions[i], record);
-    }
+    pushDataToQuestions(this.questions, q => this.updateQuestionFromRecord(q, record));
     this.onRecordChanged();
   }
   /* The record changed: assigned from outside the item or written by one of its questions. What a survey

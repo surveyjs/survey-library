@@ -11,6 +11,16 @@ export function setDataQuestion(res: IValueGetterInfo, name: string, container: 
   res.obj = question;
   res.context = question.getValueGetterContext();
 }
+// A container's new data goes into its questions one by one. A question that hasn't taken its value yet still holds the
+// previous one and doesn't clean it when a question before it changes: that write would replace its new value.
+export function pushDataToQuestions(questions: Array<Question>, push: (question: Question) => void): void {
+  questions.forEach(q => { q.isValueStale = true; });
+  try {
+    questions.forEach(q => { q.isValueStale = false; push(q); });
+  } finally {
+    questions.forEach(q => { q.isValueStale = false; });
+  }
+}
 // A container's value formatted key by key, in place: getQuestion names the question that formats a key, and a key
 // without one keeps its value. Under keysAsText a key whose question has another title is renamed to the title.
 export function formatDataDisplayValue(keysAsText: boolean, value: any, getQuestion: (key: string) => Question): any {

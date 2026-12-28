@@ -38,6 +38,12 @@ frameworks.forEach((framework) => {
       await expect(page.locator(".sd-filter__chip").first()).toBeVisible();
       await checkA11y(page, axeContext, { axeOptions });
     });
+    test("the target, nothing found", async ({ page }) => {
+      await initSurvey(page, framework, json());
+      await page.locator(".sd-filter .sd-filter__search input").fill("zzz");
+      await expect(page.locator(".sd-records__nothing-found")).toBeVisible();
+      await checkA11y(page, axeContext, { axeOptions });
+    });
     test("the read-only question", async ({ page }) => {
       await initSurvey(page, framework, json({ readOnly: true }));
       await expect(page.locator(".sd-filter__chip").first()).toBeVisible();

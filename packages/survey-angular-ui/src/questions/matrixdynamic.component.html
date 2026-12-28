@@ -9,15 +9,16 @@
     <ng-template #recordsContent>
       <sv-ng-matrix-table *ngIf="model.showRowsTable" [question]="model" [table]="model.renderedTable"></sv-ng-matrix-table>
       <sv-ng-placeholder-matrixdynamic *ngIf="model.showNoRowsPlaceholder" [question]="model"></sv-ng-placeholder-matrixdynamic>
+      <ng-container *ngIf="model.showNothingFound"><ng-template [component]="{ name: 'sv-records-nothing-found', data: { question: model } }"></ng-template></ng-container>
     </ng-template>
-    <div *ngIf="model.isDataSourceAssigned" [class]="model.getRecordsContentCss()">
+    <div *ngIf="model.hasRecordsContent" [class]="model.getRecordsContentCss()">
       <div [class]="model.cssClasses.recordsBody" [attr.aria-busy]="model.isDataLoading ? 'true' : null" [attr.inert]="model.isDataLoading ? '' : null">
         <ng-container [ngTemplateOutlet]="recordsContent"></ng-container>
       </div>
-      <div [class]="model.cssClasses.recordsLoadingStatus" role="status">{{ model.loadingStatusText }}</div>
+      <div [class]="model.cssClasses.recordsLoadingStatus" role="status">{{ model.recordsStatusText }}</div>
       <ng-container *ngIf="model.isDataLoading"><ng-template [component]="{ name: 'sv-records-loading-overlay', data: { question: model } }"></ng-template></ng-container>
     </div>
-    <ng-container *ngIf="!model.isDataSourceAssigned" [ngTemplateOutlet]="recordsContent"></ng-container>
+    <ng-container *ngIf="!model.hasRecordsContent" [ngTemplateOutlet]="recordsContent"></ng-container>
     <div *ngIf="model.showPager || model.getShowToolbar('bottom')" [class]="model.cssClasses.footerBar">
       <sv-ng-action-bar *ngIf="model.getShowToolbar('bottom')" [model]="model.toolbar"></sv-ng-action-bar>
       <sv-ng-action-bar *ngIf="model.showPager" [model]="model.recordsBar.pagerActions"></sv-ng-action-bar>

@@ -249,6 +249,11 @@ export class SurveyQuestionMatrixDropdownBase extends SurveyQuestionElementBase 
       <SurveyActionBar model={this.question.recordsBar.sortActions}></SurveyActionBar>
     </div>;
   }
+  // "Nothing found" under the table while a Filter Control's search or filter leaves no row.
+  protected renderNothingFound(): React.JSX.Element | null {
+    if (!this.question.showNothingFound) return null;
+    return ReactElementFactory.Instance.createElement("sv-records-nothing-found", { question: this.question });
+  }
   renderTableDiv(): React.JSX.Element {
     return (
       <div className={this.question.getTableWrapperCss()} ref={(root) => (this.setControl(root))}>

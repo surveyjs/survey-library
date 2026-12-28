@@ -1811,6 +1811,9 @@ export class QuestionFilterModel extends QuestionNonValue {
     // event instead of a wrong pair of them.
     this.updateFilterExpression(true);
     this.attachedTarget = target;
+    if (!!target && !!target.attachFilterControl) {
+      target.attachFilterControl(this.controlFilterKey);
+    }
     // The new target has no filter of this control yet; the write below, if any, records what it gets.
     this.lastAppliedExpression = "";
     // Attaching is not a change of the filter by itself: with nothing composed, before or now, there
@@ -1831,6 +1834,9 @@ export class QuestionFilterModel extends QuestionNonValue {
     // A disposed question has no list and no controller left to write into.
     if (!!target && target.isDisposed !== true) {
       target.setControlFilter(this.controlFilterKey, "");
+      if (!!target.detachFilterControl) {
+        target.detachFilterControl(this.controlFilterKey);
+      }
     }
   }
   // A control with no target filters nothing itself: the application reads combinedExpression.

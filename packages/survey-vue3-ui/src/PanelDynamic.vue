@@ -10,6 +10,8 @@
       <SvComponent :is="'sv-action-bar'" :model="question.recordsBar.sortActions"></SvComponent>
     </div>
     <SvComponent :is="'sv-records-content'" :question="question">
+      <SvComponent v-if="question.showNothingFound" :is="'sv-records-nothing-found'" :question="question"
+        :toolbar="question.getShowPlaceholderToolbar() ? question.footerToolbar : undefined" />
       <SvComponent
         v-if="question.getShowNoEntriesPlaceholder()"
 

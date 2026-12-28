@@ -359,6 +359,12 @@ export interface IDataSourceFilterTarget {
   getFilterFields(): Array<IDataSourceFilterField>;
   setControlFilter(key: string, expression: string): void;
   getControlFilter(key: string): string;
+  /* Optional: a Filter Control attaches to its target while it is bound and detaches when it lets go (the key is
+     the control's). While one is bound, the target renders its records in the records container
+     (QuestionRecordsModel.hasRecordsContent), so the status region is there before the control's filter leaves no
+     record, and a screen reader announces the text that appears in it. */
+  attachFilterControl?(key: string): void;
+  detachFilterControl?(key: string): void;
   // Optional: how many records there would be if this control filtered by expression - before the
   // control applies it. undefined (or no method) when the count cannot be known.
   getControlFilterCount?(key: string, expression: string): Promise<number | undefined>;

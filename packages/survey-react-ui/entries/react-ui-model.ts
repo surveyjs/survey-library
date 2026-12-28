@@ -125,6 +125,7 @@ export { SurveyLocStringViewer } from "../src/string-viewer";
 export { SurveyLocStringEditor } from "../src/string-editor";
 export { LoadingIndicatorComponent } from "../src/components/loading-indicator";
 export { RecordsLoadingOverlay, renderRecordsContent } from "../src/components/records-loading-overlay";
+export { RecordsNothingFound } from "../src/components/records-nothing-found";
 
 export { SvgBundleComponent } from "../src/svgbundle";
 export { PopupModal } from "../src/components/popup/popup-modal";

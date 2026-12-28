@@ -1,17 +1,19 @@
 import * as React from "react";
 import { SurveyQuestionMatrixDropdownBase } from "./reactquestion_matrixdropdownbase";
 import { ReactQuestionFactory } from "./reactquestion_factory";
+import { renderRecordsContent } from "./components/records-loading-overlay";
 
 export class SurveyQuestionMatrixDropdown extends SurveyQuestionMatrixDropdownBase {
   constructor(props: any) {
     super(props);
   }
-  // A fragment: a matrix that does not page renders the table alone, as before the pager.
+  // A fragment: a matrix that does not page renders the table alone, as before the pager. The records container
+  // only while a Filter Control is bound (hasRecordsContent): its status region announces "Nothing found".
   protected renderElement(): React.JSX.Element {
     return (
       <>
         {this.renderSortBar()}
-        {this.renderTableDiv()}
+        {renderRecordsContent(this.question, <>{this.renderTableDiv()}{this.renderNothingFound()}</>)}
         {this.renderFooterBar()}
       </>
     );

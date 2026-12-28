@@ -1,4 +1,5 @@
 @use "variables.scss" as *;
+@use "typography-mixins.scss" as *;
 
 @mixin borderLight {
   border: var(--sjs2-border-width-x200) solid $border-light;
@@ -202,4 +203,30 @@
   border: none;
   outline: none;
   background: transparent;
+}
+
+// "Nothing found": a search icon in a round tinted badge over a message, centered - the same in the Filters dialog
+// (.sd-filter-modal__nothing-found) and in the records area (.sd-records__nothing-found). Figma 6716:104637: a 48px
+// badge 20px over a 16/24 text. The room above and below is the caller's.
+@mixin nothingFoundBlock {
+  @include sjs2--typography--default;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sjs2-spacing-x250);
+  color: var(--sjs2-color-fg-basic-secondary);
+  text-align: center;
+}
+
+@mixin nothingFoundIcon {
+  box-sizing: content-box;
+  width: var(--sjs2-size-x300);
+  height: var(--sjs2-size-x300);
+  padding: var(--sjs2-spacing-x150);
+  border-radius: var(--sjs2-radius-round);
+  background: var(--sjs2-color-bg-brand-secondary);
+
+  use {
+    fill: var(--sjs2-color-fg-brand-primary);
+  }
 }

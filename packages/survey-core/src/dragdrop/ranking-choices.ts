@@ -150,6 +150,8 @@ export class DragDropRankingChoices extends DragDropChoices {
       const indexNode: HTMLElement = shortcut.querySelector(".sv-ranking-item__index");
       if (!!indexNode) {
         indexNode.innerText = newIndexText;
+        // The copy of an unranked item is styled as the "+" button until it gets a rank
+        indexNode.className = (<QuestionRankingModel>this.parentElement).getItemIndexClasses(this.draggedElement);
         return;
       }
       // Rank dropdown mode shows the rank on the action button

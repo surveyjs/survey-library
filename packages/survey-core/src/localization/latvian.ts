@@ -495,8 +495,6 @@ export var latvianSurveyStrings = {
   richTextCopyLink: "Kopēt saiti",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Rediģēt saiti",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// vai mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Ievadiet saiti, kas sākas ar http://, https:// vai mailto:"
 };

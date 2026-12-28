@@ -495,8 +495,6 @@ export var arabicSurveyStrings = {
   richTextCopyLink: "نسخ الرابط",
   // [Auto-translated] "Edit link"
   richTextEditLink: "تعديل الرابط",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://، https://، أو البريد الإلكتروني:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "أدخل رابطا يبدأ ب http:// أو https:// أو mailto:"
 };

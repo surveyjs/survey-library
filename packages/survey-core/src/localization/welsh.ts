@@ -495,8 +495,6 @@ export var welshSurveyStrings = {
   richTextCopyLink: "Copïo'r ddolen",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Golygu dolen",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, neu mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Rhowch ddolen sy'n dechrau gyda http://, https://, neu mailto:"
 };

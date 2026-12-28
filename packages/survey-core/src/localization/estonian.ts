@@ -495,8 +495,6 @@ export var estonianSurveyStrings = {
   richTextCopyLink: "Kopeeri link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Muuda linki",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// või mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Sisestage link, mis algab sõnadega http://, https:// või mailto:"
 };

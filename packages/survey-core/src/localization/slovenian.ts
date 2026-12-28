@@ -495,8 +495,6 @@ export var slovenianStrings = {
   richTextCopyLink: "Kopiraj povezavo",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Povezava za urejanje",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ali mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Vnesite povezavo, ki se začne z http://, https:// ali mailto:"
 };

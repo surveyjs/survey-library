@@ -495,8 +495,6 @@ export var hindiStrings = {
   richTextCopyLink: "लिंक कॉपी करें",
   // [Auto-translated] "Edit link"
   richTextEditLink: "लिंक संपादित करें",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, या mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https://, या mailto से शुरू होने वाला लिंक दर्ज करें:"
 };

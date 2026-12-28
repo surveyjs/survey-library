@@ -176,6 +176,7 @@ export var englishStrings = {
   filterAllFiltersCount: "All Filters: {0}",
   filterDialogTitle: "Filters",
   filterSearchLabel: "Search",
+  filterConditionLabel: "Condition for {0}",
   filterSearchPlaceholder: "Search by {0}",
   filterSearchFieldsOr: "{0} or {1}",
   filterSearchFieldsOrLast: "{0}, or {1}",

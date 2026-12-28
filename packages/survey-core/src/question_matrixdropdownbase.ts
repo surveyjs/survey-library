@@ -563,7 +563,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     return result;
   }
   public updateElementVisibility(): void {
-    this.cells.forEach(cell => cell.question.updateElementVisibility());
+    this.cells.forEach(cell => { if (cell.hasQuestion) cell.question.updateElementVisibility(); });
     if (!!this.detailPanel) {
       this.detailPanel.updateElementVisibility();
     }
@@ -753,7 +753,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   }
   public randomSeedChanged(): void {
     for (var i = 0; i < this.cells.length; i++) {
-      this.cells[i].question.randomSeedChanged();
+      if (this.cells[i].hasQuestion)this.cells[i].question.randomSeedChanged();
     }
     if (!!this.detailPanel) {
       this.detailPanel.randomSeedChanged();
@@ -761,7 +761,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   }
   public updateCellQuestionOnColumnChanged(column: MatrixDropdownColumn, name: string, newValue: any): void {
     var cell = this.getCellByColumn(column);
-    if (!cell) return;
+    if (!cell?.hasQuestion) return;
     this.updateCellOnColumnChanged(cell, name, newValue);
   }
   public updateCellQuestionOnColumnItemValueChanged(
@@ -773,7 +773,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     oldValue: any
   ) {
     var cell = this.getCellByColumn(column);
-    if (!cell) return;
+    if (!cell?.hasQuestion) return;
     this.updateCellOnColumnItemValueChanged(
       cell,
       propertyName,
@@ -1858,7 +1858,8 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     if (!this.generatedVisibleRows) return;
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {
       const row = this.generatedVisibleRows[i];
-      const q = row.getQuestionByColumn(column);
+      const cell = row.getCellByColumn(column);
+      const q = cell?.hasQuestion ? cell.question : undefined;
       if (!!q && !!q[name]) {
         q[name][nestedName] = newValue;
       }

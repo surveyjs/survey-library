@@ -265,6 +265,40 @@ describe("matrix cells without a question in view mode", () => {
     expect(getDataCells(getDataRows(matrix)[0]).map(cell => cell.column.name)).toEqual(["b"]);
   });
 
+  describe("a change of a setting creates no cell questions", () => {
+    const changes: Array<[string, (survey: SurveyModel, matrix: QuestionMatrixDynamicModel) => void, Array<string>]> = [
+      ["showInvisibleElements", survey => { survey.showInvisibleElements = true; }, ["$5", "One"]],
+      ["questionsOnPageMode", survey => { survey.questionsOnPageMode = "singlePage"; }, ["$5", "One"]],
+      ["randomSeed", survey => { survey.randomSeed = 5; }, ["$5", "One"]],
+      ["a column title", (_, matrix) => { matrix.columns[0].title = "New title"; }, ["$5", "One"]],
+      ["a column property that changes the text", (_, matrix) => { matrix.columns[1]["choices"] = [{ value: 1, text: "First" }]; }, ["$5", "First"]],
+      ["a choice text", (_, matrix) => { matrix.columns[1]["choices"][0].text = "First"; }, ["$5", "First"]],
+      ["a mask setting", (_, matrix) => { matrix.columns[0]["maskSettings"].prefix = "US$"; }, ["US$5", "One"]]
+    ];
+    changes.forEach(([name, change, texts]) => test(name, () => {
+      const survey = createSurvey({
+        columns: [{ name: "a", cellType: "text", maskType: "currency", maskSettings: { prefix: "$" } },
+          { name: "b", cellType: "dropdown", choices: [{ value: 1, text: "One" }] }]
+      });
+      survey.data = { matrix: [{ a: 5, b: 1 }, { a: 5, b: 1 }] };
+      const matrix = getMatrix(survey);
+      expect(getTexts(matrix)).toEqual([["$5", "One"], ["$5", "One"]]);
+      const getCount = spyCellQuestions();
+      change(survey, matrix);
+      expect(getTexts(matrix)).toEqual([texts, texts]);
+      expect(getCount()).toBe(0);
+    }));
+  });
+
+  test("the cells get their questions in the input-per-page mode", () => {
+    const survey = createSurvey({ columns: createColumns(2) });
+    survey.data = { matrix: createRecords(1, 2) };
+    const matrix = getMatrix(survey);
+    expect(getTexts(matrix)).toEqual([["v0-0", "v0-1"]]);
+    survey.questionsOnPageMode = "inputPerPage";
+    expect(matrix.visibleRows[0].cells.map(cell => cell.hasQuestion)).toEqual([true, true]);
+  });
+
   test("the cells get their questions when the matrix leaves view mode", () => {
     const survey = createSurvey({ columns: createColumns(2) });
     survey.data = { matrix: createRecords(1, 2) };

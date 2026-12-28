@@ -1,5 +1,5 @@
 import { property } from "./decorators";
-import { PopupUtils, INumberPosition, IPosition, Rect } from "./utils/popup";
+import { PopupUtils, INumberPosition, IPosition, Rect, VerticalPosition } from "./utils/popup";
 import { CssClassBuilder } from "./utils/cssClassBuilder";
 import { PopupModel } from "./popup";
 import { PopupBaseViewModel } from "./popup-view-model";
@@ -104,7 +104,11 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
       documentElement.style.setProperty("--sv-popup-overlay-top", `${offsetTop}px`);
     }
   };
+  // The side of the target that the popup is on since it opened. New content (a search in the list) does not move
+  // the popup to the other side while it fits on this one. The side is chosen anew for another target and a window resize.
+  private openedSide: { target: HTMLElement, position: VerticalPosition };
   private resizeWindowCallback = () => {
+    this.openedSide = undefined;
     if (!this.isOverlay) {
       this.updatePosition(true, SurveyModel.platform === "vue" || SurveyModel.platform === "vue3" || SurveyModel.platform == "react" || SurveyModel.platform == "js-ui");
     }
@@ -263,6 +267,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
     const widthTargetRect = (this.model.setWidthByTarget && this.getWidthTargetRect(area)) || targetElementRect;
     this.model.setWidthByTarget && (this.minWidth = widthTargetRect.width + "px");
     let verticalPosition = this.model.verticalPosition;
+    const target = this.getTargetElement();
 
     let actualHorizontalPosition = this.getActualHorizontalPosition();
 
@@ -277,7 +282,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
           targetElementRect,
           height,
           this.model.horizontalPosition,
-          this.model.verticalPosition,
+          this.openedSide?.target === target ? this.openedSide.position : this.model.verticalPosition,
           area.height
         );
       } else {
@@ -291,6 +296,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
         area.width
       );
     }
+    this.openedSide = { target: target, position: verticalPosition };
     this.popupDirection = PopupUtils.calculatePopupDirection(
       verticalPosition,
       actualHorizontalPosition
@@ -500,6 +506,7 @@ export class PopupDropdownViewModel extends PopupBaseViewModel {
   public updateOnHiding(): void {
     this.cancelScrollPositionUpdate();
     this.followStart = undefined;
+    this.openedSide = undefined;
     if (this.model?.followTargetCallback === this.followTargetCallback)this.model.followTargetCallback = undefined;
     super.updateOnHiding();
     DomWindowHelper.removeEventListener("resize", this.resizeWindowCallback);

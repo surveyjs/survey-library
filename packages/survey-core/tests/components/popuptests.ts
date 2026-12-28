@@ -1272,6 +1272,64 @@ describe("Popup", () => {
     }
   });
 
+  test("PopupDropdownViewModel stays on the side it opened on while its content fits there", () => {
+    const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "bottom", horizontalPosition: "center" });
+    const targetElement: HTMLElement = document.createElement("div");
+    addElementIntoBody(targetElement);
+    const viewModel: PopupDropdownViewModel = createPopupViewModelTest(model, targetElement) as PopupDropdownViewModel;
+    // The side of the popup after its content gets this height
+    const setHeight = (height: number): void => stubElementLayout(getPopupContainer(viewModel.container), { width: 200, height: height });
+    const resize = (height: number): string => {
+      setHeight(height);
+      viewModel.updatePosition(true, false);
+      return viewModel.popupDirection;
+    };
+    const open = (height: number): string => {
+      setHeight(height);
+      model.isVisible = true;
+      viewModel.updateOnShowing();
+      return resize(height);
+    };
+    const close = (): void => {
+      model.isVisible = false;
+      viewModel.updateOnHiding();
+    };
+    try {
+      viewModel.initializePopupContainer();
+      viewModel.container.innerHTML = popupTemplate;
+      (<any>window).innerHeight = 700;
+      (<any>window).innerWidth = 1000;
+      // 400px above the target, 260px below it
+      stubElementLayout(targetElement, { top: 400, left: 100, width: 200, height: 40 });
+
+      expect(open(350), "it does not fit below").toBe("top");
+      expect(resize(60), "a search leaves one item").toBe("top");
+      expect(viewModel.top, "it stays next to the target").toBe("340px");
+      expect(resize(350), "the search is cleared").toBe("top");
+      close();
+
+      expect(open(60), "opened anew, it fits below").toBe("bottom");
+      expect(resize(200)).toBe("bottom");
+      expect(resize(350), "the loaded items do not fit below").toBe("top");
+      expect(resize(60), "a search after that").toBe("top");
+
+      window.dispatchEvent(new Event("resize"));
+      expect(viewModel.popupDirection, "a window resize chooses the side anew").toBe("bottom");
+      close();
+
+      open(350);
+      const otherTarget = document.createElement("div");
+      addElementIntoBody(otherTarget);
+      stubElementLayout(otherTarget, { top: 400, left: 500, width: 200, height: 40 });
+      model.getTargetCallback = () => otherTarget;
+      expect(resize(60), "another target").toBe("bottom");
+      otherTarget.remove();
+    } finally {
+      viewModel.dispose();
+      targetElement.remove();
+    }
+  });
+
   test("PopupDropdownViewModel follows its target on a scroll and closes when the target goes too far", () => {
     const model: PopupModel = new PopupModel("sv-list", {}, { verticalPosition: "bottom", horizontalPosition: "center" });
     const targetElement: HTMLElement = document.createElement("div");

@@ -1528,7 +1528,7 @@ frameworks.forEach((framework) => {
       await expect(dropdown2.locator(".sd-selectlist__empty-container")).not.toBeVisible();
       await expect(async () => {
         const offsetTop4 = await dropdown2.evaluate((el) => (el as HTMLElement).offsetTop);
-        expect(offsetTop4).toEqual(720);
+        expect(offsetTop4, "the list stays above the input").toEqual(606);
         const offsetHeight4 = await dropdown2.locator(".sv-popup__scrolling-content").evaluate((el) => (el as HTMLElement).offsetHeight);
         expect(offsetHeight4).toEqual(singleListItemHeight);
       }).toPass();
@@ -2216,6 +2216,33 @@ frameworks.forEach((framework) => {
       await expect(popup).toBeVisible();
       expect(await page.locator(".sd-dropdown").textContent()).toEqual("PeugeotSelect");
       await expect(page.locator(".sd-selectlist__item").filter({ visible: true })).toHaveCount(2);
+    });
+    test("The list stays on its side of the input while the respondent searches", async ({ page }) => {
+      await page.setViewportSize({ width: 800, height: 800 });
+      const choices = Array.from({ length: 40 }, (_, index) => `Item ${index + 1}`);
+      await initSurvey(page, framework, {
+        elements: [
+          { type: "html", name: "space", html: "<div style='height: 400px'></div>" },
+          { type: "dropdown", name: "q1", choices: choices }
+        ]
+      });
+      const input = page.locator(".sd-dropdown");
+      const popup = page.locator(".sv-popup__container").filter({ visible: true });
+      const isAbove = async () => {
+        const popupBox = await popup.boundingBox();
+        const inputBox = await input.boundingBox();
+        return !!popupBox && !!inputBox && popupBox.y + popupBox.height <= inputBox.y + 1;
+      };
+      await input.click();
+      await expect(popup).toBeVisible();
+      await expect.poll(isAbove).toBe(true);
+      await page.keyboard.type("39");
+      await expect(page.locator(".sd-selectlist__item").filter({ visible: true })).toHaveCount(1);
+      await expect.poll(isAbove).toBe(true);
+      await page.keyboard.press("Backspace");
+      await page.keyboard.press("Backspace");
+      await expect(page.locator(".sd-selectlist__item").filter({ hasText: "Item 2" }).first()).toBeAttached();
+      await expect.poll(isAbove).toBe(true);
     });
     test("Dropdown with lazyLoadEnabled and onGetChoicesDisplayValue event - #10302", async({ page }) => {
       const json = {

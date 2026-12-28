@@ -1291,6 +1291,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private getOrCreateHtmlLocString(name: string, locName: string, reason?: string): LocalizableString {
     return this.getOrCreateLocStr(name, false, locName, (locStr: LocalizableString) => {
+      locStr.isHtmlMarkup = true;
       if (reason) {
         locStr.onGetTextCallback = (str: string): string => { return this.processHtml(str, reason); };
       }
@@ -2186,8 +2187,8 @@ export class SurveyModel extends SurveyElementCore
     if (this.isDesignMode) return LocalizableString.editableRenderer;
     return undefined;
   }
-  public getProcessedText(text: string, context?: any): string {
-    return this.processText(text, true, context);
+  public getProcessedText(text: string, context?: any, encodeHtml?: boolean): string {
+    return this.processTextEx({ text: text, returnDisplayValue: true, doEncoding: false, encodeHtml: encodeHtml, context: context }).text;
   }
   getLocString(str: string) {
     return this.getLocalizationString(str);
@@ -7573,7 +7574,7 @@ export class SurveyModel extends SurveyElementCore
     if (!reason) reason = "";
     var options = { html: html, reason: reason };
     this.onProcessHtml.fire(this, options);
-    return this.processText(options.html, true);
+    return this.processTextEx({ text: options.html, returnDisplayValue: true, doEncoding: false, encodeHtml: true }).text;
   }
   public getValueGetterContext(): IValueGetterContext {
     return new SurveyValueGetterContext(this, this.valuesHash, this.variablesHash);

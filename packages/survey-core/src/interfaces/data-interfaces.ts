@@ -19,7 +19,10 @@ export interface ISurveyData {
 export interface ITextProcessorProp {
   text: string;
   returnDisplayValue?: boolean;
+  // encodeURIComponent(): the text is a URL
   doEncoding?: boolean;
+  // The text is HTML markup: the inserted values are shown as text and can't add markup or scripts
+  encodeHtml?: boolean;
   runAtDesign?: boolean;
   replaceUndefinedValues?: boolean;
   context?: Base;

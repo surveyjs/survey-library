@@ -50,6 +50,8 @@ export class QuestionDateTimePickerModel extends Question {
   private tabClosesPopup: boolean;
   private committedTimeValue: { single?: string, start?: string, end?: string } = {};
   private discardPopupDraft: boolean;
+  // The time field whose text the respondent has erased completely. Leaving the field clears its time.
+  private erasedTimeField: PickerField;
   // Text already in the fields when the popup opened. Closing without Apply restores it,
   // so a typed draft is kept and a day picked in the popup is dropped.
   private openedInputDraft: { single?: string, start?: string, end?: string };
@@ -479,7 +481,9 @@ export class QuestionDateTimePickerModel extends Question {
         }
         if (!options.isVisible)this.keepTypedFilter = false;
         if (!options.isVisible)this.requestedPart = "";
-        if (!options.isVisible && this.discardPopupDraft) {
+        if (!options.isVisible && !!this.erasedTimeField) {
+          this.clearErasedTime();
+        } else if (!options.isVisible && this.discardPopupDraft) {
           this.restoreOpenedInputDraft();
           this.updateCalendarValue();
         }
@@ -731,6 +735,10 @@ export class QuestionDateTimePickerModel extends Question {
     else this.updateTimeList();
   }
   private applyTimeSelection(): void {
+    if (!!this.erasedTimeField) {
+      this.hidePopup();
+      return;
+    }
     const field = this.activeField();
     const time = this.committedTimeValue[field];
     if (!!time)this.commitTime(time, field === "single" ? undefined : field);
@@ -899,6 +907,7 @@ export class QuestionDateTimePickerModel extends Question {
     });
   }
   private clearField(field: string): void {
+    if (this.isTime && (field === "start" || field === "end"))this.committedTimeValue[field] = undefined;
     if (field !== "start" && field !== "end") {
       this.clearInput();
       return;
@@ -1007,9 +1016,23 @@ export class QuestionDateTimePickerModel extends Question {
   private writeTimeDraft(field: PickerField, val: string): boolean {
     if (!this.isTime) return false;
     if (field === "start" || field === "end")this.activeTimeField = field;
+    const isErased = !this.hasInputText(val);
+    const isJustErased = isErased && this.hasInputText(this.draftOf(field)) && !!this.committedTimeValue[field];
     this.setDraft(field, val);
     this.updateTimeList();
+    if (!isErased)this.erasedTimeField = undefined;
+    if (isJustErased) {
+      this.erasedTimeField = field;
+      // Enter and Tab take the focused slot, so the old time must not stay focused
+      this.timeListValue?.list.resetFocusedItem();
+    }
     return true;
+  }
+  private clearErasedTime(): void {
+    const field = this.erasedTimeField;
+    this.erasedTimeField = undefined;
+    this.discardPopupDraft = false;
+    this.clearField(field);
   }
   private fieldDraftText(field: PickerField): string {
     return this.draftOf(field) || this.emptyInputText;
@@ -1023,6 +1046,7 @@ export class QuestionDateTimePickerModel extends Question {
     if (!!adapter) adapter.updateInputElementText(kept);
   }
   private restoreCommittedTime(field: PickerField): void {
+    this.erasedTimeField = undefined;
     const time = this.committedTimeValue[field];
     const text = !!time ? this.maskSettings.getMaskedValue(time) : undefined;
     this.setDraft(field, text);
@@ -1042,12 +1066,15 @@ export class QuestionDateTimePickerModel extends Question {
       const matches = filterTimeItems(this.slotsForField(field), draft);
       if (matches.length === 1)this.commitTime(matches[0].value, field === "single" ? undefined : field);
       else this.restoreCommittedTime(field);
+    } else if (this.erasedTimeField === field) {
+      this.clearErasedTime();
     } else {
       this.restoreCommittedTime(field);
     }
     this.syncTimeInputElement(target, field);
   }
   private rememberCommittedTimes(): void {
+    this.erasedTimeField = undefined;
     if (this.isDateTime) {
       if (this.range) {
         const value = this.value;
@@ -1531,8 +1558,14 @@ export class QuestionDateTimePickerModel extends Question {
       if (!inside)this.settleTimeDraft(target);
     }
     super.onBlurCore(event);
+    if (inside && this.isOtherInput(event))this.settleTimeDraft(target);
     if (inside || !this.isPopupVisible || !this.closesOnFieldBlur) return;
     this.popupModelValue.hide();
+  }
+  // The focus goes from one field of a range to the other
+  private isOtherInput(event: any): boolean {
+    const next = event?.relatedTarget;
+    return !!next && next.tagName === "INPUT" && event.target?.tagName === "INPUT" && !next.closest(".sv-popup");
   }
   // A popup that took the focus hides when that focus leaves it. A mobile date sheet closes from the overlay.
   private get closesOnFieldBlur(): boolean {
@@ -1572,10 +1605,10 @@ export class QuestionDateTimePickerModel extends Question {
     const keyCode = event.keyCode || event.which;
     if (this.isKey(event.key, keyCode, "Tab", 9)) {
       if (this.isPopupVisible) {
-        if (this.isTime && this.isMultiSection) {
+        if (this.isTime && this.isMultiSection && !this.erasedTimeField) {
           const value = this.timeSectionsValue?.selectFocused();
           if (!!value)this.commitTime(value, this.timeField(this.getFieldFromEvent(event)));
-        } else if (this.isTime) {
+        } else if (this.isTime && !this.isMultiSection) {
           this.commitFocusedTime(event);
         }
         this.tabClosesPopup = true;
@@ -1609,11 +1642,13 @@ export class QuestionDateTimePickerModel extends Question {
           if (!down) return;
           this.openPopupForField(field);
         }
+        this.erasedTimeField = undefined;
         this.timeSectionsValue?.move(right ? 1 : left ? -1 : 0, down ? 1 : up ? -1 : 0);
         this.consumeKey(event);
         return;
       }
       if (samePopup && (this.isKey(event.key, keyCode, "Enter", 13) || this.isKey(event.key, keyCode, " ", 32))) {
+        if (this.closeErasedTime(event, keyCode)) return;
         if (!this.timeSectionsValue?.selectFocused()) return;
         this.consumeKey(event);
         return;
@@ -1631,7 +1666,10 @@ export class QuestionDateTimePickerModel extends Question {
       return;
     }
     if (timeList && this.isPopupVisible && (this.isKey(event.key, keyCode, "Enter", 13) || this.isKey(event.key, keyCode, " ", 32))) {
-      if (!this.commitTimeSlot(event)) return;
+      if (!this.commitTimeSlot(event)) {
+        this.closeErasedTime(event, keyCode);
+        return;
+      }
       this.consumeKey(event);
       return;
     }
@@ -1640,6 +1678,13 @@ export class QuestionDateTimePickerModel extends Question {
       this.consumeKey(event);
     }
   };
+  // Enter in an erased field with no slot focused closes the popup, and the hidden popup clears the time
+  private closeErasedTime(event: any, keyCode: number): boolean {
+    if (!this.erasedTimeField || !this.isKey(event.key, keyCode, "Enter", 13)) return false;
+    this.hidePopup();
+    this.consumeKey(event);
+    return true;
+  }
   private isKey(key: string, keyCode: number, name: string, code: number): boolean {
     return key === name || keyCode === code;
   }
@@ -1684,6 +1729,7 @@ export class QuestionDateTimePickerModel extends Question {
     if (!list) return undefined;
     const visible = list.visibleItems;
     let item = !!list.focusedItem && visible.indexOf(list.focusedItem) > -1 ? list.focusedItem : undefined;
+    if (!!this.erasedTimeField) return item;
     if (!item) item = visible.filter(action => action.id === list.selectedItem?.id)[0];
     if (!item && visible.length === 1) item = visible[0];
     return item;
@@ -1763,8 +1809,13 @@ export class QuestionDateTimePickerModel extends Question {
     ];
   }
   private keepCommittedTimeInput(target: any, text: string): boolean {
-    if (!this.isTime || this.hasInputText(text)) return false;
     const field = this.fieldOf(target);
+    // A date that is erased partly gives way to the last complete one. With no complete date the entry stays and reports an error.
+    if (!this.isTime && this.isInputIncomplete(text) && !!this.getInputISODate(this.draftOf(field))) {
+      this.syncTimeInputElement(target, field);
+      return true;
+    }
+    if (!this.isTime || this.hasInputText(text)) return false;
     if (!this.committedTimeValue[field]) return false;
     this.syncTimeInputElement(target, field);
     return true;
@@ -1847,6 +1898,7 @@ export class QuestionDateTimePickerModel extends Question {
     return input;
   }
   public selectTime(value: string, field?: "start" | "end"): void {
+    this.erasedTimeField = undefined;
     const target = this.editingField(field);
     if (!!target)this.activeTimeField = target;
     if (this.isPopupVisible && !this.isTimeList) {
@@ -1858,6 +1910,7 @@ export class QuestionDateTimePickerModel extends Question {
     if (this.isPopupVisible && this.isTimeList)this.hidePopup();
   }
   private commitTime(value: string, field?: "start" | "end"): void {
+    this.erasedTimeField = undefined;
     const target = this.editingField(field);
     if (!!target)this.activeTimeField = target;
     const text = this.maskSettings.getMaskedValue(value);

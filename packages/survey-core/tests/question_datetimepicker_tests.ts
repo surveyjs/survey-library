@@ -21,6 +21,24 @@ function findDay(calendar: CalendarViewModel, date: Date): CalendarItem {
   return calendar.months[0].days.filter(item => !item.isOutside && item.date.getTime() === date.getTime())[0];
 }
 
+function createPickerInputs(json: any = {}, value: any = "10:00") {
+  const q = createQuestion({ pickerType: "time", timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60, ...json });
+  q.value = value;
+  const root = document.createElement("div");
+  root.className = q.cssClasses.root;
+  const inputs = [document.createElement("input"), document.createElement("input")];
+  inputs.forEach(item => root.appendChild(item));
+  q["inputElements"] = json.range ? inputs : [inputs[0]];
+  return {
+    q, input: inputs[0], end: inputs[1], outside: document.createElement("button"),
+    type: (input: HTMLInputElement, text: string) => {
+      input.value = text;
+      q.onKeyUp({ target: input });
+    },
+    leave: (input: HTMLInputElement, next: HTMLElement) => q.onBlur({ target: input, relatedTarget: next })
+  };
+}
+
 describe("QuestionDateTimePickerModel", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -916,6 +934,91 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.endInputValue).toBe("HH:MM");
   });
 
+  test("A time that is erased completely is cleared when the focus leaves the field", () => {
+    const { q, input, outside, type, leave } = createPickerInputs();
+    type(input, "");
+    expect(q.value).toBe("10:00");
+    leave(input, outside);
+    expect(q.value).toBeUndefined();
+    expect(q.inputValue).toBe("HH:MM");
+    expect(q.popupModel.isVisible).toBe(false);
+  });
+
+  test("A time that is erased partly is restored when the focus leaves the field", () => {
+    const { q, input, outside, type, leave } = createPickerInputs();
+    type(input, "1H:MM");
+    leave(input, outside);
+    expect(q.value).toBe("10:00");
+    expect(q.inputValue).toBe("10:00");
+    type(input, "");
+    type(input, "1H:MM");
+    leave(input, outside);
+    expect(q.value).toBe("10:00");
+  });
+
+  test("Escape restores an erased time, Enter and Tab clear it", () => {
+    const { q, input, type } = createPickerInputs();
+    q.togglePopup();
+    type(input, "");
+    q.onKeyDown(keyEvent("Escape", 27, input));
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.value).toBe("10:00");
+    expect(q.inputValue).toBe("10:00");
+    ["Enter", "Tab"].forEach(key => {
+      q.value = "10:00";
+      q.togglePopup();
+      type(input, "");
+      q.onKeyDown(keyEvent(key, key === "Enter" ? 13 : 9, input));
+      expect(q.popupModel.isVisible).toBe(false);
+      expect(q.value).toBeUndefined();
+    });
+  });
+
+  test("A slot chosen after the time is erased becomes the value", () => {
+    const { q, input, type } = createPickerInputs();
+    q.togglePopup();
+    type(input, "");
+    q.selectTime("11:00");
+    expect(q.value).toBe("11:00");
+    expect(q.inputValue).toBe("11:00");
+  });
+
+  test("Apply in the time columns clears an erased time", () => {
+    const { q, input, type } = createPickerInputs({ timeView: "multiSection" });
+    q.togglePopup();
+    type(input, "");
+    q["applyTimeSelection"]();
+    expect(q.popupModel.isVisible).toBe(false);
+    expect(q.value).toBeUndefined();
+  });
+
+  test("An erased start time is cleared when the focus goes to the end field", () => {
+    const { q, input, end, outside, type, leave } = createPickerInputs({ range: true }, ["10:00", "12:00"]);
+    type(input, "1H:MM");
+    leave(input, end);
+    expect(q.startInputValue).toBe("10:00");
+    expect(q.value).toEqual(["10:00", "12:00"]);
+    type(input, "");
+    leave(input, end);
+    expect(q.startInputValue).toBe("HH:MM");
+    expect(q.endInputValue).toBe("12:00");
+    expect(q.isEmpty()).toBe(true);
+    leave(end, outside);
+    expect(q.startInputValue).toBe("HH:MM");
+    expect(q.endInputValue).toBe("12:00");
+    expect(q.isEmpty()).toBe(true);
+  });
+
+  test("The clear button of a time range field does not keep its time", () => {
+    const { q } = createPickerInputs({ range: true }, ["10:00", "12:00"]);
+    q.getEditorButtons(0).getActionById("clear").action();
+    expect(q.isEmpty()).toBe(true);
+    q.selectTime("11:00", "end");
+    expect(q.isEmpty()).toBe(true);
+    expect(q.startInputValue).toBe("HH:MM");
+    expect(q.endInputValue).toBe("11:00");
+  });
+
   test("An end time list keeps only times later than the selected start", () => {
     const q = createQuestion({ pickerType: "time", range: true, timePattern: "HH:MM", min: "09:00", max: "12:00", step: 60 });
     q.togglePopup("start");
@@ -1141,6 +1244,35 @@ describe("QuestionDateTimePickerModel", () => {
     expect(q.value).toBe("2027-12-25");
     expect(q.calendar.value.getTime()).toBe(d(2027, 12, 25).getTime());
     expect(q.calendar.viewDate.getTime()).toBe(d(2027, 12, 1).getTime());
+  });
+
+  test("A date that is erased partly is restored on blur, a date that is erased completely is cleared", () => {
+    const { q, input, outside, type, leave } = createPickerInputs({ pickerType: "date", min: undefined, max: undefined, timePattern: undefined, step: undefined }, "2026-11-05");
+    type(input, "11/dd/yyyy");
+    leave(input, outside);
+    expect(q.value).toBe("2026-11-05");
+    expect(q.inputValue).toBe("11/05/2026");
+    expect(input.value).toBe("11/05/2026");
+    type(input, "");
+    leave(input, outside);
+    expect(q.isEmpty()).toBe(true);
+    expect(q.inputValue).toBe("mm/dd/yyyy");
+    type(input, "11/dd/yyyy");
+    leave(input, outside);
+    expect(q.inputValue).toBe("11/dd/yyyy");
+    expect(q.isEmpty()).toBe(true);
+  });
+
+  test("A partly erased start date is restored, the end date does not change", () => {
+    const { q, input, end, type, leave } = createPickerInputs({ pickerType: "date", range: true, min: undefined, max: undefined, timePattern: undefined, step: undefined }, ["2026-11-05", "2026-11-12"]);
+    type(input, "11/dd/yyyy");
+    leave(input, end);
+    expect(q.value).toEqual(["2026-11-05", "2026-11-12"]);
+    expect(input.value).toBe("11/05/2026");
+    type(input, "");
+    leave(input, end);
+    expect(q.isEmpty()).toBe(true);
+    expect(q.endInputValue).toBe("11/12/2026");
   });
 
   test("An incomplete date in the input is kept and does not set the value", () => {

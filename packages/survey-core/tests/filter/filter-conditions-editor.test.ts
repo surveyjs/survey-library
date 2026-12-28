@@ -309,3 +309,61 @@ describe("FilterConditionsEditor: the editor survey inside another survey", () =
     editor.dispose();
   });
 });
+
+// What a screen reader reads: the editor's own questions are named by index (f0_operator), and their
+// names must never get to it.
+describe("FilterConditionsEditor: accessible names", () => {
+  const accessibleFields = [
+    { name: "age", title: "Age", fieldType: "text", inputType: "number" },
+    { name: "city", fieldType: "text" },
+    { name: "note", title: "Note" },
+    { name: "country", title: "Country", fieldType: "dropdown", choices: ["de", "fr"] },
+    { name: "active", title: "Active", fieldType: "boolean" }
+  ];
+  const titles = ["Age", "city", "Note", "Country", "Active"];
+  function createAccessibleControl(): QuestionFilterModel {
+    const survey = new SurveyModel({ elements: [{ type: "filter", name: "f1", fields: accessibleFields }] });
+    return <QuestionFilterModel>survey.getQuestionByName("f1");
+  }
+  const label = (editor: FilterConditionsEditor, name: string): string => (<any>editor.survey.getQuestionByName(name)).a11y_input_ariaLabel;
+
+  test("the operator list, the value and their group are named by the field, issue #12678", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "filter", name: "filter", targetQuestion: "orders" },
+      { type: "matrixdynamic", name: "orders", title: "Orders", columns: [{ name: "age", title: "Age", cellType: "text", inputType: "number" }] }
+    ] });
+    const popup = (<QuestionFilterModel>survey.getQuestionByName("filter")).createFieldPopup("age", () => { });
+    const panel = popup.editor.survey.getPanelByName("f0");
+    expect([panel.ariaRole, panel.ariaLabel, panel.ariaLabelledBy], "#1").toEqual(["group", "Age", null]);
+    expect(panel.hasTitle, "#2: the chip already names the field, no title is shown").toBe(false);
+    expect(label(popup.editor, "f0_operator"), "#3").toBe("Condition for Age");
+    expect((<any>popup.editor.survey.getQuestionByName("f0_operator")).dropdownListModel.ariaInputLabel ||
+      (<any>popup.editor.survey.getQuestionByName("f0_operator")).dropdownListModel.ariaQuestionLabel, "#4: rendered").toBe("Condition for Age");
+    expect(label(popup.editor, "f0_value"), "#5").toBe("Age");
+    popup.dispose();
+  });
+  test("every kind of field, in both forms of the editor, before and after the operator changes", () => {
+    const q = createAccessibleControl();
+    [false, true].forEach((useFieldKinds: boolean): void => {
+      const editor = new FilterConditionsEditor(q, accessibleFields.map((f: any): string => f.name),
+        { useFieldKinds: useFieldKinds, showFieldTitles: useFieldKinds });
+      titles.forEach((title: string, i: number): void => {
+        const info = title + ", useFieldKinds: " + useFieldKinds;
+        const panel = editor.survey.getPanelByName("f" + i);
+        expect([panel.title, panel.hasTitle], info).toEqual([title, useFieldKinds]);
+        expect(label(editor, "f" + i + "_value"), info).toBe(title);
+        const operator = editor.survey.getQuestionByName("f" + i + "_operator");
+        if (!operator) return;
+        expect(label(editor, operator.name), info).toBe("Condition for " + title);
+        operator.value = operator.value === "notequal" ? "equal" : "notequal";
+        expect(label(editor, "f" + i + "_value"), info + ": a rebuilt value").toBe(title);
+      });
+      editor.dispose();
+    });
+  });
+  test("a search box stays above the fields when their titles are not shown", () => {
+    const editor = new FilterConditionsEditor(createAccessibleControl(), ["age", "city"], { showSearch: true });
+    expect(editor.survey.pages[0].elements.map((el: any): string => el.name)).toEqual(["search", "f0", "f1"]);
+    editor.dispose();
+  });
+});

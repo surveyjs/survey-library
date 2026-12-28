@@ -1,4 +1,5 @@
 import { SurveyModel } from "../survey";
+import { ISurvey } from "../base-interfaces";
 import { PanelModel, PanelModelBase } from "../panel";
 import { Question } from "../question";
 import { Serializer } from "../jsonobject";
@@ -112,6 +113,16 @@ export const filterEditorVisibleChoiceCount = 4;
 // A list of more values than this - or one the respondent may type values into - edits with a
 // tagbox instead of checkboxes.
 export const filterEditorMaxCheckboxChoiceCount = 10;
+
+// The panel that groups a field's editors. It always has the field's title, which is the group's
+// accessible name (without it a screen reader gets the panel's internal name), and draws it only when
+// the editor shows field titles.
+class FilterFieldPanel extends PanelModel {
+  constructor(name: string, private isTitleShown: boolean) {
+    super(name);
+  }
+  protected canShowTitle(survey: ISurvey): boolean { return this.isTitleShown && super.canShowTitle(survey); }
+}
 
 // A SurveyModel-backed editor of field conditions: one panel per field, with an operator dropdown
 // and a value question the operator decides, or - with useFieldKinds - the one list question the
@@ -268,9 +279,9 @@ export class FilterConditionsEditor {
   }
 
   private createSurvey(): SurveyModel {
-    const elements: Array<any> = this.names.map((name: string, index: number): any => this.createPanelJson(name, index));
+    const elements: Array<any> = [];
     if (this.hasSearch) {
-      elements.unshift({ type: "text", name: this.getSearchName(), titleLocation: "hidden", textUpdateMode: "onTyping", autocomplete: "off",
+      elements.push({ type: "text", name: this.getSearchName(), titleLocation: "hidden", textUpdateMode: "onTyping", autocomplete: "off",
         placeholder: this.options.searchPlaceholder || getLocaleString("filterStringPlaceholder", this.owner.getLocale()) });
     }
     const survey = new SurveyModel({
@@ -278,6 +289,7 @@ export class FilterConditionsEditor {
       showQuestionNumbers: "off",
       elements: elements
     });
+    this.addPanels(survey);
     survey.locale = this.owner.getLocale();
     // The editor shows inside another survey, the way Creator embeds its editor surveys: no frames
     // of its own. Its dropdowns' lists keep measuring the window - Creator points them at its own
@@ -291,24 +303,24 @@ export class FilterConditionsEditor {
   }
   private addPanels(survey: SurveyModel): SurveyModel {
     const container = this.options.panel || (survey.pages.length > 0 ? survey.pages[0] : survey.addNewPage("page1"));
-    this.names.forEach((name: string, index: number): void => {
-      const panel = new PanelModel(this.getPanelName(index));
-      panel.fromJSON(this.createPanelJson(name, index));
-      container.addElement(panel, index);
+    // The editor's own search box stays above the fields.
+    const start = this.hasSearch ? 1 : 0;
+    this.names.forEach((_: string, index: number): void => {
+      container.addElement(this.createPanel(index), start + index);
     });
     return survey;
   }
-  // The panel groups a field's editors, and is titled by the field only where the editor shows
+  // The panel groups a field's editors, and shows the field's title only where the editor shows
   // several fields (showFieldTitles): opened from a quick filter chip, the chip names it. The title is
   // the field's text in the control's locale as it is now - an editor lives as long as the popup or
   // the dialog it is shown in. The editors themselves are added by buildField().
-  private createPanelJson(name: string, index: number): any {
-    const res: any = { type: "panel", name: this.getPanelName(index) };
-    if (this.options.showFieldTitles) {
-      const field = this.owner.getFieldByName(name);
-      res.title = getFilterFieldTitle(field);
-    }
+  private createPanel(index: number): PanelModel {
+    const res = new FilterFieldPanel(this.getPanelName(index), !!this.options.showFieldTitles);
+    res.title = this.getFieldTitle(index);
     return res;
+  }
+  private getFieldTitle(index: number): string {
+    return getFilterFieldTitle(this.owner.getFieldByName(this.names[index]));
   }
   // Builds the field's editors for a condition: the list question its kind gives it, or an operator
   // and a value. Run again by setConditions(), so the field can change from one form to the other.
@@ -389,7 +401,9 @@ export class FilterConditionsEditor {
     const locale = this.owner.getLocale();
     const operators = this.owner.getFieldOperators(name).map((op: string): any =>
       ({ value: op, text: getConditionOperatorTitle(op, locale) }));
-    const json: any = { type: "dropdown", name: this.getOperatorName(index), titleLocation: "hidden",
+    // The title is not shown: it is the accessible name of the list.
+    const title = getLocaleString("filterConditionLabel", locale).replace("{0}", (): string => this.getFieldTitle(index));
+    const json: any = { type: "dropdown", name: this.getOperatorName(index), title: title, titleLocation: "hidden",
       choices: operators, allowClear: false, visible: operators.length > 1 };
     if (!!this.options.useFieldKinds) {
       json.minWidth = "0px";
@@ -427,6 +441,7 @@ export class FilterConditionsEditor {
       json = { type: "checkbox", colCount: 1, showSelectAllItem: true };
     }
     json.name = this.getValueName(index);
+    json.title = this.getFieldTitle(index);
     json.titleLocation = "hidden";
     json.choices = choices;
     const question = this.createQuestion(json);
@@ -534,6 +549,8 @@ export class FilterConditionsEditor {
   private createValueQuestion(index: number, operator: string, editorJson: any): Question {
     const json = Object.assign({}, editorJson || {});
     json.name = this.getValueName(index);
+    // The template question's own title, if it has one, came with editorJson.
+    json.title = json.title || this.getFieldTitle(index);
     json.titleLocation = "hidden";
     json.visible = isFilterConditionValueRequired(operator);
     if (!!this.options.useFieldKinds) {

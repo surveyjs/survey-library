@@ -8841,8 +8841,6 @@ export class SurveyModel extends SurveyElementCore
   }
   elementRenamed(element: ISurveyElement): void {
     this.elementIndex.rename(element);
-    // In the designer a rename adds a loaded template element, but not a panel of a choice
-    if (this.isDesignMode && !!element.parent && !(<any>element)["choiceItem"]) { this.addToElementIndex(element); }
   }
   choiceElementsChanged(question: Question, removedElements: Array<IElement>): void {
     removedElements.forEach(el => this.elementIndex.remove(el));
@@ -8860,13 +8858,10 @@ export class SurveyModel extends SurveyElementCore
     // Not parent: the panel of a choice keeps the first one when the question moves or the choice is removed
     if (!!choice) return choice.choiceOwner?.choices?.indexOf(choice) > -1 ? choice.choiceOwner : null;
     const parent = element.parent;
-    // A question is a parent of its inner questions only (a custom question, a multiple text item): they stay out
-    if (!!parent) return parent.isQuestion ? null : parent;
+    // A question is a parent of its inner questions only (a custom question, a multiple text item): they stay out.
     // The elements of a record or of its template (a dynamic panel, a detail panel) are not in a page of the survey:
-    // their owner finds them. In the designer the survey finds a template element too, once it is added or renamed there.
-    if (!this.isDesignMode || this.isLoadingFromJson) return null;
-    const owner = element.selectedElementInDesign;
-    return owner !== element ? owner : null;
+    // their owner finds them.
+    return !!parent && !parent.isQuestion ? parent : null;
   }
   panelAdded(panel: PanelModel, index: number, parentPanel: any, rootPanel: any): void {
     if (!panel.name) {

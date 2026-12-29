@@ -976,7 +976,9 @@ function suggestElementName(name: string, pool: Array<string>, index: SurveyInde
   }
   // an element the function cannot find from here - a question of another dynamic panel, a panel where
   // a question is expected - is written as it is named, so a similar name is not what the author meant
-  if (endings.some(text => index.elementNames.get(text).some(item => item.name === text))) return undefined;
+  const isElementName = (text: string): boolean => !!text && index.allElements.some(record =>
+    record.name === text && record.kind !== "column" && record.kind !== "multipletextitem");
+  if (endings.some(isElementName)) return undefined;
   for (let i = 0; i < endings.length; i++) {
     const closest = ExpressionNameFixer.getClosestNames(endings[i], pool, 1)[0];
     if (closest) return closest;

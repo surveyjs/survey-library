@@ -3,6 +3,7 @@ import type {
   MatrixDropdownRowModelBase,
   QuestionMatrixDropdownModelBase,
 } from "../question_matrixdropdownbase";
+import type { MatrixDropdownColumn } from "../question_matrixdropdowncolumn";
 import type { SurveyError } from "../survey-error";
 import type { Base } from "../base";
 import type { IAction } from "../actions/action";
@@ -57,6 +58,12 @@ export interface ISurveyTitleSettings {
   getUpdatedMatrixRowActions(
     question: QuestionMatrixDropdownModelBase,
     row: MatrixDropdownRowModelBase,
+    actions: Array<IAction>
+  ): Array<IAction>;
+  // Optional: an application may implement the interface without it.
+  getUpdatedMatrixColumnActions?(
+    question: QuestionMatrixDropdownModelBase,
+    column: MatrixDropdownColumn,
     actions: Array<IAction>
   ): Array<IAction>;
   getUpdatedPanelFooterActions(

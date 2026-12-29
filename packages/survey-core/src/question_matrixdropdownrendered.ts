@@ -53,6 +53,8 @@ export class QuestionMatrixDropdownRenderedCell {
   public colSpans: number = 1;
   public panel: PanelModel;
   public isActionsCell: boolean = false;
+  // The actions an onGetMatrixColumnActions handler added to a column header.
+  public headerActions: ActionContainer;
   public isErrorsCell: boolean = false;
   public isDetailRowCell: boolean = false;
   private classNameValue: string = "";
@@ -498,6 +500,10 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
   private rowsActions: Array<Array<IAction>>;
   // The Action instances an onGetMatrixRowActions handler gave: the application may cache and push them again.
   private suppliedRowActions: Array<IAction> = [];
+  /* The actions of the column headers. They depend on the column only, so a header that is built again
+     (updateAfterRowsRebound) shows the same containers. */
+  private columnActions = new Map<MatrixDropdownColumn, ActionContainer>();
+  private suppliedColumnActions: Array<IAction> = [];
   private cssClasses: any;
   @propertyArray({
     onPush: (_: any, i: number, target: QuestionMatrixDropdownRenderedTable) => {
@@ -1061,13 +1067,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     if (!this.isValueEmpty(rowActions)) {
       const cell = new QuestionMatrixDropdownRenderedCell();
       const actionContainer = this.matrix.allowAdaptiveActions ? new AdaptiveActionContainer() : new ActionContainer();
-      // The matrix is the owner, as of its other toolbars: the row actions take their ids from its survey, with its prefix.
-      actionContainer.locOwner = this.matrix;
-      actionContainer.setActionsAppearance({ mode: this.matrix.isMobile ? "secondary" : "quaternary", size: "small", style: "neutral" });
-      if (!!this.matrix.survey && this.matrix.survey.getCss().actionBar) {
-        actionContainer.cssClasses = this.matrix.survey.getCss().actionBar;
-      }
-      actionContainer.setItems(rowActions);
+      this.setupActionContainer(actionContainer, rowActions);
 
       const itemValue = new ItemValue(actionContainer);
       cell.item = itemValue;
@@ -1078,6 +1078,28 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       return cell;
     }
     return null;
+  }
+  private setupActionContainer(container: ActionContainer, actions: Array<IAction>): void {
+    // The matrix is the owner, as of its other toolbars: the actions take their ids from its survey, with its prefix.
+    container.locOwner = this.matrix;
+    container.setActionsAppearance({ mode: this.matrix.isMobile ? "secondary" : "quaternary", size: "small", style: "neutral" });
+    if (!!this.matrix.survey && this.matrix.survey.getCss().actionBar) {
+      container.cssClasses = this.matrix.survey.getCss().actionBar;
+    }
+    container.setItems(actions);
+  }
+  private getColumnActions(column: MatrixDropdownColumn): ActionContainer {
+    if (!this.columnActions.has(column)) {
+      const actions = this.matrix.survey?.getUpdatedMatrixColumnActions?.(this.matrix, column, []) || [];
+      let container: ActionContainer;
+      if (actions.length > 0) {
+        this.suppliedColumnActions.push(...actions.filter((action: IAction): boolean => action instanceof BaseAction));
+        container = new ActionContainer();
+        this.setupActionContainer(container, actions);
+      }
+      this.columnActions.set(column, container);
+    }
+    return this.columnActions.get(column);
   }
   // The rendered action with this id in a row's action cells: a default one or one an onGetMatrixRowActions handler gave.
   public getRowAction(row: MatrixDropdownRowModelBase, id: string): Action {
@@ -1127,21 +1149,27 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     this.rows.forEach((row: QuestionMatrixDropdownRenderedRow): void => {
       row.cells.forEach((cell: QuestionMatrixDropdownRenderedCell): void => {
         const container = cell.isActionsCell && !!cell.item ? <ActionContainer>cell.item.value : undefined;
-        if (!container || typeof container.dispose !== "function") return;
-        const actions = container.actions;
-        for (let i = actions.length - 1; i >= 0; i--) {
-          const action = actions[i];
-          if (this.suppliedRowActions.indexOf(action) < 0) continue;
-          const owner = action.owner;
-          actions.splice(i, 1);
-          if (!!owner && owner !== <any>container) action.owner = owner;
-        }
-        container.dispose();
+        this.disposeActionContainer(container, this.suppliedRowActions);
       });
       row.dispose();
     });
     this.suppliedRowActions = [];
+    this.columnActions.forEach((container: ActionContainer): void => { this.disposeActionContainer(container, this.suppliedColumnActions); });
+    this.columnActions.clear();
+    this.suppliedColumnActions = [];
     super.dispose();
+  }
+  private disposeActionContainer(container: ActionContainer, suppliedActions: Array<IAction>): void {
+    if (!container || typeof container.dispose !== "function") return;
+    const actions = container.actions;
+    for (let i = actions.length - 1; i >= 0; i--) {
+      const action = actions[i];
+      if (suppliedActions.indexOf(action) < 0) continue;
+      const owner = action.owner;
+      actions.splice(i, 1);
+      if (!!owner && owner !== <any>container) action.owner = owner;
+    }
+    container.dispose();
   }
   // The Dynamic Matrix's table adds the drag handle and the remove button before these.
   protected setDefaultRowActions(
@@ -1524,6 +1552,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       this.matrix.isColumnLayoutHorizontal && this.cssClasses.columnTitleCell,
       !!cell.isEmpty && this.cssClasses.emptyCell,
       !!cellType && this.cssClasses.cell + "--" + cellType,
+      !!cell.headerActions && this.cssClasses.headerCellWithActions,
       classMod
     );
   }
@@ -1538,6 +1567,7 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     cell.isColumnHeader = !!column;
     this.setHeaderCell(column, cell);
     if (!cellType) cellType = (!!column && column.cellType !== "default") ? column.cellType : this.matrix.cellType;
+    if (!!column) cell.headerActions = this.getColumnActions(column);
     this.setHeaderCellCssClasses(cell, cellType, classMod);
     return cell;
   }

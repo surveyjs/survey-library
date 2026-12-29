@@ -89,13 +89,14 @@ import {
   MatrixCellValueChangingEvent, MatrixCellValidateEvent, DynamicPanelModifiedEvent, DynamicPanelRemovingEvent, TimerPanelInfoTextEvent,
   DynamicPanelItemValueChangedEvent, DynamicPanelValueChangedEvent, DynamicPanelValueChangingEvent,
   DynamicPanelGetTabTitleEvent, DynamicPanelCurrentIndexChangedEvent, CheckAnswerCorrectEvent, DragDropAllowEvent, ScrollToTopEvent, GetQuestionTitleActionsEvent,
-  GetPanelTitleActionsEvent, GetPageTitleActionsEvent, GetPanelFooterActionsEvent, GetMatrixRowActionsEvent, GetExpressionDisplayValueEvent, CheckSingleInputPerPageModeEvent,
+  GetPanelTitleActionsEvent, GetPageTitleActionsEvent, GetPanelFooterActionsEvent, GetMatrixRowActionsEvent, GetMatrixColumnActionsEvent, GetExpressionDisplayValueEvent, CheckSingleInputPerPageModeEvent,
   GetLoopQuestionsEvent, ServerValidateQuestionsEvent, MultipleTextItemAddedEvent, MatrixColumnAddedEvent, GetQuestionDisplayValueEvent,
   PopupVisibleChangedEvent, ChoicesSearchEvent, OpenFileChooserEvent, OpenDropdownMenuEvent, ResizeEvent, GetTitleActionsEventMixin, ProgressTextEvent, ScrollingElementToTopEvent,
   IsAnswerCorrectEvent, LoadChoicesFromServerEvent, ProcessTextValueEvent, CreateCustomChoiceItemEvent, MatrixRowDragOverEvent, ExpressionRunningEvent, UIStateChangedEvent,
   DataSourceErrorEvent
 } from "./survey-events-api";
 import { QuestionMatrixDropdownModelBase } from "./question_matrixdropdownbase";
+import type { MatrixDropdownColumn } from "./question_matrixdropdowncolumn";
 import { QuestionMatrixDynamicModel } from "./question_matrixdynamic";
 import { QuestionFileModel } from "./question_file";
 import { QuestionMultipleTextModel } from "./question_multipletext";
@@ -1189,6 +1190,8 @@ export class SurveyModel extends SurveyElementCore
    * @see [IAction](https://surveyjs.io/form-library/documentation/api-reference/iaction)
    */
   public onGetMatrixRowActions: EventBase<SurveyModel, GetMatrixRowActionsEvent> = this.addEvent<SurveyModel, GetMatrixRowActionsEvent>();
+  // Adds actions to the column headers of a Dynamic Matrix or Multi-Select Matrix. Raised for each visible column when the header is built.
+  public onGetMatrixColumnActions: EventBase<SurveyModel, GetMatrixColumnActionsEvent> = this.addEvent<SurveyModel, GetMatrixColumnActionsEvent>();
 
   public onElementContentVisibilityChanged: EventBase<SurveyModel, any> = this.addEvent<SurveyModel, any>();
   /**
@@ -6863,6 +6866,11 @@ export class SurveyModel extends SurveyElementCore
       getRecord: (): any => !!row ? row.getRecord() : null
     };
     this.onGetMatrixRowActions.fire(this, options);
+    return options.actions;
+  }
+  getUpdatedMatrixColumnActions(question: QuestionMatrixDropdownModelBase, column: MatrixDropdownColumn, actions: Array<IAction>): Array<IAction> {
+    const options: GetMatrixColumnActionsEvent = { question: question, column: column, actions: actions };
+    this.onGetMatrixColumnActions.fire(this, options);
     return options.actions;
   }
 

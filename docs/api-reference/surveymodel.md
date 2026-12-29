@@ -374,7 +374,7 @@ Gets or sets an object with survey results. You can set this property with an ob
 
 When you set the `data` property in code, the new object overrides the old object that may contain default question values and entered data. If you want to *merge* the new and old objects, call the [`mergeData(newDataObj)`](https://surveyjs.io/form-library/documentation/surveymodel#mergeData) method.
 
-If you assign a new object while a respondent takes the survey, set the [`currentPageNo`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#currentPageNo) property to 0 to start the survey from the beginning. This will also cause the survey to re-evaluate the [`visibleIf`](https://surveyjs.io/form-library/documentation/api-reference/question#visibleIf), [`enableIf`](https://surveyjs.io/form-library/documentation/api-reference/question#enableIf), and other [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions).
+If you assign a new object while a respondent takes the survey, set the [`currentPageNo`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#currentPageNo) property to 0 to start the survey from the beginning.
 
 **Related APIs:** [`setValue`](#setValue), [`getValue`](#getValue)
 
@@ -405,6 +405,8 @@ A prefix prepended to every HTML `id` attribute generated for survey elements.
 Assign a unique prefix to each survey when rendering **multiple surveys on the same page** to prevent duplicate `id` attributes. Leave this property empty (default value) if you render a single survey on the page.
 
 Set this property *before* rendering the survey.
+
+The prefix is corrected if it cannot be used in a CSS selector: special characters are replaced with `_`, and `_` is added in front of a leading digit. For example, `"9f3c-"` becomes `"_9f3c-"`. Read this property to get the actual prefix.
 
 Default value: `""`
 
@@ -1319,7 +1321,7 @@ Possible values:
 
 [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
 
-> Do not use the `"onTyping"` mode if your survey contains many expressions. Expressions are re-evaluated each time a question value is changed. In `"onTyping"` mode, the question value changes frequently. This may cause performance degradation.
+> The `"onTyping"` mode can reduce performance in surveys with many expressions.
 
 You can override this setting for individual questions: [`textUpdateMode`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#textUpdateMode).
 
@@ -1778,6 +1780,7 @@ Returns a list of all [panels](https://surveyjs.io/form-library/documentation/ap
 | ---- | ---- | ----------- |
 | `visibleOnly` | `boolean` | A Boolean value that specifies whether to include only visible panels. |
 | `includeDesignTime` | `boolean` | For internal use. |
+| `includeNested` | `boolean` |  |
 
 **Related APIs:** [`getPanelByName`](#getPanelByName)
 
@@ -2186,7 +2189,7 @@ Calculates a given [expression](https://surveyjs.io/form-library/documentation/d
 
 ### `runExpressions()`
 
-Recalculates all [expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) in the survey.
+Reevaluates conditions (such as [`visibleIf`](https://surveyjs.io/form-library/documentation/api-reference/question#visibleIf)) and updates [`calculatedValues`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#calculatedValues).
 
 ### `runTriggers()`
 
@@ -2245,7 +2248,7 @@ Sets a question value (answer).
 
 [View Demo](https://surveyjs.io/form-library/examples/create-a-scored-quiz/ (linkStyle))
 
-> This method executes all triggers and reevaluates conditions (`visibleIf`, `requiredIf`, and others). It also switches the survey to the next page if the [`autoAdvanceEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceEnabled) property is enabled and all questions on the current page have correct answers.
+> If [`autoAdvanceEnabled`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#autoAdvanceEnabled) is set to `true` and all questions on the current page have correct answers, this method also advances the survey to the next page.
 
 **Parameters:**
 
@@ -2276,9 +2279,7 @@ Sets a variable value.
 
 ### `setVariables()`
 
-Sets multiple variables at once.
-
-Unlike multiple [`setVariable(name, value)`](#setVariable) calls, this method updates all variables before recalculating expressions and running triggers. Pass `true` as the `clearPrevious` parameter to remove variables that are not included in the `variables` object.
+Sets multiple variables in a single update so survey logic uses the new values together.
 
 [Variables](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#variables (linkStyle))
 
@@ -3594,7 +3595,7 @@ A Boolean property that you can set to `false` if you want to cancel row deletio
 
 ### `onMultipleTextItemAdded`
 
-An event that is raised on adding a new item in Multiple Text question.
+An event that is raised after a new item is added to a [Multiple Textboxes](https://surveyjs.io/form-library/examples/multiple-text-box-question/) question.
 
 Parameters:
 
@@ -3603,7 +3604,7 @@ A survey instance that raised the event.
 - `options.question`: `Question`  
 A Question instance for which the event is raised.
 - `options.item`: `any`  
-A new added item.
+An added item.
 
 ### `onNavigateToUrl`
 

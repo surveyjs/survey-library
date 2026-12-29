@@ -69,6 +69,8 @@ const clickInside = (event: any) => {
 };
 
 useBase(() => props.model);
+// The title and the description are read from the popup model, so its changes have to rerender the header
+useBase(() => props.model.model);
 
 onUpdated(() => {
   const model = props.model;

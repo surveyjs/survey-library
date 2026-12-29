@@ -1,6 +1,6 @@
 import { frameworks, url, initSurvey, compareScreenshot, resizeToMobile, baseTest as test, expect } from "../e2e/helper";
 import type { Locator, Page } from "@playwright/test";
-import { calendarDay, dateTimeQuestion, fixCalendarToday, openCalendar, popupContainer, rangeQuestion, singleDateQuestion, timeButton, timeOption, timeQuestion, timeSectionOption, timeSectionSelectedClass } from "../e2e/datetimepickerHelper";
+import { calendarDay, dateTimeQuestion, fixCalendarToday, openCalendar, popupContainer, rangeQuestion, singleDateQuestion, timeButton, timeOption, timeQuestion, timeSectionOption, timeSectionSelectedClass, todayMonthKey, waitForMonthList } from "../e2e/datetimepickerHelper";
 
 const title = "datetimepicker Screenshot";
 
@@ -149,6 +149,8 @@ frameworks.forEach(framework => {
       await timeButton(page).click();
       const sheet = page.locator(".sv-popup--sheet");
       await timeOption(page, "10:00").click();
+      await expect(sheet.locator(".sv-popup__container")).not.toBeVisible();
+      await timeButton(page).click();
       await expect(timeOption(page, "10:00")).toHaveClass(/sd-selectlist__item--selected/);
       await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-time-list-mobile.png");
     });
@@ -182,7 +184,6 @@ frameworks.forEach(framework => {
       const sheet = page.locator(".sv-popup--sheet");
       await calendarDay(page, "9").click();
       await expect(calendarDay(page, "9")).toHaveClass(/sv-calendar__day--selected/);
-      await expect(timeOption(page, "00:00")).toHaveClass(/sd-selectlist__item--selected/);
       await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-datetime-mobile.png");
     });
 
@@ -192,6 +193,7 @@ frameworks.forEach(framework => {
       await openCalendar(page);
       const sheet = page.locator(".sv-popup--sheet");
       await calendarDay(page, "9").click();
+      await sheet.getByRole("tab").nth(1).click();
       await timeSectionOption(page, "hours", "10").click();
       await timeSectionOption(page, "minutes", "00").click();
       await expect(calendarDay(page, "9")).toHaveClass(/sv-calendar__day--selected/);
@@ -207,6 +209,70 @@ frameworks.forEach(framework => {
       const header = sheet.locator(".sv-popup__body-header");
       await expect(sheet.locator(".sv-popup__close-button")).toBeVisible();
       await shoot(page, header, "datetimepicker-mobile-header.png");
+    });
+
+    test("Check range with hidden captions", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion({ showRangeLabels: false, title: "Stay" }));
+      await expect(page.locator(".sd-datetimepicker")).toHaveClass(/sd-datetimepicker--labels-hidden/);
+      await shoot(page, ".sd-question", "datetimepicker-range-captions-hidden.png");
+    });
+
+    test("Check stacked range", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion());
+      await resizeToMobile(page, 400);
+      await expect(page.locator(".sd-datetimepicker__fields")).toHaveCSS("flex-direction", "column");
+      await expect(page.locator(".sd-datetimepicker__separator")).toBeHidden();
+      await shoot(page, ".sd-question", "datetimepicker-range-stacked.png");
+
+      await initSurvey(page, framework, rangeQuestion({ showRangeLabels: false, title: "Stay" }));
+      await resizeToMobile(page, 400);
+      await expect(page.locator(".sd-datetimepicker__fields")).toHaveCSS("flex-direction", "column");
+      await expect(page.locator(".sd-datetimepicker__separator")).toBeVisible();
+      await shoot(page, ".sd-question", "datetimepicker-range-stacked-captions-hidden.png");
+    });
+
+    test("Check time range and date-time range", async ({ page }) => {
+      await initSurvey(page, framework, timeQuestion({ selectionMode: "range", title: "Hours" }));
+      await shoot(page, ".sd-question", "datetimepicker-time-range.png");
+
+      await initSurvey(page, framework, dateTimeQuestion({
+        selectionMode: "range",
+        title: "Trip",
+        defaultValue: ["2026-11-09T10:00", "2026-11-19T18:00"]
+      }));
+      await expect(page.locator(".sd-datetimepicker__input").nth(0)).toHaveValue("11/09/2026 10:00");
+      await shoot(page, ".sd-question", "datetimepicker-datetime-range.png");
+    });
+
+    test("Check mobile date and time Time tab", async ({ page }) => {
+      await initSurvey(page, framework, dateTimeQuestion({ title: "Date and time", description: "Pick a day and an hour." }));
+      await resizeToMobile(page);
+      await openCalendar(page);
+      const sheet = page.locator(".sv-popup--sheet");
+      await calendarDay(page, "9").click();
+      await sheet.getByRole("tab").nth(1).click();
+      await timeOption(page, "10:00").click();
+      await expect(sheet.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
+      await expect(timeOption(page, "10:00")).toHaveClass(/sd-selectlist__item--selected/);
+      await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-datetime-time-tab-mobile.png");
+    });
+
+    test("Check mobile date range sheet header", async ({ page }) => {
+      await initSurvey(page, framework, rangeQuestion({
+        startLabel: "Check-in",
+        endLabel: "Check-out",
+        description: "Choose the start and the end."
+      }));
+      await resizeToMobile(page);
+      await openCalendar(page);
+      await waitForMonthList(page, todayMonthKey);
+      const sheet = page.locator(".sv-popup--sheet");
+      await expect(sheet.locator(".sv-popup__body-header-title")).toHaveText("Check-in \u2013 Check-out");
+      await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-range-mobile.png");
+
+      await calendarDay(page, "9", undefined, todayMonthKey).click();
+      await expect(sheet.locator(".sv-popup__body-header-title")).toHaveText("11/09/2026 \u2013 Check-out");
+      await shoot(page, sheet.locator(".sv-popup__container"), "datetimepicker-range-mobile-start.png");
     });
   });
 });

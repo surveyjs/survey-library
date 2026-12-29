@@ -33,10 +33,10 @@ export class SurveyCalendar extends SurveyElementBase<ICalendarProps, any> {
     this.model.detachMonthList();
     super.componentWillUnmount();
   }
-  private renderWeekDays(): React.JSX.Element {
+  private renderWeekDays(key?: number): React.JSX.Element {
     const css = this.model.cssClasses;
     return (
-      <div className={css.weekDays}>
+      <div key={key} className={css.weekDays}>
         {this.model.weekDays.map((name, i) => <div key={i} className={css.weekDay}>{name}</div>)}
       </div>
     );
@@ -48,6 +48,9 @@ export class SurveyCalendar extends SurveyElementBase<ICalendarProps, any> {
         <SurveyActionBar model={this.model.footerToolbar}></SurveyActionBar>
       </div>
     );
+  }
+  private renderWeekDaysRow(): React.JSX.Element {
+    return <div className={this.model.cssClasses.weekDaysRow}>{this.model.months.map((_, i) => this.renderWeekDays(i))}</div>;
   }
   private renderListHeader(): React.JSX.Element {
     if (!this.model.isMonthList) return null;
@@ -103,6 +106,7 @@ export class SurveyCalendar extends SurveyElementBase<ICalendarProps, any> {
       <div className={this.model.rootCss} ref={this.rootRef}>
         {this.renderListHeader()}
         {this.renderToolbar()}
+        {this.model.isDayZoom && this.model.showWeekDaysRow ? this.renderWeekDaysRow() : null}
         {content}
         {this.renderFooter()}
       </div>

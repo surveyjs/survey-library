@@ -344,6 +344,16 @@ describe("CalendarModel", () => {
     expect(calendar.topToolbar.getActionById("title").visible).toBe(false);
   });
 
+  test("Two months show their weekday rows in one row above the days", () => {
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1) });
+    expect(calendar.cssClasses.weekDaysRow).toBe("sv-calendar__weekdays-row");
+    expect(calendar.showWeekDaysRow, "one month").toBe(false);
+    expect(calendar.showMonthWeekDays, "one month keeps its weekdays").toBe(true);
+    calendar.model.range = true;
+    expect(calendar.showWeekDaysRow, "two months").toBe(true);
+    expect(calendar.showMonthWeekDays).toBe(false);
+  });
+
   test("The toolbar is an action container", () => {
     const calendar = createCalendar({ viewDate: d(2026, 11, 1), min: d(2026, 11, 1), max: d(2026, 12, 31) });
     const toolbar = calendar.topToolbar;
@@ -1312,5 +1322,80 @@ describe("CalendarModel range", () => {
     calendar.selectItem(findDay(calendar, d(2026, 11, 5)));
     expect(calendar.model.rangeStart).toBeUndefined();
     expect(calendar.model.value.getTime()).toBe(d(2026, 11, 5).getTime());
+  });
+
+  test("showToday returns false when today is already in view and otherwise brings its month back", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 15, 30));
+
+    const calendar = createCalendar({ viewDate: d(2026, 11, 1) });
+    expect(calendar.showToday(), "the current month is already shown").toBe(false);
+    expect(calendar.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+
+    calendar.model.viewDate = d(2026, 3, 1);
+    expect(calendar.showToday()).toBe(true);
+    expect(calendar.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+    expect(calendar.model.zoom).toBe("day");
+
+    calendar.model.zoom = "month";
+    expect(calendar.showToday(), "month zoom is not the day grid").toBe(true);
+    expect(calendar.model.zoom).toBe("day");
+    expect(calendar.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+
+    calendar.model.zoom = "year";
+    expect(calendar.showToday(), "year zoom is not the day grid").toBe(true);
+    expect(calendar.model.zoom).toBe("day");
+
+    const range = createCalendar({ viewDate: d(2026, 11, 1), range: true });
+    expect(range.showToday(), "November and December are both in view").toBe(false);
+    range.model.viewDate = d(2026, 9, 1);
+    expect(range.showToday()).toBe(true);
+    expect(range.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+
+    const list = createCalendar({ viewDate: d(2026, 3, 1), range: true });
+    list.isMobile = true;
+    expect(list.isMonthList).toBe(true);
+    expect(list.showToday()).toBe(true);
+    expect(list.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
+  });
+
+  test("showToday in the mobile month list checks that today is inside the scroller", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 15, 30));
+
+    const list = createCalendar({ viewDate: d(2026, 3, 1), range: true });
+    list.isMobile = true;
+    const root = document.createElement("div");
+    const scroller = document.createElement("div");
+    scroller.className = list.cssClasses.months;
+    const today = document.createElement("div");
+    today.className = list.cssClasses.dayToday;
+    scroller.appendChild(today);
+    root.appendChild(scroller);
+
+    const setRect = (element: HTMLElement, top: number, bottom: number): void => {
+      element.getBoundingClientRect = () => ({ top: top, bottom: bottom }) as DOMRect;
+    };
+    const showTodayAt = (top: number, bottom: number): boolean => {
+      list.model.viewDate = d(2026, 3, 1);
+      setRect(today, top, bottom);
+      return list.showToday();
+    };
+    setRect(scroller, 100, 500);
+    list.attachMonthList(root);
+    try {
+      expect(showTodayAt(200, 240), "today is in view").toBe(false);
+      expect(list.model.viewDate.getTime(), "the list stays where it is").toBe(d(2026, 3, 1).getTime());
+      expect(showTodayAt(99.5, 139.5), "a fraction of a pixel above the top edge").toBe(false);
+      expect(showTodayAt(460.5, 500.5), "a fraction of a pixel below the bottom edge").toBe(false);
+
+      expect(showTodayAt(80, 120), "today is cut by the top edge").toBe(true);
+      expect(list.model.viewDate.getTime(), "the list goes to the month of today").toBe(d(2026, 11, 1).getTime());
+      expect(showTodayAt(480, 520), "today is cut by the bottom edge").toBe(true);
+      expect(showTodayAt(900, 940), "today is scrolled out").toBe(true);
+    } finally {
+      list.dispose();
+      vi.useRealTimers();
+    }
   });
 });

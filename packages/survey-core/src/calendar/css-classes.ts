@@ -16,6 +16,7 @@ export const calendarCssClasses = {
   monthView: "sv-calendar__month-view",
   monthTitles: "sv-calendar__month-titles",
   monthTitle: "sv-calendar__month-title",
+  weekDaysRow: "sv-calendar__weekdays-row",
   weekDays: "sv-calendar__weekdays",
   weekDay: "sv-calendar__weekday",
   table: "sv-calendar__table",

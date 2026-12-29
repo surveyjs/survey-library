@@ -28,6 +28,26 @@
   }
 }
 
+// Apply in the phone sheet with a time only or with a day only: the days or the time slots to pick from light up and fade
+.sv-datetime--date-requested
+  .sv-calendar__day:not(.sv-calendar__day--outside):not(.sv-calendar__day--disabled):not(.sv-calendar__day--selected),
+.sv-datetime--time-requested
+  .sv-datetime__time
+  .sd-selectlist__item:not(.sd-selectlist__item--disabled):not(.sd-selectlist__item--selected) {
+  animation: sv-datetime-requested 1s ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    background: var(--sjs2-color-bg-brand-secondary);
+  }
+}
+
+@keyframes sv-datetime-requested {
+  0%,
+  40% {
+    background: var(--sjs2-color-bg-brand-secondary);
+  }
+}
+
 .sv-calendar__toolbar-actions {
   flex: 1 1 auto;
   justify-content: space-between;
@@ -139,18 +159,17 @@
   overflow-y: auto;
 }
 
-// The thin gutter is always there. End padding keeps only what the gutter does not
-// cover, so both sides match and the label sits on the geometric middle.
-// Not max(0px, calc(...)): Sass unwraps a calc() nested in max(), and the Angular
-// example build fails on the bare subtraction. A negative padding is invalid and
-// becomes 0, so a drop-box padding smaller than the gutter still floors at zero.
+// Both sides keep the drop-box padding. The gutter is not counted on: an overlay scrollbar
+// (macOS, phones) takes no room, and the items would reach the popup edge.
+// Where a scrollbar does take room, the gutter is reserved on both sides, so the label still
+// sits on the geometric middle.
 // The thumb is painted only while the hovered column is being scrolled.
 .sv-time-sections .sd-selectlist {
   --sv-time-sections-scrollbar: 6px;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  padding-inline-end: calc(var(--sjs2-layout-component-drop-box-padding-horizontal) - var(--sv-time-sections-scrollbar));
+  padding-inline: var(--sjs2-layout-component-drop-box-padding-horizontal);
 }
 
 .sv-time-sections__column:hover .sd-selectlist.sv-time-sections--scrolling {
@@ -458,7 +477,11 @@
   min-width: 0;
 }
 
-.sv-datetimepicker-popup:has(.sv-calendar:not(.sv-calendar--month-list)):not(:has(.sv-datetime)) {
+// A popup shorter than the calendar: the popup does not scroll, the calendar days do.
+// A desktop date and time popup too: there the days and the time list scroll each on their own,
+// so the time list always reaches its first and last slot.
+.sv-datetimepicker-popup:has(.sv-calendar:not(.sv-calendar--month-list)):not(:has(.sv-datetime)),
+.sv-datetimepicker-popup:not(.sv-popup--sheet):has(.sv-datetime) {
   .sv-popup__scrolling-content {
     overflow: hidden;
   }
@@ -494,7 +517,37 @@
       overflow-x: hidden;
       overflow-y: auto;
     }
+
+    .sv-calendar__weekdays-row {
+      flex-shrink: 0;
+    }
   }
+
+  // Two months scroll as one, under their weekday row: the months stay on the same weeks
+  .sv-calendar--range {
+    .sv-calendar__months {
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    .sv-calendar__month-view,
+    .sv-calendar__table {
+      flex: none;
+      min-height: auto;
+      overflow: visible;
+    }
+  }
+}
+
+.sv-calendar__weekdays-row {
+  display: flex;
+}
+
+// The date and time row takes the popup height, so the time panel, as tall as the row, shrinks with the calendar
+.sv-datetimepicker-popup:not(.sv-popup--sheet) .sv-datetime {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .sv-calendar__weekdays,
@@ -726,14 +779,196 @@ $range-day: ".sv-calendar__day--in-range:not(.sv-calendar__day--hidden)";
     border-top: var(--sjs2-border-width-x100) solid var(--sjs2-color-border-basic-secondary);
   }
 
+  // The time list has no buttons: a tap on a slot chooses it. The list goes down to the bottom edge.
+  .sv-popup__body-footer:not(:has(.sd-action-bar__item)) {
+    display: none;
+  }
+
+  // Today / Now and Apply in one row: Today / Now as wide as its text, Apply takes the rest
   .sv-popup__body-footer .sd-action-bar {
-    flex-direction: column;
+    flex-direction: row;
     align-items: stretch;
     gap: var(--sjs2-spacing-x100);
 
-    .sd-action-bar__item,
-    .sd-action-bar__item-content {
-      width: 100%;
+    .sd-action-bar__item {
+      flex: 0 0 auto;
     }
+
+    .sd-action-bar__item.sv-datetimepicker-footer-apply {
+      flex: 1 1 auto;
+      min-width: 0;
+
+      .sd-action-bar__item-content,
+      .sd-action {
+        width: 100%;
+      }
+    }
+  }
+}
+
+// A phone sheet with time only (a time list or time columns, no calendar) is as tall as the sheet can be,
+// like the Date + time sheet, and the list or the columns fill it. The 320px limit is for the desktop dropdown.
+.sv-datetimepicker-popup.sv-popup--sheet:not(:has(.sv-calendar)) {
+  & > .sv-popup__container,
+  & > .sv-popup__container > .sv-popup__body-content {
+    height: calc(var(--sv-popup-overlay-height, 100vh) - var(--sjs2-spacing-x600));
+  }
+
+  .sd-selectlist,
+  .sv-time-sections {
+    max-height: none;
+  }
+
+  // The selected slot is not flush with the edge of the screen when the list scrolls to it
+  .sd-selectlist__item {
+    scroll-margin-block: var(--sjs2-spacing-x600);
+  }
+}
+
+// Phone sheet header in one row: the title at the start, the close button at the end.
+// The title is default-strong; the title and the description are one line each, cut with an ellipsis.
+.sv-datetimepicker-popup.sv-popup--sheet {
+  .sv-popup__body-header {
+    box-sizing: border-box;
+    // The close button is x200 from the top of the sheet. The title is centered on it
+    min-height: calc(var(--sjs2-spacing-x200) + var(--sjs2-size-x500));
+    justify-content: center;
+    padding: var(--sjs2-spacing-x200) calc(var(--sjs2-spacing-x200) + var(--sjs2-size-x500) + var(--sjs2-spacing-x100)) 0 var(--sjs2-spacing-x200);
+    text-align: start;
+  }
+
+  .sv-popup__body-header-title {
+    @include sjs2--typography--default-strong;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+    padding-inline-end: 0;
+    text-align: start;
+  }
+
+  .sv-popup__body-header-description {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: start;
+  }
+}
+
+// A phone date and time sheet shows the calendar or the time, switched by the Date | Time tabs.
+// The panels share one cell and the calendar sizes it, so both tabs are the same height.
+.sv-popup--sheet .sv-datetime--tabs {
+  display: flex;
+  flex-direction: column;
+
+  .sv-datetime__panels {
+    position: relative;
+    display: grid;
+  }
+
+  .sv-datetime__date {
+    grid-area: 1 / 1;
+  }
+
+  .sv-datetime__time {
+    position: absolute;
+    inset: 0;
+    max-height: none;
+    padding-top: var(--sjs2-spacing-x100);
+    border-top: none;
+  }
+
+  .sv-datetime__time > .sv-list__container,
+  .sv-datetime__time > .sv-datetime__time-list,
+  .sv-datetime__time .sv-time-sections {
+    height: 100%;
+  }
+
+  .sv-datetime__time .sd-selectlist,
+  .sv-datetime__time .sv-list {
+    max-height: none;
+  }
+
+  .sv-datetime__panel--hidden {
+    visibility: hidden;
+  }
+}
+
+// The Date | Time tabs take the look of the button group question
+.sv-datetime__tabs {
+  display: flex;
+  box-sizing: border-box;
+  margin: var(--sjs2-spacing-x200) var(--sjs2-spacing-x200) 0;
+  padding: var(--sjs2-layout-component-formbox-medium-padding-vertical)
+    var(--sjs2-layout-component-formbox-medium-padding-horizontal);
+  gap: var(--sjs2-layout-component-formbox-medium-gap);
+  border-radius: var(--sjs2-radius-component-formbox);
+  background: var(--sjs2-color-component-formbox-default-bg);
+  box-shadow: var(--sjs2-border-effect-component-formbox-default);
+}
+
+.sv-datetime__tab {
+  appearance: none;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--sjs2-layout-component-action-small-box-padding-vertical) var(--sjs2-layout-component-action-small-box-padding-horizontal);
+  border: none;
+  border-radius: var(--sjs2-radius-component-buttongroup-item);
+  background: var(--sjs2-color-component-buttongroup-item-false-default-bg);
+  box-shadow: var(--sjs2-border-effect-component-buttongroup-item-false-default);
+  cursor: pointer;
+  outline: none;
+  font-family: inherit;
+
+  &:hover {
+    background: var(--sjs2-color-component-buttongroup-item-false-hovered-bg);
+    box-shadow: var(--sjs2-border-effect-component-buttongroup-item-false-hovered);
+  }
+
+  &:focus-visible {
+    box-shadow: var(--sjs2-border-effect-component-buttongroup-item-a11y);
+  }
+}
+
+.sv-datetime__tab-text {
+  @include sjs2--typography--default;
+  overflow: hidden;
+  padding: 0 var(--sjs2-spacing-x100);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--sjs2-color-component-buttongroup-item-false-default-value);
+}
+
+.sv-datetime__tab--selected {
+  &,
+  &:hover {
+    background: var(--sjs2-color-component-buttongroup-item-true-default-bg);
+    box-shadow: var(--sjs2-border-effect-component-buttongroup-item-true-default);
+  }
+
+  .sv-datetime__tab-text {
+    @include sjs2--typography--default-strong;
+    color: var(--sjs2-color-component-buttongroup-item-true-default-value);
+  }
+}
+
+// The desktop time columns on their own are a little wider than the columns next to a calendar
+.sv-datetimepicker-popup:not(.sv-popup--sheet):not(:has(.sv-datetime)) .sv-time-sections__column {
+  min-width: calc(var(--sjs2-base-unit-size) * 10);
+}
+
+// Desktop month and year levels: the header under its controls and the table above and below keep 16px
+.sv-datetimepicker-popup:not(.sv-popup--sheet) {
+  .sv-calendar__toolbar:has(+ .sv-calendar__table) {
+    padding-bottom: var(--sjs2-spacing-x200);
+  }
+
+  .sv-calendar__toolbar + .sv-calendar__table {
+    padding-block: var(--sjs2-spacing-x200);
   }
 }

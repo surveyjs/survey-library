@@ -10,6 +10,11 @@
     </div>
     <sv-ng-action-bar [model]="model.topToolbar"></sv-ng-action-bar>
   </div>
+  <div *ngIf="model.isDayZoom && model.showWeekDaysRow" [class]="model.cssClasses.weekDaysRow">
+    <div *ngFor="let month of model.months" [class]="model.cssClasses.weekDays">
+      <div *ngFor="let name of model.weekDays" [class]="model.cssClasses.weekDay">{{ name }}</div>
+    </div>
+  </div>
   <div *ngIf="model.isDayZoom" [class]="model.cssClasses.months">
     <div *ngFor="let month of model.months; trackBy: trackMonth" [class]="model.cssClasses.monthView" [attr.data-month]="model.getMonthKey(month)">
       <div *ngIf="model.isMonthList" [class]="model.cssClasses.monthTitle">{{ month.title }}</div>

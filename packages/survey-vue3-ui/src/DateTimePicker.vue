@@ -3,28 +3,33 @@
     <div v-if="question.isRange" :class="question.cssClasses.fields">
       <template v-for="(field, index) in fields" :key="field.id">
         <span v-if="index === 1" :class="question.cssClasses.rangeSeparator">{{ question.rangeSeparatorText }}</span>
-        <div :class="question.getFieldClass()">
-          <input
-            :id="field.id"
-            type="text"
-            autocomplete="off"
-            :class="question.getControlClass()"
-            :placeholder="field.placeholder"
-            :disabled="question.isDisabledAttr"
-            :readonly="question.isReadOnlyAttr"
-            ref="inputs"
-            @blur="question.onBlur"
-            @focus="question.onFocus"
-            @keydown="question.onKeyDown"
-            @keyup="question.onKeyUp"
-            :aria-required="question.a11y_input_ariaRequired"
-            :aria-label="question.a11y_input_ariaLabel"
-            :aria-labelledby="question.a11y_input_ariaLabelledBy"
-            :aria-describedby="question.a11y_input_ariaDescribedBy"
-            :aria-invalid="question.a11y_input_ariaInvalid"
-            :aria-errormessage="question.a11y_input_ariaErrormessage"
-          />
-          <SvComponent :is="'sv-action-bar'" :model="question.getEditorButtons(index)"></SvComponent>
+        <div :class="question.cssClasses.rangePart">
+          <label :id="field.labelId" :for="field.id" :class="question.getRangeLabelClass()">
+            <SvComponent :is="'survey-string'" :locString="field.locLabel" />
+          </label>
+          <div :class="question.getFieldClass()">
+            <input
+              :id="field.id"
+              type="text"
+              autocomplete="off"
+              :class="question.getControlClass()"
+              :placeholder="field.placeholder"
+              :disabled="question.isDisabledAttr"
+              :readonly="question.isReadOnlyAttr"
+              ref="inputs"
+              @blur="question.onBlur"
+              @focus="question.onFocus"
+              @keydown="question.onKeyDown"
+              @keyup="question.onKeyUp"
+              :aria-required="question.a11y_input_ariaRequired"
+              :aria-label="question.getRangeInputAriaLabel(index)"
+              :aria-labelledby="question.getRangeInputAriaLabelledBy(index)"
+              :aria-describedby="question.a11y_input_ariaDescribedBy"
+              :aria-invalid="question.a11y_input_ariaInvalid"
+              :aria-errormessage="question.a11y_input_ariaErrormessage"
+            />
+            <SvComponent :is="'sv-action-bar'" :model="question.getEditorButtons(index)"></SvComponent>
+          </div>
         </div>
       </template>
     </div>
@@ -71,11 +76,12 @@ useQuestion(props, root);
 const fields = computed(() => {
   const question = props.question;
   if (!question.isRange) {
-    return [{ id: question.inputId, placeholder: question.renderedPlaceholder }];
+    // The same shape as a range field, so the template reads the caption of either
+    return [{ id: question.inputId, placeholder: question.renderedPlaceholder, labelId: undefined as string | undefined, locLabel: undefined as any }];
   }
   return [
-    { id: question.startInputId, placeholder: question.renderedStartPlaceholder },
-    { id: question.endInputId, placeholder: question.renderedEndPlaceholder }
+    { id: question.startInputId, placeholder: question.renderedStartPlaceholder, labelId: question.startLabelId, locLabel: question.locStartLabel },
+    { id: question.endInputId, placeholder: question.renderedEndPlaceholder, labelId: question.endLabelId, locLabel: question.locEndLabel }
   ];
 });
 
@@ -97,10 +103,12 @@ onMounted(syncInputs);
 onUpdated(syncInputs);
 // The template does not read the drafts, so a calendar click has to sync the inputs on its own.
 watch(() => renderedTexts().join("\0"), syncInputs);
-watch(() => props.question.isRange, async () => {
+// The inputs move to the masks and handlers of the current question: a new survey can reuse this
+// component for another question, and a range switch replaces the inputs
+watch([() => props.question, () => props.question.isRange], async (_, [oldQuestion]) => {
   await nextTick();
   if (!root.value) return;
-  props.question.beforeDestroyQuestionElement(root.value);
+  (oldQuestion || props.question).beforeDestroyQuestionElement(root.value);
   props.question.afterRenderQuestionElement(root.value);
   syncInputs();
 });

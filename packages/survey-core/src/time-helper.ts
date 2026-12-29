@@ -47,7 +47,11 @@ export function timeItemMatches(title: string, filter: string): boolean {
   if (!filter) return true;
   const digits = timeDigits(filter);
   const marker = timeMarker(filter);
-  if (!!digits && timeDigits(title).indexOf(digits) !== 0) return false;
+  // The hour may be written with a leading zero on either side: "7" finds "07:00", "07" finds "7:00"
+  if (!!digits) {
+    const titleDigits = timeDigits(title);
+    if (titleDigits.indexOf(digits) !== 0 && titleDigits.replace(/^0/, "").indexOf(digits.replace(/^0/, "")) !== 0) return false;
+  }
   if (!!marker && timeMarker(title) !== marker) return false;
   return true;
 }

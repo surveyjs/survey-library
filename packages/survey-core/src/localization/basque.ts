@@ -349,6 +349,8 @@ export var basqueSurveyStrings = {
   filterDialogTitle: "Iragazkiak",
   // [Auto-translated] "Search"
   filterSearchLabel: "Bilatu",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Egoera {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Bilatu {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var basqueSurveyStrings = {
   richTextCopyLink: "Kopiatu esteka",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Esteka editatu",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// edo mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Sartu http://, https:// edo mailto hitzekin hasten den esteka bat:"
 };

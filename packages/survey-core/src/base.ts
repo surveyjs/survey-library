@@ -2037,9 +2037,10 @@ export class Base implements IObjectValueContext {
     x: any,
     y: any,
     caseInSensitive: boolean = false,
-    trimString: boolean = false
+    trimString: boolean = false,
+    ignoreOrder: boolean = false
   ): boolean {
-    return Helpers.checkIfValuesEqual(x, y, { ignoreOrder: false, caseSensitive: !caseInSensitive, trimStrings: trimString, doNotConvertNumbers: true });
+    return Helpers.checkIfValuesEqual(x, y, { ignoreOrder: ignoreOrder, caseSensitive: !caseInSensitive, trimStrings: trimString, doNotConvertNumbers: true });
   }
   // Compares values as the survey does: caseSensitive and trimStrings come from its settings.
   // The settings apply to two strings only (also inside two arrays or objects), so other pairs do not read them.

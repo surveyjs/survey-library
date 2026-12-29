@@ -349,6 +349,8 @@ export var hungarianSurveyStrings = {
   filterDialogTitle: "Szűrők",
   // [Auto-translated] "Search"
   filterSearchLabel: "Keresés",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Feltétel a {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Keresés {0} szerint",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var hungarianSurveyStrings = {
   richTextCopyLink: "Link másolása",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Link szerkesztése",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// vagy mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Adjon meg egy hivatkozást, amely http://, https:// vagy mailto betűkkel kezdődik:"
 };

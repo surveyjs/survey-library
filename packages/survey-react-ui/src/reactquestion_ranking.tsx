@@ -103,7 +103,7 @@ export class SurveyQuestionRanking extends SurveyQuestionElementBase {
     const key: string = "id-" + item.uniqueId;
     const text: React.JSX.Element = this.renderLocString(item.locText);
     const index = i;
-    const indexText: string = this.question.getNumberByIndex(index);
+    const indexText: string = this.question.getNumberByIndex(index, unrankedItem);
     const tabIndex: number = this.question.getItemTabIndex(item);
 
     const renderedItem = (
@@ -218,9 +218,9 @@ export class SurveyQuestionRankingItem extends ReactSurveyElement {
               </svg>
             </div>
 
-            {this.question.isRankDropdownVisible(this.item) ? this.renderRankDropdown() :
-              <div className={this.question.getItemIndexClasses(this.item)}>
-                {(!this.unrankedItem && this.indexText) ? this.indexText : this.renderEmptyIcon()}
+            {this.question.isRankDropdownVisible(this.unrankedItem) ? this.renderRankDropdown() :
+              <div className={this.question.getItemIndexClasses(this.item, this.unrankedItem)}>
+                {this.indexText || this.renderEmptyIcon()}
               </div>
             }
             {itemContent}

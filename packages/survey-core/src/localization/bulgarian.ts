@@ -349,6 +349,8 @@ export var bulgarianStrings = {
   filterDialogTitle: "Филтри",
   // [Auto-translated] "Search"
   filterSearchLabel: "Търсене",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Условие за {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Търсене по {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var bulgarianStrings = {
   richTextCopyLink: "Копирай линка",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Редактиране на връзка",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// или mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Въведете връзка, която започва с http://, https:// или mailto:"
 };

@@ -351,6 +351,8 @@ export var portugueseBrSurveyStrings = {
   filterDialogTitle: "Filtros",
   // "Search"
   filterSearchLabel: "Pesquisar",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Condição para {0}",
   // "Search by {0}"
   filterSearchPlaceholder: "Pesquisar por {0}",
   // "{0} or {1}"
@@ -497,8 +499,6 @@ export var portugueseBrSurveyStrings = {
   richTextCopyLink: "Copiar link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Editar link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ou mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Digite um link que comece com http://, https:// ou mailto:"
 };

@@ -61,3 +61,16 @@ test("ImagePicker itemFlowDirection should be row by default", () => {
   const q = <QuestionImagePickerModel>survey1.getAllQuestions()[0];
   expect(getValuesInColumns(q)).toEqual([["Image 1", "Image 3"], ["Image 2", "Image 4"]]);
 });
+test("Quiz: the order of selected images does not affect the score", () => {
+  const survey = new SurveyModel({
+    elements: [{ type: "imagepicker", name: "q", multiSelect: true, choices: ["a", "b", "c"], correctAnswer: ["a", "b"] }]
+  });
+  const q = <QuestionImagePickerModel>survey.getQuestionByName("q");
+  q.value = ["b", "a"];
+  expect(survey.getCorrectAnswerCount()).toBe(1);
+  expect(survey.getIncorrectAnswerCount()).toBe(0);
+  expect(q.isAnswerCorrect()).toBe(true);
+  q.value = ["b", "c"];
+  expect(survey.getCorrectAnswerCount()).toBe(0);
+  expect(survey.getIncorrectAnswerCount()).toBe(1);
+});

@@ -167,17 +167,11 @@ export class RecordCleanupRunner {
     const cleanup = this.recordCleanupScope.value;
     return !!cleanup && (cleanup.item === item || !cleanup.item && isUnknownItem) ? cleanup.copy : undefined;
   }
-  /* A write of a temporary object goes into its copy (an empty value removes the key, as a write of
-     a row or a panel does), or nowhere while it is built. Returns false for any other object. */
-  public writeRecordCleanupCopy(item: ISurveyData, isUnknownItem: boolean, name: string, val: any): boolean {
+  // A write of a temporary object goes into its copy, or nowhere while it is built. Returns false for any other object.
+  public writeRecordCleanupCopy(item: ISurveyData, isUnknownItem: boolean, merge: (copy: any) => void): boolean {
     const copy = this.getRecordCleanupCopy(item, isUnknownItem);
     if (copy === undefined) return false;
-    if (this.recordCleanupScope.value.isBuilding) return true;
-    if (Helpers.isValueEmpty(val)) {
-      delete copy[name];
-    } else {
-      copy[name] = Helpers.getUnbindValue(val);
-    }
+    if (!this.recordCleanupScope.value.isBuilding) merge(copy);
     return true;
   }
   // A temporary object is being built: the types build the questions the clean-up skips without starting their requests.

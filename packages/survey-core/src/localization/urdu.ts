@@ -349,6 +349,8 @@ export var urduSurveyStrings = {
   filterDialogTitle: "فلٹرز",
   // [Auto-translated] "Search"
   filterSearchLabel: "تلاش کریں",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "شرط برائے {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "{0} کے حساب سے تلاش کریں",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var urduSurveyStrings = {
   richTextCopyLink: "لنک کاپی کریں",
   // [Auto-translated] "Edit link"
   richTextEditLink: "لنک میں ترمیم کریں",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://، https://، یا میل ٹو:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "ایک لنک درج کریں جو http://، https://، یا mailto سے شروع ہوتا ہے:"
 };

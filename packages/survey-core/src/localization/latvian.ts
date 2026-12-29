@@ -349,6 +349,8 @@ export var latvianSurveyStrings = {
   filterDialogTitle: "Filtri",
   // [Auto-translated] "Search"
   filterSearchLabel: "Meklēšana",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Nosacījums {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Meklēšana pēc {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var latvianSurveyStrings = {
   richTextCopyLink: "Kopēt saiti",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Rediģēt saiti",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// vai mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Ievadiet saiti, kas sākas ar http://, https:// vai mailto:"
 };

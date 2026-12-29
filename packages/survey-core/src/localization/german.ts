@@ -349,6 +349,8 @@ export var germanSurveyStrings = {
   filterDialogTitle: "Filter",
   // [Auto-translated] "Search"
   filterSearchLabel: "Suchen",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Bedingung für {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Suche nach {0}",
   // [Auto-translated] "{0} or {1}"
@@ -513,8 +515,6 @@ export var germanSurveyStrings = {
   richTextCopyLink: "Link kopieren",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Link bearbeiten",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// oder Mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Geben Sie einen Link ein, der mit http://, https:// oder mailto beginnt:"
 };

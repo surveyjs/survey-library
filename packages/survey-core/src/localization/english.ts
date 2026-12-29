@@ -176,6 +176,7 @@ export var englishStrings = {
   filterAllFiltersCount: "All Filters: {0}",
   filterDialogTitle: "Filters",
   filterSearchLabel: "Search",
+  filterConditionLabel: "Condition for {0}",
   filterSearchPlaceholder: "Search by {0}",
   filterSearchFieldsOr: "{0} or {1}",
   filterSearchFieldsOrLast: "{0}, or {1}",
@@ -258,7 +259,7 @@ export var englishStrings = {
   richTextRemoveLink: "Remove link",
   richTextCopyLink: "Copy link",
   richTextEditLink: "Edit link",
-  richTextLinkPlaceholder: "http://, https://, or mailto:",
+  richTextLinkPlaceholder: "https://example.com", // [Do not translate]
   richTextLinkInvalid: "Enter a link that starts with http://, https://, or mailto:",
   expressionFunctions: {
     age: {

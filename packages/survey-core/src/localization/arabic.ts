@@ -349,6 +349,8 @@ export var arabicSurveyStrings = {
   filterDialogTitle: "عوامل التصفية",
   // "Search"
   filterSearchLabel: "بحث",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "شرط {0}",
   // "Search by {0}"
   filterSearchPlaceholder: "البحث حسب {0}",
   // "{0} or {1}"
@@ -495,8 +497,6 @@ export var arabicSurveyStrings = {
   richTextCopyLink: "نسخ الرابط",
   // [Auto-translated] "Edit link"
   richTextEditLink: "تعديل الرابط",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://، https://، أو البريد الإلكتروني:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "أدخل رابطا يبدأ ب http:// أو https:// أو mailto:"
 };

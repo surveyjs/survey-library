@@ -4,6 +4,7 @@ import { DataSourceMethod, IDataSource } from "./data-source-interfaces";
 import { createKeyRemap, getReplacedRecordsRemap } from "./data-source-record-remap";
 import { isRecordEmpty } from "./data-source-records";
 import { Scope } from "../utils/scope";
+import { getRecordByName, isProtoKey } from "../utils/utils";
 
 /* A local source: the owner's records in memory, behind a getter/setter pair. It is read whole and
    synchronously, it is written synchronously and by position - the index a list sends is the position
@@ -346,12 +347,12 @@ export class RowsDataSource<T extends IDataSourceRow = IDataSourceRow> extends L
     const item = this.itemAt(index);
     if (!item) return undefined;
     const value = this.getValue();
-    return isObject(value) ? value[item.value] : undefined;
+    return isObject(value) ? getRecordByName(value, item.value) : undefined;
   }
   // The keyed answer: a record in a value the caller passes is under its row's value.
   protected readRecordInAnswer(value: any, index: number): any {
     const item = index > -1 ? this.itemAt(index) : undefined;
-    return !!item && isObject(value) ? value[item.value] : undefined;
+    return !!item && isObject(value) ? getRecordByName(value, item.value) : undefined;
   }
   // A result keyed by the row value, as the answer is.
   protected createEmptyAnswer(): any {
@@ -360,7 +361,8 @@ export class RowsDataSource<T extends IDataSourceRow = IDataSourceRow> extends L
   // An empty record adds no key, and the last record of a key wins.
   protected addRecordToAnswer(values: any, index: number, record: any): void {
     if (record === undefined || record === null) return;
-    values[this.itemAt(index).value] = record;
+    const key = this.itemAt(index).value;
+    if (!isProtoKey(key)) values[key] = record;
   }
   // The row value, as a string; the index for a record without a row.
   protected getRecordSegment(index: number): string | number {
@@ -417,7 +419,7 @@ export class RowsDataSource<T extends IDataSourceRow = IDataSourceRow> extends L
   private composeRecords(): Array<any> {
     const value = this.getValue();
     const isValueObject = isObject(value);
-    return this.items.map((item: T): any => isValueObject ? value[item.value] : undefined);
+    return this.items.map((item: T): any => isValueObject ? getRecordByName(value, item.value) : undefined);
   }
   /* The list hands the whole array back, and only the positions whose record instance changed are
      written: a write replaces one element of the array it read and keeps every other one, so the stale
@@ -444,7 +446,7 @@ export class RowsDataSource<T extends IDataSourceRow = IDataSourceRow> extends L
       const record = records[index];
       if (!record || Object.keys(record).every((field: string): boolean => record[field] === undefined)) {
         delete newValue[key];
-      } else {
+      } else if (!isProtoKey(key)) {
         newValue[key] = record;
       }
     });

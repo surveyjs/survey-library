@@ -349,6 +349,8 @@ export var teluguStrings = {
   filterDialogTitle: "ఫిల్టర్లు",
   // [Auto-translated] "Search"
   filterSearchLabel: "శోధన",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0} కోసం షరతు",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "వెతకండి {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var teluguStrings = {
   richTextCopyLink: "కాపీ లింక్",
   // [Auto-translated] "Edit link"
   richTextEditLink: "లింక్ సవరించండి",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, లేదా మెయిల్ టు:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https://, లేదా mailtoతో ప్రారంభమయ్యే లింక్ ను నమోదు చేయండి:"
 };

@@ -349,6 +349,8 @@ export var catalanSurveyStrings = {
   filterDialogTitle: "Filtres",
   // [Auto-translated] "Search"
   filterSearchLabel: "Cerca",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Condició per a {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Cerca per {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var catalanSurveyStrings = {
   richTextCopyLink: "Copiar enllaç",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Edita l'enllaç",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// o mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Introduïu un enllaç que comenci per http://, https:// o mailto:"
 };

@@ -5,6 +5,8 @@ import { FilterPreset } from "../../src/filter/filter-preset";
 import { FilterField } from "../../src/filter/filter-field";
 import { SurveyModel } from "../../src/survey";
 import { QuestionFilterModel } from "../../src/question_filter";
+import { ComponentCollection } from "../../src/question_custom";
+import "../../src/localization/german";
 
 describe("QuestionFilterModel: quick search", () => {
   test("a string field searches with contains", () => {
@@ -178,5 +180,76 @@ describe("QuestionFilterModel: fields", () => {
       fields: [{ name: "name", valueName: "fullName" }] });
     q.searchString = "an";
     expect(q.combinedExpression).toBe("{fullName} contains 'an'");
+  });
+});
+
+// https://github.com/surveyjs/survey-library/issues/12677
+describe("QuestionFilterModel: quick search in Yes/No answers", () => {
+  const createMatrix = (column: any = {}): { survey: SurveyModel, q: QuestionFilterModel } => {
+    const survey = new SurveyModel({ elements: [
+      { type: "filter", name: "f1", targetQuestion: "orders" },
+      { type: "matrixdynamic", name: "orders", columns: [Object.assign({ name: "paid", cellType: "boolean" }, column)] }] });
+    return { survey, q: <QuestionFilterModel>survey.getQuestionByName("f1") };
+  };
+  const search = (q: QuestionFilterModel, text: string): string => {
+    q.searchString = text;
+    return q.combinedExpression;
+  };
+  const answers = [{ paid: true }, { paid: false }, {}];
+
+  test("the labels are searched, not the stored true and false", () => {
+    const { q } = createMatrix();
+    expect(search(q, "yes"), "#1").toBe("{paid} anyof [true]");
+    expect(applyFilter(answers, q.combinedExpression), "#2").toEqual([0]);
+    expect(search(q, "No"), "#3").toBe("{paid} anyof [false]");
+    expect(applyFilter(answers, q.combinedExpression), "#4: an empty answer is not No").toEqual([1]);
+    expect(search(q, "true"), "#5").toBe("false");
+    expect(search(q, "a"), "#6: the letter is in false only").toBe("false");
+  });
+  test("the example of the issue: a choice column next to a boolean one", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "filter", name: "f1", targetQuestion: "orders" },
+      { type: "matrixdynamic", name: "orders", columns: [
+        { name: "color", cellType: "dropdown", choices: [{ value: 1, text: "Red" }] }, { name: "paid", cellType: "boolean" }] }] });
+    const q = <QuestionFilterModel>survey.getQuestionByName("f1");
+    expect(search(q, "Red"), "#1").toBe("{color} anyof [1]");
+    expect(search(q, "Yes"), "#2").toBe("{paid} anyof [true]");
+    expect(search(q, "e"), "#3").toBe("{color} anyof [1] or {paid} anyof [true]");
+  });
+  test("custom labels and custom values", () => {
+    const { q } = createMatrix({ labelTrue: "Paid", labelFalse: "Not paid", valueTrue: "Y", valueFalse: "N" });
+    expect(search(q, "not"), "#1").toBe("{paid} anyof ['N']");
+    expect(search(q, "paid"), "#2").toBe("{paid} anyof ['N', 'Y']");
+    expect(applyFilter([{ paid: "Y" }, { paid: "N" }, {}], q.combinedExpression), "#3").toEqual([0, 1]);
+  });
+  test("the labels are searched in the survey's locale", () => {
+    const custom = createMatrix({ labelTrue: { default: "Paid", de: "Bezahlt" }, labelFalse: { default: "Open", de: "Offen" } });
+    custom.survey.locale = "de";
+    expect(search(custom.q, "bezahlt"), "#1").toBe("{paid} anyof [true]");
+    expect(search(custom.q, "Paid"), "#2").toBe("false");
+    const standard = createMatrix();
+    standard.survey.locale = "de";
+    expect(search(standard.q, "Ja"), "#3").toBe("{paid} anyof [true]");
+    expect(search(standard.q, "Nein"), "#4").toBe("{paid} anyof [false]");
+  });
+  test("a standalone boolean field", () => {
+    const q = createFilter({ fields: [{ name: "paid", fieldType: "boolean", labelTrue: "Done" }] });
+    expect(search(q, "done"), "#1").toBe("{paid} anyof [true]");
+    expect(search(q, "no"), "#2").toBe("{paid} anyof [false]");
+  });
+  test("a boolean question in a dynamic panel", () => {
+    const survey = new SurveyModel({ elements: [
+      { type: "filter", name: "f1", targetQuestion: "p" },
+      { type: "paneldynamic", name: "p", templateElements: [{ type: "boolean", name: "paid" }] }] });
+    expect(search(<QuestionFilterModel>survey.getQuestionByName("f1"), "yes")).toBe("{paid} anyof [true]");
+  });
+  test("a custom question over a boolean one", () => {
+    ComponentCollection.Instance.add({ name: "paidflag", questionJSON: { type: "boolean", labelTrue: "Paid", labelFalse: "Open" } });
+    try {
+      const { q } = createMatrix({ cellType: "paidflag" });
+      expect(search(q, "open")).toBe("{paid} anyof [false]");
+    } finally {
+      ComponentCollection.Instance.clear();
+    }
   });
 });

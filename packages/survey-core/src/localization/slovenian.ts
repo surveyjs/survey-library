@@ -349,6 +349,8 @@ export var slovenianStrings = {
   filterDialogTitle: "Filtri",
   // [Auto-translated] "Search"
   filterSearchLabel: "Iskanje",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Pogoj za {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Iskanje po {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var slovenianStrings = {
   richTextCopyLink: "Kopiraj povezavo",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Povezava za urejanje",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ali mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Vnesite povezavo, ki se začne z http://, https:// ali mailto:"
 };

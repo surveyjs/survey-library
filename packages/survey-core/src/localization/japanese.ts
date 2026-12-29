@@ -349,6 +349,8 @@ export var japaneseSurveyStrings = {
   filterDialogTitle: "フィルター",
   // [Auto-translated] "Search"
   filterSearchLabel: "検索",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0}の条件",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "{0}で検索",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var japaneseSurveyStrings = {
   richTextCopyLink: "リンクをコピー",
   // [Auto-translated] "Edit link"
   richTextEditLink: "編集リンク",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://、https://、またはメールト:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://、https://、または mailto で始まるリンクを入力してください:"
 };

@@ -38,6 +38,19 @@ describe("question ranking: rank dropdown", () => {
     expect(getListIds(q, q.rankingChoices[0])).toEqual(["1", "2", "3", "4"]);
   });
 
+  test("reordering during drag updates the rank button titles before the value is committed", () => {
+    const { q } = createSurvey({ defaultValue: ["a", "b", "c", "d"] });
+    const item = q.rankingChoices[0];
+    const action = q.getRankDropdownAction(item);
+    expect(action.title).toBe("1");
+
+    q.dragDropRankingChoices.reorderRankedItem(q, 0, 2);
+    expect(q.rankingChoices.map(choice => choice.value)).toEqual(["b", "c", "a", "d"]);
+    expect(action.title).toBe("3");
+    expect(q.getRankDropdownAction(q.rankingChoices[0]).title).toBe("1");
+    expect(q.value).toEqual(["a", "b", "c", "d"]);
+  });
+
   test("setItemRank moves the item to the selected position and commits the whole order", () => {
     const { q } = createSurvey();
     q.setItemRank(q.rankingChoices[3], "2");
@@ -163,16 +176,65 @@ describe("question ranking: rank dropdown", () => {
     expect(texts()).toEqual(["Tab to next option", "\u2191\u2193 to move", "Enter to open", "Space to toggle"]);
   });
 
-  test("selectToRank: dropdown only for ranked items", () => {
+  test("selectToRank: only ranked items open the rank list", () => {
     const { q } = createSurvey({ selectToRankEnabled: true, defaultValue: ["c", "a"] });
     expect(q.rankingChoices.map(i => i.value)).toEqual(["c", "a"]);
-    expect(q.isRankDropdownVisible(q.rankingChoices[0])).toBe(true);
-    expect(q.isRankDropdownVisible(q.unRankingChoices[0])).toBe(false);
+    const isListOpened = (item: any) => q.getRankDropdownAction(item).popupModel.isVisible;
+    q.openRankDropdown(q.unRankingChoices[0]);
+    expect(isListOpened(q.unRankingChoices[0])).toBe(false);
+    q.openRankDropdown(q.rankingChoices[0]);
+    expect(isListOpened(q.rankingChoices[0])).toBe(true);
+    q.getRankDropdownAction(q.rankingChoices[0]).popupModel.hide();
     expect(q.getItemTabIndex(q.unRankingChoices[0])).toBe(0);
     expect(getListIds(q, q.rankingChoices[0])).toEqual(["1", "2"]);
 
     q.setItemRank(q.rankingChoices[1], 1);
     expect(q.value).toEqual(["a", "c"]);
+  });
+
+  test("selectToRank: an item still rendered in the unranked area keeps the \"+\" instead of the dropdown", () => {
+    const { q } = createSurvey({ selectToRankEnabled: true });
+    const item = q.unRankingChoices[0];
+    const emptyClass = q.cssClasses.itemIndexEmptyMode;
+    q.value = [item.value];
+    expect(q.rankingChoices.indexOf(item)).toBe(0);
+
+    expect(q.isRankDropdownVisible(true)).toBe(false);
+    expect(q.getNumberByIndex(0, true)).toBe("");
+    expect(q.getItemIndexClasses(item, true)).toContain(emptyClass);
+    expect(q.isRankDropdownVisible(false)).toBe(true);
+    expect(q.isRankDropdownVisible()).toBe(true);
+    expect(q.getItemIndexClasses(item)).not.toContain(emptyClass);
+  });
+
+  test("selectToRank without the rank dropdown: the index is empty in the unranked area and a number in the ranked one", () => {
+    const { q } = createSurvey({ rankDropdownEnabled: false, selectToRankEnabled: true });
+    const item = q.unRankingChoices[0];
+    const emptyClass = q.cssClasses.itemIndexEmptyMode;
+    q.value = [item.value];
+
+    expect(q.isRankDropdownVisible(false)).toBe(false);
+    expect(q.getNumberByIndex(0, true)).toBe("");
+    expect(q.getItemIndexClasses(item, true)).toContain(emptyClass);
+    expect(q.getNumberByIndex(0)).toBe("1");
+    expect(q.getItemIndexClasses(item)).not.toContain(emptyClass);
+  });
+
+  test("selectToRank: an item still rendered in the ranked area keeps its dropdown and rank", () => {
+    const { q } = createSurvey({ selectToRankEnabled: true, defaultValue: ["a", "b"] });
+    const item = q.rankingChoices[1];
+    const action = q.getRankDropdownAction(item);
+    expect(action.title).toBe("2");
+
+    q.value = ["a"];
+    expect(q.unRankingChoices.indexOf(item)).toBeGreaterThan(-1);
+    expect(action.title).toBe("2");
+
+    q.value = [item.value, "a"];
+    expect(action.title).toBe("1");
+
+    q.value = [];
+    expect(action.title).toBe("1");
   });
 
   test("aria-label contains the item text", () => {

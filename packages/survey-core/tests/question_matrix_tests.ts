@@ -6,7 +6,7 @@ import { ItemValue } from "../src/itemvalue";
 import { ExpressionRunner } from "../src/expressions/expressionRunner";
 import { QuestionMatrixDropdownModel } from "../src/question_matrixdropdown";
 
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect, afterEach, vi } from "vitest";
 describe("Survey_QuestionMatrix", () => {
   test("a row valued with spaces produces no row", () => {
     const matrix = new QuestionMatrixModel("q1");
@@ -1420,5 +1420,93 @@ describe("a random row order keeps rows in JSON order", () => {
     survey.cancelPreview();
     expect(q2.visibleRows[1], "#3: the same row").toBe(row);
     expect(row.isDetailPanelShowing, "#4: its panel is open").toBe(true);
+  });
+});
+test("Quiz: the order in which matrix checkboxes are clicked does not affect the score", () => {
+  const survey = new SurveyModel({
+    elements: [{
+      type: "matrix", name: "q", cellType: "checkbox",
+      columns: ["Mammal", "Lays eggs", "Can fly"], rows: ["Platypus", "Bat"],
+      correctAnswer: { Platypus: ["Mammal", "Lays eggs"], Bat: ["Mammal", "Can fly"] }
+    }]
+  });
+  const q = <QuestionMatrixModel>survey.getQuestionByName("q");
+  const click = (row: number, column: number) => q.visibleRows[row].cellClick(q.visibleColumns[column]);
+  click(0, 1);
+  click(0, 0);
+  click(1, 0);
+  click(1, 1);
+  expect(q.value).toEqual({ Platypus: ["Lays eggs", "Mammal"], Bat: ["Mammal", "Lays eggs"] });
+  expect(survey.getCorrectAnswerCount(), "Platypus is correct, Bat is wrong").toBe(1);
+  expect(survey.getIncorrectAnswerCount()).toBe(1);
+  click(1, 1);
+  click(1, 2);
+  expect(survey.getCorrectAnswerCount(), "both are correct").toBe(2);
+  expect(q.isAnswerCorrect()).toBe(true);
+});
+test("Quiz: columns that differ only in spaces are different answers in a matrix", () => {
+  ["radio", "checkbox"].forEach(cellType => {
+    const isCheckbox = cellType === "checkbox";
+    const survey = new SurveyModel({
+      elements: [{
+        type: "matrix", name: "q", cellType: cellType,
+        columns: ["A", "A "], rows: ["r1"],
+        correctAnswer: { r1: isCheckbox ? ["A "] : "A " }
+      }]
+    });
+    const q = <QuestionMatrixModel>survey.getQuestionByName("q");
+    q.value = { r1: isCheckbox ? ["A"] : "A" };
+    expect(survey.getCorrectAnswerCount(), cellType + ": another column").toBe(0);
+    q.value = { r1: isCheckbox ? ["A "] : "A " };
+    expect(survey.getCorrectAnswerCount(), cellType + ": the correct column").toBe(1);
+  });
+});
+describe("QuestionMatrix: cell texts of rows and columns named after Object.prototype members", () => {
+  const createMatrix = (rows: Array<string>, columns: Array<string>, cells?: any): QuestionMatrixModel => {
+    const survey = new SurveyModel({ elements: [{ type: "matrix", name: "matrix", rows: rows, columns: columns, cells: cells }] });
+    return <QuestionMatrixModel>survey.getQuestionByName("matrix");
+  };
+  // The renderers read the cell texts this way.
+  const readCellTexts = (matrix: QuestionMatrixModel): Array<Array<string>> => matrix.visibleRows.map(row =>
+    matrix.visibleColumns.map(column => matrix.getCellDisplayLocText(row.name, column).calculatedText));
+  const hasOwn = (obj: any, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+  // A failed test must not leave the global objects changed for the tests that run after it.
+  afterEach(() => {
+    [Object.prototype, Object].forEach((obj: any) => ["polluted", "text"].forEach(key => { delete obj[key]; }));
+  });
+
+  test("a row named __proto__ does not change Object.prototype", () => {
+    const matrix = createMatrix(["__proto__", "row1"], ["polluted"], { default: { polluted: "yes" } });
+    const texts = readCellTexts(matrix);
+    expect(hasOwn(Object.prototype, "polluted")).toBe(false);
+    expect(texts).toEqual([["yes"], ["yes"]]);
+  });
+  test("a row named constructor does not change Object and keeps its texts in JSON", () => {
+    const cells = { constructor: { polluted: "yes" }, row1: { polluted: "no" } };
+    const matrix = createMatrix(["constructor", "row1"], ["polluted"], cells);
+    const texts = readCellTexts(matrix);
+    expect(hasOwn(Object, "polluted")).toBe(false);
+    expect(texts).toEqual([["yes"], ["no"]]);
+    expect(matrix.toJSON().cells).toEqual(cells);
+  });
+  test("a row without texts does not take them from Object.prototype", () => {
+    const matrix = createMatrix(["constructor"], ["name"], { default: { name: "default text" } });
+    expect(readCellTexts(matrix)).toEqual([["default text"]]);
+  });
+  test("a cell text set for a column named after a member does not change the member", () => {
+    ["constructor", "__proto__"].forEach(name => {
+      const matrix = createMatrix(["row1"], [name]);
+      matrix.setCellText("row1", name, "abc");
+      expect(hasOwn(Object, "text"), name + ": Object").toBe(false);
+      expect(hasOwn(Object.prototype, "text"), name + ": Object.prototype").toBe(false);
+      expect(matrix.getCellText("row1", name), name + ": the text").toBe("abc");
+    });
+  });
+  test("the texts of a row or a column named __proto__ are not stored in JSON", () => {
+    const cells = JSON.parse("{ \"__proto__\": { \"col1\": \"a\" }, \"row1\": { \"col1\": \"b\", \"__proto__\": { \"default\": \"c\", \"de\": \"d\" } } }");
+    const json = createMatrix(["__proto__", "row1"], ["col1", "__proto__"], cells).toJSON().cells;
+    expect(json).toStrictEqual({ row1: { col1: "b" } });
+    expect(Object.getPrototypeOf(json), "the JSON is a plain object").toBe(Object.prototype);
+    expect(Object.getPrototypeOf(json.row1), "its row is a plain object").toBe(Object.prototype);
   });
 });

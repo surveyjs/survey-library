@@ -302,7 +302,7 @@ export var frenchSurveyStrings = {
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Faites glisser les choix ici pour les classer",
   // [Auto-translated] "Rank for {0}"
-  rankDropdownAriaLabel: "Grade pour {0}",
+  rankDropdownAriaLabel: "Rang de {0}",
   // [Auto-translated] "OK"
   ok: "D’ACCORD",
   // [Auto-translated] "Cancel"
@@ -349,6 +349,8 @@ export var frenchSurveyStrings = {
   filterDialogTitle: "Filtres",
   // [Auto-translated] "Search"
   filterSearchLabel: "Recherche",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Conditions pour {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Rechercher par {0}",
   // [Auto-translated] "{0} or {1}"
@@ -513,8 +515,6 @@ export var frenchSurveyStrings = {
   richTextCopyLink: "Copie du lien",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Modifier le lien",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ou mailto :",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Saisissez un lien commençant par http://, https:// ou mailto :"
 };

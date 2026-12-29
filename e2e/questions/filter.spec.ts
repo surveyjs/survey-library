@@ -106,6 +106,15 @@ frameworks.forEach((framework) => {
       await page.setViewportSize({ width: 1000, height: 800 });
     });
 
+    test("the editors of a chip's popup have readable accessible names, issue #12678", async ({ page }) => {
+      await initSurvey(page, framework, json());
+      await page.locator(".sd-filter__chip").filter({ hasText: "Age" }).click();
+      const popup = popupWith(page, ".sd-filter-popup");
+      const group = popup.getByRole("group", { name: "Age", exact: true });
+      await expect(group.getByRole("combobox", { name: "Condition for Age", exact: true })).toBeVisible();
+      await expect(group.getByRole("spinbutton", { name: "Age", exact: true })).toBeVisible();
+      await expect(popup.locator(".sd-panel__title"), "the chip names the field: no title is drawn").toHaveCount(0);
+    });
     test("a chip filters the rows", async ({ page }) => {
       await initSurvey(page, framework, json());
       expect(await getVisibleRowCount(page)).toBe(3);

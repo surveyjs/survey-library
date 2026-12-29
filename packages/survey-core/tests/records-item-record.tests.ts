@@ -346,7 +346,7 @@ describe("getRecord in the events about a row", () => {
      A removal keeps the removed record uncopied for its removed event. */
   test("the record is not read or copied for handlers that do not ask", () => {
     const read = vi.spyOn(<any>QuestionMatrixDropdownModelBase.prototype, "getItemRecord");
-    const copy = vi.spyOn(<any>QuestionRecordsModel.prototype, "copyItemRecord");
+    const copy = vi.spyOn(<any>QuestionRecordsModel.prototype, "getRemovedRecord");
     const q = createMatrix();
     const survey = surveyOf(q);
     survey.onMatrixCellCreating.add(() => { });

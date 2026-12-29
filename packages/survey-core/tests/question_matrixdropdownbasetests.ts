@@ -12,7 +12,7 @@ import { ItemValue } from "../src/itemvalue";
 import { settings } from "../src/settings";
 import { setOldTheme } from "./oldTheme";
 import { ProcessValue, ValueGetter } from "../src/conditions/conditionProcessValue";
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect, afterEach, vi } from "vitest";
 import { FunctionFactory } from "../src/functionsfactory";
 import { germanSurveyStrings } from "../src/localization/german";
 import { NumericValidator } from "../src/validator";
@@ -4352,5 +4352,71 @@ describe("Matrix cells copy the template question of their column", () => {
     expect(survey.getValue("m-total"), "#15: survey.data is set").toEqual({ p: 0 });
     survey.data = {};
     expect(survey.data, "#16: survey.data is cleared").toEqual({});
+  });
+});
+describe("QuestionMatrixDropdown: rows named after Object.prototype members", () => {
+  const createSurvey = (row: string): SurveyModel => new SurveyModel({
+    elements: [{
+      type: "matrixdropdown", name: "matrix", rows: [row, "row1"],
+      columns: [{ name: "polluted", cellType: "text", defaultValue: "yes" }]
+    }]
+  });
+  const getMatrix = (survey: SurveyModel): QuestionMatrixDropdownModel => <QuestionMatrixDropdownModel>survey.getQuestionByName("matrix");
+  // A failed test must not leave the global objects changed for the tests that run after it.
+  const cleanGlobals = (): void => {
+    delete (<any>Object.prototype)["polluted"];
+    delete (<any>Object)["polluted"];
+  };
+  afterEach(() => { cleanGlobals(); });
+
+  test("a row named __proto__ does not change Object.prototype", () => {
+    const survey = createSurvey("__proto__");
+    const rows = getMatrix(survey).visibleRows;
+    expect((<any>{}).polluted, "default value").toBeUndefined();
+    expect(rows, "rows are created").toHaveLength(2);
+    rows[0].cells[0].question.value = "abc";
+    expect((<any>{}).polluted, "cell value").toBeUndefined();
+    expect(Object.keys(survey.data.matrix), "the row is not stored").toEqual(["row1"]);
+    expect(survey.data.matrix.polluted, "the answer inherits nothing").toBeUndefined();
+    expect(survey.data.matrix.row1).toEqual({ polluted: "yes" });
+    survey.validate();
+    survey.doComplete();
+    expect((<any>{}).polluted, "complete").toBeUndefined();
+  });
+  test("a stored __proto__ record does not change Object.prototype", () => {
+    const survey = createSurvey("__proto__");
+    survey.data = JSON.parse("{ \"matrix\": { \"__proto__\": { \"polluted\": \"abc\" } } }");
+    const matrix = getMatrix(survey);
+    matrix.visibleRows[0].cells[0].question.value = "def";
+    matrix.rows = [new ItemValue("__proto__")];
+    expect(matrix.visibleRows).toHaveLength(1);
+    expect((<any>{}).polluted).toBeUndefined();
+  });
+  test("rows named after other members keep their answers and do not change the members", () => {
+    ["constructor", "toString", "valueOf", "hasOwnProperty"].forEach(name => {
+      const member = (<any>Object.prototype)[name];
+      const survey = createSurvey(name);
+      const rows = getMatrix(survey).visibleRows;
+      expect(Object.prototype.hasOwnProperty.call(member, "polluted"), name + ": default value").toBe(false);
+      expect(Object.keys(survey.data.matrix).sort(), name + ": keys").toEqual([name, "row1"].sort());
+      expect(survey.data.matrix[name], name + ": stored default value").toEqual({ polluted: "yes" });
+      rows[0].cells[0].question.value = "abc";
+      expect(survey.data.matrix[name], name + ": stored cell value").toEqual({ polluted: "abc" });
+      rows[0].cells[0].question.clearValue();
+      expect(Object.prototype.hasOwnProperty.call(member, "polluted"), name + ": clear").toBe(false);
+      expect((<any>Object.prototype)[name], name + ": the member is the same").toBe(member);
+    });
+  });
+  test("a row without an answer has no display value", () => {
+    ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"].forEach(name => {
+      const survey = new SurveyModel({
+        elements: [{ type: "matrixdropdown", name: "matrix", rows: [name, "row1"], columns: [{ name: "col1", cellType: "text" }] }]
+      });
+      survey.data = { matrix: { row1: { col1: "abc" } } };
+      const matrix = getMatrix(survey);
+      expect(matrix.getDisplayValue(false), name + ": values as keys").toEqual({ row1: { col1: "abc" } });
+      expect(matrix.getDisplayValue(true), name + ": texts as keys").toEqual({ row1: { col1: "abc" } });
+      expect(survey.getPlainData()[0].displayValue, name + ": plain data").toEqual({ row1: { col1: "abc" } });
+    });
   });
 });

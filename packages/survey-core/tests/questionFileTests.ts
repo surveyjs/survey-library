@@ -1080,6 +1080,129 @@ describe("Survey_QuestionFile", () => {
     expect(q.currentState, "The loaded state after data assigned").toBe("loaded");
   });
 
+  test("A file cleared while its preview is downloading doesn't reappear in the preview", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", allowMultiple: true, storeDataAsText: false }],
+    });
+    const question = <QuestionFileModel>survey.getQuestionByName("q1");
+    const callbacks = new Array<any>();
+    survey.onDownloadFile.add((_, options) => { callbacks.push(options.callback); });
+    survey.data = { q1: [{ name: "f1.png", type: "image/png", content: "f1-url" }] };
+    expect(callbacks).toHaveLength(1);
+    expect(question.isReady).toBe(false);
+
+    question.clear();
+    expect(question.isEmpty()).toBe(true);
+    expect(question.isReady).toBe(true);
+
+    callbacks[0]("success", "data:image/png;base64,f1");
+    expect(question.previewValue).toHaveLength(0);
+    expect(question.showPreviewContainer).toBe(false);
+
+    question.value = [{ name: "f2.png", type: "image/png", content: "f2-url" }];
+    expect(question.isReady).toBe(false);
+    callbacks[1]("success", "data:image/png;base64,f2");
+    expect(question.previewValue.map(f => f.name)).toEqual(["f2.png"]);
+    expect(question.isReady).toBe(true);
+  });
+  test("The same value is previewed again after the question is cleared", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", storeDataAsText: false }],
+    });
+    const question = <QuestionFileModel>survey.getQuestionByName("q1");
+    const callbacks = new Array<any>();
+    survey.onDownloadFile.add((_, options) => { callbacks.push(options.callback); });
+    question.value = "f1-url";
+    callbacks[0]("success", "data:image/png;base64,f1");
+    question.clearValue();
+    question.value = "f1-url";
+    expect(callbacks).toHaveLength(2);
+    callbacks[1]("success", "data:image/png;base64,f1");
+    expect(question.previewValue.map(f => f.content)).toEqual(["data:image/png;base64,f1"]);
+    expect(question.isReady).toBe(true);
+  });
+  test("A question can be cleared from onReadyChanged when its preview is downloaded", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", allowMultiple: true, storeDataAsText: false }],
+    });
+    const question = <QuestionFileModel>survey.getQuestionByName("q1");
+    let finish: any;
+    survey.onDownloadFile.add((_, options) => { finish = options.callback; });
+    survey.data = { q1: [{ name: "f1.png", type: "image/png", content: "f1-url" }] };
+    question.onReadyChanged.add(() => {
+      if (question.isReady && !question.isEmpty()) question.clearValue();
+    });
+    finish("success", "data:image/png;base64,f1");
+    expect(question.isEmpty()).toBe(true);
+    expect(question.previewValue).toHaveLength(0);
+    expect(question.isReady).toBe(true);
+  });
+  test("A question with several files can be cleared inside onDownloadFile", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", allowMultiple: true, storeDataAsText: false }],
+    });
+    const question = <QuestionFileModel>survey.getQuestionByName("q1");
+    survey.onDownloadFile.add((_, options) => { options.question.clear(); });
+    question.value = [
+      { name: "f1.png", type: "image/png", content: "f1-url" },
+      { name: "f2.png", type: "image/png", content: "f2-url" },
+    ];
+    expect(question.isEmpty()).toBe(true);
+    expect(survey.data).toEqual({});
+    expect(question.isReady).toBe(true);
+  });
+  test("onDownloadFile can return an error at once for the first of several files", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", allowMultiple: true, storeDataAsText: false }],
+    });
+    const question = <QuestionFileModel>survey.getQuestionByName("q1");
+    survey.onDownloadFile.add((_, options) => { options.callback("error"); });
+    question.value = [
+      { name: "f1.png", type: "image/png", content: "f1-url" },
+      { name: "f2.png", type: "image/png", content: "f2-url" },
+    ];
+    expect(question.previewValue).toHaveLength(0);
+    expect(question.isReady).toBe(true);
+  });
+  test("onReadyChanged is fired after survey.data is updated when files are removed during a download", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", allowMultiple: true, storeDataAsText: false }],
+    });
+    const question = <QuestionFileModel>survey.getQuestionByName("q1");
+    const log = new Array<any>();
+    question.onReadyChanged.add(() => { log.push([question.isReady, JSON.parse(JSON.stringify(survey.data))]); });
+    const files = [{ name: "f1.png", type: "image/png", content: "f1-url" }];
+    survey.onDownloadFile.add(() => { });
+
+    survey.data = { q1: files };
+    question.clear();
+    expect(log).toEqual([[false, { q1: files }], [true, {}]]);
+
+    log.length = 0;
+    survey.data = { q1: files };
+    question.removeFile("f1.png");
+    expect(log).toEqual([[false, { q1: files }], [true, survey.data]]);
+    expect(question.isEmpty()).toBe(true);
+
+    log.length = 0;
+    survey.data = { q1: files };
+    survey.data = {};
+    expect(log).toEqual([[false, { q1: files }], [true, {}]]);
+  });
+  test("A question is ready after its last file is removed", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "file", name: "q1", allowMultiple: true, storeDataAsText: false }],
+    });
+    const question = <QuestionFileModel>survey.getQuestionByName("q1");
+    survey.onDownloadFile.add((_, options) => { options.callback("success", "data:image/png;base64,f1"); });
+    survey.data = { q1: [{ name: "f1.png", type: "image/png", content: "f1-url" }] };
+    expect(question.pages).toHaveLength(1);
+    question.removeFile("f1.png");
+    expect(question.isEmpty()).toBe(true);
+    expect(question.previewValue).toHaveLength(0);
+    expect(question.pages).toHaveLength(0);
+    expect(question.isReady).toBe(true);
+  });
   test("Check isReady flag with onDownloadFile callback", () => {
     const survey = new SurveyModel({
       elements: [

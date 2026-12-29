@@ -38,8 +38,6 @@ An array of all survey elements (questions or panels) within this panel/page. Do
 
 A Boolean expression. If it evaluates to `false`, this panel/page becomes read-only.
 
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-
 Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
 
 **Related APIs:** [`readOnly`](#readOnly), [`readOnlyMode`](#readOnlyMode), [`isReadOnly`](#isReadOnly)
@@ -190,8 +188,6 @@ Specifies a custom error message for a required panel/page.
 
 A Boolean expression. If it evaluates to `true`, this panel/page becomes required (at least one question in the panel/page should have an answer).
 
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-
 Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
 
 **Related APIs:** [`isRequired`](#isRequired)
@@ -221,8 +217,6 @@ If you want to display or hide a survey element based on a condition, specify th
 **Type**: `string`
 
 A Boolean expression. If it evaluates to `false`, this panel/page becomes hidden.
-
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
 
 Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
 

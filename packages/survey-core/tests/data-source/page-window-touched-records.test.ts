@@ -2266,16 +2266,14 @@ describe("Paged dynamic panel: clearing invisible values gives the unpaged answe
     undefined, start);
     expect(res.pd, "nothing is cleared on the start page").toEqual(sixRecords(showOnThree));
   });
-  test("a visible question with the same value name does not keep a hidden template question's answer, paged as unpaged", () => {
-    /* A built question keeps its answer when a visible question of the same parent shares its value name
-       (survey.hasVisibleQuestionByValueName). A template question has the dynamic panel as its parent
-       question, and the survey holds no second question with it: a visible template question with the value
-       name does not count, and a question outside the dynamic panel does not either. */
+  test("a visible question of the same template with the value name keeps a hidden template question's answer, one outside does not, paged as unpaged", () => {
+    /* A hidden question keeps its answer when a visible question of its container shares the value name, as in
+       the survey. The container is the record: a question outside the dynamic panel does not count. */
     const template = [{ type: "text", name: "show" }, { type: "text", name: "secret", valueName: "shared", visibleIf: "{panel.show} = 'yes'" },
       { type: "text", name: "other", valueName: "shared" }];
     const data = sixRecords((i: number): any => ({ show: i === 3 ? "yes" : "no", shared: "s" + i }));
     const cleared = sixRecords((i: number): any => i === 3 ? { show: "yes", shared: "s3" } : { show: "no" });
-    expect(expectSameAsUnpaged({ templateElements: template }, data).pd, "#1: a template question with the value name").toEqual(cleared);
+    expect(expectSameAsUnpaged({ templateElements: template }, data).pd, "#1: a template question with the value name").toEqual(data);
     expect(expectSameAsUnpaged({ templateElements: template.slice(0, 2) }, data, undefined, [{ type: "text", name: "top", valueName: "shared" }]).pd,
       "#2: a top-level question with the value name").toEqual(cleared);
   });

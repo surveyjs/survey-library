@@ -301,6 +301,8 @@ export var hebrewSurveyStrings = {
   selectToRankEmptyRankedAreaText: "כל האפשרויות נבחרות לדירוג",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "גרור אפשרויות לכאן כדי לדרג אותן",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "דרגה עבור {0}",
   // [Auto-translated] "OK"
   ok: "אוקיי",
   // [Auto-translated] "Cancel"
@@ -347,6 +349,8 @@ export var hebrewSurveyStrings = {
   filterDialogTitle: "מסננים",
   // [Auto-translated] "Search"
   filterSearchLabel: "חיפוש",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "תנאי {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "חיפוש לפי {0}",
   // [Auto-translated] "{0} or {1}"
@@ -493,8 +497,6 @@ export var hebrewSurveyStrings = {
   richTextCopyLink: "העתק קישור",
   // [Auto-translated] "Edit link"
   richTextEditLink: "עריכת קישור",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, או mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "הזן קישור שמתחיל ב-http://, https:// או mailto:"
 };

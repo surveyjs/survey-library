@@ -301,6 +301,8 @@ export var czechSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Všechny možnosti jsou vybrány pro pořadí",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Přetažením voleb sem je seřadíte",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Hodnost pro {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -347,6 +349,8 @@ export var czechSurveyStrings = {
   filterDialogTitle: "Filtry",
   // [Auto-translated] "Search"
   filterSearchLabel: "Hledat",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Podmínka pro {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Hledat podle {0}",
   // [Auto-translated] "{0} or {1}"
@@ -511,8 +515,6 @@ export var czechSurveyStrings = {
   richTextCopyLink: "Kopírovat odkaz",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Odkaz na úpravu",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// nebo mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Zadejte odkaz, který začíná na http://, https:// nebo mailto:"
 };

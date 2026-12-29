@@ -32,6 +32,11 @@ export class DragDropRankingChoices extends DragDropChoices {
       draggedElementShortcut.style.left = rect.x;
     }
     draggedElementShortcut.style.top = rect.y;
+    // The shortcut is as wide as the dragged item, so it matches the container width
+    if (this.parentElement) {
+      draggedElementShortcut.style.width = draggedElementNode.offsetWidth + "px";
+      draggedElementShortcut.style.maxWidth = "none";
+    }
     this.domAdapter.rootElement.append(draggedElementShortcut);
     const shortcutHeight = draggedElementShortcut.offsetHeight;
     let clientY = event.clientY;
@@ -52,7 +57,13 @@ export class DragDropRankingChoices extends DragDropChoices {
   }
 
   private get shortcutClass(): string {
-    return toCssClasses(this.parentElement.cssClasses.root, IsMobile && this.parentElement.cssClasses.rootMobileMod);
+    const question = <QuestionRankingModel>this.parentElement;
+    // The rank dropdown mode class keeps the dragged copy styled as the item it copies (rank button, "+")
+    return toCssClasses(
+      question.cssClasses.root,
+      IsMobile && question.cssClasses.rootMobileMod,
+      !!question.rankDropdownEnabled && question.cssClasses.rootRankDropdownMod
+    );
   }
 
   protected getDropTargetByDataAttributeValue(dataAttributeValue: string): ItemValue {
@@ -135,10 +146,19 @@ export class DragDropRankingChoices extends DragDropChoices {
     if (this.domAdapter?.draggedElementShortcut) {
       const newIndexText = newIndex !== null ? newIndex + "" : "";
       // TODO should avoid direct DOM manipulation, do through the frameworks instead
-      const indexNode: HTMLElement = this.domAdapter.draggedElementShortcut.querySelector(
-        ".sv-ranking-item__index"
-      );
-      indexNode.innerText = newIndexText;
+      const shortcut = this.domAdapter.draggedElementShortcut;
+      const indexNode: HTMLElement = shortcut.querySelector(".sv-ranking-item__index");
+      if (!!indexNode) {
+        indexNode.innerText = newIndexText;
+        // The copy of an unranked item is styled as the "+" button until it gets a rank
+        indexNode.className = (<QuestionRankingModel>this.parentElement).getItemIndexClasses(this.draggedElement);
+        return;
+      }
+      // Rank dropdown mode shows the rank on the action button
+      const rankTitleNode: HTMLElement = shortcut.querySelector(".sv-ranking-item__rank-dropdown .sd-action__title");
+      if (!!rankTitleNode) {
+        rankTitleNode.innerText = newIndexText;
+      }
     }
   }
 

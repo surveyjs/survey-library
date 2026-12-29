@@ -1,5 +1,5 @@
 import * as React from "react";
-import { IAction, ListModel, settings } from "survey-core";
+import { Base, IAction, ListModel, settings } from "survey-core";
 import { ReactElementFactory } from "../../element-factory";
 import { SurveyElementBase } from "../../reactquestion_element";
 import { SvgIcon } from "../svg-icon/svg-icon";
@@ -95,9 +95,9 @@ export class List extends SurveyElementBase<IListProps, any> {
     if (!items) {
       return null;
     }
-    return items.map((item: IAction, itemIndex: number) => {
+    return items.map((item: IAction) => {
       return (
-        <ListItem model={this.model} item={item} key={"item" + itemIndex}></ListItem>
+        <ListItem model={this.model} item={item} key={(item as Base).uniqueId}></ListItem>
       );
     });
   }

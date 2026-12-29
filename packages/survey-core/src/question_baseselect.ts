@@ -1,3 +1,4 @@
+import { pushDataToQuestions } from "./data/data-questions";
 import type { ChangedKeys } from "./conditions/conditionProcessValue";
 import { JsonObjectProperty, Serializer } from "./jsonobject";
 import { property, propertyArray } from "./decorators";
@@ -340,7 +341,10 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   protected propertyValueChanged(name: string, oldValue: any, newValue: any, arrayChanges?: ArrayChanges, target?: Base, locChange?: ILocalizableStringChange): void {
     // Here and not in onPropertyValueChanged: the choices may change while the question loads
     if (name === "choices" && !!arrayChanges && !!this.survey && this.supportElementsInChoice()) {
-      this.lifecycleCallbacks.choiceElementsChanged(this, getItemsElements(arrayChanges.deletedItems));
+      const removed = getItemsElements(arrayChanges.deletedItems);
+      if (removed.length > 0 || getItemsElements(arrayChanges.itemsToAdd).length > 0) {
+        this.lifecycleCallbacks.choiceElementsChanged(this, removed);
+      }
     }
     super.propertyValueChanged(name, oldValue, newValue, arrayChanges, target, locChange);
   }
@@ -839,8 +843,6 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   /**
    * A Boolean expression that is evaluated against each choice item. If the expression evaluates to `false`, the choice item becomes hidden.
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * Use the `{item}` placeholder to reference the current choice item in the expression.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
@@ -850,8 +852,6 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   @property() choicesVisibleIf: string;
   /**
    * A Boolean expression that is evaluated against each choice item. If the expression evaluates to `false`, the choice item becomes read-only.
-   *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
    *
    * Use the `{item}` placeholder to reference the current choice item in the expression.
    *
@@ -1405,16 +1405,8 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     return false;
   }
   private getQuestionsWithSameValueName(): Array<QuestionSelectBase> {
-    const res: Array<QuestionSelectBase> = [];
-    if (!this.valueName || !this.survey) return res;
-    const questions = this.survey.questionsByValueName(this.getValueName());
-    if (!Array.isArray(questions) || questions.length < 2) return res;
-    questions.forEach((q: any) => {
-      if (q !== this && q.isDescendantOf && q.isDescendantOf("selectbase")) {
-        res.push(<QuestionSelectBase>q);
-      }
-    });
-    return res;
+    if (!this.valueName) return [];
+    return <Array<QuestionSelectBase>>this.getOtherQuestionsSharingValue().filter(q => q.isDescendantOf("selectbase"));
   }
   protected isValueDisabled(val: any): boolean {
     var itemValue = this.getItemByValue(val, this.getFilteredChoices());
@@ -2150,7 +2142,12 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   public set hasOther(val: boolean) {
     this.showOtherItem = val;
   }
-  public get requireUpdateCommentValue(): boolean { return this.showCommentArea || this.showOtherItem; }
+  // An "other" choice with a text field stores its text as the comment. activeChoices links the question to its source: read only if needed
+  public hasCommentForValue(value: any): boolean {
+    if (this.showCommentArea || this.showOtherItem) return true;
+    const choices = this.isOtherValue(value) ? this.activeChoices : this.choices;
+    return choices.some(item => this.isOtherItemByValue(item) && item.showCommentArea);
+  }
   public supportOther(): boolean {
     return this.isSupportProperty("showOtherItem");
   }
@@ -2288,21 +2285,28 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     // The same write reached updateDependedQuestion already, which recorded the projection it used.
     if (!!name && chQuestion && (name === chQuestion || questionName === chQuestion) && !this.isArrayChoicesSourceUnchanged()) {
       this.onVisibleChoicesChanged();
-      this.clearIncorrectOwnValue();
+      if (!this.isHoldingStaleValue)this.clearIncorrectOwnValue();
     }
   }
+  private get canTakeOtherText(): boolean {
+    return this.showOtherItem && this.activeChoices.length > 0 && !this.isRunningChoices && this.getStoreOthersAsComment();
+  }
+  // A value that is not a choice is the text of "Other"; undefined for any other value
+  private getOtherText(value: any): any {
+    return this.showOtherItem && this.hasUnknownValue(value, false, false) && !this.isOtherValue(value) && this.canTakeOtherText ? this.getCommentFromValue(value) : undefined;
+  }
+  // Such a value goes in after the stored comment, which would replace its text
+  updateFromData(value: any, comment: string, clearData: boolean = false): void {
+    if (!this.getOtherText(value)) return super.updateFromData(value, comment, clearData);
+    this.updateCommentFromSurvey(comment || "");
+    this.updateValueFromSurvey(value, clearData);
+  }
   public updateValueFromSurvey(newValue: any, clearData: boolean): void {
-    var newComment = "";
-    if (this.showOtherItem && this.activeChoices.length > 0 &&
-      !this.isRunningChoices && this.getStoreOthersAsComment()) {
-      if (this.hasUnknownValue(newValue, false, false) && !this.isOtherValue(newValue)) {
-        newComment = this.getCommentFromValue(newValue);
-        newValue = this.setOtherValueIntoValue(newValue);
-      } else {
-        if (this.data) {
-          newComment = this.data.getComment(this.getValueName());
-        }
-      }
+    let newComment = this.getOtherText(newValue);
+    if (newComment !== undefined) {
+      newValue = this.setOtherValueIntoValue(newValue);
+    } else if (this.canTakeOtherText && this.data) {
+      newComment = this.data.getComment(this.getValueName());
     }
     super.updateValueFromSurvey(newValue, clearData);
     if (this.isRunningChoices && !this.isEmpty()) {
@@ -2316,15 +2320,9 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
         this.isUpdatingValueFromSurvey = false;
       }
     }
-    // Every created panel, showing or not: the questions of a hidden panel hold their values too.
-    if (this.data) {
-      this.forEachNestedElement(info => (<PanelModel>info.element).questions.forEach(q => q.updateFromSurvey(this.data, clearData)), allChoicePanels);
-    }
-  }
-  updateCommentFromSurvey(newValue: any): any {
-    super.updateCommentFromSurvey(newValue);
-    if (this.data) {
-      this.forEachNestedElement(info => (<PanelModel>info.element).questions.forEach(q => q.updateCommentFromSurvey(this.data.getComment(q.getValueName()))), allChoicePanels);
+    // Every created panel, showing or not: the questions of a hidden panel hold their values too. In a composite they keep them in the survey.
+    if (this.data && !(<any>this.data instanceof Question)) {
+      pushDataToQuestions([].concat(...(this.getPanels() || []).map(p => (<PanelModel>p).questions)), q => q.updateFromSurvey(this.data, clearData));
     }
   }
   protected getCommentFromValue(newValue: any): string {
@@ -2515,7 +2513,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     }
     if (this.isArrayChoicesSourceUnchanged()) return;
     this.onVisibleChoicesChanged();
-    this.clearIncorrectOwnValue();
+    if (!this.isHoldingStaleValue)this.clearIncorrectOwnValue();
   }
   onSurveyValueChanged(newValue: any): void {
     super.onSurveyValueChanged(newValue);
@@ -2613,7 +2611,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   private canClearIncorrectValues(): boolean {
     if (this.canAddCustomChoices()) return false;
     if (this.carryForwardQuestion && !this.carryForwardQuestion.isReady) return false;
-    if (!!this.survey && this.survey.questionsByValueName(this.getValueName()).length > 1) return false;
+    if (this.getOtherQuestionsSharingValue().length > 0) return false;
     // Only validate against successfully loaded choices. An empty list is valid,
     // but missing URL parameters, pending requests, and errors are not results.
     if (this.hasChoicesUrl && (!this.choicesFromUrl || this.isRunningChoicesValue ||

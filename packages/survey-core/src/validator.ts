@@ -248,7 +248,7 @@ export class TextValidator extends SurveyValidator {
   public validate(value: any, name?: string, properties?: any): ValidatorResult {
     if (this.isValueEmpty(value)) return null;
     if (!this.allowDigits) {
-      var reg = /\d+$/;
+      var reg = /\d/;
       if (reg.test(value)) {
         return new ValidatorResult(null, this.createCustomError("textNoDigitsAllow"));
       }

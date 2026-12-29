@@ -6,7 +6,7 @@
                     <svg [iconName]="'icon-search'" [size]="'auto'" sv-ng-svg-icon></svg>
                 </div>
                 <input type="text" [class]="model.cssClasses.filterInput" [(ngModel)]="model.filterString"
-                    [attr.value]="model.filterString || ''"
+                    [attr.value]="model.filterString ?? ''"
                     [attr.aria-label]="model.filterStringPlaceholder || ''"
                     [attr.placeholder]="model.filterStringPlaceholder || ''" 
                     (keyup)="onGoToItems($event)" />

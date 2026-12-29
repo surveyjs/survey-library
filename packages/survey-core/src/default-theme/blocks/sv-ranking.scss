@@ -63,6 +63,13 @@
   line-height: 1em;
   padding: var(--sjs2-spacing-x050) 0px;
   border-radius: var(--sjs2-radius-component-ranking);
+  // Matching geometry so the hover side fill (box-shadows) can fade with the background
+  box-shadow:
+    calc(-1 * var(--sjs2-spacing-x100)) 0 0 0 transparent,
+    var(--sjs2-spacing-x100) 0 0 0 transparent;
+  transition:
+    background $transition-duration,
+    box-shadow $transition-duration;
 }
 
 .sv-ranking-item__icon-container {

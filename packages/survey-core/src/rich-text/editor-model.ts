@@ -576,11 +576,22 @@ export class RichTextEditorModel {
   }
 
   private restoreSelection(): void {
-    if (!this.element || !this.saved) return;
+    if (!this.element) return;
+    // Focusing a blurred editor lets the browser put the caret at the start.
+    // Keep the range from before that focus, then put it back.
+    const range = this.saved && this.element.contains(this.saved.commonAncestorContainer)
+      ? this.saved.cloneRange()
+      : undefined;
+    const keepTypingStyle = this.focused && !!range && !!this.typingStyle && this.isTypingCaret(range);
     this.element.focus();
+    if (!range) {
+      this.placeCaretAtEnd();
+      return;
+    }
+    this.saved = range;
     // Selecting the same caret again drops the browser's typing style.
-    if (this.typingStyle && this.isTypingCaret(this.saved)) return;
-    selectRange(this.saved);
+    if (keepTypingStyle) return;
+    selectRange(range);
   }
 
   private isTypingCaret(range: Range): boolean {

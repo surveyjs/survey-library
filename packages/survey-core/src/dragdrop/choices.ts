@@ -130,9 +130,7 @@ export class DragDropChoices extends DragDropCore<QuestionSelectBase> {
   }
 
   protected doDragOver = (): any => {
-    if (this.parentElement.getType() === "imagepicker") return;
-    const node = this.domAdapter.draggedElementShortcut.querySelector<HTMLElement>(".svc-item-value-controls__button");
-    node.style.cursor = "grabbing";
+    this.setShortcutControlsCursor("grabbing");
   };
 
   protected isDropTargetValid(
@@ -163,10 +161,15 @@ export class DragDropChoices extends DragDropCore<QuestionSelectBase> {
   }
 
   protected doBanDropHere = (): any => {
-    if (this.parentElement.getType() === "imagepicker") return;
-    const node = this.domAdapter.draggedElementShortcut.querySelector<HTMLElement>(".svc-item-value-controls__button");
-    node.style.cursor = "not-allowed";
+    this.setShortcutControlsCursor("not-allowed");
   };
+  // A choice row can have more than one control button (remove, and the nested-choices button).
+  // Each button has its own cursor, so the dragged copy sets the cursor on all of them.
+  private setShortcutControlsCursor(cursor: string): void {
+    if (this.parentElement.getType() === "imagepicker") return;
+    const buttons = this.domAdapter.draggedElementShortcut.querySelectorAll<HTMLElement>(".svc-item-value-controls__button");
+    buttons.forEach(button => { button.style.cursor = cursor; });
+  }
 
   protected isDropTargetDoesntChanged(newIsBottom: boolean): boolean {
     return (

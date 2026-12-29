@@ -1105,6 +1105,24 @@ describe("DragDropHelper Tests", () => {
     expect(question2.value, "Dragged row is now in second matrix").toEqual([{ "Col1": "item2" }]);
   });
 
+  test("DragDropChoices: the dragged copy sets the cursor on every control button", () => {
+    const survey = new SurveyModel({ elements: [{ type: "checkbox", name: "q", choices: ["item1", "item2"] }] });
+    const question = <QuestionSelectBase>survey.getQuestionByName("q");
+    const ddHelper: any = new DragDropChoices(survey);
+    ddHelper.parentElement = question;
+
+    const shortcut = document.body.appendChild(document.createElement("div"));
+    shortcut.innerHTML = "<button class=\"svc-item-value-controls__button svc-item-value-controls__remove\"></button><button class=\"svc-item-value-controls__button svc-choice-elements-button\"></button>";
+    ddHelper.domAdapter = { draggedElementShortcut: shortcut };
+    const buttons = Array.from(shortcut.querySelectorAll<HTMLElement>(".svc-item-value-controls__button"));
+
+    ddHelper.doDragOver();
+    expect(buttons.map(button => button.style.cursor)).toEqual(["grabbing", "grabbing"]);
+
+    ddHelper.doBanDropHere();
+    expect(buttons.map(button => button.style.cursor)).toEqual(["not-allowed", "not-allowed"]);
+  });
+
   test("DragDropChoices: the dragged copy of a choice is as wide as the choice row", () => {
     const survey = new SurveyModel({ elements: [{ type: "checkbox", name: "q", choices: ["item1", "item2"] }] });
     const question = <QuestionSelectBase>survey.getQuestionByName("q");

@@ -3,7 +3,7 @@ import { defaultListCss } from "../src/list";
 import { doKey2ClickDown, doKey2ClickUp } from "../src/utils/key2click";
 import { sanitizeEditableContent, getSafeUrl, isBase64URL } from "../src/utils/dom-utils";
 import { configConfirmDialog } from "../src/utils/confirm-dialog";
-import { compareArrays, mulberry32 } from "../src/utils/utils";
+import { compareArrays, mulberry32, mergeValues } from "../src/utils/utils";
 import { setPropertiesOnElementForAnimation, cleanHtmlElementAfterAnimation } from "../src/utils/animation-dom";
 import { getRootNode, getActiveElement } from "../src/utils/dom-utils";
 import { mouseInfo, detectMouseSupport, MatchMediaMethod, calculateIsTablet } from "../src/utils/devices";
@@ -13,7 +13,7 @@ import { AnimationBoolean, AnimationGroup, AnimationGroupUtils, AnimationPropert
 import { Base } from "../src/base";
 import { EventBase } from "../src/event";
 
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 function checkSanitizer(element, text, selectionNodeIndex, selectionStart, cleanLineBreaks = true) {
   element.innerHTML = text;
   const selection = document.getSelection();
@@ -1135,4 +1135,32 @@ test("PRN generator: mulberry32", () => {
   expect(random()).toBe(0.002735721180215478);
   expect(random()).toBe(0.5274470399599522);
   expect(random()).toBe(0.9810509674716741);
+});
+
+describe("mergeValues and prototype keys", () => {
+  afterEach(() => {
+    delete (Object.prototype as any).polluted;
+  });
+  test("A __proto__ key is not merged, Bug#11856", () => {
+    const dest: any = {};
+    mergeValues(JSON.parse("{ \"a\": 1, \"__proto__\": { \"polluted\": \"yes\" } }"), dest);
+    expect(({} as any).polluted, "Object.prototype is untouched").toBeUndefined();
+    expect(Object.getPrototypeOf(dest), "the destination prototype is untouched").toBe(Object.prototype);
+    expect(Object.keys(dest), "only the real key is merged").toEqual(["a"]);
+  });
+  test("A nested __proto__ key is not merged, Bug#11856", () => {
+    const dest: any = { a: { b: 1 } };
+    mergeValues(JSON.parse("{ \"a\": { \"c\": 2, \"__proto__\": { \"polluted\": \"yes\" } }, \"d\": { \"__proto__\": { \"polluted\": \"yes\" } } }"), dest);
+    expect(({} as any).polluted, "Object.prototype is untouched").toBeUndefined();
+    expect(dest).toEqual({ a: { b: 1, c: 2 }, d: {} });
+    expect(Object.getPrototypeOf(dest.a)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(dest.d)).toBe(Object.prototype);
+  });
+  test("constructor and prototype keys are merged as own keys and never reach a shared prototype, Bug#11856", () => {
+    const dest: any = {};
+    mergeValues(JSON.parse("{ \"constructor\": { \"prototype\": { \"polluted\": \"yes\" } }, \"prototype\": { \"polluted\": \"yes\" } }"), dest);
+    expect(({} as any).polluted, "Object.prototype is untouched").toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(dest, "constructor"), "constructor is an own key").toBe(true);
+    expect(dest.prototype).toEqual({ polluted: "yes" });
+  });
 });

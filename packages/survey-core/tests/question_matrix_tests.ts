@@ -3,7 +3,7 @@ import { QuestionMatrixModel } from "../src/question_matrix";
 import { SurveyModel } from "../src/survey";
 import { Serializer } from "../src/jsonobject";
 
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, afterEach } from "vitest";
 describe("Survey_QuestionMatrix", () => {
   test("Matrix Question eachRowRequired property", () => {
     var matrix = new QuestionMatrixModel("q1");
@@ -1008,5 +1008,54 @@ describe("Survey_QuestionMatrix", () => {
     const rowData = qData.data[0];
     expect(rowData.title, "row title").toBe("Row 1");
     expect(rowData.displayValue, "row displayValue should contain display texts").toEqual(["Option A"]);
+  });
+});
+describe("QuestionMatrix: cell texts of rows and columns named after Object.prototype members", () => {
+  const createMatrix = (rows: Array<string>, columns: Array<string>, cells?: any): QuestionMatrixModel => {
+    const survey = new SurveyModel({ elements: [{ type: "matrix", name: "matrix", rows: rows, columns: columns, cells: cells }] });
+    return <QuestionMatrixModel>survey.getQuestionByName("matrix");
+  };
+  // The renderers read the cell texts this way.
+  const readCellTexts = (matrix: QuestionMatrixModel): Array<Array<string>> => matrix.visibleRows.map(row =>
+    matrix.visibleColumns.map(column => matrix.getCellDisplayLocText(row.name, column).calculatedText));
+  const hasOwn = (obj: any, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+  // A failed test must not leave the global objects changed for the tests that run after it.
+  afterEach(() => {
+    [Object.prototype, Object].forEach((obj: any) => ["polluted", "text"].forEach(key => { delete obj[key]; }));
+  });
+
+  test("a row named __proto__ does not change Object.prototype", () => {
+    const matrix = createMatrix(["__proto__", "row1"], ["polluted"], { default: { polluted: "yes" } });
+    const texts = readCellTexts(matrix);
+    expect(hasOwn(Object.prototype, "polluted")).toBe(false);
+    expect(texts).toEqual([["yes"], ["yes"]]);
+  });
+  test("a row named constructor does not change Object and keeps its texts in JSON", () => {
+    const cells = { constructor: { polluted: "yes" }, row1: { polluted: "no" } };
+    const matrix = createMatrix(["constructor", "row1"], ["polluted"], cells);
+    const texts = readCellTexts(matrix);
+    expect(hasOwn(Object, "polluted")).toBe(false);
+    expect(texts).toEqual([["yes"], ["no"]]);
+    expect(matrix.toJSON().cells).toEqual(cells);
+  });
+  test("a row without texts does not take them from Object.prototype", () => {
+    const matrix = createMatrix(["constructor"], ["name"], { default: { name: "default text" } });
+    expect(readCellTexts(matrix)).toEqual([["default text"]]);
+  });
+  test("a cell text set for a column named after a member does not change the member", () => {
+    ["constructor", "__proto__"].forEach(name => {
+      const matrix = createMatrix(["row1"], [name]);
+      matrix.setCellText("row1", name, "abc");
+      expect(hasOwn(Object, "text"), name + ": Object").toBe(false);
+      expect(hasOwn(Object.prototype, "text"), name + ": Object.prototype").toBe(false);
+      expect(matrix.getCellText("row1", name), name + ": the text").toBe("abc");
+    });
+  });
+  test("the texts of a row or a column named __proto__ are not stored in JSON", () => {
+    const cells = JSON.parse("{ \"__proto__\": { \"col1\": \"a\" }, \"row1\": { \"col1\": \"b\", \"__proto__\": { \"default\": \"c\", \"de\": \"d\" } } }");
+    const json = createMatrix(["__proto__", "row1"], ["col1", "__proto__"], cells).toJSON().cells;
+    expect(json).toStrictEqual({ row1: { col1: "b" } });
+    expect(Object.getPrototypeOf(json), "the JSON is a plain object").toBe(Object.prototype);
+    expect(Object.getPrototypeOf(json.row1), "its row is a plain object").toBe(Object.prototype);
   });
 });

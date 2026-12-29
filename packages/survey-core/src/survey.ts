@@ -56,7 +56,7 @@ import { settings } from "./settings";
 import { isContainerVisible, activateLazyRenderingChecks, classesToSelector, getRootNode } from "./utils/dom-utils";
 import { navigateToUrl, wrapUrlForBackgroundImage } from "./utils/dom-utils";
 import { getClosestSurveyScroller } from "./utils/scroll-utils";
-import { getRenderedStyleSize, getRenderedSize, mergeValues } from "./utils/utils";
+import { getRenderedStyleSize, getRenderedSize, mergeValues, isProtoKey } from "./utils/utils";
 import { chooseFiles } from "./utils/file-utils";
 import { SurveyError } from "./survey-error";
 import { IAction, Action } from "./actions/action";
@@ -8370,7 +8370,8 @@ export class SurveyModel extends SurveyElementCore
     if (!theme) return;
 
     Object.keys(theme).forEach((key: keyof ITheme) => {
-      if (key === "header") {
+      // The assignment of "__proto__" replaces the prototype of the survey (Bug#11856)
+      if (key === "header" || isProtoKey(key)) {
         return;
       }
       if (key === "isPanelless") {

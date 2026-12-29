@@ -15,6 +15,7 @@ import { ConditionRunner } from "./conditions/conditionRunner";
 import { ArrayChanges, Base } from "./base";
 import { MatrixDropdownBaseSingleInputBehavior } from "./question_matrixdropdownbase";
 import { QuestionMatrixDropdownRenderedTable } from "./question_matrixdropdownrendered";
+import { getRecordByName } from "./utils/utils";
 
 export class MatrixDropdownValueGetterContext extends ValueGetterContextCore {
   constructor (protected question: QuestionMatrixDropdownModel) {
@@ -218,7 +219,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     if (!rows) return res;
     for (var i = 0; i < rows.length; i++) {
       var rowName = rows[i].rowName;
-      var val = value[rowName];
+      var val = getRecordByName(value, rowName);
       if (!val) continue;
       if (keysAsText) {
         var displayRowValue = ItemValue.getTextOrHtmlByValue(
@@ -270,7 +271,8 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     }
     return null;
   }
-  private defaultValuesInRows: any = {};
+  // The keys are row names: without a prototype "constructor" and "__proto__" are ordinary keys.
+  private defaultValuesInRows: any = Object.create(null);
   protected clearGeneratedRows(): void {
     if (!this.generatedVisibleRows) return;
     if (!this.isDisposed) {
@@ -281,7 +283,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     super.clearGeneratedRows();
   }
   private getRowValueForCreation(val: any, rowName: any): any {
-    const res = val[rowName];
+    const res = getRecordByName(val, rowName);
     if (!res) return res;
     const names = this.defaultValuesInRows[rowName];
     if (!Array.isArray(names) || names.length === 0) return res;
@@ -330,8 +332,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     if (!val) val = {};
     for (var i = 0; i < this.rows.length; i ++) {
       const row = this.rows[i];
-      const rowName = val[row.value];
-      this.updateProgressInfoByRow(res, !!rowName ? rowName : {});
+      this.updateProgressInfoByRow(res, getRecordByName(val, row.value) || {});
     }
   }
 

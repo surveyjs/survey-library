@@ -74,7 +74,7 @@ import { CustomError } from "../src/error";
 import { Action } from "../src/actions/action";
 import { ActionContainer } from "../src/actions/container";
 
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 describe("Survey", () => {
   settings.autoAdvanceDelay = 0;
 
@@ -21616,5 +21616,34 @@ describe("Survey", () => {
     expect(question2.isVisible, "question2 is visible, calcVal is true").toBe(true);
     survey.setValue("question1", false);
     expect(question2.isVisible, "question2 is invisible, calcVal is false").toBe(false);
+  });
+});
+
+describe("Survey: the __proto__ key", () => {
+  afterEach(() => {
+    delete (Object.prototype as any).polluted;
+  });
+  const payload = "{ \"polluted\": \"yes\" }";
+
+  test("mergeData does not pollute Object.prototype, Bug#11856", () => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }, { type: "text", name: "q2" }] });
+    survey.mergeData(JSON.parse("{ \"q1\": 1, \"__proto__\": " + payload + " }"));
+    expect(({} as any).polluted, "Object.prototype is untouched").toBeUndefined();
+    expect(survey.data, "the real key is merged").toEqual({ q1: 1 });
+    survey.getQuestionByName("q2").value = 2;
+    expect(survey.data, "the survey keeps working").toEqual({ q1: 1, q2: 2 });
+  });
+  test("The css setter does not pollute Object.prototype, Bug#11856", () => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }] });
+    survey.css = JSON.parse("{ \"root\": \"my-root\", \"__proto__\": " + payload + " }");
+    expect(({} as any).polluted, "Object.prototype is untouched").toBeUndefined();
+    expect(survey.css.root).toBe("my-root");
+  });
+  test("applyTheme ignores the __proto__ key, Bug#11856", () => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1" }] });
+    survey.applyTheme(JSON.parse("{ \"cssVariables\": { \"--my-color\": \"red\" }, \"__proto__\": " + payload + " }"));
+    expect(({} as any).polluted, "Object.prototype is untouched").toBeUndefined();
+    expect(survey instanceof SurveyModel, "the survey keeps its class").toBe(true);
+    expect(survey.themeVariables["--my-color"]).toBe("red");
   });
 });

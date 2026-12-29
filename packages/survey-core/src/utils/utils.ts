@@ -41,10 +41,25 @@ export function getRenderedStyleSize(val: string | number): string {
   return val as string;
 }
 
+// "__proto__" cannot be stored as a key of a plain object: the assignment replaces the object's prototype.
+export function isProtoKey(key: string): boolean {
+  return key === "__proto__";
+}
+/* A record of an answer keyed by names the author chooses (matrix rows). Without an own key such as
+   "constructor" or "__proto__" the plain read returns the Object.prototype member itself, and a write into
+   that "record" changes every object of the page. */
+export function getRecordByName(records: any, name: any): any {
+  if (!records) return undefined;
+  if (name in Object.prototype && !Object.prototype.hasOwnProperty.call(records, name)) return undefined;
+  return records[name];
+}
+
 export function mergeValues(src: any, dest: any): void {
   if (!dest || !src) return;
   if (typeof dest !== "object") return;
   for (var key in src) {
+    // Merging into dest["__proto__"] changes Object.prototype (Bug#11856)
+    if (isProtoKey(key)) continue;
     var value = src[key];
     if (!Array.isArray(value) && value && typeof value === "object") {
       if (!dest[key] || typeof dest[key] !== "object") dest[key] = {};

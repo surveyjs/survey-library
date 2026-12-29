@@ -17,6 +17,7 @@ import { KeyDuplicationError } from "./error";
 import { SurveyModel } from "./survey";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
+import { getRecordByName, isProtoKey } from "./utils/utils";
 import { IMatrixColumnOwner, MatrixDropdownColumn } from "./question_matrixdropdowncolumn";
 import { QuestionMatrixDropdownRenderedCell, QuestionMatrixDropdownRenderedRow, QuestionMatrixDropdownRenderedTable } from "./question_matrixdropdownrendered";
 import { ConditionRunner } from "./conditions/conditionRunner";
@@ -2009,13 +2010,11 @@ export class QuestionMatrixDropdownModelBase extends QuestionMatrixBaseModel<Mat
     questionValue: any,
     create: boolean = false
   ): any {
-    var result =
-      !!questionValue && !!questionValue[row.rowName]
-        ? questionValue[row.rowName]
-        : null;
+    var result = getRecordByName(questionValue, row.rowName) || null;
     if (!result && create) {
       result = {};
-      if (!!questionValue) {
+      // "__proto__" is never stored: the assignment would replace the prototype of the answer
+      if (!!questionValue && !isProtoKey(row.rowName)) {
         questionValue[row.rowName] = result;
       }
     }

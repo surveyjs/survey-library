@@ -15,7 +15,7 @@
           v-bind:class="model.cssClasses.filterInput"
           :aria-label="model.filterStringPlaceholder"
           :placeholder="model.filterStringPlaceholder"
-          :value.attr="model.filterString ?? ''"
+          :value="model.filterString ?? ''"
           @input="change"
           @change="change"
           @keyup="keyup"

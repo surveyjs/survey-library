@@ -73,7 +73,8 @@ registerMarkupTests(
       },
       getElement: getCalendarElement,
       snapshot: "datetimepicker-phone-time-list-search",
-      removeIds: true
+      removeIds: true,
+      removeValues: true
     },
     {
       name: "Date-time picker: Phone date and time sheet",

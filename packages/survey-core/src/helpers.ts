@@ -10,6 +10,8 @@ export interface IEqualValuesParameters {
   caseSensitive?: boolean;
   trimStrings?: boolean;
   doNotConvertNumbers?: boolean;
+  // Strings that differ only in how Unicode encodes the same characters are equal. Not for value-change checks
+  normalizeUnicode?: boolean;
   // The survey's settings for the keys not given above; undefined means the global settings
   settings?: ISurveyRuntimeSettings;
 }
@@ -214,6 +216,11 @@ export class Helpers {
       if (!caseSensitive) {
         x = x.toLowerCase();
         y = y.toLowerCase();
+      }
+      // The last step: a string in lower case can have a composed form that it doesn't have in upper case
+      if (params.normalizeUnicode) {
+        x = x.normalize("NFC");
+        y = y.normalize("NFC");
       }
       return x === y;
     }

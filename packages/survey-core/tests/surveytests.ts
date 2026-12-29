@@ -7792,6 +7792,37 @@ describe("Survey", () => {
     expect(survey.getCorrectAnswerCount(), "getCorrectAnswerCount, the answer is correct").toBe(1);
     expect(survey.getIncorrectAnswerCount(), "getIncorrectAnswerCount, the answer is correct").toBe(0);
   });
+  test("Quiz, an answer typed with other Unicode code points for the same characters is correct", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "q1", correctAnswer: "\u092c\u095c\u093e" },
+        { type: "text", name: "q2", correctAnswer: "cl\u00e9" },
+        { type: "text", name: "q3", correctAnswer: "m\u1ed9t" },
+        { type: "text", name: "q4", correctAnswer: "Abc" }
+      ]
+    });
+    survey.data = {
+      q1: "\u092c\u0921\u093c\u093e",
+      q2: "cle\u0301",
+      q3: "mo\u0323\u0302t",
+      q4: "abc "
+    };
+    expect(survey.getAllQuestions().filter(q => q.isAnswerCorrect()).map(q => q.name), "correct questions").toEqual(["q1", "q2", "q3", "q4"]);
+    expect(survey.getCorrectAnswerCount(), "getCorrectAnswerCount").toBe(4);
+    survey.setValue("q2", "cle");
+    expect(survey.getCorrectAnswerCount(), "a missing accent is still incorrect").toBe(3);
+  });
+  test("Quiz, other Unicode code points for the same characters inside array and object answers", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "checkbox", name: "q1", choices: ["cl\u00e9", "b"], correctAnswer: ["cl\u00e9", "b"] },
+        { type: "multipletext", name: "q2", items: [{ name: "item1" }], correctAnswer: { item1: "cl\u00e9" } }
+      ]
+    });
+    survey.data = { q1: ["b", "cle\u0301"], q2: { item1: "cle\u0301" } };
+    expect(survey.getCorrectAnswerCount(), "getCorrectAnswerCount").toBe(2);
+    expect(survey.data, "the answers are stored as they were entered").toEqual({ q1: ["b", "cle\u0301"], q2: { item1: "cle\u0301" } });
+  });
   describe("Quiz: getCorrectAnswerCount() and isAnswerCorrect() of choice questions agree", () => {
     const orderlessTypes = ["checkbox", "tagbox", "imagepicker"];
     const allTypes = [...orderlessTypes, "ranking"];

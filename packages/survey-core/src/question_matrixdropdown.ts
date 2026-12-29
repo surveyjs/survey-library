@@ -25,6 +25,7 @@ import { IDataSourceFilterField } from "./data-source/data-source-filter-fields"
 import { settings } from "./settings";
 import { ItemsByNameIndex } from "./utils/items-by-name-index";
 import { MatrixRowOrder } from "./matrix-row-order";
+import { getRecordByName, isProtoKey } from "./utils/utils";
 
 export class MatrixDropdownValueGetterContext extends ValueGetterContextCore {
   // hasRowName, findRow: the question's lookups by row name, which it keeps private.
@@ -449,7 +450,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
   private addRecordDisplayValue(res: any, keysAsText: boolean, value: any, index: number, row: MatrixDropdownRowModelBase): void {
     const item = this.getRecordItems()[index];
     const key = item.value;
-    const val = value[key];
+    const val = getRecordByName(value, key);
     if (!val) return;
     res[keysAsText ? item.textOrHtml || key : key] = this.getRecordDisplayValue(keysAsText, row, this.getUnbindValue(val), index);
   }
@@ -511,7 +512,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
       const items = this.getRecordItems();
       this.forEachStoredRecord(this.loadedRecordCount, (index: number, item: QuestionRecordItem): void => {
         const key = items[index].value;
-        if (!val.hasOwnProperty(key) || !this.isRowValueCorrect(val[key])) return;
+        if (!Object.prototype.hasOwnProperty.call(val, key) || !this.isRowValueCorrect(val[key])) return;
         const row = <MatrixDropdownRowModelBase>item;
         if (!!row ? row.isVisible : this.isRecordKeptWithoutObject(index)) {
           newVal[key] = val[key];
@@ -556,13 +557,11 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     questionValue: any,
     create: boolean = false
   ): any {
-    var result =
-      !!questionValue && !!questionValue[row.rowName]
-        ? questionValue[row.rowName]
-        : null;
+    var result = getRecordByName(questionValue, row.rowName) || null;
     if (!result && create) {
       result = {};
-      if (!!questionValue) {
+      // "__proto__" is never stored: the assignment would replace the prototype of the answer
+      if (!!questionValue && !isProtoKey(row.rowName)) {
         questionValue[row.rowName] = result;
       }
     }
@@ -589,7 +588,8 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     }
     return Object.keys(val).length == 0;
   }
-  private defaultValuesInRows: any = {};
+  // The keys are row names: without a prototype "constructor" and "__proto__" are ordinary keys.
+  private defaultValuesInRows: any = Object.create(null);
   protected clearGeneratedRows(): void {
     if (!this.generatedVisibleRows) return;
     if (!this.isDisposed) {
@@ -600,7 +600,7 @@ export class QuestionMatrixDropdownModel extends QuestionMatrixDropdownModelBase
     super.clearGeneratedRows();
   }
   private getRowValueForCreation(val: any, rowName: any): any {
-    const res = val[rowName];
+    const res = getRecordByName(val, rowName);
     if (!res) return res;
     const names = this.defaultValuesInRows[rowName];
     if (!Array.isArray(names) || names.length === 0) return res;

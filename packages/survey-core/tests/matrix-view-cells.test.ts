@@ -7,6 +7,7 @@ import { QuestionMatrixDropdownModelBase } from "../src/question_matrixdropdownb
 import { QuestionMatrixDropdownRenderedCell, QuestionMatrixDropdownRenderedRow } from "../src/question_matrixdropdownrendered";
 import { readOnlyViewEmptyText } from "../src/question";
 import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
+import { ChoicesRestful } from "../src/choicesRestful";
 export * from "../src/localization/german";
 
 // Issue #12672: a read-only cell in view mode shows its text without a question object.
@@ -417,6 +418,55 @@ describe("matrix cells without a question in view mode", () => {
     expect(getText("expression")).toBe("a!");
     expect(getText("rowText")).toBe("a");
     expect(getText("other")).toBe("typed");
+  });
+
+  test("a column with choices loaded from a URL keeps its questions", () => {
+    const sendRequest = vi.spyOn(<any>ChoicesRestful.prototype, "sendRequest").mockImplementation(() => { });
+    ["dropdown", "checkbox", "radiogroup", "tagbox"].forEach(cellType => {
+      const survey = createSurvey({ columns: [{ name: "a", cellType, choicesByUrl: { url: "url-" + cellType } }, { name: "b", cellType: "text" }] });
+      survey.data = { matrix: [{ a: 1, b: 2 }] };
+      const matrix = getMatrix(survey);
+      expect(getDataCells(getDataRows(matrix)[0]).map(cell => cell.hasQuestion), cellType).toEqual([true, false]);
+      expect(matrix.getConditionJson("equals", "a").choicesByUrl, cellType).toEqual({ url: "url-" + cellType });
+    });
+    // The cells load the choices.
+    expect(sendRequest).toHaveBeenCalledTimes(4);
+  });
+
+  test("a default value a column gets at runtime is stored, as with questions in the cells", () => {
+    const changes: Array<[string, any, any]> = [["defaultValueExpression", "{row.a} + 1", 3], ["defaultValue", 7, 7]];
+    changes.forEach(([name, value, expected]) => {
+      [false, true].forEach(withQuestions => {
+        const survey = createSurvey({ columns: [{ name: "a", cellType: "text" }, { name: "b", cellType: "text" }] }, {},
+          s => { if (withQuestions) s.onMatrixCellCreated.add(() => { }); });
+        survey.data = { matrix: [{ a: 1, b: 2 }, { a: 2 }] };
+        const matrix = getMatrix(survey);
+        matrix.renderedTable;
+        expect(matrix.visibleRows[1].cells[1].hasQuestion).toBe(withQuestions);
+        (<any>matrix.columns[1].templateQuestion)[name] = value;
+        expect(matrix.visibleRows[1].cells[1].question.value, name).toBe(expected);
+        expect(survey.data, name + ", questions: " + withQuestions).toEqual({ matrix: [{ a: 1, b: 2 }, { a: 2, b: expected }] });
+      });
+    });
+  });
+
+  test("the errors row shows an error of a question an onUpdateMatrixRowCss handler created", () => {
+    const getErrorRows = (rowOffset: number): Array<boolean> => {
+      const survey = createSurvey({ columns: createColumns(2) });
+      const matrix = getMatrix(survey);
+      survey.onUpdateMatrixRowCss.add((_, options) => {
+        const rows = matrix.visibleRows;
+        rows[rows.indexOf(<any>options.row) + rowOffset]?.cells[0].question;
+      });
+      survey.data = { matrix: createRecords(2, 2) };
+      const errorRows = getDataRows(matrix).map(row => row.pairedErrorRow);
+      expect(errorRows.map(row => row.visible)).toEqual([false, false]);
+      expect(matrix.visibleRows[0].cells[0].hasQuestion).toBe(true);
+      matrix.visibleRows[0].cells[0].question.addError("Error");
+      return errorRows.map(row => row.visible);
+    };
+    expect(getErrorRows(0), "its own row").toEqual([true, false]);
+    expect(getErrorRows(-1), "the previous row").toEqual([true, false]);
   });
 
   describe("the questions that format the values of a column", () => {

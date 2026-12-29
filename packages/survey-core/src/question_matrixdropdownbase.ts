@@ -1838,7 +1838,10 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     this.updateHasFooter();
     // Before the return below: the sort bar offers the columns without any row too.
     this.updateRecordsBar();
+    const textRows = (this.generatedVisibleRows || []).filter(row => row.hasTextCells);
     this.updateTextCells();
+    // The questions created for the column write nothing themselves: a default value they took is stored here.
+    if (textRows.length > 0)this.writeBuiltRows(textRows);
     if (!this.generatedVisibleRows) return;
     for (var i = 0; i < this.generatedVisibleRows.length; i++) {
       this.generatedVisibleRows[i].updateCellQuestionOnColumnChanged(

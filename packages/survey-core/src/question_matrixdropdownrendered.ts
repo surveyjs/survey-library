@@ -994,6 +994,8 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
       var rows = this.matrix.isColumnLayoutHorizontal
         ? this.buildHorizontalRows()
         : this.buildVerticalRows();
+      // A handler may have created questions in the rows built before its own.
+      rows.forEach(row => this.updateErrorCells(row));
       this.buildRowsScope.run(() => { this.rows = rows; });
       this.updateRenderedRows();
       this.updateAlternateMarks();
@@ -1058,10 +1060,11 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     index: number = -1
   ) {
     const renderedRow = this.createHorizontalRow(row);
-    const errorRow = this.createErrorRow(renderedRow);
     renderedRow.row = row;
-    this.linkErrorRow(renderedRow, errorRow, !this.matrix.isMobile);
+    // Before the errors row: a handler may create the questions of the cells shown as text.
     this.updateRowCustomCss(renderedRow);
+    const errorRow = this.createErrorRow(renderedRow);
+    this.linkErrorRow(renderedRow, errorRow, !this.matrix.isMobile);
     if (index < 0) {
       index = renderedRows.length;
     }
@@ -1461,13 +1464,19 @@ export class QuestionMatrixDropdownRenderedTable extends Base {
     this.rows.forEach((renderedRow: QuestionMatrixDropdownRenderedRow): void => {
       const index = !renderedRow.row || renderedRow.row === cell.row ? renderedRow.cells.findIndex(c => c.cell === cell) : -1;
       if (index < 0) return;
-      const errorRow = <QuestionMatrixDropdownRenderedErrorRow>renderedRow.pairedErrorRow;
-      if (!!errorRow) {
-        errorRow.cells = errorRow.cells.map((c, i) => i === index ? this.createErrorCell(cell) : c);
-        errorRow.onAfterCreated();
-      }
+      this.updateErrorCells(renderedRow);
       renderedRow.textVersion++;
     });
+  }
+  // The errors row takes the questions created after it.
+  private updateErrorCells(renderedRow: QuestionMatrixDropdownRenderedRow): void {
+    const errorRow = <QuestionMatrixDropdownRenderedErrorRow>renderedRow.pairedErrorRow;
+    if (!errorRow) return;
+    const isMissing = (cell: QuestionMatrixDropdownRenderedCell, index: number): boolean =>
+      cell.hasQuestion && !errorRow.cells[index].question && !this.matrix.IsMultiplyColumn(cell.cell.column);
+    if (!renderedRow.cells.some(isMissing)) return;
+    errorRow.cells = errorRow.cells.map((c, i) => isMissing(renderedRow.cells[i], i) ? this.createErrorCell(renderedRow.cells[i].cell) : c);
+    errorRow.onAfterCreated();
   }
   /* onUpdateMatrixCellCss / onUpdateMatrixRowCss: the data cells and a horizontal data row take the
      classes a handler computes from their row's record - when they are built, and again when the record

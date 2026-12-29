@@ -100,7 +100,7 @@ const surveyJson = {
 }
 ```
 
-You can also specify default values dynamically. Assign a [logical expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to a question's [`defaultValueExpression`](https://surveyjs.io/form-library/documentation/api-reference/question#defaultValueExpression) property. This expression will be evaluated for the first time when the survey begins, and then re-evaluated again each time any question value changes.
+You can also specify default values dynamically. To do this, assign an [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) to a question's [`defaultValueExpression`](https://surveyjs.io/form-library/documentation/api-reference/question#defaultValueExpression) property:
 
 ```js
 const surveyJson = {

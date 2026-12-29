@@ -120,6 +120,7 @@ export class QuestionImageMapModel extends Question {
   public getValueType(): QuestionValueType {
     return this.multiSelect ? "array" : "string";
   }
+  protected getAnswerCorrectIgnoreOrder(): boolean { return this.isMultiSelect; }
 
   protected getAllChildren(): Base[] {
     return [
@@ -130,6 +131,11 @@ export class QuestionImageMapModel extends Question {
 
   protected onValueChanged() {
     super.onValueChanged();
+    this.renderSVG();
+  }
+
+  updateValueFromSurvey(newValue: any, clearData: boolean = false): void {
+    super.updateValueFromSurvey(newValue, clearData);
     this.renderSVG();
   }
 

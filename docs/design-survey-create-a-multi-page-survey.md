@@ -79,7 +79,7 @@ You can use the following properties to control page visibility:
 A Boolean value that specifies whether the page is visible.
 
 - [`visibleIf`](https://surveyjs.io/Documentation/Library?id=pagemodel#visibleIf)     
-A [Boolean expression](https://surveyjs.io/Documentation/Library?id=design-survey-conditional-display#boolean-expressions) used to calculate the `visible` property value. If the expression evaluates to `true`, the page is visible; if it evaluates to `false`, the page is hidden. The expression is evaluated for the first time when the survey begins, and then re-evaluated again each time any of the question values change.
+A [Boolean expression](/form-library/documentation/design-survey/conditional-logic#expressions) that controls page visibility. The page is visible when the expression returns `true` and hidden when it returns `false`.
 
 The `visible` and `visibleIf` properties are supported by pages, but you can also set these properties for nested panels and questions. If a page is hidden or all panels and questions on it are hidden, the survey skips this page automatically.
 

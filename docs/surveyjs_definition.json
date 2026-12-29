@@ -2759,6 +2759,9 @@
         },
         {
           "properties": {
+            "rankDropdownEnabled": {
+              "type": "boolean"
+            },
             "selectToRankEnabled": {
               "type": "boolean"
             },

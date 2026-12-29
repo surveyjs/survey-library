@@ -1,7 +1,7 @@
 import { SurveyModel } from "../src/survey";
 import { ProgressButtons } from "../src/progress-buttons";
 
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 describe("ProgressButtons", () => {
   test("ProgressButtons list elements", () => {
     const json: any = {
@@ -641,5 +641,82 @@ describe("ProgressButtons", () => {
     survey.progressBarNavigationTextLocation = "inline";
     survey.progressBarShowNavigationText = false;
     expect(progress.getListElementCss(0), "navigation text is hidden: no class").not.toContain(noDescription);
+  });
+
+  describe("scroll the current step into view", () => {
+    const stepWidth = 100;
+    const containerWidth = 250;
+    const createPages = () => [1, 2, 3, 4, 5].map(i => ({ name: "page" + i, elements: [{ type: "text", name: "q" + i }] }));
+    let host: HTMLElement;
+
+    // The markup the renderers produce, inside a host element that clips its content and has a scroll offset of its own.
+    // The current css class stays on the first step: a renderer may update the classes after the scroll.
+    const renderSteps = (survey: SurveyModel, currentClass: string): HTMLElement => {
+      const setRect = (el: HTMLElement, getLeft: () => number, width: number) => {
+        el.getBoundingClientRect = () => ({ left: getLeft(), right: getLeft() + width, top: 0, bottom: 20, width: width, height: 20 } as DOMRect);
+        Object.defineProperty(el, "clientWidth", { value: width });
+      };
+      host = document.createElement("div");
+      host.style.overflowX = "hidden";
+      host.innerHTML = "<div class='root'><div role='tablist'><div class='container'><ul></ul></div></div></div>";
+      Object.defineProperty(host, "scrollWidth", { value: 1000 });
+      setRect(host, () => 0, 50);
+      document.body.appendChild(host);
+      const container = host.querySelector(".container") as HTMLElement;
+      container.style.overflowX = "auto";
+      const steps = survey.progressBar.items.length;
+      Object.defineProperty(container, "scrollWidth", { value: steps * stepWidth });
+      setRect(container, () => 0, containerWidth);
+      for (let i = 0; i < steps; i++) {
+        const li = document.createElement("li");
+        li.className = i === 0 ? currentClass : "";
+        li.innerHTML = "<button data-page-index='" + i + "'></button>";
+        setRect(li, () => i * stepWidth - container.scrollLeft, stepWidth);
+        container.querySelector("ul")!.appendChild(li);
+      }
+      survey.rootElement = host.querySelector(".root") as HTMLElement;
+      return container;
+    };
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      host?.remove();
+    });
+
+    ["step--current", "my-step my-step--current", "md:font-bold"].forEach(currentClass => {
+      test("on a page change, css class: " + currentClass, () => {
+        const survey = new SurveyModel({ showProgressBar: true, progressBarType: "pages", pages: createPages() });
+        survey.css = { progressButtonsListElementCurrent: currentClass };
+        const container = renderSteps(survey, currentClass);
+        survey.currentPageNo = 4;
+        vi.runAllTimers();
+        expect(container.scrollLeft, "the last step is aligned to the right edge").toBe(5 * stepWidth - containerWidth);
+        survey.currentPageNo = 1;
+        vi.runAllTimers();
+        expect(container.scrollLeft, "the second step is aligned to the left edge").toBe(stepWidth);
+        expect(host.scrollLeft, "the host element is not scrolled").toBe(0);
+        survey.dispose();
+      });
+    });
+    test("when the preview is shown and cancelled", () => {
+      const survey = new SurveyModel({
+        showProgressBar: true, progressBarType: "pages", showPreviewBeforeComplete: true, showPreviewInNavigation: true, pages: createPages()
+      });
+      const container = renderSteps(survey, "step--current");
+      survey.currentPageNo = 4;
+      vi.runAllTimers();
+      expect(container.scrollLeft, "the last page").toBe(5 * stepWidth - containerWidth);
+      survey.showPreview();
+      vi.runAllTimers();
+      expect(survey.state, "the preview is shown").toBe("preview");
+      expect(container.scrollLeft, "the preview step").toBe(6 * stepWidth - containerWidth);
+      survey.cancelPreview(0);
+      vi.runAllTimers();
+      expect(survey.currentPageNo, "the first page is current").toBe(0);
+      expect(container.scrollLeft, "the first page").toBe(0);
+      survey.dispose();
+    });
   });
 });

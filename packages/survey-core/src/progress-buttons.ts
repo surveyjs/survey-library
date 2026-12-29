@@ -8,6 +8,8 @@ import { SurveyModel } from "./survey";
 import { getLocaleString } from "./surveyStrings";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { LocalizableString } from "./localizablestring";
+import { DomWindowHelper } from "./global_variables_utils";
+import { revealElementInHorizontalScroller } from "./utils/scroll-utils";
 
 export class PreviewNavigationStep extends Base {
   constructor(public survey: SurveyModel) {
@@ -36,10 +38,16 @@ export class ProgressButtons extends Base {
       this.updateItems();
     };
     survey.onCurrentPageChanged.add(this.onCurrentPageChanged);
+    survey.onAfterRenderSurvey.add(this.onAfterRenderSurvey);
     survey.onValueChanged.add(this.onSurveyValueChanged);
     survey.registerFunctionOnPropertiesValueChanged(surveyPropertiesAffectingItems, this.updateItems, this.itemsKey);
+    // onCurrentPageChanged is not raised when the preview is shown
+    survey.registerFunctionOnPropertyValueChanged("isShowingPreview", () => this.scheduleScrollCurrentItemIntoView(), this.scrollKey);
     this.visiblePages = survey.visiblePages;
     this.updateItems();
+    if (survey.rootElement) {
+      this.scheduleScrollCurrentItemIntoView();
+    }
   }
 
   @propertyArray() visiblePages: PageModel[];
@@ -50,6 +58,7 @@ export class ProgressButtons extends Base {
   }
   @property({ defaultValue: 0 }) private valueChangedCounter: number;
   private readonly itemsKey = "progressButtonsItems" + this.uniqueId;
+  private readonly scrollKey = "progressButtonsScroll" + this.uniqueId;
   private previewStepValue: PreviewNavigationStep;
 
   private get previewStep(): PreviewNavigationStep {
@@ -202,15 +211,39 @@ export class ProgressButtons extends Base {
 
   public dispose(): void {
     this.survey.onCurrentPageChanged.remove(this.onCurrentPageChanged);
+    this.survey.onAfterRenderSurvey.remove(this.onAfterRenderSurvey);
     this.survey.onValueChanged.remove(this.onSurveyValueChanged);
     this.survey.unRegisterFunctionOnPropertiesValueChanged(surveyPropertiesAffectingItems, this.itemsKey);
+    this.survey.unRegisterFunctionOnPropertyValueChanged("isShowingPreview", this.scrollKey);
     this.previewStepValue?.dispose();
     super.dispose();
   }
 
   private readonly onCurrentPageChanged = (): void => {
     this.resetProgressText();
+    this.scheduleScrollCurrentItemIntoView();
   };
+  private readonly onAfterRenderSurvey = (): void => {
+    this.scheduleScrollCurrentItemIntoView();
+  };
+  private scheduleScrollCurrentItemIntoView(): void {
+    if (!DomWindowHelper.isAvailable()) return;
+    setTimeout(() => this.scrollCurrentItemIntoView(), 0);
+  }
+  // Finds the step by its index, not by the current css class: the UI may not have rendered the new class yet.
+  // Scrolls the progress bar only: the host page must not move when a survey is rendered or changes its page.
+  private scrollCurrentItemIntoView(): void {
+    const root = this.survey.rootElement;
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    const buttons = root.querySelectorAll(`[role="tablist"] [data-page-index="${this.currentIndex}"]`);
+    for (let i = 0; i < buttons.length; i++) {
+      const item = buttons[i].closest("li");
+      const container = item?.closest("ul")?.parentElement;
+      if (container) {
+        revealElementInHorizontalScroller(item, container);
+      }
+    }
+  }
   private readonly onSurveyValueChanged = (): void => {
     this.valueChangedCounter++;
   };

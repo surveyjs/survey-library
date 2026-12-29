@@ -301,6 +301,8 @@ export var italianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Tutte le scelte sono selezionate per la classificazione",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Trascina qui le scelte per classificarle",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rango per {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -347,6 +349,8 @@ export var italianSurveyStrings = {
   filterDialogTitle: "Filtri",
   // [Auto-translated] "Search"
   filterSearchLabel: "Cerca",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Condizioni per {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Cerca per {0}",
   // [Auto-translated] "{0} or {1}"
@@ -511,8 +515,6 @@ export var italianSurveyStrings = {
   richTextCopyLink: "Copia il link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Modifica link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// o mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Inserisci un link che inizia con http://, https:// o mailto:"
 };

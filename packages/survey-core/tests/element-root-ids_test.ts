@@ -1,5 +1,6 @@
 import { SurveyModel } from "../src/survey";
 import { SurveyElement } from "../src/survey-element";
+import { QuestionDropdownModel } from "../src/question_dropdown";
 import { QuestionFileModel, QuestionFilePage } from "../src/question_file";
 import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
 
@@ -121,6 +122,45 @@ describe("Element roots use renderedId", () => {
     const log = spyScrollToTop();
     survey.getQuestionByName("q1").focus();
     expect(log).toEqual(["q1"]);
+  });
+
+  test("elementIdPrefix is corrected to be valid in a CSS selector, Bug#12644", () => {
+    const survey = new SurveyModel(json);
+    const getPrefix = (val: any): string => {
+      survey.elementIdPrefix = val;
+      return survey.elementIdPrefix;
+    };
+    ["", "a1-", "A_b-", "_1-", "-a", "--1", "\u00ABr1\u00BB", "\u0444\u043E\u0440\u043C\u0430-"].forEach(prefix => {
+      expect(getPrefix(prefix), "valid: " + prefix).toBe(prefix);
+    });
+    expect(getPrefix("9f3c-")).toBe("_9f3c-");
+    expect(getPrefix("-1a-")).toBe("_-1a-");
+    expect(getPrefix("{9f3c}-")).toBe("_9f3c_-");
+    expect(getPrefix(":r1:")).toBe("_r1_");
+    expect(getPrefix("my form-")).toBe("my_form-");
+    expect(getPrefix("a.b-")).toBe("a_b-");
+    expect(getPrefix("a\\b\"c]d>e-")).toBe("a_b_c_d_e-");
+    expect(getPrefix(getPrefix("9f3c.1-")), "a corrected prefix is not changed again").toBe("_9f3c_1-");
+    expect(getPrefix(1)).toBe("_1");
+    expect(getPrefix(undefined)).toBe("");
+    expect(getPrefix(null)).toBe("");
+  });
+
+  test("A question finds its comment element with any elementIdPrefix, Bug#12644", () => {
+    ["a1-", "9f3c-", "-1a-", "{9f3c}-", ":r1:", "my form-", "a.b-"].forEach(prefix => {
+      const survey = new SurveyModel({
+        elements: [{ type: "dropdown", name: "q1", choices: ["a", "b"], showOtherItem: true }]
+      });
+      survey.elementIdPrefix = prefix;
+      const question = <QuestionDropdownModel>survey.getQuestionByName("q1");
+      const root = addDiv(document.body, question.renderedId);
+      const comment = document.createElement("textarea");
+      comment.id = question.otherId;
+      root.appendChild(comment);
+      question.afterRender(root);
+      expect(question["commentElements"], prefix).toEqual([comment]);
+      root.remove();
+    });
   });
 
   test("Lazy rendering: focus() finds the real element that replaces the skeleton", () => {

@@ -10,6 +10,8 @@ source: https://surveyjs.io/form-library/documentation/api-reference/questionric
 
 The Rich Text question lets respondents format their answers with bold, italics, links, and lists. SurveyJS stores each answer as an HTML string in the survey data.
 
+[Demo: Rich Text Question](https://surveyjs.io/form-library/examples/rich-text-question/ (linkStyle))
+
 Rich Text questions work out of the box. To enable rich text formatting in supported titles, descriptions, and other UI text, call `setupRichContent()` before you create the survey:
 
 ```js
@@ -30,6 +32,10 @@ const survey = new SurveyModel({
 });
 ```
 
+[Demo: Rich Text in Survey Content](https://surveyjs.io/form-library/examples/rich-text-in-survey-content/ (linkStyle))
+
+[Demo: Rich Text Editing in Survey Creator](https://surveyjs.io/survey-creator/examples/rich-text-editing/ (linkStyle))
+
 ## Inheritance
 
 [`Base`](https://surveyjs.io/form-library/documentation/api-reference/base.md) &rarr; [`SurveyElementCore`](https://surveyjs.io/form-library/documentation/api-reference/surveyelementcore.md) &rarr; [`SurveyElement`](https://surveyjs.io/form-library/documentation/api-reference/surveyelement.md) &rarr; [`Question`](https://surveyjs.io/form-library/documentation/api-reference/question.md) &rarr; [`QuestionTextBase`](https://surveyjs.io/form-library/documentation/api-reference/questiontextbase.md) &rarr; [`QuestionCommentModel`](https://surveyjs.io/form-library/documentation/api-reference/questioncommentmodel.md) &rarr; `QuestionRichTextModel`
@@ -48,3 +54,5 @@ Possible values:
 - `"onFocus"` &mdash; Show a floating toolbar when the editor receives focus.
 - `"onTextSelection"` &mdash; Shows a floating toolbar when respondents select text in the editor.
 - `"never"` &mdash; Hides the toolbar. Respondents can use keyboard shortcuts for bold, italics, and underline.
+
+[Demo: Rich Text Question](https://surveyjs.io/form-library/examples/rich-text-question/ (linkStyle))

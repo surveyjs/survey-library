@@ -40,6 +40,15 @@ export function isProtoKey(key: string): boolean {
   return key === "__proto__";
 }
 
+/* A record of an answer keyed by names the author chooses (matrix rows). Without an own key such as
+   "constructor" or "__proto__" the plain read returns the Object.prototype member itself, and a write into
+   that "record" changes every object of the page. */
+export function getRecordByName(records: any, name: any): any {
+  if (!records) return undefined;
+  if (name in Object.prototype && !Object.prototype.hasOwnProperty.call(records, name)) return undefined;
+  return records[name];
+}
+
 export function mergeValues(src: any, dest: any): void {
   if (!dest || !src) return;
   if (typeof dest !== "object") return;

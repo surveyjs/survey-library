@@ -120,7 +120,7 @@ An expression can reference other questions as follows:
 - `{panel.other_question_name}` (to access questions inside the same dynamic panel)
 - `{row.other_question_name}` (to access questions inside the same dynamic matrix or multi-column dropdown)
 
-An expression can also include built-in and custom functions for advanced calculations. For example, if the `defaultValue` should be today's date, set the `defaultValueExpression` to `"today()"`, and the corresponding built-in function will be executed each time the survey is loaded. Refer to the following help topic for more information: [Built-In Functions](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#built-in-functions).
+An expression can also include built-in and custom functions for advanced calculations. For example, if the `defaultValue` should be today's date, set the `defaultValueExpression` to `"today()"`. Refer to the following help topic for more information: [Built-In Functions](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#built-in-functions).
 
 [View Demo](https://surveyjs.io/form-library/examples/specify-default-question-value-dynamically (linkStyle))
 
@@ -146,8 +146,6 @@ Possible values:
 **Type**: `string`
 
 A Boolean expression. If it evaluates to `false`, this question becomes read-only.
-
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
 
 Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
 
@@ -247,12 +245,6 @@ Returns a page to which the question belongs and allows you to move this questio
 
 Returns a survey element (panel or page) that contains the question and allows you to move this question to a different survey element.
 
-### `questionName`
-
-**Type**: `string`
-
-A unique value for the `name` HTML attribute of grouped inputs (e.g. radio buttons), so that questions sharing the same `name` (such as copies inside a Dynamic Panel) do not collapse into one input group.
-
 ### `quizQuestionCount`
 
 **Type**: `number`
@@ -275,8 +267,6 @@ Specifies a custom error message for a required form field.
 
 A Boolean expression. If it evaluates to `true`, this question becomes required.
 
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-
 Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
 
 **Related APIs:** [`isRequired`](#isRequired)
@@ -297,8 +287,6 @@ Available since: v2.0.0
 
 A Boolean [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions). If it evaluates to `true`, the question value is reset to [default](#defaultValue).
 
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-
 [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
 
 **Related APIs:** [`setValueIf`](#setValueIf)
@@ -309,7 +297,7 @@ A survey parses and runs all expressions on startup. If any values used in the e
 
 An [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that calculates the question value.
 
-The `setValueExpression` is re-evaluated whenever a referenced question's value changes. If you also specify the [`setValueIf`](#setValueIf) expression, re-evaluation occurs only when it returns `true`.
+To apply the result conditionally, specify [`setValueIf`](#setValueIf).
 
 [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
 
@@ -319,11 +307,9 @@ The `setValueExpression` is re-evaluated whenever a referenced question's value 
 
 **Type**: `string`
 
-A Boolean [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions). If it evaluates to `true`, the question value is set to a value calculated using the [`setValueExpression`](#setValueExpression).
+A Boolean [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that controls when SurveyJS updates the question value. When the condition evaluates to `true`, SurveyJS sets the question value to the result of [`setValueExpression`](https://surveyjs.io/form-library/documentation/api-reference/question#setValueExpression).
 
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-
-[View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
+[Demo: Dynamically Set and Reset Question Values](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
 
 **Related APIs:** [`resetValueIf`](#resetValueIf)
 
@@ -468,8 +454,6 @@ If you want to display or hide a question based on a condition, specify the [`vi
 **Type**: `string`
 
 A Boolean expression. If it evaluates to `false`, this question becomes hidden.
-
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
 
 Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
 

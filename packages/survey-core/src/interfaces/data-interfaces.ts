@@ -15,11 +15,20 @@ export interface ISurveyData {
   setComment(name: string, newValue: string, locNotification: boolean | "text"): any;
   getFilteredProperties(): any;
   findQuestionByName(name: string): IQuestion;
+  // The questions that store their values here under the value name. Without it no question shares a value here.
+  getQuestionsByValueName?(valueName: string): Array<IQuestion>;
+  // A question here got another name or value name.
+  markQuestionListDirty?(): void;
+  // False while the record is hidden and its questions can't tell: a matrix row. The parents of the other questions tell it.
+  areQuestionsShown?(): boolean;
 }
 export interface ITextProcessorProp {
   text: string;
   returnDisplayValue?: boolean;
+  // encodeURIComponent(): the text is a URL
   doEncoding?: boolean;
+  // The text is HTML markup: the inserted values are shown as text and can't add markup or scripts
+  encodeHtml?: boolean;
   runAtDesign?: boolean;
   replaceUndefinedValues?: boolean;
   context?: Base;

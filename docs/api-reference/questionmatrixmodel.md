@@ -87,8 +87,6 @@ For a Multi-Select Matrix or Dynamic Matrix, the `columns` array should contain 
 
 A Boolean expression that is evaluated against each matrix column. If the expression evaluates to `false`, the column becomes hidden.
 
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-
 Use the `{item}` placeholder to reference the current column in the expression.
 
 Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
@@ -169,8 +167,6 @@ This array can contain primitive values or objects with the `text` (display valu
 **Type**: `string`
 
 A Boolean expression that is evaluated against each matrix row. If the expression evaluates to `false`, the row becomes hidden.
-
-A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
 
 Use the `{item}` placeholder to reference the current row in the expression.
 

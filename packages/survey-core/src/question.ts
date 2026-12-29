@@ -14,7 +14,7 @@ import { CustomWidgetCollection } from "./questionCustomWidgets";
 import { settings } from "./settings";
 import { SurveyModel } from "./survey";
 import { PanelModel, PanelModelBase } from "./panel";
-import { getDataQuestionName, setDataQuestion } from "./data/data-questions";
+import { setDataQuestion } from "./data/data-questions";
 import { RendererFactory } from "./rendererFactory";
 import { SurveyError } from "./survey-error";
 import { toCssClasses } from "./utils/cssClassBuilder";
@@ -146,28 +146,17 @@ export abstract class QuestionItemValueGetterContext extends ValueGetterContextC
     return false;
   }
   private getQuestionsBySameValueNames(): Array<Question> {
-    const res = new Array<Question>();
     const q = this.getQuestionData();
-    if (!q || !q.isQuestion) return res;
-    if (q.parent && q.parent.isPanel) {
-      this.fillQuestions((<PanelModel>q.parent).getQuestionsByValueName(q.getValueName()), q, res);
-    }
-    if (res.length === 0 && !!q.survey) {
-      this.fillQuestions((<any>q.survey).getQuestionsByValueName(q.getValueName()), q, res);
-    }
-    return res;
-  }
-  private fillQuestions(qs: Array<Question>, q: Question, res: Array<Question>): void {
-    if (Array.isArray(qs)) {
-      qs.forEach((question) => {
-        if (question !== q) {
-          res.push(question);
-        }
-      });
-    }
+    return !!q && q.isQuestion ? getQuestionsSharingValue(q).filter(question => question !== q) : [];
   }
   getRootObj(): any { return this.getQuestionData(); }
 }
+// The questions that store their values under the same value name in the same container (the survey, a record, a
+// composite), the question included. The survey doesn't know the questions of a record or a composite.
+function getQuestionsSharingValue(question: Question): Array<Question> {
+  return <Array<Question>>question.data?.getQuestionsByValueName?.(question.getValueName()) || [];
+}
+
 // The questions of a panel, by value name, as the survey finds a name.
 export class QuestionArrayGetterContext extends ValueGetterContextCore {
   constructor(private panel: PanelModelBase) {
@@ -175,7 +164,7 @@ export class QuestionArrayGetterContext extends ValueGetterContextCore {
   }
   protected isSearchNameRevert(): boolean { return true; }
   protected updateValueByItem(name: string, res: IValueGetterInfo): void {
-    setDataQuestion(res, this.panel.getQuestionByValueName(getDataQuestionName(name), true));
+    setDataQuestion(res, name, this.panel);
   }
 }
 
@@ -698,6 +687,11 @@ export class Question extends SurveyElement<Question>
     }
     this.onValueNameChanged(oldValueName);
   }
+  protected markParentQuestionListDirty(): void {
+    super.markParentQuestionListDirty();
+    // A matrix cell has no parent: its row indexes it.
+    this.data?.markQuestionListDirty?.();
+  }
   protected onValueNameChanged(oldValue: string): void {
     if (!this.survey) return;
     this.notifySurveyOnRenamed();
@@ -786,7 +780,13 @@ export class Question extends SurveyElement<Question>
     return this.getIsReadyDependendCore(false);
   }
   protected getDependedQuestionsByValueName(isDependOn: boolean): Array<IQuestion> {
-    return this.survey.questionsByValueName(this.getValueName());
+    return this.getQuestionsSharingValue();
+  }
+  protected getQuestionsSharingValue(): Array<Question> {
+    return getQuestionsSharingValue(this);
+  }
+  protected getOtherQuestionsSharingValue(): Array<Question> {
+    return this.getQuestionsSharingValue().filter(q => q !== this);
   }
   private getIsReadyDependendCore(isDependOn: boolean): Array<Question> {
     if (!this.survey) return [];
@@ -928,6 +928,12 @@ export class Question extends SurveyElement<Question>
     }
   }
   protected updateDependedQuestion(): void { }
+  // Set while the container pushes its new data (pushDataToQuestions)
+  public isValueStale: boolean;
+  // The question, or a question it is in, hasn't taken its new value yet
+  protected get isHoldingStaleValue(): boolean {
+    return !!this.isValueStale || !!(this.parentQuestion || this.getCustomQuestionWrapper())?.isHoldingStaleValue;
+  }
   protected resetDependedQuestion(): void { }
   private valueRevision: number = 0;
   // Created on the first read: only a question that a choicesFromQuestion points at needs it.
@@ -1015,8 +1021,6 @@ export class Question extends SurveyElement<Question>
   protected getUseDisplayValuesInDynamicTexts(): boolean { return this.useDisplayValuesInDynamicTexts; }
   /**
    * A Boolean expression. If it evaluates to `false`, this question becomes hidden.
-   *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    *
@@ -1477,6 +1481,11 @@ export class Question extends SurveyElement<Question>
   protected get isBuiltForStoredRecord(): boolean { return !!this.parentQuestion?.isBuildingChildrenForStoredRecords(); }
   // A records question while its value is being assigned (QuestionRecordsModel): its objects follow the assignment.
   protected isAssigningRecordsOfChildren(): boolean { return false; }
+  // What func writes is computed, not an edit, for this question and every one it is in (QuestionRecordsModel.refuseRecordEdit).
+  protected runComputedWritesAtAnyDepth(func: () => void): void {
+    const owner = this.parentQuestion || this.getCustomQuestionWrapper();
+    if (!!owner) owner.runComputedWritesAtAnyDepth(func); else func();
+  }
   /* The question is in an object a records question - at any depth - builds or updates while its value is
      being assigned. The values the assignment brings are not recalculated yet: a calculated value, or
      another question, reads what it read before the assignment. */
@@ -2160,8 +2169,6 @@ export class Question extends SurveyElement<Question>
   /**
    * A Boolean expression. If it evaluates to `true`, this question becomes required.
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    * @see isRequired
    */
@@ -2201,7 +2208,8 @@ export class Question extends SurveyElement<Question>
   public get questionName(): string {
     return this.name + "_" + this.id;
   }
-  public get requireUpdateCommentValue(): boolean { return this.showCommentArea; }
+  public get requireUpdateCommentValue(): boolean { return this.hasCommentForValue(this.value); }
+  public hasCommentForValue(value: any): boolean { return this.showCommentArea; }
   public readOnlyCallback: () => boolean;
   public get isReadOnly(): boolean {
     const isParentReadOnly = !!this.parent && this.parent.isReadOnly;
@@ -2274,8 +2282,6 @@ export class Question extends SurveyElement<Question>
   }
   /**
    * A Boolean expression. If it evaluates to `false`, this question becomes read-only.
-   *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
    *
    * Refer to the following help topic for more information: [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#conditional-visibility).
    *
@@ -2607,7 +2613,8 @@ export class Question extends SurveyElement<Question>
     if (this.isVisibleInSurvey) return false;
     if (!!this.page && this.page.isStartPage) return false;
     if (!this.survey) return true;
-    return !this.survey.hasVisibleQuestionByValueName(this);
+    if (this.data?.areQuestionsShown?.() === false) return true;
+    return !this.getOtherQuestionsSharingValue().some(q => q.isVisible && q.isParentVisible && q.parentQuestion === this.parentQuestion);
   }
   /**
    * Returns `true` if a parent element (page or panel) is visible.
@@ -2737,7 +2744,7 @@ export class Question extends SurveyElement<Question>
    * - `{panel.other_question_name}` (to access questions inside the same dynamic panel)
    * - `{row.other_question_name}` (to access questions inside the same dynamic matrix or multi-column dropdown)
    *
-   * An expression can also include built-in and custom functions for advanced calculations. For example, if the `defaultValue` should be today's date, set the `defaultValueExpression` to `"today()"`, and the corresponding built-in function will be executed each time the survey is loaded. Refer to the following help topic for more information: [Built-In Functions](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#built-in-functions).
+   * An expression can also include built-in and custom functions for advanced calculations. For example, if the `defaultValue` should be today's date, set the `defaultValueExpression` to `"today()"`. Refer to the following help topic for more information: [Built-In Functions](https://surveyjs.io/form-library/documentation/design-survey-conditional-logic#built-in-functions).
    *
    * [View Demo](https://surveyjs.io/form-library/examples/specify-default-question-value-dynamically (linkStyle))
    * @see defaultValue
@@ -2754,25 +2761,21 @@ export class Question extends SurveyElement<Question>
   /**
    * A Boolean [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions). If it evaluates to `true`, the question value is reset to [default](#defaultValue).
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
    * [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
    * @see setValueIf
    */
   @property() resetValueIf: string;
   /**
-   * A Boolean [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions). If it evaluates to `true`, the question value is set to a value calculated using the [`setValueExpression`](#setValueExpression).
+   * A Boolean [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that controls when SurveyJS updates the question value. When the condition evaluates to `true`, SurveyJS sets the question value to the result of [`setValueExpression`](https://surveyjs.io/form-library/documentation/api-reference/question#setValueExpression).
    *
-   * A survey parses and runs all expressions on startup. If any values used in the expression change, the survey re-evaluates it.
-   *
-   * [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
+   * [Demo: Dynamically Set and Reset Question Values](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
    * @see resetValueIf
    */
   @property() setValueIf: string;
   /**
    * An [expression](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions) that calculates the question value.
    *
-   * The `setValueExpression` is re-evaluated whenever a referenced question's value changes. If you also specify the [`setValueIf`](#setValueIf) expression, re-evaluation occurs only when it returns `true`.
+   * To apply the result conditionally, specify [`setValueIf`](#setValueIf).
    *
    * [View Demo](https://surveyjs.io/form-library/examples/set-question-value-dynamically/ (linkStyle))
    * @see defaultValueExpression
@@ -2868,8 +2871,7 @@ export class Question extends SurveyElement<Question>
     return this.correctAnswer;
   }
   protected checkIfAnswerCorrect(): boolean {
-    // caseSensitive is left to the settings: the survey's own value, else the global one
-    const isEqual = Helpers.checkIfValuesEqual(this.value, this.getCorrectAnswerValue(), { ignoreOrder: this.getAnswerCorrectIgnoreOrder(), trimStrings: true, settings: this.getSurveyRuntimeSettings() });
+    const isEqual = this.isValueEqualToCorrectAnswer();
     const correct = isEqual ? 1 : 0;
     const incorrect = this.quizQuestionCount - correct;
     const options = {
@@ -2885,6 +2887,24 @@ export class Question extends SurveyElement<Question>
     return options.result;
   }
   protected getAnswerCorrectIgnoreOrder(): boolean { return false; }
+  protected isValueEqualToCorrectAnswer(): boolean {
+    if (this.isEmpty() || !this.hasCorrectAnswerValue()) return false;
+    const value = this.value;
+    const correctAnswer = this.getCorrectAnswerValue();
+    const ignoreOrder = this.getAnswerCorrectIgnoreOrder();
+    // caseSensitive is left to the settings: the survey's own value, else the global one
+    const params = { ignoreOrder: ignoreOrder, trimStrings: true, settings: this.getSurveyRuntimeSettings() };
+    if (!ignoreOrder || !Array.isArray(value) || !Array.isArray(correctAnswer)) return Helpers.checkIfValuesEqual(value, correctAnswer, params);
+    if (value.length !== correctAnswer.length) return false;
+    // Helpers ignores the order by sorting, and objects can't be sorted. Every item takes its own pair instead.
+    const unmatched = [].concat(correctAnswer);
+    return value.every(item => {
+      const index = unmatched.findIndex(correctItem => Helpers.checkIfValuesEqual(item, correctItem, params));
+      if (index < 0) return false;
+      unmatched.splice(index, 1);
+      return true;
+    });
+  }
   /**
   * Returns `true` if a question answer matches the [`correctAnswer`](#correctAnswer) property value.
   *
@@ -3554,10 +3574,7 @@ export class Question extends SurveyElement<Question>
   // A key that belongs to any of them is a known key for all of them.
   protected isValueKeyKnown(key: string): boolean {
     if (this.hasValueKey(key)) return true;
-    if (!this.survey) return false;
-    const questions = this.survey.questionsByValueName(this.getValueName());
-    if (!Array.isArray(questions)) return false;
-    return questions.some((q: any) => q !== this && q instanceof Question && q.hasValueKey(key));
+    return this.getOtherQuestionsSharingValue().some(q => q.hasValueKey(key));
   }
   // Tells whether a value has the JSON shape getValueType() reports.
   protected isValueOfValueType(val: any): boolean {
@@ -3693,7 +3710,8 @@ export class Question extends SurveyElement<Question>
           }
         });
       } else {
-        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey());
+        // What the survey or a composite gives is an answer; a record leaves the default value expression running
+        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey() && !(<any>this.data instanceof Question));
         if (clearData && isEmpty) {
           this.isValueChangedDirectly = false;
         }
@@ -3744,9 +3762,13 @@ export class Question extends SurveyElement<Question>
   // the caller runs onSurveyValueChanged after conditions and triggers, if it needs it.
   updateFromSurvey(data: ISurveyData, clearData: boolean = false): void {
     const valName = this.getValueName();
-    this.updateValueFromSurvey(data.getValue(valName), clearData);
+    this.updateFromData(data.getValue(valName), data.getComment(valName), clearData);
+  }
+  // The push of every container
+  updateFromData(value: any, comment: string, clearData: boolean = false): void {
+    this.updateValueFromSurvey(value, clearData);
     if (this.requireUpdateCommentValue) {
-      this.updateCommentFromSurvey(data.getComment(valName));
+      this.updateCommentFromSurvey(comment || "");
     }
   }
   protected onChangeQuestionValue(newValue: any): void { }

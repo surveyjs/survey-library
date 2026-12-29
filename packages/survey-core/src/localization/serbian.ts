@@ -301,6 +301,8 @@ export var serbianStrings = {
   selectToRankEmptyRankedAreaText: "Svi izbori su izabrani za rangiranje",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Prevucite izbore ovde da biste ih rangirali",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang za {0}",
   // [Auto-translated] "OK"
   ok: "U redu",
   // [Auto-translated] "Cancel"
@@ -347,6 +349,8 @@ export var serbianStrings = {
   filterDialogTitle: "Filteri",
   // [Auto-translated] "Search"
   filterSearchLabel: "Pretraga",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Uslov za {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Pretraži po {0}",
   // [Auto-translated] "{0} or {1}"
@@ -493,8 +497,6 @@ export var serbianStrings = {
   richTextCopyLink: "Kopiraj link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Link za uređivanje",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ili mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Unesite link koji počinje sa http://, https:// ili mailto:"
 };

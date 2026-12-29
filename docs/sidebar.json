@@ -206,6 +206,10 @@
               "Title": "QuestionCommentModel"
             },
             {
+              "Name": "questionrichtextmodel",
+              "Title": "QuestionRichTextModel"
+            },
+            {
               "Name": "questionratingmodel",
               "Title": "QuestionRatingModel"
             },

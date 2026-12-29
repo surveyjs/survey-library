@@ -349,6 +349,8 @@ export var persianSurveyStrings = {
   filterDialogTitle: "فیلترها",
   // [Auto-translated] "Search"
   filterSearchLabel: "جستجو",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "شرایط برای {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "جستجو بر اساس {0}",
   // [Auto-translated] "{0} or {1}"

@@ -349,6 +349,8 @@ export var estonianSurveyStrings = {
   filterDialogTitle: "Filtrid",
   // [Auto-translated] "Search"
   filterSearchLabel: "Otsing",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Tingimused {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Otsi {0} järgi",
   // [Auto-translated] "{0} or {1}"

@@ -349,6 +349,8 @@ export var simplifiedChineseSurveyStrings = {
   filterDialogTitle: "筛选器",
   // [Auto-translated] "Search"
   filterSearchLabel: "搜索",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0}条件",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "按{0}搜索",
   // [Auto-translated] "{0} or {1}"

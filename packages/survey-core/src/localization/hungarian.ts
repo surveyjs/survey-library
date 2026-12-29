@@ -349,6 +349,8 @@ export var hungarianSurveyStrings = {
   filterDialogTitle: "Szűrők",
   // [Auto-translated] "Search"
   filterSearchLabel: "Keresés",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Feltétel a {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Keresés {0} szerint",
   // [Auto-translated] "{0} or {1}"

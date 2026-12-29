@@ -349,6 +349,8 @@ export var hebrewSurveyStrings = {
   filterDialogTitle: "מסננים",
   // [Auto-translated] "Search"
   filterSearchLabel: "חיפוש",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "תנאי {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "חיפוש לפי {0}",
   // [Auto-translated] "{0} or {1}"

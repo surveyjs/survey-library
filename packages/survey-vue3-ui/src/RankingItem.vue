@@ -44,7 +44,7 @@
 
         <!-- Events from the button must not reach the item: no drag start, no (un)ranking on click, no reordering by arrow keys -->
         <div
-          v-if="question.isRankDropdownVisible(item)"
+          v-if="question.isRankDropdownVisible(unrankedItem)"
           :class="question.cssClasses.itemRankDropdown"
           v-on:pointerdown.stop
           v-on:pointerup.stop
@@ -55,14 +55,9 @@
             :item="question.getRankDropdownAction(item)"
           ></SvComponent>
         </div>
-        <div
-          v-else-if="!unrankedItem && indexText"
-          :class="question.getItemIndexClasses(item)"
-        >
-          {{ indexText }}
-        </div>
-        <div v-else :class="question.getItemIndexClasses(item)">
-          <svg>
+        <div v-else :class="question.getItemIndexClasses(item, unrankedItem)">
+          <template v-if="indexText">{{ indexText }}</template>
+          <svg v-else>
             <use :xlink:href="question.emptyIndexSvgIcon"></use>
           </svg>
         </div>
@@ -88,6 +83,8 @@ const props = defineProps<{
   item: ItemValue;
   unrankedItem?: boolean;
 }>();
-const indexText = computed(() => props.question.getNumberByIndex(props.index));
+const indexText = computed(() =>
+  props.question.getNumberByIndex(props.index, props.unrankedItem)
+);
 useBase(() => props.item);
 </script>

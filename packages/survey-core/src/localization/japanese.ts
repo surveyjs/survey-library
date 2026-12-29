@@ -349,6 +349,8 @@ export var japaneseSurveyStrings = {
   filterDialogTitle: "フィルター",
   // [Auto-translated] "Search"
   filterSearchLabel: "検索",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0}の条件",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "{0}で検索",
   // [Auto-translated] "{0} or {1}"

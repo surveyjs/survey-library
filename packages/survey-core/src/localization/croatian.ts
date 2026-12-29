@@ -349,6 +349,8 @@ export var croatianStrings = {
   filterDialogTitle: "Filteri",
   // [Auto-translated] "Search"
   filterSearchLabel: "Pretraži",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Uvjet za {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Pretraži po {0}",
   // [Auto-translated] "{0} or {1}"

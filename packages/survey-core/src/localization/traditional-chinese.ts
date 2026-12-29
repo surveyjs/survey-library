@@ -349,6 +349,8 @@ export var traditionalChineseSurveyStrings = {
   filterDialogTitle: "篩選器",
   // [Auto-translated] "Search"
   filterSearchLabel: "搜尋",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0}條件",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "依{0}搜尋",
   // [Auto-translated] "{0} or {1}"

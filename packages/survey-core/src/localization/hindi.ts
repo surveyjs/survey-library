@@ -349,6 +349,8 @@ export var hindiStrings = {
   filterDialogTitle: "फिल्टर्स",
   // [Auto-translated] "Search"
   filterSearchLabel: "खोजें",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0} के लिए शर्त",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "{0} के अनुसार खोजें",
   // [Auto-translated] "{0} or {1}"

@@ -349,6 +349,8 @@ export var slovakSurveyStrings = {
   filterDialogTitle: "Filtre",
   // [Auto-translated] "Search"
   filterSearchLabel: "Vyhľadávanie",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Podmienka {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Vyhľadávanie podľa {0}",
   // [Auto-translated] "{0} or {1}"

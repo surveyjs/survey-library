@@ -349,6 +349,8 @@ export var dutchSurveyStrings = {
   filterDialogTitle: "Filters",
   // [Auto-translated] "Search"
   filterSearchLabel: "Zoeken",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Voorwaarde voor {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Zoeken op {0}",
   // [Auto-translated] "{0} or {1}"

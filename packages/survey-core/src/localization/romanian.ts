@@ -349,6 +349,8 @@ export var romanianSurveyStrings = {
   filterDialogTitle: "Filtre",
   // [Auto-translated] "Search"
   filterSearchLabel: "Caută",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Starea pentru {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Caută după {0}",
   // [Auto-translated] "{0} or {1}"

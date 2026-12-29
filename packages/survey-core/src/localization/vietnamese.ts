@@ -349,6 +349,8 @@ export var vietnameseSurveyStrings = {
   filterDialogTitle: "Bộ lọc",
   // [Auto-translated] "Search"
   filterSearchLabel: "Tìm kiếm",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Điều kiện cho {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Tìm kiếm theo {0}",
   // [Auto-translated] "{0} or {1}"

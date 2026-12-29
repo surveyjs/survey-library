@@ -349,6 +349,8 @@ export var polishSurveyStrings = {
   filterDialogTitle: "Filtry",
   // [Auto-translated] "Search"
   filterSearchLabel: "Szukaj",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Warunek {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Wyszukaj według {0}",
   // [Auto-translated] "{0} or {1}"

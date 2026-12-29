@@ -349,6 +349,8 @@ export var macedonianSurveyStrings = {
   filterDialogTitle: "Филтри",
   // [Auto-translated] "Search"
   filterSearchLabel: "Пребарување",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Услов за {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Пребарување по {0}",
   // [Auto-translated] "{0} or {1}"

@@ -349,6 +349,8 @@ export var welshSurveyStrings = {
   filterDialogTitle: "Hidlwyr",
   // [Auto-translated] "Search"
   filterSearchLabel: "Chwilio",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Cyflwr ar gyfer {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Chwilio yn ôl {0}",
   // [Auto-translated] "{0} or {1}"

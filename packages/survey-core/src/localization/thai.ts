@@ -349,6 +349,8 @@ export var thaiStrings = {
   filterDialogTitle: "ตัวกรอง",
   // [Auto-translated] "Search"
   filterSearchLabel: "ค้นหา",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "สภาพสําหรับ{0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "ค้นหาตาม{0}",
   // [Auto-translated] "{0} or {1}"

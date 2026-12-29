@@ -349,6 +349,8 @@ export var swedishSurveyStrings = {
   filterDialogTitle: "Filter",
   // "Search"
   filterSearchLabel: "Sök",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Villkor för {0}",
   // "Search by {0}"
   filterSearchPlaceholder: "Sök på {0}",
   // "{0} or {1}"

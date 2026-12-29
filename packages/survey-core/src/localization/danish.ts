@@ -349,6 +349,8 @@ export var danishSurveyStrings = {
   filterDialogTitle: "Filtre",
   // [Auto-translated] "Search"
   filterSearchLabel: "Søg",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Betingelse for {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Søg efter {0}",
   // [Auto-translated] "{0} or {1}"

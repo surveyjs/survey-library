@@ -80,7 +80,9 @@ export class ActionContainer<T extends BaseAction = Action> extends Base impleme
   // Eagerly assign renderedId to every action so that id numbering follows
   // model-construction order (deterministic for SSR) rather than first-render
   // order (which can differ between server and client).
+  // Without an id owner the actions wait for it: an id from the shared generator would stay for good.
   private assignRenderedIds(): void {
+    if (!this.getElementIdOwner()) return;
     this.getAllActions().forEach(a => { void a.renderedId; });
   }
   @property({ defaultValue: true }) isEmpty: boolean;

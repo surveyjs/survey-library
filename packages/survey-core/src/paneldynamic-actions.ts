@@ -208,8 +208,6 @@ export class PanelDynamicActions {
   /* cssClasses: the classes calcCssClasses has just computed - the question's cssClasses are not set yet
      then. Without them (a new tabAlign) the menu takes the question's and keeps its item classes. */
   public updateTabbedMenuCss(cssClasses?: any): void {
-    // A new tabAlign does not create the menu: the question may have no survey to take the ids from yet.
-    if (!cssClasses && !this.tabbedMenuValue) return;
     const tabbedMenu = this.tabbedMenu;
     tabbedMenu.containerCss = this.getTabbedMenuCss(cssClasses);
     if (!!cssClasses) {

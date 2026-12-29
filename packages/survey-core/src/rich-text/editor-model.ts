@@ -785,7 +785,7 @@ export class RichTextEditorModel {
       deleteLink: () => this.deleteHoveredLink(),
       keepSelection: (event: any) => this.keepSelection(event),
       aimLinkPopup: (event: any) => this.aimLinkPopup(event)
-    }, this.getLocale());
+    }, this.getLocale(), this.question?.getElementIdOwner());
     this.linkPreview.containerCss = richTextCss.linkPreview;
     applyRichTextToolbarChrome(this.linkPreview, "floating");
   }

@@ -383,6 +383,18 @@ describe("SSR-safe element ids", () => {
       expect(action.renderedId).toBe("s-sv-action_0");
     });
 
+    test("A locOwner that has no survey yet does not give the actions their ids", () => {
+      const question = new QuestionPanelDynamicModel("q");
+      const container = new AdaptiveActionContainer();
+      container.setItems([{ id: "a1" }]);
+      container.locOwner = question;
+      const survey = new SurveyModel({ pages: [{ name: "p1" }] });
+      survey.elementIdPrefix = "s-";
+      survey.pages[0].addElement(question);
+      expect(getIds(container)).toEqual(["s-sv-action_0"]);
+      expect(container.dotsItem.renderedId).toBe("s-sv-action_1");
+    });
+
     test("A container without an owner uses the default generator", () => {
       const container = new ActionContainer();
       container.setItems([{ id: "a1" }]);
@@ -454,19 +466,35 @@ describe("SSR-safe element ids", () => {
       expect(menu.actions.map(a => a.locTitle.renderedHtml)).toEqual(["D 1", "D 2", "D 3"]);
     });
 
-    test("Tabs of a dynamic panel that gets tabAlign before it is added to a survey", () => {
+    test("Tabs of a dynamic panel that creates its menu before it is added to a survey", () => {
+      const actions: Array<(question: QuestionPanelDynamicModel) => void> = [
+        question => { question.tabAlign = "left"; },
+        question => { void question.cssClasses; },
+        question => { question.locStrsChanged(); },
+        question => { void question.tabbedMenu; }
+      ];
+      actions.forEach(action => {
+        const survey = new SurveyModel({ pages: [{ name: "p1" }] });
+        survey.elementIdPrefix = "p-";
+        const question = new QuestionPanelDynamicModel("q");
+        question.displayMode = "tab";
+        question.panelCount = 2;
+        action(question);
+        survey.pages[0].addElement(question);
+        expect(question.tabbedMenu!.renderedActions.map(a => a.renderedId)).toEqual(["p-sv-action_0", "p-sv-action_1", "p-sv-action_2"]);
+      });
+    });
+
+    test("tabAlign that is set before the question is added to a survey", () => {
       const survey = new SurveyModel({ pages: [{ name: "p1" }] });
-      survey.elementIdPrefix = "p-";
       const question = new QuestionPanelDynamicModel("q");
       question.displayMode = "tab";
       question.tabAlign = "left";
       question.panelCount = 2;
       survey.pages[0].addElement(question);
-      const menu = question.tabbedMenu!;
-      expect(menu.renderedActions.map(a => a.renderedId)).toEqual(["p-sv-action_1", "p-sv-action_2", "p-sv-action_0"]);
       // The classes of the menu are set when the classes of the question are requested, as a render does.
       expect(question.cssClasses.tabsRoot).toBe("sd-tabs-toolbar");
-      expect(menu.containerCss).toBe("sd-tabs-toolbar sd-tabs-toolbar--left");
+      expect(question.tabbedMenu!.containerCss).toBe("sd-tabs-toolbar sd-tabs-toolbar--left");
     });
 
     test("Remove button of a panel that is drawn outside of a toolbar", () => {
@@ -513,9 +541,13 @@ describe("SSR-safe element ids", () => {
       }, { questionsOnPageMode: "inputPerPage" });
     });
 
-    test("Toolbar of a rich text question", () => {
-      checkIds({ type: "richtext", name: "q" },
-        survey => new RichTextEditorModel(<QuestionRichTextModel>survey.getQuestionByName("q")).toolbar.actions);
+    test("Toolbar and link preview of a rich text question", () => {
+      const ids = checkIds({ type: "richtext", name: "q" }, survey => {
+        const editor = new RichTextEditorModel(<QuestionRichTextModel>survey.getQuestionByName("q"));
+        return editor.toolbar.actions.concat(editor.linkPreview.actions);
+      });
+      expect(ids.length).toBe(12);
+      expect(new Set(ids).size).toBe(12);
     });
 
     // React StrictMode creates the editor twice.

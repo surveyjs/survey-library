@@ -1,6 +1,7 @@
 import { Action } from "../actions/action";
 import { ActionContainer } from "../actions/container";
 import { getLocaleString } from "../surveyStrings";
+import { IElementIdOwner } from "../survey-id-generator";
 
 export interface IRichTextLinkPreviewHost {
   copyLink(): void;
@@ -17,7 +18,7 @@ export interface IRichTextToolbarHost {
   keepSelection(event: any): void;
 }
 
-export function createRichTextToolbar(host: IRichTextToolbarHost, mode: "inline" | "block", locale?: string): ActionContainer {
+export function createRichTextToolbar(host: IRichTextToolbarHost, mode: "inline" | "block", locale?: string, elementIdOwner?: IElementIdOwner): ActionContainer {
   const toolbar = new ActionContainer();
   const actions = [
     button(host, "rich-text-bold", "richTextBold", "bold", locale),
@@ -31,6 +32,8 @@ export function createRichTextToolbar(host: IRichTextToolbarHost, mode: "inline"
   ];
   actions[5].visible = mode === "block";
   actions[6].visible = mode === "block";
+  // Not locOwner: the titles are set as plain text in the current locale.
+  toolbar.elementIdOwner = elementIdOwner;
   toolbar.actions = actions;
   applyRichTextToolbarChrome(toolbar, "floating");
   return toolbar;

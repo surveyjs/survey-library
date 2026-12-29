@@ -100,7 +100,7 @@ export class RichTextEditorModel {
     this.mode = options?.mode || (question && question.acceptCarriageReturn === false ? "inline" : "block");
     this.onInputCallback = options?.onInput;
     this.commands = options?.commands;
-    this.toolbar = createRichTextToolbar(this, this.mode, this.getLocale());
+    this.toolbar = createRichTextToolbar(this, this.mode, this.getLocale(), question?.getElementIdOwner());
     this.ensureLinkPreview();
     const linkButton = this.linkAction();
     if (linkButton) linkButton.onMouseDown = (event: any) => this.aimLinkPopup(event);

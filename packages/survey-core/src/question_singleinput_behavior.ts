@@ -301,6 +301,7 @@ export class QuestionSingleInputBehavior {
   private createSingleInputActions() {
     if ((<any>this.survey)?.currentSingleQuestion !== this.question) return undefined;
     const singleInputActions = new ActionContainer();
+    singleInputActions.locOwner = this.question;
     singleInputActions.actions = this.getSingleQuestionActions();
     return singleInputActions;
   }

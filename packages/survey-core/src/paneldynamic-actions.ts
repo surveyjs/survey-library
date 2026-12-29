@@ -155,6 +155,8 @@ export class PanelDynamicActions {
         enabled: <any>new ComputedUpdater(() => question.enableRemovePanel !== false),
         data: { question: question, panel: panel }
       });
+      // The renderers draw it without a container when it is on the right.
+      action.owner = question;
       action.cssClasses = question.survey?.getCss().actionBar || defaultActionBarCss;
       this.removePanelActions[panel.uniqueId] = action;
     }
@@ -192,6 +194,8 @@ export class PanelDynamicActions {
     if (!this.tabbedMenuValue) {
       Base.runUntracked(() => {
         this.tabbedMenuValue = new AdaptiveActionContainer<PanelDynamicTabbedMenuItem>();
+        // Before the items are added: the tabs take their ids from the survey of the question.
+        this.tabbedMenuValue.locOwner = this.owner.question;
         this.tabbedMenuValue.dotsItem.popupModel.showPointer = false;
         this.tabbedMenuValue.dotsItem.popupModel.verticalPosition = "bottom";
         this.tabbedMenuValue.dotsItem.popupModel.horizontalPosition = "center";
@@ -204,6 +208,8 @@ export class PanelDynamicActions {
   /* cssClasses: the classes calcCssClasses has just computed - the question's cssClasses are not set yet
      then. Without them (a new tabAlign) the menu takes the question's and keeps its item classes. */
   public updateTabbedMenuCss(cssClasses?: any): void {
+    // A new tabAlign does not create the menu: the question may have no survey to take the ids from yet.
+    if (!cssClasses && !this.tabbedMenuValue) return;
     const tabbedMenu = this.tabbedMenu;
     tabbedMenu.containerCss = this.getTabbedMenuCss(cssClasses);
     if (!!cssClasses) {

@@ -38,6 +38,7 @@ const MARKS: { [command: string]: string[] } = {
 const INLINE_MARKS = ["strong", "b", "em", "i", "u", "s", "strike", "del", "a"];
 // Long enough for the pointer to cross the gap between the link and the bar under it.
 const LINK_PREVIEW_HIDE_MS = 200;
+const LINK_POPUP_CLASS = "sd-rich-text__link-popup";
 
 export class RichTextEditorModel {
   public toolbar: ActionContainer;
@@ -71,13 +72,12 @@ export class RichTextEditorModel {
   private linkPopupOwner: any;
   private linkPopupTarget: HTMLElement | undefined;
   private hoveredLink: HTMLAnchorElement | undefined;
-  private linkPreviewOpenState = false;
-  private linkPreviewStyleValue: { top: string, left: string } = { top: "0px", left: "0px" };
   private previewHeld = false;
   private previewHideTimer: any;
   private toolbarOpenState = false;
   private box: HTMLElement | undefined;
   public toolbarPopup: PopupModel;
+  public linkPreviewPopup: PopupModel;
   private selectionRoots: EventTarget[] = [];
   public onState?: () => void;
   private onSelectionChange = (): void => this.rememberSelection();
@@ -106,6 +106,7 @@ export class RichTextEditorModel {
     if (linkButton) linkButton.onMouseDown = (event: any) => this.aimLinkPopup(event);
     this.applyToolbarChrome();
     this.setupToolbarPopup();
+    this.setupLinkPreviewPopup();
     this.setupLinkPopup();
     this.watchDesignMode();
   }
@@ -156,11 +157,7 @@ export class RichTextEditorModel {
   }
 
   public get linkPreviewOpen(): boolean {
-    return this.linkPreviewOpenState;
-  }
-
-  public get linkPreviewStyle(): { top: string, left: string } {
-    return this.linkPreviewStyleValue;
+    return this.linkPreviewPopup.isVisible;
   }
 
   public get placeholder(): string {
@@ -207,6 +204,11 @@ export class RichTextEditorModel {
     this.watchDesignMode();
     this.ensureLinkPreview();
     if (!this.toolbarPopup || this.toolbarPopup.isDisposed)this.setupToolbarPopup();
+    if (this.linkPreviewPopup.isDisposed) {
+      this.setupLinkPreviewPopup();
+      // The renderer still holds the disposed popups.
+      this.notify();
+    }
     if (!this.linkPopup || this.linkPopup.isDisposed)this.setupLinkPopup();
     this.refreshLink();
   }
@@ -226,12 +228,8 @@ export class RichTextEditorModel {
       this.element.removeEventListener("mouseout", this.onAreaMouseOut);
       this.element.removeEventListener("scroll", this.onAreaScroll);
     }
-    this.clearPreviewTimer();
-    this.hoveredLink = undefined;
-    this.previewHeld = false;
-    this.linkPreviewOpenState = false;
+    this.closeLinkPreview();
     this.linkPopupTarget = undefined;
-    if (this.linkPopup && !this.linkPopup.isDisposed)this.bindLinkPopup(this.linkAction());
     this.unwatchDialogFocus();
     this.unbindSelection();
     this.unbindBox();
@@ -265,6 +263,7 @@ export class RichTextEditorModel {
     }
     this.linkPopup = undefined;
     if (this.toolbarPopup && !this.toolbarPopup.isDisposed)this.toolbarPopup.dispose();
+    if (!this.linkPreviewPopup.isDisposed)this.linkPreviewPopup.dispose();
     if (this.linkSurvey && !this.linkSurvey.isDisposed)this.linkSurvey.dispose();
     this.linkSurvey = undefined;
     this.linkPopupOwner = undefined;
@@ -304,8 +303,9 @@ export class RichTextEditorModel {
     this.rememberSelection();
   }
 
+  // The preview bar contains the link popup when its edit button opens it. The popup's inputs need the mouse press.
   public keepSelection = (event: any): void => {
-    if (event && event.preventDefault) event.preventDefault();
+    if (event && event.preventDefault && !this.isNodeInside(event.target, LINK_POPUP_CLASS)) event.preventDefault();
   };
 
   private get inline(): boolean {
@@ -725,7 +725,7 @@ export class RichTextEditorModel {
       focusFirstQuestionAutomatic: false,
       widthMode: "responsive",
       elements: [
-        { type: "text", name: "url", title: this.getString("richTextLinkUrl"), titleLocation: "top", textUpdateMode: "onTyping" },
+        { type: "text", name: "url", title: this.getString("richTextLinkUrl"), placeholder: this.getString("richTextLinkPlaceholder"), titleLocation: "top", textUpdateMode: "onTyping" },
         { type: "text", name: "text", title: this.getString("richTextLinkText"), titleLocation: "top", textUpdateMode: "onTyping" }
       ]
     });
@@ -758,7 +758,7 @@ export class RichTextEditorModel {
       verticalPosition: "bottom",
       horizontalPosition: "center",
       canShrink: false,
-      cssClass: "sd-rich-text__link-popup",
+      cssClass: LINK_POPUP_CLASS,
       getTargetCallback: (container: HTMLElement) => this.resolveLinkPopupTarget(container)
     });
     // "flex" lets the sheet move left when the button sits near the window edge.
@@ -786,6 +786,7 @@ export class RichTextEditorModel {
       keepSelection: (event: any) => this.keepSelection(event),
       aimLinkPopup: (event: any) => this.aimLinkPopup(event)
     }, this.getLocale());
+    this.linkPreview.containerCss = richTextCss.linkPreview;
     applyRichTextToolbarChrome(this.linkPreview, "floating");
   }
 
@@ -847,47 +848,54 @@ export class RichTextEditorModel {
   };
 
   private onAreaScroll = (): void => {
-    if (!this.linkPreviewOpenState || !this.hoveredLink || !this.element || !this.element.contains(this.hoveredLink)) return;
+    if (!this.linkPreviewOpen || !this.hoveredLink || !this.element || !this.element.contains(this.hoveredLink)) return;
     this.positionLinkPreview(this.hoveredLink);
-    this.notify();
+    this.linkPreviewPopup.recalculatePosition(false);
   };
 
   private showLinkPreview(anchor: HTMLAnchorElement): void {
     if (this.linkDialogOpen || !this.element || !this.element.contains(anchor)) return;
     const href = anchor.getAttribute("href") || "";
-    if (this.hoveredLink === anchor && this.linkPreviewOpenState) {
-      const url = this.previewAction("rich-text-link-preview-url");
-      if (url && url.title !== href) {
-        url.title = href;
-        url.tooltip = href;
-        this.notify();
-      }
-      return;
-    }
-    this.hoveredLink = anchor;
-    this.previewHeld = true;
     const url = this.previewAction("rich-text-link-preview-url");
     if (url) {
       url.title = href;
       url.tooltip = href;
     }
+    if (this.hoveredLink === anchor && this.linkPreviewOpen) return;
+    this.hoveredLink = anchor;
+    this.previewHeld = true;
     this.refreshPreviewLabels();
     this.positionLinkPreview(anchor);
     this.bindLinkPopup(this.previewAction("rich-text-link-edit"));
-    this.linkPreviewOpenState = true;
-    this.notify();
+    this.showBarPopup(this.linkPreviewPopup);
   }
 
   private hideLinkPreview(): void {
     this.clearPreviewTimer();
-    if (this.linkDialogOpen) return;
-    const wasOpen = this.linkPreviewOpenState;
+    if (!this.linkDialogOpen)this.closeLinkPreview();
+  }
+
+  private closeLinkPreview(): void {
+    this.clearPreviewTimer();
     this.hoveredLink = undefined;
     this.previewHeld = false;
-    this.linkPreviewOpenState = false;
     this.bindLinkPopup(this.linkAction());
-    if (wasOpen)this.notify();
+    if (!this.linkPreviewPopup.isDisposed)this.linkPreviewPopup.hide();
+    this.setPreviewAnchorPosition("", "", "");
   }
+
+  // The popup can hide itself: Escape in the bar, or a scroll that takes the bar out of view.
+  private onLinkPreviewVisibility = (_sender: PopupModel, options: { isVisible: boolean }): void => {
+    if (options.isVisible || !this.hoveredLink) return;
+    if (!this.linkDialogOpen) {
+      this.closeLinkPreview();
+      return;
+    }
+    // The link popup is drawn inside the bar. While it is open the bar stays.
+    queueMicrotask(() => {
+      if (this.linkDialogOpen && !this.linkPreviewPopup.isDisposed)this.showBarPopup(this.linkPreviewPopup);
+    });
+  };
 
   private schedulePreviewHide(): void {
     this.clearPreviewTimer();
@@ -949,6 +957,20 @@ export class RichTextEditorModel {
     return true;
   }
 
+  private get previewAnchor(): HTMLElement | undefined {
+    return this.box && this.box.querySelector("." + richTextCss.linkPreviewAnchor) as HTMLElement || undefined;
+  }
+
+  private setPreviewAnchorPosition(top: string, left: string, height: string): void {
+    const anchor = this.previewAnchor;
+    if (!anchor) return;
+    anchor.style.top = top;
+    anchor.style.left = left;
+    anchor.style.height = height;
+  }
+
+  // The popup is placed under an element of the box that covers the link's line. The link itself is not
+  // the target: it is inside the scrolling editing area, and a scroll would fit the popup into that area.
   private positionLinkPreview(anchor: HTMLAnchorElement): void {
     const box = this.box || this.element;
     if (!box) return;
@@ -959,12 +981,11 @@ export class RichTextEditorModel {
     const unit = parsed > 0 ? parsed : 8;
     // Figma 7036:13278 is 290px, 36.25 of the 8px unit.
     const width = Math.min(36.25 * unit, boxRect.width || 36.25 * unit);
-    const gap = 0.5 * unit;
     let left = linkRect.left - boxRect.left;
     const maxLeft = Math.max(0, boxRect.width - width);
     if (left > maxLeft) left = maxLeft;
     if (left < 0) left = 0;
-    this.linkPreviewStyleValue = { top: Math.round(linkRect.bottom - boxRect.top + gap) + "px", left: Math.round(left) + "px" };
+    this.setPreviewAnchorPosition((linkRect.top - boxRect.top) + "px", left + "px", linkRect.height + "px");
   }
 
   private anchorFromNode(node: Node | null): HTMLAnchorElement | undefined {
@@ -981,9 +1002,12 @@ export class RichTextEditorModel {
   }
 
   private nodeInPreview(node: Node | null): boolean {
+    return this.isNodeInside(node, richTextCss.linkPreview) || this.isNodeInside(node, LINK_POPUP_CLASS);
+  }
+
+  private isNodeInside(node: Node | null, className: string): boolean {
     const element = !node ? undefined : node.nodeType === 1 ? node as HTMLElement : node.parentElement;
-    if (!element || !element.closest) return false;
-    return !!element.closest("." + richTextCss.linkPreview) || !!element.closest(".sd-rich-text__link-popup");
+    return !!element && !!element.closest && !!element.closest("." + className);
   }
 
   private onLinkPopupVisibility = (_sender: PopupModel, options: { isVisible: boolean }): void => {
@@ -1030,6 +1054,7 @@ export class RichTextEditorModel {
     const textQuestion = survey.getQuestionByName("text");
     const remove = survey.navigationBar.getActionById("rich-text-remove-link");
     urlQuestion.title = this.getString("richTextLinkUrl");
+    urlQuestion.placeholder = this.getString("richTextLinkPlaceholder");
     textQuestion.title = this.getString("richTextLinkText");
     if (remove) remove.title = this.getString("richTextRemoveLink");
     urlQuestion.clearErrors();
@@ -1049,7 +1074,7 @@ export class RichTextEditorModel {
     if (!survey) return true;
     const urlQuestion = survey.getQuestionByName("url");
     const textQuestion = survey.getQuestionByName("text");
-    const url = String(urlQuestion.value || "").trim();
+    const url = completeLinkUrl(String(urlQuestion.value || "").trim());
     urlQuestion.clearErrors();
     if (url && !schemeAllowed(hrefScheme(url))) {
       urlQuestion.addError(this.getString("richTextLinkInvalid"));
@@ -1286,41 +1311,52 @@ export class RichTextEditorModel {
     this.syncToolbarPopup();
   }
 
-  // The floating bar is the same kind of popup as the link dialog: fixed, so a matrix table
-  // does not clip it, and placed again when it does not fit the window.
+  // The floating bar and the link's hover bar are the same kind of popup as the link dialog: fixed, so
+  // a matrix table does not clip them, and placed again when they do not fit the window.
   private setupToolbarPopup(): void {
-    const popup = new PopupModel("sv-action-bar", { model: this.toolbar }, {
+    this.toolbarPopup = this.createBarPopup(this.toolbar, "sd-rich-text__toolbar-popup", () => (this.box || this.element) as HTMLElement);
+  }
+
+  private setupLinkPreviewPopup(): void {
+    const popup = this.createBarPopup(this.linkPreview, "sd-rich-text__link-preview-popup", () => this.previewAnchor as HTMLElement);
+    popup.setWidthByTarget = true;
+    popup.onVisibilityChanged.add(this.onLinkPreviewVisibility);
+    this.linkPreviewPopup = popup;
+  }
+
+  private createBarPopup(bar: ActionContainer, cssClass: string, getTarget: () => HTMLElement): PopupModel {
+    const popup = new PopupModel("sv-action-bar", { model: bar }, {
       showPointer: false,
       isModal: false,
       displayMode: "popup",
       verticalPosition: "bottom",
       horizontalPosition: "center",
       canShrink: false,
-      cssClass: "sd-rich-text__toolbar-popup",
-      getTargetCallback: () => (this.box || this.element) as HTMLElement
+      cssClass: cssClass,
+      getTargetCallback: getTarget
     });
     // "center" with "fixed" lines the sheet up with the left edge of the field.
     popup.positionMode = "fixed";
     popup.isFocusedContent = false;
     popup.isFocusedContainer = false;
     popup.shouldUpdatePositionOnScroll = () => true;
-    this.toolbarPopup = popup;
+    return popup;
+  }
+
+  private showBarPopup(popup: PopupModel): void {
+    if (popup.isVisible) {
+      popup.recalculatePosition(false);
+      return;
+    }
+    popup.show();
+    popup.recalculatePositionAfterRender(true);
   }
 
   private syncToolbarPopup(): void {
     const popup = this.toolbarPopup;
     if (!popup || popup.isDisposed) return;
-    const open = this.isFloatingToolbarOpen();
-    if (open === popup.isVisible) {
-      if (open)popup.recalculatePosition(false);
-      return;
-    }
-    if (open) {
-      popup.show();
-      popup.recalculatePositionAfterRender(true);
-    } else {
-      popup.hide();
-    }
+    if (this.isFloatingToolbarOpen())this.showBarPopup(popup);
+    else popup.hide();
   }
 
   private isFloatingToolbarOpen(): boolean {
@@ -2625,6 +2661,17 @@ function soleEditorLink(text: string): string | undefined {
   const links = collectEditorLinks(value);
   if (links.length !== 1 || links[0].start !== 0 || links[0].end !== value.length) return undefined;
   return links[0].url;
+}
+
+const LINK_EMAIL = /^[^\s@\/\\:?#]+@[^\s@\/\\:?#.]+(\.[^\s@\/\\:?#.]+)+$/;
+const LINK_HOST = /^[^\s@\/\\:?#.]+(\.[^\s@\/\\:?#.]+)+(:\d+)?([\/?#]\S*)?$/;
+
+// Adds the scheme that the user left out. The host needs a dot: a single word is more likely a mistake.
+// "example.com:8080" has no scheme, although hrefScheme finds one. A backslash is a Windows path.
+function completeLinkUrl(url: string): string {
+  if (schemeAllowed(hrefScheme(url))) return url;
+  if (LINK_EMAIL.test(url)) return "mailto:" + url;
+  return LINK_HOST.test(url) ? "https://" + url : url;
 }
 
 function linkLabel(url: string, label: string | undefined): string {

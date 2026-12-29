@@ -3,6 +3,7 @@ import { SurveyModel } from "../../src/survey";
 import { QuestionMatrixDynamicModel } from "../../src/question_matrixdynamic";
 import { QuestionPanelDynamicModel } from "../../src/question_paneldynamic";
 import { Question } from "../../src/question";
+import { ComponentCollection } from "../../src/question_custom";
 import { settings } from "../../src/settings";
 import { FunctionFactory } from "../../src/functionsfactory";
 import { ConsoleWarnings } from "../../src/console-warnings";
@@ -13,6 +14,7 @@ import { ListModel } from "../../src/list";
 import { Action } from "../../src/actions/action";
 import { PopupModalManager } from "../../src/popup-modal-manager";
 import { IDialogOptions } from "../../src/popup";
+import "../../src/question_ranking";
 import {
   flush, IServerCall, FakeServerSource, serverRecords, createMatrix, createPanel, rowValues, panelValues,
   REFILL_TURNS, keyedSource, recordWithKey, CapabilitySource
@@ -489,6 +491,114 @@ describe("Remote data source: an operation the source cannot take is refused and
         ConsoleWarnings.warn = oldWarn;
       }
     });
+  });
+});
+
+/* A question computes a value from a stored record and writes it back: a ranking completes a partial order, an
+   expression is calculated. A source that cannot take the update refuses the write and the stored record is shown
+   again: the question computes the value once more, which is not an edit. */
+describe("Remote data source: a value computed from a record the source cannot update", () => {
+  const ranking = { type: "ranking", name: "priority", choices: [1, 2] };
+  const panelOf = (name: string, element: any): any => ({ type: "paneldynamic", name: name, templateElements: [element] });
+  const matrixOf = (detailElement: any): any => ({ type: "matrixdynamic", name: "q", rowCount: 0,
+    columns: [{ name: "customer", cellType: "text" }], detailPanelMode: "underRow", detailElements: [detailElement] });
+  function create(element: any, record: any, surveyJson?: any): { question: any, source: CapabilitySource, errors: Array<string> } {
+    const survey = new SurveyModel(Object.assign({ elements: [element] }, surveyJson));
+    const errors: Array<string> = [];
+    survey.onDataSourceError.add((_, options) => { errors.push(options.operation); });
+    const question = <any>survey.getQuestionByName("q");
+    const source = new CapabilitySource([record], undefined, false);
+    question.dataSource = source;
+    return { question: question, source: source, errors: errors };
+  }
+  function showDetail(question: any): any {
+    const row = question.visibleRows[0];
+    row.showDetailPanel();
+    return row.detailPanel;
+  }
+  const inFirstPanel = (question: any, name: string): any => question.panels[0].getQuestionByName(name);
+
+  [[1], ["old"]].forEach((priority: Array<any>): void => {
+    test("matrix: the details with a Dynamic Panel open, Bug#12671, priority: " + JSON.stringify(priority), () => {
+      const { question, source, errors } = create(matrixOf(panelOf("items", ranking)), { customer: "A", items: [{ priority: priority }] }, { readOnly: true });
+      const items = showDetail(question).getQuestionByName("items");
+      expect(inFirstPanel(items, "priority").value, "#1: the order is completed").toEqual([1, 2]);
+      expect(question.value, "#2: a computed value reaches the window").toEqual([{ customer: "A", items: [{ priority: [1, 2] }] }]);
+      expect(source.records, "#3: the source keeps its record").toEqual([{ customer: "A", items: [{ priority: priority }] }]);
+      expect(source.calls, "#4: no source call").toEqual([]);
+      expect(errors, "#5: nobody edited the record").toEqual([]);
+    });
+  });
+  test("matrix: validate() builds the details that are not shown, Bug#12671", () => {
+    const { question } = create(matrixOf(panelOf("items", ranking)), { customer: "A", items: [{ priority: [1] }] });
+    expect(question.validate(), "#1").toBe(true);
+    expect(question.value, "#2").toEqual([{ customer: "A", items: [{ priority: [1, 2] }] }]);
+  });
+  test("panel: a nested Dynamic Panel with a partial order, Bug#12671", () => {
+    const { question, source } = create(panelOf("q", panelOf("items", ranking)), { items: [{ priority: [1] }] });
+    expect(inFirstPanel(inFirstPanel(question, "items"), "priority").value, "#1").toEqual([1, 2]);
+    expect(source.calls, "#2: no source call").toEqual([]);
+  });
+  test("panel: a nested Dynamic Panel with an expression, Bug#12671", () => {
+    const items = { type: "paneldynamic", name: "items", templateElements: [
+      { type: "text", name: "a" }, { type: "expression", name: "sum", expression: "{panel.a} + 1" }] };
+    const { question, source } = create(panelOf("q", items), { items: [{ a: 1 }, { a: 2 }] });
+    expect(question.value, "#1").toEqual([{ items: [{ a: 1, sum: 2 }, { a: 2, sum: 3 }] }]);
+    expect(source.calls, "#2: no source call").toEqual([]);
+  });
+  test("matrix: a partial order set from code is refused once, Bug#12671", () => {
+    const cell = create({ type: "matrixdynamic", name: "q", rowCount: 0, columns: [{ name: "priority", cellType: "ranking", choices: [1, 2] }] }, { priority: [1] });
+    const cellQuestion = cell.question.visibleRows[0].cells[0].question;
+    cellQuestion.value = [2];
+    expect(cellQuestion.value, "#1: a cell").toEqual([1, 2]);
+    expect(cell.errors, "#2: a cell").toEqual(["update"]);
+    const detail = create(matrixOf(ranking), { customer: "A", priority: [1] });
+    const detailQuestion = showDetail(detail.question).getQuestionByName("priority");
+    detailQuestion.value = [2];
+    expect(detailQuestion.value, "#3: a detail question").toEqual([1, 2]);
+    expect(detail.errors, "#4: a detail question").toEqual(["update"]);
+  });
+  test("matrix: choices are added to a ranking at any depth of the details, Bug#12671", () => {
+    ComponentCollection.Instance.add({ name: "itemsholder", elementsJSON: [panelOf("items", ranking)] });
+    ComponentCollection.Instance.add({ name: "customitems", questionJSON: panelOf("items", ranking) });
+    try {
+      const stored = [{ priority: [2, 1] }];
+      const checks: Array<{ name: string, element: any, record: any, getItems: (detail: any) => any }> = [
+        { name: "a Dynamic Panel", element: panelOf("items", ranking), record: { items: stored }, getItems: detail => detail.getQuestionByName("items") },
+        { name: "two Dynamic Panels", element: panelOf("outer", panelOf("items", ranking)), record: { outer: [{ items: stored }] },
+          getItems: detail => inFirstPanel(detail.getQuestionByName("outer"), "items") },
+        { name: "a composite", element: { type: "itemsholder", name: "holder" }, record: { holder: { items: stored } },
+          getItems: detail => detail.getQuestionByName("holder").contentPanel.getQuestionByName("items") },
+        { name: "a custom question", element: { type: "customitems", name: "holder" }, record: { holder: stored },
+          getItems: detail => detail.getQuestionByName("holder").contentQuestion }
+      ];
+      checks.forEach(check => {
+        const { question, source } = create(matrixOf(check.element), Object.assign({ customer: "A" }, check.record));
+        const priority = inFirstPanel(check.getItems(showDetail(question)), "priority");
+        priority.choices = [1, 2, 3];
+        expect(priority.value, check.name).toEqual([2, 1, 3]);
+        expect(source.calls, check.name + ": no source call").toEqual([]);
+      });
+    } finally {
+      ComponentCollection.Instance.remove("itemsholder");
+      ComponentCollection.Instance.remove("customitems");
+    }
+  });
+  test("matrix: an edit in a Dynamic Panel of the details is still refused, Bug#12671", () => {
+    const { question, errors } = create(matrixOf(panelOf("items", { type: "text", name: "a" })), { customer: "A", items: [{ a: "a0" }] });
+    const a = inFirstPanel(showDetail(question).getQuestionByName("items"), "a");
+    a.value = "edited";
+    expect(a.value, "#1: the stored value is shown").toBe("a0");
+    expect(question.value, "#2: the window keeps the record").toEqual([{ customer: "A", items: [{ a: "a0" }] }]);
+    expect(errors, "#3: reported once").toEqual(["update"]);
+  });
+  test("matrix: panels with default values added in the details are still refused, Bug#12671", () => {
+    const { question, errors } = create(matrixOf(panelOf("items", { type: "text", name: "a", defaultValue: "def" })), { customer: "A", items: [{ a: "a0" }] });
+    const items = showDetail(question).getQuestionByName("items");
+    items.panelCount = 3;
+    expect(items.panelCount, "#1: the stored panels are shown").toBe(1);
+    expect(question.value, "#2: the window keeps the record").toEqual([{ customer: "A", items: [{ a: "a0" }] }]);
+    expect(errors, "#3: reported once").toEqual(["update"]);
   });
 });
 

@@ -25,9 +25,9 @@ export function getFilterValueText(value: any): string {
 }
 export function buildSearchFragment(field: IDataSourceFilterField, text: string): string {
   const variable = "{" + field.valueName + "}";
-  const items = getFieldChoiceItems(field);
+  const items = getSearchItems(field);
   if (items.length > 0) {
-    // A choice field matches on what the user sees, not on what is stored. displayValue() cannot do
+    // A choice or a Yes/No field matches on what the user sees, not on what is stored. displayValue() cannot do
     // this - functionsfactory.ts:695 resolves survey questions, not record fields - so the match is
     // computed here and the matching values are expanded into the expression.
     const values: Array<any> = [];
@@ -40,6 +40,17 @@ export function buildSearchFragment(field: IDataSourceFilterField, text: string)
   }
   return variable + " contains " + toExpressionConst(text);
 }
+// The items the search matches by their text: the field's choices, or the two labels of a Boolean
+// question with the values it stores for them. The labels are not a part of getFieldChoiceItems(): a
+// boolean field has an editor kind of its own and must not turn into a list of choices.
+function getSearchItems(field: IDataSourceFilterField): Array<any> {
+  const items = getFieldChoiceItems(field);
+  if (items.length > 0) return items;
+  const q: any = field.templateQuestion;
+  // A custom question shows its content question's labels.
+  const source: any = !!q && q.contentQuestion || q;
+  return !!source && source.getType() === "boolean" ? source.getValueChoices() : [];
+}
 // The same case rule the expression language itself applies, so the display match and the value
 // match never disagree.
 function containsText(value: string, text: string): boolean {
@@ -48,8 +59,8 @@ function containsText(value: string, text: string): boolean {
   return value.toLowerCase().indexOf(text.toLowerCase()) > -1;
 }
 // The choices the respondent sees for the field: the ones the target resolved for it, else those of
-// the question that supplies the editor, else none. A field with no choices is searched by
-// "contains" over the raw value - which is also what a choicesByUrl field gets: neither a FilterField's
+// the question that supplies the editor, else none. A field with no choices that is not a Yes/No
+// question (getSearchItems) is searched by "contains" over the raw value - which is also what a choicesByUrl field gets: neither a FilterField's
 // template question nor a matrix column's is ever run, only the questions a respondent answers are.
 // The built-in items - "None", "Other", "Select All", "Refuse", "Don't know" - are left out:
 // they are gestures over the value set and not values a record holds, so an anyof over one of them

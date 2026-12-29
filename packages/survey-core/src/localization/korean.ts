@@ -301,6 +301,8 @@ export var koreanStrings = {
   selectToRankEmptyRankedAreaText: "모든 선택 항목이 순위를 위해 선택됩니다.",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "선택 항목을 여기로 드래그하여 순위를 매깁니다",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "{0} 등급",
   // "OK"
   ok: "확인",
   // [Auto-translated] "Cancel"
@@ -347,6 +349,8 @@ export var koreanStrings = {
   filterDialogTitle: "필터",
   // [Auto-translated] "Search"
   filterSearchLabel: "검색",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0} 조건",
   // "Search by {0}"
   filterSearchPlaceholder: "{0}(으)로 검색",
   // [Auto-translated] "{0} or {1}"
@@ -493,8 +497,6 @@ export var koreanStrings = {
   richTextCopyLink: "링크 복사",
   // [Auto-translated] "Edit link"
   richTextEditLink: "편집 링크",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, 또는 메일토:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "http://, https:// 또는 mailto로 시작하는 링크를 입력하세요:"
 };

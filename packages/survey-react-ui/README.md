@@ -30,26 +30,45 @@ npm install survey-react-ui
 ## Usage
 
 ```jsx
+import { useState } from "react";
 import { Model } from "survey-core";
 import { Survey } from "survey-react-ui";
 import "survey-core/survey-core.css";
 
 const surveyJson = {
+  title: "Customer Record",
   elements: [
-    { name: "firstName", title: "Enter your first name:", type: "text" },
-    { name: "satisfaction", title: "How satisfied are you?", type: "rating" }
+    { type: "text", name: "companyName", title: "Company name", isRequired: true },
+    { type: "dropdown", name: "status", title: "Status", choices: ["Prospect", "Active", "Former"] },
+    { type: "text", name: "contractNumber", title: "Contract number", visibleIf: "{status} = 'Active'" },
+    {
+      type: "paneldynamic",
+      name: "contacts",
+      title: "Contacts",
+      panelCount: 1,
+      addPanelText: "Add Contact",
+      templateElements: [
+        { type: "text", name: "fullName", title: "Full name" },
+        { type: "text", name: "email", title: "Email", inputType: "email" }
+      ]
+    }
   ]
 };
 
 export default function SurveyComponent() {
-  const survey = new Model(surveyJson);
-  survey.onComplete.add((sender) => {
-    console.log(JSON.stringify(sender.data, null, 2));
+  const [survey] = useState(() => {
+    const model = new Model(surveyJson);
+    model.onComplete.add((sender) => {
+      console.log(JSON.stringify(sender.data, null, 2));
+    });
+    return model;
   });
 
   return <Survey model={survey} />;
 }
 ```
+
+Create the model once per component instance. Calling `new Model()` in the component body creates a new model on every render and discards the answers the user has entered.
 
 `survey-core/survey-core.css` applies the Default theme. For other predefined themes and CSS-variable customization, refer to [Themes & Styles](https://surveyjs.io/form-library/documentation/manage-default-themes-and-styles).
 
@@ -66,7 +85,18 @@ A theme adapter maps an existing design system's CSS variables onto SurveyJS des
 ```js
 import "survey-core/survey-core.css";
 import "survey-core/themes/adapters/shadcn-default.css";
+import { setupThemeAdapter } from "survey-core";
+
+setupThemeAdapter("shadcn");
 ```
+
+To add a ready-made form to a shadcn/ui app, run:
+
+```sh
+npx shadcn@latest add @surveyjs/survey-form
+```
+
+See [SurveyJS in the shadcn/ui directory](https://ui.shadcn.com/docs/directory?q=surveyjs) and the [SurveyJS shadcn/ui starter project](https://github.com/surveyjs/surveyjs-shadcn-starter).
 
 Adapters are available for [Bootstrap](https://getbootstrap.com) (plus Bootswatch variants), [Material UI](https://mui.com), [shadcn/ui](https://ui.shadcn.com), and [Tailwind CSS v4](https://tailwindcss.com) (`tailwind4.css`), with matching icon sets (`survey-core/themes/adapters/icons/lucide`, `.../icons/mui`). See [Theme Adapters](https://surveyjs.io/themes/theme-adapters).
 

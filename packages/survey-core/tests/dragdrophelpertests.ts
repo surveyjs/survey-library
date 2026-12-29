@@ -179,6 +179,92 @@ describe("DragDropHelper Tests", () => {
     dndRanking.parentElement = survey.getQuestionByName("q");
 
     expect(dndRanking.shortcutClass).toBe("sv-ranking");
+
+    dndRanking.parentElement.rankDropdownEnabled = true;
+    expect(dndRanking.shortcutClass).toBe("sv-ranking sv-ranking--rank-dropdown");
+  });
+
+  test("DragDropRankingChoices: the dragged copy shows the new rank while reordering", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", choices: ["a", "b", "c"], defaultValue: ["a", "b", "c"] },
+      ],
+    });
+    const question = <QuestionRankingModel>survey.getQuestionByName("q");
+    const dndRanking: any = new DragDropRankingChoices(undefined);
+    dndRanking.parentElement = question;
+
+    const shortcut = document.body.appendChild(document.createElement("div"));
+    shortcut.innerHTML = "<div class=\"sv-ranking-item\"><div class=\"sv-ranking-item__index\">1</div></div>";
+    dndRanking.domAdapter = { draggedElementShortcut: shortcut };
+
+    dndRanking.reorderRankedItem(question, 0, 2);
+    expect(shortcut.querySelector(".sv-ranking-item__index").textContent).toBe("3");
+  });
+
+  test("DragDropRankingChoices: the dragged copy of a rank dropdown item shows the new rank while reordering", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", rankDropdownEnabled: true, choices: ["a", "b", "c"], defaultValue: ["a", "b", "c"] },
+      ],
+    });
+    const question = <QuestionRankingModel>survey.getQuestionByName("q");
+    const dndRanking: any = new DragDropRankingChoices(undefined);
+    dndRanking.parentElement = question;
+
+    const shortcut = document.body.appendChild(document.createElement("div"));
+    shortcut.innerHTML = "<div class=\"sv-ranking-item\"><div class=\"sv-ranking-item__rank-dropdown\"><span class=\"sd-action__title\">1</span></div></div>";
+    dndRanking.domAdapter = { draggedElementShortcut: shortcut };
+
+    dndRanking.reorderRankedItem(question, 0, 2);
+    expect(shortcut.querySelector(".sd-action__title").textContent).toBe("3");
+    expect(question.getRankDropdownAction(question.rankingChoices[2]).title).toBe("3");
+  });
+
+  test("DragDropRankingSelectToRank: the dragged copy of an unranked item loses the empty look when it shows a rank", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", rankDropdownEnabled: true, selectToRankEnabled: true, choices: ["a", "b", "c"], defaultValue: ["a", "b"] },
+      ],
+    });
+    const question = <QuestionRankingModel>survey.getQuestionByName("q");
+    const item = question.unRankingChoices[0];
+    const dndRanking: any = new DragDropRankingSelectToRank(undefined);
+    dndRanking.parentElement = question;
+    dndRanking.draggedElement = item;
+
+    const shortcut = document.body.appendChild(document.createElement("div"));
+    shortcut.innerHTML = "<div class=\"sv-ranking-item\"><div class=\"" + question.getItemIndexClasses(item, true) + "\"><svg></svg></div></div>";
+    dndRanking.domAdapter = { draggedElementShortcut: shortcut };
+    const indexNode = <HTMLElement>shortcut.querySelector(".sv-ranking-item__index");
+    expect(indexNode.classList.contains("sv-ranking-item__index--empty")).toBe(true);
+
+    dndRanking.selectToRank(question, 0, 2);
+    dndRanking.reorderRankedItem(question, 2, 0);
+    expect(indexNode.textContent).toBe("1");
+    expect(indexNode.className).toBe(question.cssClasses.itemIndex);
+  });
+
+  test("DragDropChoices: the dragged copy of a ranking choice keeps the rank dropdown look", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "ranking", name: "q", choices: ["a", "b"] },
+        { type: "checkbox", name: "q2", choices: ["a", "b"] }
+      ]
+    });
+    const dd: any = new DragDropChoices(survey);
+    const ranking = <QuestionRankingModel>survey.getQuestionByName("q");
+    dd.parentElement = ranking;
+    expect(dd.shortcutRankingModeClass).toBe("");
+
+    ranking.rankDropdownEnabled = true;
+    expect(dd.shortcutRankingModeClass).toBe("sv-ranking--rank-dropdown");
+
+    survey.setDesignMode(true);
+    expect(dd.shortcutRankingModeClass).toBe("sv-ranking--design-mode sv-ranking--rank-dropdown");
+
+    dd.parentElement = survey.getQuestionByName("q2");
+    expect(dd.shortcutRankingModeClass).toBe("");
   });
 
   test("DragDropRankingChoices getIsDragOverRootNode", () => {
@@ -1017,5 +1103,25 @@ describe("DragDropHelper Tests", () => {
     expect(question2.visibleRows.length, "Second matrix has one row").toBe(1);
     expect(question1.value, "Dragged row is gone from first matrix").toEqual([{ "Col1": "item1" }, { "Col1": "item3" }]);
     expect(question2.value, "Dragged row is now in second matrix").toEqual([{ "Col1": "item2" }]);
+  });
+
+  test("DragDropChoices: the dragged copy of a choice is as wide as the choice row", () => {
+    const survey = new SurveyModel({ elements: [{ type: "checkbox", name: "q", choices: ["item1", "item2"] }] });
+    const question = <QuestionSelectBase>survey.getQuestionByName("q");
+    const ddHelper: any = new DragDropChoices(survey);
+    ddHelper.parentElement = question;
+    ddHelper.draggedElement = question.choices[0];
+
+    const row = document.createElement("div");
+    row.setAttribute("data-sv-drop-target-item-value", "item1");
+    row.innerHTML = "<span class='svc-item-value-controls__drag-icon'></span><button class='svc-item-value-controls__remove'></button><span class='text'>item1</span>";
+    Object.defineProperty(row, "offsetWidth", { value: 545 });
+    document.body.appendChild(row);
+    const handle = <HTMLElement>row.querySelector(".svc-item-value-controls__drag-icon");
+
+    const shortcut: HTMLElement = ddHelper.createDraggedElementShortcut("", handle, <any>{ clientX: 0, clientY: 0 });
+    expect(shortcut.style.width).toBe("545px");
+    expect(shortcut.style.maxWidth).toBe("none");
+    row.remove();
   });
 });

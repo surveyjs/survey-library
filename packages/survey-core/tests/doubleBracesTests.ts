@@ -297,6 +297,31 @@ describe("DoubleBracesTests", () => {
     }
   });
 
+  test("TextPreProcessor: find names next to extra, missing and overlapping delimiters", () => {
+    try {
+      const processor = new TextPreProcessor();
+      processor.onProcess = (textValue: TextPreProcessorValue) => {
+        textValue.isExists = true;
+        textValue.value = "[" + textValue.name + "]";
+      };
+      const cases: Array<[string, string, string, string, Array<string>]> = [
+        ["{{", "}}", "{{a}}{{b}}", "[a][b]", ["a", "b"]],
+        ["{{", "}}", "{{{a}}}", "[{a]}", ["{a"]],
+        ["{{", "}}", "{{x {{a}}", "{{x [a]", ["a"]],
+        ["{{", "}}", "{a} {{b}}", "{a} [b]", ["b"]],
+        ["{% ", " %}", "{% a %} {% b %}", "[a] [b]", ["a", "b"]],
+        ["{% ", " %}", "{% %} a %}", "[%} a]", ["%} a"]],
+      ];
+      cases.forEach(([start, end, text, result, names]) => {
+        settings.expressionVariableDelimiters = { start: start, end: end };
+        expect(processor.process(text), "process: " + text).toBe(result);
+        expect(TextPreProcessor.getTextNames(text), "names: " + text).toEqual(names);
+      });
+    } finally {
+      resetBraces();
+    }
+  });
+
   // =====================================================
   // Survey integration tests with double braces
   // =====================================================

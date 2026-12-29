@@ -301,6 +301,8 @@ export var philippinesStrings = {
   selectToRankEmptyRankedAreaText: "Ang lahat ng mga pagpipilian ay pinili para sa pagraranggo",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "I-drag ang mga pagpipilian dito upang i-rank ang mga ito",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Ranggo para sa {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
@@ -347,6 +349,8 @@ export var philippinesStrings = {
   filterDialogTitle: "Mga Filter",
   // [Auto-translated] "Search"
   filterSearchLabel: "Maghanap",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Kundisyon para sa {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Maghanap ayon sa {0}",
   // [Auto-translated] "{0} or {1}"
@@ -493,8 +497,6 @@ export var philippinesStrings = {
   richTextCopyLink: "Kopyahin ang link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "I-edit ang link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, o mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Ilagay ang link na nagsisimula sa http://, https://, o mailto:"
 };

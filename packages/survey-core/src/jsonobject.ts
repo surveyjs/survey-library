@@ -30,6 +30,7 @@ export interface IJsonPropertyInfo {
   version?: string;
   dataList?: Array<string>;
   isLocalizable?: boolean;
+  allowEmpty?: boolean;
   isSerializable?: boolean;
   isSerializableFunc?: (obj: any) => boolean;
   isLightSerializable?: boolean;
@@ -98,6 +99,8 @@ export class JsonObjectProperty implements IObject, IJsonPropertyInfo {
   public defaultValueValue: any;
   public defaultValueFunc: (obj: Base) => any;
   public serializationProperty: string;
+  // A localizable property keeps an empty string instead of showing its default text
+  public allowEmpty: boolean;
   public displayName: string;
   public category: string = "";
   public categoryIndex: number = -1;
@@ -870,6 +873,9 @@ export class JsonMetadataClass {
       }
       if (propInfo.isLocalizable) {
         prop.isLocalizable = propInfo.isLocalizable;
+      }
+      if (propInfo.allowEmpty === true) {
+        prop.allowEmpty = true;
       }
       if (propInfo.className) {
         prop.className = propInfo.className;

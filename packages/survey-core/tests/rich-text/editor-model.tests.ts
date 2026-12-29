@@ -5,6 +5,8 @@ import { RichTextEditorModel } from "../../src/rich-text/editor-model";
 import { RichText } from "../../src/rich-text/api";
 import { QuestionRichTextModel } from "../../src/question_richtext";
 import { surveyLocalization } from "../../src/surveyStrings";
+import { germanSurveyStrings } from "../../src/localization/german";
+import "../../src/localization/french";
 import "../../src/rich-text/index";
 
 function mount(question: QuestionRichTextModel, mode?: "inline" | "block"): { element: HTMLDivElement, model: RichTextEditorModel } {
@@ -17,6 +19,32 @@ function mount(question: QuestionRichTextModel, mode?: "inline" | "block"): { el
 
 function linkPopup(model: RichTextEditorModel): any {
   return model.toolbar.actions.filter(action => action.id === "rich-text-link")[0].popupModel;
+}
+
+// The box as the wrappers render it, at (100, 100), with two links on lines of 10px.
+function mountInBox(): { box: HTMLElement, wrapper: HTMLElement, element: HTMLElement, model: RichTextEditorModel, links: HTMLAnchorElement[] } {
+  const question = new QuestionRichTextModel("c");
+  question.value = "<p><a href=\"https://example.com/1\">one</a></p><p><a href=\"https://example.com/2\">two</a></p>";
+  const box = document.createElement("div");
+  box.className = "sd-rich-text";
+  box.innerHTML = "<div></div><div class=\"sd-rich-text__link-preview-anchor\"></div>";
+  document.body.appendChild(box);
+  const element = box.children[0] as HTMLElement;
+  const model = new RichTextEditorModel(question);
+  model.attach(element);
+  const links = Array.from(element.querySelectorAll("a"));
+  setRect(box, 100, 100, 600, 200);
+  setRect(links[0], 120, 130, 40, 10);
+  setRect(links[1], 120, 150, 40, 10);
+  return { box, wrapper: box.children[1] as HTMLElement, element, model, links };
+}
+
+function setRect(element: HTMLElement, left: number, top: number, width: number, height: number): void {
+  element.getBoundingClientRect = () => ({ left, top, width, height, x: left, y: top, right: left + width, bottom: top + height } as DOMRect);
+}
+
+function hover(link: Element): void {
+  link.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
 }
 
 function selectText(element: HTMLElement, model: { syncSelection(): void }, start: string, end: string): void {
@@ -1001,6 +1029,23 @@ describe("rich text editor model", () => {
     element.remove();
   });
 
+  test("a mouse press is cancelled on the link preview and is not cancelled in the link popup inside it", () => {
+    const { element, model } = mount(new QuestionRichTextModel("c"));
+    const preview = document.createElement("div");
+    preview.className = "sd-rich-text__link-preview";
+    preview.innerHTML = "<button>Edit link</button><div class=\"sv-popup sd-rich-text__link-popup\"><input></div>";
+    preview.addEventListener("mousedown", model.keepSelection);
+    document.body.appendChild(preview);
+    const isCancelled = (target: Element): boolean =>
+      !target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    expect(isCancelled(preview), "the padding of the preview").toBe(true);
+    expect(isCancelled(preview.querySelector("button") as Element), "a button of the preview").toBe(true);
+    expect(isCancelled(preview.querySelector("input") as Element), "an input of the popup").toBe(false);
+    expect(isCancelled(preview.querySelector(".sd-rich-text__link-popup") as Element), "the popup").toBe(false);
+    preview.remove();
+    element.remove();
+  });
+
   test("the link preview stays under the pointer and closes after it leaves", () => {
     vi.useFakeTimers();
     try {
@@ -1021,6 +1066,111 @@ describe("rich text editor model", () => {
       const toolbarLink = model.toolbar.actions.filter(item => item.id === "rich-text-link")[0];
       expect(toolbarLink.popupModel).toBeTruthy();
       element.remove();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("the link preview is a popup under the hovered link", () => {
+    const { box, wrapper, model, links } = mountInBox();
+    const popup = model.linkPreviewPopup;
+    expect(popup.isVisible).toBe(false);
+    expect(popup.contentComponentName).toBe("sv-action-bar");
+    expect(popup.contentComponentData.model).toBe(model.linkPreview);
+    expect([popup.isFocusedContent, popup.isFocusedContainer], "the focus stays in the editor").toEqual([false, false]);
+
+    hover(links[0]);
+    expect(popup.isVisible).toBe(true);
+    expect(popup.getTargetCallback(document.createElement("div"))).toBe(wrapper);
+    expect([wrapper.style.top, wrapper.style.left, wrapper.style.height]).toEqual(["30px", "20px", "10px"]);
+
+    const recalculate = vi.spyOn(popup, "recalculatePosition");
+    hover(links[1]);
+    expect(popup.isVisible).toBe(true);
+    expect(wrapper.style.top, "it moves to another link").toBe("50px");
+    expect(recalculate).toHaveBeenCalledTimes(1);
+    model.dispose();
+    box.remove();
+  });
+
+  test("the closed link preview leaves no position on the page", () => {
+    vi.useFakeTimers();
+    try {
+      const { box, wrapper, model, links } = mountInBox();
+      hover(links[0]);
+      model.releaseLinkPreview();
+      vi.advanceTimersByTime(300);
+      expect(model.linkPreviewPopup.isVisible).toBe(false);
+      expect([wrapper.style.top, wrapper.style.left, wrapper.style.height]).toEqual(["", "", ""]);
+      model.dispose();
+      box.remove();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("the link preview opens again after its popup hides itself", () => {
+    const { box, model, links } = mountInBox();
+    hover(links[0]);
+    expect(linkPopup(model)).toBeFalsy();
+    model.linkPreviewPopup.hide();
+    expect(model.linkPreviewOpen).toBe(false);
+    expect(linkPopup(model), "the toolbar button owns the link popup again").toBeTruthy();
+    hover(links[0]);
+    expect(model.linkPreviewOpen).toBe(true);
+    expect(model.linkPreviewPopup.isVisible).toBe(true);
+    model.dispose();
+    box.remove();
+  });
+
+  test("the link preview stays while the link popup in it has an invalid address", async () => {
+    const { box, model, links } = mountInBox();
+    hover(links[0]);
+    const edit = model.linkPreview.actions[2];
+    edit.action();
+    const dialog = edit.popupModel;
+    dialog.contentComponentData.survey.getQuestionByName("url").value = "javascript:alert(1)";
+    dialog.hide();
+    model.linkPreviewPopup.hide();
+    await Promise.resolve();
+    expect(dialog.isVisible).toBe(true);
+    expect(model.linkPreviewPopup.isVisible).toBe(true);
+    model.dispose();
+    box.remove();
+  });
+
+  test("detach hides the link preview, and it works after attach", () => {
+    const { box, element, model } = mountInBox();
+    const popup = model.linkPreviewPopup;
+    hover(element.querySelector("a"));
+    model.detach();
+    expect(popup.isVisible).toBe(false);
+    model.attach(element);
+    expect(model.linkPreviewPopup).toBe(popup);
+    hover(element.querySelector("a"));
+    expect(popup.isVisible).toBe(true);
+    model.dispose();
+    expect(popup.isDisposed).toBe(true);
+    box.remove();
+  });
+
+  test("attach after dispose creates the link preview popup again and tells the renderer", () => {
+    vi.useFakeTimers();
+    try {
+      const { box, element, model } = mountInBox();
+      const popup = model.linkPreviewPopup;
+      model.dispose();
+      const onState = vi.fn();
+      model.onState = onState;
+      model.attach(element);
+      expect(model.linkPreviewPopup).not.toBe(popup);
+      expect(model.linkPreviewPopup.contentComponentData.model).toBe(model.linkPreview);
+      vi.advanceTimersByTime(1);
+      expect(onState).toHaveBeenCalled();
+      hover(element.querySelector("a"));
+      expect(model.linkPreviewPopup.isVisible).toBe(true);
+      model.dispose();
+      box.remove();
     } finally {
       vi.useRealTimers();
     }
@@ -1502,6 +1652,111 @@ describe("rich text editor keeps the answer", () => {
     pasteText(element, "https://surveyjs.io/docs");
     element.dispatchEvent(new FocusEvent("blur"));
     expect(question.value).toBe(anchor("read the docs", "https://surveyjs.io/docs"));
+  });
+
+  test("the URL of the link popup has a placeholder, and an empty URL creates no link", async () => {
+    const { question, element, model } = create({ defaultValue: "read this" });
+    const { popup, url, text } = openLink(element, model, "this", "this");
+    expect(url.renderedPlaceholder).toBe("https://example.com");
+    expect(text.renderedPlaceholder).toBeFalsy();
+    expect(url.isEmpty()).toBe(true);
+    popup.hide();
+    await Promise.resolve();
+    expect(popup.isVisible).toBe(false);
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("read this");
+  });
+
+  test("the URL placeholder is the same in a translated survey and follows the locale", () => {
+    const { survey, element, model } = create({ defaultValue: "read this" }, { locale: "de" });
+    const { popup, url } = openLink(element, model, "this", "this");
+    expect(url.title).toBe(germanSurveyStrings.richTextLinkUrl);
+    expect(url.renderedPlaceholder).toBe("https://example.com");
+    popup.hide();
+    const french = surveyLocalization.getLocaleStrings("fr");
+    const previous = french.richTextLinkPlaceholder;
+    french.richTextLinkPlaceholder = "https://exemple.fr";
+    try {
+      survey.locale = "fr";
+      openLink(element, model, "this", "this");
+      expect(url.renderedPlaceholder).toBe("https://exemple.fr");
+      popup.hide();
+    } finally {
+      if (previous === undefined) delete french.richTextLinkPlaceholder;
+      else french.richTextLinkPlaceholder = previous;
+    }
+  });
+
+  test("the link popup completes a URL without a scheme", async () => {
+    const urls = [
+      ["example.com", "https://example.com"],
+      ["  example.com ", "https://example.com"],
+      ["www.example.com/a?b=1#c", "https://www.example.com/a?b=1#c"],
+      ["пример.рф", "https://пример.рф"], // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+      ["example.com:8080/x", "https://example.com:8080/x"],
+      ["example.com/a:b", "https://example.com/a:b"],
+      ["example.com?u=http://x.com", "https://example.com?u=http://x.com"],
+      ["medium.com/@user", "https://medium.com/@user"],
+      ["user@example.com", "mailto:user@example.com"],
+      ["http://example.com", "http://example.com"],
+      ["HTTPS://Example.com", "HTTPS://Example.com"],
+      ["mailto:a@b.co", "mailto:a@b.co"],
+      ["https://intranet", "https://intranet"]
+    ];
+    for (const [typed, stored] of urls) {
+      const { question, element, model } = create({ defaultValue: "read this" });
+      const { popup, url } = openLink(element, model, "this", "this");
+      url.value = typed;
+      popup.hide();
+      await Promise.resolve();
+      expect(popup.isVisible, typed).toBe(false);
+      element.dispatchEvent(new FocusEvent("blur"));
+      expect(question.value, typed).toBe("read " + anchor("this", stored));
+    }
+  });
+
+  test("the link popup keeps the error for a URL that it can not complete", async () => {
+    const urls = ["policy", "localhost:8080", "example com.org", "/page", "#top", "?a=1", "./p.html", "//example.com",
+      "javascript:alert(1)", "javascript:alert(1.2)", "data:text/html,a.b", "tel:5551234", "ftp://example.com",
+      "\\\\server\\share\\file.txt", "docs\\file.txt", "user@docs\\file.txt"];
+    for (const typed of urls) {
+      const { question, element, model } = create({ defaultValue: "read this" });
+      const { popup, url } = openLink(element, model, "this", "this");
+      url.value = typed;
+      popup.hide();
+      await Promise.resolve();
+      expect(popup.isVisible, typed).toBe(true);
+      expect(url.errors.length, typed).toBe(1);
+      expect(url.value, typed).toBe(typed);
+      expect(question.value, typed).toBe("read this");
+      expect(element.querySelector("a"), typed).toBe(null);
+      url.value = "";
+      popup.hide();
+    }
+  });
+
+  test("a new link without a title shows the completed URL", () => {
+    const { question, element, model } = create({ defaultValue: "read this" });
+    const { popup, url, text } = openLink(element, model, "this", "this");
+    url.value = "example.com";
+    text.value = "";
+    popup.hide();
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe("read " + anchor("https://example.com", "https://example.com"));
+  });
+
+  test("the same address without its scheme does not change the link", async () => {
+    // Writing the link again would add target and rel.
+    const before = "<a href=\"https://example.com\">docs</a>";
+    const { question, element, model } = create({ defaultValue: before });
+    const { popup, url } = openLink(element, model, "docs", "docs");
+    expect(url.value).toBe("https://example.com");
+    url.value = "example.com";
+    popup.hide();
+    await Promise.resolve();
+    expect(popup.isVisible).toBe(false);
+    element.dispatchEvent(new FocusEvent("blur"));
+    expect(question.value).toBe(before);
   });
 
   test("Enter that confirms an IME composition does not split the line", () => {

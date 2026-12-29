@@ -266,6 +266,45 @@ describe("question ranking", () => {
     expect(q.isAnswerCorrect(), "Answer is correct").toBe(true);
   });
 
+  test("Quiz: the order of ranked choices affects the score", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"], correctAnswer: ["a", "b", "c"] }]
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q.value = ["b", "a", "c"];
+    expect(survey.getCorrectAnswerCount(), "wrong order").toBe(0);
+    expect(survey.getIncorrectAnswerCount(), "wrong order, incorrect").toBe(1);
+    expect(q.isAnswerCorrect(), "wrong order, isAnswerCorrect").toBe(false);
+    q.value = ["a", "b", "c"];
+    expect(survey.getCorrectAnswerCount(), "right order").toBe(1);
+    expect(survey.getIncorrectAnswerCount(), "right order, incorrect").toBe(0);
+    expect(q.isAnswerCorrect(), "right order, isAnswerCorrect").toBe(true);
+  });
+  test("Quiz: a hidden choice in correctAnswer of a ranking is ignored", () => {
+    const survey = new SurveyModel({
+      elements: [{
+        type: "ranking", name: "q1",
+        choices: ["a", "b", { value: "c", visibleIf: "false" }], correctAnswer: ["a", "c", "b"]
+      }]
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q.value = ["a", "b"];
+    expect(survey.getCorrectAnswerCount(), "right order").toBe(1);
+    expect(q.isAnswerCorrect(), "right order, isAnswerCorrect").toBe(true);
+    q.value = ["b", "a"];
+    expect(survey.getCorrectAnswerCount(), "wrong order").toBe(0);
+    expect(q.isAnswerCorrect(), "wrong order, isAnswerCorrect").toBe(false);
+  });
+  test("Quiz: correctAnswer of a ranking has a value in another case than the choice", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "ranking", name: "q1", choices: ["a", "B"], correctAnswer: ["a", "b"] }]
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q.value = ["a", "B"];
+    expect(survey.getCorrectAnswerCount()).toBe(0);
+    expect(q.isAnswerCorrect()).toBe(false);
+  });
+
   test("Ranking: ReadOnlyMode ", () => {
     var survey = new SurveyModel({
       elements: [
@@ -1241,5 +1280,34 @@ describe("question ranking", () => {
     expect(survey.getQuestionByName("q2").value).toEqual(["b", "a"]);
     expect(survey.getValue("e")).toBe(2);
     expect(log.filter((item) => item.indexOf("e=") === 0)).toEqual(["e=2"]);
+  });
+
+  test("selectToRankEnabled switched at runtime updates the content css (container queries)", () => {
+    const survey = new SurveyModel({ elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"] }] });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    q.onFirstRendering();
+    const containerQueriesClass = "sd-question__content--support-container-queries";
+    expect(q.cssContent).not.toContain(containerQueriesClass);
+    q.selectToRankEnabled = true;
+    expect(q.cssContent).toContain(containerQueriesClass);
+    q.selectToRankEnabled = false;
+    expect(q.cssContent).not.toContain(containerQueriesClass);
+  });
+
+  test("item classes: --allowhover on items that can be used, --disabled on blocked items of an editable question", () => {
+    const survey = new SurveyModel({
+      elements: [{ type: "ranking", name: "q1", choices: ["a", "b", "c"], selectToRankEnabled: true, maxSelectedChoices: 1, defaultValue: ["a"] }]
+    });
+    const q = <QuestionRankingModel>survey.getQuestionByName("q1");
+    const a = q.visibleChoices[0];
+    const b = q.visibleChoices[1];
+    expect(q.getItemClass(a)).toContain("sv-ranking-item--allowhover");
+    expect(q.getItemClass(a)).not.toContain("sv-ranking-item--disabled");
+    expect(q.getItemClass(b), "blocked by maxSelectedChoices").toContain("sv-ranking-item--disabled");
+    expect(q.getItemClass(b)).not.toContain("sv-ranking-item--allowhover");
+
+    q.readOnly = true;
+    expect(q.getItemClass(a)).not.toContain("sv-ranking-item--allowhover");
+    expect(q.getItemClass(b), "read-only, not blocked").not.toContain("sv-ranking-item--disabled");
   });
 });

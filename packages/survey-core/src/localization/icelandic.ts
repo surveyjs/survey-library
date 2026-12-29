@@ -301,6 +301,8 @@ export var icelandicSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Allir valkostir eru valdir til röðunar",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Dragðu val hér til að raða þeim",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Staða fyrir {0}",
   // [Auto-translated] "OK"
   ok: "ÓKEI",
   // [Auto-translated] "Cancel"
@@ -347,6 +349,8 @@ export var icelandicSurveyStrings = {
   filterDialogTitle: "Síur",
   // [Auto-translated] "Search"
   filterSearchLabel: "Leita",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Skilyrði fyrir {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Leitaðu eftir {0}",
   // [Auto-translated] "{0} or {1}"
@@ -493,8 +497,6 @@ export var icelandicSurveyStrings = {
   richTextCopyLink: "Afrita tengil",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Breyta hlekk",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// eða mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Sláðu inn tengil sem byrjar á http://, https:// eða mailto:"
 };

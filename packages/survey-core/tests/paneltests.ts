@@ -5116,9 +5116,10 @@ describe("PanelModelBase.getQuestionsByValueName", () => {
     expect(page.getQuestionsByValueName("Q2"), "Q2, exact").toEqual([]);
     expect(page.getQuestionsByValueName("Q2", true), "Q2, any case").toEqual([q2]);
     expect(page.getQuestionsByValueName("v"), "v, exact").toEqual([q2b]);
-    expect(page.getQuestionsByValueName("v", true), "v, any case: in the order of the questions").toEqual([q2b, q3]);
+    expect(page.getQuestionsByValueName("v", true), "v, any case: the exact name wins").toEqual([q2b]);
     expect(page.getQuestionsByValueName("Q2b", true), "the name of a question with a value name").toEqual([]);
     expect(page.getQuestionsByValueName("constructor", true), "constructor").toEqual([]);
+    q3.valueName = "v";
     const res = page.getQuestionsByValueName("v", true);
     res.pop();
     expect(page.getQuestionsByValueName("v", true), "the result is a copy").toEqual([q2b, q3]);

@@ -1320,3 +1320,27 @@ input[type="range"].sd-slider__input::-webkit-slider-runnable-track {
     padding-top: 0;
   }
 }
+
+/* A framed matrix or panel puts its top inset on the header. Hiding the title drops
+   the header, so the content keeps that inset. A sort bar shown in place of the title
+   already uses the header padding. */
+.sd-panel--with-frame:not(:has(> .sd-panel__header)) > .sd-panel__expandable-content > .sd-panel__content {
+  padding-top: var(--sjs2-layout-component-panel-header-padding-top);
+}
+.sd-question--table,
+.sd-composite {
+  > .sd-question__container > .sd-question__header-and-content-container:not(:has(> .sd-element__header--location-top)):not(:has(> .sd-question__sort-bar-top)) > .sd-question__content {
+    padding-top: var(--sjs2-layout-component-panel-header-padding-top);
+  }
+}
+.sd-question--table.sd-question--nested,
+.sd-composite.sd-question--nested {
+  > .sd-question__container > .sd-question__header-and-content-container:not(:has(> .sd-element__header--location-top)):not(:has(> .sd-question__sort-bar-top)) > .sd-question__content {
+    padding-top: var(--sjs2-layout-component-panel-nested-header-padding-top);
+  }
+}
+.sd-question--paneldynamic {
+  > .sd-question__container > .sd-question__header-and-content-container:not(:has(> .sd-element__header--location-top)):not(:has(> .sd-question__sort-bar-top)) > .sd-question__content {
+    padding-top: var(--sjs2-layout-component-panel-dynamic-header-padding-top);
+  }
+}

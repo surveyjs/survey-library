@@ -1358,4 +1358,44 @@ describe("CalendarModel range", () => {
     expect(list.showToday()).toBe(true);
     expect(list.model.viewDate.getTime()).toBe(d(2026, 11, 1).getTime());
   });
+
+  test("showToday in the mobile month list checks that today is inside the scroller", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 15, 30));
+
+    const list = createCalendar({ viewDate: d(2026, 3, 1), range: true });
+    list.isMobile = true;
+    const root = document.createElement("div");
+    const scroller = document.createElement("div");
+    scroller.className = list.cssClasses.months;
+    const today = document.createElement("div");
+    today.className = list.cssClasses.dayToday;
+    scroller.appendChild(today);
+    root.appendChild(scroller);
+
+    const setRect = (element: HTMLElement, top: number, bottom: number): void => {
+      element.getBoundingClientRect = () => ({ top: top, bottom: bottom }) as DOMRect;
+    };
+    const showTodayAt = (top: number, bottom: number): boolean => {
+      list.model.viewDate = d(2026, 3, 1);
+      setRect(today, top, bottom);
+      return list.showToday();
+    };
+    setRect(scroller, 100, 500);
+    list.attachMonthList(root);
+    try {
+      expect(showTodayAt(200, 240), "today is in view").toBe(false);
+      expect(list.model.viewDate.getTime(), "the list stays where it is").toBe(d(2026, 3, 1).getTime());
+      expect(showTodayAt(99.5, 139.5), "a fraction of a pixel above the top edge").toBe(false);
+      expect(showTodayAt(460.5, 500.5), "a fraction of a pixel below the bottom edge").toBe(false);
+
+      expect(showTodayAt(80, 120), "today is cut by the top edge").toBe(true);
+      expect(list.model.viewDate.getTime(), "the list goes to the month of today").toBe(d(2026, 11, 1).getTime());
+      expect(showTodayAt(480, 520), "today is cut by the bottom edge").toBe(true);
+      expect(showTodayAt(900, 940), "today is scrolled out").toBe(true);
+    } finally {
+      list.dispose();
+      vi.useRealTimers();
+    }
+  });
 });

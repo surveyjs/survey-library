@@ -538,7 +538,8 @@ function bindMonthList(viewModel: CalendarViewModel, root: HTMLElement): IMonthL
     const today = getTodayElement();
     if (!scroller || !today) return false;
     const day = today.getBoundingClientRect(), area = scroller.getBoundingClientRect();
-    return day.top >= area.top && day.bottom <= area.bottom;
+    // align() leaves a shift of up to 1px, so the same shift counts as visible here
+    return day.top >= area.top - 1 && day.bottom <= area.bottom + 1;
   };
   // Scrolls the anchor month to the top. With isToday, a low list scrolls further, down to today.
   const align = (isToday: boolean = false): void => {

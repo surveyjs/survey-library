@@ -301,6 +301,8 @@ export var swedishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alla alternativ är valda för rangordning",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Dra alternativ hit för att rangordna dem",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang för {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // "Cancel"
@@ -347,6 +349,8 @@ export var swedishSurveyStrings = {
   filterDialogTitle: "Filter",
   // "Search"
   filterSearchLabel: "Sök",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Villkor för {0}",
   // "Search by {0}"
   filterSearchPlaceholder: "Sök på {0}",
   // "{0} or {1}"
@@ -511,8 +515,6 @@ export var swedishSurveyStrings = {
   richTextCopyLink: "Kopiera länk",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Redigera länk",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// eller mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Ange en länk som börjar med http://, https:// eller mailto:"
 };

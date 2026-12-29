@@ -301,6 +301,8 @@ export var welshSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Dewisir pob dewis ar gyfer graddio",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Llusgwch ddewisiadau yma i'w graddio",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Reng ar gyfer {0}",
   // [Auto-translated] "OK"
   ok: "OCÊ",
   // [Auto-translated] "Cancel"
@@ -347,6 +349,8 @@ export var welshSurveyStrings = {
   filterDialogTitle: "Hidlwyr",
   // [Auto-translated] "Search"
   filterSearchLabel: "Chwilio",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Cyflwr ar gyfer {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Chwilio yn ôl {0}",
   // [Auto-translated] "{0} or {1}"
@@ -493,8 +497,6 @@ export var welshSurveyStrings = {
   richTextCopyLink: "Copïo'r ddolen",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Golygu dolen",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, neu mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Rhowch ddolen sy'n dechrau gyda http://, https://, neu mailto:"
 };

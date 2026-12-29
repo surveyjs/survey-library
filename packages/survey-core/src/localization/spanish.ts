@@ -301,6 +301,8 @@ export var spanishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Todas las opciones están seleccionadas para la clasificación",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Arrastre las opciones aquí para clasificarlas",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rango para {0}",
   // "OK"
   ok: "Aceptar",
   // "Cancel"
@@ -347,6 +349,8 @@ export var spanishSurveyStrings = {
   filterDialogTitle: "Filtros",
   // "Search"
   filterSearchLabel: "Buscar",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Condición para {0}",
   // "Search by {0}"
   filterSearchPlaceholder: "Buscar por {0}",
   // "{0} or {1}"
@@ -511,8 +515,6 @@ export var spanishSurveyStrings = {
   richTextCopyLink: "Copiar enlace",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Editar enlace",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// o mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Introduzca un enlace que empiece con http://, https:// o mailto:"
 };

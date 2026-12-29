@@ -301,6 +301,8 @@ export var estonianSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Kõik valikud valitakse järjestamiseks",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Lohistage valikud siia, et neid järjestada",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Tase {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -347,6 +349,8 @@ export var estonianSurveyStrings = {
   filterDialogTitle: "Filtrid",
   // [Auto-translated] "Search"
   filterSearchLabel: "Otsing",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Tingimused {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Otsi {0} järgi",
   // [Auto-translated] "{0} or {1}"
@@ -493,8 +497,6 @@ export var estonianSurveyStrings = {
   richTextCopyLink: "Kopeeri link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Muuda linki",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// või mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Sisestage link, mis algab sõnadega http://, https:// või mailto:"
 };

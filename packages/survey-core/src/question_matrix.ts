@@ -14,6 +14,7 @@ import { IConditionObject, IQuestionPlainData } from "./question";
 import { settings } from "./settings";
 import { SurveyModel } from "./survey";
 import { toCssClasses } from "./utils/cssClassBuilder";
+import { isProtoKey } from "./utils/utils";
 import { ItemsByNameIndex } from "./utils/items-by-name-index";
 import { getMatrixCellAriaLabel, getMatrixTableBodyCss, getMatrixTableCss, getMatrixTableWrapperCss, isMatrixColumnsAutoWidth } from "./utils/matrix-table";
 import { IPlainDataOptions, ISaveToJSONOptions } from "./base-interfaces";
@@ -141,8 +142,10 @@ export interface IMatrixCellsOwner extends ILocalizableOwner {
 }
 
 export class MatrixCells extends Base {
-  private values: { [index: string]: any } = {};
-  private locs: { [index: string]: any } = {};
+  // The keys on both levels are row and column names. Without a prototype "constructor" and "__proto__" are
+  // ordinary keys: in a plain object they return a shared object, and a text written there changes it.
+  private values: { [index: string]: any } = Object.create(null);
+  private locs: { [index: string]: any } = Object.create(null);
   public constructor(public cellsOwner: IMatrixCellsOwner) {
     super();
   }
@@ -168,7 +171,7 @@ export class MatrixCells extends Base {
     col = this.getCellRowColumnValue(col, this.columns);
     if (Helpers.isValueEmpty(row) || Helpers.isValueEmpty(col)) return null;
     if (!this.locs[row]) {
-      this.locs[row] = {};
+      this.locs[row] = Object.create(null);
     }
     let res = <LocalizableString>this.locs[row][col];
     if (!res) {
@@ -199,7 +202,7 @@ export class MatrixCells extends Base {
   }
   private updateValues(row: any, column: any, val: any): void {
     if (val) {
-      if (!this.values[row])this.values[row] = {};
+      if (!this.values[row])this.values[row] = Object.create(null);
       this.values[row][column] = val;
       this.valuesChanged();
     } else {
@@ -243,10 +246,13 @@ export class MatrixCells extends Base {
     if (options?.storeLocaleStrings === false) return null;
     const defaultRow = this.values[this.defaultRowValue];
     const res: { [index: string]: any } = {};
+    // The JSON is made of plain objects, and "__proto__" cannot be a key of a plain object
     for (let row in this.values) {
+      if (isProtoKey(row)) continue;
       const resRow: { [index: string]: any } = {};
       const rowValues = this.values[row];
       for (let col in rowValues) {
+        if (isProtoKey(col)) continue;
         if (row === this.defaultRowValue || !defaultRow || defaultRow[col] !== rowValues[col]) {
           const loc = this.getCellLocCore(row, col);
           resRow[col] = !!loc ? loc.getJson(options) : rowValues[col];
@@ -257,12 +263,12 @@ export class MatrixCells extends Base {
     return res;
   }
   public setJson(value: any, isLoading?: boolean): void {
-    this.values = {};
+    this.values = Object.create(null);
     if (!!value) {
       for (var row in value) {
         if (row == "pos") continue;
         var rowValues = value[row];
-        this.values[row] = {};
+        this.values[row] = Object.create(null);
         for (var col in rowValues) {
           if (col == "pos") continue;
           this.values[row][col] = rowValues[col];
@@ -775,7 +781,7 @@ export class QuestionMatrixModel
       var row = this.rows[i].value;
       if (
         !this.isValueEmpty(value[row]) &&
-        this.isTwoValueEquals(this.correctAnswer[row], value[row])
+        this.isTwoValueEquals(this.correctAnswer[row], value[row], false, false, this.isMultiSelect)
       )
         res++;
     }

@@ -21,6 +21,7 @@ const xx = {
   filterAllFiltersCount: "Filtern: {0}",
   filterDialogTitle: "Filterdialog",
   filterSearchLabel: "Suche",
+  filterConditionLabel: "Bedingung: {0}",
   filterSearchPlaceholder: "Suche nach {0}",
   filterSearchFieldsOr: "{0} oder {1}",
   filterSearchFieldsOrLast: "{0} oder {1}",
@@ -162,6 +163,16 @@ describe("Filter localization: the popups of the chips", () => {
     popup.list.filterString = "Oreo";
     expect(popup.list.actions.filter((a: Action) => popup.list.isItemVisible(a)).map((a: Action) => a.title), "#2").toEqual(["\"Oreo\" dazu..."]);
     popup.dispose();
+  });
+  test("a field's popup with a condition: the accessible name of the operator list, issue #12678", () => {
+    const getLabel = (locale: string): string => {
+      const popup = control(locale).createFieldPopup("age", () => { });
+      const res = popup.editor.survey.getQuestionByName("f0_operator").a11y_input_ariaLabel;
+      popup.dispose();
+      return res;
+    };
+    expect(getLabel("filterxx"), "#1").toBe("Bedingung: Alter");
+    expect(getLabel("filteryy"), "#2: no translation").toBe("Condition for Alter");
   });
   test("Save as...: the name's placeholder and the button", () => {
     const q = control("filterxx", { allowAddPresets: true });

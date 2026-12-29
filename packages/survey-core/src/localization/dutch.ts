@@ -301,6 +301,8 @@ export var dutchSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Alle keuzes zijn geselecteerd voor rangschikking",
   // [Auto-translated] "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Sleep keuzes hierheen om ze te rangschikken",
+  // [Auto-translated] "Rank for {0}"
+  rankDropdownAriaLabel: "Rang voor {0}",
   // [Auto-translated] "OK"
   ok: "OK",
   // [Auto-translated] "Cancel"
@@ -347,6 +349,8 @@ export var dutchSurveyStrings = {
   filterDialogTitle: "Filters",
   // [Auto-translated] "Search"
   filterSearchLabel: "Zoeken",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Voorwaarde voor {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Zoeken op {0}",
   // [Auto-translated] "{0} or {1}"
@@ -511,8 +515,6 @@ export var dutchSurveyStrings = {
   richTextCopyLink: "Link kopiëren",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Link bewerken",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// of mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Voer een link in die begint met http://, https:// of mailto:"
 };

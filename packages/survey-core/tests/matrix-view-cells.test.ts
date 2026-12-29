@@ -205,6 +205,22 @@ describe("matrix cells without a question in view mode", () => {
     expect(row.questions.map(q => q.value)).toEqual(["v0-0", "v0-1"]);
   });
 
+  test("cell.value is the stored value while the question of the cell is being created", () => {
+    const survey = createSurvey({ columns: [{ name: "a", cellType: "text" }, { name: "b", cellType: "text", valueName: "shared" }] });
+    survey.data = { matrix: [{ a: 1, shared: 2 }, {}] };
+    const rows = getMatrix(survey).visibleRows;
+    const log: Array<any> = [];
+    let current: any;
+    survey.onQuestionCreated.add(() => { log.push(current.value); });
+    rows.forEach(row => row.cells.forEach(cell => {
+      current = cell;
+      expect(cell.hasQuestion).toBe(false);
+      log.push(cell.question.value);
+    }));
+    expect(log).toEqual([1, 1, 2, 2, undefined, undefined, undefined, undefined]);
+    expect(survey.data).toEqual({ matrix: [{ a: 1, shared: 2 }, {}] });
+  });
+
   test("a cell creates its question again after a handler has thrown", () => {
     const survey = createSurvey({ columns: createColumns(1) });
     survey.data = { matrix: createRecords(1, 1) };

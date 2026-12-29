@@ -177,7 +177,9 @@ export class MatrixDropdownCell {
     return !!this.questionValue;
   }
   public get value(): any {
-    return this.question.value;
+    const question = this.question;
+    // None while it is being created: a handler of the creation events gets the stored value.
+    return !!question ? question.value : this.row.getValue(this.column.sortField);
   }
   public set value(value: any) {
     this.question.value = value;

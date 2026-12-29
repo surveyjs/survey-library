@@ -103,10 +103,12 @@ onMounted(syncInputs);
 onUpdated(syncInputs);
 // The template does not read the drafts, so a calendar click has to sync the inputs on its own.
 watch(() => renderedTexts().join("\0"), syncInputs);
-watch(() => props.question.isRange, async () => {
+// The inputs move to the masks and handlers of the current question: a new survey can reuse this
+// component for another question, and a range switch replaces the inputs
+watch([() => props.question, () => props.question.isRange], async (_, [oldQuestion]) => {
   await nextTick();
   if (!root.value) return;
-  props.question.beforeDestroyQuestionElement(root.value);
+  (oldQuestion || props.question).beforeDestroyQuestionElement(root.value);
   props.question.afterRenderQuestionElement(root.value);
   syncInputs();
 });

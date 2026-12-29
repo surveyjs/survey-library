@@ -16,6 +16,7 @@
           :aria-label="model.filterStringPlaceholder"
           :placeholder="model.filterStringPlaceholder"
           :value="model.filterString"
+          @input="change"
           @change="change"
           @keyup="keyup"
         />

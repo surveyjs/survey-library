@@ -1058,6 +1058,111 @@ describe("Question text: Input mask", () => {
     testInput.remove();
   });
 
+  test("Typing a leading pattern literal into an empty hinted input shows it and moves the caret", () => {
+    const testInput = document.createElement("input");
+    document.body.appendChild(testInput);
+    const survey = new SurveyModel({
+      elements: [{
+        type: "text",
+        name: "phone",
+        maskType: "pattern",
+        maskSettings: { pattern: "+9(999)-999-99-99", saveMaskedValue: true }
+      }]
+    });
+    const q = survey.getQuestionByName("phone") as QuestionTextModel;
+    q.afterRenderQuestionElement(testInput);
+    testInput.focus();
+    testInput.dispatchEvent(new Event("focus"));
+    testInput.setSelectionRange(0, 0);
+
+    q.maskHintModel["adapter"].beforeInputHandler({
+      data: "+",
+      inputType: "insertText",
+      target: testInput,
+      preventDefault: (): void => {}
+    });
+
+    expect(testInput.value, "the leading plus is shown as entered").toBe("+");
+    expect(testInput.selectionStart, "the caret moves past the leading plus").toBe(1);
+    expect(q.maskHintModel.tail, "the rest of the mask stays in the hint").toBe("_(___)-___-__-__");
+
+    q.maskHintModel["adapter"].beforeInputHandler({
+      data: "9",
+      inputType: "insertText",
+      target: testInput,
+      preventDefault: (): void => {}
+    });
+    expect(testInput.value, "the next digit follows the plus").toBe("+9(");
+    expect(testInput.selectionStart, "the caret moves past the digit and the following literal").toBe(3);
+
+    q.beforeDestroyQuestionElement(testInput);
+    testInput.remove();
+  });
+
+  test("Typing a leading parenthesis literal into an empty hinted input shows it and moves the caret", () => {
+    const testInput = document.createElement("input");
+    document.body.appendChild(testInput);
+    const survey = new SurveyModel({
+      elements: [{
+        type: "text",
+        name: "phone",
+        maskType: "pattern",
+        maskSettings: { pattern: "(999)-999" }
+      }]
+    });
+    const q = survey.getQuestionByName("phone") as QuestionTextModel;
+    q.afterRenderQuestionElement(testInput);
+    testInput.focus();
+    testInput.dispatchEvent(new Event("focus"));
+    testInput.setSelectionRange(0, 0);
+
+    q.maskHintModel["adapter"].beforeInputHandler({
+      data: "(",
+      inputType: "insertText",
+      target: testInput,
+      preventDefault: (): void => {}
+    });
+
+    expect(testInput.value, "the leading parenthesis is shown as entered").toBe("(");
+    expect(testInput.selectionStart, "the caret moves past the leading parenthesis").toBe(1);
+
+    q.beforeDestroyQuestionElement(testInput);
+    testInput.remove();
+  });
+
+  test("Typing a leading literal skips the following fixed literals, and Backspace empties the input again", () => {
+    const testInput = document.createElement("input");
+    document.body.appendChild(testInput);
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", maskType: "pattern", maskSettings: { pattern: "+1(999)-999" } }] });
+    const q = survey.getQuestionByName("q1") as QuestionTextModel;
+    q.afterRenderQuestionElement(testInput);
+    testInput.focus();
+    testInput.dispatchEvent(new Event("focus"));
+    testInput.setSelectionRange(0, 0);
+    const send = (data: string | null, inputType: string) => {
+      q.maskHintModel["adapter"].beforeInputHandler({ data: data, inputType: inputType, target: testInput, preventDefault: (): void => {} });
+    };
+
+    send("+", "insertText");
+    expect(testInput.value, "the leading literals are shown").toBe("+1(");
+    expect(testInput.selectionStart, "the caret is at the first slot").toBe(3);
+    expect(q.maskHintModel.tail).toBe("___)-___");
+
+    send(null, "deleteContentBackward");
+    send(null, "deleteContentBackward");
+    send(null, "deleteContentBackward");
+    expect(testInput.value, "the input is empty again").toBe("");
+    expect(testInput.selectionStart).toBe(0);
+    expect(q.maskHintModel.tail, "the whole mask is the hint").toBe("+1(___)-___");
+
+    q.onBlur({ target: testInput });
+    expect(q.isEmpty(), "leading literals alone are no value").toBe(true);
+    expect(q.validate(), "no incomplete mask error").toBe(true);
+
+    q.beforeDestroyQuestionElement(testInput);
+    testInput.remove();
+  });
+
   test("The input displays the whole masked text when the text is aligned to the right", () => {
     const testInput = document.createElement("input");
     document.body.appendChild(testInput);

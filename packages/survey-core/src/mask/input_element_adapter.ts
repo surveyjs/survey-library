@@ -33,12 +33,18 @@ export class InputElementAdapter {
     this.owner.onMaskTextPartsChanged(parts);
   }
   // Receives the whole masked text. With a separated hint the element gets only the filled part.
-  private setInputValue(value: string) {
+  private setInputValue(value: string, caretPosition?: number) {
     // an out-of-range number has no masked text, so the element shows it as empty
     if (value === null || value === undefined) value = "";
     const parts = this.splitMaskedText(value);
-    value = parts.text;
     let hint = parts.hint;
+    // A typed leading literal moves the caret before any slot is filled, so the element shows it.
+    if (caretPosition > parts.text.length && !!hint && value.length >= caretPosition) {
+      hint = value.slice(caretPosition);
+      value = value.slice(0, caretPosition);
+    } else {
+      value = parts.text;
+    }
     // The element and the hint together show the masked text cut to maxLength.
     const maxLength = this.inputElement.maxLength;
     if (maxLength >= 0) {
@@ -149,7 +155,7 @@ export class InputElementAdapter {
     }
     const args = this.createArgs(event);
     const result = this.inputMaskInstance.processInput(args);
-    this.setInputValue(result.value);
+    this.setInputValue(result.value, result.caretPosition);
     this.inputElement.setSelectionRange(result.caretPosition, result.caretPosition);
     if (!result.cancelPreventDefault) {
       event.preventDefault();

@@ -609,6 +609,10 @@
         opacity: 0;
       }
     }
+    // The title sits in the field as the placeholder. The hint would draw over it.
+    .sd-formbox__hint {
+      visibility: hidden;
+    }
   }
   &.sd-question--error {
     .sd-question__header {

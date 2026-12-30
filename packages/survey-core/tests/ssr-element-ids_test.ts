@@ -8,7 +8,10 @@ import { Action } from "../src/actions/action";
 import { ActionContainer } from "../src/actions/container";
 import { AdaptiveActionContainer } from "../src/actions/adaptive-container";
 import { Base } from "../src/base";
-import { SurveyIdGenerator } from "../src/survey-id-generator";
+import { IElementIdOwner, SurveyIdGenerator } from "../src/survey-id-generator";
+import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
+import { QuestionRichTextModel } from "../src/question_richtext";
+import { RichTextEditorModel } from "../src/rich-text/editor-model";
 
 import { describe, test, expect, afterEach } from "vitest";
 
@@ -312,6 +315,247 @@ describe("SSR-safe element ids", () => {
       const container = new AdaptiveActionContainer();
       container.locOwner = survey as any;
       expect(container.dotsItem.renderedId.startsWith("dots-sv-action_")).toBe(true);
+    });
+  });
+
+  describe("Element id owner", () => {
+    const createOwner = (prefix: string): IElementIdOwner => ({
+      idGenerator: new SurveyIdGenerator(),
+      getElementId: (id: string): string => prefix + id
+    });
+    const getIds = (container: ActionContainer): Array<string> => container.actions.map(a => a.renderedId);
+
+    test("An owner without a survey gives the actions their numbers and prefix, the dots item included", () => {
+      const container = new AdaptiveActionContainer();
+      container.elementIdOwner = createOwner("c-");
+      container.setItems([{ id: "a1" }, { id: "a2" }]);
+      expect(container.dotsItem.renderedId).toBe("c-sv-action_0");
+      expect(getIds(container)).toEqual(["c-sv-action_1", "c-sv-action_2"]);
+      expect(container.getSurvey()).toBeFalsy();
+    });
+
+    test("Setting the owner assigns the ids at once: they do not depend on the render order", () => {
+      const container = new ActionContainer();
+      container.setItems([{ id: "a1" }, { id: "a2" }]);
+      container.elementIdOwner = createOwner("c-");
+      expect(container.actions[1].renderedId).toBe("c-sv-action_1");
+      expect(container.actions[0].renderedId).toBe("c-sv-action_0");
+    });
+
+    test("Two owners used in turns give the same numbers and no equal ids", () => {
+      const containers = ["a-", "b-"].map(prefix => {
+        const container = new ActionContainer();
+        container.elementIdOwner = createOwner(prefix);
+        return container;
+      });
+      for (let i = 0; i < 3; i++) {
+        containers.forEach(container => { void container.addAction({ id: "act" + i }).renderedId; });
+      }
+      expect(getIds(containers[0])).toEqual(["a-sv-action_0", "a-sv-action_1", "a-sv-action_2"]);
+      expect(getIds(containers[1])).toEqual(["b-sv-action_0", "b-sv-action_1", "b-sv-action_2"]);
+    });
+
+    test("elementIdOwner wins over a locOwner that has a survey", () => {
+      const survey = new SurveyModel(json);
+      survey.elementIdPrefix = "s-";
+      const container = new ActionContainer();
+      container.elementIdOwner = createOwner("c-");
+      container.locOwner = survey;
+      container.setItems([{ id: "a1" }]);
+      expect(container.actions[0].renderedId).toBe("c-sv-action_0");
+      expect(container.actions[0].getSurvey()).toBe(survey);
+      expect((<any>survey.idGenerator).counters["sv-action"]).toBe(undefined);
+    });
+
+    test("A locOwner can give the owner itself, and one with getSurvey() only still works", () => {
+      const owner = createOwner("c-");
+      const container = new ActionContainer();
+      container.locOwner = <any>{ getElementIdOwner: () => owner, getLocale: () => "", getMarkdownHtml: () => undefined,
+        getProcessedText: (text: string) => text, getRenderer: () => null, getRendererContext: (str: any) => str };
+      container.setItems([{ id: "a1" }]);
+      expect(container.actions[0].renderedId).toBe("c-sv-action_0");
+
+      const survey = new SurveyModel(json);
+      survey.elementIdPrefix = "s-";
+      const action = new Action({ id: "a2" });
+      action.owner = <any>{ getSurvey: () => survey, getLocale: () => "", getMarkdownHtml: () => undefined,
+        getProcessedText: (text: string) => text, getRenderer: () => null, getRendererContext: (str: any) => str };
+      expect(action.renderedId).toBe("s-sv-action_0");
+    });
+
+    test("A locOwner that has no survey yet does not give the actions their ids", () => {
+      const question = new QuestionPanelDynamicModel("q");
+      const container = new AdaptiveActionContainer();
+      container.setItems([{ id: "a1" }]);
+      container.locOwner = question;
+      const survey = new SurveyModel({ pages: [{ name: "p1" }] });
+      survey.elementIdPrefix = "s-";
+      survey.pages[0].addElement(question);
+      expect(getIds(container)).toEqual(["s-sv-action_0"]);
+      expect(container.dotsItem.renderedId).toBe("s-sv-action_1");
+    });
+
+    test("A container without an owner uses the default generator", () => {
+      const container = new ActionContainer();
+      container.setItems([{ id: "a1" }]);
+      const next = parseInt(Base.defaultIdGenerator.next("sv-action").split("_")[1]) + 1;
+      expect(container.actions[0].renderedId).toBe("sv-action_" + next);
+    });
+
+    test("An owner that is set after the first read does not change the id: neither its number nor its prefix", () => {
+      const container = new ActionContainer();
+      container.setItems([{ id: "a1" }]);
+      const id = container.actions[0].renderedId;
+      const owner = createOwner("c-");
+      container.elementIdOwner = owner;
+      container.addAction({ id: "a2" });
+      expect(container.actions[0].renderedId).toBe(id);
+      expect(container.actions[1].renderedId).toBe("c-sv-action_0");
+
+      const survey = new SurveyModel(json);
+      survey.elementIdPrefix = "s-";
+      const action = new Action({ id: "a3" });
+      const actionId = action.renderedId;
+      action.owner = survey;
+      expect(action.renderedId).toBe(actionId);
+    });
+
+    test("An action keeps its id when it leaves its container", () => {
+      const container = new ActionContainer();
+      container.elementIdOwner = createOwner("c-");
+      const action = container.addAction({ id: "a1" });
+      expect(action.renderedId).toBe("c-sv-action_0");
+      container.actions.splice(0, 1);
+      expect(action.owner).toBe(null);
+      expect(action.renderedId).toBe("c-sv-action_0");
+    });
+  });
+
+  describe("Actions of questions take their ids from the survey", () => {
+    // Builds the survey twice, as two requests to one server process do, with the shared generator moved in between.
+    const checkIds = (question: any, getActions: (survey: SurveyModel) => Array<Action>, surveyJson?: any): Array<string> => {
+      const getIds = (): Array<string> => {
+        Base.defaultIdGenerator.next("sv-action");
+        const survey = new SurveyModel(Object.assign({ elements: [question] }, surveyJson));
+        survey.elementIdPrefix = "p-";
+        return getActions(survey).map(a => a.renderedId);
+      };
+      const ids = getIds();
+      expect(ids.length).toBeGreaterThan(0);
+      ids.forEach(id => expect(id.startsWith("p-sv-action_")).toBe(true));
+      expect(getIds()).toEqual(ids);
+      return ids;
+    };
+    const tabsJson = { type: "paneldynamic", name: "q", displayMode: "tab", panelCount: 3, templateTabTitle: "T {panelIndex}",
+      templateElements: [{ type: "text", name: "a" }] };
+
+    test("Tabs of a dynamic panel", () => {
+      const ids = checkIds(tabsJson, survey => (<QuestionPanelDynamicModel>survey.getQuestionByName("q")).tabbedMenu!.renderedActions);
+      expect(ids.length).toBe(4);
+      expect(new Set(ids).size).toBe(4);
+    });
+
+    test("Tabs of a dynamic panel keep their titles and css classes", () => {
+      const survey = new SurveyModel({ elements: [Object.assign({}, tabsJson, { templateTabTitle: { default: "T {panelIndex}", de: "D {panelIndex}" } })] });
+      const question = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+      const menu = question.tabbedMenu!;
+      expect(menu.actions.map(a => a.locTitle.renderedHtml)).toEqual(["T 1", "T 2", "T 3"]);
+      expect([menu.getRootCss(), menu.actions[1].getActionRootCss(), menu.actions[1].getActionBarItemCss()]).toEqual(
+        ["sd-action-bar sd-action-bar--default-size", "sd-action-bar__item", "sd-action sd-action--neutral sd-action--tertiary sd-action--small"]);
+      survey.locale = "de";
+      expect(menu.actions.map(a => a.locTitle.renderedHtml)).toEqual(["D 1", "D 2", "D 3"]);
+    });
+
+    test("Tabs of a dynamic panel that creates its menu before it is added to a survey", () => {
+      const actions: Array<(question: QuestionPanelDynamicModel) => void> = [
+        question => { question.tabAlign = "left"; },
+        question => { void question.cssClasses; },
+        question => { question.locStrsChanged(); },
+        question => { void question.tabbedMenu; }
+      ];
+      actions.forEach(action => {
+        const survey = new SurveyModel({ pages: [{ name: "p1" }] });
+        survey.elementIdPrefix = "p-";
+        const question = new QuestionPanelDynamicModel("q");
+        question.displayMode = "tab";
+        question.panelCount = 2;
+        action(question);
+        survey.pages[0].addElement(question);
+        expect(question.tabbedMenu!.renderedActions.map(a => a.renderedId)).toEqual(["p-sv-action_0", "p-sv-action_1", "p-sv-action_2"]);
+      });
+    });
+
+    test("tabAlign that is set before the question is added to a survey", () => {
+      const survey = new SurveyModel({ pages: [{ name: "p1" }] });
+      const question = new QuestionPanelDynamicModel("q");
+      question.displayMode = "tab";
+      question.tabAlign = "left";
+      question.panelCount = 2;
+      survey.pages[0].addElement(question);
+      // The classes of the menu are set when the classes of the question are requested, as a render does.
+      expect(question.cssClasses.tabsRoot).toBe("sd-tabs-toolbar");
+      expect(question.tabbedMenu!.containerCss).toBe("sd-tabs-toolbar sd-tabs-toolbar--left");
+    });
+
+    test("Remove button of a panel that is drawn outside of a toolbar", () => {
+      checkIds({ type: "paneldynamic", name: "q", panelCount: 2, removePanelButtonLocation: "right", templateElements: [{ type: "text", name: "a" }] },
+        survey => {
+          const question = <QuestionPanelDynamicModel>survey.getQuestionByName("q");
+          return question.panels.map(panel => question.getRemovePanelAction(panel));
+        });
+    });
+
+    test("Character counter; a hidden one takes no number", () => {
+      const getActions = (survey: SurveyModel): Array<Action> => (<any>survey.getQuestionByName("q")).inputActionsContainer.renderedActions;
+      checkIds({ type: "text", name: "q", maxLength: 10 }, getActions);
+      checkIds({ type: "comment", name: "q", maxLength: 10 }, getActions);
+      const survey = new SurveyModel({ elements: [{ type: "text", name: "q" }] });
+      expect(getActions(survey)).toEqual([]);
+      expect((<any>survey.idGenerator).counters["sv-action"]).toBe(undefined);
+    });
+
+    test("Clear button of a signature pad", () => {
+      checkIds({ type: "signaturepad", name: "q" }, survey => (<any>survey.getQuestionByName("q")).toolbar.actions);
+    });
+
+    test("The text of the clear button of a signature pad does not go through onTextMarkdown", () => {
+      const survey = new SurveyModel({ elements: [{ type: "signaturepad", name: "q" }] });
+      survey.onTextMarkdown.add((_, options) => { options.html = "<p>" + options.text + "</p>"; });
+      expect((<any>survey.getQuestionByName("q")).toolbar.actions[0].title).toBe("Clear");
+    });
+
+    test("Remove button of a file", () => {
+      checkIds({ type: "file", name: "q", defaultValue: [{ name: "a.txt", type: "text/plain", content: "data:text/plain;base64,YQ==" }] },
+        survey => {
+          const question = <QuestionFileModel>survey.getQuestionByName("q");
+          return [question.getRemoveFileButton(question.value[0])];
+        });
+    });
+
+    test("Breadcrumbs of the single input mode", () => {
+      checkIds({ type: "paneldynamic", name: "q", panelCount: 1, templateElements: [
+        { type: "matrixdynamic", name: "m", rowCount: 1, columns: [{ name: "c1", cellType: "text" }] }] },
+      survey => {
+        expect(survey.currentSingleQuestion.name).toBe("q");
+        return (<any>survey.currentSingleQuestion).singleInputActions.actions;
+      }, { questionsOnPageMode: "inputPerPage" });
+    });
+
+    test("Toolbar and link preview of a rich text question", () => {
+      const ids = checkIds({ type: "richtext", name: "q" }, survey => {
+        const editor = new RichTextEditorModel(<QuestionRichTextModel>survey.getQuestionByName("q"));
+        return editor.toolbar.actions.concat(editor.linkPreview.actions);
+      });
+      expect(ids.length).toBe(12);
+      expect(new Set(ids).size).toBe(12);
+    });
+
+    // React StrictMode creates the editor twice.
+    test("A rich text editor takes no numbers until its buttons are drawn", () => {
+      const survey = new SurveyModel({ elements: [{ type: "richtext", name: "q" }] });
+      const question = <QuestionRichTextModel>survey.getQuestionByName("q");
+      new RichTextEditorModel(question);
+      expect(new RichTextEditorModel(question).toolbar.actions[0].renderedId).toBe("sv-action_0");
     });
   });
 
